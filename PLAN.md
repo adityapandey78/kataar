@@ -1,0 +1,290 @@
+# Kataar: Product and Build Plan
+
+Drafted 2026-12-15. Kataar (कतार) is Hindi and Urdu for "queue". A real multi-tenant SaaS, built on late-2026 tech and held to the same bar as Whoscout.
+
+---
+
+## 1. The product
+
+**One line:** ticketing SaaS for high-demand on-sales. Organizers sell, buyers get a fair shot, nothing oversells, nothing crashes.
+
+**The pain:** big on-sales (stadium concerts, cricket, festivals) crash sites, get swept by scalper bots, and leave
+buyers stuck in queues that feel rigged. Organizers lose trust and revenue to resale markups.
+
+**Why now (2027):** AI agents are starting to buy on behalf of people (Google AP2, UCP, OpenAI/Stripe ACP), and the
+IETF Web Bot Auth draft lets agents sign their requests. Platforms now have to tell a *legitimate* agent apart from a
+scalper bot. Incumbents were built before this; we design for it from day one.
+
+**Who uses it**
+
+| User | What they do |
+|---|---|
+| Organizer (tenant) | Create venues, seat maps and events, configure on-sales, watch live sales, get paid |
+| Buyer | Browse, queue, pick seats, pay, hold tickets in a wallet, transfer or resell at face value |
+| Gate staff | Scan tickets at entry, offline-capable |
+| Developer / platform | Use the public API, webhooks and embeddable widgets |
+| AI agent | Buy within a user-signed mandate, through the same queue as humans |
+
+**Shape:** API-first. Public REST API + hosted organizer dashboard + hosted storefront/checkout. The dashboard uses
+the same public API (we dogfood our own API, the way Stripe does).
+
+**Business model:** per-ticket fee charged to the organizer (numbers TBD). Later: sell Gate (waiting room) and
+Shield (bot defense) standalone to other platforms.
+
+**Market:** India-first (UPI via Razorpay, GST invoices, DPDP Act privacy), Stripe for international.
+
+---
+
+## 2. How we win: promises, enforcement, proof
+
+Every promise is enforced by the system, not by convention, and proven by a test we can show.
+
+| Promise | Enforced by | Proven by |
+|---|---|---|
+| Never oversell | Conditional writes + unique constraints in Postgres, not app-level locks | Property tests + k6: 10k buyers on 500 seats sells exactly 500 |
+| Never crash at on-sale | Waiting room admits only at the inventory engine's measured capacity; queue served from the edge | Load test: 200k queued, hold p99 under target, zero 5xx on the hot path |
+| Fair access | Randomized pre-queue at on-sale time, passkey-verified buyers, per-person caps, Shield scoring | Per-on-sale fairness report: wait-time distribution, bots blocked, tickets per verified person |
+| Money is exact | Double-entry ledger, idempotency keys, durable checkout workflow | Ledger sums to zero after every test run; daily reconciliation vs gateway settlements |
+| Survives failure | Durable workflows, transactional outbox, at-least-once consumers with idempotency | Chaos suite: kill workers mid-checkout, duplicate and delayed payment webhooks, Valkey restart |
+| Agent-ready | Web Bot Auth verification + signed mandates + passkey approval | Agent sandbox tests (REA, section 6) |
+| Organizer trust | Live on-sale "war room", audit log on every money and inventory change | Audit trail reproduces any booking end to end |
+
+**Engineering bar:** reuse Whoscout's `pulsar/.claude/benchmarks/code-quality-review.md` as-is (feature modules,
+typed end to end, thin controllers, DTOs, no `any`, lint clean, everything verified e2e, no dummy data, no em
+dashes in copy, graceful degradation).
+
+---
+
+## 3. Modules
+
+Modular monolith first. Module boundaries are hard (no cross-module table access); split a module into its own
+service only when load data says so.
+
+| Module | Owns | Key technique |
+|---|---|---|
+| **identity** | Orgs, members, roles, API keys, buyer accounts | Better Auth (passkeys, organizations, API keys); Postgres row-level security per org |
+| **catalog** | Venues, seat maps, events, ticket types, price tiers, presale codes | Seat maps stored as sections → rows → seats with geometry |
+| **inventory** (core) | Seat state, GA capacity, holds | See 3.1 |
+| **gate** | Waiting room, admission | See 3.2 |
+| **checkout** | Orders, payment intents, the checkout workflow | DBOS durable workflow; idempotency keys on every POST |
+| **payments** | Razorpay + Stripe adapters, webhooks, refunds, payouts | Two real providers behind one interface; Razorpay Route / Stripe Connect for organizer payouts |
+| **ledger** | Accounts, double-entry journal, balances, reconciliation | Append-only, balanced at write time, corrections by reversal only |
+| **tickets** | Issuance, wallet, rotating QR, transfers, face-value resale | Ed25519-signed rotating codes, verifiable offline |
+| **entry** | Scanner PWA, check-in sync | Offline-first, syncs scans, flags duplicates |
+| **shield** | Bot scoring, caps, rate limits, agent verification | Turnstile, passkey-bound limits, velocity rules, Web Bot Auth |
+| **agents** | MCP server, agent checkout, mandates, agent sandbox | AP2-style signed mandates, human approval by passkey |
+| **realtime** | Live seat availability, organizer live dashboard | Bitset deltas over SSE (see 3.3) |
+| **events-bus** | Outbox relay, Kafka topics, outbound webhooks to organizers | Transactional outbox; retries with jitter, DLQ, HMAC signing |
+| **notifications** | Email, SMS, WhatsApp | Consumers on Kafka share groups (queue semantics, GA in Kafka 4.2) |
+| **reporting** | Sales, funnel, queue and fairness reports | Postgres first; ClickHouse only if volume needs it |
+| **admin** | Platform admin, audit log, support tools | Every money/inventory mutation writes an audit row in the same transaction |
+
+### 3.1 Inventory engine (the heart)
+
+- **Reserved seats:** one row per seat with `status`, `hold_id`, `hold_expires_at`, `version`.
+  Hold = a single conditional `UPDATE ... WHERE status = 'available' OR (status = 'held' AND hold_expires_at < now())`.
+  All-or-nothing for multi-seat holds. Expired holds are free by definition, so correctness never depends on a
+  sweeper (the sweeper only cleans up and notifies).
+- **Second line of defense:** a partial unique index on active bookings per seat, so even an app bug cannot sell a
+  seat twice.
+- **General admission:** capacity split across N bucket rows with `CHECK (held + sold <= capacity)` to avoid a
+  single hot row under contention. Buckets rebalance as they drain.
+- **Holds** expire on a TTL (default 8 min); confirm only succeeds on an unexpired hold owned by the caller.
+
+### 3.2 Gate (waiting room)
+
+- Everyone who arrives before on-sale gets a **random** position at on-sale time (no advantage to bots that arrive
+  first). After that, first-in-first-out.
+- Admission rate follows the inventory engine's live hold throughput (backpressure, not a fixed number).
+- Admission = short-lived signed token (Ed25519) bound to the buyer's passkey identity and device; verified at the
+  edge (Cloudflare Worker) before any request reaches the API.
+- Queue position streamed over SSE. Queue state in Valkey sorted sets.
+
+### 3.3 Realtime seat map
+
+- Seat availability kept as a bitset per section in Valkey (`SETBIT`).
+- Changes batched every 250 ms into compact deltas, pushed over SSE (CDN-friendly, works over HTTP/3).
+- Client renders with PixiJS v8 (WebGPU/WebGL) so 50k-seat stadiums stay at 60 fps.
+
+### 3.4 Checkout workflow (durable)
+
+hold seats → create payment order → wait for payment webhook (durable wait) → confirm seats + post ledger entries in
+one transaction → issue tickets → outbox events (email, organizer webhook).
+Compensations: payment never arrives → hold expires; paid but confirm fails → automatic refund + alert. Duplicate
+webhooks are no-ops via idempotency keys.
+
+---
+
+## 4. Architecture
+
+**Deployables**
+
+| App | What | Runs on |
+|---|---|---|
+| `apps/api` | NestJS HTTP API (all modules) | Containers |
+| `apps/worker` | DBOS workflows, outbox relay, Kafka consumers, sweepers | Containers |
+| `apps/gate` | Waiting room + admission-token check | Cloudflare Workers (edge) |
+| `apps/web` | Storefront, checkout, organizer dashboard, scanner PWA | Next.js 16 |
+
+**Shared packages:** `packages/db` (schema + SQL migrations), `packages/contracts` (OpenAPI-generated types shared by
+FE and BE), `packages/sdk` (public TypeScript SDK generated from the same OpenAPI spec).
+
+**Data stores:** Postgres 18 (source of truth), Valkey (queue, bitsets, rate limits, pub/sub), Kafka 4.2 (domain
+events), object storage (seat map assets, ticket PDFs).
+
+**On-sale request path:** buyer → edge Gate (queue, token) → API (hold, checkout) → Postgres → outbox → Kafka →
+workers (tickets, email, webhooks) → SSE updates back to every buyer viewing the seat map.
+
+---
+
+## 5. Stack (late 2026, verified)
+
+| Layer | Choice | Why |
+|---|---|---|
+| Language | TypeScript 7 (native Go compiler, stable since Jul 2026) | 8 to 12x faster builds; one language end to end |
+| Runtime | Node 24 LTS | Stable, long support |
+| Monorepo | pnpm workspaces + Turborepo | Cached builds across apps |
+| Lint/format | oxlint + oxfmt (or ESLint flat config if a rule we need is missing) | Rust-speed, what modern TS repos are moving to |
+| API | NestJS 11 + Fastify adapter, class-validator DTOs, OpenAPI | You know it deeply; DI suits a modular monolith; OpenAPI drives the SDK |
+| DB | Postgres 18 (native `uuidv7()`, async I/O) | Time-ordered IDs, faster reads, RLS for tenancy |
+| ORM | Drizzle (recommended) | SQL-first: conditional updates, partial indexes, RLS, `SKIP LOCKED` stay explicit |
+| Workflows | DBOS Transact (Postgres-backed durable execution) | Durable checkout, refunds and payouts without running Temporal |
+| Cache/queue | Valkey 9 | Open-source Redis successor |
+| Events | Kafka 4.2 (KRaft, share groups GA) | You know it; share groups give queue semantics for email and webhooks |
+| Edge | Cloudflare Workers + Turnstile | Queue at the edge, bot challenge without CAPTCHAs |
+| Auth | Better Auth (passkeys, organizations, API keys) | Passkeys are phishing-proof and make mass fake accounts expensive |
+| Payments | Razorpay (UPI, India) + Stripe (international) | Two real providers, so the adapter interface earns its keep |
+| Frontend | Next.js 16, React 19.2 + React Compiler, Tailwind v4, shadcn/ui | SSR storefront for SEO, one app for all web surfaces |
+| Seat map | PixiJS v8 | GPU rendering for very large venues |
+| Observability | OpenTelemetry → Grafana LGTM (Loki, Grafana, Tempo, Mimir) | One trace from edge to ledger |
+| Testing | Vitest, fast-check (property tests), Testcontainers, Playwright, k6, Toxiproxy | Correctness, e2e, load and chaos |
+| AI (phase 7) | MCP server, Claude via provider-agnostic AI service (pattern from Whoscout) | Agent commerce + organizer copilot |
+
+---
+
+## 6. Where REA fits
+
+REA ([morluto/rea](https://github.com/morluto/rea), MIT) lets an agent inspect apps, binaries and recorded web
+sessions, and can turn a recorded session into a runnable agent environment (`rea environment-build` → AgentEnv
+bundle with an MCP server that answers from the capture). We use it for two modules:
+
+1. **Shield research (phase 4):** analyze scalper-bot tooling we are allowed to examine (open-source bots, bots we
+   write ourselves as a red team) to extract detection signals: request cadence, header order, headless-browser
+   markers, token reuse. Each signal becomes a Shield rule with a regression test.
+2. **Agent sandbox (phase 7):** record checkout sessions on **our own staging** and build AgentEnv bundles from them.
+   Developers integrating agent checkout test against the sandbox offline (like Stripe test mode, for agents), and
+   we use the same bundles to evaluate our own AI features.
+
+**Rules:** only targets we own or are authorized to analyze; never point it at live third-party ticketing sites or
+their protections; never copy third-party code; run REA from its own trusted folder outside this repo (its README
+asks for that).
+
+---
+
+## 7. Phases
+
+Each phase ships only when its Definition of Done (DoD) passes. Order is chosen so the riskiest, most valuable part
+(correct inventory under load) is proven first.
+
+### Phase 0: Foundations
+- Monorepo, Docker Compose (Postgres 18, Valkey, Kafka, Grafana LGTM, Mailpit), CI (typecheck, lint, test).
+- identity: orgs, members, roles, API keys, buyer passkey sign-in; RLS on every tenant table.
+- OpenTelemetry wired in api and worker; idempotency-key middleware.
+- **DoD:** fresh clone → one command → everything up; org A cannot read org B's rows (RLS test); traces visible in
+  Grafana; CI green.
+
+### Phase 1: Inventory engine
+- catalog basics (venue, sections, seats, events, ticket types) via API.
+- Holds, confirm, release for reserved seats and bucketed GA capacity.
+- **DoD:** fast-check property tests on hold/confirm/expire sequences; k6: 10k concurrent buyers on 500 seats → exactly
+  500 sold, zero duplicates, hold p99 recorded; results committed in `docs/benchmarks/`.
+
+### Phase 2: Checkout, payments, ledger
+- DBOS checkout workflow, Razorpay + Stripe test mode, webhooks, refunds.
+- Double-entry ledger: buyer payment, platform fee, GST, organizer payable; daily reconciliation job.
+- **DoD:** chaos suite (duplicate, delayed, out-of-order webhooks; worker killed mid-workflow) leaves zero
+  double charges, zero paid-without-ticket, ledger balanced.
+
+### Phase 3: Storefront, seat map, tickets
+- Next.js storefront and checkout; PixiJS seat map with live SSE availability.
+- Ticket issuance, wallet, rotating QR; outbox → Kafka → email.
+- **DoD:** Playwright e2e from browse to ticket; 50k-seat map at 60 fps on a mid-range laptop; availability delta
+  reaches viewers within 1 s.
+
+### Phase 4: Gate and Shield
+- Edge waiting room with randomized pre-queue, adaptive admission, signed admission tokens.
+- Shield: Turnstile, passkey-bound caps, velocity rules, risk score; REA-driven bot research → rules.
+- Red-team bot fleet attacks staging during load tests.
+- **DoD:** 200k simulated queue entrants with no API overload; red-team bots get under a set share of tickets;
+  fairness report generated per on-sale.
+
+### Phase 5: Organizer SaaS
+- Dashboard: events, seat-map editor, on-sale config (queue, caps, presale codes), live war room, reports.
+- Payouts, outbound webhooks (signed, retried, DLQ, replay UI), public API docs, TypeScript SDK.
+- **DoD:** a new organizer signs up, builds a venue, runs an on-sale and receives a test payout without touching the
+  database by hand.
+
+### Phase 6: Entry and aftermarket
+- Scanner PWA (offline-first, syncs scans, flags duplicates).
+- Ticket transfer and face-value resale (resale price capped by the organizer).
+- **DoD:** scanning works with the network off; a transferred ticket's old QR is rejected.
+
+### Phase 7: Agent commerce and AI layer
+- MCP server: search events, check availability, join queue, start checkout.
+- Agent checkout: verify Web Bot Auth signatures, enforce signed mandates (event, max price, quantity), final approval
+  by the user's passkey. Agents wait in the same queue as humans.
+- Agent sandbox via REA; organizer copilot (on-sale config and pricing suggestions).
+- **DoD:** a verified agent completes a purchase inside its mandate; an unsigned or out-of-mandate agent is refused;
+  sandbox bundle runs locally with `agent-env run`.
+
+### Phase 8: Production
+- Hosting decision, infrastructure as code, Postgres point-in-time recovery, backups restored in a drill.
+- Status page, SLOs and alerts, security review, dependency and secret scanning.
+- PCI scope minimized (hosted payment fields only), GST invoicing, DPDP privacy notice and data export/delete.
+- **DoD:** staging and production environments from code; restore drill passes; public demo on-sale runs live.
+
+---
+
+## 8. Decisions needed from you
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | Product name | **Decided 2026-12-16: Kataar.** Domain still to buy: .com and .in are taken; kataar.app, .io, .co, .tickets, getkataar.com looked free (confirm at a registrar) and run an IP India trademark search (classes 9, 41, 42) |
+| 2 | Market | India-first (Razorpay/UPI/GST), Stripe for international |
+| 3 | ORM | Drizzle (SQL-heavy core), not Prisma |
+| 4 | Ledger engine | Postgres double-entry now; move to TigerBeetle only if volume demands it |
+| 5 | Hosting | Decide at phase 8 (AWS managed services vs Hetzner + managed Postgres) |
+| 6 | Git remote | You create the private GitHub repo; nothing is pushed without your say |
+
+---
+
+## 9. Local dev notes
+
+Ports already taken on this machine (SparrowCRM and Whoscout stacks): 80, 5555, 6385, 6390, 6391, 8000, 8086, 8123,
+9000, 9090, 9092, 9100, 9101, 1026, 8026. Kataar uses its own Compose project name and its own Kafka, on free
+ports (Postgres 5442, Valkey 6400, Kafka 9192, Grafana 3300, Mailpit 8030).
+
+---
+
+## 10. Reading list
+
+- Inventory and on-sales: [How Ticketmaster avoids double-selling](https://dev.to/roni_das_b1b76c5ee6583027/how-ticketmaster-sells-seats-without-double-selling-them-l07),
+  [Stanford CS145: the Taylor Swift on-sale](https://cs145.stanford.edu/Module4C-End-to-End-TM/problem-solving.html),
+  [TigerFans: 977 tickets per second](https://renerocks.ai/blog/2025-11-02--tigerfans),
+  [HN: misconceptions from someone who sold Oasis-level on-sales](https://news.ycombinator.com/item?id=45852755)
+- Ledger: [Dodo Payments ledger design](https://dodopayments.com/blogs/payment-ledger-design/),
+  [Why a ledger is harder than it looks](https://dev.to/tomasralmeida/why-building-a-ledger-is-harder-than-it-looks-21cm),
+  [TigerBeetle two-phase transfers](https://docs.tigerbeetle.com/coding/two-phase-transfers/),
+  [Jepsen on TigerBeetle](https://jepsen.io/analyses/tigerbeetle-0.16.11)
+- Durable workflows and events: [DBOS: Postgres is all you need](https://dbos.dev/blog/postgres-is-all-you-need-for-durable-execution),
+  [Absurd in production](https://lucumr.pocoo.org/2026/4/4/absurd-in-production/),
+  [Revisiting the outbox pattern](https://www.morling.dev/blog/revisiting-the-outbox-pattern/),
+  [SeatGeek on the outbox](https://chairnerd.seatgeek.com/transactional-outbox-pattern),
+  [Kafka 4.2 release](https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/)
+- Bots and fairness: [Why virtual waiting rooms fail (DataDome)](https://datadome.co/bot-management-protection/why-virtual-waiting-rooms-fail/),
+  [Why queue positions are randomized (Skiddle)](https://help.skiddle.com/en/articles/6115728-why-am-i-given-a-random-queue-position-i-was-in-the-waiting-room-very-early-shouldn-t-i-be-first)
+- Agent commerce: [Google AP2](https://cloud.google.com/blog/products/ai-machine-learning/announcing-agents-to-payments-ap2-protocol/),
+  [How agentic commerce works](https://aaif.io/blog/how-does-agentic-commerce-work),
+  [IETF Web Bot Auth draft](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/)
+- Tooling: [TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/),
+  [REA agent environments](https://github.com/morluto/rea/blob/main/docs/agent-environments-quickstart.md)
