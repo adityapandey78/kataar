@@ -10,6 +10,8 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   SMTP_URL: z.url(),
   MAIL_FROM: z.string().min(3),
+  /** Requests per minute from one client address; 0 turns the limit off (load tests). */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
 });
 
 export type Env = z.infer<typeof envSchema>;

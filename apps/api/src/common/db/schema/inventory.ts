@@ -1,0 +1,156 @@
+import { sql } from 'drizzle-orm';
+import { bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { HOLD_STATUSES, SEAT_STATUSES } from '../../../modules/inventory/domain/hold-lifecycle.js';
+import { events, ticketTypes, venueSeats, venueSections } from './catalog.js';
+import { tenantIsolation, tenantOrgId } from './rls.js';
+
+// Every inventory table carries event_id, so a hot event can later move to its own shard (PLAN.md section 2.1).
+
+const eventId = () =>
+  uuid('event_id')
+    .notNull()
+    .references(() => events.id, { onDelete: 'cascade' });
+
+export const seatStatus = pgEnum('seat_status', SEAT_STATUSES);
+
+/**
+ * One row per reserved seat per event: the only place a seat's state lives.
+ * A held seat whose hold has passed its expiry counts as available, so correctness never waits on a cleanup job.
+ */
+export const eventSeats = pgTable(
+  'event_seats',
+  {
+    orgId: tenantOrgId(),
+    eventId: eventId(),
+    seatId: uuid('seat_id')
+      .notNull()
+      .references(() => venueSeats.id, { onDelete: 'restrict' }),
+    sectionId: uuid('section_id')
+      .notNull()
+      .references(() => venueSections.id, { onDelete: 'restrict' }),
+    ticketTypeId: uuid('ticket_type_id')
+      .notNull()
+      .references(() => ticketTypes.id, { onDelete: 'restrict' }),
+    status: seatStatus('status').notNull().default('available'),
+    holdId: uuid('hold_id'),
+    holdExpiresAt: timestamp('hold_expires_at', { withTimezone: true }),
+    bookingId: uuid('booking_id'),
+  },
+  (table) => [
+    // One row per event and seat, with a single booking_id: a seat cannot be sold twice.
+    // The primary key is the only index, on purpose:
+    // - Updating an indexed column blocks Postgres's in-place (HOT) updates, and every hold and release writes here,
+    //   so seats of a hold are found through holds.seat_ids, not an index on hold_id.
+    // - Right after publish, statistics do not know the new event yet; with a second index starting with event_id
+    //   the planner picked it and scanned every seat of the event on each hold (found under load, k6 throughput.js).
+    primaryKey({ columns: [table.eventId, table.seatId] }),
+    check(
+      'event_seats_held_has_hold',
+      sql`(${table.status} = 'held') = (${table.holdId} is not null and ${table.holdExpiresAt} is not null)`,
+    ),
+    check('event_seats_sold_has_booking', sql`(${table.status} = 'sold') = (${table.bookingId} is not null)`),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+/**
+ * General admission capacity, split into buckets so concurrent buyers update different rows.
+ * The check constraint makes overselling impossible even if application code is wrong.
+ */
+export const gaBuckets = pgTable(
+  'ga_buckets',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    eventId: eventId(),
+    sectionId: uuid('section_id')
+      .notNull()
+      .references(() => venueSections.id, { onDelete: 'restrict' }),
+    ticketTypeId: uuid('ticket_type_id')
+      .notNull()
+      .references(() => ticketTypes.id, { onDelete: 'restrict' }),
+    bucketNumber: integer('bucket_number').notNull(),
+    capacity: integer('capacity').notNull(),
+    held: integer('held').notNull().default(0),
+    sold: integer('sold').notNull().default(0),
+  },
+  (table) => [
+    unique('ga_buckets_number_unique').on(table.eventId, table.sectionId, table.bucketNumber),
+    check(
+      'ga_buckets_counts_valid',
+      sql`${table.held} >= 0 and ${table.sold} >= 0 and ${table.held} + ${table.sold} <= ${table.capacity}`,
+    ),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+export const holdStatus = pgEnum('hold_status', HOLD_STATUSES);
+
+export const holds = pgTable(
+  'holds',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    // Client-supplied, so the foreign key includes org_id (see events_org_id_unique).
+    eventId: uuid('event_id').notNull(),
+    status: holdStatus('status').notNull().default('active'),
+    // Priced when placed, so the booking charges exactly what the buyer was shown.
+    totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    // The seats this hold took. Confirm checks it sold every one, so a seat lost to another buyer never goes unnoticed.
+    seatIds: uuid('seat_ids').array().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'holds_event_same_org_fk',
+      columns: [table.orgId, table.eventId],
+      foreignColumns: [events.orgId, events.id],
+    }).onDelete('cascade'),
+    index('holds_event_idx').on(table.eventId),
+    index('holds_active_expiry_idx').on(table.expiresAt).where(sql`${table.status} = 'active'`),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+/** How many general admission places a hold took from each bucket. Kept after confirm: it is the booking's GA record. */
+export const holdGaItems = pgTable(
+  'hold_ga_items',
+  {
+    orgId: tenantOrgId(),
+    eventId: eventId(),
+    holdId: uuid('hold_id')
+      .notNull()
+      .references(() => holds.id, { onDelete: 'cascade' }),
+    bucketId: uuid('bucket_id')
+      .notNull()
+      .references(() => gaBuckets.id, { onDelete: 'restrict' }),
+    quantity: integer('quantity').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.holdId, table.bucketId] }),
+    check('hold_ga_items_quantity_positive', sql`${table.quantity} > 0`),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    eventId: eventId(),
+    holdId: uuid('hold_id')
+      .notNull()
+      .references(() => holds.id, { onDelete: 'restrict' }),
+    totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('bookings_hold_unique').on(table.holdId),
+    index('bookings_event_idx').on(table.eventId),
+    tenantIsolation(table.orgId),
+  ],
+);

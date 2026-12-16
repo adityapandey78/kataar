@@ -1,0 +1,89 @@
+// Shared k6 setup: signs up a fresh organizer through the real API (email verification via Mailpit),
+// creates an organization and an API key, builds the venue and puts an event on sale.
+import { fail } from 'k6';
+import http from 'k6/http';
+
+export const API = __ENV.API_URL || 'http://host.docker.internal:4100';
+const MAILPIT = __ENV.MAILPIT_URL || 'http://host.docker.internal:8030';
+const WEB_ORIGIN = __ENV.WEB_URL || 'http://localhost:3100';
+
+function expectStatus(res, status, step) {
+  if (res.status !== status) fail(`${step} answered ${res.status}: ${res.body}`);
+  return res;
+}
+
+/** Headers for calls with a JSON body. Body-less calls (publish, confirm, release) must not claim a JSON body. */
+export function authHeaders(apiKey) {
+  return { headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' } };
+}
+
+export function authOnly(apiKey) {
+  return { headers: { authorization: `Bearer ${apiKey}` } };
+}
+
+/** Returns an API key for a brand-new organization. */
+export function createOrganizer() {
+  const email = `load-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
+  const browser = { headers: { 'content-type': 'application/json', origin: WEB_ORIGIN } };
+
+  const signUp = http.post(`${API}/v1/auth/sign-up/email`, JSON.stringify({ email, password: 'load-test-password-123', name: 'Load Test' }), browser);
+  expectStatus(signUp, 200, 'sign-up');
+
+  const search = expectStatus(http.get(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`), 200, 'mail search');
+  const message = expectStatus(http.get(`${MAILPIT}/api/v1/message/${search.json('messages.0.ID')}`), 200, 'mail read');
+  // The mailed link names the API's public URL; reach the same path from inside this container.
+  const link = message.json('Text').match(/https?:\/\/\S+/)[0].replace(/^https?:\/\/[^/]+/, API);
+  expectStatus(http.get(link, { redirects: 0 }), 302, 'email verification');
+
+  const org = http.post(`${API}/v1/auth/organization/create`, JSON.stringify({ name: 'Load Test Org', slug: `load-${Date.now()}` }), browser);
+  expectStatus(org, 200, 'organization');
+  const key = http.post(`${API}/v1/api-keys`, JSON.stringify({ name: 'k6' }), browser);
+  return expectStatus(key, 201, 'api key').json('key');
+}
+
+/** Creates the venue and a priced event, publishes it, and returns the event id with every reserved seat id. */
+export function eventOnSale(apiKey, venue, ticketPriceMinor = 250000) {
+  const auth = authHeaders(apiKey);
+  const createdVenue = expectStatus(http.post(`${API}/v1/venues`, JSON.stringify(venue), auth), 201, 'venue').json();
+  const event = expectStatus(
+    http.post(
+      `${API}/v1/events`,
+      JSON.stringify({
+        venueId: createdVenue.id,
+        name: 'Load test on-sale',
+        startsAt: '2030-01-15T14:30:00.000Z',
+        ticketTypes: createdVenue.sections.map((section) => ({
+          name: section.name,
+          priceMinor: ticketPriceMinor,
+          currency: 'INR',
+          sectionIds: [section.id],
+        })),
+      }),
+      auth,
+    ),
+    201,
+    'event',
+  ).json();
+  expectStatus(http.post(`${API}/v1/events/${event.id}/publish`, null, authOnly(apiKey)), 200, 'publish');
+
+  const seatIds = createdVenue.sections.flatMap((section) =>
+    expectStatus(http.get(`${API}/v1/events/${event.id}/seats?sectionId=${section.id}`, auth), 200, 'seats')
+      .json('seats')
+      .map((seat) => seat.seatId),
+  );
+  return { eventId: event.id, seatIds };
+}
+
+/** A reserved-seating venue: `sections` blocks of `rows` rows with `seatsPerRow` seats. */
+export function seatedVenue(name, sections, rows, seatsPerRow) {
+  const rowLabels = Array.from({ length: rows }, (_, i) => `R${i + 1}`);
+  return {
+    name,
+    timezone: 'Asia/Kolkata',
+    sections: Array.from({ length: sections }, (_, s) => ({
+      name: `Block ${s + 1}`,
+      kind: 'reserved',
+      rows: rowLabels.map((label) => ({ label, seats: seatsPerRow })),
+    })),
+  };
+}

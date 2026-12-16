@@ -1,0 +1,92 @@
+import { ConflictError, DomainError } from '../../../common/errors/domain-error.js';
+
+export const EVENT_STATUSES = ['draft', 'on_sale', 'closed'] as const;
+export type EventStatus = (typeof EVENT_STATUSES)[number];
+
+export interface TicketTypeSpec {
+  name: string;
+  priceMinor: number;
+  currency: string;
+  sectionIds: string[];
+}
+
+export interface EventSettings {
+  holdTtlSeconds: number;
+  maxTicketsPerHold: number;
+}
+
+const DEFAULT_SETTINGS: EventSettings = { holdTtlSeconds: 480, maxTicketsPerHold: 10 };
+const HOLD_TTL = { min: 60, max: 3600 };
+const MAX_TICKETS = { min: 1, max: 50 };
+
+/** Every section of the venue must be sold under exactly one ticket type, and all prices share one currency. */
+export function validateTicketTypes(venueSectionIds: string[], ticketTypes: TicketTypeSpec[]): void {
+  if (ticketTypes.length === 0) throw new DomainError('event.no_ticket_types', 'An event needs at least one ticket type');
+
+  const seenNames = new Set<string>();
+  for (const type of ticketTypes) {
+    const name = type.name.trim().toLowerCase();
+    if (seenNames.has(name)) throw new DomainError('event.duplicate_ticket_type', `Ticket type "${type.name.trim()}" appears twice`);
+    seenNames.add(name);
+    validatePrice(type);
+  }
+  if (new Set(ticketTypes.map((type) => type.currency)).size > 1) {
+    throw new DomainError('event.mixed_currencies', 'All ticket types of an event use one currency');
+  }
+
+  const venueSections = new Set(venueSectionIds);
+  const pricedSections = new Set<string>();
+  for (const sectionId of ticketTypes.flatMap((type) => type.sectionIds)) {
+    if (!venueSections.has(sectionId)) {
+      throw new DomainError('event.unknown_section', `Section ${sectionId} is not part of this venue`, { sectionId });
+    }
+    if (pricedSections.has(sectionId)) {
+      throw new DomainError('event.section_assigned_twice', `Section ${sectionId} has two ticket types`, { sectionId });
+    }
+    pricedSections.add(sectionId);
+  }
+
+  const unpriced = venueSectionIds.filter((id) => !pricedSections.has(id));
+  if (unpriced.length > 0) {
+    throw new DomainError('event.section_unassigned', 'Every section needs a ticket type', { sectionIds: unpriced });
+  }
+}
+
+function validatePrice(type: TicketTypeSpec): void {
+  if (!Number.isSafeInteger(type.priceMinor) || type.priceMinor < 0) {
+    throw new DomainError('event.invalid_price', `Ticket type "${type.name}" needs a whole, non-negative price in minor units`);
+  }
+  if (!/^[A-Z]{3}$/.test(type.currency)) {
+    throw new DomainError('event.invalid_currency', `Ticket type "${type.name}" needs an ISO 4217 currency code`);
+  }
+  if (type.sectionIds.length === 0) {
+    throw new DomainError('event.ticket_type_without_sections', `Ticket type "${type.name}" covers no sections`);
+  }
+}
+
+export function validateEventSettings(input: Partial<EventSettings>): EventSettings {
+  const settings: EventSettings = {
+    holdTtlSeconds: input.holdTtlSeconds ?? DEFAULT_SETTINGS.holdTtlSeconds,
+    maxTicketsPerHold: input.maxTicketsPerHold ?? DEFAULT_SETTINGS.maxTicketsPerHold,
+  };
+  if (!Number.isInteger(settings.holdTtlSeconds) || settings.holdTtlSeconds < HOLD_TTL.min || settings.holdTtlSeconds > HOLD_TTL.max) {
+    throw new DomainError('event.invalid_hold_ttl', `Holds last ${HOLD_TTL.min} to ${HOLD_TTL.max} seconds`);
+  }
+  if (
+    !Number.isInteger(settings.maxTicketsPerHold) ||
+    settings.maxTicketsPerHold < MAX_TICKETS.min ||
+    settings.maxTicketsPerHold > MAX_TICKETS.max
+  ) {
+    throw new DomainError('event.invalid_max_tickets', `A hold allows ${MAX_TICKETS.min} to ${MAX_TICKETS.max} tickets`);
+  }
+  return settings;
+}
+
+export function nextStatusOnPublish(status: EventStatus): EventStatus {
+  if (status !== 'draft') throw new ConflictError('event.not_draft', `Only a draft event can be published (it is ${status})`);
+  return 'on_sale';
+}
+
+export function assertStartsInFuture(startsAt: Date, now: Date): void {
+  if (startsAt.getTime() <= now.getTime()) throw new DomainError('event.starts_in_past', 'An event must start in the future');
+}

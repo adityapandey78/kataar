@@ -1,0 +1,53 @@
+import { Logger } from '@nestjs/common';
+import type { FastifyInstance } from 'fastify';
+import type { Redis } from 'ioredis';
+import type { Env } from '../../config/env.js';
+import { incrementWithExpiry } from '../cache/valkey.module.js';
+
+const RATE_LIMIT_WINDOW_SECONDS = 60;
+/** Load balancers call these constantly; limiting them would take healthy instances out of rotation. */
+const UNLIMITED_PATHS = new Set(['/healthz', '/readyz']);
+
+/** Headers for a JSON API: nothing may embed, sniff or frame its responses. */
+export function securityHeaders(nodeEnv: Env['NODE_ENV']): Record<string, string> {
+  const headers: Record<string, string> = {
+    'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+    'cross-origin-resource-policy': 'same-site',
+    'referrer-policy': 'no-referrer',
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+  };
+  if (nodeEnv === 'production') headers['strict-transport-security'] = 'max-age=31536000; includeSubDomains';
+  return headers;
+}
+
+/** Security headers on every response, and a per-client-address request limit backed by Valkey. */
+export function registerHttpProtections(fastify: FastifyInstance, env: Env, valkey: Redis): void {
+  const headers = securityHeaders(env.NODE_ENV);
+  fastify.addHook('onSend', async (_request, reply) => {
+    reply.headers(headers);
+  });
+
+  const limit = env.RATE_LIMIT_PER_MINUTE;
+  if (limit === 0) return;
+  const logger = new Logger('RateLimit');
+
+  // ponytail: one fixed 60 s window per client address. Per-API-key and sliding limits belong to the edge Gate
+  // (Phase 4). Behind a load balancer, set Fastify's trustProxy so request.ip is the real client.
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (UNLIMITED_PATHS.has(request.url)) return;
+    const key = `ratelimit:ip:${request.ip}`;
+    try {
+      const count = await incrementWithExpiry(valkey, key, RATE_LIMIT_WINDOW_SECONDS);
+      if (count <= limit) return;
+      const retryAfter = Math.max(1, await valkey.ttl(key));
+      return reply
+        .code(429)
+        .header('retry-after', String(retryAfter))
+        .send({ statusCode: 429, code: 'rate_limited', message: 'Too many requests; slow down' });
+    } catch (error) {
+      // Fail open: a Valkey hiccup must not take the whole API down.
+      logger.warn(`Rate limit check skipped: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
+}

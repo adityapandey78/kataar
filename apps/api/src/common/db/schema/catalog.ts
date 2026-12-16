@@ -1,0 +1,134 @@
+import { sql } from 'drizzle-orm';
+import { bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { EVENT_STATUSES } from '../../../modules/catalog/domain/event-rules.js';
+import { tenantIsolation, tenantOrgId } from './rls.js';
+
+// Lists are ordered by id: uuidv7 ids sort in creation order.
+// Where a client sends an id (venue, section), the foreign key includes org_id, so a row can never point at another
+// organization's data, even if application code forgets to check.
+
+export const venues = pgTable(
+  'venues',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    name: text('name').notNull(),
+    timezone: text('timezone').notNull(),
+    capacity: integer('capacity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique('venues_org_id_unique').on(table.orgId, table.id), tenantIsolation(table.orgId)],
+);
+
+export const sectionKind = pgEnum('section_kind', ['reserved', 'general_admission']);
+
+export const venueSections = pgTable(
+  'venue_sections',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    venueId: uuid('venue_id')
+      .notNull()
+      .references(() => venues.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    kind: sectionKind('kind').notNull(),
+    capacity: integer('capacity').notNull(),
+  },
+  (table) => [
+    unique('venue_sections_org_id_unique').on(table.orgId, table.id),
+    unique('venue_sections_name_unique').on(table.venueId, table.name),
+    check('venue_sections_capacity_positive', sql`${table.capacity} > 0`),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+export const venueSeats = pgTable(
+  'venue_seats',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    sectionId: uuid('section_id')
+      .notNull()
+      .references(() => venueSections.id, { onDelete: 'cascade' }),
+    rowLabel: text('row_label').notNull(),
+    seatNumber: integer('seat_number').notNull(),
+  },
+  (table) => [
+    unique('venue_seats_position_unique').on(table.sectionId, table.rowLabel, table.seatNumber),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+export const eventStatus = pgEnum('event_status', EVENT_STATUSES);
+
+export const events = pgTable(
+  'events',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    venueId: uuid('venue_id').notNull(),
+    name: text('name').notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    status: eventStatus('status').notNull().default('draft'),
+    holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
+    maxTicketsPerHold: integer('max_tickets_per_hold').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('events_org_idx').on(table.orgId),
+    unique('events_org_id_unique').on(table.orgId, table.id),
+    foreignKey({
+      name: 'events_venue_same_org_fk',
+      columns: [table.orgId, table.venueId],
+      foreignColumns: [venues.orgId, venues.id],
+    }),
+    check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
+    check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+export const ticketTypes = pgTable(
+  'ticket_types',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    priceMinor: bigint('price_minor', { mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+  },
+  (table) => [
+    unique('ticket_types_name_unique').on(table.eventId, table.name),
+    check('ticket_types_price_non_negative', sql`${table.priceMinor} >= 0`),
+    check('ticket_types_currency_iso', sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+/** Which ticket type (price) each venue section is sold under, for one event. */
+export const eventSections = pgTable(
+  'event_sections',
+  {
+    orgId: tenantOrgId(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    sectionId: uuid('section_id').notNull(),
+    ticketTypeId: uuid('ticket_type_id')
+      .notNull()
+      .references(() => ticketTypes.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.sectionId] }),
+    foreignKey({
+      name: 'event_sections_section_same_org_fk',
+      columns: [table.orgId, table.sectionId],
+      foreignColumns: [venueSections.orgId, venueSections.id],
+    }),
+    tenantIsolation(table.orgId),
+  ],
+);

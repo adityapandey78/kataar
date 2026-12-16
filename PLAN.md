@@ -1,6 +1,8 @@
 # Kataar: Product and Build Plan
 
-Drafted 2026-12-15. Kataar (कतार) is Hindi and Urdu for "queue". A real multi-tenant SaaS, built on late-2026 tech and held to the same bar as Whoscout.
+Drafted 2026-12-15. Kataar (कतार) is Hindi and Urdu for "queue". A real multi-tenant SaaS on late-2026 tech, held to the bar of India's large-scale platforms (Razorpay, Dodo
+Payments, MakeMyTrip, District): every design choice must hold at their scale, and every phase proves a number
+(section 2.1).
 
 ---
 
@@ -41,17 +43,84 @@ Every promise is enforced by the system, not by convention, and proven by a test
 
 | Promise | Enforced by | Proven by |
 |---|---|---|
-| Never oversell | Conditional writes + unique constraints in Postgres, not app-level locks | Property tests + k6: 10k buyers on 500 seats sells exactly 500 |
-| Never crash at on-sale | Waiting room admits only at the inventory engine's measured capacity; queue served from the edge | Load test: 200k queued, hold p99 under target, zero 5xx on the hot path |
+| Never oversell | Conditional writes + constraints in Postgres, not app-level locks | Property tests + k6: 20k buyers fighting for 500 seats sell exactly 500 |
+| Never crash at on-sale | Waiting room admits only at the inventory engine's measured capacity; queue served from the edge | Load test at Coldplay scale (15M queued), origin load flat, hold p99 < 50 ms, zero 5xx on the hot path |
 | Fair access | Randomized pre-queue at on-sale time, passkey-verified buyers, per-person caps, Shield scoring | Per-on-sale fairness report: wait-time distribution, bots blocked, tickets per verified person |
 | Money is exact | Double-entry ledger, idempotency keys, durable checkout workflow | Ledger sums to zero after every test run; daily reconciliation vs gateway settlements |
 | Survives failure | Durable workflows, transactional outbox, at-least-once consumers with idempotency | Chaos suite: kill workers mid-checkout, duplicate and delayed payment webhooks, Valkey restart |
 | Agent-ready | Web Bot Auth verification + signed mandates + passkey approval | Agent sandbox tests (REA, section 6) |
 | Organizer trust | Live on-sale "war room", audit log on every money and inventory change | Audit trail reproduces any booking end to end |
 
-**Engineering bar:** reuse Whoscout's `pulsar/.claude/benchmarks/code-quality-review.md` as-is (feature modules,
-typed end to end, thin controllers, DTOs, no `any`, lint clean, everything verified e2e, no dummy data, no em
-dashes in copy, graceful degradation).
+### 2.1 Scale bar
+
+What we take from each platform we measure ourselves against:
+
+| Platform | What Kataar must match |
+|---|---|
+| Razorpay | Money paths: idempotency on every write, double-entry ledger, daily reconciliation, smart payment routing, four-nines uptime on the buy path |
+| Dodo Payments | Merchant-of-record discipline: multi-currency, tax per jurisdiction (GST now, VAT later), clean invoices and payouts |
+| MakeMyTrip | Inventory and booking at scale: holds with expiry, read-heavy search served from cache, cancellations and refunds as first-class flows |
+| District | Hot consumer launches: an on-sale that never goes down, a fast app, a seat map that feels live |
+
+Numbers every phase designs for. "Proven in" is where the load test lives; until then a target is a target, not a claim.
+
+| Dimension | Design target | Reference point | Proven in |
+|---|---|---|---|
+| People queued for one on-sale | 15M, with flat origin load | BookMyShow's Coldplay Mumbai on-sale (Sep 2024): about 13M people tried for 3 shows; the site went down for about 20 min | Phase 4 (1M locally), Phase 8 (15M in staging) |
+| Active buyers past the queue | 250k concurrent | BookMyShow peak for Avengers: Endgame: 250k concurrent users | Phase 4 |
+| Inventory writes | 5k holds/s per hot event shard, hold p99 < 50 ms, zero oversell; more events scale out by sharding on `event_id` | | Phase 1 baseline, Phase 8 in staging |
+| Payments | 1k checkouts/s per region at peak, exactly-once money effect; design headroom to 10k | Razorpay states 10k TPS at under 100 ms | Phase 2 |
+| Live availability reads | 100k req/s from edge and cache; deltas reach viewers within 1 s | | Phase 3 |
+| Availability | 99.99% for the buy path during on-sales; 99.95% monthly for API and dashboard | Razorpay states 99.995% for its UPI switch | Phase 8 SLOs |
+| Recovery | RPO 1 min, RTO 15 min; restore drill every quarter | | Phase 8 |
+| Tenancy | 10k organizers; one organizer's on-sale never slows another's | | Phase 5 |
+| Organizer webhooks | 99.9% delivered within 5 s, retried for 3 days, replayable | | Phase 5 |
+
+**What these numbers force into the design**
+
+- **Cells.** Production runs as cells (API pods + Postgres primary and replicas + Valkey). Organizers are pinned to a
+  cell, and a hot on-sale can get a dedicated inventory shard, so one launch cannot starve everyone else.
+- **Shard by event.** Every inventory table is keyed by `event_id` from day one, so moving an event to its own shard
+  is configuration, not a rewrite.
+- **The edge absorbs the crowd.** Millions wait at the edge Gate; the origin only sees admitted buyers, at the rate the
+  inventory engine can actually serve.
+- **Reads never hit the primary on the hot path.** Seat maps and counts come from Valkey bitsets and edge-cached SSE,
+  never one Postgres query per viewer.
+- **Nothing slow on the hot path.** Email, webhooks, tickets and reports go through the outbox to Kafka.
+- **Deploys never take an on-sale down.** Expand-then-contract migrations, feature flags, canary releases, and a
+  deploy freeze during scheduled on-sales.
+
+### 2.2 Engineering bar
+
+- **Test first.** A failing test before every piece of code: unit tests (including property tests) for every domain
+  rule, integration tests against real Postgres and Valkey, and an e2e test for every API flow.
+- **Ponytail at every level** ([ponytail](https://github.com/DietrichGebert/ponytail) plugin):
+  - While building: ponytail mode, full level. Reuse, stdlib, a native platform feature or a database constraint come
+    before new code.
+  - Every deliberate shortcut gets a `// ponytail: <ceiling>, <upgrade trigger>` comment, so it is tracked instead
+    of forgotten.
+  - After every module: `ponytail-review` on that module's changes, with the findings fixed before the next module.
+  - At the end of every phase: `ponytail-audit` on the whole repo, and `ponytail-debt` to list every `ponytail:`
+    shortcut. A shortcut whose trigger has been reached is paid off in the next phase.
+- **Review after every module**, before the next one starts (besides the ponytail review):
+  - Readability: names that explain the flow, early returns, `switch` over enums, no nested ternaries, and comments
+    for the why, not the what.
+  - Security, checked against OWASP ASVS level 2:
+    - Authorization on every route, and tenant isolation in the database.
+    - Size and range limits on every input.
+    - Rate limits.
+    - Safe error messages.
+    - No secrets in logs or stored responses.
+- **Performance budgets.** Every hot endpoint has a p99 budget. Each phase ends with a load test, and its results
+  are committed in `docs/benchmarks/`.
+- **Operable.** Traces from edge to ledger, RED metrics, SLOs with error budgets, and a runbook for every alert.
+- **Branches and PRs.** Every module or phase is built on its own branch and reaches `master` only through a pull
+  request with CI green. Nothing is pushed to `master` directly.
+- **Supply chain.** Pinned versions, release-age gate, install scripts allowlisted, and dependency and secret
+  scanning in CI.
+- **Compliance by design.** PCI DSS SAQ-A scope (hosted payment fields only), DPDP Act, and GST invoicing.
+- **House style.** Typed end to end, no `any`, thin controllers with validated DTOs, lint clean, no dummy data, and
+  no em dashes in copy.
 
 ---
 
@@ -81,12 +150,13 @@ service only when load data says so.
 
 ### 3.1 Inventory engine (the heart)
 
-- **Reserved seats:** one row per seat with `status`, `hold_id`, `hold_expires_at`, `version`.
+- **Reserved seats:** one row per seat per event with `status`, `hold_id`, `hold_expires_at`, `booking_id`.
   Hold = a single conditional `UPDATE ... WHERE status = 'available' OR (status = 'held' AND hold_expires_at < now())`.
   All-or-nothing for multi-seat holds. Expired holds are free by definition, so correctness never depends on a
   sweeper (the sweeper only cleans up and notifies).
-- **Second line of defense:** a partial unique index on active bookings per seat, so even an app bug cannot sell a
-  seat twice.
+- **Second line of defense:** the seat row is the only place a sale is recorded (one row per event and seat, one
+  `booking_id`), and CHECK constraints tie each status to its hold or booking, so even an app bug cannot sell a seat
+  twice.
 - **General admission:** capacity split across N bucket rows with `CHECK (held + sold <= capacity)` to avoid a
   single hot row under contention. Buckets rebalance as they drain.
 - **Holds** expire on a TTL (default 8 min); confirm only succeeds on an unexpired hold owned by the caller.
@@ -159,7 +229,7 @@ workers (tickets, email, webhooks) → SSE updates back to every buyer viewing t
 | Seat map | PixiJS v8 | GPU rendering for very large venues |
 | Observability | OpenTelemetry → Grafana LGTM (Loki, Grafana, Tempo, Mimir) | One trace from edge to ledger |
 | Testing | Vitest, fast-check (property tests), Testcontainers, Playwright, k6, Toxiproxy | Correctness, e2e, load and chaos |
-| AI (phase 7) | MCP server, Claude via provider-agnostic AI service (pattern from Whoscout) | Agent commerce + organizer copilot |
+| AI (phase 7) | MCP server, Claude via a provider-agnostic AI service | Agent commerce + organizer copilot |
 
 ---
 
@@ -205,28 +275,36 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 
 ### Phase 1: Inventory engine
 - catalog basics (venue, sections, seats, events, ticket types) via API.
-- Holds, confirm, release for reserved seats and bucketed GA capacity.
-- **DoD:** fast-check property tests on hold/confirm/expire sequences; k6: 10k concurrent buyers on 500 seats → exactly
-  500 sold, zero duplicates, hold p99 recorded; results committed in `docs/benchmarks/`.
+- Holds, confirm, release for reserved seats and bucketed GA capacity; every inventory table keyed by `event_id`.
+- **DoD:**
+  - fast-check property tests on random hold, confirm, release and expiry sequences: never oversold, counts always
+    add up.
+  - k6 contention test: 20k buyers, 1,000 at a time, fighting for 500 seats sell exactly 500, with zero duplicates
+    and zero 5xx.
+  - k6 throughput test on a 50k-seat stadium: the maximum sustained holds/s at a p99 under 50 ms on one Postgres
+    primary (the laptop baseline toward the 5k/s shard target).
+  - Results committed in `docs/benchmarks/`.
+- **Status: DoD met.** Contention sells exactly 500. Throughput: 600 holds/s per API process at p99 16 ms, 800 with two
+  processes on one laptop, Postgres not the limit ([results](docs/benchmarks/phase-1.md)).
 
 ### Phase 2: Checkout, payments, ledger
 - DBOS checkout workflow, Razorpay + Stripe test mode, webhooks, refunds.
 - Double-entry ledger: buyer payment, platform fee, GST, organizer payable; daily reconciliation job.
 - **DoD:** chaos suite (duplicate, delayed, out-of-order webhooks; worker killed mid-workflow) leaves zero
-  double charges, zero paid-without-ticket, ledger balanced.
+  double charges, zero paid-without-ticket, ledger balanced; 1k checkouts/s sustained in a load test.
 
 ### Phase 3: Storefront, seat map, tickets
 - Next.js storefront and checkout; PixiJS seat map with live SSE availability.
 - Ticket issuance, wallet, rotating QR; outbox → Kafka → email.
 - **DoD:** Playwright e2e from browse to ticket; 50k-seat map at 60 fps on a mid-range laptop; availability delta
-  reaches viewers within 1 s.
+  reaches viewers within 1 s with 100k concurrent viewers on one event.
 
 ### Phase 4: Gate and Shield
 - Edge waiting room with randomized pre-queue, adaptive admission, signed admission tokens.
 - Shield: Turnstile, passkey-bound caps, velocity rules, risk score; REA-driven bot research → rules.
 - Red-team bot fleet attacks staging during load tests.
-- **DoD:** 200k simulated queue entrants with no API overload; red-team bots get under a set share of tickets;
-  fairness report generated per on-sale.
+- **DoD:** 1M simulated queue entrants locally with flat origin load and 250k concurrently active buyers;
+  red-team bots get under a set share of tickets; fairness report generated per on-sale.
 
 ### Phase 5: Organizer SaaS
 - Dashboard: events, seat-map editor, on-sale config (queue, caps, presale codes), live war room, reports.
@@ -251,7 +329,10 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 - Hosting decision, infrastructure as code, Postgres point-in-time recovery, backups restored in a drill.
 - Status page, SLOs and alerts, security review, dependency and secret scanning.
 - PCI scope minimized (hosted payment fields only), GST invoicing, DPDP privacy notice and data export/delete.
-- **DoD:** staging and production environments from code; restore drill passes; public demo on-sale runs live.
+- Cells, multi-AZ, event sharding switched on; warm-standby region for disaster recovery.
+- **DoD:** staging and production environments from code; 15M-entrant on-sale load test in staging meets every
+  section 2.1 target; SLOs and error budgets live; restore drill meets RPO 1 min and RTO 15 min; public demo
+  on-sale runs live.
 
 ---
 

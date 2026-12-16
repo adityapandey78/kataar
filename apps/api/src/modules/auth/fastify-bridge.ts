@@ -1,22 +1,20 @@
-import type { IncomingHttpHeaders } from 'node:http';
+import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
-export function toHeaders(raw: IncomingHttpHeaders): Headers {
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(raw)) {
-    if (value === undefined) continue;
-    if (Array.isArray(value)) for (const v of value) headers.append(name, v);
-    else headers.set(name, value);
-  }
-  return headers;
-}
+/**
+ * The only header the auth library reads the client address from (for its sign-in rate limits). The bridge always
+ * overwrites it with Fastify's request.ip, so a client can never pick its own bucket the way X-Forwarded-For allows.
+ */
+export const CLIENT_IP_HEADER = 'x-kataar-client-ip';
 
 /** Fastify has already parsed the body, so it is re-serialized for the Web Request the auth library expects. */
 export function toWebRequest(req: FastifyRequest, baseUrl: string): Request {
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && req.body !== undefined && req.body !== null;
+  const headers = fromNodeHeaders(req.headers);
+  headers.set(CLIENT_IP_HEADER, req.ip);
   return new Request(new URL(req.url, baseUrl), {
     method: req.method,
-    headers: toHeaders(req.headers),
+    headers,
     body: hasBody ? JSON.stringify(req.body) : undefined,
   });
 }

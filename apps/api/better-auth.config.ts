@@ -6,7 +6,7 @@ import { createAuth } from './src/modules/auth/auth.js';
 const unused = () => Promise.resolve();
 
 export const auth = createAuth({
-  env: { API_URL: 'http://localhost', WEB_URL: 'http://localhost', BETTER_AUTH_SECRET: 'schema-generation-only-0123456789' },
+  env: { NODE_ENV: 'development', API_URL: 'http://localhost', WEB_URL: 'http://localhost', BETTER_AUTH_SECRET: 'schema-generation-only-0123456789' },
   db: drizzle.mock({ schema }),
   storage: { get: () => Promise.resolve(null), getAndDelete: () => Promise.resolve(null), increment: () => Promise.resolve(1), set: unused, delete: unused },
   sendMail: unused,

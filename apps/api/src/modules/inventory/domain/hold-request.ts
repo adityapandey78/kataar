@@ -1,0 +1,46 @@
+import { DomainError } from '../../../common/errors/domain-error.js';
+
+export interface GeneralAdmissionLine {
+  sectionId: string;
+  quantity: number;
+}
+
+export interface HoldRequestInput {
+  seatIds?: string[];
+  generalAdmission?: GeneralAdmissionLine[];
+}
+
+export interface NormalizedHoldRequest {
+  /** Sorted, so every transaction locks seat rows in the same order. */
+  seatIds: string[];
+  generalAdmission: GeneralAdmissionLine[];
+  totalTickets: number;
+}
+
+export function normalizeHoldRequest(
+  input: HoldRequestInput,
+  limits: { maxTicketsPerHold: number },
+): NormalizedHoldRequest {
+  const seatIds = input.seatIds ?? [];
+  const generalAdmission = input.generalAdmission ?? [];
+
+  if (new Set(seatIds).size !== seatIds.length) throw new DomainError('hold.duplicate_seat', 'A seat is listed twice');
+  if (new Set(generalAdmission.map((g) => g.sectionId)).size !== generalAdmission.length) {
+    throw new DomainError('hold.duplicate_section', 'A general admission section is listed twice');
+  }
+  for (const line of generalAdmission) {
+    if (!Number.isInteger(line.quantity) || line.quantity < 1) {
+      throw new DomainError('hold.invalid_quantity', 'Quantities are whole numbers of 1 or more', { sectionId: line.sectionId });
+    }
+  }
+
+  const totalTickets = seatIds.length + generalAdmission.reduce((sum, g) => sum + g.quantity, 0);
+  if (totalTickets === 0) throw new DomainError('hold.empty', 'A hold needs at least one ticket');
+  if (totalTickets > limits.maxTicketsPerHold) {
+    throw new DomainError('hold.too_many_tickets', `A hold allows at most ${limits.maxTicketsPerHold} tickets`, {
+      max: limits.maxTicketsPerHold,
+    });
+  }
+
+  return { seatIds: seatIds.toSorted(), generalAdmission, totalTickets };
+}

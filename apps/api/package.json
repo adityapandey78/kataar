@@ -4,14 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "swc src -d dist --strip-leading-paths --delete-dir-on-start",
-    "dev": "pnpm build && concurrently -k -n swc,api \"swc src -d dist --strip-leading-paths -w\" \"node --watch-path=dist --env-file-if-exists=../../.env --import ./dist/instrumentation.js dist/main.js\"",
+    "build": "swc src -d dist --strip-leading-paths --delete-dir-on-start --ignore '**/*.spec.ts'",
+    "dev": "pnpm build && pnpm run \"/^watch:/\"",
+    "watch:swc": "swc src -d dist --strip-leading-paths --ignore '**/*.spec.ts' -w",
+    "watch:api": "node --watch-path=dist --env-file-if-exists=../../.env --import ./dist/instrumentation.js dist/main.js",
     "start": "node --import ./dist/instrumentation.js dist/main.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs"
+    "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",
@@ -43,8 +47,8 @@
     "@types/pg": "8.23.1",
     "auth": "1.7.30",
     "chokidar": "5.0.0",
-    "concurrently": "10.1.0",
     "drizzle-kit": "0.31.11",
+    "fast-check": "4.11.0",
     "testcontainers": "12.2.3",
     "typescript": "7.0.2",
     "unplugin-swc": "2.0.0",

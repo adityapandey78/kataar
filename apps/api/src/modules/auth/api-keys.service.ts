@@ -5,8 +5,8 @@ import { apikey } from '../../common/db/schema/index.js';
 import type { Principal } from '../../common/types/principal.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AUTH, type Auth } from './auth.js';
-
-const KEY_MANAGER_ROLES = new Set(['owner', 'admin']);
+import { ApiKeyVerifier } from './api-key-verifier.js';
+import { MANAGER_ROLES } from './permissions.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -16,6 +16,7 @@ export class ApiKeysService {
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DB) private readonly db: Db,
     private readonly audit: AuditService,
+    private readonly verifier: ApiKeyVerifier,
   ) {}
 
   /** Returns the full secret exactly once; only its hash is stored. */
@@ -58,6 +59,7 @@ export class ApiKeysService {
     if (!key) throw new NotFoundException('API key not found');
 
     await this.auth.api.deleteApiKey({ body: { keyId }, headers });
+    this.verifier.forgetAll();
     await this.audit.recordForOrg(user.orgId, {
       actor: { type: 'user', id: user.userId },
       action: 'api_key.revoked',
@@ -67,7 +69,7 @@ export class ApiKeysService {
 
   private assertKeyManager(principal: Principal): UserPrincipal {
     if (principal.kind !== 'user') throw new ForbiddenException('API keys cannot manage API keys');
-    if (!KEY_MANAGER_ROLES.has(principal.role)) throw new ForbiddenException('Only owners and admins manage API keys');
+    if (!MANAGER_ROLES.has(principal.role)) throw new ForbiddenException('Only owners and admins manage API keys');
     return principal;
   }
 }
