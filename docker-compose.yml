@@ -1,0 +1,53 @@
+name: kataar
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5442:5432"
+    volumes:
+      # Postgres 18+ images keep data under /var/lib/postgresql/<major>/docker.
+      - pgdata:/var/lib/postgresql
+      - ./infra/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: the init-time server only listens on the socket, so this passes after init scripts finish.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kataar_owner -d kataar"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:9.2-alpine
+    ports:
+      - "6400:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "1030:1025"
+      - "8030:8025"
+
+  # Grafana, Tempo (traces), Loki (logs), Prometheus/Mimir (metrics) and an OTel collector in one container.
+  # It needs a minute or two to boot, so `stack:up` does not wait for it.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.43.0
+    healthcheck:
+      test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    ports:
+      - "3300:3000"
+      - "4317:4317"
+      - "4318:4318"
+
+volumes:
+  pgdata:

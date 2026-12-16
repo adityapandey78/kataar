@@ -1,0 +1,53 @@
+{
+  "name": "@kataar/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "swc src -d dist --strip-leading-paths --delete-dir-on-start",
+    "dev": "pnpm build && concurrently -k -n swc,api \"swc src -d dist --strip-leading-paths -w\" \"node --watch-path=dist --env-file-if-exists=../../.env --import ./dist/instrumentation.js dist/main.js\"",
+    "start": "node --import ./dist/instrumentation.js dist/main.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs"
+  },
+  "dependencies": {
+    "@better-auth/api-key": "1.7.30",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-fastify": "12.6.3",
+    "@opentelemetry/auto-instrumentations-node": "0.84.1",
+    "@opentelemetry/instrumentation": "0.302.0",
+    "@opentelemetry/sdk-node": "0.302.0",
+    "better-auth": "1.7.30",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8",
+    "ioredis": "6.2.0",
+    "nodemailer": "10.6.7",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "12.6.3",
+    "@swc/cli": "0.8.2",
+    "@swc/core": "1.16.31",
+    "@testcontainers/postgresql": "12.2.3",
+    "@types/node": "24",
+    "@types/nodemailer": "8.0.2",
+    "@types/pg": "8.23.1",
+    "auth": "1.7.30",
+    "chokidar": "5.0.0",
+    "concurrently": "10.1.0",
+    "drizzle-kit": "0.31.11",
+    "testcontainers": "12.2.3",
+    "typescript": "7.0.2",
+    "unplugin-swc": "2.0.0",
+    "vitest": "5.1.2"
+  }
+}

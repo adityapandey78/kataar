@@ -1,0 +1,73 @@
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, desc, eq } from 'drizzle-orm';
+import { DB, type Db } from '../../common/db/db.js';
+import { apikey } from '../../common/db/schema/index.js';
+import type { Principal } from '../../common/types/principal.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AUTH, type Auth } from './auth.js';
+
+const KEY_MANAGER_ROLES = new Set(['owner', 'admin']);
+
+type UserPrincipal = Extract<Principal, { kind: 'user' }>;
+
+@Injectable()
+export class ApiKeysService {
+  constructor(
+    @Inject(AUTH) private readonly auth: Auth,
+    @Inject(DB) private readonly db: Db,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Returns the full secret exactly once; only its hash is stored. */
+  async create(principal: Principal, name: string) {
+    const user = this.assertKeyManager(principal);
+    const created = await this.auth.api.createApiKey({
+      body: { name, organizationId: user.orgId, userId: user.userId },
+    });
+    await this.audit.recordForOrg(user.orgId, {
+      actor: { type: 'user', id: user.userId },
+      action: 'api_key.created',
+      target: { type: 'api_key', id: created.id },
+      metadata: { name },
+    });
+    return { id: created.id, name: created.name, key: created.key, start: created.start, createdAt: created.createdAt };
+  }
+
+  list(orgId: string) {
+    return this.db
+      .select({
+        id: apikey.id,
+        name: apikey.name,
+        start: apikey.start,
+        lastRequest: apikey.lastRequest,
+        expiresAt: apikey.expiresAt,
+        createdAt: apikey.createdAt,
+      })
+      .from(apikey)
+      .where(eq(apikey.referenceId, orgId))
+      .orderBy(desc(apikey.createdAt));
+  }
+
+  async revoke(principal: Principal, keyId: string, headers: Headers): Promise<void> {
+    const user = this.assertKeyManager(principal);
+    const [key] = await this.db
+      .select({ id: apikey.id })
+      .from(apikey)
+      .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.orgId)))
+      .limit(1);
+    if (!key) throw new NotFoundException('API key not found');
+
+    await this.auth.api.deleteApiKey({ body: { keyId }, headers });
+    await this.audit.recordForOrg(user.orgId, {
+      actor: { type: 'user', id: user.userId },
+      action: 'api_key.revoked',
+      target: { type: 'api_key', id: keyId },
+    });
+  }
+
+  private assertKeyManager(principal: Principal): UserPrincipal {
+    if (principal.kind !== 'user') throw new ForbiddenException('API keys cannot manage API keys');
+    if (!KEY_MANAGER_ROLES.has(principal.role)) throw new ForbiddenException('Only owners and admins manage API keys');
+    return principal;
+  }
+}

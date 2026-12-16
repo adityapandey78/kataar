@@ -127,9 +127,10 @@ webhooks are no-ops via idempotency keys.
 | `apps/web` | Storefront, checkout, organizer dashboard, scanner PWA | Next.js 16 |
 
 **Shared packages:** `packages/db` (schema + SQL migrations), `packages/contracts` (OpenAPI-generated types shared by
-FE and BE), `packages/sdk` (public TypeScript SDK generated from the same OpenAPI spec).
+FE and BE), `packages/sdk` (public TypeScript SDK generated from the same OpenAPI spec). Each is extracted when a
+second app needs it; until then the schema lives in `apps/api`. Turborepo arrives with the second app.
 
-**Data stores:** Postgres 18 (source of truth), Valkey (queue, bitsets, rate limits, pub/sub), Kafka 4.2 (domain
+**Data stores:** Postgres 19 (source of truth), Valkey (queue, bitsets, rate limits, pub/sub), Kafka 4.2 (domain
 events), object storage (seat map assets, ticket PDFs).
 
 **On-sale request path:** buyer → edge Gate (queue, token) → API (hold, checkout) → Postgres → outbox → Kafka →
@@ -145,11 +146,11 @@ workers (tickets, email, webhooks) → SSE updates back to every buyer viewing t
 | Runtime | Node 24 LTS | Stable, long support |
 | Monorepo | pnpm workspaces + Turborepo | Cached builds across apps |
 | Lint/format | oxlint + oxfmt (or ESLint flat config if a rule we need is missing) | Rust-speed, what modern TS repos are moving to |
-| API | NestJS 11 + Fastify adapter, class-validator DTOs, OpenAPI | You know it deeply; DI suits a modular monolith; OpenAPI drives the SDK |
-| DB | Postgres 18 (native `uuidv7()`, async I/O) | Time-ordered IDs, faster reads, RLS for tenancy |
+| API | NestJS 12 + Fastify 5, class-validator DTOs, OpenAPI | You know it deeply; DI suits a modular monolith; OpenAPI drives the SDK |
+| DB | Postgres 19 (current major; native `uuidv7()`, async I/O since 18) | Time-ordered IDs, faster reads, RLS for tenancy |
 | ORM | Drizzle (recommended) | SQL-first: conditional updates, partial indexes, RLS, `SKIP LOCKED` stay explicit |
 | Workflows | DBOS Transact (Postgres-backed durable execution) | Durable checkout, refunds and payouts without running Temporal |
-| Cache/queue | Valkey 9 | Open-source Redis successor |
+| Cache/queue | Valkey 9.2 | Open-source Redis successor |
 | Events | Kafka 4.2 (KRaft, share groups GA) | You know it; share groups give queue semantics for email and webhooks |
 | Edge | Cloudflare Workers + Turnstile | Queue at the edge, bot challenge without CAPTCHAs |
 | Auth | Better Auth (passkeys, organizations, API keys) | Passkeys are phishing-proof and make mass fake accounts expensive |
@@ -186,12 +187,21 @@ asks for that).
 Each phase ships only when its Definition of Done (DoD) passes. Order is chosen so the riskiest, most valuable part
 (correct inventory under load) is proven first.
 
-### Phase 0: Foundations
-- Monorepo, Docker Compose (Postgres 18, Valkey, Kafka, Grafana LGTM, Mailpit), CI (typecheck, lint, test).
-- identity: orgs, members, roles, API keys, buyer passkey sign-in; RLS on every tenant table.
-- OpenTelemetry wired in api and worker; idempotency-key middleware.
-- **DoD:** fresh clone → one command → everything up; org A cannot read org B's rows (RLS test); traces visible in
-  Grafana; CI green.
+### Phase 0: Foundations (done 2026-12-17)
+- pnpm monorepo, TypeScript 7 type checks, oxlint, SWC builds, GitHub Actions CI (typecheck, lint, build, test).
+- Docker Compose: Postgres 19, Valkey 9.2, Mailpit, Grafana LGTM. Postgres roles: `kataar_owner` runs migrations,
+  `kataar_app` serves traffic and cannot bypass row-level security.
+- identity: email sign-up with verification, organizations, invitations, roles; org-scoped API keys managed through
+  `/v1/api-keys` (owners and admins only; the auth library's own key routes are closed).
+- Tenancy: RLS on every tenant table, `TenantDb.withTenant` sets the org per transaction; audit trail for org,
+  member, invitation and API key changes.
+- Idempotency-Key handling for mutating routes (replay, mismatch 422, in-progress 409, per org, 24 h retention);
+  routes returning secrets are exempt so secrets are never stored.
+- OpenTelemetry auto-instrumentation (HTTP, Fastify, pg, ioredis) exporting to Grafana.
+- **DoD met:** `pnpm dev` brings everything up from a fresh clone; RLS tests prove org A cannot read or write org B's
+  rows; 17 integration and e2e tests green against real containers; traces visible in Grafana Tempo.
+- **Moved out of Phase 0:** buyer passkeys to Phase 3 (they need the storefront UI to verify); the worker app and
+  Kafka arrive with their first job; per-key API rate limits move to the Gate/edge (phase 4).
 
 ### Phase 1: Inventory engine
 - catalog basics (venue, sections, seats, events, ticket types) via API.
@@ -262,7 +272,8 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 
 Ports already taken on this machine (SparrowCRM and Whoscout stacks): 80, 5555, 6385, 6390, 6391, 8000, 8086, 8123,
 9000, 9090, 9092, 9100, 9101, 1026, 8026. Kataar uses its own Compose project name and its own Kafka, on free
-ports (Postgres 5442, Valkey 6400, Kafka 9192, Grafana 3300, Mailpit 8030).
+ports: API 4100, web 3100, Postgres 5442, Valkey 6400, Mailpit 8030 (SMTP 1030), Grafana 3300, OTLP 4317/4318,
+Kafka 9192 (when added).
 
 ---
 
