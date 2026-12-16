@@ -13,6 +13,8 @@ import { TenantDb } from './tenant-db.service.js';
       provide: PG_POOL,
       inject: [ENV],
       useFactory: (env: Env) => {
+        // ponytail: fixed pool of 20 connections per instance; make it configurable and put PgBouncer in front when
+        // cells are sized for production (PLAN.md section 2.1).
         const pool = new Pool({ connectionString: env.DATABASE_URL, max: 20 });
         // An idle client can error (e.g. the server restarts); without a listener that crashes the process.
         pool.on('error', (err) => new Logger('Postgres').error(`Idle client error: ${err.message}`));
@@ -22,7 +24,7 @@ import { TenantDb } from './tenant-db.service.js';
     { provide: DB, inject: [PG_POOL], useFactory: (pool: Pool) => drizzle(pool, { schema }) },
     TenantDb,
   ],
-  exports: [PG_POOL, DB, TenantDb],
+  exports: [DB, TenantDb],
 })
 export class DbModule implements OnApplicationShutdown {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}

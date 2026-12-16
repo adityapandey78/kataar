@@ -1,0 +1,134 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eventFor, type EventResponse, smallTheatre, type VenueResponse } from './fixtures.js';
+import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from './support.js';
+
+describe('catalog: venues and events (e2e)', () => {
+  let t: TestApp;
+  let organizer: Organizer;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    organizer = await createOrganizer(t, 'catalog');
+  });
+
+  afterAll(() => t.app.close());
+
+  async function createVenue(by = organizer): Promise<VenueResponse> {
+    const res = await by.api('POST', '/v1/venues', smallTheatre);
+    expect(res.statusCode).toBe(201);
+    return res.json();
+  }
+
+  describe('venues', () => {
+    it('creates a venue with reserved and standing sections and reports their capacity', async () => {
+      const venue = await createVenue();
+
+      expect(venue.capacity).toBe(310);
+      expect(venue.sections).toEqual([
+        expect.objectContaining({ name: 'Stalls', kind: 'reserved', capacity: 10 }),
+        expect.objectContaining({ name: 'Floor', kind: 'general_admission', capacity: 300 }),
+      ]);
+      expect((await organizer.api('GET', `/v1/venues/${venue.id}`)).json()).toEqual(venue);
+    });
+
+    it('answers a broken layout rule with 422 and the rule code', async () => {
+      const res = await organizer.api('POST', '/v1/venues', {
+        ...smallTheatre,
+        sections: [...smallTheatre.sections, { name: 'floor', kind: 'general_admission', capacity: 5 }],
+      });
+
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toMatchObject({ code: 'venue.duplicate_section' });
+    });
+
+    it.each([
+      ['a missing name', { ...smallTheatre, name: undefined }],
+      ['a blank name', { ...smallTheatre, name: '   ' }],
+      ['a blank section name', { ...smallTheatre, sections: [{ name: ' ', kind: 'general_admission', capacity: 5 }] }],
+      ['an unknown time zone', { ...smallTheatre, timezone: 'Mars/Olympus' }],
+      ['an unknown section kind', { ...smallTheatre, sections: [{ name: 'Box', kind: 'vip', capacity: 4 }] }],
+      ['an extra field', { ...smallTheatre, ownerId: 'someone-else' }],
+    ])('rejects %s with 400', async (_case, body) => {
+      expect((await organizer.api('POST', '/v1/venues', body)).statusCode).toBe(400);
+    });
+  });
+
+  describe('events', () => {
+    it('creates a draft event that prices every section', async () => {
+      const venue = await createVenue();
+      const res = await organizer.api('POST', '/v1/events', eventFor(venue));
+
+      expect(res.statusCode).toBe(201);
+      const event = res.json<EventResponse>();
+      expect(event).toMatchObject({ status: 'draft', holdTtlSeconds: 480, maxTicketsPerHold: 10 });
+      expect(event.ticketTypes.map((type) => type.name)).toEqual(['Stalls', 'Floor']);
+      expect((await organizer.api('GET', `/v1/events/${event.id}`)).json()).toEqual(event);
+    });
+
+    it('refuses an event that leaves a section unpriced', async () => {
+      const venue = await createVenue();
+      const draft = eventFor(venue);
+      const res = await organizer.api('POST', '/v1/events', { ...draft, ticketTypes: draft.ticketTypes.slice(0, 1) });
+
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toMatchObject({ code: 'event.section_unassigned' });
+    });
+
+    it('refuses a blank event name with 400', async () => {
+      const venue = await createVenue();
+      expect((await organizer.api('POST', '/v1/events', eventFor(venue, { name: '  ' }))).statusCode).toBe(400);
+    });
+
+    it('refuses an event in the past', async () => {
+      const venue = await createVenue();
+      const res = await organizer.api('POST', '/v1/events', eventFor(venue, { startsAt: '2020-01-01T00:00:00.000Z' }));
+
+      expect(res.json()).toMatchObject({ code: 'event.starts_in_past' });
+    });
+
+    it('publishes once, putting the event on sale', async () => {
+      const venue = await createVenue();
+      const event = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
+
+      const published = await organizer.api('POST', `/v1/events/${event.id}/publish`);
+      expect(published.statusCode).toBe(200);
+      expect(published.json()).toMatchObject({ status: 'on_sale' });
+
+      const again = await organizer.api('POST', `/v1/events/${event.id}/publish`);
+      expect(again.statusCode).toBe(409);
+      expect(again.json()).toMatchObject({ code: 'event.not_draft' });
+    });
+
+    it('records venue and event changes in the audit trail', async () => {
+      const venue = await createVenue();
+      const event = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
+      await organizer.api('POST', `/v1/events/${event.id}/publish`);
+
+      const audit = (await organizer.api('GET', '/v1/audit-events?limit=200')).json<{ data: { action: string; targetId: string }[] }>();
+      const actionsFor = (id: string) => audit.data.filter((e) => e.targetId === id).map((e) => e.action);
+      expect(actionsFor(venue.id)).toEqual(['venue.created']);
+      expect(actionsFor(event.id).toSorted()).toEqual(['event.created', 'event.published']);
+    });
+  });
+
+  describe('tenancy and permissions', () => {
+    it("hides one organization's venues and events from another", async () => {
+      const venue = await createVenue();
+      const event = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
+      const rival = await createOrganizer(t, 'rival');
+
+      expect((await rival.api('GET', `/v1/venues/${venue.id}`)).statusCode).toBe(404);
+      expect((await rival.api('GET', `/v1/events/${event.id}`)).statusCode).toBe(404);
+      expect((await rival.api('POST', `/v1/events/${event.id}/publish`)).statusCode).toBe(404);
+      // Cannot build an event on someone else's venue.
+      expect((await rival.api('POST', '/v1/events', eventFor(venue))).statusCode).toBe(404);
+    });
+
+    it('lets owners change the catalog but stops a plain member', async () => {
+      expect((await organizer.owner.request('POST', '/v1/venues', { body: smallTheatre })).statusCode).toBe(201);
+
+      const member = await inviteMember(t, organizer);
+      expect((await member.request('POST', '/v1/venues', { body: smallTheatre })).statusCode).toBe(403);
+    });
+  });
+});

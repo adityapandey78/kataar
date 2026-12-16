@@ -13,3 +13,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE kataar_owner IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kataar_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE kataar_owner IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO kataar_app;
+
+-- Per-statement timings for performance work; docker-compose preloads the library.
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;

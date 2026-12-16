@@ -1,0 +1,1 @@
+DROP INDEX "event_seats_section_idx";

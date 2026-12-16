@@ -7,6 +7,7 @@ import { DB, type Db } from '../../common/db/db.js';
 import { MailService } from '../../common/mail/mail.service.js';
 import { ENV, type Env } from '../../config/env.js';
 import { AuditService } from '../audit/audit.service.js';
+import { ApiKeyVerifier } from './api-key-verifier.js';
 import { ApiKeysController } from './api-keys.controller.js';
 import { ApiKeysService } from './api-keys.service.js';
 import { AUTH, type Auth, createAuth, valkeyStorage } from './auth.js';
@@ -31,9 +32,10 @@ import { PrincipalGuard } from './principal.guard.js';
         }),
     },
     PrincipalGuard,
+    ApiKeyVerifier,
     ApiKeysService,
   ],
-  exports: [AUTH, PrincipalGuard],
+  exports: [AUTH, PrincipalGuard, ApiKeyVerifier],
 })
 export class AuthModule implements OnModuleInit {
   constructor(

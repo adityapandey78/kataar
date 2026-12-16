@@ -14,6 +14,7 @@ export class AuditController {
     @CurrentPrincipal() principal: Principal,
     @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number,
   ) {
+    // ponytail: newest 200 events only, no cursor; add keyset pagination when the dashboard shows full history.
     const data = await this.audit.list(principal.orgId, Math.min(Math.max(limit, 1), 200));
     return { data };
   }

@@ -1,10 +1,10 @@
+import { fromNodeHeaders } from 'better-auth/node';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { IdempotencyExempt } from '../../common/idempotency/idempotency-exempt.decorator.js';
 import type { AuthedRequest, Principal } from '../../common/types/principal.js';
 import { ApiKeysService } from './api-keys.service.js';
 import { CurrentPrincipal } from './current-principal.decorator.js';
 import { CreateApiKeyDto } from './dto/create-api-key.dto.js';
-import { toHeaders } from './fastify-bridge.js';
 import { PrincipalGuard } from './principal.guard.js';
 
 @Controller('v1/api-keys')
@@ -30,6 +30,6 @@ export class ApiKeysController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    return this.apiKeys.revoke(principal, id, toHeaders(req.headers));
+    return this.apiKeys.revoke(principal, id, fromNodeHeaders(req.headers));
   }
 }

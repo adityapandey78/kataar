@@ -1,6 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { ConflictError } from '../errors/domain-error.js';
 import { DB, type Db, type Tx } from './db.js';
+
+/** Postgres codes for "this transaction lost a race and was rolled back": deadlock, serialization failure, lock timeout. */
+const LOST_RACE_CODES = new Set(['40P01', '40001', '55P03']);
+
+/** True when Postgres rolled the transaction back only because of a race, so the same request can simply be retried. */
+export function isLostRace(error: unknown): boolean {
+  for (let current = error; current instanceof Error; current = current.cause) {
+    if ('code' in current && LOST_RACE_CODES.has(String(current.code))) return true;
+  }
+  return false;
+}
 
 @Injectable()
 export class TenantDb {
@@ -11,10 +23,15 @@ export class TenantDb {
    * `app.org_id`, so queries inside can only see and write that org's rows. The setting is
    * transaction-local and disappears on commit or rollback, so pooled connections never leak it.
    */
-  withTenant<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.db.transaction(async (tx) => {
-      await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
-      return fn(tx);
-    });
+  async withTenant<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await this.db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
+        return fn(tx);
+      });
+    } catch (error) {
+      if (isLostRace(error)) throw new ConflictError('busy.retry', 'Too many requests changed the same data at once; retry');
+      throw error;
+    }
   }
 }

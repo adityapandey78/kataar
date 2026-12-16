@@ -8,6 +8,34 @@
       "when": 1797448207062,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797450566562,
+      "tag": "0001_catalog_and_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797451866949,
+      "tag": "0002_hold_totals",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797453387286,
+      "tag": "0003_hot_seat_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797453547985,
+      "tag": "0004_seats_primary_key_only",
+      "breakpoints": true
     }
   ]
 }

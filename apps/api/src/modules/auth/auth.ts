@@ -4,11 +4,13 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { organization } from 'better-auth/plugins/organization';
 import type { Redis } from 'ioredis';
+import { incrementWithExpiry } from '../../common/cache/valkey.module.js';
 import type { Db } from '../../common/db/db.js';
 import * as schema from '../../common/db/schema/index.js';
 import type { MailMessage } from '../../common/mail/mail.service.js';
 import type { Env } from '../../config/env.js';
 import type { AuditEventInput } from '../audit/audit.types.js';
+import { CLIENT_IP_HEADER } from './fastify-bridge.js';
 
 /** Injection token for the auth instance. */
 export const AUTH = Symbol('AUTH');
@@ -21,13 +23,7 @@ export function valkeyStorage(client: Redis): SecondaryStorage {
   return {
     get: (key) => client.get(key),
     getAndDelete: (key) => client.getdel(key),
-    // TTL applies only when the counter is created (EXPIRE NX), so a rate-limit window never slides.
-    increment: async (key, ttl) => {
-      const results = await client.multi().incr(key).expire(key, ttl, 'NX').exec();
-      const [incrError, count] = results?.[0] ?? [new Error('Valkey transaction aborted')];
-      if (incrError) throw incrError;
-      return Number(count);
-    },
+    increment: (key, ttl) => incrementWithExpiry(client, key, ttl),
     set: async (key, value, ttl) => {
       if (ttl) await client.set(key, value, 'EX', ttl);
       else await client.set(key, value);
@@ -39,7 +35,7 @@ export function valkeyStorage(client: Redis): SecondaryStorage {
 }
 
 export interface AuthDeps {
-  env: Pick<Env, 'API_URL' | 'WEB_URL' | 'BETTER_AUTH_SECRET'>;
+  env: Pick<Env, 'NODE_ENV' | 'API_URL' | 'WEB_URL' | 'BETTER_AUTH_SECRET'>;
   db: Db;
   storage: SecondaryStorage;
   sendMail: (message: MailMessage) => Promise<void>;
@@ -57,8 +53,9 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
     secondaryStorage: storage,
     // Valkey is a cache; Postgres stays the source of truth so sessions survive a cache flush and can be audited.
     session: { storeSessionInDatabase: true },
-    rateLimit: { storage: 'secondary-storage' },
-    advanced: { database: { generateId: 'uuid' } },
+    // Sign-in and sign-up attempts are throttled per client; off in tests, which sign up many users from one address.
+    rateLimit: { enabled: env.NODE_ENV !== 'test', storage: 'secondary-storage' },
+    advanced: { database: { generateId: 'uuid' }, ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     emailAndPassword: { enabled: true, requireEmailVerification: true, minPasswordLength: 12 },
     emailVerification: {
       sendOnSignUp: true,

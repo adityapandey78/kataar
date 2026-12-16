@@ -1,8 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { pgPolicy, pgRole, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, pgPolicy, pgRole, uuid } from 'drizzle-orm/pg-core';
+import { organization } from './auth.js';
 
 /** The role the API connects as. Created by infra/postgres/initdb, never by migrations. */
 export const appRole = pgRole('kataar_app').existing();
+
+/** The `org_id` column every tenant table has. Deleting an organization deletes its rows. */
+export const tenantOrgId = () =>
+  uuid('org_id')
+    .notNull()
+    .references(() => organization.id, { onDelete: 'cascade' });
 
 /**
  * Tenant isolation: a row is visible and writable only inside a transaction whose

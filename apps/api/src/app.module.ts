@@ -1,16 +1,21 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { ValkeyModule } from './common/cache/valkey.module.js';
+import { ClockModule } from './common/clock/clock.js';
 import { DbModule } from './common/db/db.module.js';
+import { DomainErrorFilter } from './common/errors/domain-error.filter.js';
 import { IdempotencyModule } from './common/idempotency/idempotency.module.js';
 import { MailModule } from './common/mail/mail.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
   imports: [
     ConfigModule,
+    ClockModule,
     DbModule,
     ValkeyModule,
     MailModule,
@@ -18,6 +23,8 @@ import { HealthModule } from './modules/health/health.module.js';
     AuthModule,
     IdempotencyModule,
     HealthModule,
+    CatalogModule,
   ],
+  providers: [{ provide: APP_FILTER, useClass: DomainErrorFilter }],
 })
 export class AppModule {}

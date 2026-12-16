@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import { inject } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { CLOCK, type Clock } from '../src/common/clock/clock.js';
 import { type MailMessage, MailService } from '../src/common/mail/mail.service.js';
 import { ENV, type Env } from '../src/config/env.js';
 
@@ -24,6 +25,7 @@ export function testEnv(): Env {
     BETTER_AUTH_SECRET: 'test-only-secret-0123456789abcdef0123456789',
     SMTP_URL: 'smtp://localhost:1',
     MAIL_FROM: 'Kataar <test@kataar.local>',
+    RATE_LIMIT_PER_MINUTE: 0,
   };
 }
 
@@ -44,26 +46,43 @@ export class CapturedMail {
   }
 }
 
+/** Real time plus an offset the test can move forward, e.g. past a hold's expiry. */
+export class TestClock implements Clock {
+  private offsetMs = 0;
+
+  now(): Date {
+    return new Date(Date.now() + this.offsetMs);
+  }
+
+  advance(seconds: number): void {
+    this.offsetMs += seconds * 1000;
+  }
+}
+
 export interface TestApp {
   app: NestFastifyApplication;
   http: FastifyInstance;
   mail: CapturedMail;
+  clock: TestClock;
 }
 
-export async function createTestApp(extraControllers: Type[] = []): Promise<TestApp> {
+export async function createTestApp(extraControllers: Type[] = [], envOverrides: Partial<Env> = {}): Promise<TestApp> {
   const mail = new CapturedMail();
+  const clock = new TestClock();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: extraControllers })
     .overrideProvider(ENV)
-    .useValue(testEnv())
+    .useValue({ ...testEnv(), ...envOverrides })
     .overrideProvider(MailService)
     .useValue(mail)
+    .overrideProvider(CLOCK)
+    .useValue(clock)
     .compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   configureApp(app);
   await app.init();
   const http = app.getHttpAdapter().getInstance();
   await http.ready();
-  return { app, http, mail };
+  return { app, http, mail, clock };
 }
 
 /** A browser-like client: keeps the session cookie and sends the web app's Origin. */
@@ -123,6 +142,52 @@ export async function seedOrganizations(count: number): Promise<string[]> {
       ids.push(id);
     }
     return ids;
+  } finally {
+    await pool.end();
+  }
+}
+
+export interface Organizer {
+  owner: Client;
+  orgId: string;
+  /** Calls the API as this organization's API key. */
+  api: (
+    method: NonNullable<InjectOptions['method']>,
+    url: string,
+    body?: object,
+    headers?: Record<string, string>,
+  ) => Promise<LightMyRequestResponse>;
+}
+
+/** A verified owner with a fresh organization and an API key for it. */
+export async function createOrganizer(t: TestApp, label = 'organizer'): Promise<Organizer> {
+  const owner = await signUpVerified(t, uniqueEmail(label), `${label} owner`);
+  const org = await owner.request('POST', '/v1/auth/organization/create', {
+    body: { name: `${label} org`, slug: `${label}-${randomUUID().slice(0, 8)}` },
+  });
+  const orgId = org.json<{ id: string }>().id;
+  const key = await owner.request('POST', '/v1/api-keys', { body: { name: 'tests' } });
+  const apiKey = key.json<{ key: string }>().key;
+  const api: Organizer['api'] = (method, url, body, headers = {}) =>
+    t.http.inject({ method, url, payload: body, headers: { authorization: `Bearer ${apiKey}`, ...headers } });
+  return { owner, orgId, api };
+}
+
+/** Invites a new user as a plain member of the organizer's org and returns them signed in, acting in that org. */
+export async function inviteMember(t: TestApp, organizer: Organizer): Promise<Client> {
+  const email = uniqueEmail('member');
+  await organizer.owner.request('POST', '/v1/auth/organization/invite-member', { body: { email, role: 'member' } });
+  const invitationId = t.mail.linkSentTo(email).pathname.split('/').pop() ?? '';
+  const member = await signUpVerified(t, email, 'Plain Member');
+  await member.request('POST', '/v1/auth/organization/accept-invitation', { body: { invitationId } });
+  return member;
+}
+
+/** Runs one statement as the schema owner (bypassing row-level security), to set up or inspect state directly. */
+export async function ownerQuery<Row extends Record<string, unknown>>(text: string, values: unknown[] = []): Promise<Row[]> {
+  const pool = new Pool({ connectionString: inject('ownerDatabaseUrl') });
+  try {
+    return (await pool.query<Row>(text, values)).rows;
   } finally {
     await pool.end();
   }

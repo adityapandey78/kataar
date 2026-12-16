@@ -21,6 +21,8 @@ export class IdempotencyService {
   claim(orgId: string, key: string, requestHash: string): Promise<Claim> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const match = and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.key, key));
+      // ponytail: an expired key is deleted only when the same key comes back; add a sweeper job in apps/worker when
+      // the table passes a few million rows.
       await tx.delete(idempotencyKeys).where(and(match, lt(idempotencyKeys.createdAt, sql`now() - ${RETENTION}`)));
 
       const inserted = await tx
