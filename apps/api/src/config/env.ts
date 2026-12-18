@@ -1,18 +1,46 @@
 import { z } from 'zod';
+import { MAX_PLATFORM_FEE_BPS } from '../modules/ledger/domain/postings.js';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(4100),
-  API_URL: z.url(),
-  WEB_URL: z.url(),
-  DATABASE_URL: z.url(),
-  VALKEY_URL: z.url(),
-  BETTER_AUTH_SECRET: z.string().min(32),
-  SMTP_URL: z.url(),
-  MAIL_FROM: z.string().min(3),
-  /** Requests per minute from one client address; 0 turns the limit off (load tests). */
-  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
-});
+const secret = z.string().min(1).optional();
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(4100),
+    API_URL: z.url(),
+    WEB_URL: z.url(),
+    DATABASE_URL: z.url(),
+    VALKEY_URL: z.url(),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    SMTP_URL: z.url(),
+    MAIL_FROM: z.string().min(3),
+    /** Requests per minute from one client address; 0 turns the limit off (load tests). */
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
+    /** Kataar's fee on each sale, in basis points (200 = 2%), charged to the organizer. */
+    PLATFORM_FEE_BPS: z.coerce.number().int().min(0).max(MAX_PLATFORM_FEE_BPS).default(200),
+    /** Schema holding the workflow engine's tables, created by `db:migrate`. */
+    DBOS_SCHEMA: z.string().regex(/^[a-z_][a-z0-9_]{0,62}$/).default('dbos'),
+    // A payment provider is enabled when all of its credentials are set.
+    RAZORPAY_API_URL: z.url().default('https://api.razorpay.com'),
+    RAZORPAY_KEY_ID: secret,
+    RAZORPAY_KEY_SECRET: secret,
+    RAZORPAY_WEBHOOK_SECRET: secret,
+    STRIPE_API_URL: z.url().default('https://api.stripe.com'),
+    STRIPE_SECRET_KEY: secret,
+    STRIPE_WEBHOOK_SECRET: secret,
+  })
+  .superRefine((env, context) => {
+    const providers = {
+      Razorpay: [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET],
+      Stripe: [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET],
+    };
+    for (const [name, credentials] of Object.entries(providers)) {
+      const set = credentials.filter(Boolean).length;
+      if (set > 0 && set < credentials.length) {
+        context.addIssue({ code: 'custom', message: `${name} needs all of its credentials, or none`, path: [name] });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

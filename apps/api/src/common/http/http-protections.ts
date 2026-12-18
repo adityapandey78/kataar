@@ -35,7 +35,10 @@ export function registerHttpProtections(fastify: FastifyInstance, env: Env, valk
   // ponytail: one fixed 60 s window per client address. Per-API-key and sliding limits belong to the edge Gate
   // (Phase 4). Behind a load balancer, set Fastify's trustProxy so request.ip is the real client.
   fastify.addHook('onRequest', async (request, reply) => {
-    if (UNLIMITED_PATHS.has(request.url)) return;
+    const path = request.url.split('?', 1)[0] ?? '';
+    // Webhooks come from a few provider addresses at sale speed; their signature is what keeps others out.
+    // ponytail: unlimited by address; allow only the providers' published IP ranges at the edge before launch.
+    if (UNLIMITED_PATHS.has(path) || path.startsWith('/v1/webhooks/')) return;
     const key = `ratelimit:ip:${request.ip}`;
     try {
       const count = await incrementWithExpiry(valkey, key, RATE_LIMIT_WINDOW_SECONDS);

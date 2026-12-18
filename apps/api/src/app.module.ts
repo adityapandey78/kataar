@@ -6,11 +6,14 @@ import { DbModule } from './common/db/db.module.js';
 import { DomainErrorFilter } from './common/errors/domain-error.filter.js';
 import { IdempotencyModule } from './common/idempotency/idempotency.module.js';
 import { MailModule } from './common/mail/mail.module.js';
+import { WorkflowsModule } from './common/workflows/workflows.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { CheckoutModule } from './modules/checkout/checkout.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { PaymentsModule } from './modules/payments/payment-providers.js';
 
 @Module({
   imports: [
@@ -24,6 +27,9 @@ import { HealthModule } from './modules/health/health.module.js';
     IdempotencyModule,
     HealthModule,
     CatalogModule,
+    PaymentsModule,
+    CheckoutModule,
+    WorkflowsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: DomainErrorFilter }],
 })

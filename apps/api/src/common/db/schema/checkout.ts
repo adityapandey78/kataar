@@ -1,0 +1,98 @@
+import { sql } from 'drizzle-orm';
+import { bigint, check, foreignKey, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { CHECKOUT_STATUSES, REFUND_REASONS, REFUND_STATUSES } from '../../../modules/checkout/domain/checkout-lifecycle.js';
+import { PAYMENT_PROVIDER_NAMES } from '../../../modules/payments/payment-provider.js';
+import { organization } from './auth.js';
+import { bookings, holds } from './inventory.js';
+import { tenantIsolation, tenantOrgId } from './rls.js';
+
+export const checkoutStatus = pgEnum('checkout_status', CHECKOUT_STATUSES);
+export const paymentProvider = pgEnum('payment_provider', PAYMENT_PROVIDER_NAMES);
+export const refundReason = pgEnum('refund_reason', REFUND_REASONS);
+export const refundStatus = pgEnum('refund_status', REFUND_STATUSES);
+
+/** A buyer paying for one hold. Its id is also the id of the workflow that drives it. */
+export const checkouts = pgTable(
+  'checkouts',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId('restrict'),
+    holdId: uuid('hold_id')
+      .notNull()
+      .references(() => holds.id, { onDelete: 'restrict' }),
+    provider: paymentProvider('provider').notNull(),
+    status: checkoutStatus('status').notNull().default('opening'),
+    // Snapshotted when the checkout opens, so later price or fee changes never alter this sale.
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    feeBps: integer('fee_bps').notNull(),
+    providerOrderRef: text('provider_order_ref'),
+    providerPaymentId: text('provider_payment_id'),
+    // What the storefront hands the provider's checkout script. Never secret.
+    clientParams: jsonb('client_params').$type<Record<string, string>>(),
+    bookingId: uuid('booking_id').references(() => bookings.id, { onDelete: 'restrict' }),
+    failureReason: text('failure_reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // One live checkout per hold. A checkout whose payment could not be opened frees the hold for another try.
+    uniqueIndex('checkouts_open_hold_unique').on(table.holdId).where(sql`${table.status} <> 'failed'`),
+    unique('checkouts_org_id_unique').on(table.orgId, table.id),
+    check('checkouts_amount_positive', sql`${table.amountMinor} > 0`),
+    check('checkouts_completed_has_booking', sql`${table.status} <> 'completed' or ${table.bookingId} is not null`),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+/** Money going back to a buyer: one payment, refunded in full. */
+export const refunds = pgTable(
+  'refunds',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId('restrict'),
+    checkoutId: uuid('checkout_id').notNull(),
+    providerPaymentId: text('provider_payment_id').notNull(),
+    reason: refundReason('reason').notNull(),
+    status: refundStatus('status').notNull().default('pending'),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    providerRefundId: text('provider_refund_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // One refund per payment, however many times it is asked for.
+    unique('refunds_payment_unique').on(table.checkoutId, table.providerPaymentId),
+    foreignKey({
+      name: 'refunds_checkout_same_org_fk',
+      columns: [table.orgId, table.checkoutId],
+      foreignColumns: [checkouts.orgId, checkouts.id],
+    }).onDelete('restrict'),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+/**
+ * Which organization and checkout a provider's order or payment id belongs to. Webhooks arrive with no tenant, so
+ * this platform table has no row-level security: it holds only ids, and is how a webhook finds its tenant.
+ */
+export const paymentRoutes = pgTable(
+  'payment_routes',
+  {
+    provider: paymentProvider('provider').notNull(),
+    providerRef: text('provider_ref').notNull(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'restrict' }),
+    checkoutId: uuid('checkout_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.provider, table.providerRef] }),
+    foreignKey({
+      name: 'payment_routes_checkout_same_org_fk',
+      columns: [table.orgId, table.checkoutId],
+      foreignColumns: [checkouts.orgId, checkouts.id],
+    }).onDelete('restrict'),
+  ],
+);

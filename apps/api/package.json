@@ -12,13 +12,14 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "drizzle-kit migrate && node --env-file-if-exists=../../.env scripts/migrate-workflows.ts",
     "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",
+    "@dbos-inc/dbos-sdk": "5.7.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-fastify": "12.6.3",

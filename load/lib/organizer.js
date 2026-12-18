@@ -41,7 +41,7 @@ export function createOrganizer() {
   return expectStatus(key, 201, 'api key').json('key');
 }
 
-/** Creates the venue and a priced event, publishes it, and returns the event id with every reserved seat id. */
+/** Creates the venue and a priced event, publishes it, and returns the event id, its section ids and every reserved seat id. */
 export function eventOnSale(apiKey, venue, ticketPriceMinor = 250000) {
   const auth = authHeaders(apiKey);
   const createdVenue = expectStatus(http.post(`${API}/v1/venues`, JSON.stringify(venue), auth), 201, 'venue').json();
@@ -66,12 +66,14 @@ export function eventOnSale(apiKey, venue, ticketPriceMinor = 250000) {
   ).json();
   expectStatus(http.post(`${API}/v1/events/${event.id}/publish`, null, authOnly(apiKey)), 200, 'publish');
 
-  const seatIds = createdVenue.sections.flatMap((section) =>
-    expectStatus(http.get(`${API}/v1/events/${event.id}/seats?sectionId=${section.id}`, auth), 200, 'seats')
-      .json('seats')
-      .map((seat) => seat.seatId),
-  );
-  return { eventId: event.id, seatIds };
+  const seatIds = createdVenue.sections
+    .filter((section) => section.kind === 'reserved')
+    .flatMap((section) =>
+      expectStatus(http.get(`${API}/v1/events/${event.id}/seats?sectionId=${section.id}`, auth), 200, 'seats')
+        .json('seats')
+        .map((seat) => seat.seatId),
+    );
+  return { eventId: event.id, sectionIds: createdVenue.sections.map((section) => section.id), seatIds };
 }
 
 /** A reserved-seating venue: `sections` blocks of `rows` rows with `seatsPerRow` seats. */

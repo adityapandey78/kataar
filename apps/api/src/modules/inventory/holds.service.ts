@@ -2,15 +2,16 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '../../common/clock/clock.js';
 import { oneRow, type Tx } from '../../common/db/db.js';
-import { bookings, eventSeats, events, gaBuckets, holdGaItems, holds, ticketTypes } from '../../common/db/schema/index.js';
+import { bookings, eventSeats, eventSections, events, gaBuckets, holdGaItems, holds, ticketTypes, venueSections } from '../../common/db/schema/index.js';
 import { TenantDb } from '../../common/db/tenant-db.service.js';
 import { ConflictError, DomainError } from '../../common/errors/domain-error.js';
 import type { Principal } from '../../common/types/principal.js';
 import { auditActorFor } from '../audit/audit-actor.js';
+import type { AuditActor } from '../audit/audit.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import { assertManager } from '../auth/permissions.js';
 import { allocateAcrossBuckets, type BucketAllocation } from './domain/ga-buckets.js';
-import { assertConfirmable, assertEventOnSale, isSeatFree, releaseAction } from './domain/hold-lifecycle.js';
+import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, isSeatFree, releaseAction } from './domain/hold-lifecycle.js';
 import { type GeneralAdmissionLine, normalizeHoldRequest } from './domain/hold-request.js';
 import { holdTotal } from './domain/pricing.js';
 import type { PlaceHoldDto } from './dto/place-hold.dto.js';
@@ -47,14 +48,66 @@ export class HoldsService {
     }
   }
 
-  // ponytail: confirm sells without payment; in Phase 2 only the checkout workflow confirms, after the payment webhook.
+  /**
+   * Confirms a hold sold outside Kataar's payments: a box office sale or complimentary tickets. Money that does not
+   * pass through Kataar is not in its ledger. A hold whose checkout is open waits for that payment instead.
+   */
   confirm(principal: Principal, holdId: string) {
     assertManager(principal);
-    const { orgId } = principal;
-    return this.tenantDb.withTenant(orgId, async (tx) => {
+    return this.tenantDb.withTenant(principal.orgId, (tx) =>
+      this.confirmInTransaction(tx, principal.orgId, holdId, auditActorFor(principal), null),
+    );
+  }
+
+  /** Confirms a hold its checkout has been paid for, inside the checkout's transaction (with its ledger entry). */
+  confirmForCheckout(tx: Tx, orgId: string, holdId: string, checkoutId: string) {
+    return this.confirmInTransaction(tx, orgId, holdId, { type: 'system' }, checkoutId);
+  }
+
+  /**
+   * Locks a hold a checkout is starting for, and says which checkout already owns it. A hold no checkout owns yet must
+   * still be confirmable.
+   */
+  async lockForCheckout(tx: Tx, holdId: string) {
+    const hold = await lockHold(tx, holdId);
+    if (hold.checkoutId === null) assertConfirmable(hold, this.clock.now());
+    return { checkoutId: hold.checkoutId, totalMinor: hold.totalMinor, currency: hold.currency, expiresAt: hold.expiresAt };
+  }
+
+  /** Until the hold expires, only this checkout can confirm it, and it cannot be released (null frees it again). */
+  async setCheckout(tx: Tx, holdId: string, checkoutId: string | null): Promise<void> {
+    await tx.update(holds).set({ checkoutId }).where(eq(holds.id, holdId));
+  }
+
+  /** Cancels a sold booking and puts its seats and places back on sale, once. False if it was already cancelled. */
+  async cancelBooking(tx: Tx, bookingId: string): Promise<boolean> {
+    const [booking] = await tx
+      .select({ eventId: bookings.eventId, holdId: bookings.holdId, cancelledAt: bookings.cancelledAt, seatIds: holds.seatIds })
+      .from(bookings)
+      .innerJoin(holds, eq(holds.id, bookings.holdId))
+      .where(eq(bookings.id, bookingId))
+      .for('update', { of: bookings });
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.cancelledAt !== null) return false;
+
+    if (booking.seatIds.length > 0) {
+      await tx
+        .update(eventSeats)
+        .set({ status: 'available', bookingId: null })
+        .where(and(eq(eventSeats.eventId, booking.eventId), inArray(eventSeats.seatId, booking.seatIds), eq(eventSeats.bookingId, bookingId)));
+    }
+    for (const item of await gaItemsOf(tx, [booking.holdId])) {
+      await tx.update(gaBuckets).set({ sold: sql`${gaBuckets.sold} - ${item.quantity}` }).where(eq(gaBuckets.id, item.bucketId));
+    }
+    await tx.update(bookings).set({ cancelledAt: this.clock.now() }).where(eq(bookings.id, bookingId));
+    return true;
+  }
+
+  private async confirmInTransaction(tx: Tx, orgId: string, holdId: string, actor: AuditActor, checkoutId: string | null) {
       const hold = await lockHold(tx, holdId);
       const now = this.clock.now(); // read after the lock, which may have been waited for
       assertConfirmable(hold, now);
+      assertNoOpenPayment(hold, now, checkoutId);
 
       const booking = oneRow(
         await tx
@@ -80,7 +133,7 @@ export class HoldsService {
       await tx.update(holds).set({ status: 'confirmed' }).where(eq(holds.id, holdId));
 
       await this.audit.record(tx, orgId, {
-        actor: auditActorFor(principal),
+        actor,
         action: 'booking.created',
         target: { type: 'booking', id: booking.id },
         metadata: { holdId, totalMinor: hold.totalMinor, currency: hold.currency },
@@ -95,7 +148,6 @@ export class HoldsService {
         seatIds: soldSeats.map((seat) => seat.seatId).toSorted(),
         generalAdmission: quantitiesBySection(gaItems),
       };
-    });
   }
 
   release(principal: Principal, holdId: string): Promise<void> {
@@ -106,6 +158,7 @@ export class HoldsService {
         case 'nothing':
           return;
         case 'free_inventory':
+          assertNoOpenPayment(hold, this.clock.now(), null);
           await freeHeldInventory(tx, hold.eventId, [{ id: holdId, seatIds: hold.seatIds }]);
           await tx.update(holds).set({ status: 'released' }).where(eq(holds.id, holdId));
           return;
@@ -194,6 +247,7 @@ async function lockHold(tx: Tx, holdId: string) {
       totalMinor: holds.totalMinor,
       currency: holds.currency,
       seatIds: holds.seatIds,
+      checkoutId: holds.checkoutId,
     })
     .from(holds)
     .where(eq(holds.id, holdId))
@@ -247,11 +301,20 @@ async function assertSeatsBelongToEvent(tx: Tx, eventId: string, seatIds: string
 /** The price of each general admission line. Throws `hold.unknown_section` for a section that is not general admission in this event. */
 async function gaPriceLines(tx: Tx, eventId: string, lines: GeneralAdmissionLine[]) {
   if (lines.length === 0) return [];
+  // Priced from the event's static section map, never from ga_buckets: every hold and sale rewrites those few rows,
+  // and reading them here made concurrent buyers queue on the same pages (7.5 ms a query at 150 checkouts/s).
   const sections = await tx
-    .selectDistinct({ sectionId: gaBuckets.sectionId, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
-    .from(gaBuckets)
-    .innerJoin(ticketTypes, eq(ticketTypes.id, gaBuckets.ticketTypeId))
-    .where(and(eq(gaBuckets.eventId, eventId), inArray(gaBuckets.sectionId, lines.map((line) => line.sectionId))));
+    .select({ sectionId: eventSections.sectionId, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
+    .from(eventSections)
+    .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
+    .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
+    .where(
+      and(
+        eq(eventSections.eventId, eventId),
+        inArray(eventSections.sectionId, lines.map((line) => line.sectionId)),
+        eq(venueSections.kind, 'general_admission'),
+      ),
+    );
   const priceBySection = new Map(sections.map(({ sectionId, ...price }) => [sectionId, price]));
 
   return lines.map((line) => {

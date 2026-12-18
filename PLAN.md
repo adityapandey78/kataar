@@ -113,6 +113,9 @@ Numbers every phase designs for. "Proven in" is where the load test lives; until
     - No secrets in logs or stored responses.
 - **Performance budgets.** Every hot endpoint has a p99 budget. Each phase ends with a load test, and its results
   are committed in `docs/benchmarks/`.
+- **Decision records.** Each phase keeps `docs/decisions/phase-<n>.md`: scope, high-level and low-level design,
+  every decision with the alternatives weighed and the reason, the concepts it rests on, how it is proven, and what
+  was deferred. Written while building, not after.
 - **Operable.** Traces from edge to ledger, RED metrics, SLOs with error budgets, and a runbook for every alert.
 - **Branches and PRs.** Every module or phase is built on its own branch and reaches `master` only through a pull
   request with CI green. Nothing is pushed to `master` directly.
@@ -151,15 +154,17 @@ service only when load data says so.
 ### 3.1 Inventory engine (the heart)
 
 - **Reserved seats:** one row per seat per event with `status`, `hold_id`, `hold_expires_at`, `booking_id`.
-  Hold = a single conditional `UPDATE ... WHERE status = 'available' OR (status = 'held' AND hold_expires_at < now())`.
-  All-or-nothing for multi-seat holds. Expired holds are free by definition, so correctness never depends on a
-  sweeper (the sweeper only cleans up and notifies).
+  A hold locks its seats with `SELECT ... FOR UPDATE SKIP LOCKED` in seat-id order, checks each is free, then marks
+  them held, all in one transaction: all-or-nothing, and a seat another buyer is mid-way through counts as taken
+  instead of making the buyer wait. Expired holds are free by definition, so correctness never depends on a sweeper
+  (the sweeper only cleans up and notifies).
 - **Second line of defense:** the seat row is the only place a sale is recorded (one row per event and seat, one
   `booking_id`), and CHECK constraints tie each status to its hold or booking, so even an app bug cannot sell a seat
   twice.
 - **General admission:** capacity split across N bucket rows with `CHECK (held + sold <= capacity)` to avoid a
   single hot row under contention. Buckets rebalance as they drain.
-- **Holds** expire on a TTL (default 8 min); confirm only succeeds on an unexpired hold owned by the caller.
+- **Holds** expire on a TTL (default 8 min); confirm only succeeds on an unexpired hold of the caller's organization
+  (row-level security), and in Phase 2 only through the checkout workflow once payment is captured.
 
 ### 3.2 Gate (waiting room)
 
@@ -176,12 +181,13 @@ service only when load data says so.
 - Changes batched every 250 ms into compact deltas, pushed over SSE (CDN-friendly, works over HTTP/3).
 - Client renders with PixiJS v8 (WebGPU/WebGL) so 50k-seat stadiums stay at 60 fps.
 
-### 3.4 Checkout workflow (durable)
+### 3.4 Checkout (durable where it calls out)
 
-hold seats → create payment order → wait for payment webhook (durable wait) → confirm seats + post ledger entries in
-one transaction → issue tickets → outbox events (email, organizer webhook).
-Compensations: payment never arrives → hold expires; paid but confirm fails → automatic refund + alert. Duplicate
-webhooks are no-ops via idempotency keys.
+hold seats → open the payment at the provider → the signed payment webhook settles it in one transaction (confirm
+seats + post the sale + complete the checkout) → issue tickets → outbox events (email, organizer webhook).
+No per-checkout timer: the hold's expiry is the deadline. Payment after expiry, or a second payment, starts a durable
+refund workflow (DBOS) keyed by the payment, so it runs once however often it is asked for. Duplicate webhooks are
+no-ops. Details and reasons: `docs/decisions/phase-2.md` (D20 to D36).
 
 ---
 
@@ -292,6 +298,13 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 - Double-entry ledger: buyer payment, platform fee, GST, organizer payable; daily reconciliation job.
 - **DoD:** chaos suite (duplicate, delayed, out-of-order webhooks; worker killed mid-workflow) leaves zero
   double charges, zero paid-without-ticket, ledger balanced; 1k checkouts/s sustained in a load test.
+- **Status: chaos DoD met; 1k checkouts/s estimated, not shown.** The chaos suite (SIGKILL mid-refund and mid-burst,
+  seeded storms of duplicated, late and out-of-order webhooks) leaves no double charge, no paid-without-ticket and
+  the ledger at zero for every unbooked payment. One API process sustains 200 checkouts/s with every call's p99
+  under 50 ms; the laptop runs out of cores near 250, so 1k/s (about 5 API processes and 5 Postgres cores by the
+  measured costs) moves to staging with Phase 8 ([results](docs/benchmarks/phase-2.md)). The design changed from a
+  workflow per checkout to two short transactions plus durable refund workflows (D20). Still to do: a sandbox run
+  against real Razorpay and Stripe test mode, with test keys in `.env`. Decisions: `docs/decisions/phase-2.md`.
 
 ### Phase 3: Storefront, seat map, tickets
 - Next.js storefront and checkout; PixiJS seat map with live SSE availability.

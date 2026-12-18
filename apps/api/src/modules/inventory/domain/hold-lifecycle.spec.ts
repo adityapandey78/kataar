@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode, outcomeOf } from '../../../../test/unit/domain-error.js';
-import { assertConfirmable, assertEventOnSale, HOLD_STATUSES, isSeatFree, releaseAction, type HoldStatus } from './hold-lifecycle.js';
+import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, HOLD_STATUSES, type HoldStatus, isSeatFree, releaseAction } from './hold-lifecycle.js';
 
 const now = new Date('2027-01-10T10:00:00.000Z');
 const secondsFromNow = (seconds: number) => new Date(now.getTime() + seconds * 1000);
@@ -69,5 +69,31 @@ describe('releaseAction', () => {
       { ok: 'nothing' },
       { ok: 'nothing' },
     ]);
+  });
+});
+
+describe('assertNoOpenPayment', () => {
+  const later = secondsFromNow(60);
+  const earlier = secondsFromNow(-1);
+
+  it('lets anyone act on a hold with no checkout', () => {
+    expect(errorCode(() => assertNoOpenPayment({ checkoutId: null, expiresAt: later }, now, null))).toBe('no-error');
+  });
+
+  it('lets the checkout that owns the payment act on its hold', () => {
+    expect(errorCode(() => assertNoOpenPayment({ checkoutId: 'c1', expiresAt: later }, now, 'c1'))).toBe('no-error');
+  });
+
+  it.each([
+    ['a direct confirm or release', null],
+    ['another checkout', 'c2'],
+  ])('refuses %s while the payment is open', (_case, actingCheckout) => {
+    expect(errorCode(() => assertNoOpenPayment({ checkoutId: 'c1', expiresAt: later }, now, actingCheckout))).toBe(
+      'hold.checkout_in_progress',
+    );
+  });
+
+  it('stops protecting the hold once it has expired: its payment can no longer complete', () => {
+    expect(errorCode(() => assertNoOpenPayment({ checkoutId: 'c1', expiresAt: earlier }, now, null))).toBe('no-error');
   });
 });

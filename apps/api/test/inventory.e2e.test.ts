@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eventFor, type PublishedEvent, publishedEvent, smallTheatre, standingClub, type VenueResponse } from './fixtures.js';
-import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from './support.js';
+import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, pgCode, type TestApp } from './support.js';
 
 interface SectionAvailability {
   sectionId: string;
@@ -187,6 +188,19 @@ describe('inventory: availability, holds, confirm, release (e2e)', () => {
       });
       expect(await availability(event.event.id)).toEqual({ [stalls(event)]: 8, [floor(event)]: 299 });
       expect((await organizer.api('POST', `/v1/holds/${hold.id}/confirm`)).json()).toMatchObject({ code: 'hold.not_active' });
+    });
+
+    it('lets a sold seat point only at a booking that exists', async () => {
+      const event = await theatre();
+      const [seatId] = await seatIds(event, 1);
+
+      const madeUp = ownerQuery("update event_seats set status = 'sold', booking_id = $1 where event_id = $2 and seat_id = $3", [
+        randomUUID(),
+        event.event.id,
+        seatId,
+      ]);
+
+      await expect(madeUp.catch(pgCode)).resolves.toBe('23503');
     });
 
     it('records the booking in the audit trail', async () => {

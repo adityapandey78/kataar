@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { HOLD_STATUSES, SEAT_STATUSES } from '../../../modules/inventory/domain/hold-lifecycle.js';
 import { events, ticketTypes, venueSeats, venueSections } from './catalog.js';
 import { tenantIsolation, tenantOrgId } from './rls.js';
@@ -34,7 +34,8 @@ export const eventSeats = pgTable(
     status: seatStatus('status').notNull().default('available'),
     holdId: uuid('hold_id'),
     holdExpiresAt: timestamp('hold_expires_at', { withTimezone: true }),
-    bookingId: uuid('booking_id'),
+    // No index needed: Postgres checks the reference against bookings' primary key.
+    bookingId: uuid('booking_id').references((): AnyPgColumn => bookings.id, { onDelete: 'restrict' }),
   },
   (table) => [
     // One row per event and seat, with a single booking_id: a seat cannot be sold twice.
@@ -99,6 +100,8 @@ export const holds = pgTable(
     currency: text('currency').notNull(),
     // The seats this hold took. Confirm checks it sold every one, so a seat lost to another buyer never goes unnoticed.
     seatIds: uuid('seat_ids').array().notNull(),
+    // Set when a checkout opens a payment for this hold: from then on only that checkout may confirm it, until it expires.
+    checkoutId: uuid('checkout_id'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
@@ -147,6 +150,8 @@ export const bookings = pgTable(
     totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
     currency: text('currency').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    // Set when the booking is refunded and its seats go back on sale.
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   },
   (table) => [
     unique('bookings_hold_unique').on(table.holdId),

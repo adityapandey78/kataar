@@ -1,8 +1,8 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { ConflictError, DomainError } from './domain-error.js';
+import { BadRequestError, ConflictError, DomainError, UpstreamError } from './domain-error.js';
 
-/** Answers a broken business rule with 422, or 409 when it clashes with current state, plus its stable code. */
+/** Answers a domain error with its status (see `statusOf`) and its stable code. */
 @Catch(DomainError)
 export class DomainErrorFilter implements ExceptionFilter<DomainError> {
   catch(error: DomainError, host: ArgumentsHost): void {
@@ -12,9 +12,16 @@ export class DomainErrorFilter implements ExceptionFilter<DomainError> {
 }
 
 export function domainErrorResponse(error: DomainError) {
-  const status = error instanceof ConflictError ? 409 : 422;
+  const status = statusOf(error);
   return {
     status,
     body: { statusCode: status, code: error.code, message: error.message, ...(error.details && { details: error.details }) },
   };
+}
+
+function statusOf(error: DomainError): number {
+  if (error instanceof ConflictError) return 409;
+  if (error instanceof BadRequestError) return 400;
+  if (error instanceof UpstreamError) return 502;
+  return 422;
 }
