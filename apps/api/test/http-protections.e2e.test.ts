@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './support.js';
 
-/** A fresh documentation-range address per run, so counters left in Valkey by an earlier run never interfere. */
-const clientAddress = () => `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+/** A different documentation-range address for each use: every test counts from zero (Valkey is fresh per run). */
+let addressesUsed = 0;
+const clientAddress = () => `203.0.113.${++addressesUsed}`;
 
 describe('HTTP protections (e2e)', () => {
   let testApp: TestApp;
@@ -35,6 +36,16 @@ describe('HTTP protections (e2e)', () => {
     const remoteAddress = clientAddress();
     for (let i = 0; i < 6; i++) {
       expect((await testApp.http.inject({ method: 'GET', url: '/healthz', remoteAddress })).statusCode).toBe(200);
+      expect((await testApp.http.inject({ method: 'GET', url: `/healthz?probe=${i}`, remoteAddress })).statusCode).toBe(200);
+    }
+  });
+
+  it('never rate limits payment webhooks, which arrive from a few provider addresses at sale speed', async () => {
+    const remoteAddress = clientAddress();
+    for (let i = 0; i < 6; i++) {
+      const res = await testApp.http.inject({ method: 'POST', url: '/v1/webhooks/razorpay', payload: {}, remoteAddress });
+      // No provider is configured here, so the route answers 404; what matters is that it is never 429.
+      expect(res.statusCode).toBe(404);
     }
   });
 });

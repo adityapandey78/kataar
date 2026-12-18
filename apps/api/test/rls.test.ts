@@ -4,11 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import type { Db } from '../src/common/db/db.js';
 import * as schema from '../src/common/db/schema/index.js';
-import { auditEvents, idempotencyKeys } from '../src/common/db/schema/index.js';
+import { auditEvents, idempotencyKeys, paymentRoutes } from '../src/common/db/schema/index.js';
 import { TenantDb } from '../src/common/db/tenant-db.service.js';
 import { seedOrganizations } from './support.js';
 
 const event = (orgId: string, action: string) => ({ orgId, actorType: 'system' as const, action });
+const key = (orgId: string) => ({ orgId, key: 'same-key', requestHash: 'h', state: 'in_progress' as const });
 
 describe('row-level security (tenant isolation)', () => {
   // One connection, so every query below reuses it: proves the org setting never outlives its transaction.
@@ -46,13 +47,30 @@ describe('row-level security (tenant isolation)', () => {
   });
 
   it('only updates the current org rows', async () => {
-    const updated = await tenantDb.withTenant(orgA, (tx) =>
-      tx.update(auditEvents).set({ action: 'tampered' }).returning({ orgId: auditEvents.orgId }),
-    );
-    expect(updated.every((row) => row.orgId === orgA)).toBe(true);
+    await tenantDb.withTenant(orgA, (tx) => tx.insert(idempotencyKeys).values(key(orgA)));
+    await tenantDb.withTenant(orgB, (tx) => tx.insert(idempotencyKeys).values(key(orgB)));
 
-    const seenByB = await tenantDb.withTenant(orgB, (tx) => tx.select().from(auditEvents));
-    expect(seenByB.map((e) => e.action)).toEqual(['b.happened']);
+    const updated = await tenantDb.withTenant(orgA, (tx) =>
+      tx.update(idempotencyKeys).set({ requestHash: 'tampered' }).returning({ orgId: idempotencyKeys.orgId }),
+    );
+    expect(updated.map((row) => row.orgId)).toEqual([orgA]);
+
+    const seenByB = await tenantDb.withTenant(orgB, (tx) => tx.select().from(idempotencyKeys));
+    expect(seenByB.map((row) => row.requestHash)).toEqual(['h']);
+  });
+
+  it.each([
+    ['change', () => tenantDb.withTenant(orgA, (tx) => tx.update(auditEvents).set({ action: 'tampered' }))],
+    ['delete', () => tenantDb.withTenant(orgA, (tx) => tx.delete(auditEvents))],
+  ])('does not let the app role %s audit events, even its own org\'s: the trail is append-only', async (_action, attempt) => {
+    await expect(attempt()).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it.each([
+    ['change', () => tenantDb.withTenant(orgA, (tx) => tx.update(paymentRoutes).set({ orgId: orgB }))],
+    ['delete', () => tenantDb.withTenant(orgA, (tx) => tx.delete(paymentRoutes))],
+  ])('does not let the app role %s payment routes: where a payment belongs is written once', async (_action, attempt) => {
+    await expect(attempt()).rejects.toMatchObject({ cause: { code: '42501' } });
   });
 
   it('does not let the app role switch row-level security off', async () => {

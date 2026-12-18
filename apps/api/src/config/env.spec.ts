@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { loadEnv } from './env.js';
+
+const required = {
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgres://kataar_app:kataar_app@localhost:5432/kataar',
+  VALKEY_URL: 'redis://localhost:6379',
+  BETTER_AUTH_SECRET: 'a-test-secret-that-is-long-enough-0123456789',
+  SMTP_URL: 'smtp://localhost:1025',
+  MAIL_FROM: 'Kataar <test@kataar.local>',
+  API_URL: 'http://localhost:4000',
+  WEB_URL: 'http://localhost:3000',
+};
+
+describe('loadEnv: payments', () => {
+  it('enables no provider and charges 2% by default', () => {
+    const env = loadEnv(required);
+    expect(env).toMatchObject({ PLATFORM_FEE_BPS: 200, DBOS_SCHEMA: 'dbos', RAZORPAY_API_URL: 'https://api.razorpay.com' });
+    expect(env.RAZORPAY_KEY_ID).toBeUndefined();
+  });
+
+  it('accepts a provider with all of its credentials', () => {
+    expect(() => loadEnv({ ...required, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x' })).not.toThrow();
+  });
+
+  it.each([
+    ['Razorpay', { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'secret' }],
+    ['Stripe', { STRIPE_SECRET_KEY: 'sk_test_x' }],
+  ])('refuses to start with only some of the %s credentials', (name, credentials) => {
+    expect(() => loadEnv({ ...required, ...credentials })).toThrow(`${name} needs all of its credentials, or none`);
+  });
+
+  it.each(['-1', '2001', '1.5'])('refuses a platform fee of %s basis points', (fee) => {
+    expect(() => loadEnv({ ...required, PLATFORM_FEE_BPS: fee })).toThrow(/PLATFORM_FEE_BPS/);
+  });
+
+  it('refuses a workflow schema name that is not a plain identifier', () => {
+    expect(() => loadEnv({ ...required, DBOS_SCHEMA: 'dbos; drop table x' })).toThrow(/DBOS_SCHEMA/);
+  });
+});

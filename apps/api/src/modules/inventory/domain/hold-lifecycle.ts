@@ -49,3 +49,14 @@ export function releaseAction(status: HoldStatus): ReleaseAction {
       throw new ConflictError('hold.already_confirmed', 'This hold is confirmed; its tickets are sold');
   }
 }
+
+/**
+ * While a checkout's payment is open and the hold has not expired, only that checkout may confirm the hold, and
+ * nobody may release it: the buyer may be paying at that moment. `actingCheckoutId` is null for a direct call.
+ */
+export function assertNoOpenPayment(hold: { checkoutId: string | null; expiresAt: Date }, now: Date, actingCheckoutId: string | null): void {
+  if (hold.checkoutId === null || hold.checkoutId === actingCheckoutId) return;
+  if (now.getTime() < hold.expiresAt.getTime()) {
+    throw new ConflictError('hold.checkout_in_progress', 'A payment is open for this hold; wait for it to complete or expire');
+  }
+}

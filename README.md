@@ -33,6 +33,7 @@ API in watch mode on http://localhost:4100.
 | `pnpm lint` | oxlint |
 | `pnpm test` | Unit and property tests, then integration and e2e tests against real Postgres and Valkey containers |
 | `pnpm load:contention` / `pnpm load:throughput` | k6 load tests against a running API ([results](docs/benchmarks/phase-1.md)) |
+| `pnpm load:checkout` | k6 checkout load test against a running API and the fake payment provider ([results](docs/benchmarks/phase-2.md)) |
 | `pnpm --filter @kataar/api db:generate --name <change>` | Create a migration from schema changes |
 | `pnpm --filter @kataar/api db:migrate` | Apply migrations (as `kataar_owner`) |
 | `pnpm --filter @kataar/api auth:schema` | Regenerate the auth tables after changing auth plugins |
@@ -55,7 +56,15 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (owner/admin to create or publish) | Events at a venue with ticket types; publishing stocks the seats and puts the event on sale |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
 | `POST /v1/events/:id/holds` | session or API key (owner/admin) | Hold seats and general admission places for the event's hold time, all or nothing |
-| `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (owner/admin) | Turn a hold into a booking, or release it |
+| `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (owner/admin) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), or release it; refused while a checkout's payment is open |
+| `POST /v1/holds/:id/checkout` | session or API key (owner/admin) | Open the buyer's payment at Razorpay or Stripe for the hold total; answers with what the provider's checkout script needs (201, or 200 with the checkout already open) |
+| `GET /v1/checkouts/:id` | session or API key | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
+| `POST /v1/checkouts/:id/refund` | session or API key (owner/admin) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
+| `POST /v1/webhooks/:provider` | provider signature | Razorpay and Stripe webhooks: settle payments into bookings and ledger entries, refund payments that cannot become bookings |
+
+Payments are off until a provider has credentials: set the `RAZORPAY_*` or `STRIPE_*` test-mode keys in `.env`
+(see `.env.example`). A provider without them refuses checkouts and answers 404 on its webhook. Money is recorded in
+a double-entry ledger; decisions and reasons are in [docs/decisions](docs/decisions).
 
 Mutating requests accept an `Idempotency-Key` header: a retry with the same key and body returns the stored response
 instead of running twice.

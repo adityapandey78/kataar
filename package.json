@@ -17,6 +17,7 @@
     "lint": "oxlint",
     "test": "pnpm -r test",
     "load:contention": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} grafana/k6:2.4.0 run contention.js",
-    "load:throughput": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} -e RATES -e STEP_SECONDS -e API_URLS grafana/k6:2.4.0 run throughput.js"
+    "load:throughput": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} -e RATES -e STEP_SECONDS -e API_URLS grafana/k6:2.4.0 run throughput.js",
+    "load:checkout": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} -e FAKE_PROVIDER_URL -e RATES -e STEP_SECONDS -e API_URLS grafana/k6:2.4.0 run checkout.js"
   }
 }

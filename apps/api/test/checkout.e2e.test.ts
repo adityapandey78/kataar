@@ -1,0 +1,456 @@
+import { randomUUID } from 'node:crypto';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TenantDb } from '../src/common/db/tenant-db.service.js';
+import { ReconciliationService } from '../src/modules/checkout/reconciliation.service.js';
+import { RefundsService } from '../src/modules/checkout/refunds.service.js';
+import {
+  type Checkout,
+  CheckoutDriver,
+  entriesFor,
+  eventually,
+  fakeProviderEnv,
+  HOLD_TTL_SECONDS,
+  ledgerFor,
+  orderRefOf,
+} from './checkout-driver.js';
+import { FAKE_RAZORPAY, FakePaymentProviders, type WebhookDelivery } from './fakes/payment-providers.js';
+import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, type TestApp } from './support.js';
+
+const FEE_BPS = 200;
+
+describe('checkout (e2e)', () => {
+  let fake: FakePaymentProviders;
+  let testApp: TestApp;
+  let organizer: Organizer;
+
+  beforeAll(async () => {
+    fake = await FakePaymentProviders.start();
+    testApp = await createTestApp([], { PLATFORM_FEE_BPS: FEE_BPS, ...fakeProviderEnv(fake) });
+    organizer = await createOrganizer(testApp, 'checkout');
+    driver = new CheckoutDriver(testApp, organizer, fake);
+  });
+
+  afterAll(async () => {
+    await testApp.app.close();
+    await fake.close();
+  });
+
+  // --- helpers ---
+
+  let driver: CheckoutDriver;
+  const reconcile = () => testApp.app.get(ReconciliationService).runNow();
+
+  // --- opening a payment ---
+
+  describe('opening a payment', () => {
+    it('Razorpay: opens an order for the hold total and returns what Razorpay Checkout needs', async () => {
+      const { hold, checkout, orderRef } = await driver.openCheckout('razorpay');
+
+      expect(checkout).toMatchObject({ holdId: hold.id, provider: 'razorpay', amountMinor: hold.totalMinor, currency: 'INR' });
+      expect(checkout.clientParams).toEqual({ keyId: FAKE_RAZORPAY.keyId, orderId: orderRef });
+      expect(fake.orders.get(orderRef)).toMatchObject({ amount: hold.totalMinor, currency: 'INR', receipt: checkout.id });
+    });
+
+    it('Stripe: opens a PaymentIntent and returns its client secret', async () => {
+      const { checkout, orderRef } = await driver.openCheckout('stripe');
+
+      expect(checkout.clientParams?.clientSecret).toMatch(/^pi_.+_secret_/);
+      expect(fake.orders.get(orderRef)).toMatchObject({ currency: 'inr' });
+    });
+
+    it('keeps one checkout per hold: asking again returns it, asking with another provider is refused', async () => {
+      const event = await driver.theatre();
+      const hold = await driver.heldSeats(event);
+
+      const first = await driver.startCheckout(hold.id, 'razorpay');
+      const again = await driver.startCheckout(hold.id, 'razorpay');
+      const otherProvider = await driver.startCheckout(hold.id, 'stripe');
+
+      expect(first.statusCode).toBe(201);
+      expect(again.statusCode).toBe(200);
+      expect(again.json<Checkout>().id).toBe(first.json<Checkout>().id);
+      expect(otherProvider.statusCode).toBe(409);
+      expect(otherProvider.json()).toMatchObject({ code: 'checkout.exists' });
+    });
+
+    it('gives every concurrent request for the same hold the one payment it recorded', async () => {
+      const hold = await driver.heldSeats(await driver.theatre());
+
+      const answers = await Promise.all(Array.from({ length: 4 }, () => driver.startCheckout(hold.id, 'razorpay')));
+
+      const orderIds = new Set(answers.map((answer) => answer.json<Checkout>().clientParams?.orderId));
+      expect(answers.map((answer) => answer.statusCode).toSorted()).toEqual([200, 200, 200, 201]);
+      expect(orderIds.size).toBe(1);
+      expect(orderIds).toContain((await driver.getCheckout(answers[0]?.json<Checkout>().id ?? '')).clientParams?.orderId);
+    });
+
+    it('refuses a hold that is no longer active', async () => {
+      const event = await driver.theatre();
+      const released = await driver.heldSeats(event, 1);
+      await organizer.api('DELETE', `/v1/holds/${released.id}`);
+
+      const res = await driver.startCheckout(released.id, 'razorpay');
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'hold.not_active' });
+    });
+
+    it.each([
+      ['an unknown provider', { provider: 'paypal' }],
+      ['no provider', {}],
+      ['extra fields', { provider: 'razorpay', amountMinor: 1 }],
+    ])('rejects a request with %s', async (_case, body) => {
+      const hold = await driver.heldSeats(await driver.theatre(), 1);
+      expect((await organizer.api('POST', `/v1/holds/${hold.id}/checkout`, body)).statusCode).toBe(400);
+    });
+  });
+
+  // --- paying ---
+
+  describe('paying', () => {
+    it.each(['razorpay', 'stripe'] as const)('%s: a captured payment becomes a booking, and the sale is in the ledger', async (provider) => {
+      const { event, hold, checkout, orderRef } = await driver.openCheckout(provider);
+
+      expect((await driver.deliver(driver.buyerPays(checkout, orderRef))).statusCode).toBe(200);
+      const done = await driver.settled(checkout.id, (current) => current.status === 'completed');
+
+      expect(done.status).toBe('completed');
+      expect(done.bookingId).toEqual(expect.any(String));
+      expect(await driver.availableIn(event.event.id)).toBe(8);
+      const fee = Math.round((hold.totalMinor * FEE_BPS) / 10_000);
+      const gst = Math.round(fee * 0.18);
+      expect(await ledgerFor(checkout.id)).toEqual({
+        gateway_clearing: hold.totalMinor,
+        organizer_payable: -(hold.totalMinor - fee - gst),
+        platform_fee_revenue: -fee,
+        gst_payable: -gst,
+      });
+    });
+
+    it('a webhook delivered several times at once books once and posts once', async () => {
+      const { checkout, orderRef } = await driver.openCheckout();
+      const delivery = driver.buyerPays(checkout, orderRef);
+
+      const answers = await Promise.all([driver.deliver(delivery), driver.deliver(delivery), driver.deliver(delivery)]);
+      await driver.settled(checkout.id, (current) => current.status === 'completed');
+      await driver.deliver(delivery);
+
+      expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200, 200]);
+      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+      expect((await ownerQuery('select id from bookings where hold_id = $1', [checkout.holdId])).length).toBe(1);
+    });
+
+    it('a failed attempt keeps the checkout open, and a later success completes it', async () => {
+      const { checkout, orderRef } = await driver.openCheckout();
+
+      await driver.deliver(fake.razorpayPaymentFails(orderRef));
+      const afterFailure = await driver.settled(checkout.id, (current) => current.failureReason !== null);
+      await driver.deliver(fake.razorpayPays(orderRef));
+      const done = await driver.settled(checkout.id, (current) => current.status === 'completed');
+
+      expect(afterFailure).toMatchObject({ status: 'awaiting_payment', failureReason: 'Payment declined by bank' });
+      expect(done.status).toBe('completed');
+    });
+
+    it('a failure delivered after the success (out of order) changes nothing', async () => {
+      const { checkout, orderRef } = await driver.openCheckout();
+      const lateFailure = fake.razorpayPaymentFails(orderRef);
+
+      await driver.deliver(fake.razorpayPays(orderRef));
+      await driver.settled(checkout.id, (current) => current.status === 'completed');
+      expect((await driver.deliver(lateFailure)).statusCode).toBe(200);
+
+      expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'completed' });
+      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+    });
+  });
+
+  // --- late payments ---
+
+  describe('payments that arrive too late', () => {
+    it.each(['razorpay', 'stripe'] as const)(
+      '%s: a payment after the hold expired is refunded in full, never booked, and the ledger nets to zero',
+      async (provider) => {
+        const { event, checkout, orderRef } = await driver.openCheckout(provider);
+        testApp.clock.advance(HOLD_TTL_SECONDS + 1);
+
+        await driver.deliver(driver.buyerPays(checkout, orderRef));
+        if (provider === 'razorpay') {
+          // Razorpay refunds settle later, by webhook.
+          const [paymentId = ''] = driver.paymentIdsOf(orderRef);
+          const providerRefund = await eventually(() => fake.refundsOf(paymentId)[0]);
+          await driver.deliver(fake.razorpayRefundSettles(providerRefund?.id ?? ''));
+        }
+        const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+        expect(refunded).toMatchObject({ status: 'refunded', bookingId: null, refunds: [{ reason: 'late_payment', status: 'succeeded' }] });
+        expect(await driver.availableIn(event.event.id)).toBe(10);
+        const refundId = refunded.refunds[0]?.id ?? '';
+        expect(await entriesFor(refundId)).toEqual(['payment_to_refund', 'refund']);
+        expect(Object.values(await ledgerFor(checkout.id, refundId)).every((balance) => balance === 0)).toBe(true);
+      },
+    );
+
+    it('a second payment for a completed checkout is refunded, and the booking stands', async () => {
+      const { checkout, orderRef } = await driver.openCheckout('razorpay');
+      await driver.deliver(fake.razorpayPays(orderRef));
+      await driver.settled(checkout.id, (current) => current.status === 'completed');
+
+      await driver.deliver(fake.razorpayPays(orderRef));
+      const afterSecond = await driver.settled(checkout.id, (current) => current.refunds.length > 0);
+
+      expect(afterSecond).toMatchObject({ status: 'completed', refunds: [{ reason: 'duplicate_payment', amountMinor: checkout.amountMinor }] });
+      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+    });
+  });
+
+  // --- organizer refunds ---
+
+  describe('organizer refunds', () => {
+    it('Stripe: refunds a sold booking in full, puts its seats back on sale, and every account nets to zero', async () => {
+      const { event, checkout, paymentId } = await driver.soldCheckout('stripe');
+
+      const res = await driver.refund(checkout.id);
+      const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+      expect(res.statusCode).toBe(202);
+      expect(res.json<Checkout>().status).toBe('refunding');
+      expect(refunded.refunds).toMatchObject([{ reason: 'organizer_request', status: 'succeeded', amountMinor: checkout.amountMinor }]);
+      expect(fake.refundsOf(paymentId)).toMatchObject([{ amount: checkout.amountMinor }]);
+      expect(await driver.availableIn(event.event.id)).toBe(10);
+      const refundId = refunded.refunds[0]?.id ?? '';
+      expect(await entriesFor(refundId)).toEqual(['sale_reversal', 'refund']);
+      expect(Object.values(await ledgerFor(checkout.id, refundId)).every((balance) => balance === 0)).toBe(true);
+    });
+
+    it('puts general admission places back on sale too', async () => {
+      const event = await driver.theatre();
+      const floor = event.venue.sections[1]?.id ?? '';
+      const placesLeft = async () =>
+        (await organizer.api('GET', `/v1/events/${event.event.id}/availability`))
+          .json<{ sections: { sectionId: string; available: number }[] }>()
+          .sections.find((section) => section.sectionId === floor)?.available;
+      const before = await placesLeft();
+      const hold = (await organizer.api('POST', `/v1/events/${event.event.id}/holds`, { generalAdmission: [{ sectionId: floor, quantity: 3 }] })).json<{ id: string }>();
+      const opened = (await driver.startCheckout(hold.id, 'stripe')).json<Checkout>();
+      await driver.deliver(driver.buyerPays(opened, orderRefOf(opened)));
+      await driver.settled(opened.id, (current) => current.status === 'completed');
+      const whileSold = await placesLeft();
+
+      await driver.refund(opened.id);
+      await driver.settled(opened.id, (current) => current.status === 'refunded');
+
+      expect(whileSold).toBe((before ?? 0) - 3);
+      expect(await placesLeft()).toBe(before);
+    });
+
+    it('Razorpay: the refund settles when Razorpay reports it processed', async () => {
+      const { checkout, paymentId } = await driver.soldCheckout('razorpay');
+
+      await driver.refund(checkout.id);
+      const providerRefund = await eventually(() => fake.refundsOf(paymentId)[0]);
+      const pending = await driver.getCheckout(checkout.id);
+      await driver.deliver(fake.razorpayRefundSettles(providerRefund?.id ?? ''));
+      const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+      expect(pending).toMatchObject({ status: 'refunding', refunds: [{ status: 'pending' }] });
+      expect(refunded.refunds).toMatchObject([{ status: 'succeeded' }]);
+    });
+
+    it('asked several times at once, refunds once and releases the seats once', async () => {
+      const { event, checkout, paymentId } = await driver.soldCheckout('stripe');
+
+      const answers = await Promise.all([driver.refund(checkout.id), driver.refund(checkout.id), driver.refund(checkout.id)]);
+      await driver.settled(checkout.id, (current) => current.status === 'refunded');
+      const again = await driver.refund(checkout.id);
+
+      expect(answers.map((answer) => answer.statusCode)).toEqual([202, 202, 202]);
+      expect(again.statusCode).toBe(202);
+      expect(fake.refundsOf(paymentId)).toHaveLength(1);
+      expect(await driver.availableIn(event.event.id)).toBe(10);
+      const refunds = (await driver.getCheckout(checkout.id)).refunds;
+      expect(refunds).toHaveLength(1);
+      expect(await entriesFor(refunds[0]?.id ?? '')).toEqual(['sale_reversal', 'refund']);
+    });
+
+    it('keeps retrying through a provider outage', async () => {
+      const { checkout } = await driver.soldCheckout('stripe');
+      fake.failNext(503, 2);
+
+      await driver.refund(checkout.id);
+      const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+      expect(refunded.refunds).toMatchObject([{ status: 'succeeded' }]);
+    });
+
+    it('marks the refund failed when the provider refuses it, and the money stays owed to the buyer', async () => {
+      const { checkout } = await driver.soldCheckout('stripe');
+      fake.failNext(400);
+
+      await driver.refund(checkout.id);
+      const refused = await driver.settled(checkout.id, (current) => current.refunds[0]?.status === 'failed');
+
+      expect(refused).toMatchObject({ status: 'refunding', refunds: [{ status: 'failed' }] });
+      expect((await ledgerFor(checkout.id, refused.refunds[0]?.id ?? '')).refunds_payable).toBe(-checkout.amountMinor);
+    });
+
+    it('records who refunded the booking in the audit trail', async () => {
+      const { checkout } = await driver.soldCheckout('stripe');
+
+      await driver.refund(checkout.id);
+
+      const audit = (await organizer.api('GET', '/v1/audit-events?limit=200')).json<{ data: { action: string; targetId: string }[] }>();
+      expect(audit.data.filter((entry) => entry.targetId === checkout.bookingId).map((entry) => entry.action)).toContain('booking.refunded');
+    });
+
+    it('refuses to refund a checkout that was never paid', async () => {
+      const { checkout } = await driver.openCheckout('stripe');
+
+      const res = await driver.refund(checkout.id);
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'checkout.not_refundable' });
+    });
+
+    it('lets only managers refund, and only their own organization\'s checkouts', async () => {
+      const { checkout } = await driver.soldCheckout('stripe');
+      const member = await inviteMember(testApp, organizer);
+      const other = await createOrganizer(testApp, 'refund-other');
+
+      expect((await member.request('POST', `/v1/checkouts/${checkout.id}/refund`)).statusCode).toBe(403);
+      expect((await other.api('POST', `/v1/checkouts/${checkout.id}/refund`)).statusCode).toBe(404);
+      expect((await driver.getCheckout(checkout.id)).status).toBe('completed');
+    });
+  });
+
+  // --- daily reconciliation ---
+
+  describe('daily reconciliation', () => {
+    it('settles a payment whose webhook never arrived', async () => {
+      const { checkout, orderRef } = await driver.openCheckout('razorpay');
+      fake.razorpayPays(orderRef); // the webhook is lost
+
+      await reconcile();
+
+      expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'completed', bookingId: expect.any(String) });
+      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+    });
+
+    it('refunds a late payment whose webhook never arrived', async () => {
+      const { checkout, orderRef } = await driver.openCheckout('stripe');
+      testApp.clock.advance(HOLD_TTL_SECONDS + 1);
+      fake.stripePays(orderRef, testApp.clock.now()); // the webhook is lost
+
+      await reconcile();
+      const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+      expect(refunded).toMatchObject({ bookingId: null, refunds: [{ reason: 'late_payment', status: 'succeeded' }] });
+    });
+
+    it('changes nothing for payments already settled', async () => {
+      const { checkout, paymentId } = await driver.soldCheckout('stripe');
+
+      await reconcile();
+      await reconcile();
+
+      expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'completed', refunds: [] });
+      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+      expect(fake.refundsOf(paymentId)).toEqual([]);
+    });
+
+    it('starts a refund that a crash left recorded but never started', async () => {
+      const { checkout, paymentId } = await driver.soldCheckout('stripe');
+      // What a crash between the refund request's commit and its workflow start leaves behind.
+      await testApp.app.get(TenantDb).withTenant(organizer.orgId, (tx) =>
+        testApp.app.get(RefundsService).record(tx, {
+          orgId: organizer.orgId,
+          checkoutId: checkout.id,
+          provider: 'stripe',
+          providerPaymentId: paymentId,
+          amountMinor: checkout.amountMinor,
+          currency: checkout.currency,
+          reason: 'organizer_request',
+        }),
+      );
+      await ownerQuery("update refunds set created_at = now() - interval '16 minutes' where checkout_id = $1", [checkout.id]);
+
+      await reconcile();
+      const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+      expect(refunded.refunds).toMatchObject([{ reason: 'organizer_request', status: 'succeeded' }]);
+    });
+
+    it('runs every day', async () => {
+      const schedules = await DBOS.listSchedules();
+
+      expect(schedules.find((schedule) => schedule.scheduleName === 'daily-reconciliation')).toMatchObject({ schedule: '30 3 * * *' });
+    });
+  });
+
+  // --- the hold while a payment is open ---
+
+  describe('the hold while a payment is open', () => {
+    it.each([
+      ['confirmed directly', (holdId: string) => organizer.api('POST', `/v1/holds/${holdId}/confirm`)],
+      ['released', (holdId: string) => organizer.api('DELETE', `/v1/holds/${holdId}`)],
+    ])('cannot be %s', async (_case, act) => {
+      const { hold } = await driver.openCheckout();
+
+      const res = await act(hold.id);
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'hold.checkout_in_progress' });
+    });
+  });
+
+  // --- webhooks ---
+
+  describe('webhook endpoint', () => {
+    it.each([
+      ['a tampered body', (delivery: WebhookDelivery) => ({ ...delivery, body: delivery.body.replace('captured', 'Captured') })],
+      ['no signature', (delivery: WebhookDelivery) => ({ ...delivery, headers: { 'content-type': 'application/json' } })],
+    ])('refuses %s with 400 and changes nothing', async (_case, tamper) => {
+      const { checkout, orderRef } = await driver.openCheckout();
+
+      const res = await driver.deliver(tamper(fake.razorpayPays(orderRef)));
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ code: 'webhook.invalid' });
+      expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'awaiting_payment' });
+    });
+
+    it('acknowledges a payment for an order Kataar does not know, and does nothing with it', async () => {
+      const stranger = fake.razorpayOrderMadeOutsideKataar(500);
+
+      expect((await driver.deliver(fake.razorpayPays(stranger))).statusCode).toBe(200);
+    });
+
+    it('answers 404 for a provider it does not know', async () => {
+      const res = await testApp.http.inject({ method: 'POST', url: '/v1/webhooks/paypal', payload: '{}', headers: { 'content-type': 'application/json' } });
+      expect(res.statusCode).toBe(404);
+    });
+  });
+
+  // --- access ---
+
+  describe('access', () => {
+    it('lets members read a checkout but not start one', async () => {
+      const { checkout } = await driver.openCheckout();
+      const member = await inviteMember(testApp, organizer);
+      const anotherHold = await driver.heldSeats(await driver.theatre(), 1);
+
+      expect((await member.request('GET', `/v1/checkouts/${checkout.id}`)).statusCode).toBe(200);
+      expect((await member.request('POST', `/v1/holds/${anotherHold.id}/checkout`, { body: { provider: 'razorpay' } })).statusCode).toBe(403);
+    });
+
+    it("hides one organization's checkouts and holds from another", async () => {
+      const { checkout, hold } = await driver.openCheckout();
+      const other = await createOrganizer(testApp, 'checkout-other');
+
+      expect((await other.api('GET', `/v1/checkouts/${checkout.id}`)).statusCode).toBe(404);
+      expect((await other.api('POST', `/v1/holds/${hold.id}/checkout`, { provider: 'razorpay' })).statusCode).toBe(404);
+      expect((await other.api('GET', `/v1/checkouts/${randomUUID()}`)).statusCode).toBe(404);
+    });
+  });
+});

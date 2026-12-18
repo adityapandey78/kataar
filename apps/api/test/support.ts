@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Type } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -26,6 +27,10 @@ export function testEnv(): Env {
     SMTP_URL: 'smtp://localhost:1',
     MAIL_FROM: 'Kataar <test@kataar.local>',
     RATE_LIMIT_PER_MINUTE: 0,
+    PLATFORM_FEE_BPS: 200,
+    DBOS_SCHEMA: 'dbos',
+    RAZORPAY_API_URL: 'http://127.0.0.1:1',
+    STRIPE_API_URL: 'http://127.0.0.1:1',
   };
 }
 
@@ -69,15 +74,19 @@ export interface TestApp {
 export async function createTestApp(extraControllers: Type[] = [], envOverrides: Partial<Env> = {}): Promise<TestApp> {
   const mail = new CapturedMail();
   const clock = new TestClock();
+  // Test files run side by side against one database, each with its own fake providers. DBOS lets any process of an
+  // application run any of its queued or recovered workflows, so each test app gets its own workflow schema.
+  const workflowSchema = `dbos_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+  await DBOS.migrate(inject('ownerDatabaseUrl'), { schemaName: workflowSchema, applicationRole: 'kataar_app' });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: extraControllers })
     .overrideProvider(ENV)
-    .useValue({ ...testEnv(), ...envOverrides })
+    .useValue({ ...testEnv(), DBOS_SCHEMA: workflowSchema, ...envOverrides })
     .overrideProvider(MailService)
     .useValue(mail)
     .overrideProvider(CLOCK)
     .useValue(clock)
     .compile();
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), { rawBody: true });
   configureApp(app);
   await app.init();
   const http = app.getHttpAdapter().getInstance();
@@ -150,6 +159,8 @@ export async function seedOrganizations(count: number): Promise<string[]> {
 export interface Organizer {
   owner: Client;
   orgId: string;
+  /** For clients outside this process, such as an API started as a child process. */
+  apiKey: string;
   /** Calls the API as this organization's API key. */
   api: (
     method: NonNullable<InjectOptions['method']>,
@@ -170,7 +181,7 @@ export async function createOrganizer(t: TestApp, label = 'organizer'): Promise<
   const apiKey = key.json<{ key: string }>().key;
   const api: Organizer['api'] = (method, url, body, headers = {}) =>
     t.http.inject({ method, url, payload: body, headers: { authorization: `Bearer ${apiKey}`, ...headers } });
-  return { owner, orgId, api };
+  return { owner, orgId, apiKey, api };
 }
 
 /** Invites a new user as a plain member of the organizer's org and returns them signed in, acting in that org. */
@@ -191,4 +202,12 @@ export async function ownerQuery<Row extends Record<string, unknown>>(text: stri
   } finally {
     await pool.end();
   }
+}
+
+/** The Postgres error code anywhere in an error's cause chain. */
+export function pgCode(error: unknown): string | undefined {
+  for (let current = error; current instanceof Error; current = current.cause) {
+    if ('code' in current && typeof current.code === 'string') return current.code;
+  }
+  return undefined;
 }

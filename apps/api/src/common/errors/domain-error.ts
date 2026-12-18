@@ -15,3 +15,9 @@ export class DomainError extends Error {
 
 /** The request is valid but clashes with the current state (seat already taken, event already published): 409. */
 export class ConflictError extends DomainError {}
+
+/** The request cannot be read as sent (an unsigned or tampered webhook): 400. */
+export class BadRequestError extends DomainError {}
+
+/** A service Kataar depends on (a payment provider) failed or refused: 502. Safe to retry. */
+export class UpstreamError extends DomainError {}
