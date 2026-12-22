@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Anek_Latin, Rozha_One } from 'next/font/google';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
-import './globals.css';
+import '@/app/globals.css';
 
 export const metadata: Metadata = { title: { default: 'Kataar', template: '%s | Kataar' }, description: 'Tickets for the shows everyone wants.' };
 export const viewport: Viewport = { themeColor: '#0a090b', colorScheme: 'dark', viewportFit: 'cover' };

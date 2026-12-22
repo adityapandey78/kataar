@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsTimeZone, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { Trim } from '../../../common/validation/trim.js';
+import { SECTION_KINDS, type SectionKind } from '@kataar/shared';
+import { Trim } from '@/common/validation/trim.js';
 
 // Shape and size limits only. Business rules (duplicates, seats per row, venue size) live in domain/seat-layout.ts.
 
@@ -79,8 +80,8 @@ export class SectionDto {
   @Length(1, 80)
   name!: string;
 
-  @IsIn(['reserved', 'general_admission'])
-  kind!: 'reserved' | 'general_admission';
+  @IsIn(SECTION_KINDS)
+  kind!: SectionKind;
 
   @ValidateIf((section: SectionDto) => section.kind === 'reserved')
   @IsArray()

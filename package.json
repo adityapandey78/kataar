@@ -1,6 +1,7 @@
 {
   "name": "kataar",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=24"
@@ -15,8 +16,8 @@
     "stack:down": "docker compose down",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "oxlint",
-    "test": "pnpm -r test",
+    "lint": "oxlint && node scripts/check-boundaries.ts && node scripts/check-docs.ts",
+    "test": "node --test scripts/*.test.ts && pnpm -r test",
     "test:e2e": "pnpm build && pnpm --filter @kataar/web test:e2e",
     "load:contention": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} grafana/k6:2.4.0 run contention.js",
     "load:throughput": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} -e RATES -e STEP_SECONDS -e API_URLS grafana/k6:2.4.0 run throughput.js",

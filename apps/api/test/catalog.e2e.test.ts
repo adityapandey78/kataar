@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eventFor, type EventResponse, placedTheatre, smallTheatre, type VenueResponse } from './fixtures.js';
-import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from './support.js';
+import { eventFor, type EventResponse, placedTheatre, smallTheatre, type VenueResponse } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from '@test/support.js';
 
 describe('catalog: venues and events (e2e)', () => {
   let t: TestApp;

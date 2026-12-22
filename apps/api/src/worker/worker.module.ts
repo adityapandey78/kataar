@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger, Module, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { Admin } from '@platformatic/kafka';
-import { DbModule } from '../common/db/db.module.js';
-import { BOOKING_EVENTS_TOPIC } from '../common/events/domain-events.js';
-import { MailModule } from '../common/mail/mail.module.js';
-import { ConfigModule } from '../config/config.module.js';
-import { ENV, type Env } from '../config/env.js';
-import { BookingEmails } from './booking-emails.js';
-import { OutboxRelay } from './outbox-relay.js';
-import { retryUntilDone } from './until-stopped.js';
+import { DbModule } from '@/common/db/db.module.js';
+import { BOOKING_EVENTS_TOPIC } from '@/common/events/domain-events.js';
+import { MailModule } from '@/common/mail/mail.module.js';
+import { ConfigModule } from '@/config/config.module.js';
+import { ENV, type Env } from '@/config/env.js';
+import { retryUntilDone } from '@/worker/helpers/until-stopped.js';
+import { BookingEmails } from '@/worker/services/booking-emails.js';
+import { OutboxRelay } from '@/worker/services/outbox-relay.js';
 
 /** Starts the relay and the consumers, and lets each finish what it is doing on shutdown. */
 @Injectable()

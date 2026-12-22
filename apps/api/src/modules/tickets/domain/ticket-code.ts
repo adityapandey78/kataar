@@ -1,7 +1,6 @@
 import { createPrivateKey, createPublicKey, type KeyObject, sign, verify } from 'node:crypto';
+import { TICKET_CODE_SECONDS, type TicketCode } from '@kataar/shared';
 
-/** A code changes every step, so a photo of someone's ticket is useless moments later. */
-export const CODE_STEP_SECONDS = 30;
 /** Steps a scanner's clock may be off, or a code may age between the phone and the gate. */
 const TOLERATED_STEPS = 1;
 
@@ -22,12 +21,6 @@ export class InvalidTicketCodeError extends Error {
   }
 }
 
-export interface TicketCode {
-  code: string;
-  validFrom: Date;
-  validUntil: Date;
-}
-
 /** `seed` is 32 random bytes in base64url (TICKET_SIGNING_KEY). */
 export function ticketKeyPair(seed: string): { privateKey: KeyObject; publicKey: KeyObject } {
   const privateKey = createPrivateKey({ key: Buffer.concat([PKCS8_ED25519_PREFIX, Buffer.from(seed, 'base64url')]), format: 'der', type: 'pkcs8' });
@@ -46,8 +39,8 @@ export function signTicketCodes(privateKey: KeyObject, ticket: { ticketId: strin
     payload.writeUInt32BE(step, 33);
     return {
       code: Buffer.concat([payload, sign(null, payload, privateKey)]).toString('base64url'),
-      validFrom: new Date(step * CODE_STEP_SECONDS * 1000),
-      validUntil: new Date((step + 1) * CODE_STEP_SECONDS * 1000),
+      validFrom: new Date(step * TICKET_CODE_SECONDS * 1000),
+      validUntil: new Date((step + 1) * TICKET_CODE_SECONDS * 1000),
     };
   });
 }
@@ -63,7 +56,7 @@ export function verifyTicketCode(publicKey: KeyObject, code: string, eventId: st
   return uuidText(payload.subarray(1, 17));
 }
 
-const stepAt = (time: Date) => Math.floor(time.getTime() / 1000 / CODE_STEP_SECONDS);
+const stepAt = (time: Date) => Math.floor(time.getTime() / 1000 / TICKET_CODE_SECONDS);
 
 const uuidBytes = (uuid: string) => Buffer.from(uuid.replaceAll('-', ''), 'hex');
 

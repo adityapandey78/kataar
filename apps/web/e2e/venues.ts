@@ -1,4 +1,4 @@
-import { FIELD_RADIUS, stadiumBlocks } from '../src/lib/stadium.ts';
+import { FIELD_RADIUS, stadiumBlocks } from '../src/common/helpers/stadium.ts';
 
 export interface Venue {
   stage?: object;

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { fetchStore } from '@/lib/store-pages';
-import { StoreShell } from './store-shell';
+import { StoreShell } from '@/modules/store/components/store-shell';
+import { fetchStore } from '@/modules/store/services/fetch-store';
 
 interface Props {
   children: ReactNode;

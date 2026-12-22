@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { fetchStore } from '@/lib/store-pages';
-import { CheckoutFlow } from './checkout-flow';
+import { CheckoutPage } from '@/modules/checkout/pages/checkout-page';
+import { fetchStore } from '@/modules/store/services/fetch-store';
 
 export const metadata: Metadata = { title: 'Checkout' };
 
-export default async function CheckoutPage({ params }: { params: Promise<{ store: string; holdId: string }> }) {
+export default async function Page({ params }: { params: Promise<{ store: string; holdId: string }> }) {
   const { store, holdId } = await params;
   const { name, slug } = await fetchStore(store);
-  return <CheckoutFlow storeName={name} storeSlug={slug} holdId={holdId} />;
+  return <CheckoutPage storeName={name} storeSlug={slug} holdId={holdId} />;
 }

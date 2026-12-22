@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ButtonLink } from '@/components/ui/button';
+import { ButtonLink } from '@/common/components/button';
 
 export const metadata: Metadata = { title: 'Not found' };
 

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
+
+const booking: EmailedBooking = {
+  to: 'asha@example.test',
+  organizer: 'Rang Concerts',
+  event: 'Opening Night',
+  venue: 'Rang Bhavan',
+  timezone: 'Asia/Kolkata',
+  startsAt: new Date('2030-01-15T14:30:00.000Z'),
+  totalMinor: 599_800,
+  currency: 'INR',
+  tickets: [
+    { section: 'Stalls', seat: { row: 'A', number: 1 } },
+    { section: 'Stalls', seat: { row: 'A', number: 2 } },
+    { section: 'Floor', seat: null },
+    { section: 'Floor', seat: null },
+  ],
+  ticketsUrl: 'https://kataar.test/rang/tickets',
+};
+
+describe('bookingEmail', () => {
+  it('confirms a booking in the venue\'s own time, with every seat and a link to the tickets', () => {
+    const { to, subject, text } = bookingEmail('booking.confirmed', booking);
+
+    expect({ to, subject }).toEqual({ to: 'asha@example.test', subject: 'Your tickets for Opening Night' });
+    expect(text).toMatch(/15 January 2030.*8:00 pm/i);
+    for (const part of ['Rang Bhavan', 'Stalls, row A, seat 1', 'Stalls, row A, seat 2', '2 x Floor', '₹5,998.00', booking.ticketsUrl]) {
+      expect(text).toContain(part);
+    }
+  });
+
+  it('says a cancelled booking is refunded, and does not link to tickets that no longer work', () => {
+    const { subject, text } = bookingEmail('booking.cancelled', booking);
+
+    expect(subject).toBe('Your booking for Opening Night was cancelled');
+    expect(text).toContain('₹5,998.00');
+    expect(text).not.toContain(booking.ticketsUrl);
+  });
+
+  it('shows currencies without decimals correctly', () => {
+    expect(bookingEmail('booking.confirmed', { ...booking, totalMinor: 5000, currency: 'JPY' }).text).toMatch(/5,000/);
+  });
+});

@@ -4,31 +4,7 @@
  * except where a rule says so.
  */
 
-export const LEDGER_ACCOUNTS = [
-  // Money a payment gateway has collected for us and not yet settled to our bank (an asset).
-  'gateway_clearing',
-  // What we owe the organizer for tickets sold (a liability).
-  'organizer_payable',
-  // Kataar's fee, charged to the organizer (income).
-  'platform_fee_revenue',
-  // GST collected on Kataar's fee, owed to the government (a liability).
-  'gst_payable',
-  // Money owed back to buyers for refunds not yet paid out by the gateway (a liability).
-  'refunds_payable',
-] as const;
-export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
-
-export const JOURNAL_ENTRY_KINDS = [
-  // A captured payment that became a booking.
-  'sale',
-  // A sold booking being refunded: what the sale credited is now owed back to the buyer.
-  'sale_reversal',
-  // A captured payment that could not become a booking (paid too late, seats lost): owed back to the buyer.
-  'payment_to_refund',
-  // The gateway paid a refund out to the buyer.
-  'refund',
-] as const;
-export type JournalEntryKind = (typeof JOURNAL_ENTRY_KINDS)[number];
+import { MAX_PLATFORM_FEE_BPS, type LedgerAccount } from '@/common/constants/ledger.js';
 
 export interface Posting {
   account: LedgerAccount;
@@ -37,8 +13,6 @@ export interface Posting {
 
 /** GST on Kataar's fee: 18% on online platform services. */
 const GST_ON_FEE_BPS = 1800n;
-/** The highest fee an organizer can be charged, 20%, so fee plus GST can never exceed the ticket price. */
-export const MAX_PLATFORM_FEE_BPS = 2000;
 const BPS = 10_000n;
 
 /** `amount × bps / 10,000`, rounded half up. */

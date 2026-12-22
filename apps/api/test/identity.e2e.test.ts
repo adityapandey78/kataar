@@ -6,7 +6,7 @@ import {
   signUpVerified,
   type TestApp,
   uniqueEmail,
-} from './support.js';
+} from '@test/support.js';
 
 interface AuditEvent {
   orgId: string;

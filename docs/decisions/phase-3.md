@@ -62,8 +62,8 @@ flowchart LR
 |---|---|
 | `venue_sections.placement`, `venues.stage` (jsonb) | Where the organizer put each section: middle of the front row, turn, and bend. One unit is one seat's width |
 | `GET /v1/store/:store/events/:id/seatmap` | Rows and placement per section, a few KB for a stadium; no seat positions |
-| `lib/seat-geometry.ts` | Seat positions from those numbers, and the opposite: which seat is under a point |
-| `lib/camera.ts` | Fit, zoom at a point, and staying inside the venue |
+| `common/helpers/seat-geometry.ts` | Seat positions from those numbers, and the opposite: which seat is under a point |
+| `common/helpers/camera.ts` | Fit, zoom at a point, and staying inside the venue |
 | `venue-map-scene.ts` | Draws with PixiJS: one particle container per section, one sprite sheet, name tags |
 | `venue-map.tsx` | Fingers, mouse, wheel and buttons; decides when to draw |
 
@@ -82,10 +82,11 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 
 | Layer | Owns |
 |---|---|
-| `src/app/[store]/**` | Routes: data, session, timers, navigation |
-| `src/lib/**` | API client, live availability, selection, checkout state, clock, QR. Pure where it can be, with unit tests |
-| `src/components/screens/**` | One presentational component per page. `props.ts` is the contract: no fetching, no session |
-| `src/components/ui/**` | Poster, ticket, queue, button |
+| `src/app/**` | Routes: read the address, fetch public data, render a module's page |
+| `src/modules/<area>/pages` | Data, session, timers, navigation |
+| `src/modules/<area>/components` | How it looks: no fetching, no session. `types.ts` is the contract |
+| `src/modules/<area>/{helpers,hooks,services}` | Selection, checkout state, live availability, API calls |
+| `src/common/**` | API client, clock, QR, geometry; poster, ticket, queue, button |
 
 | Checkout page shows | When |
 |---|---|
@@ -163,7 +164,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 
 ### D9. The worker is a second entry point of `apps/api`, not a separate package
 - **Decision:** `dist/worker.js` runs as its own process and shares the schema, tenancy and mail code.
-- **Alternatives considered:** `apps/worker` with an extracted `packages/db` (a workspace split with no gain yet).
+- **Alternatives considered:** `apps/worker` with the schema in its own package (a workspace split with no gain yet).
 - **Revisit when:** the worker needs different dependencies or its own release cycle.
 
 ### D10. Email retries: wait out an outage, skip a refusal
@@ -207,7 +208,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - `API_URL` is read per request, not at build time, so the image tested is the image deployed.
 
 ### D17. Screens are separate from data
-- **Decision:** a page component gets typed props and callbacks; a route file does the rest.
+- **Decision:** a screen component gets typed props and callbacks; the module's page (`pages/`) does the rest.
 - **Why:** the design could be built and judged in every state (sold out, last minute, refunding) without a backend, and
   can change again without touching payment code.
 
@@ -286,6 +287,43 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - **Honesty:** made-up buyers are called made up, and nothing unbuilt is claimed. There is no organizer sign-up yet
   (Phase 5), so the page links to a demo store when `NEXT_PUBLIC_DEMO_STORE` is set and offers no form that leads nowhere.
 
+### D31. Structure by business area, with the import rules checked
+
+- **Problem:** `common` imported modules, `auth` and `audit` imported each other, as did `catalog` and `inventory`, one
+  532-line service did holds and bookings, and the storefront was split by kind of file instead of by feature.
+- **Decision:** the structure in `docs/architecture.md`, enforced by `scripts/check-boundaries.ts` as part of `pnpm lint`.
+- **Why a script:** the linter finds loops between files, not between modules, and a small script needs no new dependency.
+- **Table access:** Phase 0 said modules never touch each other's tables. The code never did that: a module changes only its own tables, and may read others' in its queries,
+  because one join is cheaper and simpler than a call per row. The documents now say so. `pnpm lint` checks it.
+- **Cost:** a rule that is too strict one day has to be changed on purpose, in `scripts/boundaries.ts`.
+
+### D32. One package for what the API and storefront must agree on
+
+- **Problem:** the storefront had its own copies of statuses, response types, the ticket code's 30 seconds, the sign-in
+  code's length and the seat bit layout. A change in the API compiled and failed in the browser.
+- **Decision:** `packages/shared`, a workspace package in this repository. The API's store services declare its types as
+  their return types and the storefront reads the same ones as `Json<T>` (dates become strings), so a mismatch fails
+  `pnpm typecheck` on either side.
+- **Alternatives considered:** a git submodule in its own repository (two pull requests per change, and each side can pin
+  a different commit, which is the drift to avoid); types generated from OpenAPI (right for outside developers, and
+  planned with the public SDK, but a build step and no shared functions).
+- **What goes in:** only what both sides need. Ledger accounts and seat statuses stay in the API.
+- **Cost:** a change there touches both apps, so lint keeps the package free of any import but its own.
+
+### D33. The checkout service split by who acts
+
+- **Decision:** `CheckoutService` is the buyer opening a payment, `PaymentEventsService` is what the provider reports (webhooks and
+  reconciliation), `RefundsService` is all money going back, including an organizer's refund.
+- **Why:** they change for different reasons, and reconciliation needed only the middle one. Behaviour is unchanged.
+
+### D34. Rules a machine checks, and reviewers for the rest
+
+- **Decision:** `CLAUDE.md` holds the working rules, `.claude/rules` those for one part of the code, `.claude/agents` three
+  read-only reviewers (architecture, security, tests). Hooks run the import rules after each edit, and lint and typecheck before work is called done.
+- **Documents too:** `scripts/check-docs.ts` fails lint when a document names a file that is gone, or the module diagram differs
+  from the imports.
+- **Limit:** hooks help whoever uses Claude Code; CI runs the same lint for everyone.
+
 ## 5. How it is proven
 
 | Promise | Proof |
@@ -294,13 +332,13 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 | One buyer cannot see, release, pay for or be sent another's hold | Same file |
 | One live hold per buyer, under 5 simultaneous requests | Same file |
 | A ticket per seat and place, once, however often the payment is reported; refunds cancel them | `apps/api/test/tickets.e2e.test.ts` |
-| Forged, altered, stale or wrong-event codes are refused (property tests) | `apps/api/src/modules/tickets/domain/ticket-code.spec.ts` |
+| Forged, altered, stale or wrong-event codes are refused (property tests) | `apps/api/src/modules/tickets/domain/__test__/ticket-code.spec.ts` |
 | A sale made with no worker running is emailed once, with two workers up; repeats, outages, refusals, full mailboxes and rolled-back sales behave | `apps/api/test/worker.test.ts` (real Kafka) |
 | A seat taken or freed reaches a viewer within a second; expiry, a lost Valkey and changes during a rebuild all heal | `apps/api/test/live-availability.e2e.test.ts` |
 | Browse to ticket on phone and desktop: sign in, pick a seat, close and reopen payment, pay, see the code change | `apps/web/e2e/buy-tickets.spec.ts` |
 | A seat bought by one person disappears for another without a reload; a second hold leads back to the first | Same file |
 | A passkey signs in without a code; a sign-in link cannot send anyone to another site | Same file |
-| Seats land where the placement says, and the seat under a point is found again; zoom keeps its point | `apps/web/src/lib/seat-geometry.spec.ts`, `camera.spec.ts` |
+| Seats land where the placement says, and the seat under a point is found again; zoom keeps its point | `apps/web/src/common/helpers/__test__/seat-geometry.spec.ts`, `camera.spec.ts` |
 | Pick on the map and hold; pinch, scroll and tap; another buyer's seat; no WebGL; graphics memory lost and returned | `apps/web/e2e/venue-map.spec.ts` |
 | A paid order is confirmed even if the API briefly answers 429 | `apps/web/e2e/buy-tickets.spec.ts` |
 | The landing page's example works from name to ticket | `apps/web/e2e/landing.spec.ts` |
@@ -314,7 +352,10 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - A Content-Security-Policy that forbids `eval` needs PixiJS's `pixi.js/unsafe-eval` import (Phase 8).
 - The storefront pays through Razorpay only. Stripe works in the API, but its browser script needs a publishable key the
   API does not send yet.
-- Answer types in `apps/web/src/lib/types.ts` are written by hand. The browser tests catch a drift in what the pages use.
+- Shared types stop the API and storefront drifting apart in the code, not across a release: a page opened before a deploy still
+  runs the old storefront. Fields are removed in two releases.
+- `packages/shared` is TypeScript that Node runs as it is, which it refuses inside `node_modules`. A container image must keep
+  the workspace layout, or build the package first (Phase 8).
 - The Content-Security-Policy blocks framing and foreign form targets but does not restrict scripts yet; that needs a
   nonce per request (Phase 8).
 - Checked in Chrome only. Safari, a screen reader and a real gate scanner are still to be tried by hand.

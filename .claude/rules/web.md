@@ -1,0 +1,15 @@
+---
+paths:
+  - "apps/web/**/*.{ts,tsx}"
+---
+# Storefront code
+
+- `app/` holds routes only: read the address, fetch, render a module's page.
+- In a module, `pages/` own data, session, timers and navigation; `components/` only show what they are given; `helpers/` are plain functions; `services/` talk to the API.
+- Modules never import each other. What two of them need moves to `common`.
+- Types of API answers come from `@kataar/shared` as `Json<T>`. Do not write one by hand.
+- Reuse `apps/web/src/common/components` (Button, Notice, Poster, Ticket, Queue) and the colours and type in the global styles before adding anything.
+- Clocks and countdowns use the server's `now`, not the phone's.
+- Works with a keyboard and a screen reader, at 360 px wide, and with reduced motion. Animate `transform` and `opacity` only.
+- The seat map stays at 60 frames per second with 50,000 seats: no React state per seat, no work per frame that grows with seats.
+- `apps/web/demo`, `apps/web/e2e/venues.ts` and `apps/web/e2e/addresses.ts` also run in plain Node, so they use relative imports with `.ts`.

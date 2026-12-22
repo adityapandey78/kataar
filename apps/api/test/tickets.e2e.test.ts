@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ticketKeyPair, verifyTicketCode } from '../src/modules/tickets/domain/ticket-code.js';
-import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv } from './checkout-driver.js';
-import { FakePaymentProviders } from './fakes/payment-providers.js';
-import type { PublishedEvent } from './fixtures.js';
-import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, signInBuyer, type TestApp, testEnv } from './support.js';
+import { ticketKeyPair, verifyTicketCode } from '@/modules/tickets/domain/ticket-code.js';
+import { type Checkout, CheckoutDriver, eventually, openTestStore, type TestStore } from '@test/checkout-driver.js';
+import type { PublishedEvent } from '@test/fixtures.js';
+import { Client, type Organizer, ownerQuery, signInBuyer, type TestApp, testEnv } from '@test/support.js';
 
 interface Ticket {
   id: string;
@@ -16,24 +15,17 @@ interface Ticket {
 }
 
 describe('tickets (e2e)', () => {
-  let fake: FakePaymentProviders;
   let t: TestApp;
   let organizer: Organizer;
   let driver: CheckoutDriver;
   let store: string;
+  let closeStore: TestStore['close'];
 
   beforeAll(async () => {
-    fake = await FakePaymentProviders.start();
-    t = await createTestApp([], fakeProviderEnv(fake));
-    organizer = await createOrganizer(t, 'tickets');
-    driver = new CheckoutDriver(t, organizer, fake);
-    store = `/v1/store/${organizer.slug}`;
+    ({ t, organizer, driver, store, close: closeStore } = await openTestStore('tickets'));
   });
 
-  afterAll(async () => {
-    await t.app.close();
-    await fake.close();
-  });
+  afterAll(() => closeStore());
 
   const walletOf = async (buyer: Client) => (await buyer.request('GET', `${store}/tickets`)).json<{ tickets: Ticket[] }>().tickets;
 

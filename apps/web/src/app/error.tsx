@@ -1,5 +1,5 @@
 'use client';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/common/components/button';
 
 export default function ErrorPage() {
   return (

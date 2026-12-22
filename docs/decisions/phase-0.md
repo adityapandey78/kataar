@@ -53,7 +53,7 @@ API key check and the sign-in rate limit in Phase 1), the current code is descri
 | Database | One `pg` pool (20 connections) as `kataar_app`, Drizzle on top, `TenantDb` for tenant work | `apps/api/src/common/db/` |
 | Valkey | Shared ioredis client: auth sessions cache, rate-limit counters | `apps/api/src/common/cache/valkey.module.ts` |
 | Auth | Better Auth instance, mounted under `/v1/auth/*`; `PrincipalGuard` resolves every other request to an org | `apps/api/src/modules/auth/` |
-| Audit | Writes audit rows inside the caller's transaction; lists them per org | `apps/api/src/modules/audit/` |
+| Audit | Writes audit rows inside the caller's transaction; lists them per org | `apps/api/src/common/audit/`; the route is in `apps/api/src/modules/audit/` |
 | Idempotency | Global interceptor and a per-org key table | `apps/api/src/common/idempotency/` |
 | Mail | Nodemailer over SMTP (Mailpit locally) | `apps/api/src/common/mail/` |
 | Health | `/healthz` (process up), `/readyz` (Postgres and Valkey answer) | `apps/api/src/modules/health/` |
@@ -69,6 +69,7 @@ flowchart LR
     valkey[ValkeyModule\nVALKEY]
     mail[MailModule]
     audit[AuditModule]
+    auditLog[AuditLogModule\nGET /v1/audit-events]
     auth[AuthModule\nAUTH, PrincipalGuard]
     idem[IdempotencyModule\nAPP_INTERCEPTOR]
     health[HealthModule]
@@ -82,6 +83,8 @@ flowchart LR
   valkey --> auth
   mail --> auth
   audit --> auth
+  audit --> auditLog
+  auth --> auditLog
   db --> idem
   db --> health
   valkey --> health
@@ -90,8 +93,10 @@ flowchart LR
   mail --> smtp[(Mailpit SMTP)]
 ```
 
-`ConfigModule`, `DbModule`, `ValkeyModule` and `AuthModule` are `@Global()`, so feature modules inject `ENV`, `DB`,
-`TenantDb`, `VALKEY`, `AUTH` and `PrincipalGuard` without importing them.
+`ConfigModule`, `DbModule`, `ValkeyModule`, `AuditModule` and `AuthModule` are `@Global()`, so feature modules inject
+`ENV`, `DB`, `TenantDb`, `VALKEY`, `AuditService`, `AUTH` and `PrincipalGuard` without importing them. Writing the audit
+log (`AuditModule`, in `common`) is apart from reading it (`AuditLogModule`), because sign-in writes to it and reading
+needs sign-in (Phase 3, D31).
 
 ### Request flow: an authenticated API call
 
@@ -315,7 +320,7 @@ Chosen to avoid ports already used on the development machine by other stacks (P
 - `tsc -p tsconfig.json` type checks only (`noEmit`); strict, `noUncheckedIndexedAccess`, `nodenext` modules.
 - `swc src -d dist` builds; `.swcrc` keeps legacy decorators and decorator metadata (Nest DI needs them) and class
   names.
-- Vitest runs through `unplugin-swc` for the same reason. Two projects: `unit` (`src/**/*.spec.ts`, no I/O) and
+- Vitest runs through `unplugin-swc` for the same reason. Two projects: `unit` (`src/**/__test__/*.spec.ts`, no I/O) and
   `integration` (`test/**/*.test.ts`) with a global setup that starts one Postgres 19 container (with the same
   `01-roles.sql` and all migrations) and one Valkey container for the whole run.
 - `pnpm dev`: start the stack, migrate, build, then SWC watch plus `node --watch-path=dist` in parallel (pnpm runs
@@ -331,13 +336,14 @@ Chosen to avoid ports already used on the development machine by other stacks (P
 
 - **Context:** one developer, many modules (identity, catalog, inventory, checkout, payments, ledger, ...), and a
   plan to split services only when load data demands it.
-- **Decision:** one deployable API with hard module boundaries (no cross-module table access), NestJS for dependency
-  injection and module structure, Fastify as the HTTP engine.
+- **Decision:** one deployable API split into modules, where each changes only its own tables,
+  and may read others' in its queries; NestJS for dependency injection and module structure, Fastify as the HTTP engine.
 - **Alternatives considered:** microservices from day one (network hops, distributed transactions and deploy
   overhead before any load exists); Express under Nest (slower, weaker hooks); a lighter framework like Hono (less
   structure for a large modular codebase, and the developer knows Nest deeply).
 - **Consequences:** in-process calls and single-database transactions (an inventory change and its audit row commit
-  together). Module boundaries must be policed by review because nothing physical enforces them.
+  together). Since Phase 3 `pnpm lint` checks which code may import which (`docs/architecture.md`); that a
+  module changes only its own tables is still up to review.
 - **Revisit when:** one module's load or deploy cadence differs sharply from the rest (PLAN.md section 3 says split
   then, not before).
 
@@ -374,7 +380,7 @@ Chosen to avoid ports already used on the development machine by other stacks (P
 - **Alternatives considered:** npm or Yarn (weaker defaults for script control); Turborepo now (one app does not need
   task orchestration).
 - **Consequences:** upgrades are deliberate; a brand-new package version may need a short wait.
-- **Revisit when:** a second app arrives (add Turborepo), or a needed security fix is younger than the gate.
+- **Revisit when:** builds get slow enough to need caching (add Turborepo; Phase 3 added a second app and did not), or a needed security fix is younger than the gate.
 
 ### D5. Postgres 19 as the single source of truth, with uuidv7 ids and timestamptz everywhere
 
@@ -441,7 +447,7 @@ Chosen to avoid ports already used on the development machine by other stacks (P
 
 - **Context:** Better Auth speaks the Web `Request`/`Response` API; Nest on Fastify speaks Fastify objects.
 - **Decision:** one raw Fastify route, `GET|POST /v1/auth/*`, converts in both directions
-  (`apps/api/src/modules/auth/fastify-bridge.ts`), preserving multiple `Set-Cookie` headers. Fastify has already
+  (`apps/api/src/modules/auth/helpers/fastify-bridge.ts`), preserving multiple `Set-Cookie` headers. Fastify has already
   parsed the JSON body, so the bridge re-serializes it.
 - **Alternatives considered:** a Nest controller per auth route (duplicates the library); a community Nest adapter
   (another dependency for about 25 lines).
@@ -633,8 +639,8 @@ SDK file is passed to `node --import`.
 |---|---|---|
 | `apps/api/src/common/db/db.module.ts` | Fixed pool of 20 connections per instance | Make it configurable and put PgBouncer in front when cells are sized for production |
 | `apps/api/src/common/idempotency/idempotency.service.ts` | Expired keys deleted only when the same key returns | Sweeper job in `apps/worker` when the table passes a few million rows |
-| `apps/api/src/modules/audit/audit.controller.ts` | Newest 200 events, no cursor | Keyset pagination when the dashboard shows full history |
-| `apps/api/src/modules/auth/permissions.ts` (Phase 1 wording) | Every org API key has full rights | Scoped keys when an organizer hands a key to a third party |
+| `apps/api/src/modules/audit/controllers/audit.controller.ts` | Newest 200 events, no cursor | Keyset pagination when the dashboard shows full history |
+| `apps/api/src/modules/auth/helpers/permissions.ts` (Phase 1 wording) | Every org API key has full rights | Scoped keys when an organizer hands a key to a third party |
 
 Open questions carried forward:
 

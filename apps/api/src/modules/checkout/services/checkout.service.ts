@@ -1,0 +1,151 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, asc, eq } from 'drizzle-orm';
+import type { CheckoutView, PaymentProviderName } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { oneRow } from '@/common/db/db.js';
+import { checkouts, holds, paymentRoutes, refunds } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ConflictError, DomainError, UpstreamError } from '@/common/errors/domain-error.js';
+import type { Principal } from '@/common/types/principal.js';
+import { ENV, type Env } from '@/config/env.js';
+import { buyerScope } from '@/modules/auth/helpers/permissions.js';
+import { visibleStatus } from '@/modules/checkout/domain/checkout-lifecycle.js';
+import { HoldsService } from '@/modules/inventory/services/holds.service.js';
+import { type PaymentProvider, PaymentProviderError, type ProviderPayment } from '@/modules/payments/providers/payment-provider.js';
+import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
+
+/**
+ * A buyer paying for a hold: opens the payment at the provider while the hold is still active. What the provider then
+ * reports is PaymentEventsService's work, and giving money back is RefundsService's.
+ */
+@Injectable()
+export class CheckoutService {
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly tenantDb: TenantDb,
+    private readonly holdsService: HoldsService,
+    private readonly providers: PaymentProviders,
+  ) {}
+
+  /** Opens a payment for a hold, or returns the checkout already open for it (`created: false`). */
+  async start(principal: Principal, holdId: string, providerName: PaymentProviderName) {
+    const buyerId = buyerScope(principal);
+    const provider = this.providers.find(providerName);
+    if (!provider) throw new DomainError('payments.provider_unavailable', `Payments through ${providerName} are not available`);
+    const { orgId } = principal;
+
+    const opening = await this.tenantDb.withTenant(orgId, async (tx) => {
+      const hold = await this.holdsService.lockForCheckout(tx, holdId, buyerId);
+      const columns = { id: checkouts.id, provider: checkouts.provider, status: checkouts.status, createdAt: checkouts.createdAt };
+      if (hold.checkoutId !== null) {
+        const existing = oneRow(await tx.select(columns).from(checkouts).where(eq(checkouts.id, hold.checkoutId)));
+        if (existing.provider !== providerName) throw new ConflictError('checkout.exists', `This hold is being paid for through ${existing.provider}`);
+        return { ...existing, ...hold, holdId, created: false };
+      }
+      if (hold.totalMinor === 0) throw new DomainError('checkout.nothing_to_pay', 'These tickets are free; claim them instead');
+      const checkout = oneRow(
+        await tx
+          .insert(checkouts)
+          .values({ orgId, holdId, provider: providerName, amountMinor: hold.totalMinor, currency: hold.currency, feeBps: this.env.PLATFORM_FEE_BPS })
+          .returning(columns),
+      );
+      await this.holdsService.setCheckout(tx, holdId, checkout.id);
+      return { ...checkout, ...hold, holdId, created: true };
+    });
+
+    // Asked again for a checkout already past opening: answer with it as it is now.
+    if (opening.status !== 'opening') return { checkout: await this.get(orgId, opening.id), created: false };
+    const clientParams = await this.openPayment(orgId, opening, provider);
+    if (clientParams === null) return { checkout: await this.get(orgId, opening.id), created: false };
+    const checkout: CheckoutView = {
+      id: opening.id,
+      holdId,
+      provider: providerName,
+      status: visibleStatus('awaiting_payment', opening.expiresAt, this.clock.now()),
+      amountMinor: opening.totalMinor,
+      currency: opening.currency,
+      clientParams,
+      bookingId: null,
+      failureReason: null,
+      createdAt: opening.createdAt,
+      expiresAt: opening.expiresAt,
+      refunds: [],
+    };
+    return { checkout, created: opening.created };
+  }
+
+  /** With `buyerId`, only a checkout of that buyer's own hold. */
+  async get(orgId: string, checkoutId: string, buyerId: string | null = null): Promise<CheckoutView> {
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const [checkout] = await tx
+        .select({
+          id: checkouts.id,
+          holdId: checkouts.holdId,
+          provider: checkouts.provider,
+          status: checkouts.status,
+          amountMinor: checkouts.amountMinor,
+          currency: checkouts.currency,
+          clientParams: checkouts.clientParams,
+          bookingId: checkouts.bookingId,
+          failureReason: checkouts.failureReason,
+          createdAt: checkouts.createdAt,
+          expiresAt: holds.expiresAt,
+        })
+        .from(checkouts)
+        .innerJoin(holds, eq(holds.id, checkouts.holdId))
+        .where(and(eq(checkouts.id, checkoutId), buyerId === null ? undefined : eq(holds.buyerId, buyerId)));
+      if (!checkout) throw new NotFoundException('Checkout not found');
+      const refundList = await tx
+        .select({ id: refunds.id, reason: refunds.reason, status: refunds.status, amountMinor: refunds.amountMinor })
+        .from(refunds)
+        .where(eq(refunds.checkoutId, checkoutId))
+        .orderBy(asc(refunds.createdAt));
+      return { ...checkout, status: visibleStatus(checkout.status, checkout.expiresAt, this.clock.now()), refunds: refundList };
+    });
+  }
+
+  /**
+   * Opens the provider payment for a checkout still opening, and returns what the buyer pays with (null if the
+   * checkout moved on meanwhile). Safe to repeat: a retry of the same request opens it.
+   */
+  private async openPayment(
+    orgId: string,
+    checkout: { id: string; holdId: string; totalMinor: number; currency: string },
+    provider: PaymentProvider,
+  ): Promise<Record<string, string> | null> {
+    const checkoutId = checkout.id;
+    let payment: ProviderPayment;
+    try {
+      payment = await provider.createPayment({ checkoutId, amountMinor: checkout.totalMinor, currency: checkout.currency });
+    } catch (error) {
+      if (!(error instanceof PaymentProviderError)) throw error;
+      if (error.retryable) throw new UpstreamError('payments.provider_unavailable', `${provider.name} is not answering; try again`);
+      await this.tenantDb.withTenant(orgId, async (tx) => {
+        await tx
+          .update(checkouts)
+          .set({ status: 'failed', failureReason: error.message, updatedAt: this.clock.now() })
+          .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, 'opening')));
+        // Frees the hold for another try or a direct sale.
+        await this.holdsService.setCheckout(tx, checkout.holdId, null);
+      });
+      throw new UpstreamError('payments.provider_refused', `${provider.name} refused to open this payment`);
+    }
+
+    // Requests racing for the same hold may each open a payment (Razorpay orders have no idempotency key). The first
+    // to record its order wins; the others answer with that one, and their orders are never shown to a buyer.
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const [opened] = await tx
+        .update(checkouts)
+        .set({ status: 'awaiting_payment', providerOrderRef: payment.providerOrderRef, clientParams: payment.clientParams, updatedAt: this.clock.now() })
+        .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, 'opening')))
+        .returning({ clientParams: checkouts.clientParams });
+      if (!opened) {
+        const recorded = oneRow(await tx.select({ clientParams: checkouts.clientParams }).from(checkouts).where(eq(checkouts.id, checkoutId)));
+        return recorded.clientParams;
+      }
+      await tx.insert(paymentRoutes).values({ provider: provider.name, providerRef: payment.providerOrderRef, orgId, checkoutId }).onConflictDoNothing();
+      return opened.clientParams;
+    });
+  }
+}

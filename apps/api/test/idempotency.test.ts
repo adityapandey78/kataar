@@ -9,8 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AuthedRequest } from '../src/common/types/principal.js';
-import { createTestApp, seedOrganizations, type TestApp } from './support.js';
+import type { AuthedRequest } from '@/common/types/principal.js';
+import { createTestApp, seedOrganizations, type TestApp } from '@test/support.js';
 
 /** Stands in for PrincipalGuard: the org comes from a test header. */
 @Injectable()

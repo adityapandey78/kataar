@@ -1,4 +1,5 @@
-import { DomainError } from '../../../common/errors/domain-error.js';
+import type { Placement, Stage } from '@kataar/shared';
+import { DomainError } from '@/common/errors/domain-error.js';
 
 export const MAX_SEATS_PER_ROW = 200;
 export const MAX_VENUE_CAPACITY = 200_000;
@@ -6,33 +7,6 @@ export const MAX_VENUE_CAPACITY = 200_000;
 export interface RowSpec {
   label: string;
   seats: number;
-}
-
-/**
- * Where a section sits on the venue map. One unit is the width of a seat; y grows downward, as on a screen.
- * The seats' own positions follow from the rows, so a stadium's map stays a few numbers per section.
- */
-export interface Placement {
-  /** The middle of the front row. */
-  x: number;
-  y: number;
-  /** Clockwise degrees. At 0 the section faces up the map, with its rows going down. */
-  rotation: number;
-  /** Rows bend around a point this far in front of the first row. Straight when absent. */
-  curveRadius?: number | undefined;
-  /** The size of a standing section. */
-  width?: number | undefined;
-  depth?: number | undefined;
-}
-
-/** What everyone faces: a stage, a field, a ring. `x` and `y` are its centre. */
-export interface StageSpec {
-  label: string;
-  shape: 'rectangle' | 'ellipse';
-  x: number;
-  y: number;
-  width: number;
-  depth: number;
 }
 
 export type SectionSpec = { name: string; placement?: Placement | undefined } & (
@@ -59,7 +33,7 @@ export function sectionCapacity(section: SectionSpec): number {
 }
 
 /** Checks a venue's sections, and its map if it has one, and returns its total capacity. */
-export function validateVenueLayout(sections: SectionSpec[], stage?: StageSpec): { capacity: number } {
+export function validateVenueLayout(sections: SectionSpec[], stage?: Stage): { capacity: number } {
   if (sections.length === 0) throw new DomainError('venue.no_sections', 'A venue needs at least one section');
 
   const names = new Set<string>();
@@ -82,7 +56,7 @@ export function validateVenueLayout(sections: SectionSpec[], stage?: StageSpec):
 }
 
 /** A map is optional, but half a map would hide sections from buyers. */
-function validateMap(sections: SectionSpec[], stage: StageSpec | undefined): void {
+function validateMap(sections: SectionSpec[], stage: Stage | undefined): void {
   const placed = sections.filter((section) => section.placement).length;
   if (placed === 0 && !stage) return;
   if (placed < sections.length) throw new DomainError('venue.map_incomplete', 'Place every section on the map, or none');

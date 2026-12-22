@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_URL, FAKE_PORT, MAILPIT_PORT, WEB_URL } from './e2e/addresses';
+import { API_URL, FAKE_PORT, MAILPIT_PORT, WEB_URL } from '@e2e/addresses';
 
 export default defineConfig({
   testDir: './e2e',

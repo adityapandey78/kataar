@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from './support.js';
+import { createTestApp, type TestApp } from '@test/support.js';
 
 /** A different documentation-range address for each use: every test counts from zero (Valkey is fresh per run). */
 let addressesUsed = 0;

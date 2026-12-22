@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { TicketPass } from './ticket-pass';
+import { TicketPage } from '@/modules/tickets/pages/ticket-page';
 
 export const metadata: Metadata = { title: 'Ticket' };
 
-export default async function TicketPage({ params }: { params: Promise<{ store: string; ticketId: string }> }) {
+export default async function Page({ params }: { params: Promise<{ store: string; ticketId: string }> }) {
   const { store, ticketId } = await params;
-  return <TicketPass storeSlug={store} ticketId={ticketId} />;
+  return <TicketPage storeSlug={store} ticketId={ticketId} />;
 }

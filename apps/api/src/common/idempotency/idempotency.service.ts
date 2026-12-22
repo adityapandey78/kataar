@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, lt, sql } from 'drizzle-orm';
-import { idempotencyKeys } from '../db/schema/index.js';
-import { TenantDb } from '../db/tenant-db.service.js';
+import { idempotencyKeys } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
 
 /** Keys are remembered for 24 hours, like most payment APIs. */
 const RETENTION = sql`interval '24 hours'`;

@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { findViolations } from './boundaries.ts';
+
+const API = 'apps/api/src';
+const WEB = 'apps/web/src';
+const uses = (from: string, to: string) => [`${API}/modules/${from}/a.ts`, `import { a } from '@/modules/${to}/a.js';`];
+const only = (file: string, source: string) => findViolations({ [file]: source });
+
+test('modules may use common, config and each other in one direction', () => {
+  const sources = {
+    [`${API}/modules/checkout/services/a.ts`]: "import { b } from '@/modules/inventory/services/b.js';\nimport { c } from '@/common/db/db.js';",
+    [`${API}/modules/inventory/services/b.ts`]: "import { d } from '@/config/env.js';\nimport { Injectable } from '@nestjs/common';",
+  };
+  assert.deepEqual(findViolations(sources), []);
+});
+
+test('common may not import a module, even only a type or over several lines', () => {
+  assert.equal(only(`${API}/common/db/schema/a.ts`, "import type { A } from '@/modules/catalog/domain/a.js';").length, 1);
+  assert.equal(only(`${API}/common/a.ts`, "import {\n  a,\n  b,\n} from '@/modules/catalog/a.js';").length, 1);
+  assert.equal(only(`${WEB}/common/a.ts`, "export { a } from '@/modules/event/a';").length, 1);
+  assert.equal(only(`${WEB}/common/a.ts`, "const a = await import('@/modules/event/a');").length, 1);
+});
+
+test('modules may not import each other in a loop, however long', () => {
+  const [violation, ...rest] = findViolations(Object.fromEntries([uses('store', 'a'), uses('a', 'b'), uses('b', 'c'), uses('c', 'a')]));
+  assert.equal(violation, 'modules import each other in a loop: a -> b -> c -> a');
+  assert.deepEqual(rest, []);
+});
+
+test('domain code imports no framework, database or other module', () => {
+  const file = `${API}/modules/inventory/domain/a.ts`;
+  for (const allowed of ['@/modules/inventory/domain/b.js', 'node:crypto', '@kataar/shared', '@/common/errors/domain-error.js', '@/common/constants/inventory.js']) {
+    assert.deepEqual(only(file, `import { a } from '${allowed}';`), [], allowed);
+  }
+  for (const refused of ['@nestjs/common', 'drizzle-orm', '@/common/db/db.js', '@/modules/inventory/services/holds.service.js', '@/modules/catalog/domain/event-rules.js']) {
+    assert.equal(only(file, `import { a } from '${refused}';`).length, 1, refused);
+  }
+});
+
+test('storefront modules never import each other, and nothing imports the routes', () => {
+  assert.equal(only(`${WEB}/modules/checkout/a.ts`, "import { a } from '@/modules/event/a';").length, 1);
+  assert.equal(only(`${WEB}/modules/checkout/a.ts`, "import { a } from '@/app/page';").length, 1);
+  assert.deepEqual(only(`${WEB}/app/page.tsx`, "import { A } from '@/modules/event/pages/a';"), []);
+});
+
+test('tests live in __test__ folders, and may import anything', () => {
+  assert.equal(only(`${API}/common/a.spec.ts`, '').length, 1);
+  assert.deepEqual(only(`${API}/modules/a/domain/__test__/a.spec.ts`, "import { it } from 'vitest';"), []);
+});
+
+test('every file is imported from the source root, not with ./ or ../', () => {
+  for (const file of [`${API}/modules/store/services/a.ts`, 'apps/api/test/fakes/a.ts', 'apps/web/e2e/a.spec.ts']) {
+    assert.equal(only(file, "import { a } from '../b.js';").length, 1, file);
+    assert.equal(only(file, "import { a } from './b.js';").length, 1, file);
+    assert.deepEqual(only(file, "import { a } from '@/common/b.js';"), [], file);
+  }
+  assert.deepEqual(only('apps/web/demo/start.ts', "import { a } from '../e2e/venues.ts';"), []);
+});
+
+test('the shared package depends on neither the apps nor any library', () => {
+  const file = 'packages/shared/src/contracts/a.ts';
+  assert.deepEqual(only(file, "import type { B } from '../constants/b.ts';"), []);
+  for (const refused of ['zod', '@/common/a', '../../../../apps/api/src/a.ts']) assert.equal(only(file, `import { a } from '${refused}';`).length, 1, refused);
+});
+
+test('one table is changed by one module; others may read it, and a Map is no table', () => {
+  const schema = { [`${API}/common/db/schema/a.ts`]: "export const holds = pgTable('holds', {});" };
+  const inventory = { [`${API}/modules/inventory/services/a.ts`]: 'await tx.update(holds).set({}); seen.delete(eventId);' };
+  const reader = { [`${API}/modules/checkout/services/a.ts`]: 'await tx.select().from(holds); seen.delete(eventId);' };
+  const writer = { [`${API}/modules/checkout/services/a.ts`]: 'await tx\n  .insert(holds).values({});' };
+  assert.deepEqual(findViolations({ ...schema, ...inventory, ...reader }), []);
+  assert.deepEqual(findViolations({ ...schema, ...inventory, ...writer }), ['table holds is changed by several modules: checkout, inventory']);
+});

@@ -1,4 +1,4 @@
-import { DomainError } from '../../src/common/errors/domain-error.js';
+import { DomainError } from '@/common/errors/domain-error.js';
 
 export type Outcome<T> = { ok: T } | { error: string };
 

@@ -1,4 +1,4 @@
-import { DomainError } from '../../../common/errors/domain-error.js';
+import { DomainError } from '@/common/errors/domain-error.js';
 
 /**
  * General admission capacity is split across several counter rows ("buckets") so concurrent buyers

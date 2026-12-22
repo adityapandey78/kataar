@@ -1,10 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, foreignKey, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { CHECKOUT_STATUSES, REFUND_REASONS, REFUND_STATUSES } from '../../../modules/checkout/domain/checkout-lifecycle.js';
-import { PAYMENT_PROVIDER_NAMES } from '../../../modules/payments/payment-provider.js';
-import { organization } from './auth.js';
-import { bookings, holds } from './inventory.js';
-import { tenantIsolation, tenantOrgId } from './rls.js';
+import { CHECKOUT_STATUSES, PAYMENT_PROVIDER_NAMES, REFUND_REASONS, REFUND_STATUSES } from '@kataar/shared';
+import { organization } from '@/common/db/schema/auth.js';
+import { bookings, holds } from '@/common/db/schema/inventory.js';
+import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 export const checkoutStatus = pgEnum('checkout_status', CHECKOUT_STATUSES);
 export const paymentProvider = pgEnum('payment_provider', PAYMENT_PROVIDER_NAMES);

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
-import { ENV, type Env } from '../../config/env.js';
+import { ENV, type Env } from '@/config/env.js';
 
 export interface MailMessage {
   to: string;

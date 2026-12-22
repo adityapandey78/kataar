@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy, pgRole, uuid } from 'drizzle-orm/pg-core';
-import { organization } from './auth.js';
+import { organization } from '@/common/db/schema/auth.js';
 
 /** The role the API connects as. Created by infra/postgres/initdb, never by migrations. */
 export const appRole = pgRole('kataar_app').existing();

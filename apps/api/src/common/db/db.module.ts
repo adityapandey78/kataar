@@ -1,10 +1,10 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { ENV, type Env } from '../../config/env.js';
-import { DB, PG_POOL } from './db.js';
-import * as schema from './schema/index.js';
-import { TenantDb } from './tenant-db.service.js';
+import { ENV, type Env } from '@/config/env.js';
+import { DB, PG_POOL } from '@/common/db/db.js';
+import * as schema from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
 
 @Global()
 @Module({

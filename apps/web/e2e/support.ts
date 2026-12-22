@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Page, request } from '@playwright/test';
-import { API_URL, FAKE_URL, MAILPIT_URL, WEB_URL } from './addresses';
-import { theatre } from './venues';
+import { API_URL, FAKE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
+import { theatre } from '@e2e/venues';
 
 const uniqueEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
 

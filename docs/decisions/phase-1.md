@@ -52,8 +52,8 @@ Results: `docs/benchmarks/phase-1.md`.
 | `TenantDb` | Per-org transaction; maps lost Postgres races to `409 busy.retry` | `apps/api/src/common/db/tenant-db.service.ts` |
 | `ClockModule` | The `CLOCK` token: every "now" in business logic, replaceable in tests | `apps/api/src/common/clock/clock.ts` |
 | HTTP protections | Security headers and the per-IP limit (Fastify hooks) | `apps/api/src/common/http/http-protections.ts` |
-| `ApiKeyVerifier` | Cached API key check without a write per request | `apps/api/src/modules/auth/api-key-verifier.ts` |
-| `permissions.ts` | `assertManager`: who may change the catalog and inventory | `apps/api/src/modules/auth/permissions.ts` |
+| `ApiKeyVerifier` | Cached API key check without a write per request | `apps/api/src/modules/auth/services/api-key-verifier.ts` |
+| `permissions.ts` | `assertManager`: who may change the catalog and inventory | `apps/api/src/modules/auth/helpers/permissions.ts` |
 
 ### Module boundaries
 
@@ -66,21 +66,24 @@ flowchart LR
   subgraph inventory[InventoryModule]
     EIC[EventInventoryController] --> IS[InventoryService]
     EIC --> HS[HoldsService]
-    HC[HoldsController] --> HS
+    HC[HoldsController] -->|release| HS
+    HC -->|confirm| BS[BookingsService]
+    HS & BS --> Q[repositories: row locks and shared queries]
   end
   ES -- "publish: stockEvent(tx)" --> IS
   VS --> AUD[AuditService]
   ES --> AUD
-  HS --> AUD
-  VS & ES & IS & HS --> TDB[TenantDb]
-  HS --> CLK[CLOCK]
+  BS --> AUD
+  VS & ES & IS & HS & BS --> TDB[TenantDb]
+  HS & BS --> CLK[CLOCK]
   IS --> CLK
   ES --> CLK
   TDB --> PG[(Postgres\nRLS as kataar_app)]
 ```
 
 `CatalogModule` imports `InventoryModule` because publishing stocks inventory inside the same transaction; inventory
-never reaches into catalog services, it only reads catalog tables in its own queries.
+never reaches into catalog services, it only reads catalog tables in its own queries. Phase 1 had confirming and
+releasing in one `HoldsService`; `BookingsService` was split from it in Phase 3 (D31).
 
 ### Flow: an event goes on sale
 
@@ -107,7 +110,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant B as Organizer server (on behalf of a buyer)
-  participant H as HoldsService
+  participant H as HoldsService, BookingsService
   participant P as Postgres
   B->>H: POST /v1/events/:id/holds {seatIds, generalAdmission}
   H->>P: BEGIN, set org
@@ -279,7 +282,7 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
    order.
 3. Mark them `expired`.
 
-**Confirm** (`HoldsService.confirm`)
+**Confirm** (`BookingsService.confirm`)
 
 1. `assertManager`. Lock the hold `FOR UPDATE` (`404` if not visible).
 2. Read `now` **after** the lock (the lock may have been waited for), then `assertConfirmable`: `active` and not
@@ -749,14 +752,14 @@ inspector). Postgres idle in `ClientRead` with sub-millisecond statements means 
 
 | Promise | Proof |
 |---|---|
-| Layout, event, hold, bucket, pricing and lifecycle rules | Unit and property tests in `apps/api/src/modules/catalog/domain/*.spec.ts` and `apps/api/src/modules/inventory/domain/*.spec.ts` |
+| Layout, event, hold, bucket, pricing and lifecycle rules | Unit and property tests in `apps/api/src/modules/catalog/domain/__test__/*.spec.ts` and `apps/api/src/modules/inventory/domain/__test__/*.spec.ts` |
 | Every route, error code, permission and tenancy rule | `apps/api/test/catalog.e2e.test.ts`, `apps/api/test/inventory.e2e.test.ts` (stocking, holding, conflicts, sold out, 422 and 400 cases, idempotent replay, confirm, audit, release, expiry and reclaim, clock skew, member permissions, tenancy) |
 | No seat sold twice, no GA oversold, confirm once | `apps/api/test/inventory-concurrency.test.ts`: 60 buyers for one pair of seats, exactly 1 wins; 200 buyers grabbing random pairs of 10 seats never share a seat; 400 buyers wanting 1 to 4 of 300 standing places never oversell (more than 290 sold); 20 concurrent confirms of one hold, exactly 1 succeeds |
 | Any sequence of operations agrees with a simple model | `apps/api/test/inventory.property.test.ts`: up to 30 commands, 40 runs, a 6-seat, 8-place venue |
-| Lost races are retryable | `apps/api/src/common/db/tenant-db.service.spec.ts` |
-| Error mapping | `apps/api/src/common/errors/domain-error.filter.spec.ts` |
-| Headers and per-IP limit | `apps/api/src/common/http/http-protections.spec.ts`, `apps/api/test/http-protections.e2e.test.ts` |
-| Sign-in limits per client, not dodgeable | `apps/api/src/modules/auth/fastify-bridge.spec.ts`, `apps/api/test/auth-rate-limit.e2e.test.ts` |
+| Lost races are retryable | `apps/api/src/common/db/__test__/tenant-db.service.spec.ts` |
+| Error mapping | `apps/api/src/common/errors/__test__/domain-error.filter.spec.ts` |
+| Headers and per-IP limit | `apps/api/src/common/http/__test__/http-protections.spec.ts`, `apps/api/test/http-protections.e2e.test.ts` |
+| Sign-in limits per client, not dodgeable | `apps/api/src/modules/auth/helpers/__test__/fastify-bridge.spec.ts`, `apps/api/test/auth-rate-limit.e2e.test.ts` |
 | No write per API key request; expired and disabled keys refused | `apps/api/test/api-key-verification.test.ts` |
 | Contention at scale | `load/contention.js`: 20,000 buyers for 500 seats, 500 bookings, 0 unexpected answers, 2,431 requests/s |
 | Throughput at scale | `load/throughput.js`: 600 holds/s per process at p99 16.2 ms; 800 holds/s with two processes at p99 48.5 ms; 0 failed requests |
@@ -771,13 +774,13 @@ inspector). Postgres idle in `ClientRead` with sub-millisecond statements means 
 
 | Where | Ceiling | Upgrade trigger |
 |---|---|---|
-| `apps/api/src/modules/inventory/holds.service.ts` | Confirm sells without payment | Phase 2: only the checkout workflow confirms, after the payment webhook |
-| `apps/api/src/modules/inventory/holds.service.ts` | Drizzle builds SQL per call, about 40% of busy API CPU on the hold path | Hand-written SQL once API CPU, not Postgres, limits a shard |
-| `apps/api/src/modules/inventory/inventory.service.ts` | Availability counted in Postgres per call; GA counts include expired holds until a reclaim | Valkey bitsets (PLAN.md 3.3) before on-sale traffic hits this endpoint |
+| `apps/api/src/modules/inventory/services/bookings.service.ts` | Confirm sells without payment | Phase 2: only the checkout workflow confirms, after the payment webhook |
+| `apps/api/src/modules/inventory/services/holds.service.ts` | Drizzle builds SQL per call, about 40% of busy API CPU on the hold path | Hand-written SQL once API CPU, not Postgres, limits a shard |
+| `apps/api/src/modules/inventory/services/inventory.service.ts` | Availability counted in Postgres per call; GA counts include expired holds until a reclaim | Valkey bitsets (PLAN.md 3.3) before on-sale traffic hits this endpoint |
 | `apps/api/src/common/http/http-protections.ts` | One fixed 60 s window per client address | Edge Gate (Phase 4); set `trustProxy` behind a load balancer |
-| `apps/api/src/modules/auth/api-key-verifier.ts` | A revoked key works up to 10 s on other instances | Valkey pub/sub revocation once more than one API instance runs |
-| `apps/api/src/modules/auth/permissions.ts` | Every org API key has full rights | Scoped keys when an organizer hands a key to a third party |
-| `apps/api/src/modules/catalog/venues.service.ts` | A venue written in one transaction (up to 200k seats) | Background import for bigger venues |
+| `apps/api/src/modules/auth/services/api-key-verifier.ts` | A revoked key works up to 10 s on other instances | Valkey pub/sub revocation once more than one API instance runs |
+| `apps/api/src/modules/auth/helpers/permissions.ts` | Every org API key has full rights | Scoped keys when an organizer hands a key to a third party |
+| `apps/api/src/modules/catalog/services/venues.service.ts` | A venue written in one transaction (up to 200k seats) | Background import for bigger venues |
 
 Open questions:
 

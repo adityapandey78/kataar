@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_PLATFORM_FEE_BPS } from '../modules/ledger/domain/postings.js';
+import { MAX_PLATFORM_FEE_BPS } from '@/common/constants/ledger.js';
 
 const secret = z.string().min(1).optional();
 

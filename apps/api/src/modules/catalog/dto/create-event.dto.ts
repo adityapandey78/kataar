@@ -10,7 +10,7 @@ import {
   Length,
   ValidateNested,
 } from 'class-validator';
-import { Trim } from '../../../common/validation/trim.js';
+import { Trim } from '@/common/validation/trim.js';
 
 // Shape and size limits only. Business rules (pricing every section, currencies, settings ranges) live in domain/event-rules.ts.
 

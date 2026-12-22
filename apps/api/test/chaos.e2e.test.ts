@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS, ledgerFor, orderRefOf } from './checkout-driver.js';
-import { ENV, type Env } from '../src/config/env.js';
-import { FakePaymentProviders, type WebhookDelivery } from './fakes/payment-providers.js';
-import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp, testEnv } from './support.js';
+import { ENV, type Env } from '@/config/env.js';
+import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS, ledgerFor, orderRefOf } from '@test/checkout-driver.js';
+import { FakePaymentProviders, type WebhookDelivery } from '@test/fakes/payment-providers.js';
+import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp, testEnv } from '@test/support.js';
 
 // Chaos: what providers and machines really do to a checkout. Webhooks arrive twice, late, out of order and all at
 // once; processes die mid-flight. Whatever happens, every payment must end as exactly one booking or exactly one

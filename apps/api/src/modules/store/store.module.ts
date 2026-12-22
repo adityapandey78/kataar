@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
-import { CheckoutModule } from '../checkout/checkout.module.js';
-import { InventoryModule } from '../inventory/inventory.module.js';
-import { TicketsService } from '../tickets/tickets.service.js';
-import { BuyerGuard } from './buyer.guard.js';
-import { BuyerController, StoreController } from './store.controller.js';
-import { StoreService } from './store.service.js';
+import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
+import { InventoryModule } from '@/modules/inventory/inventory.module.js';
+import { TicketsModule } from '@/modules/tickets/tickets.module.js';
+import { BuyerController, StoreController } from '@/modules/store/controllers/store.controller.js';
+import { BuyerGuard } from '@/modules/store/guards/buyer.guard.js';
+import { StoreService } from '@/modules/store/services/store.service.js';
 
 @Module({
-  imports: [InventoryModule, CheckoutModule],
+  imports: [InventoryModule, CheckoutModule, TicketsModule],
   controllers: [StoreController, BuyerController],
-  providers: [StoreService, TicketsService, BuyerGuard],
+  providers: [StoreService, BuyerGuard],
   exports: [StoreService],
 })
 export class StoreModule {}

@@ -1,0 +1,35 @@
+import type { PublicEventStatus, SectionKind } from '../constants/event.ts';
+
+export interface EventSummary {
+  id: string;
+  name: string;
+  startsAt: Date;
+  status: PublicEventStatus;
+  venue: { name: string; timezone: string };
+}
+
+export interface ListedEvent extends EventSummary {
+  cheapest: { priceMinor: number; currency: string };
+}
+
+export interface StoreHome {
+  name: string;
+  slug: string;
+  events: ListedEvent[];
+}
+
+export interface EventSection {
+  id: string;
+  name: string;
+  kind: SectionKind;
+  capacity: number;
+  ticketType: string;
+  /** In the currency's smallest unit (paise). */
+  priceMinor: number;
+  currency: string;
+}
+
+export interface EventDetails extends EventSummary {
+  maxTicketsPerHold: number;
+  sections: EventSection[];
+}

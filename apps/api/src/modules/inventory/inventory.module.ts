@@ -1,13 +1,14 @@
 import { Module } from '@nestjs/common';
-import { EventInventoryController } from './event-inventory.controller.js';
-import { HoldsController } from './holds.controller.js';
-import { HoldsService } from './holds.service.js';
-import { LiveSeats } from './live-seats.js';
-import { InventoryService } from './inventory.service.js';
+import { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
+import { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
+import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { HoldsService } from '@/modules/inventory/services/holds.service.js';
+import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
+import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
 
 @Module({
   controllers: [EventInventoryController, HoldsController],
-  providers: [InventoryService, HoldsService, LiveSeats],
-  exports: [InventoryService, HoldsService, LiveSeats],
+  providers: [InventoryService, HoldsService, BookingsService, LiveSeats],
+  exports: [InventoryService, HoldsService, BookingsService, LiveSeats],
 })
 export class InventoryModule {}

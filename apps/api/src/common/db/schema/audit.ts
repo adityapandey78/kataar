@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { tenantIsolation, tenantOrgId } from './rls.js';
+import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 export const auditEvents = pgTable(
   'audit_events',

@@ -1,5 +1,5 @@
 import { integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
-import { tenantIsolation, tenantOrgId } from './rls.js';
+import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 export const idempotencyState = pgEnum('idempotency_state', ['in_progress', 'completed']);
 
