@@ -12,7 +12,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { FastifyReply } from 'fastify';
 import { type Observable, catchError, mergeMap, of } from 'rxjs';
-import type { AuthedRequest } from '../types/principal.js';
+import type { AuthedRequest, Principal } from '../types/principal.js';
 import { IDEMPOTENCY_EXEMPT } from './idempotency-exempt.decorator.js';
 import { IdempotencyService } from './idempotency.service.js';
 
@@ -21,7 +21,7 @@ const MAX_KEY_LENGTH = 255;
 
 /**
  * Stripe-style idempotency: a mutating request sent with an `Idempotency-Key` header runs at most once
- * per organization. Retries with the same key and body get the stored response back (with
+ * per organization (per buyer, in the storefront). Retries with the same key and body get the stored response back (with
  * `Idempotent-Replayed: true`); the same key with a different body is rejected.
  */
 @Injectable()
@@ -34,15 +34,16 @@ export class IdempotencyInterceptor implements NestInterceptor {
   async intercept(ctx: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const reply = ctx.switchToHttp().getResponse<FastifyReply>();
-    const rawKey = req.headers['idempotency-key'];
-    const key = Array.isArray(rawKey) ? rawKey[0] : rawKey;
+    const header = req.headers['idempotency-key'];
+    const rawKey = Array.isArray(header) ? header[0] : header;
     const exempt = this.reflector.get<boolean | undefined>(IDEMPOTENCY_EXEMPT, ctx.getHandler());
-    if (key === undefined || exempt || !req.principal || !MUTATING_METHODS.has(req.method)) return next.handle();
-    if (key.length === 0 || key.length > MAX_KEY_LENGTH) {
+    if (rawKey === undefined || exempt || !req.principal || !MUTATING_METHODS.has(req.method)) return next.handle();
+    if (rawKey.length === 0 || rawKey.length > MAX_KEY_LENGTH) {
       throw new BadRequestException(`Idempotency-Key must be 1 to ${MAX_KEY_LENGTH} characters`);
     }
 
-    const orgId = req.principal.orgId;
+    const { orgId } = req.principal;
+    const key = scopedKey(req.principal, rawKey);
     const requestHash = createHash('sha256')
       .update(JSON.stringify([req.method, req.url, req.body ?? null]))
       .digest('hex');
@@ -75,5 +76,16 @@ export class IdempotencyInterceptor implements NestInterceptor {
         throw err;
       }),
     );
+  }
+}
+
+/** Buyers share their organizer's key space but not each other's keys, or one buyer could be sent another's response. */
+function scopedKey(principal: Principal, key: string): string {
+  switch (principal.kind) {
+    case 'buyer':
+      return `buyer:${principal.userId}:${key}`;
+    case 'user':
+    case 'api_key':
+      return key;
   }
 }

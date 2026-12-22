@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { Env } from '../../config/env.js';
 import { incrementWithExpiry } from '../cache/valkey.module.js';
+import { describeError } from '../errors/describe-error.js';
 
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 /** Load balancers call these constantly; limiting them would take healthy instances out of rotation. */
@@ -50,7 +51,7 @@ export function registerHttpProtections(fastify: FastifyInstance, env: Env, valk
         .send({ statusCode: 429, code: 'rate_limited', message: 'Too many requests; slow down' });
     } catch (error) {
       // Fail open: a Valkey hiccup must not take the whole API down.
-      logger.warn(`Rate limit check skipped: ${error instanceof Error ? error.message : String(error)}`);
+      logger.warn(`Rate limit check skipped: ${describeError(error)}`);
     }
   });
 }

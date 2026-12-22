@@ -1,0 +1,457 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: var(--font-rozha), "Times New Roman", serif;
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+
+  --color-canvas: #0a090b;
+  --color-raised: #161418;
+  --color-lifted: #232026;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-ink: #f8f3ea;
+  --color-mute: #aca5ad;
+  --color-faint: #8b848e;
+  --color-rani: #ff3d7f;
+  --color-rani-deep: #a80f47;
+  --color-alert: #ffb84d;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    scroll-padding-block: 5rem 9rem;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    overflow-x: clip;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-rani);
+    color: var(--color-canvas);
+  }
+}
+
+/* Type */
+
+@utility display {
+  font-family: var(--font-display);
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  font-synthesis: none;
+}
+
+@utility label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-stretch: 112%;
+  letter-spacing: 0.07em;
+  line-height: 1.3;
+}
+
+@utility figures {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /* Light from the event's own poster spilling onto the canvas behind it */
+  .ambient {
+    position: relative;
+    isolation: isolate;
+  }
+  .ambient::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -4rem 0 auto;
+    height: min(60rem, 110vh);
+    pointer-events: none;
+    background: radial-gradient(70% 60% at var(--glow-x, 50%) 0%, color-mix(in oklab, var(--glow) 52%, transparent), transparent 100%);
+  }
+
+  /* Raised controls: a face on a lip. Pressing closes the gap. */
+  .btn {
+    --face: var(--color-lifted);
+    --lip: #0f0d11;
+    --edge: rgb(255 255 255 / 0.16);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 3.25rem;
+    padding: 0 1.5rem;
+    border-radius: 0.625rem;
+    background: var(--face);
+    color: var(--color-ink);
+    font-weight: 700;
+    font-size: 1.0625rem;
+    line-height: 1;
+    white-space: nowrap;
+    user-select: none;
+    touch-action: manipulation;
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      0 4px 0 var(--lip),
+      0 5px 0 rgb(255 255 255 / 0.07),
+      0 14px 24px -8px rgb(0 0 0 / 0.7);
+    transition:
+      transform 140ms var(--ease-out),
+      box-shadow 140ms var(--ease-out),
+      background-color 140ms ease;
+  }
+  .btn[data-tone="rani"] {
+    --face: var(--color-rani);
+    --lip: var(--color-rani-deep);
+    --edge: rgb(255 255 255 / 0.5);
+    color: #1a0009;
+  }
+  .btn[data-size="small"] {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    font-size: 0.9375rem;
+  }
+  .btn:active:not(:disabled, [aria-disabled="true"]) {
+    transform: translateY(4px);
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      0 0 0 var(--lip),
+      0 1px 0 rgb(255 255 255 / 0.07),
+      0 4px 8px -4px rgb(0 0 0 / 0.7);
+    transition-duration: 60ms;
+  }
+  .btn:disabled:not([aria-busy="true"]) {
+    --face: #1b191d;
+    --lip: #121014;
+    --edge: rgb(255 255 255 / 0.05);
+    color: var(--color-faint);
+    cursor: not-allowed;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--face), white 9%);
+    }
+  }
+
+  .spinner {
+    width: 1.1em;
+    height: 1.1em;
+    border-radius: 50%;
+    border: 2.5px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 600ms linear infinite;
+  }
+
+  .field {
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0 1rem;
+    border-radius: 0.625rem;
+    background: #050406;
+    font-size: 1.1875rem;
+    box-shadow:
+      inset 0 2px 6px rgb(0 0 0 / 0.9),
+      0 0 0 1px rgb(255 255 255 / 0.36);
+  }
+  .field:focus-visible,
+  .code:focus-within {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  /* Paper */
+
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.5'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 220px;
+    mix-blend-mode: overlay;
+    opacity: 0.55;
+  }
+
+  .poster {
+    position: relative;
+    overflow: hidden;
+    container-type: inline-size;
+    border-radius: 0.25rem;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.1),
+      0 30px 60px -20px rgb(0 0 0 / 0.8);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .poster-link .poster {
+      transition: transform 260ms var(--ease-out);
+    }
+    .poster-link:hover .poster {
+      transform: translateY(-6px) rotate(-0.6deg);
+    }
+  }
+  .poster-link:active .poster {
+    transform: scale(0.98);
+  }
+
+  .ticket {
+    --notch: 11px;
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 30px 40px rgb(0 0 0 / 0.65));
+  }
+  .ticket-top,
+  .ticket-stub {
+    /* Overlap by a pixel, or a seam shows between the two halves */
+    margin-top: -1px;
+    position: relative;
+    overflow: hidden;
+    background: var(--stock);
+    color: var(--print);
+  }
+  .ticket-top {
+    border-radius: 0.5rem 0.5rem 0 0;
+    mask:
+      radial-gradient(circle var(--notch) at 0 100%, #0000 97%, #000) 0 0 / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 100%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+  }
+  .ticket-stub {
+    /* Overlap by a pixel, or a seam shows between the two halves */
+    margin-top: -1px;
+    /* Notches at the top, a scalloped tear along the bottom */
+    mask:
+      radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000) 0 0 / 51% calc(100% - 7px) no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) 100% 0 / 51% calc(100% - 7px) no-repeat,
+      radial-gradient(circle 4.5px at 50% calc(100% + 0.5px), #0000 96%, #000) 0 100% / 13px 8px round no-repeat;
+    mask-repeat: no-repeat, no-repeat, round no-repeat;
+  }
+  .ticket-stub::before {
+    content: "";
+    position: absolute;
+    inset: -2px calc(var(--notch) + 7px) auto;
+    height: 4px;
+    background: radial-gradient(circle, var(--color-canvas) 1.8px, #0000 2.2px) 0 0 / 9px 4px round;
+  }
+
+  /* One pass of light when a ticket arrives */
+  .sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, #0000 40%, rgb(255 255 255 / 0.55) 50%, #0000 60%) no-repeat 0 0 / 250% 100%;
+    mix-blend-mode: soft-light;
+    animation: sheen 1100ms 350ms var(--ease-in-out) both;
+  }
+
+  .tilt {
+    transition: transform 260ms var(--ease-out);
+    will-change: transform;
+  }
+
+  .stamp {
+    border: 4px solid currentColor;
+    outline: 1.5px solid currentColor;
+    outline-offset: 3px;
+    border-radius: 0.375rem;
+    transform: rotate(-9deg);
+  }
+
+  .rise {
+    animation: rise 480ms var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+
+  /* The new ticket feeds out of the slot in pulls, the way a counter printer does it */
+  .print {
+    animation: print 1500ms linear(0, 0.3 14%, 0.34 24%, 0.64 40%, 0.68 52%, 0.97 76%, 1) both;
+  }
+
+  .urgent {
+    animation: urgent 1s var(--ease-out) infinite;
+  }
+
+  /* Seats */
+
+  .seat-row {
+    display: flex;
+    height: var(--pitch);
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--pitch);
+  }
+  .seat {
+    flex: none;
+    width: var(--pitch);
+    height: var(--pitch);
+    display: grid;
+    place-items: center;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-stretch: 85%;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    outline: none;
+  }
+  .seat > i {
+    display: grid;
+    place-items: center;
+    width: calc(var(--pitch) - 8px);
+    height: calc(var(--pitch) - 8px);
+    font-style: normal;
+    border-radius: 7px 7px 4px 4px;
+  }
+  .seat[data-state="f"] > i {
+    background: var(--seat, #39343e);
+    color: var(--seat-ink, var(--color-ink));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 2px 0 color-mix(in oklab, var(--seat, #39343e), black 50%);
+  }
+  .seat[data-state="t"] {
+    cursor: not-allowed;
+  }
+  .seat[data-state="t"] > i {
+    color: #8b848e;
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+  .seat[data-state="s"] > i {
+    background: var(--color-rani);
+    color: #1a0009;
+    font-size: 1.05rem;
+    font-weight: 800;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.55),
+      0 2px 0 var(--color-rani-deep),
+      0 0 0 2px var(--color-canvas),
+      0 0 0 3.5px var(--color-rani);
+  }
+  .seat:focus-visible > i {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .seat[data-state="f"]:hover > i {
+      background: color-mix(in oklab, var(--seat, #39343e), white 25%);
+    }
+  }
+
+  .sheet {
+    transition: transform 380ms var(--ease-sheet);
+    @starting-style {
+      transform: translateY(100%);
+    }
+  }
+  .sheet::backdrop {
+    background: rgb(4 3 5 / 0.78);
+    transition: opacity 240ms ease;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes sheen {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes print {
+  from {
+    transform: translateY(-101%);
+  }
+}
+@keyframes urgent {
+  from {
+    transform: scale(1.035);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    transition-duration: 1ms !important;
+  }
+  .rise,
+  .print {
+    animation: fade 200ms ease both;
+  }
+  .urgent,
+  .sheen::after {
+    animation: none;
+  }
+  .sheen::after {
+    display: none;
+  }
+  .tilt,
+  .poster-link .poster {
+    transform: none !important;
+  }
+}
+
+@layer components {
+  .stub-link {
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 14px 18px rgb(0 0 0 / 0.5));
+    transition: transform 220ms var(--ease-out);
+  }
+  .stub-link:active {
+    transform: scale(0.985);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .stub-link:hover {
+      transform: translateX(8px);
+    }
+  }
+  .stub {
+    --tear: 6.5rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--tear) 1fr;
+    min-height: 7.5rem;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    background: var(--stock);
+    color: var(--print);
+    mask:
+      radial-gradient(circle 9px at var(--tear) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+      radial-gradient(circle 9px at var(--tear) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+  }
+  .stub::after {
+    content: "";
+    position: absolute;
+    inset: 14px auto 14px calc(var(--tear) - 2px);
+    width: 4px;
+    background: radial-gradient(circle, var(--color-canvas) 1.8px, #0000 2.2px) 0 0 / 4px 9px round;
+  }
+}

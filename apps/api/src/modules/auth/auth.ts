@@ -1,7 +1,9 @@
 import { apiKey } from '@better-auth/api-key';
+import { passkey } from '@better-auth/passkey';
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { emailOTP } from 'better-auth/plugins/email-otp';
 import { organization } from 'better-auth/plugins/organization';
 import type { Redis } from 'ioredis';
 import { incrementWithExpiry } from '../../common/cache/valkey.module.js';
@@ -19,7 +21,7 @@ export const API_KEY_PREFIX = 'kt_';
 
 type SecondaryStorage = NonNullable<BetterAuthOptions['secondaryStorage']>;
 
-export function valkeyStorage(client: Redis): SecondaryStorage {
+export function valkeyStorage(client: Redis): AuthDeps['storage'] {
   return {
     get: (key) => client.get(key),
     getAndDelete: (key) => client.getdel(key),
@@ -34,10 +36,15 @@ export function valkeyStorage(client: Redis): SecondaryStorage {
   };
 }
 
+/** Buyers use one-time codes only to sign in; the plugin's other routes (password reset, email change) stay closed. */
+const SEND_CODE_PATH = '/email-otp/send-verification-otp';
+const CODE_ROUTES = new Set([SEND_CODE_PATH, '/sign-in/email-otp']);
+const CODE_LIMIT = { max: 5, windowSeconds: 600 };
+
 export interface AuthDeps {
   env: Pick<Env, 'NODE_ENV' | 'API_URL' | 'WEB_URL' | 'BETTER_AUTH_SECRET'>;
   db: Db;
-  storage: SecondaryStorage;
+  storage: SecondaryStorage & Required<Pick<SecondaryStorage, 'increment'>>;
   sendMail: (message: MailMessage) => Promise<void>;
   audit: (orgId: string, event: AuditEventInput) => Promise<void>;
 }
@@ -108,13 +115,43 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
             }),
         },
       }),
+      emailOTP({
+        // Organizers can sign in this way too, so the code must hold up as well as their password: 8 digits, 3 guesses
+        // per code and CODE_LIMIT codes make 1 chance in 46,000 for a whole day of guessing at one mailbox.
+        otpLength: 8,
+        expiresIn: 600,
+        allowedAttempts: 3,
+        storeOTP: 'hashed',
+        // Per client address. Generous, because a campus or mobile network shares one; CODE_LIMIT protects each mailbox.
+        rateLimit: { window: 60, max: 60 },
+        sendVerificationOTP: ({ email, otp }) =>
+          sendMail({ to: email, subject: 'Your Kataar sign-in code', text: `Your sign-in code is ${otp}. It works once and expires in 10 minutes.` }),
+      }),
+      // Lets a buyer who has signed in once skip the emailed code. Bound to the storefront's host, so it cannot be phished.
+      passkey({
+        rpID: new URL(env.WEB_URL).hostname,
+        rpName: 'Kataar',
+        origin: new URL(env.WEB_URL).origin,
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      }),
       apiKey({ references: 'organization', defaultPrefix: API_KEY_PREFIX, rateLimit: { enabled: false } }),
     ],
     hooks: {
       // API keys are managed only through /v1/api-keys, which enforces org roles and writes the audit trail.
       // Server-side calls (no HTTP request) still reach these endpoints.
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path.startsWith('/api-key/') && ctx.request) throw new APIError('NOT_FOUND');
+        if (!ctx.request) return;
+        if (ctx.path.startsWith('/api-key/')) throw new APIError('NOT_FOUND');
+        if (ctx.path.includes('email-otp') && !CODE_ROUTES.has(ctx.path)) throw new APIError('NOT_FOUND');
+        if (ctx.path !== SEND_CODE_PATH) return;
+
+        const { email, type } = (ctx.body ?? {}) as { email?: unknown; type?: unknown };
+        if (type !== 'sign-in') throw new APIError('NOT_FOUND');
+        if (typeof email !== 'string') return; // refused by the route's own validation
+        // The library limits each client address; this limits each mailbox, whatever addresses the requests come from,
+        // which bounds both unwanted mail and guesses.
+        const sent = await storage.increment(`signin-code:${email.trim().toLowerCase()}`, CODE_LIMIT.windowSeconds);
+        if (sent > CODE_LIMIT.max) throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many codes sent to this address; try again in 10 minutes' });
       }),
     },
   });

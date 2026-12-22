@@ -1,10 +1,12 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '../../../../test/unit/domain-error.js';
-import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, planSeats, validateVenueLayout, type SectionSpec } from './seat-layout.js';
+import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, planSeats, type StageSpec, validateVenueLayout, type SectionSpec } from './seat-layout.js';
 
 const reserved = (name: string, rows: { label: string; seats: number }[]): SectionSpec => ({ name, kind: 'reserved', rows });
 const ga = (name: string, capacity: number): SectionSpec => ({ name, kind: 'general_admission', capacity });
+const at = { x: 0, y: 0, rotation: 0 };
+const stage: StageSpec = { label: 'Stage', shape: 'rectangle', x: 0, y: -10, width: 20, depth: 6 };
 
 describe('planSeats', () => {
   it('numbers seats from 1 within each row', () => {
@@ -71,5 +73,26 @@ describe('validateVenueLayout', () => {
     ['a venue over the maximum capacity', [ga('Floor', MAX_VENUE_CAPACITY), ga('Lawn', 1)], 'venue.too_large'],
   ] as [string, SectionSpec[], string][])('rejects %s', (_case, sections, code) => {
     expect(errorCode(() => validateVenueLayout(sections))).toBe(code);
+  });
+});
+
+describe('a venue map', () => {
+  const stalls = reserved('Stalls', [{ label: 'A', seats: 10 }, { label: 'B', seats: 12 }]);
+  const floor = ga('Floor', 500);
+
+  it('accepts a venue with every section placed, straight or curved', () => {
+    const sections = [{ ...stalls, placement: { ...at, curveRadius: 20 } }, { ...floor, placement: { ...at, width: 30, depth: 10 } }];
+    expect(() => validateVenueLayout(sections, stage)).not.toThrow();
+    expect(() => validateVenueLayout(sections)).not.toThrow();
+  });
+
+  it.each([
+    ['only some sections placed', [{ ...stalls, placement: at }, floor], undefined, 'venue.map_incomplete'],
+    ['a stage without placed sections', [stalls, floor], stage, 'venue.map_incomplete'],
+    ['a standing section without a size', [{ ...floor, placement: at }], undefined, 'venue.invalid_placement'],
+    ['a size on a reserved section, whose rows already give it', [{ ...stalls, placement: { ...at, width: 5, depth: 5 } }], undefined, 'venue.invalid_placement'],
+    ['a row that would wrap around past its own start', [{ ...stalls, placement: { ...at, curveRadius: 1 } }], undefined, 'venue.invalid_placement'],
+  ] as [string, SectionSpec[], StageSpec | undefined, string][])('rejects %s', (_case, sections, givenStage, code) => {
+    expect(errorCode(() => validateVenueLayout(sections, givenStage))).toBe(code);
   });
 });

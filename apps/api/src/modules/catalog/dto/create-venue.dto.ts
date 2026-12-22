@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsString, IsTimeZone, Length, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsTimeZone, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { Trim } from '../../../common/validation/trim.js';
 
 // Shape and size limits only. Business rules (duplicates, seats per row, venue size) live in domain/seat-layout.ts.
@@ -12,6 +12,65 @@ export class RowDto {
 
   @IsInt()
   seats!: number;
+}
+
+const MAP_EDGE = 5_000;
+
+class MapPointDto {
+  @IsNumber()
+  @Min(-MAP_EDGE)
+  @Max(MAP_EDGE)
+  x!: number;
+
+  @IsNumber()
+  @Min(-MAP_EDGE)
+  @Max(MAP_EDGE)
+  y!: number;
+}
+
+export class PlacementDto extends MapPointDto {
+  @IsNumber()
+  @Min(-360)
+  @Max(360)
+  rotation!: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(MAP_EDGE)
+  curveRadius?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(MAP_EDGE)
+  width?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(MAP_EDGE)
+  depth?: number;
+}
+
+export class StageDto extends MapPointDto {
+  @Trim()
+  @IsString()
+  @Length(1, 40)
+  label!: string;
+
+  @IsIn(['rectangle', 'ellipse'])
+  shape!: 'rectangle' | 'ellipse';
+
+  @IsNumber()
+  @Min(1)
+  @Max(MAP_EDGE)
+  width!: number;
+
+  @IsNumber()
+  @Min(1)
+  @Max(MAP_EDGE)
+  depth!: number;
 }
 
 export class SectionDto {
@@ -33,6 +92,11 @@ export class SectionDto {
   @ValidateIf((section: SectionDto) => section.kind === 'general_admission')
   @IsInt()
   capacity?: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PlacementDto)
+  placement?: PlacementDto;
 }
 
 export class CreateVenueDto {
@@ -49,4 +113,9 @@ export class CreateVenueDto {
   @ValidateNested({ each: true })
   @Type(() => SectionDto)
   sections!: SectionDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => StageDto)
+  stage?: StageDto;
 }

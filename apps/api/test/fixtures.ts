@@ -17,6 +17,16 @@ export const smallTheatre = {
   ],
 };
 
+/** The same theatre with a venue map. */
+export const placedTheatre = {
+  ...smallTheatre,
+  stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -14, width: 16, depth: 5 },
+  sections: [
+    { ...smallTheatre.sections[0], placement: { x: 0, y: 2, rotation: 0, curveRadius: 20 } },
+    { ...smallTheatre.sections[1], placement: { x: 0, y: -10, rotation: 0, width: 16, depth: 9 } },
+  ],
+};
+
 /** A standing-only club, for general admission tests. */
 export const standingClub = (capacity: number) => ({
   name: 'Basement Club',

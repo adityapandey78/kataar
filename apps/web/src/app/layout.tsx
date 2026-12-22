@@ -1,0 +1,20 @@
+import type { Metadata, Viewport } from 'next';
+import { Anek_Latin, Rozha_One } from 'next/font/google';
+import { connection } from 'next/server';
+import type { ReactNode } from 'react';
+import './globals.css';
+
+export const metadata: Metadata = { title: { default: 'Kataar', template: '%s | Kataar' }, description: 'Tickets for the shows everyone wants.' };
+export const viewport: Viewport = { themeColor: '#0a090b', colorScheme: 'dark', viewportFit: 'cover' };
+
+const display = Rozha_One({ weight: '400', subsets: ['latin', 'latin-ext', 'devanagari'], variable: '--font-rozha' });
+const text = Anek_Latin({ axes: ['wdth'], subsets: ['latin', 'latin-ext'], variable: '--font-anek' });
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  await connection(); // API_URL is read per request, so one build runs in every environment
+  return (
+    <html lang="en-IN" data-api-url={process.env.API_URL ?? 'http://localhost:4100'} className={`${display.variable} ${text.variable}`}>
+      <body className="bg-canvas font-sans text-ink antialiased">{children}</body>
+    </html>
+  );
+}

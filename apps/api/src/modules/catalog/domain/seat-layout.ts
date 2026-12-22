@@ -8,9 +8,37 @@ export interface RowSpec {
   seats: number;
 }
 
-export type SectionSpec =
-  | { name: string; kind: 'reserved'; rows: RowSpec[] }
-  | { name: string; kind: 'general_admission'; capacity: number };
+/**
+ * Where a section sits on the venue map. One unit is the width of a seat; y grows downward, as on a screen.
+ * The seats' own positions follow from the rows, so a stadium's map stays a few numbers per section.
+ */
+export interface Placement {
+  /** The middle of the front row. */
+  x: number;
+  y: number;
+  /** Clockwise degrees. At 0 the section faces up the map, with its rows going down. */
+  rotation: number;
+  /** Rows bend around a point this far in front of the first row. Straight when absent. */
+  curveRadius?: number | undefined;
+  /** The size of a standing section. */
+  width?: number | undefined;
+  depth?: number | undefined;
+}
+
+/** What everyone faces: a stage, a field, a ring. `x` and `y` are its centre. */
+export interface StageSpec {
+  label: string;
+  shape: 'rectangle' | 'ellipse';
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+}
+
+export type SectionSpec = { name: string; placement?: Placement | undefined } & (
+  | { kind: 'reserved'; rows: RowSpec[] }
+  | { kind: 'general_admission'; capacity: number }
+);
 
 export interface PlannedSeat {
   rowLabel: string;
@@ -30,8 +58,8 @@ export function sectionCapacity(section: SectionSpec): number {
   return section.kind === 'reserved' ? section.rows.reduce((sum, row) => sum + row.seats, 0) : section.capacity;
 }
 
-/** Checks a venue's sections and returns its total capacity. */
-export function validateVenueLayout(sections: SectionSpec[]): { capacity: number } {
+/** Checks a venue's sections, and its map if it has one, and returns its total capacity. */
+export function validateVenueLayout(sections: SectionSpec[], stage?: StageSpec): { capacity: number } {
   if (sections.length === 0) throw new DomainError('venue.no_sections', 'A venue needs at least one section');
 
   const names = new Set<string>();
@@ -49,7 +77,33 @@ export function validateVenueLayout(sections: SectionSpec[]): { capacity: number
   if (capacity > MAX_VENUE_CAPACITY) {
     throw new DomainError('venue.too_large', `A venue can hold at most ${MAX_VENUE_CAPACITY} people`);
   }
+  validateMap(sections, stage);
   return { capacity };
+}
+
+/** A map is optional, but half a map would hide sections from buyers. */
+function validateMap(sections: SectionSpec[], stage: StageSpec | undefined): void {
+  const placed = sections.filter((section) => section.placement).length;
+  if (placed === 0 && !stage) return;
+  if (placed < sections.length) throw new DomainError('venue.map_incomplete', 'Place every section on the map, or none');
+  for (const section of sections) validatePlacement(section);
+}
+
+function validatePlacement(section: SectionSpec): void {
+  const { width, depth, curveRadius } = section.placement ?? {};
+  switch (section.kind) {
+    case 'general_admission':
+      if (!width || !depth) throw new DomainError('venue.invalid_placement', `Standing section "${section.name}" needs a width and a depth`);
+      return;
+    case 'reserved': {
+      if (width || depth) throw new DomainError('venue.invalid_placement', `Section "${section.name}" takes its size from its rows; leave out width and depth`);
+      const longestRow = Math.max(...section.rows.map((row) => row.seats));
+      if (curveRadius && longestRow > 2 * Math.PI * curveRadius) {
+        throw new DomainError('venue.invalid_placement', `Section "${section.name}" curves too tightly for a row of ${longestRow} seats`);
+      }
+      return;
+    }
+  }
 }
 
 function validateSection(section: SectionSpec): void {

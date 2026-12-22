@@ -1,0 +1,3 @@
+ALTER TABLE "holds" ADD COLUMN "buyer_id" uuid;--> statement-breakpoint
+ALTER TABLE "holds" ADD CONSTRAINT "holds_buyer_id_user_id_fk" FOREIGN KEY ("buyer_id") REFERENCES "public"."user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "holds_buyer_active_unique" ON "holds" USING btree ("event_id","buyer_id") WHERE "holds"."status" = 'active' and "holds"."buyer_id" is not null;

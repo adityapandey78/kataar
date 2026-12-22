@@ -32,6 +32,35 @@
   },
   "ignorePatterns": [
     "**/dist/**",
-    "**/drizzle/**"
+    "**/drizzle/**",
+    "**/.next/**",
+    "**/next-env.d.ts"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "apps/web/**"
+      ],
+      "plugins": [
+        "typescript",
+        "unicorn",
+        "import",
+        "vitest",
+        "react",
+        "jsx-a11y",
+        "nextjs"
+      ],
+      "rules": {
+        "react/react-in-jsx-scope": "off",
+        "import/no-unassigned-import": [
+          "warn",
+          {
+            "allow": [
+              "**/*.css"
+            ]
+          }
+        ]
+      }
+    }
   ]
 }

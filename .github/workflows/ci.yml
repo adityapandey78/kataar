@@ -25,3 +25,5 @@ jobs:
       - run: pnpm build
       # Integration tests start real Postgres and Valkey containers through Testcontainers.
       - run: pnpm test
+      # Browser tests on the built API and storefront, in the runner's own Chrome.
+      - run: pnpm --filter @kataar/web test:e2e

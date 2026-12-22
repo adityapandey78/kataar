@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eventFor, type EventResponse, smallTheatre, type VenueResponse } from './fixtures.js';
+import { eventFor, type EventResponse, placedTheatre, smallTheatre, type VenueResponse } from './fixtures.js';
 import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from './support.js';
 
 describe('catalog: venues and events (e2e)', () => {
@@ -31,6 +31,12 @@ describe('catalog: venues and events (e2e)', () => {
       expect((await organizer.api('GET', `/v1/venues/${venue.id}`)).json()).toEqual(venue);
     });
 
+    it('keeps a venue map', async () => {
+      const res = await organizer.api('POST', '/v1/venues', placedTheatre);
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toMatchObject({ stage: placedTheatre.stage, sections: placedTheatre.sections.map(({ placement }) => ({ placement })) });
+    });
+
     it('answers a broken layout rule with 422 and the rule code', async () => {
       const res = await organizer.api('POST', '/v1/venues', {
         ...smallTheatre,
@@ -47,6 +53,7 @@ describe('catalog: venues and events (e2e)', () => {
       ['a blank section name', { ...smallTheatre, sections: [{ name: ' ', kind: 'general_admission', capacity: 5 }] }],
       ['an unknown time zone', { ...smallTheatre, timezone: 'Mars/Olympus' }],
       ['an unknown section kind', { ...smallTheatre, sections: [{ name: 'Box', kind: 'vip', capacity: 4 }] }],
+      ['a stage beyond the edge of the map', { ...placedTheatre, stage: { ...placedTheatre.stage, x: 1e9 } }],
       ['an extra field', { ...smallTheatre, ownerId: 'someone-else' }],
     ])('rejects %s with 400', async (_case, body) => {
       expect((await organizer.api('POST', '/v1/venues', body)).statusCode).toBe(400);

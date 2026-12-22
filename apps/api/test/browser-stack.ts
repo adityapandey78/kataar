@@ -1,0 +1,46 @@
+// Everything the storefront's browser tests need behind it: throwaway stores, mail, fake payment providers and the
+// built API. Playwright starts it (apps/web/playwright.config.ts) and stops it with SIGTERM.
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { GenericContainer, Wait } from 'testcontainers';
+import { startStores } from './containers.ts';
+import { FAKE_RAZORPAY, FakePaymentProviders } from './fakes/payment-providers.ts';
+
+const { API_URL = '', WEB_URL = '', FAKE_PORT = '', MAILPIT_PORT = '' } = process.env;
+
+const [stores, mailpit, fake] = await Promise.all([
+  startStores(),
+  new GenericContainer('axllent/mailpit:v1.35')
+    .withExposedPorts({ container: 8025, host: Number(MAILPIT_PORT) }, 1025)
+    .withWaitStrategy(Wait.forHttp('/readyz', 8025))
+    .start(),
+  FakePaymentProviders.start(Number(FAKE_PORT)),
+]);
+await DBOS.migrate(stores.ownerDatabaseUrl, { schemaName: 'dbos', applicationRole: 'kataar_app' });
+
+const api = spawn(process.execPath, ['dist/main.js'], {
+  cwd: fileURLToPath(new URL('..', import.meta.url)),
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    NODE_ENV: 'test', // no sign-up limit: every test signs up an organizer from this one address
+    PORT: new URL(API_URL).port,
+    WEB_URL,
+    DATABASE_URL: stores.databaseUrl,
+    VALKEY_URL: stores.valkeyUrl,
+    BETTER_AUTH_SECRET: 'browser-tests-only-0123456789abcdef',
+    TICKET_SIGNING_KEY: 'a2F0YWFyLWxvY2FsLWRldi10aWNrZXQta2V5LTAwMDE',
+    SMTP_URL: `smtp://${mailpit.getHost()}:${mailpit.getMappedPort(1025)}`,
+    MAIL_FROM: 'Kataar <test@kataar.local>',
+    RAZORPAY_API_URL: fake.url,
+    RAZORPAY_KEY_ID: FAKE_RAZORPAY.keyId,
+    RAZORPAY_KEY_SECRET: FAKE_RAZORPAY.keySecret,
+    RAZORPAY_WEBHOOK_SECRET: FAKE_RAZORPAY.webhookSecret,
+  },
+});
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => api.kill('SIGTERM'));
+api.once('exit', () => {
+  void Promise.all([stores.stop(), mailpit.stop(), fake.close()]).then(() => process.exit());
+});

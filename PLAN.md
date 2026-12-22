@@ -178,13 +178,13 @@ service only when load data says so.
 ### 3.3 Realtime seat map
 
 - Seat availability kept as a bitset per section in Valkey (`SETBIT`).
-- Changes batched every 250 ms into compact deltas, pushed over SSE (CDN-friendly, works over HTTP/3).
+- Changes batched every 500 ms into compact deltas, pushed over SSE (CDN-friendly, works over HTTP/3).
 - Client renders with PixiJS v8 (WebGPU/WebGL) so 50k-seat stadiums stay at 60 fps.
 
 ### 3.4 Checkout (durable where it calls out)
 
 hold seats → open the payment at the provider → the signed payment webhook settles it in one transaction (confirm
-seats + post the sale + complete the checkout) → issue tickets → outbox events (email, organizer webhook).
+seats + post the sale + complete the checkout + issue the tickets + write the outbox event) → Kafka → email, organizer webhook.
 No per-checkout timer: the hold's expiry is the deadline. Payment after expiry, or a second payment, starts a durable
 refund workflow (DBOS) keyed by the payment, so it runs once however often it is asked for. Duplicate webhooks are
 no-ops. Details and reasons: `docs/decisions/phase-2.md` (D20 to D36).
@@ -198,7 +198,7 @@ no-ops. Details and reasons: `docs/decisions/phase-2.md` (D20 to D36).
 | App | What | Runs on |
 |---|---|---|
 | `apps/api` | NestJS HTTP API (all modules) | Containers |
-| `apps/worker` | DBOS workflows, outbox relay, Kafka consumers, sweepers | Containers |
+| worker (`apps/api`, `dist/worker.js`) | Outbox relay, Kafka consumers, later sweepers | Containers |
 | `apps/gate` | Waiting room + admission-token check | Cloudflare Workers (edge) |
 | `apps/web` | Storefront, checkout, organizer dashboard, scanner PWA | Next.js 16 |
 
@@ -210,7 +210,7 @@ second app needs it; until then the schema lives in `apps/api`. Turborepo arrive
 events), object storage (seat map assets, ticket PDFs).
 
 **On-sale request path:** buyer → edge Gate (queue, token) → API (hold, checkout) → Postgres → outbox → Kafka →
-workers (tickets, email, webhooks) → SSE updates back to every buyer viewing the seat map.
+workers (email, webhooks) → SSE updates back to every buyer viewing the seat map.
 
 ---
 
@@ -311,6 +311,11 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 - Ticket issuance, wallet, rotating QR; outbox → Kafka → email.
 - **DoD:** Playwright e2e from browse to ticket; 50k-seat map at 60 fps on a mid-range laptop; availability delta
   reaches viewers within 1 s with 100k concurrent viewers on one event.
+- **Status: in progress (started 2026-12-22).** Built: buyer accounts and store API, tickets with rotating codes, outbox
+  to Kafka to email, live availability (14,000 viewers per process within 701 ms; 100k is an estimate until staging,
+  [results](docs/benchmarks/phase-3.md)), storefront from browse to ticket with passkeys, proven by Playwright on phone and
+  desktop, and the PixiJS map (50,544 seats at 60 fps with the processor slowed 4 times). To do: 100k viewers on staging.
+  Try it with `pnpm demo`. Decisions: `docs/decisions/phase-3.md`.
 
 ### Phase 4: Gate and Shield
 - Edge waiting room with randomized pre-queue, adaptive admission, signed admission tokens.

@@ -14,5 +14,17 @@ export function assertManager(principal: Principal): void {
     case 'user':
       if (MANAGER_ROLES.has(principal.role)) return;
       throw new ForbiddenException('Only owners, admins and API keys can make this change');
+    case 'buyer':
+      throw new ForbiddenException('Buyers cannot act for the organization');
   }
+}
+
+/**
+ * Whose purchases this caller may act on: a buyer only their own (their user id), a manager every one (null).
+ * Anyone else is refused.
+ */
+export function buyerScope(principal: Principal): string | null {
+  if (principal.kind === 'buyer') return principal.userId;
+  assertManager(principal);
+  return null;
 }

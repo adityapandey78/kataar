@@ -9,13 +9,15 @@
     "oxlint": "1.98.0"
   },
   "scripts": {
-    "dev": "[ -f .env ] || cp .env.example .env; pnpm stack:up && pnpm --filter @kataar/api db:migrate && pnpm --filter @kataar/api dev",
-    "stack:up": "docker compose up -d --wait postgres valkey mailpit && docker compose up -d otel-lgtm",
+    "dev": "[ -f .env ] || cp .env.example .env; pnpm stack:up && pnpm --filter @kataar/api db:migrate && pnpm -r --parallel dev",
+    "demo": "node apps/web/demo/start.ts",
+    "stack:up": "docker compose up -d --wait postgres valkey mailpit kafka && docker compose up -d otel-lgtm",
     "stack:down": "docker compose down",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
     "test": "pnpm -r test",
+    "test:e2e": "pnpm build && pnpm --filter @kataar/web test:e2e",
     "load:contention": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} grafana/k6:2.4.0 run contention.js",
     "load:throughput": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} -e RATES -e STEP_SECONDS -e API_URLS grafana/k6:2.4.0 run throughput.js",
     "load:checkout": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} -e FAKE_PROVIDER_URL -e RATES -e STEP_SECONDS -e API_URLS grafana/k6:2.4.0 run checkout.js"

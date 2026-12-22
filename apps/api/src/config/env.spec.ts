@@ -5,6 +5,7 @@ const required = {
   NODE_ENV: 'test',
   DATABASE_URL: 'postgres://kataar_app:kataar_app@localhost:5432/kataar',
   VALKEY_URL: 'redis://localhost:6379',
+  TICKET_SIGNING_KEY: 'a2F0YWFyLWxvY2FsLWRldi10aWNrZXQta2V5LTAwMDE',
   BETTER_AUTH_SECRET: 'a-test-secret-that-is-long-enough-0123456789',
   SMTP_URL: 'smtp://localhost:1025',
   MAIL_FROM: 'Kataar <test@kataar.local>',
