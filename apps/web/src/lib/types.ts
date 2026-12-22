@@ -6,13 +6,16 @@ export interface EventSummary {
   startsAt: string;
   status: 'on_sale' | 'closed';
   venue: { name: string; timezone: string };
+}
+
+export interface ListedEvent extends EventSummary {
   cheapest: { priceMinor: number; currency: string };
 }
 
 export interface Store {
   name: string;
   slug: string;
-  events: EventSummary[];
+  events: ListedEvent[];
 }
 
 export interface EventSection {

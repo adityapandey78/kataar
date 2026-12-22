@@ -5,7 +5,7 @@ import { Poster } from '@/components/ui/poster';
 import { paletteFor } from '@/components/ui/poster-seed';
 import { Queue } from '@/components/ui/queue';
 import { eventDate, formatDay, formatDayTime, formatFrom, formatPrice } from '@/lib/format';
-import type { EventSummary } from '@/lib/types';
+import type { ListedEvent } from '@/lib/types';
 import type { StoreScreenProps } from './props';
 
 export function StoreScreen({ store }: StoreScreenProps) {
@@ -25,7 +25,7 @@ export function StoreScreen({ store }: StoreScreenProps) {
   );
 }
 
-function Lead({ slug, event }: { slug: string; event: EventSummary }) {
+function Lead({ slug, event }: { slug: string; event: ListedEvent }) {
   const { weekday, day, month, time } = eventDate(event.startsAt, event.venue.timezone);
   return (
     <Link href={`/${slug}/events/${event.id}`} className="poster-link group grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_29rem] lg:gap-14">
@@ -59,9 +59,9 @@ function Lead({ slug, event }: { slug: string; event: EventSummary }) {
   );
 }
 
-const invitation = ({ cheapest }: EventSummary) => (cheapest.priceMinor === 0 ? 'Get free tickets' : `Tickets from ${formatPrice(cheapest.priceMinor, cheapest.currency)}`);
+const invitation = ({ cheapest }: ListedEvent) => (cheapest.priceMinor === 0 ? 'Get free tickets' : `Tickets from ${formatPrice(cheapest.priceMinor, cheapest.currency)}`);
 
-function Shelf({ title, slug, events }: { title: string; slug: string; events: EventSummary[] }) {
+function Shelf({ title, slug, events }: { title: string; slug: string; events: ListedEvent[] }) {
   if (events.length === 0) return null;
   // Five to a row when four would leave one alone on the last
   const wide = events.length > 1 && events.length % 4 === 1;
@@ -79,7 +79,7 @@ function Shelf({ title, slug, events }: { title: string; slug: string; events: E
   );
 }
 
-function Card({ slug, event }: { slug: string; event: EventSummary }) {
+function Card({ slug, event }: { slug: string; event: ListedEvent }) {
   const { timezone, name } = event.venue;
   return (
     <Link href={`/${slug}/events/${event.id}`} className="poster-link block">
