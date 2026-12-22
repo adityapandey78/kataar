@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCountdown, formatDayTime, formatMoney, formatPrice, plural } from '../format';
+import { formatCountdown, formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
 
 describe('format', () => {
   it('formats minor units with Indian grouping and drops empty decimals', () => {

@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import type { Principal } from '../../../../common/types/principal.js';
-import { assertManager, buyerScope } from '../permissions.js';
+import type { Principal } from '@/common/types/principal.js';
+import { assertManager, buyerScope } from '@/modules/auth/helpers/permissions.js';
 
 const user = (role: string): Principal => ({ kind: 'user', userId: 'u1', orgId: 'o1', role });
 const apiKey: Principal = { kind: 'api_key', keyId: 'k1', orgId: 'o1' };

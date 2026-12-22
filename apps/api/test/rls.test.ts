@@ -2,11 +2,11 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
-import type { Db } from '../src/common/db/db.js';
-import * as schema from '../src/common/db/schema/index.js';
-import { auditEvents, idempotencyKeys, paymentRoutes } from '../src/common/db/schema/index.js';
-import { TenantDb } from '../src/common/db/tenant-db.service.js';
-import { seedOrganizations } from './support.js';
+import type { Db } from '@/common/db/db.js';
+import * as schema from '@/common/db/schema/index.js';
+import { auditEvents, idempotencyKeys, paymentRoutes } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { seedOrganizations } from '@test/support.js';
 
 const event = (orgId: string, action: string) => ({ orgId, actorType: 'system' as const, action });
 const key = (orgId: string) => ({ orgId, key: 'same-key', requestHash: 'h', state: 'in_progress' as const });

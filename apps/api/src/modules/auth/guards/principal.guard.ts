@@ -8,11 +8,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { DB, type Db } from '../../../common/db/db.js';
-import { member } from '../../../common/db/schema/index.js';
-import type { AuthedRequest, Principal } from '../../../common/types/principal.js';
-import { ApiKeyVerifier } from '../services/api-key-verifier.js';
-import { API_KEY_PREFIX, AUTH, type Auth } from '../services/auth.js';
+import { DB, type Db } from '@/common/db/db.js';
+import { member } from '@/common/db/schema/index.js';
+import type { AuthedRequest, Principal } from '@/common/types/principal.js';
+import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
+import { API_KEY_PREFIX, AUTH, type Auth } from '@/modules/auth/services/auth.js';
 
 /**
  * Resolves the caller to an organization: either an org API key (`Authorization: Bearer kt_...`)

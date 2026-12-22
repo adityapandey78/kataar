@@ -1,8 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import type { Placement, StageSpec } from '../../types/venue-map.js';
-import { EVENT_STATUSES } from '../../constants/event.js';
-import { tenantIsolation, tenantOrgId } from './rls.js';
+import { EVENT_STATUSES, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
+import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Lists are ordered by id: uuidv7 ids sort in creation order.
 // Where a client sends an id (venue, section), the foreign key includes org_id, so a row can never point at another
@@ -16,13 +15,13 @@ export const venues = pgTable(
     name: text('name').notNull(),
     timezone: text('timezone').notNull(),
     capacity: integer('capacity').notNull(),
-    stage: jsonb('stage').$type<StageSpec>(),
+    stage: jsonb('stage').$type<Stage>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique('venues_org_id_unique').on(table.orgId, table.id), tenantIsolation(table.orgId)],
 );
 
-export const sectionKind = pgEnum('section_kind', ['reserved', 'general_admission']);
+export const sectionKind = pgEnum('section_kind', SECTION_KINDS);
 
 export const venueSections = pgTable(
   'venue_sections',

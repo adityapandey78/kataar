@@ -1,5 +1,5 @@
-import type { Principal } from '../types/principal.js';
-import type { AuditActor } from './audit.types.js';
+import type { Principal } from '@/common/types/principal.js';
+import type { AuditActor } from '@/common/audit/audit.types.js';
 
 export function auditActorFor(principal: Principal): AuditActor {
   switch (principal.kind) {

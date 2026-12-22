@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
-import type { Principal } from '../../../common/types/principal.js';
-import { CurrentPrincipal } from '../../auth/decorators/current-principal.decorator.js';
-import { PrincipalGuard } from '../../auth/guards/principal.guard.js';
-import { CreateEventDto } from '../dto/create-event.dto.js';
-import { EventsService } from '../services/events.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
+import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { EventsService } from '@/modules/catalog/services/events.service.js';
 
 @Controller('v1/events')
 @UseGuards(PrincipalGuard)

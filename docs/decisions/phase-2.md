@@ -261,7 +261,7 @@ After a payment is refunded in full, every account it touched is back to zero (p
 sequenceDiagram
   participant P as Provider
   participant W as Webhook route
-  participant C as CheckoutService
+  participant C as PaymentEventsService
   participant DB as Postgres
   participant R as Refund workflow
   P->>W: payment.captured (signed)
@@ -610,7 +610,7 @@ instance applies the same schedule; DBOS runs each occurrence once.
 ### D31. Steps return work; the workflow body starts other workflows
 - **Context:** DBOS refuses to start a workflow from inside a step.
 - **Decision:** the replay step returns the refunds it decided on, and the reconciliation workflow starts them. The
-  webhook path, which is not a workflow, starts its refund directly. `CheckoutService` therefore returns "refund to
+  webhook path, which is not a workflow, starts its refund directly. `PaymentEventsService` therefore returns "refund to
   start" instead of starting it, and each caller starts it in the way its context allows.
 
 ### D32. Chaos is tested against the production build in a real process, killed with SIGKILL

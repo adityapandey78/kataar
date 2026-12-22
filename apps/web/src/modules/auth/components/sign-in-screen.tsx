@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, type CSSProperties, type SubmitEvent } from 'react';
+import { SIGN_IN_CODE_LENGTH } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { formatCountdown } from '@/common/helpers/format';
-import type { SignInScreenProps } from '../types';
+import type { SignInScreenProps } from '@/modules/auth/types';
 
-const CODE_LENGTH = 8;
 
 export function SignInScreen(props: SignInScreenProps) {
   const { storeName, step, error } = props;
@@ -62,24 +62,24 @@ function EmailStep({ email, busy, passkeysSupported, onEmail, onPasskey }: SignI
 function CodeStep({ email, busy, resendIn, onCode, onResend, onChangeEmail }: SignInScreenProps) {
   const [code, setCode] = useState('');
   const change = (typed: string) => {
-    const digits = typed.replace(/\D/g, '').slice(0, CODE_LENGTH);
+    const digits = typed.replace(/\D/g, '').slice(0, SIGN_IN_CODE_LENGTH);
     setCode(digits);
-    if (digits.length === CODE_LENGTH && digits !== code) onCode(digits);
+    if (digits.length === SIGN_IN_CODE_LENGTH && digits !== code) onCode(digits);
   };
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (code.length === CODE_LENGTH) onCode(code);
+        if (code.length === SIGN_IN_CODE_LENGTH) onCode(code);
       }}
     >
       <label htmlFor="code" className="mb-4 block text-lg leading-snug">
-        Enter the 8-digit code sent to <strong className="font-bold break-words">{email}</strong>
+        Enter the {SIGN_IN_CODE_LENGTH}-digit code sent to <strong className="font-bold break-words">{email}</strong>
       </label>
       {/* One real input under drawn boxes, so paste, autofill and screen readers all just work */}
       <div className="code relative rounded-lg">
         <div aria-hidden className="grid grid-cols-8 gap-1.5">
-          {Array.from({ length: CODE_LENGTH }, (_, i) => (
+          {Array.from({ length: SIGN_IN_CODE_LENGTH }, (_, i) => (
             <span
               key={i}
               data-next={i === code.length || undefined}
@@ -101,7 +101,7 @@ function CodeStep({ email, busy, resendIn, onCode, onResend, onChangeEmail }: Si
           className="absolute inset-0 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent"
         />
       </div>
-      <Button type="submit" tone="rani" busy={busy} disabled={code.length < CODE_LENGTH} className="mt-5 w-full">
+      <Button type="submit" tone="rani" busy={busy} disabled={code.length < SIGN_IN_CODE_LENGTH} className="mt-5 w-full">
         Sign in
       </Button>
       <div className="mt-5 grid grid-cols-2 gap-3">

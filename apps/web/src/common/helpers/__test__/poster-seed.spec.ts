@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { contrast, onGround, paletteFor } from '../poster-seed';
+import { contrast, onGround, paletteFor } from '@/common/helpers/poster-seed';
 
 test('a name printed on any palette ground is readable at poster size', () => {
   const palettes = new Set(Array.from({ length: 200 }, (_, i) => paletteFor(`event-${i}`)));

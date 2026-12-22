@@ -1,5 +1,5 @@
 import { api } from '@/common/services/api';
-import type { Ticket, TicketCodes } from '../types';
+import type { Ticket, TicketCodes } from '@/modules/tickets/types';
 
 export const getTickets = (storeSlug: string) => api<{ tickets: Ticket[] }>('GET', `/v1/store/${storeSlug}/tickets`);
 

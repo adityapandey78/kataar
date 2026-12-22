@@ -1,4 +1,4 @@
-import type { Placement, SeatMap, SeatMapRow } from '../types/event';
+import type { Placement, SeatMap, SeatMapRow } from '@/common/types/event';
 
 // Works out where every seat is from the few numbers an organizer gives per section, and which seat is under a point.
 // One unit is the width of a seat; y grows downward.

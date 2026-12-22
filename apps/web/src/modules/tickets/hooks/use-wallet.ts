@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
 import { messageOf } from '@/common/services/api';
-import { getTickets } from '../services/tickets-api';
-import type { Ticket } from '../types';
+import { getTickets } from '@/modules/tickets/services/tickets-api';
+import type { Ticket } from '@/modules/tickets/types';
 
 /** The signed-in person's tickets in this store; null while loading. */
 export function useWallet(storeSlug: string): { tickets: Ticket[] | null; error: string | null } {

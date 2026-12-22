@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type Show, showOnSale, signInWithCode } from './support';
-import { theatreWithMap } from './venues';
+import { type Show, showOnSale, signInWithCode } from '@e2e/support';
+import { theatreWithMap } from '@e2e/venues';
 
 const map = (page: Page) => page.getByRole('img', { name: /Map of the venue/ });
 
@@ -56,6 +56,25 @@ test('tapping a seat before signing in says what to do, and stays after the fing
   await expect(page.getByText('Sign in to choose seats')).toBeVisible();
 });
 
+type Finger = { x: number; y: number };
+
+/**
+ * Moves fingers across the screen, each from its first point to its second. Real touch events, because Chrome's
+ * ready-made gestures (`Input.synthesizeScrollGesture`) never scroll the page on Linux, where CI runs.
+ */
+async function drag(page: Page, fingers: [from: Finger, to: Finger][]) {
+  const touch = await page.context().newCDPSession(page);
+  const steps = 10;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers.map(([from], id) => ({ ...from, id })) });
+  for (let step = 1; step <= steps; step++) {
+    const touchPoints = fingers.map(([from, to], id) => ({ x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps, id }));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints });
+    await page.waitForTimeout(16);
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+}
+
 test('two fingers zoom the map, one finger scrolls the page past it', async ({ page }, { project }) => {
   test.skip(project.name !== 'phone', 'needs a touch screen');
   const show = await showOnSale({ venue: theatreWithMap });
@@ -63,28 +82,33 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   await map(page).locator('canvas').waitFor();
   await expect(page.getByText('Only 20 left')).toBeVisible();
   await map(page).scrollIntoViewIfNeeded();
-  const fingers = await page.context().newCDPSession(page);
   const centre = async () => {
     const box = (await map(page).boundingBox())!;
-    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
-  const swipeUp = async () => fingers.send('Input.synthesizeScrollGesture', { ...(await centre()), yDistance: -150, gestureSourceType: 'touch' });
+  const swipeUp = async () => {
+    const { x, y } = await centre();
+    await drag(page, [[{ x, y }, { x, y: y - 150 }]]);
+  };
   const scrolled = () => page.evaluate(() => window.scrollY);
 
   const before = await scrolled();
-  // Again if needed: a slow machine can drop a gesture made while the first picture is still being drawn
-  await expect(async () => {
-    await swipeUp();
-    expect(await scrolled()).toBeGreaterThan(before);
-  }).toPass();
+  await swipeUp();
+  await expect.poll(scrolled).toBeGreaterThan(before);
 
   await map(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
-  await fingers.send('Input.synthesizePinchGesture', { ...(await centre()), scaleFactor: 2.5, gestureSourceType: 'touch' });
+  const { x, y } = await centre();
+  await drag(page, [
+    [{ x: x - 40, y }, { x: x - 100, y }],
+    [{ x: x + 40, y }, { x: x + 100, y }],
+  ]);
   await expect(page.getByRole('button', { name: 'Whole venue' })).toBeVisible();
   expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1); // the map zoomed, not the page
 
   const zoomedAt = await scrolled();
+  const zoomed = await map(page).screenshot();
   await swipeUp(); // now it moves the map
+  await expect.poll(async () => (await map(page).screenshot()).equals(zoomed)).toBe(false);
   expect(await scrolled()).toBe(zoomedAt);
 });
 

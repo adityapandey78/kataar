@@ -3,7 +3,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { authClient, useViewer } from '@/common/services/auth-client';
-import { Shell } from './shell';
+import { Shell } from '@/modules/store/components/shell';
 
 export function StoreShell({ storeName, storeSlug, children }: { storeName: string; storeSlug: string; children: ReactNode }) {
   const router = useRouter();

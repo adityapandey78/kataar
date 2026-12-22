@@ -1,25 +1,8 @@
-import type { TicketLine } from '@/common/types/event';
+import type * as shared from '@kataar/shared';
 
-export interface Ticket extends TicketLine {
-  id: string;
-  bookingId: string;
-  status: 'valid' | 'cancelled';
-  ticketType: string;
-  event: { id: string; name: string; startsAt: string; venue: string; timezone: string };
-}
-
-export interface TicketCode {
-  code: string;
-  validFrom: string;
-  validUntil: string;
-}
-
-export interface TicketCodes {
-  /** The server's clock when it answered. */
-  now: string;
-  /** The current code first, then the ones after it. */
-  codes: TicketCode[];
-}
+export type Ticket = shared.Json<shared.TicketView>;
+export type TicketCode = shared.Json<shared.TicketCode>;
+export type TicketCodes = shared.Json<shared.TicketCodes>;
 
 export interface TicketsScreenProps {
   storeSlug: string;

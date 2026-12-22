@@ -1,11 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import type { Tx } from '../../../common/db/db.js';
-import { eventSeats, eventSections, events, gaBuckets, venueSeats, venueSections, venues } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import { planBuckets } from '../domain/ga-buckets.js';
-import { isSeatFree } from '../domain/hold-lifecycle.js';
+import type { SeatMap } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import type { Tx } from '@/common/db/db.js';
+import { eventSeats, eventSections, events, gaBuckets, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
+import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
 
 @Injectable()
 export class InventoryService {
@@ -60,7 +61,7 @@ export class InventoryService {
   }
 
   /** The venue's sections with their rows by seat index, and where they sit on its map. Fixed once the event is published. */
-  seatMap(orgId: string, eventId: string) {
+  seatMap(orgId: string, eventId: string): Promise<SeatMap> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [venue] = await tx.select({ stage: venues.stage }).from(events).innerJoin(venues, eq(venues.id, events.venueId)).where(eq(events.id, eventId));
       const sections = await tx

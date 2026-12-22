@@ -1,21 +1,21 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { auditActorFor } from '../../../common/audit/audit-actor.js';
-import { AuditService } from '../../../common/audit/audit.service.js';
-import type { AuditActor } from '../../../common/audit/audit.types.js';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import { oneRow, type Tx } from '../../../common/db/db.js';
-import { bookings, eventSeats, gaBuckets, holds } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import { ConflictError, DomainError } from '../../../common/errors/domain-error.js';
-import { recordEvent } from '../../../common/events/record-event.js';
-import type { Buyer, Principal } from '../../../common/types/principal.js';
-import { assertManager } from '../../auth/helpers/permissions.js';
-import { cancelTickets, issueTickets } from '../../tickets/services/issue-tickets.js';
-import { assertConfirmable, assertNoOpenPayment } from '../domain/hold-lifecycle.js';
-import { quantitiesBySection } from '../domain/hold-request.js';
-import { gaItemsOf, seatsStillHeldBy } from '../repositories/held-inventory.js';
-import { lockHold } from '../repositories/holds.js';
+import { auditActorFor } from '@/common/audit/audit-actor.js';
+import { AuditService } from '@/common/audit/audit.service.js';
+import type { AuditActor } from '@/common/audit/audit.types.js';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { oneRow, type Tx } from '@/common/db/db.js';
+import { bookings, eventSeats, gaBuckets, holds } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
+import { recordEvent } from '@/common/events/record-event.js';
+import type { Buyer, Principal } from '@/common/types/principal.js';
+import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
+import { assertConfirmable, assertNoOpenPayment } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
+import { gaItemsOf, seatsStillHeldBy } from '@/modules/inventory/repositories/held-inventory.js';
+import { lockHold } from '@/modules/inventory/repositories/holds.js';
 
 /** Turns holds into sold bookings, and cancelled bookings back into inventory on sale. */
 @Injectable()

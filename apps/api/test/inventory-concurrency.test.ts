@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { publishedEvent, smallTheatre, standingClub } from './fixtures.js';
-import { createOrganizer, createTestApp, type Organizer, type TestApp } from './support.js';
+import { publishedEvent, smallTheatre, standingClub } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, type Organizer, type TestApp } from '@test/support.js';
 
 /** The answers a racing buyer may get. Anything else (a 500 above all) is a bug. */
 const RACE_OUTCOMES = new Set(['created', 'hold.seats_unavailable', 'hold.sold_out', 'busy.retry']);

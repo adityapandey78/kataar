@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Poster } from '@/common/components/poster';
-import { useEvery, useVisible } from '../hooks/use-visible';
-import { FIRST_SHOW, useShow } from './show';
+import { useEvery, useVisible } from '@/modules/landing/hooks/use-visible';
+import { FIRST_SHOW, useShow } from '@/modules/landing/components/show';
 
 const EXAMPLES = [FIRST_SHOW, 'Basement Techno', 'Kathak by Candlelight', 'Garba on the Pier', 'Open Mic Sunday'];
 const EXAMPLE_MS = 3_600;

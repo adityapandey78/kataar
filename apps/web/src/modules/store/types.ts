@@ -1,16 +1,9 @@
 import type { ReactNode } from 'react';
-import type { EventSummary } from '@/common/types/event';
+import type { Json, StoreHome } from '@kataar/shared';
 import type { Viewer } from '@/common/types/viewer';
 
-export interface ListedEvent extends EventSummary {
-  cheapest: { priceMinor: number; currency: string };
-}
-
-export interface Store {
-  name: string;
-  slug: string;
-  events: ListedEvent[];
-}
+export type Store = Json<StoreHome>;
+export type ListedEvent = Store['events'][number];
 
 export interface ShellProps {
   storeName: string;

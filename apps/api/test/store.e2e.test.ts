@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from './checkout-driver.js';
-import { FakePaymentProviders } from './fakes/payment-providers.js';
-import { eventFor, type PublishedEvent, smallTheatre, type VenueResponse } from './fixtures.js';
-import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, PASSWORD, signInBuyer, signInCodeFor, type TestApp, uniqueEmail } from './support.js';
+import { type Checkout, CheckoutDriver, eventually, HOLD_TTL_SECONDS, openTestStore, type TestStore } from '@test/checkout-driver.js';
+import { eventFor, type PublishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
+import { Client, createOrganizer, type Organizer, ownerQuery, PASSWORD, signInBuyer, signInCodeFor, type TestApp, uniqueEmail } from '@test/support.js';
 
 interface Hold {
   id: string;
@@ -18,24 +17,17 @@ const sendCode = (client: Client, email: string, type = 'sign-in') =>
 const signIn = (client: Client, email: string, otp: string) => client.request('POST', '/v1/auth/sign-in/email-otp', { body: { email, otp } });
 
 describe('storefront (e2e)', () => {
-  let fake: FakePaymentProviders;
   let t: TestApp;
   let organizer: Organizer;
   let driver: CheckoutDriver;
   let store: string;
+  let closeStore: TestStore['close'];
 
   beforeAll(async () => {
-    fake = await FakePaymentProviders.start();
-    t = await createTestApp([], fakeProviderEnv(fake));
-    organizer = await createOrganizer(t, 'store');
-    driver = new CheckoutDriver(t, organizer, fake);
-    store = `/v1/store/${organizer.slug}`;
+    ({ t, organizer, driver, store, close: closeStore } = await openTestStore('store'));
   });
 
-  afterAll(async () => {
-    await t.app.close();
-    await fake.close();
-  });
+  afterAll(() => closeStore());
 
   const holdFloor = (buyer: Client, onSale: PublishedEvent, quantity = 1, headers = {}) =>
     buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, {

@@ -2,8 +2,8 @@
 import { passkeyClient } from '@better-auth/passkey/client';
 import { emailOTPClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
-import type { Viewer } from '../types/viewer';
-import { apiUrl } from './api';
+import type { Viewer } from '@/common/types/viewer';
+import { apiUrl } from '@/common/services/api';
 
 export const authClient = createAuthClient({ baseURL: `${apiUrl}/v1/auth`, plugins: [emailOTPClient(), passkeyClient()] });
 

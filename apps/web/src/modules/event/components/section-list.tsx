@@ -2,8 +2,8 @@ import { Button } from '@/common/components/button';
 import { formatCount, formatPrice } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import type { EventSection } from '@/common/types/event';
-import type { EventScreenProps } from '../types';
-import { Stepper } from './stepper';
+import type { EventScreenProps } from '@/modules/event/types';
+import { Stepper } from '@/modules/event/components/stepper';
 
 const FEW = 20;
 

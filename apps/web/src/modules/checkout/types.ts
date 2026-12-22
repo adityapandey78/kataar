@@ -1,31 +1,8 @@
+import type { CheckoutView, HoldView, Json } from '@kataar/shared';
 import type { EventSummary, TicketLine } from '@/common/types/event';
 
-export interface Hold {
-  id: string;
-  eventId: string;
-  status: 'active' | 'confirmed' | 'released' | 'expired';
-  totalMinor: number;
-  currency: string;
-  checkoutId: string | null;
-  expiresAt: string;
-  seats: { section: string; row: string; number: number }[];
-  generalAdmission: { sectionId: string; quantity: number }[];
-  /** The server's clock when it answered. */
-  now: string;
-}
-
-export type CheckoutStatus = 'opening' | 'awaiting_payment' | 'completed' | 'refunding' | 'refunded' | 'failed' | 'expired';
-
-export interface Checkout {
-  id: string;
-  holdId: string;
-  status: CheckoutStatus;
-  amountMinor: number;
-  currency: string;
-  clientParams: Record<string, string> | null;
-  failureReason: string | null;
-  expiresAt: string;
-}
+export type Hold = Json<HoldView>;
+export type Checkout = Json<CheckoutView>;
 
 export interface CheckoutScreenProps {
   storeSlug: string;

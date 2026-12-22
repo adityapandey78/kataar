@@ -1,11 +1,11 @@
 import { fromNodeHeaders } from 'better-auth/node';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
-import { IdempotencyExempt } from '../../../common/idempotency/idempotency-exempt.decorator.js';
-import type { AuthedRequest, Principal } from '../../../common/types/principal.js';
-import { CurrentPrincipal } from '../decorators/current-principal.decorator.js';
-import { CreateApiKeyDto } from '../dto/create-api-key.dto.js';
-import { PrincipalGuard } from '../guards/principal.guard.js';
-import { ApiKeysService } from '../services/api-keys.service.js';
+import { IdempotencyExempt } from '@/common/idempotency/idempotency-exempt.decorator.js';
+import type { AuthedRequest, Principal } from '@/common/types/principal.js';
+import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
+import { CreateApiKeyDto } from '@/modules/auth/dto/create-api-key.dto.js';
+import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { ApiKeysService } from '@/modules/auth/services/api-keys.service.js';
 
 @Controller('v1/api-keys')
 @UseGuards(PrincipalGuard)

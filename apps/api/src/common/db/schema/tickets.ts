@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { index, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { user } from './auth.js';
-import { events, ticketTypes, venueSeats, venueSections } from './catalog.js';
-import { bookings } from './inventory.js';
-import { tenantIsolation, tenantOrgId } from './rls.js';
+import { user } from '@/common/db/schema/auth.js';
+import { events, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
+import { bookings } from '@/common/db/schema/inventory.js';
+import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 /** One admission: a seat, or one general admission place. Written in the transaction that sells the booking. */
 export const tickets = pgTable(

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { desc } from 'drizzle-orm';
-import type { Tx } from '../db/db.js';
-import { auditEvents } from '../db/schema/index.js';
-import { TenantDb } from '../db/tenant-db.service.js';
-import type { AuditEventInput } from './audit.types.js';
+import type { Tx } from '@/common/db/db.js';
+import { auditEvents } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { AuditEventInput } from '@/common/audit/audit.types.js';
 
 @Injectable()
 export class AuditService {

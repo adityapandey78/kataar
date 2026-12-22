@@ -16,11 +16,25 @@ export interface Placement {
 }
 
 /** What everyone faces: a stage, a field, a ring. `x` and `y` are its centre. */
-export interface StageSpec {
+export interface Stage {
   label: string;
   shape: 'rectangle' | 'ellipse';
   x: number;
   y: number;
   width: number;
   depth: number;
+}
+
+export interface SeatMapRow {
+  label: string;
+  /** The seat index of the row's first seat; the rest follow it. */
+  firstIndex: number;
+  seats: number;
+}
+
+export interface SeatMap {
+  seatCount: number;
+  stage: Stage | null;
+  /** Standing sections have no rows. `placement` is null for every section when the venue has no map. */
+  sections: { id: string; rows: SeatMapRow[]; placement: Placement | null }[];
 }

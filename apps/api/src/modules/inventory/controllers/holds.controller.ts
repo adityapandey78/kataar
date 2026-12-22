@@ -1,9 +1,9 @@
 import { Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
-import type { Principal } from '../../../common/types/principal.js';
-import { CurrentPrincipal } from '../../auth/decorators/current-principal.decorator.js';
-import { PrincipalGuard } from '../../auth/guards/principal.guard.js';
-import { BookingsService } from '../services/bookings.service.js';
-import { HoldsService } from '../services/holds.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
+import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 
 @Controller('v1/holds')
 @UseGuards(PrincipalGuard)

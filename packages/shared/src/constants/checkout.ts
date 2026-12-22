@@ -25,3 +25,6 @@ export type RefundReason = (typeof REFUND_REASONS)[number];
 
 export const REFUND_STATUSES = ['pending', 'succeeded', 'failed'] as const;
 export type RefundStatus = (typeof REFUND_STATUSES)[number];
+
+/** What the API shows: a checkout still waiting when its hold ran out can no longer be paid for. */
+export type VisibleCheckoutStatus = CheckoutStatus | 'expired';

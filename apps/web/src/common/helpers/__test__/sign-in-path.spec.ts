@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { returnPath, signInPath } from '../sign-in-path';
+import { returnPath, signInPath } from '@/common/helpers/sign-in-path';
 
 describe('returnPath', () => {
   it('returns to a page of the same store', () => {

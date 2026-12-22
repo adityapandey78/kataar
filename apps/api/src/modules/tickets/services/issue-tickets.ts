@@ -1,6 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { Tx } from '../../../common/db/db.js';
-import { tickets } from '../../../common/db/schema/index.js';
+import type { Tx } from '@/common/db/db.js';
+import { tickets } from '@/common/db/schema/index.js';
 
 export interface SoldBooking {
   orgId: string;

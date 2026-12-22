@@ -23,6 +23,7 @@
     "@better-auth/api-key": "1.7.30",
     "@better-auth/passkey": "1.7.30",
     "@dbos-inc/dbos-sdk": "5.7.0",
+    "@kataar/shared": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-fastify": "12.6.3",

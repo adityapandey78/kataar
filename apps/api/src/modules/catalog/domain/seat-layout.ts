@@ -1,5 +1,5 @@
-import { DomainError } from '../../../common/errors/domain-error.js';
-import type { Placement, StageSpec } from '../../../common/types/venue-map.js';
+import type { Placement, Stage } from '@kataar/shared';
+import { DomainError } from '@/common/errors/domain-error.js';
 
 export const MAX_SEATS_PER_ROW = 200;
 export const MAX_VENUE_CAPACITY = 200_000;
@@ -33,7 +33,7 @@ export function sectionCapacity(section: SectionSpec): number {
 }
 
 /** Checks a venue's sections, and its map if it has one, and returns its total capacity. */
-export function validateVenueLayout(sections: SectionSpec[], stage?: StageSpec): { capacity: number } {
+export function validateVenueLayout(sections: SectionSpec[], stage?: Stage): { capacity: number } {
   if (sections.length === 0) throw new DomainError('venue.no_sections', 'A venue needs at least one section');
 
   const names = new Set<string>();
@@ -56,7 +56,7 @@ export function validateVenueLayout(sections: SectionSpec[], stage?: StageSpec):
 }
 
 /** A map is optional, but half a map would hide sections from buyers. */
-function validateMap(sections: SectionSpec[], stage: StageSpec | undefined): void {
+function validateMap(sections: SectionSpec[], stage: Stage | undefined): void {
   const placed = sections.filter((section) => section.placement).length;
   if (placed === 0 && !stage) return;
   if (placed < sections.length) throw new DomainError('venue.map_incomplete', 'Place every section on the map, or none');

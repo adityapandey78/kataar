@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { formatCount } from '@/common/helpers/format';
-import { LiveTicket } from '../components/live-ticket';
-import { Opening } from '../components/opening';
-import { RoomZoom } from '../components/room-zoom';
-import { SaleFloor } from '../components/sale-floor';
-import { ShowProvider } from '../components/show';
-import { stadium } from '../helpers/stadium';
-import '../landing.css';
+import { LiveTicket } from '@/modules/landing/components/live-ticket';
+import { Opening } from '@/modules/landing/components/opening';
+import { RoomZoom } from '@/modules/landing/components/room-zoom';
+import { SaleFloor } from '@/modules/landing/components/sale-floor';
+import { ShowProvider } from '@/modules/landing/components/show';
+import { stadium } from '@/modules/landing/helpers/stadium';
+import '@/modules/landing/landing.css';
 
 const WIDE = 'mx-auto w-full max-w-[90rem] px-5 lg:px-12';
 const HEADING = 'display text-[clamp(3.25rem,15vw,4.5rem)] lg:text-[clamp(5rem,7.4vw,7.75rem)]';

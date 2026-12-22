@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { onGround, type Palette } from '../helpers/poster-seed';
+import { onGround, type Palette } from '@/common/helpers/poster-seed';
 
 type Random = () => number;
 interface Art {

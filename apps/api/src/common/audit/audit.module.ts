@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { AuditService } from './audit.service.js';
+import { AuditService } from '@/common/audit/audit.service.js';
 
 /** Writing the audit log, for every module. Reading it over HTTP is modules/audit. */
 @Global()

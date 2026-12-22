@@ -1,12 +1,12 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
-import { AuditService } from '../../../common/audit/audit.service.js';
-import { DB, type Db } from '../../../common/db/db.js';
-import { apikey } from '../../../common/db/schema/index.js';
-import type { Principal } from '../../../common/types/principal.js';
-import { MANAGER_ROLES } from '../helpers/permissions.js';
-import { ApiKeyVerifier } from './api-key-verifier.js';
-import { AUTH, type Auth } from './auth.js';
+import { AuditService } from '@/common/audit/audit.service.js';
+import { DB, type Db } from '@/common/db/db.js';
+import { apikey } from '@/common/db/schema/index.js';
+import type { Principal } from '@/common/types/principal.js';
+import { MANAGER_ROLES } from '@/modules/auth/helpers/permissions.js';
+import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
+import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 

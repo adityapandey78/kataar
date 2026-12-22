@@ -1,17 +1,21 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray } from 'drizzle-orm';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import type { CheckoutStatus, RefundReason } from '../../../common/constants/checkout.js';
-import { type PaymentProviderName } from '../../../common/constants/payments.js';
-import { oneRow, type Tx } from '../../../common/db/db.js';
-import { checkouts, paymentRoutes, refunds } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import { BookingsService } from '../../inventory/services/bookings.service.js';
-import { paymentToRefundPostings, refundPaidPostings, saleReversalPostings } from '../../ledger/domain/postings.js';
-import { postEntry } from '../../ledger/services/ledger.js';
-import { PaymentProviderError } from '../../payments/providers/payment-provider.js';
-import { PaymentProviders } from '../../payments/services/payment-providers.js';
+import type { CheckoutStatus, PaymentProviderName, RefundReason } from '@kataar/shared';
+import { auditActorFor } from '@/common/audit/audit-actor.js';
+import { AuditService } from '@/common/audit/audit.service.js';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { oneRow, type Tx } from '@/common/db/db.js';
+import { checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Principal } from '@/common/types/principal.js';
+import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { paymentToRefundPostings, refundPaidPostings, saleReversalPostings } from '@/modules/ledger/domain/postings.js';
+import { postEntry } from '@/modules/ledger/services/ledger.js';
+import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
+import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 
 export interface RefundOrder {
   orgId: string;
@@ -43,9 +47,65 @@ export class RefundsService {
     private readonly tenantDb: TenantDb,
     private readonly providers: PaymentProviders,
     private readonly bookingsService: BookingsService,
+    private readonly audit: AuditService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {
     this.workflow = DBOS.registerWorkflow((order: RefundOrder) => this.refund(order), { name: 'refund' });
+  }
+
+  /**
+   * Refunds a sold booking in full: the booking is cancelled and its seats go back on sale now, and the money goes back
+   * to the buyer through the provider (a durable workflow). Asking again changes nothing.
+   */
+  async refundBooking(principal: Principal, checkoutId: string): Promise<void> {
+    assertManager(principal);
+    const { orgId } = principal;
+    const refundOrder = await this.tenantDb.withTenant(orgId, async (tx): Promise<RefundOrder | null> => {
+      const [checkout] = await tx
+        .select({
+          status: checkouts.status,
+          provider: checkouts.provider,
+          providerPaymentId: checkouts.providerPaymentId,
+          amountMinor: checkouts.amountMinor,
+          currency: checkouts.currency,
+          bookingId: checkouts.bookingId,
+        })
+        .from(checkouts)
+        .where(eq(checkouts.id, checkoutId))
+        .for('update');
+      if (!checkout) throw new NotFoundException('Checkout not found');
+      if (checkout.providerPaymentId === null) throw new ConflictError('checkout.not_refundable', 'This checkout was never paid');
+      const order: RefundOrder = {
+        orgId,
+        checkoutId,
+        provider: checkout.provider,
+        providerPaymentId: checkout.providerPaymentId,
+        amountMinor: checkout.amountMinor,
+        currency: checkout.currency,
+        reason: 'organizer_request',
+      };
+      switch (checkout.status) {
+        case 'completed':
+          await this.record(tx, order);
+          await this.audit.record(tx, orgId, {
+            actor: auditActorFor(principal),
+            action: 'booking.refunded',
+            target: { type: 'booking', id: checkout.bookingId ?? checkoutId },
+            metadata: { checkoutId, amountMinor: checkout.amountMinor, currency: checkout.currency },
+          });
+          return order;
+        case 'refunding':
+          // Already recorded. Starting its workflow again is a no-op, or resumes one that never started.
+          return order;
+        case 'refunded':
+          return null;
+        case 'opening':
+        case 'awaiting_payment':
+        case 'failed':
+          throw new ConflictError('checkout.not_refundable', 'This checkout was never paid');
+      }
+    });
+    if (refundOrder) await this.start(refundOrder);
   }
 
   /** Starts the refund of a payment, or does nothing if it has already started. */

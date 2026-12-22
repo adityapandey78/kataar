@@ -1,6 +1,7 @@
 import { array, assert as fcAssert, boolean, property } from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { applyDelta, type AvailabilityState, deltaBetween, packSeats } from '../availability-delta.js';
+import { applyDelta, type AvailabilityState } from '@kataar/shared';
+import { deltaBetween, packSeats } from '@/modules/realtime/domain/availability-delta.js';
 
 const state = (seats: string, places: Record<string, number> = {}): AvailabilityState => ({ seats: packSeats(seats), places });
 
@@ -26,7 +27,7 @@ describe('deltaBetween', () => {
         const bits = (values: boolean[]) => values.slice(0, length).map(Number).join('');
         const [before, after] = [state(bits(left)), state(bits(right))];
         const delta = deltaBetween(before, after);
-        expect(delta ? applyDelta(before, delta) : before).toEqual(after);
+        expect(applyDelta(before, delta ?? { taken: [], freed: [], places: {} })).toEqual({ ...after, seats: new Uint8Array(after.seats) });
       }),
     );
   });

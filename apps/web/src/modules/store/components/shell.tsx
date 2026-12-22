@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ButtonLink } from '@/common/components/button';
-import type { ShellProps } from '../types';
+import type { ShellProps } from '@/modules/store/types';
 
 export function Shell({ storeName, storeSlug, viewer, signInHref, onSignOut, children }: ShellProps) {
   return (

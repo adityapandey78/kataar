@@ -164,7 +164,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 
 ### D9. The worker is a second entry point of `apps/api`, not a separate package
 - **Decision:** `dist/worker.js` runs as its own process and shares the schema, tenancy and mail code.
-- **Alternatives considered:** `apps/worker` with an extracted `packages/db` (a workspace split with no gain yet).
+- **Alternatives considered:** `apps/worker` with the schema in its own package (a workspace split with no gain yet).
 - **Revisit when:** the worker needs different dependencies or its own release cycle.
 
 ### D10. Email retries: wait out an outage, skip a refusal
@@ -208,7 +208,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - `API_URL` is read per request, not at build time, so the image tested is the image deployed.
 
 ### D17. Screens are separate from data
-- **Decision:** a page component gets typed props and callbacks; a route file does the rest.
+- **Decision:** a screen component gets typed props and callbacks; the module's page (`pages/`) does the rest.
 - **Why:** the design could be built and judged in every state (sold out, last minute, refunding) without a backend, and
   can change again without touching payment code.
 
@@ -293,7 +293,36 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
   532-line service did holds and bookings, and the storefront was split by kind of file instead of by feature.
 - **Decision:** the structure in `docs/architecture.md`, enforced by `scripts/check-boundaries.ts` as part of `pnpm lint`.
 - **Why a script:** the linter finds loops between files, not between modules, and a small script needs no new dependency.
+- **Table access:** Phase 0 said modules never touch each other's tables. The code never did that: a module changes only its own tables, and may read others' in its queries,
+  because one join is cheaper and simpler than a call per row. The documents now say so. `pnpm lint` checks it.
 - **Cost:** a rule that is too strict one day has to be changed on purpose, in `scripts/boundaries.ts`.
+
+### D32. One package for what the API and storefront must agree on
+
+- **Problem:** the storefront had its own copies of statuses, response types, the ticket code's 30 seconds, the sign-in
+  code's length and the seat bit layout. A change in the API compiled and failed in the browser.
+- **Decision:** `packages/shared`, a workspace package in this repository. The API's store services declare its types as
+  their return types and the storefront reads the same ones as `Json<T>` (dates become strings), so a mismatch fails
+  `pnpm typecheck` on either side.
+- **Alternatives considered:** a git submodule in its own repository (two pull requests per change, and each side can pin
+  a different commit, which is the drift to avoid); types generated from OpenAPI (right for outside developers, and
+  planned with the public SDK, but a build step and no shared functions).
+- **What goes in:** only what both sides need. Ledger accounts and seat statuses stay in the API.
+- **Cost:** a change there touches both apps, so lint keeps the package free of any import but its own.
+
+### D33. The checkout service split by who acts
+
+- **Decision:** `CheckoutService` is the buyer opening a payment, `PaymentEventsService` is what the provider reports (webhooks and
+  reconciliation), `RefundsService` is all money going back, including an organizer's refund.
+- **Why:** they change for different reasons, and reconciliation needed only the middle one. Behaviour is unchanged.
+
+### D34. Rules a machine checks, and reviewers for the rest
+
+- **Decision:** `CLAUDE.md` holds the working rules, `.claude/rules` those for one part of the code, `.claude/agents` three
+  read-only reviewers (architecture, security, tests). Hooks run the import rules after each edit, and lint and typecheck before work is called done.
+- **Documents too:** `scripts/check-docs.ts` fails lint when a document names a file that is gone, or the module diagram differs
+  from the imports.
+- **Limit:** hooks help whoever uses Claude Code; CI runs the same lint for everyone.
 
 ## 5. How it is proven
 
@@ -323,7 +352,10 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - A Content-Security-Policy that forbids `eval` needs PixiJS's `pixi.js/unsafe-eval` import (Phase 8).
 - The storefront pays through Razorpay only. Stripe works in the API, but its browser script needs a publishable key the
   API does not send yet.
-- Answer types in the storefront (`common/types/event.ts` and each module's `types.ts`) are written by hand. The browser tests catch a drift in what the pages use.
+- Shared types stop the API and storefront drifting apart in the code, not across a release: a page opened before a deploy still
+  runs the old storefront. Fields are removed in two releases.
+- `packages/shared` is TypeScript that Node runs as it is, which it refuses inside `node_modules`. A container image must keep
+  the workspace layout, or build the package first (Phase 8).
 - The Content-Security-Policy blocks framing and foreign form targets but does not restrict scripts yet; that needs a
   nonce per request (Phase 8).
 - Checked in Chrome only. Safari, a screen reader and a real gate scanner are still to be tried by hand.

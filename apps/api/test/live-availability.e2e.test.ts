@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { VALKEY } from '../src/common/cache/valkey.module.js';
-import { LiveSeats } from '../src/modules/inventory/services/live-seats.js';
-import { applyDelta, type AvailabilityDelta, type AvailabilityState, packSeats } from '../src/modules/realtime/domain/availability-delta.js';
-import { eventually, HOLD_TTL_SECONDS } from './checkout-driver.js';
-import { type PublishedEvent, publishedEvent, placedTheatre, smallTheatre } from './fixtures.js';
-import { createOrganizer, createTestApp, type Organizer, type TestApp, WEB_ORIGIN } from './support.js';
+import { applyDelta, type AvailabilityDelta, type AvailabilityState, isFreeAt, type LiveMessages } from '@kataar/shared';
+import { VALKEY } from '@/common/cache/valkey.module.js';
+import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
+import { packSeats } from '@/modules/realtime/domain/availability-delta.js';
+import { eventually, HOLD_TTL_SECONDS } from '@test/checkout-driver.js';
+import { type PublishedEvent, publishedEvent, placedTheatre, smallTheatre } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, type Organizer, type TestApp, WEB_ORIGIN } from '@test/support.js';
 
 /** An open seat map: applies every message the server streams, as the storefront does. */
 class Viewer {
@@ -25,7 +26,7 @@ class Viewer {
   }
 
   close = () => this.abort.abort();
-  free = (index: number) => Boolean((this.state?.seats[index >> 3] ?? 0) & (0x80 >> (index & 7)));
+  free = (index: number) => this.state !== null && isFreeAt(this.state.seats, index);
 
   private async read(): Promise<void> {
     let pending = '';
@@ -44,7 +45,7 @@ class Viewer {
     const body: unknown = JSON.parse(data);
     switch (message.match(/^event: (.*)$/m)?.[1]) {
       case 'snapshot': {
-        const snapshot = body as { seats: string; places: Record<string, number> };
+        const snapshot = body as LiveMessages['snapshot'];
         this.state = { seats: Buffer.from(snapshot.seats, 'base64'), places: snapshot.places };
         return;
       }
@@ -127,7 +128,7 @@ describe('live availability (e2e)', () => {
 
     await organizer.api('DELETE', `/v1/holds/${id}`);
     await eventually(() => viewer.free(3));
-    expect(viewer.state?.seats).toEqual(packSeats('1111111111'));
+    expect(viewer.state?.seats).toEqual(new Uint8Array(packSeats('1111111111')));
   });
 
   it('keeps standing counts current', async () => {

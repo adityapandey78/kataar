@@ -1,4 +1,4 @@
-import { Notice } from './notice';
+import { Notice } from '@/common/components/notice';
 
 /** Shown while a page's own data loads, or when it could not. */
 export function PageStatus({ error }: { error: string | null }) {

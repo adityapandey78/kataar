@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { z } from 'zod';
-import type { PaymentProviderName } from '../../../common/constants/payments.js';
+import type { PaymentProviderName } from '@kataar/shared';
 
 /** One interface over Razorpay and Stripe: create a payment, refund it, and read their webhooks. */
 

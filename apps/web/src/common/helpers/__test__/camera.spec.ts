@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { between, fit, keepInside, MAX_SCALE, toMap, toScreen, zoomAt } from '../camera';
+import { between, fit, keepInside, MAX_SCALE, toMap, toScreen, zoomAt } from '@/common/helpers/camera';
 
 const view = { width: 400, height: 300 };
 const box = { left: -100, top: -50, right: 100, bottom: 50 };

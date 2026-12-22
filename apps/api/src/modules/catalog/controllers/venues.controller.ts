@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
-import type { Principal } from '../../../common/types/principal.js';
-import { CurrentPrincipal } from '../../auth/decorators/current-principal.decorator.js';
-import { PrincipalGuard } from '../../auth/guards/principal.guard.js';
-import { CreateVenueDto } from '../dto/create-venue.dto.js';
-import { VenuesService } from '../services/venues.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
+import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { CreateVenueDto } from '@/modules/catalog/dto/create-venue.dto.js';
+import { VenuesService } from '@/modules/catalog/services/venues.service.js';
 
 @Controller('v1/venues')
 @UseGuards(PrincipalGuard)

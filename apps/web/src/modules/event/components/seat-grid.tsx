@@ -5,8 +5,8 @@
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Button } from '@/common/components/button';
 import type { SeatMapRow } from '@/common/types/event';
-import { move } from '../helpers/seat-keys';
-import type { OpenSection } from '../types';
+import { move } from '@/modules/event/helpers/seat-keys';
+import type { OpenSection } from '@/modules/event/types';
 
 const LABEL_WIDTH = '2.75rem';
 

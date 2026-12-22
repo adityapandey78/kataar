@@ -5,13 +5,13 @@ import { Test } from '@nestjs/testing';
 import { Producer, stringSerializers } from '@platformatic/kafka';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BOOKING_EVENTS_TOPIC } from '../src/common/events/domain-events.js';
-import { type MailMessage, MailService } from '../src/common/mail/mail.service.js';
-import { ENV } from '../src/config/env.js';
-import { WorkerModule } from '../src/worker/worker.module.js';
-import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from './checkout-driver.js';
-import { FakePaymentProviders } from './fakes/payment-providers.js';
-import { CapturedMail, createOrganizer, createTestApp, type Organizer, ownerQuery, signInBuyer, type TestApp, testEnv, uniqueEmail } from './support.js';
+import { BOOKING_EVENTS_TOPIC } from '@/common/events/domain-events.js';
+import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
+import { ENV } from '@/config/env.js';
+import { WorkerModule } from '@/worker/worker.module.js';
+import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from '@test/checkout-driver.js';
+import { FakePaymentProviders } from '@test/fakes/payment-providers.js';
+import { CapturedMail, createOrganizer, createTestApp, type Organizer, ownerQuery, signInBuyer, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
 
 /** Fails the first sends to an address, as a mail server does during an outage or for an unknown mailbox. */
 class FlakyMail extends CapturedMail {

@@ -1,5 +1,5 @@
 import { createParamDecorator, type ExecutionContext, InternalServerErrorException } from '@nestjs/common';
-import type { AuthedRequest, Principal } from '../../../common/types/principal.js';
+import type { AuthedRequest, Principal } from '@/common/types/principal.js';
 
 /** The caller resolved by PrincipalGuard. Use only on routes guarded by it. */
 export const CurrentPrincipal = createParamDecorator((_data: unknown, ctx: ExecutionContext): Principal => {

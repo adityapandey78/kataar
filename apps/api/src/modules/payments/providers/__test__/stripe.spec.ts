@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { InvalidWebhookError } from '../payment-provider.js';
-import { StripeProvider } from '../stripe.js';
+import { InvalidWebhookError } from '@/modules/payments/providers/payment-provider.js';
+import { StripeProvider } from '@/modules/payments/providers/stripe.js';
 
 const WEBHOOK_SECRET = 'whsec_stripe_test';
 const provider = new StripeProvider({ apiUrl: 'http://stripe.invalid', secretKey: 'sk_test_x', webhookSecret: WEBHOOK_SECRET });

@@ -1,4 +1,4 @@
-import { fitType } from '../helpers/poster-seed';
+import { fitType } from '@/common/helpers/poster-seed';
 
 /** An event's name as large as its column allows, whether it is one short word or six long ones. */
 export function Headline({ children, as: Tag = 'h1', max = 22, className = '' }: { children: string; as?: 'h1' | 'h2'; max?: number; className?: string }) {

@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.30",
+    "@kataar/shared": "workspace:*",
     "better-auth": "1.7.30",
     "next": "16.5.2",
     "pixi.js": "8.23.0",

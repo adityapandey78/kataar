@@ -6,11 +6,11 @@ import { Test } from '@nestjs/testing';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { Pool } from 'pg';
 import { inject } from 'vitest';
-import { CLOCK, type Clock } from '../src/common/clock/clock.js';
-import { type MailMessage, MailService } from '../src/common/mail/mail.service.js';
-import { ENV, type Env } from '../src/config/env.js';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
+import { ENV, type Env } from '@/config/env.js';
+import { AppModule } from '@/app.module.js';
+import { configureApp } from '@/app.setup.js';
 
 export const WEB_ORIGIN = 'http://localhost:3100';
 export const PASSWORD = 'correct-horse-battery-staple';

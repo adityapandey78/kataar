@@ -66,21 +66,24 @@ flowchart LR
   subgraph inventory[InventoryModule]
     EIC[EventInventoryController] --> IS[InventoryService]
     EIC --> HS[HoldsService]
-    HC[HoldsController] --> HS
+    HC[HoldsController] -->|release| HS
+    HC -->|confirm| BS[BookingsService]
+    HS & BS --> Q[repositories: row locks and shared queries]
   end
   ES -- "publish: stockEvent(tx)" --> IS
   VS --> AUD[AuditService]
   ES --> AUD
-  HS --> AUD
-  VS & ES & IS & HS --> TDB[TenantDb]
-  HS --> CLK[CLOCK]
+  BS --> AUD
+  VS & ES & IS & HS & BS --> TDB[TenantDb]
+  HS & BS --> CLK[CLOCK]
   IS --> CLK
   ES --> CLK
   TDB --> PG[(Postgres\nRLS as kataar_app)]
 ```
 
 `CatalogModule` imports `InventoryModule` because publishing stocks inventory inside the same transaction; inventory
-never reaches into catalog services, it only reads catalog tables in its own queries.
+never reaches into catalog services, it only reads catalog tables in its own queries. Phase 1 had confirming and
+releasing in one `HoldsService`; `BookingsService` was split from it in Phase 3 (D31).
 
 ### Flow: an event goes on sale
 
@@ -107,7 +110,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant B as Organizer server (on behalf of a buyer)
-  participant H as HoldsService
+  participant H as HoldsService, BookingsService
   participant P as Postgres
   B->>H: POST /v1/events/:id/holds {seatIds, generalAdmission}
   H->>P: BEGIN, set org
@@ -279,7 +282,7 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
    order.
 3. Mark them `expired`.
 
-**Confirm** (`HoldsService.confirm`)
+**Confirm** (`BookingsService.confirm`)
 
 1. `assertManager`. Lock the hold `FOR UPDATE` (`404` if not visible).
 2. Read `now` **after** the lock (the lock may have been waited for), then `assertConfirmable`: `active` and not
@@ -771,7 +774,7 @@ inspector). Postgres idle in `ClientRead` with sub-millisecond statements means 
 
 | Where | Ceiling | Upgrade trigger |
 |---|---|---|
-| `apps/api/src/modules/inventory/services/holds.service.ts` | Confirm sells without payment | Phase 2: only the checkout workflow confirms, after the payment webhook |
+| `apps/api/src/modules/inventory/services/bookings.service.ts` | Confirm sells without payment | Phase 2: only the checkout workflow confirms, after the payment webhook |
 | `apps/api/src/modules/inventory/services/holds.service.ts` | Drizzle builds SQL per call, about 40% of busy API CPU on the hold path | Hand-written SQL once API CPU, not Postgres, limits a shard |
 | `apps/api/src/modules/inventory/services/inventory.service.ts` | Availability counted in Postgres per call; GA counts include expired holds until a reclaim | Valkey bitsets (PLAN.md 3.3) before on-sale traffic hits this endpoint |
 | `apps/api/src/common/http/http-protections.ts` | One fixed 60 s window per client address | Edge Gate (Phase 4); set `trustProxy` behind a load balancer |

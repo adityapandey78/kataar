@@ -129,8 +129,9 @@ Numbers every phase designs for. "Proven in" is where the load test lives; until
 
 ## 3. Modules
 
-Modular monolith first. Module boundaries are hard (no cross-module table access); split a module into its own
-service only when load data says so.
+Modular monolith first. A module changes only its own tables (it may read others' in its queries), modules never import
+each other in a loop, and `pnpm lint` checks the import rules. Layout and rules: `docs/architecture.md`. Split a module
+into its own service only when load data says so.
 
 | Module | Owns | Key technique |
 |---|---|---|
@@ -202,9 +203,13 @@ no-ops. Details and reasons: `docs/decisions/phase-2.md` (D20 to D36).
 | `apps/gate` | Waiting room + admission-token check | Cloudflare Workers (edge) |
 | `apps/web` | Storefront, checkout, organizer dashboard, scanner PWA | Next.js 16 |
 
-**Shared packages:** `packages/db` (schema + SQL migrations), `packages/contracts` (OpenAPI-generated types shared by
-FE and BE), `packages/sdk` (public TypeScript SDK generated from the same OpenAPI spec). Each is extracted when a
-second app needs it; until then the schema lives in `apps/api`. Turborepo arrives with the second app.
+**Inside each app:** one folder per business area under `src/modules`, shared code in `src/common`; see
+`docs/architecture.md`.
+
+**Shared packages:** `packages/shared` holds what the API and its clients must agree on: statuses, response types and
+formats. Later, a package for the database schema when a second app reads the database (until then it lives in
+`apps/api`), and a public TypeScript SDK generated from the OpenAPI spec. No Turborepo yet: the shared package needs no
+build step, so there is no build order to manage.
 
 **Data stores:** Postgres 19 (source of truth), Valkey (queue, bitsets, rate limits, pub/sub), Kafka 4.2 (domain
 events), object storage (seat map assets, ticket PDFs).
@@ -220,7 +225,7 @@ workers (email, webhooks) → SSE updates back to every buyer viewing the seat m
 |---|---|---|
 | Language | TypeScript 7 (native Go compiler, stable since Jul 2026) | 8 to 12x faster builds; one language end to end |
 | Runtime | Node 24 LTS | Stable, long support |
-| Monorepo | pnpm workspaces + Turborepo | Cached builds across apps |
+| Monorepo | pnpm workspaces | Apps and the shared package change in one pull request |
 | Lint/format | oxlint + oxfmt (or ESLint flat config if a rule we need is missing) | Rust-speed, what modern TS repos are moving to |
 | API | NestJS 12 + Fastify 5, class-validator DTOs, OpenAPI | You know it deeply; DI suits a modular monolith; OpenAPI drives the SDK |
 | DB | Postgres 19 (current major; native `uuidv7()`, async I/O since 18) | Time-ordered IDs, faster reads, RLS for tenancy |
@@ -315,7 +320,8 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
   to Kafka to email, live availability (14,000 viewers per process within 701 ms; 100k is an estimate until staging,
   [results](docs/benchmarks/phase-3.md)), storefront from browse to ticket with passkeys, proven by Playwright on phone and
   desktop, and the PixiJS map (50,544 seats at 60 fps with the processor slowed 4 times). To do: 100k viewers on staging.
-  Try it with `pnpm demo`. Decisions: `docs/decisions/phase-3.md`.
+  Try it with `pnpm demo`. Both apps were then split into modules with checked import rules (`docs/architecture.md`).
+  Decisions: `docs/decisions/phase-3.md`.
 
 ### Phase 4: Gate and Shield
 - Edge waiting room with randomized pre-queue, adaptive admission, signed admission tokens.

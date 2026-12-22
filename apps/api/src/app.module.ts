@@ -1,22 +1,22 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
-import { AuditModule } from './common/audit/audit.module.js';
-import { ValkeyModule } from './common/cache/valkey.module.js';
-import { ClockModule } from './common/clock/clock.js';
-import { DbModule } from './common/db/db.module.js';
-import { DomainErrorFilter } from './common/errors/domain-error.filter.js';
-import { IdempotencyModule } from './common/idempotency/idempotency.module.js';
-import { MailModule } from './common/mail/mail.module.js';
-import { WorkflowsModule } from './common/workflows/workflows.module.js';
-import { ConfigModule } from './config/config.module.js';
-import { AuditLogModule } from './modules/audit/audit-log.module.js';
-import { AuthModule } from './modules/auth/auth.module.js';
-import { CatalogModule } from './modules/catalog/catalog.module.js';
-import { CheckoutModule } from './modules/checkout/checkout.module.js';
-import { HealthModule } from './modules/health/health.module.js';
-import { PaymentsModule } from './modules/payments/payments.module.js';
-import { RealtimeModule } from './modules/realtime/realtime.module.js';
-import { StoreModule } from './modules/store/store.module.js';
+import { AuditModule } from '@/common/audit/audit.module.js';
+import { ValkeyModule } from '@/common/cache/valkey.module.js';
+import { ClockModule } from '@/common/clock/clock.js';
+import { DbModule } from '@/common/db/db.module.js';
+import { DomainErrorFilter } from '@/common/errors/domain-error.filter.js';
+import { IdempotencyModule } from '@/common/idempotency/idempotency.module.js';
+import { MailModule } from '@/common/mail/mail.module.js';
+import { WorkflowsModule } from '@/common/workflows/workflows.module.js';
+import { ConfigModule } from '@/config/config.module.js';
+import { AuditLogModule } from '@/modules/audit/audit-log.module.js';
+import { AuthModule } from '@/modules/auth/auth.module.js';
+import { CatalogModule } from '@/modules/catalog/catalog.module.js';
+import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
+import { HealthModule } from '@/modules/health/health.module.js';
+import { PaymentsModule } from '@/modules/payments/payments.module.js';
+import { RealtimeModule } from '@/modules/realtime/realtime.module.js';
+import { StoreModule } from '@/modules/store/store.module.js';
 
 @Module({
   imports: [

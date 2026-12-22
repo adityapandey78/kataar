@@ -1,7 +1,7 @@
-import type { Env } from '../src/config/env.js';
-import { FAKE_RAZORPAY, FAKE_STRIPE, type FakePaymentProviders, type WebhookDelivery } from './fakes/payment-providers.js';
-import { type PublishedEvent, publishedEvent, smallTheatre } from './fixtures.js';
-import { type Organizer, ownerQuery, type TestApp } from './support.js';
+import type { Env } from '@/config/env.js';
+import { FAKE_RAZORPAY, FAKE_STRIPE, FakePaymentProviders, type WebhookDelivery } from '@test/fakes/payment-providers.js';
+import { type PublishedEvent, publishedEvent, smallTheatre } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
 // Drives checkouts end to end for the checkout and chaos suites: the organizer's API calls, the buyer paying at the
 // fake provider, and the provider's webhooks.
@@ -129,4 +129,25 @@ export class CheckoutDriver {
     (await this.organizer.api('GET', `/v1/events/${eventId}/availability`))
       .json<{ sections: { available: number; kind: string }[] }>()
       .sections.find((section) => section.kind === 'reserved')?.available;
+}
+
+export interface TestStore {
+  t: TestApp;
+  organizer: Organizer;
+  driver: CheckoutDriver;
+  /** The store's route prefix. */
+  store: string;
+  close(): Promise<void>;
+}
+
+/** The API with a new organizer's store, taking payments through the fake providers. */
+export async function openTestStore(name: string): Promise<TestStore> {
+  const fake = await FakePaymentProviders.start();
+  const t = await createTestApp([], fakeProviderEnv(fake));
+  const organizer = await createOrganizer(t, name);
+  const close = async () => {
+    await t.app.close();
+    await fake.close();
+  };
+  return { t, organizer, driver: new CheckoutDriver(t, organizer, fake), store: `/v1/store/${organizer.slug}`, close };
 }

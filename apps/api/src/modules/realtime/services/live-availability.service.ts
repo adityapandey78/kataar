@@ -1,11 +1,12 @@
 import { type BeforeApplicationShutdown, Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { VALKEY } from '../../../common/cache/valkey.module.js';
-import { describeError } from '../../../common/errors/describe-error.js';
-import { HoldsService, RECLAIM_BATCH } from '../../inventory/services/holds.service.js';
-import { InventoryService } from '../../inventory/services/inventory.service.js';
-import { LiveSeats } from '../../inventory/services/live-seats.js';
-import { type AvailabilityState, deltaBetween, packSeats } from '../domain/availability-delta.js';
+import type { AvailabilityState, LiveMessages } from '@kataar/shared';
+import { VALKEY } from '@/common/cache/valkey.module.js';
+import { describeError } from '@/common/errors/describe-error.js';
+import { HoldsService, RECLAIM_BATCH } from '@/modules/inventory/services/holds.service.js';
+import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
+import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
+import { deltaBetween, packSeats } from '@/modules/realtime/domain/availability-delta.js';
 
 /** Half the one-second promise: a change waits for the next tick, then has to be written to every viewer. */
 const TICK_MS = 500;
@@ -79,7 +80,7 @@ export class LiveAvailability implements BeforeApplicationShutdown {
   join(orgId: string, eventId: string, viewer: ViewerStream): () => void {
     const channel = this.channels.get(eventId) ?? this.open(orgId, eventId);
     const { state } = channel;
-    if (state) viewer.write(message('snapshot', { seats: state.seats.toString('base64'), places: state.places }));
+    if (state) viewer.write(message('snapshot', { seats: Buffer.from(state.seats).toString('base64'), places: state.places }));
     channel.viewers.add(viewer);
     return () => {
       channel.viewers.delete(viewer);
@@ -165,4 +166,4 @@ export class LiveAvailability implements BeforeApplicationShutdown {
   }
 }
 
-const message = (event: string, data: object) => Buffer.from(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+const message = <Name extends keyof LiveMessages>(event: Name, data: LiveMessages[Name]) => Buffer.from(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);

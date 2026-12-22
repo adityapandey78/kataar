@@ -1,9 +1,13 @@
+import { fileURLToPath } from 'node:url';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   // SWC (not esbuild) so Nest's decorator metadata is emitted in tests too.
   plugins: [swc.vite()],
+  resolve: {
+    alias: { '@/': fileURLToPath(new URL('src/', import.meta.url)), '@test/': fileURLToPath(new URL('test/', import.meta.url)) },
+  },
   test: {
     projects: [
       {

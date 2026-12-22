@@ -1,9 +1,9 @@
 import { defaultKeyHasher } from '@better-auth/api-key';
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import { DB, type Db } from '../../../common/db/db.js';
-import { apikey } from '../../../common/db/schema/index.js';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { DB, type Db } from '@/common/db/db.js';
+import { apikey } from '@/common/db/schema/index.js';
 
 /** How long a verified key is trusted without another database read. */
 const CACHE_TTL_MS = 10_000;

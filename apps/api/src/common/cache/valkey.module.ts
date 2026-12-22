@@ -1,6 +1,6 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { Redis } from 'ioredis';
-import { ENV, type Env } from '../../config/env.js';
+import { ENV, type Env } from '@/config/env.js';
 
 /** Injection token for the shared Valkey client (Redis protocol). */
 export const VALKEY = Symbol('VALKEY');

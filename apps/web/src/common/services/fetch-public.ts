@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { api, ApiError } from './api';
+import { api, ApiError } from '@/common/services/api';
 
 /** Public data for server-rendered pages, fetched once per request however many components ask. */
 export const fetchPublic = cache(async (path: string): Promise<unknown> => {

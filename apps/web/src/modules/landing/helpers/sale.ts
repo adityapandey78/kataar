@@ -1,5 +1,5 @@
 import { randomFrom } from '@/common/helpers/poster-seed';
-import { HOLD_SECONDS, HOUSE, MOST_SEATS } from '../constants';
+import { HOLD_SECONDS, HOUSE, MOST_SEATS } from '@/modules/landing/constants';
 
 // The example sale on the landing page: what a buyer sees when a popular show opens, with other buyers made up.
 

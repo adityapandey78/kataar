@@ -1,12 +1,13 @@
 import type { KeyObject } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import { events, tickets, ticketTypes, venues, venueSeats, venueSections } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import { ConflictError } from '../../../common/errors/domain-error.js';
-import { ENV, type Env } from '../../../config/env.js';
-import { signTicketCodes, ticketKeyPair } from '../domain/ticket-code.js';
+import type { TicketCodes, TicketView } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { events, tickets, ticketTypes, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ConflictError } from '@/common/errors/domain-error.js';
+import { ENV, type Env } from '@/config/env.js';
+import { signTicketCodes, ticketKeyPair } from '@/modules/tickets/domain/ticket-code.js';
 
 /** Five minutes of codes per request. */
 const CODES_PER_REQUEST = 10;
@@ -26,13 +27,13 @@ export class TicketsService {
   }
 
   // ponytail: the latest 200 tickets, no paging; add a cursor when a buyer owns more in one store.
-  wallet(orgId: string, ownerId: string) {
+  wallet(orgId: string, ownerId: string): Promise<{ tickets: TicketView[] }> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const rows = await tx
         .select({
           id: tickets.id,
           bookingId: tickets.bookingId,
-          status: sql<'valid' | 'cancelled'>`case when ${tickets.cancelledAt} is null then 'valid' else 'cancelled' end`,
+          status: sql<TicketView['status']>`case when ${tickets.cancelledAt} is null then 'valid' else 'cancelled' end`,
           ticketType: ticketTypes.name,
           section: venueSections.name,
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
@@ -52,7 +53,7 @@ export class TicketsService {
   }
 
   /** The QR codes to show at the gate, for the ticket's owner. */
-  codes(orgId: string, ownerId: string, ticketId: string) {
+  codes(orgId: string, ownerId: string, ticketId: string): Promise<TicketCodes> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [ticket] = await tx
         .select({ eventId: tickets.eventId, cancelledAt: tickets.cancelledAt })
@@ -61,7 +62,6 @@ export class TicketsService {
       if (!ticket) throw new NotFoundException('Ticket not found');
       if (ticket.cancelledAt !== null) throw new ConflictError('ticket.cancelled', 'This ticket was cancelled');
       const now = this.clock.now();
-      // `now` lets a phone whose clock is off still show the code that is current here.
       return { now, codes: signTicketCodes(this.privateKey, { ticketId, eventId: ticket.eventId }, now, CODES_PER_REQUEST) };
     });
   }

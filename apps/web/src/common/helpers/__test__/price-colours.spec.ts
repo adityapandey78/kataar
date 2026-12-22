@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { priceColours } from '../price-colours';
+import { priceColours } from '@/common/helpers/price-colours';
 
 it('gives sections of the same price the same colour, and different prices different ones', () => {
   const colours = priceColours([{ id: 'cheap', priceMinor: 100 }, { id: 'dear', priceMinor: 900 }, { id: 'cheap too', priceMinor: 100 }]);

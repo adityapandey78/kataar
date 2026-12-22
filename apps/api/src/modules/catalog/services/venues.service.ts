@@ -1,14 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { auditActorFor } from '../../../common/audit/audit-actor.js';
-import { AuditService } from '../../../common/audit/audit.service.js';
-import { oneRow, type Tx } from '../../../common/db/db.js';
-import { venueSeats, venueSections, venues } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import type { Principal } from '../../../common/types/principal.js';
-import { assertManager } from '../../auth/helpers/permissions.js';
-import { planSeats, type RowSpec, sectionCapacity, type SectionSpec, validateVenueLayout } from '../domain/seat-layout.js';
-import type { CreateVenueDto, SectionDto } from '../dto/create-venue.dto.js';
+import { auditActorFor } from '@/common/audit/audit-actor.js';
+import { AuditService } from '@/common/audit/audit.service.js';
+import { oneRow, type Tx } from '@/common/db/db.js';
+import { venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { planSeats, type RowSpec, sectionCapacity, type SectionSpec, validateVenueLayout } from '@/modules/catalog/domain/seat-layout.js';
+import type { CreateVenueDto, SectionDto } from '@/modules/catalog/dto/create-venue.dto.js';
 
 /** Postgres allows 65,535 parameters per statement; 4 columns x 5,000 seats stays well under it. */
 const SEATS_PER_INSERT = 5_000;

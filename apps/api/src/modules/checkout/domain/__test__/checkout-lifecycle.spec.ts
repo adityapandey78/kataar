@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKOUT_STATUSES, type CheckoutStatus } from '../../../../common/constants/checkout.js';
-import { actionForPaymentEvent, visibleStatus } from '../checkout-lifecycle.js';
+import { CHECKOUT_STATUSES, type CheckoutStatus } from '@kataar/shared';
+import { actionForPaymentEvent, visibleStatus } from '@/modules/checkout/domain/checkout-lifecycle.js';
 
 const captured = (providerPaymentId: string) => ({ kind: 'payment_captured' as const, providerPaymentId });
 

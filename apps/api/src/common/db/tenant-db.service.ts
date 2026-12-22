@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { ConflictError } from '../errors/domain-error.js';
-import { DB, type Db, type Tx } from './db.js';
+import { ConflictError } from '@/common/errors/domain-error.js';
+import { DB, type Db, type Tx } from '@/common/db/db.js';
 
 /** Postgres codes for "this transaction lost a race and was rolled back": deadlock, serialization failure, lock timeout. */
 const LOST_RACE_CODES = new Set(['40P01', '40001', '55P03']);

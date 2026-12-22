@@ -1,6 +1,7 @@
 # Code structure
 
-Two apps, each split by business area. `pnpm lint` checks the import rules below, so CI refuses a change that breaks them.
+Two apps, each split by business area, and one package for what they must agree on. `pnpm lint` checks the rules below,
+so CI refuses a change that breaks them.
 
 ## API (`apps/api/src`)
 
@@ -10,7 +11,7 @@ app.module.ts          puts the modules together
 config/                the environment, validated once at start
 common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ errors/ events/ http/ idempotency/ mail/ validation/ workflows/
-  constants/           lists that tables and business rules both use (statuses, ledger accounts)
+  constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
 modules/<area>/        audit, auth, catalog, checkout, health, inventory, ledger, payments, realtime, store, tickets
   <area>.module.ts
@@ -30,7 +31,7 @@ database are in `apps/api/test`.
 ```
 app/                   routes only: read the address, fetch, render a module's page
 common/                shared by several modules
-  components/ helpers/ hooks/ services/ types/ constants.ts
+  components/ helpers/ hooks/ services/ types/
 modules/<area>/        landing, store, event, checkout, tickets, auth
   pages/               one per route: owns data, session, timers and navigation
   components/          what it looks like; no fetching
@@ -39,24 +40,69 @@ modules/<area>/        landing, store, event, checkout, tickets, auth
   constants.ts types.ts
 ```
 
+## Shared (`packages/shared/src`)
+
+```
+constants/             closed lists and numbers both sides use (statuses, providers, code length)
+contracts/             what the store routes answer
+helpers/               formats both sides compute (one bit per seat)
+```
+
+Imported as `@kataar/shared`. The API returns these types; the storefront reads them as `Json<T>`, in which dates are strings.
+A change on one side that the other does not expect fails `pnpm typecheck`.
+
+## How the API modules depend on each other
+
+```mermaid
+flowchart LR
+  realtime --> store & inventory
+  store --> checkout & inventory & tickets & auth
+  checkout --> inventory & ledger & payments & auth
+  catalog --> inventory & auth
+  inventory --> tickets & auth
+  audit --> auth
+```
+
+`health`, `ledger`, `payments` and `tickets` use no other module.
+
+## Adding code
+
+- **A new business area:** a folder in `modules`, its `<area>.module.ts` listed in `app.module.ts` (API), or a page
+  rendered by a route in `app/` (storefront).
+- **Something the API sends and a client reads:** in `packages/shared`.
+- **A rule** (what is allowed, what it costs) goes in `domain/`, with a test and no database.
+- **Something a second module needs:** in the API, import it if that forms no loop, else move it to `common`. In the
+  storefront, move it to `common`.
+- **A table:** in `common/db/schema`, then `pnpm --filter @kataar/api db:generate --name <change>`.
+
 ## Import rules
 
 | Code in | May import |
 |---|---|
 | `common`, `config` | each other, never a module |
 | API `modules/<area>` | `common`, `config`, and other modules as long as no loop forms |
-| any `domain/` | itself, Node, and `common`'s constants, types and domain errors |
+| any `domain/` | itself, Node, `@kataar/shared`, and `common`'s constants, types and domain errors |
 | `worker` | `common`, `config` |
+| `packages/shared` | itself only |
 | storefront `modules/<area>` | `common` only; what two modules need moves to `common` |
 
-The rules are in `scripts/boundaries.ts`, with tests in `scripts/boundaries.test.ts`.
+- Everything is imported from the source root (`@/common/db/db.js`), never with `./` or `../`, except in files plain Node
+  runs. The build turns `@/` into plain
+  relative imports, so nothing extra runs in production.
+- A module changes only its own tables, and may read others' in its queries.
+- The diagram above, and every path these documents name, must match the code.
+
+The rules are in `scripts/boundaries.ts` and `scripts/docs.ts`, with tests beside them. `CLAUDE.md` and `.claude` tell coding
+agents the same rules and run the checks as they work.
 
 ## Why it is like this
 
 - **Tables stay together** in `common/db/schema`. They reference each other (tickets to bookings to holds to events), so
   a schema per module would bring the loops back.
-- **Status lists are in `common/constants`**, because a table's check constraint and the rules about it need the same list.
+- **Status lists are in `packages/shared`, or `common/constants` when only the API uses them**, because a table's check constraint and the rules about it need the same list.
 - **Writing the audit log is in `common/audit`; reading it is a module.** Sign-in writes audit events and the audit route
   needs sign-in, which was a loop.
+- **Checkout is three services**, one per actor: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
+  provider reports one) and `RefundsService` (money goes back).
 - **Holds and bookings are separate services.** `HoldsService` takes and gives back inventory, `BookingsService` sells it
   and takes a sale back. Both use the queries in `inventory/repositories`, so there is one place for each lock.

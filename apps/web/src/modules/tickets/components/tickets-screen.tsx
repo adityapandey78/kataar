@@ -4,8 +4,8 @@ import { Poster } from '@/common/components/poster';
 import { Queue } from '@/common/components/queue';
 import { placeOf, stockStyle } from '@/common/components/ticket';
 import { formatDayTime } from '@/common/helpers/format';
-import type { Ticket } from '../types';
-import type { TicketsScreenProps } from '../types';
+import type { Ticket } from '@/modules/tickets/types';
+import type { TicketsScreenProps } from '@/modules/tickets/types';
 
 export function TicketsScreen({ storeSlug, tickets, offerPasskey, onAddPasskey }: TicketsScreenProps) {
   const byEvent = [...Map.groupBy(tickets, (ticket) => ticket.event.id).values()];

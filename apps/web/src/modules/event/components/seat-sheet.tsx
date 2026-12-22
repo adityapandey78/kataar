@@ -5,9 +5,9 @@ import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
-import type { EventScreenProps, OpenSection } from '../types';
-import { SeatGrid } from './seat-grid';
-import { SelectionBar } from './selection-bar';
+import type { EventScreenProps, OpenSection } from '@/modules/event/types';
+import { SeatGrid } from '@/modules/event/components/seat-grid';
+import { SelectionBar } from '@/modules/event/components/selection-bar';
 
 export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }) {
   const { event, map, openSection, availability, selection, busy, error, live, onOpenSection, onToggleSeat } = props;

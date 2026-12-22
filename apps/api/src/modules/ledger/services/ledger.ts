@@ -1,7 +1,7 @@
-import { type JournalEntryKind } from '../../../common/constants/ledger.js';
-import type { Tx } from '../../../common/db/db.js';
-import { journalEntries, ledgerLines } from '../../../common/db/schema/index.js';
-import { assertBalanced, type Posting } from '../domain/postings.js';
+import { type JournalEntryKind } from '@/common/constants/ledger.js';
+import type { Tx } from '@/common/db/db.js';
+import { journalEntries, ledgerLines } from '@/common/db/schema/index.js';
+import { assertBalanced, type Posting } from '@/modules/ledger/domain/postings.js';
 
 export interface JournalEntry {
   orgId: string;

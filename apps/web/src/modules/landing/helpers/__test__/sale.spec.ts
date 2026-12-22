@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { HOLD_SECONDS } from '../../constants';
-import { openSale, type Sale, type SaleAction, seatsThat, sell } from '../sale';
+import { HOLD_SECONDS } from '@/modules/landing/constants';
+import { openSale, type Sale, type SaleAction, seatsThat, sell } from '@/modules/landing/helpers/sale';
 
 const after = (sale: Sale, ...actions: SaleAction[]) => actions.reduce(sell, sale);
 const free = seatsThat(openSale(), 'free')[0]!;

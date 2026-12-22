@@ -4,11 +4,11 @@ import { PageStatus } from '@/common/components/page-status';
 import { qrPath } from '@/common/helpers/qr';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
 import { messageOf } from '@/common/services/api';
-import { TicketScreen } from '../components/ticket-screen';
-import { REFRESH_MS } from '../constants';
-import { useWallet } from '../hooks/use-wallet';
-import { getTicketCodes } from '../services/tickets-api';
-import type { TicketCode } from '../types';
+import { TicketScreen } from '@/modules/tickets/components/ticket-screen';
+import { REFRESH_MS } from '@/modules/tickets/constants';
+import { useWallet } from '@/modules/tickets/hooks/use-wallet';
+import { getTicketCodes } from '@/modules/tickets/services/tickets-api';
+import type { TicketCode } from '@/modules/tickets/types';
 
 export function TicketPage({ storeSlug, ticketId }: { storeSlug: string; ticketId: string }) {
   const wallet = useWallet(storeSlug);

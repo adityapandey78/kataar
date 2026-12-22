@@ -5,7 +5,7 @@ import { Poster } from '@/common/components/poster';
 import { Queue } from '@/common/components/queue';
 import { eventDate, formatDay, formatDayTime, formatFrom, formatPrice } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
-import type { ListedEvent, Store } from '../types';
+import type { ListedEvent, Store } from '@/modules/store/types';
 
 export function StorePage({ store }: { store: Store }) {
   const onSale = store.events.filter((event) => event.status === 'on_sale');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { move } from '../seat-keys';
+import { move } from '@/modules/event/helpers/seat-keys';
 
 // Row A has 4 seats, row B has 8 and is centred under it
 const rows = [

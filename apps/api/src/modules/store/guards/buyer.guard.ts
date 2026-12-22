@@ -1,8 +1,8 @@
 import { type CanActivate, createParamDecorator, type ExecutionContext, Inject, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { fromNodeHeaders } from 'better-auth/node';
-import type { AuthedRequest, Buyer } from '../../../common/types/principal.js';
-import { AUTH, type Auth } from '../../auth/services/auth.js';
-import { StoreService } from '../services/store.service.js';
+import type { AuthedRequest, Buyer } from '@/common/types/principal.js';
+import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
+import { StoreService } from '@/modules/store/services/store.service.js';
 
 /**
  * Resolves a signed-in person to a buyer in the store named by the route's `:store`. Whatever role they have in that

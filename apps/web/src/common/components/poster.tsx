@@ -1,5 +1,5 @@
-import { fitType, paletteFor, pick, randomFrom } from '../helpers/poster-seed';
-import { ART } from './poster-art';
+import { fitType, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
+import { ART } from '@/common/components/poster-art';
 
 const FACES = {
   fat: { className: 'font-display tracking-[-0.03em]', glyph: 0.56, leading: 0.94 },

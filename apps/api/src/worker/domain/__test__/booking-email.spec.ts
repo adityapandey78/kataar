@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookingEmail, type EmailedBooking } from '../booking-email.js';
+import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
 
 const booking: EmailedBooking = {
   to: 'asha@example.test',

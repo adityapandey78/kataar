@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from './support.js';
+import { createTestApp, type TestApp } from '@test/support.js';
 
 // The auth library allows 3 sign-in attempts per 10 seconds per client. Tests run with it off, so this app turns it on.
 const ATTEMPTS_ALLOWED = 3;

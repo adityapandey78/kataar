@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import type { Tx } from '../../../common/db/db.js';
-import { holds } from '../../../common/db/schema/index.js';
+import type { Tx } from '@/common/db/db.js';
+import { holds } from '@/common/db/schema/index.js';
 
 export async function findActiveHold(tx: Tx, eventId: string, buyerId: string) {
   const [active] = await tx

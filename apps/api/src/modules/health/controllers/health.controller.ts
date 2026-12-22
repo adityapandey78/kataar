@@ -1,8 +1,8 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { VALKEY } from '../../../common/cache/valkey.module.js';
-import { DB, type Db } from '../../../common/db/db.js';
+import { VALKEY } from '@/common/cache/valkey.module.js';
+import { DB, type Db } from '@/common/db/db.js';
 
 @Controller()
 export class HealthController {

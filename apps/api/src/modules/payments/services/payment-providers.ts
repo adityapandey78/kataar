@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PaymentProviderName } from '../../../common/constants/payments.js';
-import { ENV, type Env } from '../../../config/env.js';
-import type { PaymentProvider } from '../providers/payment-provider.js';
-import { RazorpayProvider } from '../providers/razorpay.js';
-import { StripeProvider } from '../providers/stripe.js';
+import type { PaymentProviderName } from '@kataar/shared';
+import { ENV, type Env } from '@/config/env.js';
+import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
+import { RazorpayProvider } from '@/modules/payments/providers/razorpay.js';
+import { StripeProvider } from '@/modules/payments/providers/stripe.js';
 
 /** The payment providers this deployment has credentials for. */
 @Injectable()

@@ -6,10 +6,10 @@ import { Queue } from '@/common/components/queue';
 import { formatCountdown, formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import { boxAround, placeSections, seatPosition } from '@/common/helpers/seat-geometry';
-import { HOLD_SECONDS, HOUSE, MOST_SEATS, SECTIONS } from '../constants';
-import { openSale, type Sale, seatsThat, sell } from '../helpers/sale';
-import { useEvery, useVisible } from '../hooks/use-visible';
-import { type Seat, useShow } from './show';
+import { HOLD_SECONDS, HOUSE, MOST_SEATS, SECTIONS } from '@/modules/landing/constants';
+import { openSale, type Sale, seatsThat, sell } from '@/modules/landing/helpers/sale';
+import { useEvery, useVisible } from '@/modules/landing/hooks/use-visible';
+import { type Seat, useShow } from '@/modules/landing/components/show';
 
 const RIVAL_MS = 850;
 const PLACED = placeSections(HOUSE)!;

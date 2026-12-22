@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { PageStatus } from '@/common/components/page-status';
 import { authClient } from '@/common/services/auth-client';
-import { TicketsScreen } from '../components/tickets-screen';
-import { useWallet } from '../hooks/use-wallet';
+import { TicketsScreen } from '@/modules/tickets/components/tickets-screen';
+import { useWallet } from '@/modules/tickets/hooks/use-wallet';
 
 export function WalletPage({ storeSlug }: { storeSlug: string }) {
   const { tickets, error } = useWallet(storeSlug);

@@ -1,6 +1,6 @@
-import type { EventStatus } from '../../../common/constants/event.js';
-import type { HoldStatus, SeatStatus } from '../../../common/constants/inventory.js';
-import { ConflictError } from '../../../common/errors/domain-error.js';
+import type { EventStatus, HoldStatus } from '@kataar/shared';
+import type { SeatStatus } from '@/common/constants/inventory.js';
+import { ConflictError } from '@/common/errors/domain-error.js';
 
 /** A seat held by a hold that has passed its expiry is free again: correctness never waits on a cleanup job. */
 export function isSeatFree(seat: { status: SeatStatus; holdExpiresAt: Date | null }, now: Date): boolean {

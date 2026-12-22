@@ -26,6 +26,23 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 | Mailpit (all outgoing mail) | http://localhost:8030 |
 | Grafana (traces, logs, metrics) | http://localhost:3300 |
 
+## Where the code is
+
+| Folder | Holds |
+|---|---|
+| `apps/api/src/modules/<area>` | One business area of the API: `controllers`, `services`, `domain` rules, `dto` |
+| `apps/api/src/common` | What every API module shares: database, errors, audit log, mail, constants |
+| `apps/api/src/worker` | The second process: outbox relay and booking emails |
+| `apps/web/src/modules/<area>` | One area of the storefront: `pages`, `components`, `helpers`, `hooks`, `services` |
+| `apps/web/src/common` | What storefront modules share, in the same folders |
+| `apps/web/src/app` | Routes only |
+| `packages/shared` | What the API and storefront must agree on: statuses, response types, formats |
+| `scripts` | The rules for imports, tables and documents that `pnpm lint` checks |
+| `CLAUDE.md`, `.claude` | Working rules, reviewers and automatic checks for Claude Code |
+
+Unit tests sit in a `__test__` folder beside the code. The full layout, what may import what, and why:
+[docs/architecture.md](docs/architecture.md).
+
 ## Scripts
 
 | Command | What it does |
@@ -34,8 +51,8 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 | `pnpm demo` | `pnpm dev` plus a filled store at http://localhost:3100/rang-bhavan and a test payment window, to click through from browsing to a ticket. Stop `pnpm dev` first |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
-| `pnpm lint` | oxlint |
-| `pnpm test` | Unit and property tests, then integration and e2e tests against real Postgres, Valkey and Kafka containers |
+| `pnpm lint` | oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |
+| `pnpm test` | Tests of those rules, unit and property tests, then integration and e2e tests against real Postgres, Valkey and Kafka containers |
 | `pnpm test:e2e` | Builds, then buys tickets in Chrome as a phone and a desktop against a throwaway stack (own ports, fake payment provider) |
 | `pnpm --filter @kataar/web test:speed` | Frame rate of the 50,000-seat map; needs a real graphics card and a build ([results](docs/benchmarks/phase-3.md)) |
 | `pnpm load:contention` / `pnpm load:throughput` | k6 load tests against a running API ([results](docs/benchmarks/phase-1.md)) |
@@ -81,8 +98,7 @@ Buyers sign in with an emailed code: `POST /v1/auth/email-otp/send-verification-
 
 Payments are off until a provider has credentials: set the `RAZORPAY_*` or `STRIPE_*` test-mode keys in `.env`
 (see `.env.example`). A provider without them refuses checkouts and answers 404 on its webhook. Money is recorded in
-a double-entry ledger; decisions and reasons are in
-[docs/decisions](docs/decisions), and where code belongs is in [docs/architecture.md](docs/architecture.md).
+a double-entry ledger; decisions and reasons are in [docs/decisions](docs/decisions).
 
 Mutating requests accept an `Idempotency-Key` header: a retry with the same key and body returns the stored response
 instead of running twice.

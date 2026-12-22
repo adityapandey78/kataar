@@ -1,7 +1,7 @@
 // Used only by `pnpm auth:schema` to generate the auth tables. The running API builds auth in AuthModule.
 import { drizzle } from 'drizzle-orm/node-postgres';
-import * as schema from './src/common/db/schema/index.js';
-import { createAuth } from './src/modules/auth/services/auth.js';
+import * as schema from '@/common/db/schema/index.js';
+import { createAuth } from '@/modules/auth/services/auth.js';
 
 const unused = () => Promise.resolve();
 

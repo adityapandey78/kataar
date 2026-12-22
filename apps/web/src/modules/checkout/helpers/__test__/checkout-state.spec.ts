@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Checkout, CheckoutStatus, Hold } from '../../types';
-import { checkoutState } from '../checkout-state';
+import type { VisibleCheckoutStatus } from '@kataar/shared';
+import type { Checkout, Hold } from '@/modules/checkout/types';
+import { checkoutState } from '@/modules/checkout/helpers/checkout-state';
 
 const hold = (status: Hold['status']) => ({ status }) as Hold;
-const checkout = (status: CheckoutStatus) => ({ status }) as Checkout;
+const checkout = (status: VisibleCheckoutStatus) => ({ status }) as Checkout;
 
 describe('checkoutState', () => {
   it('can be paid while the hold is active, again after a failed or abandoned try', () => {

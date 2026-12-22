@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { InvalidWebhookError } from '../payment-provider.js';
-import { RazorpayProvider } from '../razorpay.js';
+import { InvalidWebhookError } from '@/modules/payments/providers/payment-provider.js';
+import { RazorpayProvider } from '@/modules/payments/providers/razorpay.js';
 
 const WEBHOOK_SECRET = 'whsec-razorpay-test';
 const provider = new RazorpayProvider({

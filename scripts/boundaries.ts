@@ -14,6 +14,7 @@ interface Place {
 }
 
 const ROOT = /^apps\/(api|web)\/src\//;
+const SHARED = 'packages/shared/src/';
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s(?:[^'";]*?\sfrom\s*)?'([^']+)'|\bimport\('([^']+)'\)/g;
 
 /** Areas that must not know who uses them, and what they may import besides themselves. */
@@ -23,14 +24,22 @@ const MAY_IMPORT: Record<string, string[]> = {
   modules: ['modules', 'common', 'config'],
   worker: ['worker', 'common', 'config'],
 };
-/** The only shared code business rules may use: no framework, database or network. */
+/** These also run in plain Node (`pnpm demo`, the browser tests' API), which does not know `@/`. */
+const RUN_BY_NODE = /^apps\/(web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/payment-providers)\.ts$)/;
+/** The only common code business rules may use: no framework, database or network. */
 const DOMAIN_MAY_USE = /\/common\/(constants|types|errors\/domain-error|events\/domain-events|mail\/mail\.service)\b/;
 
 export function findViolations(sources: Sources): string[] {
   const violations: string[] = [];
-  const uses = new Map<string, Set<string>>();
 
   for (const [file, source] of Object.entries(sources)) {
+    if (file.startsWith(SHARED)) {
+      if (!file.includes('.spec.')) violations.push(...sharedViolations(file, source));
+      continue;
+    }
+    if (!RUN_BY_NODE.test(file)) {
+      for (const specifier of importsOf(source)) if (specifier.startsWith('.')) violations.push(`${file}: import ${specifier} from the source root, with @/`);
+    }
     const from = placeOf(file);
     if (!from) continue;
     const isTest = file.includes('.spec.');
@@ -47,20 +56,56 @@ export function findViolations(sources: Sources): string[] {
       if (!from.module || !to.module || from.module === to.module) continue;
       // The storefront's modules are pages: what two of them need belongs in common.
       if (from.app === 'web') violations.push(`${file}: module ${from.module} may not import module ${to.module}`);
-      else uses.set(from.module, (uses.get(from.module) ?? new Set()).add(to.module));
     }
   }
 
-  const loop = findLoop(uses);
+  const loop = findLoop(apiModuleUses(sources));
   if (loop) violations.push(`modules import each other in a loop: ${loop.join(' -> ')}`);
-  return violations;
+  return [...violations, ...tablesWithSeveralWriters(sources)];
+}
+
+/** For each API module, the other modules it imports. */
+export function apiModuleUses(sources: Sources): Map<string, Set<string>> {
+  const uses = new Map<string, Set<string>>();
+  for (const [file, source] of Object.entries(sources)) {
+    const from = placeOf(file);
+    if (from?.app !== 'api' || !from.module || file.includes('.spec.')) continue;
+    for (const specifier of importsOf(source)) {
+      const target = targetOf(file, specifier);
+      const module = target && placeOf(target)?.module;
+      if (module && module !== from.module) uses.set(from.module, (uses.get(from.module) ?? new Set()).add(module));
+    }
+  }
+  return uses;
+}
+
+/** The shared package runs in the browser, in Node and in tests, so it may use nothing but itself. */
+const sharedViolations = (file: string, source: string): string[] =>
+  importsOf(source)
+    .filter((specifier) => !targetOf(file, specifier)?.startsWith(SHARED))
+    .map((specifier) => `${file}: the shared package may not import ${specifier}`);
+
+// ponytail: sees drizzle's insert, update and delete, not SQL written by hand (stockEvent's insert into event_seats);
+// parse those strings too if a module starts writing its tables that way.
+function tablesWithSeveralWriters(sources: Sources): string[] {
+  const tables = new Set(Object.values(sources).flatMap((source) => [...source.matchAll(/export const (\w+) = pgTable\(/g)].map((match) => match[1])));
+  const writers = new Map<string, Set<string>>();
+  for (const [file, source] of Object.entries(sources)) {
+    const module = placeOf(file)?.module;
+    if (!module || file.includes('.spec.')) continue;
+    for (const [, table = ''] of source.matchAll(/\.(?:insert|update|delete)\((\w+)\)/g)) {
+      if (tables.has(table)) writers.set(table, (writers.get(table) ?? new Set()).add(module));
+    }
+  }
+  return [...writers].filter(([, modules]) => modules.size > 1).map(([table, modules]) => `table ${table} is changed by several modules: ${[...modules].toSorted().join(', ')}`);
 }
 
 const importsOf = (source: string): string[] => [...source.matchAll(IMPORT)].flatMap((match) => match[1] ?? match[2] ?? []);
 
-/** The imported path from the repository root, or null for a package. */
+/** The imported path from the repository root, or null for a package. `@/` is the source root of the file's own app. */
 function targetOf(file: string, specifier: string): string | null {
-  if (specifier.startsWith('@/')) return `apps/web/src/${specifier.slice(2)}`;
+  const app = ROOT.exec(file)?.[1];
+  if (app && specifier.startsWith('@/')) return `apps/${app}/src/${specifier.slice(2)}`;
   return specifier.startsWith('.') ? posix.join(posix.dirname(file), specifier) : null;
 }
 
@@ -72,7 +117,7 @@ function placeOf(path: string): Place | null {
 }
 
 function domainMayImport(from: Place, target: string | null, specifier: string): boolean {
-  if (target === null) return specifier.startsWith('node:');
+  if (target === null) return specifier.startsWith('node:') || specifier === '@kataar/shared';
   const to = placeOf(target);
   return DOMAIN_MAY_USE.test(target) || (to !== null && to.isDomain && to.area === from.area && to.module === from.module);
 }

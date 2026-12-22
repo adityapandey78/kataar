@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { JOURNAL_ENTRY_KINDS, LEDGER_ACCOUNTS } from '../../constants/ledger.js';
-import { tenantIsolation, tenantOrgId } from './rls.js';
+import { JOURNAL_ENTRY_KINDS, LEDGER_ACCOUNTS } from '@/common/constants/ledger.js';
+import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Append-only: the API role may only insert, and every entry must balance when its transaction commits
 // (both enforced in the migration, drizzle/0005_ledger.sql).

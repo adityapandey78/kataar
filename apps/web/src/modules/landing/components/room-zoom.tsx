@@ -5,8 +5,8 @@ import { between, type Camera, fit } from '@/common/helpers/camera';
 import { formatCount } from '@/common/helpers/format';
 import { type Box, boxAround, type PlacedSection, seatPosition } from '@/common/helpers/seat-geometry';
 import { FIELD_RADIUS } from '@/common/helpers/stadium';
-import { stadium } from '../helpers/stadium';
-import { useVisible } from '../hooks/use-visible';
+import { stadium } from '@/modules/landing/helpers/stadium';
+import { useVisible } from '@/modules/landing/hooks/use-visible';
 
 const STEPS = 1_000;
 const INKS: Record<string, string> = { Lower: '#2440e0', Club: '#e5371f', Upper: '#14614a' };

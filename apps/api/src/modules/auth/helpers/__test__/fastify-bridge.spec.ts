@@ -1,6 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { CLIENT_IP_HEADER, toWebRequest } from '../fastify-bridge.js';
+import { CLIENT_IP_HEADER, toWebRequest } from '@/modules/auth/helpers/fastify-bridge.js';
 
 const fastifyRequest = (ip: string, headers: Record<string, string> = {}) =>
   ({ method: 'POST', url: '/v1/auth/sign-in/email', ip, headers, body: { email: 'a@b.c' } }) as unknown as FastifyRequest;

@@ -1,4 +1,4 @@
-import type { Organizer } from './support.js';
+import type { Organizer } from '@test/support.js';
 
 /** A small theatre: 2 reserved rows of 5 seats (Stalls) plus a 300-person standing floor. */
 export const smallTheatre = {

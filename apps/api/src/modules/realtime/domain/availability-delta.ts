@@ -1,20 +1,10 @@
-/** What is free for one event: a bit per seat (1 = free, by seat index) and places left per general admission section. */
-export interface AvailabilityState {
-  seats: Buffer;
-  places: Record<string, number>;
-}
-
-export interface AvailabilityDelta {
-  taken: number[];
-  freed: number[];
-  places: Record<string, number>;
-}
+import { type AvailabilityDelta, type AvailabilityState, setFreeAt } from '@kataar/shared';
 
 /** Turns '1011…' (one character per seat) into bits, seat 0 first: the layout Valkey's SETBIT uses. */
 export function packSeats(free: string): Buffer {
   const seats = Buffer.alloc(Math.ceil(free.length / 8));
   for (let index = 0; index < free.length; index++) {
-    if (free[index] === '1') setSeat(seats, index, true);
+    if (free[index] === '1') setFreeAt(seats, index, true);
   }
   return seats;
 }
@@ -36,18 +26,4 @@ export function deltaBetween(before: AvailabilityState, after: AvailabilityState
   }
   const unchanged = delta.taken.length === 0 && delta.freed.length === 0 && Object.keys(delta.places).length === 0;
   return unchanged ? null : delta;
-}
-
-/** What a viewer does with a delta. Applying one twice changes nothing. */
-export function applyDelta(state: AvailabilityState, delta: AvailabilityDelta): AvailabilityState {
-  const seats = Buffer.from(state.seats);
-  for (const index of delta.taken) setSeat(seats, index, false);
-  for (const index of delta.freed) setSeat(seats, index, true);
-  return { seats, places: { ...state.places, ...delta.places } };
-}
-
-function setSeat(seats: Buffer, index: number, free: boolean): void {
-  const byte = index >> 3;
-  const mask = 0x80 >> (index & 7);
-  seats[byte] = free ? (seats[byte] ?? 0) | mask : (seats[byte] ?? 0) & ~mask;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HOLD_STATUSES, type HoldStatus } from '../../../../common/constants/inventory.js';
-import { errorCode, outcomeOf } from '../../../../../test/unit/domain-error.js';
-import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, isSeatFree, releaseAction } from '../hold-lifecycle.js';
+import { HOLD_STATUSES, type HoldStatus } from '@kataar/shared';
+import { errorCode, outcomeOf } from '@test/unit/domain-error.js';
+import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
 
 const now = new Date('2027-01-10T10:00:00.000Z');
 const secondsFromNow = (seconds: number) => new Date(now.getTime() + seconds * 1000);

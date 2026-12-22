@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Placement, SeatMap } from '../../types/event';
-import { hit, pointIn, placeSections, seatPosition } from '../seat-geometry';
+import type { Placement, SeatMap } from '@/common/types/event';
+import { hit, pointIn, placeSections, seatPosition } from '@/common/helpers/seat-geometry';
 
 const rows = [
   { label: 'A', firstIndex: 0, seats: 11 },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { securityHeaders } from '../http-protections.js';
+import { securityHeaders } from '@/common/http/http-protections.js';
 
 describe('securityHeaders', () => {
   it('locks down how browsers may use API responses', () => {

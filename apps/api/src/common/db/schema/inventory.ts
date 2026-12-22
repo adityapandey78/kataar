@@ -1,9 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { HOLD_STATUSES, SEAT_STATUSES } from '../../constants/inventory.js';
-import { user } from './auth.js';
-import { events, ticketTypes, venueSeats, venueSections } from './catalog.js';
-import { tenantIsolation, tenantOrgId } from './rls.js';
+import { HOLD_STATUSES } from '@kataar/shared';
+import { SEAT_STATUSES } from '@/common/constants/inventory.js';
+import { user } from '@/common/db/schema/auth.js';
+import { events, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
+import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Every inventory table carries event_id, so a hot event can later move to its own shard (PLAN.md section 2.1).
 

@@ -9,6 +9,7 @@ const securityHeaders = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  transpilePackages: ['@kataar/shared'],
   // No generated AGENTS.md.
   agentRules: false,
   experimental: { agentUpgrade: false },

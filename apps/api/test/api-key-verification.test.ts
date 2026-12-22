@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from './support.js';
+import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
 const lastRequestOf = async (id: string) =>
   (await ownerQuery<{ last_request: Date | null }>('select last_request from apikey where id = $1', [id]))[0]?.last_request;

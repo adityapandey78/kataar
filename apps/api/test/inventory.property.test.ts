@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { publishedEvent } from './fixtures.js';
-import { createOrganizer, createTestApp, type Organizer, type TestApp } from './support.js';
+import { publishedEvent } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, type Organizer, type TestApp } from '@test/support.js';
 
 /**
  * Model-based test: fast-check runs random sequences of place / confirm / release / clock jumps against the real API.

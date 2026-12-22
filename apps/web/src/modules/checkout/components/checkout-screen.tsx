@@ -6,8 +6,8 @@ import { placeOf, TicketObject } from '@/common/components/ticket';
 import { formatCountdown, formatMoney, plural } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { TicketLine } from '@/common/types/event';
-import { URGENT } from '../constants';
-import type { CheckoutScreenProps } from '../types';
+import { URGENT } from '@/modules/checkout/constants';
+import type { CheckoutScreenProps } from '@/modules/checkout/types';
 
 export function CheckoutScreen(props: CheckoutScreenProps) {
   const { event, lines, state } = props;

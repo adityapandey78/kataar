@@ -4,7 +4,7 @@
  * except where a rule says so.
  */
 
-import { MAX_PLATFORM_FEE_BPS, type LedgerAccount } from '../../../common/constants/ledger.js';
+import { MAX_PLATFORM_FEE_BPS, type LedgerAccount } from '@/common/constants/ledger.js';
 
 export interface Posting {
   account: LedgerAccount;

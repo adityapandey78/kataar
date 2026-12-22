@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type Show, showOnSale } from './support';
-import { stadium } from './venues';
+import { type Show, showOnSale } from '@e2e/support';
+import { stadium } from '@e2e/venues';
 
 // Drags and zooms a 50,544-seat stadium with real mouse input while seats keep changing hands, and times every frame.
 // The processor is slowed 4 times to stand in for a mid-range laptop; the graphics card cannot be slowed.

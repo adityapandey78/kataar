@@ -11,7 +11,13 @@
       "useDefineForClassFields": false
     },
     "target": "es2024",
-    "keepClassNames": true
+    "keepClassNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    }
   },
   "module": {
     "type": "es6"

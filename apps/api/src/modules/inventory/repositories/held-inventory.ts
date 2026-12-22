@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { Tx } from '../../../common/db/db.js';
-import { eventSeats, gaBuckets, holdGaItems } from '../../../common/db/schema/index.js';
+import type { Tx } from '@/common/db/db.js';
+import { eventSeats, gaBuckets, holdGaItems } from '@/common/db/schema/index.js';
 
 // What holds have already taken.
 

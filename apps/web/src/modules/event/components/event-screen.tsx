@@ -7,12 +7,12 @@ import { Notice } from '@/common/components/notice';
 import { Poster } from '@/common/components/poster';
 import { eventDate } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
-import { LONG_LIST } from '../constants';
-import type { EventScreenProps } from '../types';
-import { SeatSheet } from './seat-sheet';
-import { SectionList } from './section-list';
-import { SelectionBar } from './selection-bar';
-import { VenueMap } from './venue-map';
+import { LONG_LIST } from '@/modules/event/constants';
+import type { EventScreenProps } from '@/modules/event/types';
+import { SeatSheet } from '@/modules/event/components/seat-sheet';
+import { SectionList } from '@/modules/event/components/section-list';
+import { SelectionBar } from '@/modules/event/components/selection-bar';
+import { VenueMap } from '@/modules/event/components/venue-map';
 
 /** Brings a standing section's row into view, where its places are chosen. */
 function showInList(sectionId: string) {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eventFor, type PublishedEvent, publishedEvent, smallTheatre, standingClub, type VenueResponse } from './fixtures.js';
-import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, pgCode, type TestApp } from './support.js';
+import { eventFor, type PublishedEvent, publishedEvent, smallTheatre, standingClub, type VenueResponse } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, pgCode, type TestApp } from '@test/support.js';
 
 interface SectionAvailability {
   sectionId: string;

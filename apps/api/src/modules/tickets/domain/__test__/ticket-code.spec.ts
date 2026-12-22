@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { assert, integer, nat, property, string } from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { CODE_STEP_SECONDS, InvalidTicketCodeError, signTicketCodes, ticketKeyPair, verifyTicketCode } from '../ticket-code.js';
+import { TICKET_CODE_SECONDS } from '@kataar/shared';
+import { InvalidTicketCodeError, signTicketCodes, ticketKeyPair, verifyTicketCode } from '@/modules/tickets/domain/ticket-code.js';
 
 const seed = () => randomBytes(32).toString('base64url');
 const keys = ticketKeyPair(seed());
@@ -31,17 +32,17 @@ describe('ticket codes', () => {
     expect(codes[0]?.validFrom.getTime()).toBeLessThanOrEqual(NOW.getTime());
     expect(codes.slice(1).map((entry) => entry.validFrom)).toEqual(codes.slice(0, -1).map((entry) => entry.validUntil));
     for (const entry of codes) {
-      expect(entry.validUntil.getTime() - entry.validFrom.getTime()).toBe(CODE_STEP_SECONDS * 1000);
+      expect(entry.validUntil.getTime() - entry.validFrom.getTime()).toBe(TICKET_CODE_SECONDS * 1000);
       expect(verifyTicketCode(keys.publicKey, entry.code, ticket.eventId, entry.validFrom)).toBe(ticket.ticketId);
     }
   });
 
   it('a screenshot stops working within two steps', () => {
-    expect(refusal(() => verifyTicketCode(keys.publicKey, codeAt(NOW), ticket.eventId, later(2 * CODE_STEP_SECONDS)))).toBe('stale');
+    expect(refusal(() => verifyTicketCode(keys.publicKey, codeAt(NOW), ticket.eventId, later(2 * TICKET_CODE_SECONDS)))).toBe('stale');
   });
 
   it('tolerates a scanner clock one step off either way', () => {
-    for (const drift of [-CODE_STEP_SECONDS, CODE_STEP_SECONDS]) {
+    for (const drift of [-TICKET_CODE_SECONDS, TICKET_CODE_SECONDS]) {
       expect(refusal(() => verifyTicketCode(keys.publicKey, codeAt(NOW), ticket.eventId, later(drift)))).toBe('accepted');
     }
   });

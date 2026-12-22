@@ -1,14 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { TICKET_CODE_SECONDS } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Queue } from '@/common/components/queue';
 import { EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
-import { CODE_SECONDS } from '@/common/constants';
 import { qrPath } from '@/common/helpers/qr';
-import { useEvery, useVisible } from '../hooks/use-visible';
-import { useShow } from './show';
+import { useEvery, useVisible } from '@/modules/landing/hooks/use-visible';
+import { useShow } from '@/modules/landing/components/show';
 
 export function LiveTicket() {
   const [seconds, setSeconds] = useState(0);
@@ -16,8 +16,8 @@ export function LiveTicket() {
   const [area, visible] = useVisible<HTMLDivElement>();
   useEvery(1_000, visible, () => setSeconds((value) => value + 1));
 
-  const code = Math.floor(seconds / CODE_SECONDS);
-  const left = CODE_SECONDS - (seconds % CODE_SECONDS);
+  const code = Math.floor(seconds / TICKET_CODE_SECONDS);
+  const left = TICKET_CODE_SECONDS - (seconds % TICKET_CODE_SECONDS);
   const stale = shotOf !== null && shotOf !== code;
 
   return (
@@ -32,7 +32,7 @@ export function LiveTicket() {
             </Button>
           )}
           {shotOf !== null && !stale && (
-            <Button className="land-dark" onClick={() => setSeconds((code + 1) * CODE_SECONDS)}>
+            <Button className="land-dark" onClick={() => setSeconds((code + 1) * TICKET_CODE_SECONDS)}>
               Skip to the next code
             </Button>
           )}
@@ -77,7 +77,7 @@ function Pass({ code, left }: { code: number; left: number | null }) {
         <SeatNumbers row={seat.row} number={seat.number} />
       </div>
       <EntryCode qr={qr} label="Example entry code" className="mt-4 w-full rounded bg-white" />
-      <Queue total={CODE_SECONDS} left={left ?? CODE_SECONDS} className="mt-4 !h-3.5" />
+      <Queue total={TICKET_CODE_SECONDS} left={left ?? TICKET_CODE_SECONDS} className="mt-4 !h-3.5" />
       <p className="figures mt-2 text-[0.9375rem] font-semibold">{left === null ? 'A picture of a code' : `New code in ${left} s`}</p>
     </TicketObject>
   );

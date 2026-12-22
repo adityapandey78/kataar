@@ -7,12 +7,12 @@ import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-ser
 import { useSignedIn } from '@/common/hooks/use-signed-in';
 import { ApiError, messageOf } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
-import { CheckoutScreen } from '../components/checkout-screen';
-import { IDLE_POLL_MS, SETTLING_POLL_MS } from '../constants';
-import { checkoutState, mayStillChange } from '../helpers/checkout-state';
-import { claimHold, getCheckout, getHeldEvent, getHold, releaseHold, startCheckout } from '../services/checkout-api';
-import { payWithRazorpay } from '../services/razorpay';
-import type { Checkout, Hold } from '../types';
+import { CheckoutScreen } from '@/modules/checkout/components/checkout-screen';
+import { IDLE_POLL_MS, SETTLING_POLL_MS } from '@/modules/checkout/constants';
+import { checkoutState, mayStillChange } from '@/modules/checkout/helpers/checkout-state';
+import { claimHold, getCheckout, getHeldEvent, getHold, releaseHold, startCheckout } from '@/modules/checkout/services/checkout-api';
+import { payWithRazorpay } from '@/modules/checkout/services/razorpay';
+import type { Checkout, Hold } from '@/modules/checkout/types';
 
 interface Order {
   hold: Hold;

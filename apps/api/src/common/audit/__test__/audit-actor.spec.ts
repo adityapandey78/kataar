@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditActorFor } from '../audit-actor.js';
+import { auditActorFor } from '@/common/audit/audit-actor.js';
 
 describe('auditActorFor', () => {
   it('records a signed-in user by user id', () => {

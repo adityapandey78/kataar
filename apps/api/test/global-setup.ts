@@ -1,5 +1,5 @@
 import type { TestProject } from 'vitest/node';
-import { startStores } from './containers.ts';
+import { startStores } from '@test/containers.js';
 
 declare module 'vitest' {
   export interface ProvidedContext {

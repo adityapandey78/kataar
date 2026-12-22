@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_PLATFORM_FEE_BPS } from '../../../../common/constants/ledger.js';
-import { assertBalanced, paymentToRefundPostings, type Posting, refundPaidPostings, salePostings, saleReversalPostings, splitSale } from '../postings.js';
+import { MAX_PLATFORM_FEE_BPS } from '@/common/constants/ledger.js';
+import { assertBalanced, paymentToRefundPostings, type Posting, refundPaidPostings, salePostings, saleReversalPostings, splitSale } from '@/modules/ledger/domain/postings.js';
 
 const anyTotal = fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER });
 const anyFeeBps = fc.integer({ min: 0, max: MAX_PLATFORM_FEE_BPS });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
-import { EMPTY_SELECTION, setQuantity, summarize, ticketCount, toggleSeat, withoutTakenSeats } from '../selection';
+import { EMPTY_SELECTION, setQuantity, summarize, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
 const section = { capacity: 10, ticketType: 'Entry', currency: 'INR' };
 const event: EventDetails = {

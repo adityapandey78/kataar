@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import type { Principal } from '../../../common/types/principal.js';
+import type { Principal } from '@/common/types/principal.js';
 
 /** Organization roles that may change settings, API keys, the catalog and inventory. */
 export const MANAGER_ROLES = new Set(['owner', 'admin']);

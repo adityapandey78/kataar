@@ -1,17 +1,17 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { auditActorFor } from '../../../common/audit/audit-actor.js';
-import { AuditService } from '../../../common/audit/audit.service.js';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import { oneRow, type Tx } from '../../../common/db/db.js';
-import { events, eventSections, ticketTypes } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import type { Principal } from '../../../common/types/principal.js';
-import { assertManager } from '../../auth/helpers/permissions.js';
-import { InventoryService } from '../../inventory/services/inventory.service.js';
-import { assertStartsInFuture, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '../domain/event-rules.js';
-import type { CreateEventDto } from '../dto/create-event.dto.js';
-import { findVenue } from './venues.service.js';
+import { auditActorFor } from '@/common/audit/audit-actor.js';
+import { AuditService } from '@/common/audit/audit.service.js';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { oneRow, type Tx } from '@/common/db/db.js';
+import { events, eventSections, ticketTypes } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
+import { assertStartsInFuture, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { findVenue } from '@/modules/catalog/services/venues.service.js';
 
 @Injectable()
 export class EventsService {

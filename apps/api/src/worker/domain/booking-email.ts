@@ -1,5 +1,5 @@
-import type { DomainEvent } from '../../common/events/domain-events.js';
-import type { MailMessage } from '../../common/mail/mail.service.js';
+import type { DomainEvent } from '@/common/events/domain-events.js';
+import type { MailMessage } from '@/common/mail/mail.service.js';
 
 export interface EmailedBooking {
   to: string;

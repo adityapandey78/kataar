@@ -1,7 +1,4 @@
-/** What the API shows: a checkout still waiting when its hold ran out can no longer be paid for. */
-import type { CheckoutStatus } from '../../../common/constants/checkout.js';
-
-export type VisibleCheckoutStatus = CheckoutStatus | 'expired';
+import type { CheckoutStatus, VisibleCheckoutStatus } from '@kataar/shared';
 
 export type PaymentEventAction =
   | { action: 'settle' }

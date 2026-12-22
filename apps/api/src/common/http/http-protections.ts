@@ -1,9 +1,9 @@
 import { Logger } from '@nestjs/common';
 import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
-import type { Env } from '../../config/env.js';
-import { incrementWithExpiry } from '../cache/valkey.module.js';
-import { describeError } from '../errors/describe-error.js';
+import type { Env } from '@/config/env.js';
+import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
+import { describeError } from '@/common/errors/describe-error.js';
 
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 /** Load balancers call these constantly; limiting them would take healthy instances out of rotation. */

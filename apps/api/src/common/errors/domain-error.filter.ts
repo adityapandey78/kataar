@@ -1,6 +1,6 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { BadRequestError, ConflictError, DomainError, UpstreamError } from './domain-error.js';
+import { BadRequestError, ConflictError, DomainError, UpstreamError } from '@/common/errors/domain-error.js';
 
 /** Answers a domain error with its status (see `statusOf`) and its stable code. */
 @Catch(DomainError)

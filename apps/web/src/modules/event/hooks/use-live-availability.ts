@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { LIVE_RETRY_MS } from '../constants';
-import { type Availability, type DeltaMessage, fromSnapshot, type SnapshotMessage, withDelta } from '../helpers/availability';
-import { liveUrl } from '../services/event-api';
+import { applyDelta, type AvailabilityState, type LiveMessages } from '@kataar/shared';
+import { LIVE_RETRY_MS } from '@/modules/event/constants';
+import { fromSnapshot } from '@/modules/event/helpers/availability';
+import { liveUrl } from '@/modules/event/services/event-api';
 
 /** Follows an event's live availability. After a dropped connection the last state stays, with `live` false. */
-export function useLiveAvailability(storeSlug: string, eventId: string): { availability: Availability | null; live: boolean } {
-  const [availability, setAvailability] = useState<Availability | null>(null);
+export function useLiveAvailability(storeSlug: string, eventId: string): { availability: AvailabilityState | null; live: boolean } {
+  const [availability, setAvailability] = useState<AvailabilityState | null>(null);
   const [live, setLive] = useState(false);
 
   useEffect(() => {
@@ -15,12 +16,12 @@ export function useLiveAvailability(storeSlug: string, eventId: string): { avail
     const open = () => {
       source = new EventSource(liveUrl(storeSlug, eventId));
       source.addEventListener('snapshot', (event) => {
-        setAvailability(fromSnapshot(JSON.parse(event.data) as SnapshotMessage));
+        setAvailability(fromSnapshot(JSON.parse(event.data) as LiveMessages['snapshot']));
         setLive(true);
       });
       source.addEventListener('delta', (event) => {
-        const delta = JSON.parse(event.data) as DeltaMessage;
-        setAvailability((current) => current && withDelta(current, delta));
+        const delta = JSON.parse(event.data) as LiveMessages['delta'];
+        setAvailability((current) => current && applyDelta(current, delta));
       });
       source.addEventListener('error', () => {
         setLive(false);

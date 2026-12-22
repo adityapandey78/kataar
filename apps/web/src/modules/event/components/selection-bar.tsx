@@ -1,7 +1,7 @@
 import { Button } from '@/common/components/button';
 import { formatPrice, plural } from '@/common/helpers/format';
 import type { TicketLine } from '@/common/types/event';
-import type { EventScreenProps } from '../types';
+import type { EventScreenProps } from '@/modules/event/types';
 
 /** What is chosen, what it costs, and the one button that matters. */
 export function SelectionBar({ selection, busy, onHold }: Pick<EventScreenProps, 'selection' | 'busy' | 'onHold'>) {

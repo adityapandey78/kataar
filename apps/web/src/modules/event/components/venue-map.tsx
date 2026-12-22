@@ -7,9 +7,9 @@ import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import { boxAround, hit, type Point } from '@/common/helpers/seat-geometry';
 import type { EventSection } from '@/common/types/event';
-import { BUTTON_ZOOM, CLOSE_UP, MARGIN, MOVE_MS, NOTE_HEIGHT, NOTE_REACH, PICK_SCALE, TAP_SLOP } from '../constants';
-import type { VenueMapScene } from '../helpers/venue-map-scene';
-import type { VenueMapData } from '../types';
+import { BUTTON_ZOOM, CLOSE_UP, MARGIN, MOVE_MS, NOTE_HEIGHT, NOTE_REACH, PICK_SCALE, TAP_SLOP } from '@/modules/event/constants';
+import type { VenueMapScene } from '@/modules/event/helpers/venue-map-scene';
+import type { VenueMapData } from '@/modules/event/types';
 
 interface Props {
   map: VenueMapData;
@@ -101,7 +101,7 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
     });
     const start = async () => {
       // PixiJS is large, and only venues with a map need it
-      const { createVenueMapScene } = await import('../helpers/venue-map-scene');
+      const { createVenueMapScene } = await import('@/modules/event/helpers/venue-map-scene');
       const created = await createVenueMapScene(placed, stage, looks, getComputedStyle(element).fontFamily);
       if (!current) return created.destroy();
       scene.current = created;

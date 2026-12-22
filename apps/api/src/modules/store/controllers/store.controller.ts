@@ -1,14 +1,15 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import type { Buyer } from '../../../common/types/principal.js';
-import { StartCheckoutDto } from '../../checkout/dto/start-checkout.dto.js';
-import { CheckoutService } from '../../checkout/services/checkout.service.js';
-import { PlaceHoldDto } from '../../inventory/dto/place-hold.dto.js';
-import { BookingsService } from '../../inventory/services/bookings.service.js';
-import { HoldsService } from '../../inventory/services/holds.service.js';
-import { TicketsService } from '../../tickets/services/tickets.service.js';
-import { BuyerGuard, CurrentBuyer } from '../guards/buyer.guard.js';
-import { StoreService } from '../services/store.service.js';
+import type { StoreHome } from '@kataar/shared';
+import type { Buyer } from '@/common/types/principal.js';
+import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
+import { CheckoutService } from '@/modules/checkout/services/checkout.service.js';
+import { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
+import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { HoldsService } from '@/modules/inventory/services/holds.service.js';
+import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
+import { BuyerGuard, CurrentBuyer } from '@/modules/store/guards/buyer.guard.js';
+import { StoreService } from '@/modules/store/services/store.service.js';
 
 /** What anyone can see of an organizer's store. */
 @Controller('v1/store/:store')
@@ -16,7 +17,7 @@ export class StoreController {
   constructor(private readonly stores: StoreService) {}
 
   @Get()
-  async home(@Param('store') slug: string) {
+  async home(@Param('store') slug: string): Promise<StoreHome> {
     const { orgId, ...store } = await this.stores.find(slug);
     return { ...store, events: await this.stores.upcomingEvents(orgId) };
   }

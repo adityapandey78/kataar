@@ -6,13 +6,14 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { organization } from 'better-auth/plugins/organization';
 import type { Redis } from 'ioredis';
-import type { AuditEventInput } from '../../../common/audit/audit.types.js';
-import { incrementWithExpiry } from '../../../common/cache/valkey.module.js';
-import type { Db } from '../../../common/db/db.js';
-import * as schema from '../../../common/db/schema/index.js';
-import type { MailMessage } from '../../../common/mail/mail.service.js';
-import type { Env } from '../../../config/env.js';
-import { CLIENT_IP_HEADER } from '../helpers/fastify-bridge.js';
+import { SIGN_IN_CODE_LENGTH } from '@kataar/shared';
+import type { AuditEventInput } from '@/common/audit/audit.types.js';
+import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
+import type { Db } from '@/common/db/db.js';
+import * as schema from '@/common/db/schema/index.js';
+import type { MailMessage } from '@/common/mail/mail.service.js';
+import type { Env } from '@/config/env.js';
+import { CLIENT_IP_HEADER } from '@/modules/auth/helpers/fastify-bridge.js';
 
 /** Injection token for the auth instance. */
 export const AUTH = Symbol('AUTH');
@@ -118,7 +119,7 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
       emailOTP({
         // Organizers can sign in this way too, so the code must hold up as well as their password: 8 digits, 3 guesses
         // per code and CODE_LIMIT codes make 1 chance in 46,000 for a whole day of guessing at one mailbox.
-        otpLength: 8,
+        otpLength: SIGN_IN_CODE_LENGTH,
         expiresIn: 600,
         allowedAttempts: 3,
         storeOTP: 'hashed',

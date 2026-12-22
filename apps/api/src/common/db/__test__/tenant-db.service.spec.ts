@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLostRace } from '../tenant-db.service.js';
+import { isLostRace } from '@/common/db/tenant-db.service.js';
 
 const pgError = (code: string) => Object.assign(new Error('pg'), { code });
 

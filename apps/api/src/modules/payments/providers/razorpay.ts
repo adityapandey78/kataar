@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
-import { callProvider, type CapturedPaymentPage, type CreatePaymentRequest, InvalidWebhookError, LIST_PAGE_SIZE, type PaymentEvent, type PaymentProvider, PaymentProviderError, type ProviderPayment, type ProviderRefund, readResponse, type RefundRequest, signaturesMatch, singleHeader, type WebhookHeaders, webhookJson } from './payment-provider.js';
+import { callProvider, type CapturedPaymentPage, type CreatePaymentRequest, InvalidWebhookError, LIST_PAGE_SIZE, type PaymentEvent, type PaymentProvider, PaymentProviderError, type ProviderPayment, type ProviderRefund, readResponse, type RefundRequest, signaturesMatch, singleHeader, type WebhookHeaders, webhookJson } from '@/modules/payments/providers/payment-provider.js';
 
 export interface RazorpayConfig {
   apiUrl: string;

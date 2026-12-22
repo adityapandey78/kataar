@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { domainErrorResponse } from '../domain-error.filter.js';
-import { ConflictError, DomainError } from '../domain-error.js';
+import { domainErrorResponse } from '@/common/errors/domain-error.filter.js';
+import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 describe('domainErrorResponse', () => {
   it('answers a broken rule with 422 and its code', () => {

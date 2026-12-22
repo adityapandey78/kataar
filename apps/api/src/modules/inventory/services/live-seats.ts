@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { VALKEY } from '../../../common/cache/valkey.module.js';
-import { describeError } from '../../../common/errors/describe-error.js';
+import { VALKEY } from '@/common/cache/valkey.module.js';
+import { describeError } from '@/common/errors/describe-error.js';
 
 /** Unwatched events drop out of Valkey after this long; watched ones are rebuilt far more often. */
 const TTL_MS = 60_000;

@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import type { Principal } from '../../../common/types/principal.js';
-import { CurrentPrincipal } from '../../auth/decorators/current-principal.decorator.js';
-import { PrincipalGuard } from '../../auth/guards/principal.guard.js';
-import { PlaceHoldDto } from '../dto/place-hold.dto.js';
-import { HoldsService } from '../services/holds.service.js';
-import { InventoryService } from '../services/inventory.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
+import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
+import { HoldsService } from '@/modules/inventory/services/holds.service.js';
+import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 
 @Controller('v1/events/:eventId')
 @UseGuards(PrincipalGuard)

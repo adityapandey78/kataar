@@ -2,8 +2,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { authClient, useViewer } from '@/common/services/auth-client';
-import { SignInScreen } from '../components/sign-in-screen';
-import { RESEND_SECONDS } from '../constants';
+import { SignInScreen } from '@/modules/auth/components/sign-in-screen';
+import { RESEND_SECONDS } from '@/modules/auth/constants';
 
 const neverChanges = () => () => undefined;
 

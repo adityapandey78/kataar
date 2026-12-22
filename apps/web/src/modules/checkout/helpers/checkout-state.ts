@@ -1,5 +1,5 @@
-import type { CheckoutScreenProps } from '../types';
-import type { Checkout, Hold } from '../types';
+import type { CheckoutScreenProps } from '@/modules/checkout/types';
+import type { Checkout, Hold } from '@/modules/checkout/types';
 
 type CheckoutState = CheckoutScreenProps['state'];
 

@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logger } from '@nestjs/common';
-import { describeError } from '../../common/errors/describe-error.js';
+import { describeError } from '@/common/errors/describe-error.js';
 
 const RETRY_MS = 2_000;
 

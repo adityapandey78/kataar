@@ -1,15 +1,15 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, lt, sql } from 'drizzle-orm';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import { DB, type Db } from '../../../common/db/db.js';
-import { checkouts, organization, refunds } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import { WorkflowRuntime } from '../../../common/workflows/workflows.module.js';
-import type { PaymentProvider } from '../../payments/providers/payment-provider.js';
-import { PaymentProviders } from '../../payments/services/payment-providers.js';
-import { CheckoutService } from './checkout.service.js';
-import { type RefundOrder, RefundsService } from './refunds.service.js';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { DB, type Db } from '@/common/db/db.js';
+import { checkouts, organization, refunds } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { WorkflowRuntime } from '@/common/workflows/workflows.module.js';
+import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
+import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
+import { PaymentEventsService } from '@/modules/checkout/services/payment-events.service.js';
+import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
 
 /** How far back each run looks. Runs overlap on purpose: replaying a payment is safe, missing one is not. */
 const LOOKBACK_MS = 48 * 60 * 60 * 1000;
@@ -39,7 +39,7 @@ export class ReconciliationService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly providers: PaymentProviders,
-    private readonly checkout: CheckoutService,
+    private readonly paymentEvents: PaymentEventsService,
     private readonly refundsService: RefundsService,
     runtime: WorkflowRuntime,
   ) {
@@ -88,7 +88,7 @@ export class ReconciliationService {
     const toRefund: RefundOrder[] = [];
     for (const payment of page.payments) {
       try {
-        const refund = await this.checkout.reconcilePayment(provider.name, payment);
+        const refund = await this.paymentEvents.reconcilePayment(provider.name, payment);
         if (refund) toRefund.push(refund);
       } catch (error) {
         // One bad payment (an amount mismatch, a deadlock) must not stop the rest.

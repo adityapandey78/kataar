@@ -12,9 +12,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { FastifyReply } from 'fastify';
 import { type Observable, catchError, mergeMap, of } from 'rxjs';
-import type { AuthedRequest, Principal } from '../types/principal.js';
-import { IDEMPOTENCY_EXEMPT } from './idempotency-exempt.decorator.js';
-import { IdempotencyService } from './idempotency.service.js';
+import type { AuthedRequest, Principal } from '@/common/types/principal.js';
+import { IDEMPOTENCY_EXEMPT } from '@/common/idempotency/idempotency-exempt.decorator.js';
+import { IdempotencyService } from '@/common/idempotency/idempotency.service.js';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MAX_KEY_LENGTH = 255;

@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { TICKET_CODE_SECONDS } from '@kataar/shared';
 import { Headline } from '@/common/components/headline';
 import { Queue } from '@/common/components/queue';
 import { EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
-import { CODE_SECONDS } from '@/common/constants';
 import { paletteFor } from '@/common/helpers/poster-seed';
-import type { TicketScreenProps } from '../types';
+import type { TicketScreenProps } from '@/modules/tickets/types';
 
 export function TicketScreen({ storeSlug, ticket, qr, changesIn, error }: TicketScreenProps) {
   const cancelled = ticket.status === 'cancelled';
@@ -68,7 +68,7 @@ function Code({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesI
       </div>
       {qr && (
         <div className="mt-4">
-          <Queue total={CODE_SECONDS} left={changesIn} className="!h-3.5" />
+          <Queue total={TICKET_CODE_SECONDS} left={changesIn} className="!h-3.5" />
           <p className="figures mt-2 text-[0.9375rem] font-semibold">New code in {changesIn} s</p>
         </div>
       )}

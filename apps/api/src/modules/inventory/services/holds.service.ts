@@ -1,20 +1,21 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, lte } from 'drizzle-orm';
-import { CLOCK, type Clock } from '../../../common/clock/clock.js';
-import type { Tx } from '../../../common/db/db.js';
-import { eventSeats, events, holdGaItems, holds, venueSeats, venueSections } from '../../../common/db/schema/index.js';
-import { TenantDb } from '../../../common/db/tenant-db.service.js';
-import { ConflictError } from '../../../common/errors/domain-error.js';
-import type { Buyer, Principal } from '../../../common/types/principal.js';
-import { buyerScope } from '../../auth/helpers/permissions.js';
-import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, releaseAction, visibleHoldStatus } from '../domain/hold-lifecycle.js';
-import { normalizeHoldRequest, quantitiesBySection } from '../domain/hold-request.js';
-import { holdTotal } from '../domain/pricing.js';
-import type { PlaceHoldDto } from '../dto/place-hold.dto.js';
-import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '../repositories/free-inventory.js';
-import { freeHeldInventory, gaItemsOf } from '../repositories/held-inventory.js';
-import { findActiveHold, lockHold, ownHold } from '../repositories/holds.js';
-import { LiveSeats } from './live-seats.js';
+import type { HoldView } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import type { Tx } from '@/common/db/db.js';
+import { eventSeats, events, holdGaItems, holds, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Buyer, Principal } from '@/common/types/principal.js';
+import { buyerScope } from '@/modules/auth/helpers/permissions.js';
+import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
+import { holdTotal } from '@/modules/inventory/domain/pricing.js';
+import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
+import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '@/modules/inventory/repositories/free-inventory.js';
+import { freeHeldInventory, gaItemsOf } from '@/modules/inventory/repositories/held-inventory.js';
+import { findActiveHold, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
+import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
 
 /** How many expired holds one reclaim pass takes back. */
 export const RECLAIM_BATCH = 100;
@@ -60,7 +61,7 @@ export class HoldsService {
     }
   }
 
-  get(buyer: Buyer, holdId: string) {
+  get(buyer: Buyer, holdId: string): Promise<HoldView> {
     return this.tenantDb.withTenant(buyer.orgId, async (tx) => {
       const [hold] = await tx
         .select({
@@ -84,7 +85,6 @@ export class HoldsService {
         .where(inArray(venueSeats.id, hold.seatIds))
         .orderBy(venueSeats.id);
       const now = this.clock.now();
-      // `now`, because a phone's own clock may be minutes off and its countdown must not be.
       return { ...hold, status: visibleHoldStatus(hold, now), seats, generalAdmission, now };
     });
   }

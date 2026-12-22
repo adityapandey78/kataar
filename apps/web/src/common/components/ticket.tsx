@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { eventDate } from '../helpers/format';
-import { paletteFor } from '../helpers/poster-seed';
-import type { TicketLine } from '../types/event';
-import { Poster } from './poster';
+import { eventDate } from '@/common/helpers/format';
+import { paletteFor } from '@/common/helpers/poster-seed';
+import type { TicketLine } from '@/common/types/event';
+import { Poster } from '@/common/components/poster';
 
 export interface TicketEvent {
   id: string;

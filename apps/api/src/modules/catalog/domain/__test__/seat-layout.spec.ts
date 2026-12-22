@@ -1,13 +1,13 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type StageSpec } from '../../../../common/types/venue-map.js';
-import { errorCode } from '../../../../../test/unit/domain-error.js';
-import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, planSeats, validateVenueLayout, type SectionSpec } from '../seat-layout.js';
+import type { Stage } from '@kataar/shared';
+import { errorCode } from '@test/unit/domain-error.js';
+import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, planSeats, validateVenueLayout, type SectionSpec } from '@/modules/catalog/domain/seat-layout.js';
 
 const reserved = (name: string, rows: { label: string; seats: number }[]): SectionSpec => ({ name, kind: 'reserved', rows });
 const ga = (name: string, capacity: number): SectionSpec => ({ name, kind: 'general_admission', capacity });
 const at = { x: 0, y: 0, rotation: 0 };
-const stage: StageSpec = { label: 'Stage', shape: 'rectangle', x: 0, y: -10, width: 20, depth: 6 };
+const stage: Stage = { label: 'Stage', shape: 'rectangle', x: 0, y: -10, width: 20, depth: 6 };
 
 describe('planSeats', () => {
   it('numbers seats from 1 within each row', () => {
@@ -93,7 +93,7 @@ describe('a venue map', () => {
     ['a standing section without a size', [{ ...floor, placement: at }], undefined, 'venue.invalid_placement'],
     ['a size on a reserved section, whose rows already give it', [{ ...stalls, placement: { ...at, width: 5, depth: 5 } }], undefined, 'venue.invalid_placement'],
     ['a row that would wrap around past its own start', [{ ...stalls, placement: { ...at, curveRadius: 1 } }], undefined, 'venue.invalid_placement'],
-  ] as [string, SectionSpec[], StageSpec | undefined, string][])('rejects %s', (_case, sections, givenStage, code) => {
+  ] as [string, SectionSpec[], Stage | undefined, string][])('rejects %s', (_case, sections, givenStage, code) => {
     expect(errorCode(() => validateVenueLayout(sections, givenStage))).toBe(code);
   });
 });

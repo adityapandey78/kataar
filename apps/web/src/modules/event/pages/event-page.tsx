@@ -1,16 +1,17 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isFreeAt } from '@kataar/shared';
 import { placeSections } from '@/common/helpers/seat-geometry';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { ApiError, messageOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
 import type { EventDetails, SeatMap } from '@/common/types/event';
-import { EventScreen } from '../components/event-screen';
-import { countFree, isSeatFree } from '../helpers/availability';
-import { EMPTY_SELECTION, findSeat, setQuantity, summarize, toggleSeat, withoutTakenSeats } from '../helpers/selection';
-import { useLiveAvailability } from '../hooks/use-live-availability';
-import { getSeatMap, getSectionSeats, placeHold } from '../services/event-api';
+import { EventScreen } from '@/modules/event/components/event-screen';
+import { countFree } from '@/modules/event/helpers/availability';
+import { EMPTY_SELECTION, findSeat, setQuantity, summarize, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { useLiveAvailability } from '@/modules/event/hooks/use-live-availability';
+import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services/event-api';
 
 export function EventPage({ storeSlug, event }: { storeSlug: string; event: EventDetails }) {
   const router = useRouter();
@@ -37,7 +38,7 @@ export function EventPage({ storeSlug, event }: { storeSlug: string; event: Even
   }, [storeSlug, event.id]);
 
   // While a hold is being placed the buyer's own seats turn up as taken, which must not empty their selection.
-  const stillFree = availability && !busy ? withoutTakenSeats(selection, (index) => isSeatFree(availability, index)) : null;
+  const stillFree = availability && !busy ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index)) : null;
   if (stillFree) {
     setSelection(stillFree);
     setError('Someone just took a seat you picked. Choose another.');
@@ -50,13 +51,13 @@ export function EventPage({ storeSlug, event }: { storeSlug: string; event: Even
           if (!availability) return [id, { left: null }];
           if (kind === 'general_admission') return [id, { left: availability.places[id] ?? null }];
           const rows = seatMap?.sections.find((section) => section.id === id)?.rows;
-          return [id, { left: rows ? countFree(availability, rows) : null }];
+          return [id, { left: rows ? countFree(availability.seats, rows) : null }];
         }),
       ),
     [availability, seatMap, event.sections],
   );
 
-  const isFree = useCallback((index: number) => availability !== null && isSeatFree(availability, index), [availability]);
+  const isFree = useCallback((index: number) => availability !== null && isFreeAt(availability.seats, index), [availability]);
   const { seats: picked } = selection;
   const isSelected = useCallback((index: number) => picked.has(index), [picked]);
   const placed = useMemo(() => seatMap && placeSections(seatMap), [seatMap]);

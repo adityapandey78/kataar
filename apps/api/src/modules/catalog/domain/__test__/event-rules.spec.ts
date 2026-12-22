@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { errorCode } from '../../../../../test/unit/domain-error.js';
-import { assertStartsInFuture, nextStatusOnPublish, validateEventSettings, validateTicketTypes, type TicketTypeSpec } from '../event-rules.js';
+import { errorCode } from '@test/unit/domain-error.js';
+import { assertStartsInFuture, nextStatusOnPublish, validateEventSettings, validateTicketTypes, type TicketTypeSpec } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,

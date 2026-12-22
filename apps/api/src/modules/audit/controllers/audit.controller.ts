@@ -1,8 +1,8 @@
 import { Controller, DefaultValuePipe, Get, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
-import { AuditService } from '../../../common/audit/audit.service.js';
-import type { Principal } from '../../../common/types/principal.js';
-import { CurrentPrincipal } from '../../auth/decorators/current-principal.decorator.js';
-import { PrincipalGuard } from '../../auth/guards/principal.guard.js';
+import { AuditService } from '@/common/audit/audit.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
+import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 
 @Controller('v1/audit-events')
 @UseGuards(PrincipalGuard)

@@ -1,5 +1,5 @@
-import type { EventStatus } from '../../../common/constants/event.js';
-import { ConflictError, DomainError } from '../../../common/errors/domain-error.js';
+import type { EventStatus } from '@kataar/shared';
+import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 export interface TicketTypeSpec {
   name: string;

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TenantDb } from '../src/common/db/tenant-db.service.js';
-import { ReconciliationService } from '../src/modules/checkout/services/reconciliation.service.js';
-import { RefundsService } from '../src/modules/checkout/services/refunds.service.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ReconciliationService } from '@/modules/checkout/services/reconciliation.service.js';
+import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
 import {
   type Checkout,
   CheckoutDriver,
@@ -13,9 +13,9 @@ import {
   HOLD_TTL_SECONDS,
   ledgerFor,
   orderRefOf,
-} from './checkout-driver.js';
-import { FAKE_RAZORPAY, FakePaymentProviders, type WebhookDelivery } from './fakes/payment-providers.js';
-import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, type TestApp } from './support.js';
+} from '@test/checkout-driver.js';
+import { FAKE_RAZORPAY, FakePaymentProviders, type WebhookDelivery } from '@test/fakes/payment-providers.js';
+import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
 const FEE_BPS = 200;
 

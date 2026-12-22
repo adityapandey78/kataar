@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { fakeRazorpay, type Show, showOnSale, signInWithCode } from './support';
+import { fakeRazorpay, type Show, showOnSale, signInWithCode } from '@e2e/support';
 
 const seat = (page: Page, row: string, number: number) => page.getByRole('gridcell', { name: new RegExp(`^Row ${row}, seat ${number}\\b`) });
 

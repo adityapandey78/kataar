@@ -1,10 +1,10 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { Tx } from '../../../common/db/db.js';
-import { eventSeats, eventSections, gaBuckets, ticketTypes, venueSections } from '../../../common/db/schema/index.js';
-import { ConflictError, DomainError } from '../../../common/errors/domain-error.js';
-import { allocateAcrossBuckets, type BucketAllocation } from '../domain/ga-buckets.js';
-import { isSeatFree } from '../domain/hold-lifecycle.js';
-import type { GeneralAdmissionLine } from '../domain/hold-request.js';
+import type { Tx } from '@/common/db/db.js';
+import { eventSeats, eventSections, gaBuckets, ticketTypes, venueSections } from '@/common/db/schema/index.js';
+import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
+import { allocateAcrossBuckets, type BucketAllocation } from '@/modules/inventory/domain/ga-buckets.js';
+import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
+import type { GeneralAdmissionLine } from '@/modules/inventory/domain/hold-request.js';
 
 // Finding and locking what a new hold wants: seats first, in id order, then each section's buckets, in id order.
 

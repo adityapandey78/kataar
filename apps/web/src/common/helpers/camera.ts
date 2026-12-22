@@ -1,4 +1,4 @@
-import type { Box, Point } from './seat-geometry';
+import type { Box, Point } from '@/common/helpers/seat-geometry';
 
 /** What part of the map is showing: the map point in the middle of the view, and how many pixels a seat takes. */
 export interface Camera {

@@ -1,4 +1,4 @@
-import type { EventSection } from '../types/event';
+import type { EventSection } from '@/common/types/event';
 
 /** From the dearest price down. All are light enough to stand out on the dark map, and none is close to the pink of "yours". */
 const COLOURS = ['#ffcf4a', '#7fc7ff', '#8fe3a6', '#c7a8ff', '#f8f3ea'];
