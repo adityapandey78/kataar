@@ -9,7 +9,7 @@ export default defineConfig({
       {
         extends: true,
         // Pure domain rules: no database, no network, milliseconds to run.
-        test: { name: 'unit', include: ['src/**/*.spec.ts'] },
+        test: { name: 'unit', include: ['src/**/__test__/*.spec.ts'] },
       },
       {
         extends: true,

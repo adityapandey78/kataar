@@ -1,0 +1,102 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, asc, eq, gt, min, ne } from 'drizzle-orm';
+import { CLOCK, type Clock } from '../../../common/clock/clock.js';
+import { DB, type Db } from '../../../common/db/db.js';
+import { events, eventSections, organization, ticketTypes, venues, venueSections } from '../../../common/db/schema/index.js';
+import { TenantDb } from '../../../common/db/tenant-db.service.js';
+
+/** How many upcoming events a store page lists. */
+const LISTED_EVENTS = 100;
+
+export interface Store {
+  orgId: string;
+  name: string;
+  slug: string;
+}
+
+/** What an organizer's store shows anyone: published events only, never drafts. */
+@Injectable()
+export class StoreService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly tenantDb: TenantDb,
+  ) {}
+
+  async find(slug: string): Promise<Store> {
+    const [store] = await this.db
+      .select({ orgId: organization.id, name: organization.name, slug: organization.slug })
+      .from(organization)
+      .where(eq(organization.slug, slug));
+    if (!store) throw new NotFoundException('Store not found');
+    return store;
+  }
+
+  /** The organization behind a published event of this store. Drafts and other stores' events are not found. */
+  async orgOfEvent(slug: string, eventId: string): Promise<string> {
+    const { orgId } = await this.find(slug);
+    const [event] = await this.tenantDb.withTenant(orgId, (tx) =>
+      tx.select({ id: events.id }).from(events).where(and(eq(events.id, eventId), ne(events.status, 'draft'))),
+    );
+    if (!event) throw new NotFoundException('Event not found');
+    return orgId;
+  }
+
+  // ponytail: the next 100 events, no paging; add a cursor when an organizer lists more than that at once.
+  upcomingEvents(orgId: string) {
+    return this.tenantDb.withTenant(orgId, (tx) =>
+      tx
+        .select({
+          id: events.id,
+          name: events.name,
+          startsAt: events.startsAt,
+          status: events.status,
+          venue: { name: venues.name, timezone: venues.timezone },
+          // One currency per event, so its smallest is simply its currency
+          cheapest: { priceMinor: min(ticketTypes.priceMinor).mapWith(Number), currency: min(ticketTypes.currency) },
+        })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .innerJoin(ticketTypes, eq(ticketTypes.eventId, events.id))
+        .where(and(ne(events.status, 'draft'), gt(events.startsAt, this.clock.now())))
+        .groupBy(events.id, venues.id)
+        .orderBy(asc(events.startsAt), asc(events.id))
+        .limit(LISTED_EVENTS),
+    );
+  }
+
+  event(orgId: string, eventId: string) {
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const [event] = await tx
+        .select({
+          id: events.id,
+          name: events.name,
+          startsAt: events.startsAt,
+          status: events.status,
+          maxTicketsPerHold: events.maxTicketsPerHold,
+          venue: { name: venues.name, timezone: venues.timezone },
+        })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .where(and(eq(events.id, eventId), ne(events.status, 'draft')));
+      if (!event) throw new NotFoundException('Event not found');
+
+      const sections = await tx
+        .select({
+          id: venueSections.id,
+          name: venueSections.name,
+          kind: venueSections.kind,
+          capacity: venueSections.capacity,
+          ticketType: ticketTypes.name,
+          priceMinor: ticketTypes.priceMinor,
+          currency: ticketTypes.currency,
+        })
+        .from(eventSections)
+        .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
+        .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
+        .where(eq(eventSections.eventId, eventId))
+        .orderBy(asc(venueSections.id));
+      return { ...event, sections };
+    });
+  }
+}

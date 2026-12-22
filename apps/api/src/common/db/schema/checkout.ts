@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, foreignKey, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { CHECKOUT_STATUSES, REFUND_REASONS, REFUND_STATUSES } from '../../../modules/checkout/domain/checkout-lifecycle.js';
-import { PAYMENT_PROVIDER_NAMES } from '../../../modules/payments/payment-provider.js';
+import { CHECKOUT_STATUSES, REFUND_REASONS, REFUND_STATUSES } from '../../constants/checkout.js';
+import { PAYMENT_PROVIDER_NAMES } from '../../constants/payments.js';
 import { organization } from './auth.js';
 import { bookings, holds } from './inventory.js';
 import { tenantIsolation, tenantOrgId } from './rls.js';

@@ -1,11 +1,6 @@
+import type { EventStatus } from '../../../common/constants/event.js';
+import type { HoldStatus, SeatStatus } from '../../../common/constants/inventory.js';
 import { ConflictError } from '../../../common/errors/domain-error.js';
-import type { EventStatus } from '../../catalog/domain/event-rules.js';
-
-export const SEAT_STATUSES = ['available', 'held', 'sold'] as const;
-export type SeatStatus = (typeof SEAT_STATUSES)[number];
-
-export const HOLD_STATUSES = ['active', 'confirmed', 'released', 'expired'] as const;
-export type HoldStatus = (typeof HOLD_STATUSES)[number];
 
 /** A seat held by a hold that has passed its expiry is free again: correctness never waits on a cleanup job. */
 export function isSeatFree(seat: { status: SeatStatus; holdExpiresAt: Date | null }, now: Date): boolean {

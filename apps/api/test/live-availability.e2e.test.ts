@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VALKEY } from '../src/common/cache/valkey.module.js';
-import { LiveSeats } from '../src/modules/inventory/live-seats.js';
+import { LiveSeats } from '../src/modules/inventory/services/live-seats.js';
 import { applyDelta, type AvailabilityDelta, type AvailabilityState, packSeats } from '../src/modules/realtime/domain/availability-delta.js';
 import { eventually, HOLD_TTL_SECONDS } from './checkout-driver.js';
 import { type PublishedEvent, publishedEvent, placedTheatre, smallTheatre } from './fixtures.js';

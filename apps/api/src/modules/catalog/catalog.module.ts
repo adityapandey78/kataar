@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { InventoryModule } from '../inventory/inventory.module.js';
-import { EventsController } from './events.controller.js';
-import { EventsService } from './events.service.js';
-import { VenuesController } from './venues.controller.js';
-import { VenuesService } from './venues.service.js';
+import { EventsController } from './controllers/events.controller.js';
+import { VenuesController } from './controllers/venues.controller.js';
+import { EventsService } from './services/events.service.js';
+import { VenuesService } from './services/venues.service.js';
 
 @Module({
   imports: [InventoryModule],

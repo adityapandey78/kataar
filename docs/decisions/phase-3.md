@@ -62,8 +62,8 @@ flowchart LR
 |---|---|
 | `venue_sections.placement`, `venues.stage` (jsonb) | Where the organizer put each section: middle of the front row, turn, and bend. One unit is one seat's width |
 | `GET /v1/store/:store/events/:id/seatmap` | Rows and placement per section, a few KB for a stadium; no seat positions |
-| `lib/seat-geometry.ts` | Seat positions from those numbers, and the opposite: which seat is under a point |
-| `lib/camera.ts` | Fit, zoom at a point, and staying inside the venue |
+| `common/helpers/seat-geometry.ts` | Seat positions from those numbers, and the opposite: which seat is under a point |
+| `common/helpers/camera.ts` | Fit, zoom at a point, and staying inside the venue |
 | `venue-map-scene.ts` | Draws with PixiJS: one particle container per section, one sprite sheet, name tags |
 | `venue-map.tsx` | Fingers, mouse, wheel and buttons; decides when to draw |
 
@@ -82,10 +82,11 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 
 | Layer | Owns |
 |---|---|
-| `src/app/[store]/**` | Routes: data, session, timers, navigation |
-| `src/lib/**` | API client, live availability, selection, checkout state, clock, QR. Pure where it can be, with unit tests |
-| `src/components/screens/**` | One presentational component per page. `props.ts` is the contract: no fetching, no session |
-| `src/components/ui/**` | Poster, ticket, queue, button |
+| `src/app/**` | Routes: read the address, fetch public data, render a module's page |
+| `src/modules/<area>/pages` | Data, session, timers, navigation |
+| `src/modules/<area>/components` | How it looks: no fetching, no session. `types.ts` is the contract |
+| `src/modules/<area>/{helpers,hooks,services}` | Selection, checkout state, live availability, API calls |
+| `src/common/**` | API client, clock, QR, geometry; poster, ticket, queue, button |
 
 | Checkout page shows | When |
 |---|---|
@@ -286,6 +287,14 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - **Honesty:** made-up buyers are called made up, and nothing unbuilt is claimed. There is no organizer sign-up yet
   (Phase 5), so the page links to a demo store when `NEXT_PUBLIC_DEMO_STORE` is set and offers no form that leads nowhere.
 
+### D31. Structure by business area, with the import rules checked
+
+- **Problem:** `common` imported modules, `auth` and `audit` imported each other, as did `catalog` and `inventory`, one
+  532-line service did holds and bookings, and the storefront was split by kind of file instead of by feature.
+- **Decision:** the structure in `docs/architecture.md`, enforced by `scripts/check-boundaries.ts` as part of `pnpm lint`.
+- **Why a script:** the linter finds loops between files, not between modules, and a small script needs no new dependency.
+- **Cost:** a rule that is too strict one day has to be changed on purpose, in `scripts/boundaries.ts`.
+
 ## 5. How it is proven
 
 | Promise | Proof |
@@ -294,13 +303,13 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 | One buyer cannot see, release, pay for or be sent another's hold | Same file |
 | One live hold per buyer, under 5 simultaneous requests | Same file |
 | A ticket per seat and place, once, however often the payment is reported; refunds cancel them | `apps/api/test/tickets.e2e.test.ts` |
-| Forged, altered, stale or wrong-event codes are refused (property tests) | `apps/api/src/modules/tickets/domain/ticket-code.spec.ts` |
+| Forged, altered, stale or wrong-event codes are refused (property tests) | `apps/api/src/modules/tickets/domain/__test__/ticket-code.spec.ts` |
 | A sale made with no worker running is emailed once, with two workers up; repeats, outages, refusals, full mailboxes and rolled-back sales behave | `apps/api/test/worker.test.ts` (real Kafka) |
 | A seat taken or freed reaches a viewer within a second; expiry, a lost Valkey and changes during a rebuild all heal | `apps/api/test/live-availability.e2e.test.ts` |
 | Browse to ticket on phone and desktop: sign in, pick a seat, close and reopen payment, pay, see the code change | `apps/web/e2e/buy-tickets.spec.ts` |
 | A seat bought by one person disappears for another without a reload; a second hold leads back to the first | Same file |
 | A passkey signs in without a code; a sign-in link cannot send anyone to another site | Same file |
-| Seats land where the placement says, and the seat under a point is found again; zoom keeps its point | `apps/web/src/lib/seat-geometry.spec.ts`, `camera.spec.ts` |
+| Seats land where the placement says, and the seat under a point is found again; zoom keeps its point | `apps/web/src/common/helpers/__test__/seat-geometry.spec.ts`, `camera.spec.ts` |
 | Pick on the map and hold; pinch, scroll and tap; another buyer's seat; no WebGL; graphics memory lost and returned | `apps/web/e2e/venue-map.spec.ts` |
 | A paid order is confirmed even if the API briefly answers 429 | `apps/web/e2e/buy-tickets.spec.ts` |
 | The landing page's example works from name to ticket | `apps/web/e2e/landing.spec.ts` |
@@ -314,7 +323,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - A Content-Security-Policy that forbids `eval` needs PixiJS's `pixi.js/unsafe-eval` import (Phase 8).
 - The storefront pays through Razorpay only. Stripe works in the API, but its browser script needs a publishable key the
   API does not send yet.
-- Answer types in `apps/web/src/lib/types.ts` are written by hand. The browser tests catch a drift in what the pages use.
+- Answer types in the storefront (`common/types/event.ts` and each module's `types.ts`) are written by hand. The browser tests catch a drift in what the pages use.
 - The Content-Security-Policy blocks framing and foreign form targets but does not restrict scripts yet; that needs a
   nonce per request (Phase 8).
 - Checked in Chrome only. Safari, a screen reader and a real gate scanner are still to be tried by hand.

@@ -1,0 +1,227 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, eq, inArray, lte } from 'drizzle-orm';
+import { CLOCK, type Clock } from '../../../common/clock/clock.js';
+import type { Tx } from '../../../common/db/db.js';
+import { eventSeats, events, holdGaItems, holds, venueSeats, venueSections } from '../../../common/db/schema/index.js';
+import { TenantDb } from '../../../common/db/tenant-db.service.js';
+import { ConflictError } from '../../../common/errors/domain-error.js';
+import type { Buyer, Principal } from '../../../common/types/principal.js';
+import { buyerScope } from '../../auth/helpers/permissions.js';
+import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, releaseAction, visibleHoldStatus } from '../domain/hold-lifecycle.js';
+import { normalizeHoldRequest, quantitiesBySection } from '../domain/hold-request.js';
+import { holdTotal } from '../domain/pricing.js';
+import type { PlaceHoldDto } from '../dto/place-hold.dto.js';
+import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '../repositories/free-inventory.js';
+import { freeHeldInventory, gaItemsOf } from '../repositories/held-inventory.js';
+import { findActiveHold, lockHold, ownHold } from '../repositories/holds.js';
+import { LiveSeats } from './live-seats.js';
+
+/** How many expired holds one reclaim pass takes back. */
+export const RECLAIM_BATCH = 100;
+
+// ponytail: drizzle builds every statement's SQL per call, about 40% of busy API CPU on the hold path
+// (docs/benchmarks/phase-1.md); move hold and release to hand-written SQL once API CPU, not Postgres, limits a shard.
+/**
+ * Holds are all-or-nothing: every seat and general admission place in a hold is taken in one transaction, or none is.
+ * Seats are never locked by a buyer who would have to wait: a seat another buyer is mid-way through is "taken",
+ * so a rush on popular seats fails fast instead of queueing thousands of transactions on the same rows.
+ */
+@Injectable()
+export class HoldsService {
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly liveSeats: LiveSeats,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  /** When expired holds may be what is in the way, takes them back and tries once more. */
+  async place(principal: Principal, eventId: string, input: PlaceHoldDto) {
+    const { orgId } = principal;
+    const buyerId = buyerScope(principal);
+    try {
+      return await this.placeOnce(orgId, eventId, buyerId, input);
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      let reclaimed = 0;
+      switch (error.code) {
+        case 'hold.sold_out':
+          reclaimed = await this.reclaimExpiredHolds(orgId, eventId);
+          break;
+        case 'hold.already_active':
+          reclaimed = await this.reclaimExpiredHolds(orgId, eventId, buyerId);
+          break;
+      }
+      if (reclaimed === 0) {
+        // The buyer's own other request may be what got in the way: name its hold, so they can go to it.
+        const active = buyerId === null ? null : await this.tenantDb.withTenant(orgId, (tx) => findActiveHold(tx, eventId, buyerId));
+        throw active ? alreadyActive(active) : error;
+      }
+      return this.placeOnce(orgId, eventId, buyerId, input);
+    }
+  }
+
+  get(buyer: Buyer, holdId: string) {
+    return this.tenantDb.withTenant(buyer.orgId, async (tx) => {
+      const [hold] = await tx
+        .select({
+          id: holds.id,
+          eventId: holds.eventId,
+          status: holds.status,
+          totalMinor: holds.totalMinor,
+          currency: holds.currency,
+          seatIds: holds.seatIds,
+          checkoutId: holds.checkoutId,
+          expiresAt: holds.expiresAt,
+        })
+        .from(holds)
+        .where(ownHold(holdId, buyer.userId));
+      if (!hold) throw new NotFoundException('Hold not found');
+      const generalAdmission = quantitiesBySection(await gaItemsOf(tx, [holdId]));
+      const seats = await tx
+        .select({ section: venueSections.name, row: venueSeats.rowLabel, number: venueSeats.seatNumber })
+        .from(venueSeats)
+        .innerJoin(venueSections, eq(venueSections.id, venueSeats.sectionId))
+        .where(inArray(venueSeats.id, hold.seatIds))
+        .orderBy(venueSeats.id);
+      const now = this.clock.now();
+      // `now`, because a phone's own clock may be minutes off and its countdown must not be.
+      return { ...hold, status: visibleHoldStatus(hold, now), seats, generalAdmission, now };
+    });
+  }
+
+  /**
+   * Locks a hold a checkout is starting for, and says which checkout already owns it. A hold no checkout owns yet must
+   * still be confirmable.
+   */
+  async lockForCheckout(tx: Tx, holdId: string, buyerId: string | null) {
+    const hold = await lockHold(tx, holdId, buyerId);
+    if (hold.checkoutId === null) assertConfirmable(hold, this.clock.now());
+    return { checkoutId: hold.checkoutId, totalMinor: hold.totalMinor, currency: hold.currency, expiresAt: hold.expiresAt };
+  }
+
+  /** Until the hold expires, only this checkout can confirm it, and it cannot be released (null frees it again). */
+  async setCheckout(tx: Tx, holdId: string, checkoutId: string | null): Promise<void> {
+    await tx.update(holds).set({ checkoutId }).where(eq(holds.id, holdId));
+  }
+
+  async release(principal: Principal, holdId: string): Promise<void> {
+    const buyerId = buyerScope(principal);
+    const freed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      const hold = await lockHold(tx, holdId, buyerId);
+      switch (releaseAction(hold.status)) {
+        case 'nothing':
+          return null;
+        case 'free_inventory': {
+          assertNoOpenPayment(hold, this.clock.now(), null);
+          const seatIndexes = await freeHeldInventory(tx, hold.eventId, [{ id: holdId, seatIds: hold.seatIds }]);
+          await tx.update(holds).set({ status: 'released' }).where(eq(holds.id, holdId));
+          return { eventId: hold.eventId, seatIndexes };
+        }
+      }
+    });
+    if (freed) this.liveSeats.mark(freed.eventId, freed.seatIndexes, 'free');
+  }
+
+  private async placeOnce(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto) {
+    const now = this.clock.now();
+    const { seatIndexes, ...placed } = await this.tenantDb.withTenant(orgId, async (tx) => {
+      const event = await findEventOnSale(tx, eventId);
+      const request = normalizeHoldRequest(input, event);
+      if (buyerId !== null) await assertNoActiveHold(tx, eventId, buyerId);
+
+      // 1. Check everything the buyer asked for is free, and price it.
+      const seats = await lockFreeSeats(tx, eventId, request.seatIds, now);
+      const gaLines = await gaPriceLines(tx, eventId, request.generalAdmission);
+      const { totalMinor, currency } = holdTotal([...seats.map((seat) => ({ ...seat, quantity: 1 })), ...gaLines]);
+
+      // 2. Take it.
+      const [hold] = await tx
+        .insert(holds)
+        .values({
+          orgId,
+          eventId,
+          buyerId,
+          totalMinor,
+          currency,
+          seatIds: request.seatIds,
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + event.holdTtlSeconds * 1000),
+        })
+        // Only holds_buyer_active_unique can conflict: the same buyer's other request got here first.
+        .onConflictDoNothing()
+        .returning({ id: holds.id, status: holds.status, expiresAt: holds.expiresAt });
+      if (!hold) throw alreadyActive();
+      if (request.seatIds.length > 0) {
+        await tx
+          .update(eventSeats)
+          .set({ status: 'held', holdId: hold.id, holdExpiresAt: hold.expiresAt })
+          .where(and(eq(eventSeats.eventId, eventId), inArray(eventSeats.seatId, request.seatIds)));
+      }
+      for (const line of request.generalAdmission) {
+        const allocation = (await takeFromOneBucket(tx, eventId, line)) ?? (await takeAcrossBuckets(tx, eventId, line));
+        await tx.insert(holdGaItems).values(allocation.map((part) => ({ orgId, eventId, holdId: hold.id, ...part })));
+      }
+
+      return {
+        ...hold,
+        eventId,
+        totalMinor,
+        currency,
+        seatIds: request.seatIds,
+        generalAdmission: request.generalAdmission,
+        seatIndexes: seats.map((seat) => seat.seatIndex),
+      };
+    });
+    this.liveSeats.mark(eventId, seatIndexes, 'taken');
+    return placed;
+  }
+
+  /**
+   * Marks expired holds (all of the event's, or one buyer's) as expired and gives their seats and general admission
+   * places back. Returns how many it took back, at most RECLAIM_BATCH.
+   */
+  reclaimExpiredHolds(orgId: string, eventId: string, buyerId: string | null = null): Promise<number> {
+    const now = this.clock.now();
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      // Two buyers reclaiming at once each take different holds.
+      const expired = await tx
+        .select({ id: holds.id, seatIds: holds.seatIds })
+        .from(holds)
+        .where(
+          and(
+            eq(holds.eventId, eventId),
+            eq(holds.status, 'active'),
+            lte(holds.expiresAt, now),
+            buyerId === null ? undefined : eq(holds.buyerId, buyerId),
+          ),
+        )
+        .orderBy(holds.id)
+        .limit(RECLAIM_BATCH)
+        .for('update', { skipLocked: true });
+      if (expired.length === 0) return 0;
+
+      await freeHeldInventory(tx, eventId, expired);
+      await tx.update(holds).set({ status: 'expired' }).where(inArray(holds.id, expired.map((hold) => hold.id)));
+      return expired.length;
+    });
+  }
+}
+
+async function findEventOnSale(tx: Tx, eventId: string) {
+  const [event] = await tx
+    .select({ status: events.status, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold })
+    .from(events)
+    .where(eq(events.id, eventId));
+  if (!event) throw new NotFoundException('Event not found');
+  assertEventOnSale(event.status);
+  return event;
+}
+
+const alreadyActive = (details?: { holdId: string; expiresAt: Date }) =>
+  new ConflictError('hold.already_active', 'You already hold tickets for this event; pay for them or release them first', details);
+
+/** Also throws for the buyer's expired hold, which the caller then takes back. */
+async function assertNoActiveHold(tx: Tx, eventId: string, buyerId: string): Promise<void> {
+  const active = await findActiveHold(tx, eventId, buyerId);
+  if (active) throw alreadyActive(active);
+}

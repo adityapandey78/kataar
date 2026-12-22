@@ -2,18 +2,18 @@ import { Global, Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
+import { AuditService } from '../../common/audit/audit.service.js';
 import { VALKEY } from '../../common/cache/valkey.module.js';
 import { DB, type Db } from '../../common/db/db.js';
 import { MailService } from '../../common/mail/mail.service.js';
 import { ENV, type Env } from '../../config/env.js';
-import { AuditService } from '../audit/audit.service.js';
-import { ApiKeyVerifier } from './api-key-verifier.js';
-import { ApiKeysController } from './api-keys.controller.js';
-import { ApiKeysService } from './api-keys.service.js';
-import { AUTH, type Auth, createAuth, valkeyStorage } from './auth.js';
-import { sendWebResponse, toWebRequest } from './fastify-bridge.js';
-import { MeController } from './me.controller.js';
-import { PrincipalGuard } from './principal.guard.js';
+import { ApiKeysController } from './controllers/api-keys.controller.js';
+import { MeController } from './controllers/me.controller.js';
+import { PrincipalGuard } from './guards/principal.guard.js';
+import { sendWebResponse, toWebRequest } from './helpers/fastify-bridge.js';
+import { ApiKeyVerifier } from './services/api-key-verifier.js';
+import { ApiKeysService } from './services/api-keys.service.js';
+import { AUTH, type Auth, createAuth, valkeyStorage } from './services/auth.js';
 
 @Global()
 @Module({

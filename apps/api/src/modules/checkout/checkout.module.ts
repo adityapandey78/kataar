@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { InventoryModule } from '../inventory/inventory.module.js';
-import { CheckoutController } from './checkout.controller.js';
-import { CheckoutService } from './checkout.service.js';
-import { ReconciliationService } from './reconciliation.service.js';
-import { RefundsService } from './refunds.service.js';
-import { WebhooksController } from './webhooks.controller.js';
+import { CheckoutController } from './controllers/checkout.controller.js';
+import { WebhooksController } from './controllers/webhooks.controller.js';
+import { CheckoutService } from './services/checkout.service.js';
+import { ReconciliationService } from './services/reconciliation.service.js';
+import { RefundsService } from './services/refunds.service.js';
 
 @Module({
   imports: [InventoryModule],

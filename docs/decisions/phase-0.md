@@ -315,7 +315,7 @@ Chosen to avoid ports already used on the development machine by other stacks (P
 - `tsc -p tsconfig.json` type checks only (`noEmit`); strict, `noUncheckedIndexedAccess`, `nodenext` modules.
 - `swc src -d dist` builds; `.swcrc` keeps legacy decorators and decorator metadata (Nest DI needs them) and class
   names.
-- Vitest runs through `unplugin-swc` for the same reason. Two projects: `unit` (`src/**/*.spec.ts`, no I/O) and
+- Vitest runs through `unplugin-swc` for the same reason. Two projects: `unit` (`src/**/__test__/*.spec.ts`, no I/O) and
   `integration` (`test/**/*.test.ts`) with a global setup that starts one Postgres 19 container (with the same
   `01-roles.sql` and all migrations) and one Valkey container for the whole run.
 - `pnpm dev`: start the stack, migrate, build, then SWC watch plus `node --watch-path=dist` in parallel (pnpm runs
@@ -441,7 +441,7 @@ Chosen to avoid ports already used on the development machine by other stacks (P
 
 - **Context:** Better Auth speaks the Web `Request`/`Response` API; Nest on Fastify speaks Fastify objects.
 - **Decision:** one raw Fastify route, `GET|POST /v1/auth/*`, converts in both directions
-  (`apps/api/src/modules/auth/fastify-bridge.ts`), preserving multiple `Set-Cookie` headers. Fastify has already
+  (`apps/api/src/modules/auth/helpers/fastify-bridge.ts`), preserving multiple `Set-Cookie` headers. Fastify has already
   parsed the JSON body, so the bridge re-serializes it.
 - **Alternatives considered:** a Nest controller per auth route (duplicates the library); a community Nest adapter
   (another dependency for about 25 lines).
@@ -633,8 +633,8 @@ SDK file is passed to `node --import`.
 |---|---|---|
 | `apps/api/src/common/db/db.module.ts` | Fixed pool of 20 connections per instance | Make it configurable and put PgBouncer in front when cells are sized for production |
 | `apps/api/src/common/idempotency/idempotency.service.ts` | Expired keys deleted only when the same key returns | Sweeper job in `apps/worker` when the table passes a few million rows |
-| `apps/api/src/modules/audit/audit.controller.ts` | Newest 200 events, no cursor | Keyset pagination when the dashboard shows full history |
-| `apps/api/src/modules/auth/permissions.ts` (Phase 1 wording) | Every org API key has full rights | Scoped keys when an organizer hands a key to a third party |
+| `apps/api/src/modules/audit/controllers/audit.controller.ts` | Newest 200 events, no cursor | Keyset pagination when the dashboard shows full history |
+| `apps/api/src/modules/auth/helpers/permissions.ts` (Phase 1 wording) | Every org API key has full rights | Scoped keys when an organizer hands a key to a third party |
 
 Open questions carried forward:
 

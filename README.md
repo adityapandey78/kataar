@@ -81,7 +81,8 @@ Buyers sign in with an emailed code: `POST /v1/auth/email-otp/send-verification-
 
 Payments are off until a provider has credentials: set the `RAZORPAY_*` or `STRIPE_*` test-mode keys in `.env`
 (see `.env.example`). A provider without them refuses checkouts and answers 404 on its webhook. Money is recorded in
-a double-entry ledger; decisions and reasons are in [docs/decisions](docs/decisions).
+a double-entry ledger; decisions and reasons are in
+[docs/decisions](docs/decisions), and where code belongs is in [docs/architecture.md](docs/architecture.md).
 
 Mutating requests accept an `Idempotency-Key` header: a retry with the same key and body returns the stored response
 instead of running twice.

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import type { Placement, StageSpec } from '../../../modules/catalog/domain/seat-layout.js';
-import { EVENT_STATUSES } from '../../../modules/catalog/domain/event-rules.js';
+import type { Placement, StageSpec } from '../../types/venue-map.js';
+import { EVENT_STATUSES } from '../../constants/event.js';
 import { tenantIsolation, tenantOrgId } from './rls.js';
 
 // Lists are ordered by id: uuidv7 ids sort in creation order.

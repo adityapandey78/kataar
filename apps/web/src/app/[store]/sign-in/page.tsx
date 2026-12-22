@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import { returnPath } from '@/lib/sign-in-path';
-import { fetchStore } from '@/lib/store-pages';
-import { SignIn } from './sign-in';
+import { returnPath } from '@/common/helpers/sign-in-path';
+import { SignInPage } from '@/modules/auth/pages/sign-in-page';
+import { fetchStore } from '@/modules/store/services/fetch-store';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
@@ -10,8 +10,8 @@ interface Props {
   searchParams: Promise<{ next?: string | string[] }>;
 }
 
-export default async function SignInPage({ params, searchParams }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { name, slug } = await fetchStore((await params).store);
   const { next } = await searchParams;
-  return <SignIn storeName={name} returnTo={returnPath(slug, typeof next === 'string' ? next : null)} />;
+  return <SignInPage storeName={name} returnTo={returnPath(slug, typeof next === 'string' ? next : null)} />;
 }

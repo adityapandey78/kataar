@@ -1,7 +1,5 @@
+import type { EventStatus } from '../../../common/constants/event.js';
 import { ConflictError, DomainError } from '../../../common/errors/domain-error.js';
-
-export const EVENT_STATUSES = ['draft', 'on_sale', 'closed'] as const;
-export type EventStatus = (typeof EVENT_STATUSES)[number];
 
 export interface TicketTypeSpec {
   name: string;

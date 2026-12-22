@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantDb } from '../src/common/db/tenant-db.service.js';
-import { type JournalEntry, postEntry } from '../src/modules/ledger/ledger.js';
 import { salePostings } from '../src/modules/ledger/domain/postings.js';
+import { type JournalEntry, postEntry } from '../src/modules/ledger/services/ledger.js';
 import { createOrganizer, createTestApp, type Organizer, ownerQuery, pgCode, type TestApp } from './support.js';
 
 const sale = (referenceId = randomUUID()): Omit<JournalEntry, 'orgId'> => ({

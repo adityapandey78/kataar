@@ -1,6 +1,6 @@
-import { StoreScreen } from '@/components/screens/store-screen';
-import { fetchStore } from '@/lib/store-pages';
+import { StorePage } from '@/modules/store/pages/store-page';
+import { fetchStore } from '@/modules/store/services/fetch-store';
 
-export default async function StorePage({ params }: { params: Promise<{ store: string }> }) {
-  return <StoreScreen store={await fetchStore((await params).store)} />;
+export default async function Page({ params }: { params: Promise<{ store: string }> }) {
+  return <StorePage store={await fetchStore((await params).store)} />;
 }

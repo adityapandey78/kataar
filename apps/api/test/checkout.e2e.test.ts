@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantDb } from '../src/common/db/tenant-db.service.js';
-import { ReconciliationService } from '../src/modules/checkout/reconciliation.service.js';
-import { RefundsService } from '../src/modules/checkout/refunds.service.js';
+import { ReconciliationService } from '../src/modules/checkout/services/reconciliation.service.js';
+import { RefundsService } from '../src/modules/checkout/services/refunds.service.js';
 import {
   type Checkout,
   CheckoutDriver,

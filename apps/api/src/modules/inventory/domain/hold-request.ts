@@ -44,3 +44,9 @@ export function normalizeHoldRequest(
 
   return { seatIds: seatIds.toSorted(), generalAdmission, totalTickets };
 }
+
+export function quantitiesBySection(items: { sectionId: string; quantity: number }[]) {
+  const totals = new Map<string, number>();
+  for (const item of items) totals.set(item.sectionId, (totals.get(item.sectionId) ?? 0) + item.quantity);
+  return [...totals].map(([sectionId, quantity]) => ({ sectionId, quantity })).toSorted((a, b) => a.sectionId.localeCompare(b.sectionId));
+}

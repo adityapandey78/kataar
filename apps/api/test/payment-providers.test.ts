@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type CapturedPayment, PaymentProviderError, type PaymentProvider } from '../src/modules/payments/payment-provider.js';
+import { type CapturedPayment, PaymentProviderError, type PaymentProvider } from '../src/modules/payments/providers/payment-provider.js';
 import { RazorpayProvider } from '../src/modules/payments/providers/razorpay.js';
 import { StripeProvider } from '../src/modules/payments/providers/stripe.js';
 import { FAKE_RAZORPAY, FAKE_STRIPE, FakePaymentProviders, type WebhookDelivery } from './fakes/payment-providers.js';

@@ -134,12 +134,12 @@ erDiagram
 | RLS `tenant_isolation` | An organizer sees only its own entries |
 
 **Code:** `apps/api/src/modules/ledger/domain/postings.ts` (pure rules: `splitSale`, `salePostings`,
-`reversalOf`, `assertBalanced`) and `apps/api/src/modules/ledger/ledger.ts` (`postEntry(tx, entry)`: checks
+`reversalOf`, `assertBalanced`) and `apps/api/src/modules/ledger/services/ledger.ts` (`postEntry(tx, entry)`: checks
 balance, inserts the entry with `ON CONFLICT DO NOTHING`, inserts its lines, returns whether it posted).
 
 ### 3.2 Payments
 
-**Contract** (`apps/api/src/modules/payments/payment-provider.ts`):
+**Contract** (`apps/api/src/modules/payments/providers/payment-provider.ts`):
 
 | Member | What it does |
 |---|---|
@@ -397,7 +397,7 @@ instance applies the same schedule; DBOS runs each occurrence once.
 
 ### D11. `postEntry` is a plain function, not a Nest service
 - **Context:** it has no state and no dependencies beyond the transaction it is given.
-- **Decision:** an exported function in `apps/api/src/modules/ledger/ledger.ts`.
+- **Decision:** an exported function in `apps/api/src/modules/ledger/services/ledger.ts`.
 - **Consequences:** no module wiring; callers in checkout and refunds just import it.
 - **Revisit when:** the ledger needs its own routes (balances for the organizer dashboard).
 
@@ -755,14 +755,14 @@ the other way round.
 
 | Promise | Proof |
 |---|---|
-| Fee + GST + payable equals the amount paid, never negative | Property test over any total and fee rate, `apps/api/src/modules/ledger/domain/postings.spec.ts` |
+| Fee + GST + payable equals the amount paid, never negative | Property test over any total and fee rate, `apps/api/src/modules/ledger/domain/__test__/postings.spec.ts` |
 | Every sale entry balances; a reversal undoes it exactly | Property tests, same file |
 | Rounding is half up, to the paisa | Example tests at the 0.5 boundary, same file |
 | The database refuses an unbalanced or empty entry at commit, even if the app check is skipped | `apps/api/test/ledger.test.ts` (raw inserts, expects `23514`) |
 | The API cannot edit or delete ledger rows | Same file (expects `42501`) |
 | A reference is posted once under concurrent retries | Same file (three concurrent posts, one entry) |
 | An organization's ledger is private; money records survive organization deletion | Same file |
-| Webhook signatures: tampered body, wrong secret, missing or repeated header, wrong length, stale or future Stripe timestamp, signed non-JSON are all refused | `apps/api/src/modules/payments/providers/razorpay.spec.ts`, `stripe.spec.ts` |
+| Webhook signatures: tampered body, wrong secret, missing or repeated header, wrong length, stale or future Stripe timestamp, signed non-JSON are all refused | `apps/api/src/modules/payments/providers/__test__/razorpay.spec.ts`, `stripe.spec.ts` |
 | Each provider event maps to the right neutral event; ignored events return null | Same files |
 | A retried Stripe create and retried refunds on both providers never create twice | `apps/api/test/payment-providers.test.ts` |
 | Outages are retryable, refusals final, unreachable providers retryable; errors never contain credentials | Same file |
@@ -770,7 +770,7 @@ the other way round.
 | The API cannot change or delete audit events | `apps/api/test/rls.test.ts` (expects `42501`) |
 | A sold seat can only point at an existing booking | `apps/api/test/inventory.e2e.test.ts` (expects `23503`) |
 | Health checks are never rate limited, with or without a query string | `apps/api/test/http-protections.e2e.test.ts` |
-| Every capture either settles, refunds, or is the completed payment again; nothing keeps money without a booking | `apps/api/src/modules/checkout/domain/checkout-lifecycle.spec.ts` |
+| Every capture either settles, refunds, or is the completed payment again; nothing keeps money without a booking | `apps/api/src/modules/checkout/domain/__test__/checkout-lifecycle.spec.ts` |
 | A refunded payment leaves every account at zero | Property tests, `postings.spec.ts` |
 | Checkout opens a Razorpay order or Stripe PaymentIntent for the hold total; one live checkout per hold | `apps/api/test/checkout.e2e.test.ts` |
 | A captured payment (both providers) becomes a booking and a balanced sale entry with the right fee and GST | Same file |
@@ -793,7 +793,7 @@ the other way round.
 | A refund finishes exactly once after its process is SIGKILLed during a provider outage and replaced | `apps/api/test/chaos.e2e.test.ts` |
 | Every payment settles exactly once after the process is SIGKILLed in the middle of a webhook burst | Same file |
 | Seeded storms of duplicated, shuffled, concurrent, late and stale out-of-order webhooks leave every payment booked once or refunded once, with no double charge and the ledger at zero for every unbooked payment | Same file |
-| Provider credentials are all or none; the fee and workflow schema are validated | `apps/api/src/config/env.spec.ts` |
+| Provider credentials are all or none; the fee and workflow schema are validated | `apps/api/src/config/__test__/env.spec.ts` |
 | Four concurrent requests to open the same hold all answer with the one order recorded | `apps/api/test/checkout.e2e.test.ts` |
 | 200 checkouts/s on one API process with every call's p99 under 50 ms; 86,707 completed checkouts reconcile to one booking and one sale entry each, ledger at zero | [`docs/benchmarks/phase-2.md`](../benchmarks/phase-2.md) |
 

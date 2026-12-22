@@ -1,0 +1,181 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq, inArray } from 'drizzle-orm';
+import { CLOCK, type Clock } from '../../../common/clock/clock.js';
+import type { CheckoutStatus, RefundReason } from '../../../common/constants/checkout.js';
+import { type PaymentProviderName } from '../../../common/constants/payments.js';
+import { oneRow, type Tx } from '../../../common/db/db.js';
+import { checkouts, paymentRoutes, refunds } from '../../../common/db/schema/index.js';
+import { TenantDb } from '../../../common/db/tenant-db.service.js';
+import { BookingsService } from '../../inventory/services/bookings.service.js';
+import { paymentToRefundPostings, refundPaidPostings, saleReversalPostings } from '../../ledger/domain/postings.js';
+import { postEntry } from '../../ledger/services/ledger.js';
+import { PaymentProviderError } from '../../payments/providers/payment-provider.js';
+import { PaymentProviders } from '../../payments/services/payment-providers.js';
+
+export interface RefundOrder {
+  orgId: string;
+  checkoutId: string;
+  provider: PaymentProviderName;
+  providerPaymentId: string;
+  amountMinor: number;
+  currency: string;
+  reason: RefundReason;
+}
+
+/** Wait between rounds of retries while a provider is down. */
+const RETRY_ROUND_MS = 15 * 60 * 1000;
+
+const workflowIdOf = (order: RefundOrder) => `refund:${order.provider}:${order.providerPaymentId}`;
+
+/** What the provider said to a refund request. A refusal is an answer, not an error: retrying will not change it. */
+type ProviderAnswer = { outcome: 'succeeded' | 'pending'; providerRefundId: string } | { outcome: 'failed'; providerRefundId: null };
+
+/**
+ * Returns one payment to its buyer, as a durable workflow: it survives a crash or restart at any point and carries on
+ * from its last finished step. Its id comes from the payment, so asking for the same refund again starts nothing new.
+ */
+@Injectable()
+export class RefundsService {
+  private readonly workflow: (order: RefundOrder) => Promise<void>;
+
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly providers: PaymentProviders,
+    private readonly bookingsService: BookingsService,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {
+    this.workflow = DBOS.registerWorkflow((order: RefundOrder) => this.refund(order), { name: 'refund' });
+  }
+
+  /** Starts the refund of a payment, or does nothing if it has already started. */
+  async start(order: RefundOrder): Promise<void> {
+    await DBOS.startWorkflow(this.workflow, { workflowID: workflowIdOf(order) })(order);
+  }
+
+  /** Records the outcome the provider reported for a refund. Repeated or late reports change nothing. */
+  settle(orgId: string, refundId: string, outcome: 'succeeded' | 'failed', providerRefundId: string | null): Promise<void> {
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const [refund] = await tx
+        .select({ status: refunds.status, checkoutId: refunds.checkoutId, providerPaymentId: refunds.providerPaymentId, amountMinor: refunds.amountMinor, currency: refunds.currency })
+        .from(refunds)
+        .where(eq(refunds.id, refundId))
+        .for('update');
+      if (refund?.status !== 'pending') return;
+
+      await tx
+        .update(refunds)
+        .set({ status: outcome, providerRefundId, updatedAt: this.clock.now() })
+        .where(eq(refunds.id, refundId));
+      switch (outcome) {
+        case 'succeeded':
+          await postEntry(tx, { orgId, kind: 'refund', referenceId: refundId, currency: refund.currency, postings: refundPaidPostings(refund.amountMinor) });
+          // Only the payment that closed the checkout moves it on; a duplicate payment's refund leaves it as it is.
+          await tx
+            .update(checkouts)
+            .set({ status: 'refunded', updatedAt: this.clock.now() })
+            .where(
+              and(eq(checkouts.id, refund.checkoutId), eq(checkouts.status, 'refunding'), eq(checkouts.providerPaymentId, refund.providerPaymentId)),
+            );
+          return;
+        case 'failed':
+          // ponytail: a refused refund stays owed in the ledger (refunds_payable) and shows on its checkout; alert on
+          // it once there is alerting (Phase 6).
+          return;
+      }
+    });
+  }
+
+  /**
+   * Writes the refund down and moves the money to "owed to the buyer", once per payment, inside the caller's
+   * transaction. An organizer's refund also cancels the booking, putting its seats back on sale. Returns the refund id.
+   */
+  async record(tx: Tx, order: RefundOrder): Promise<string> {
+    const { orgId, checkoutId, providerPaymentId } = order;
+    const [created] = await tx
+      .insert(refunds)
+      .values({ orgId, checkoutId, providerPaymentId, reason: order.reason, amountMinor: order.amountMinor, currency: order.currency })
+      .onConflictDoNothing({ target: [refunds.checkoutId, refunds.providerPaymentId] })
+      .returning({ id: refunds.id });
+    if (!created) {
+      const existing = await tx.select({ id: refunds.id }).from(refunds).where(and(eq(refunds.checkoutId, checkoutId), eq(refunds.providerPaymentId, providerPaymentId)));
+      return oneRow(existing).id;
+    }
+
+    // Refund webhooks name the payment, not the order: route them to this organization.
+    await tx.insert(paymentRoutes).values({ provider: order.provider, providerRef: providerPaymentId, orgId, checkoutId }).onConflictDoNothing();
+    const entry = { orgId, referenceId: created.id, currency: order.currency };
+    switch (order.reason) {
+      case 'late_payment':
+        await postEntry(tx, { ...entry, kind: 'payment_to_refund', postings: paymentToRefundPostings(order.amountMinor) });
+        await this.markRefunding(tx, checkoutId, providerPaymentId, ['opening', 'awaiting_payment', 'failed']);
+        break;
+      case 'duplicate_payment':
+        await postEntry(tx, { ...entry, kind: 'payment_to_refund', postings: paymentToRefundPostings(order.amountMinor) });
+        break;
+      case 'organizer_request': {
+        const checkout = oneRow(await tx.select({ feeBps: checkouts.feeBps, bookingId: checkouts.bookingId }).from(checkouts).where(eq(checkouts.id, checkoutId)));
+        if (checkout.bookingId === null) throw new Error(`Checkout ${checkoutId} has no booking to refund`);
+        await postEntry(tx, { ...entry, kind: 'sale_reversal', postings: saleReversalPostings(order.amountMinor, checkout.feeBps) });
+        await this.bookingsService.cancelBooking(tx, checkout.bookingId);
+        await this.markRefunding(tx, checkoutId, providerPaymentId, ['completed']);
+        break;
+      }
+    }
+    return created.id;
+  }
+
+  private async markRefunding(tx: Tx, checkoutId: string, providerPaymentId: string, from: CheckoutStatus[]): Promise<void> {
+    await tx
+      .update(checkouts)
+      .set({ status: 'refunding', providerPaymentId, updatedAt: this.clock.now() })
+      .where(and(eq(checkouts.id, checkoutId), inArray(checkouts.status, from)));
+  }
+
+  private async refund(order: RefundOrder): Promise<void> {
+    const refundId = await DBOS.runStep(() => this.tenantDb.withTenant(order.orgId, (tx) => this.record(tx, order)), { name: 'record' });
+    const answer = await this.sendUntilAnswered(order, refundId);
+    await DBOS.runStep(() => this.apply(order.orgId, refundId, answer), { name: 'apply' });
+  }
+
+  /**
+   * A refund owed is never dropped: a few quick retries (about 15 s), then a durable wait and another round, until the
+   * provider answers. A failed step's error is replayed on recovery, so retrying must happen here, not by resuming.
+   */
+  private async sendUntilAnswered(order: RefundOrder, refundId: string): Promise<ProviderAnswer> {
+    for (;;) {
+      try {
+        return await DBOS.runStep(() => this.send(order, refundId), { name: 'send', retriesAllowed: true, maxAttempts: 5, intervalSeconds: 1, backoffRate: 2 });
+      } catch {
+        await DBOS.sleep(RETRY_ROUND_MS);
+      }
+    }
+  }
+
+  /** Asks the provider to refund. Errors worth retrying are thrown, so the step retries them with backoff. */
+  private async send(order: RefundOrder, refundId: string): Promise<ProviderAnswer> {
+    const provider = this.providers.find(order.provider);
+    if (!provider) throw new Error(`Payments through ${order.provider} are not configured`);
+    try {
+      const refund = await provider.refund({ refundId, providerPaymentId: order.providerPaymentId, amountMinor: order.amountMinor });
+      return { outcome: refund.status, providerRefundId: refund.providerRefundId };
+    } catch (error) {
+      if (error instanceof PaymentProviderError && !error.retryable) return { outcome: 'failed', providerRefundId: null };
+      throw error;
+    }
+  }
+
+  private async apply(orgId: string, refundId: string, answer: ProviderAnswer): Promise<void> {
+    switch (answer.outcome) {
+      case 'succeeded':
+      case 'failed':
+        return this.settle(orgId, refundId, answer.outcome, answer.providerRefundId);
+      case 'pending':
+        // The provider reports the outcome later, by webhook.
+        await this.tenantDb.withTenant(orgId, (tx) =>
+          tx.update(refunds).set({ providerRefundId: answer.providerRefundId, updatedAt: this.clock.now() }).where(eq(refunds.id, refundId)),
+        );
+        return;
+    }
+  }
+}

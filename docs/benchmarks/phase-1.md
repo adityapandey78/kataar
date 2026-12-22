@@ -53,7 +53,7 @@ but at only 816 req/s. Four causes, each fixed and covered by a test where a tes
    library never saw the client address, so all clients shared one bucket; and by default it trusts
    `X-Forwarded-For`, so a client could send a new made-up address on each password guess. The Fastify bridge now
    always sets its own client address header from `request.ip`, and that is the only header the library reads.
-   Tests: `src/modules/auth/fastify-bridge.spec.ts`, `test/auth-rate-limit.e2e.test.ts`.
+   Tests: `src/modules/auth/helpers/__test__/fastify-bridge.spec.ts`, `test/auth-rate-limit.e2e.test.ts`.
 
 ## Where the time goes now
 

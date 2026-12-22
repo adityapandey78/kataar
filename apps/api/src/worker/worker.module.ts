@@ -5,9 +5,9 @@ import { BOOKING_EVENTS_TOPIC } from '../common/events/domain-events.js';
 import { MailModule } from '../common/mail/mail.module.js';
 import { ConfigModule } from '../config/config.module.js';
 import { ENV, type Env } from '../config/env.js';
-import { BookingEmails } from './booking-emails.js';
-import { OutboxRelay } from './outbox-relay.js';
-import { retryUntilDone } from './until-stopped.js';
+import { retryUntilDone } from './helpers/until-stopped.js';
+import { BookingEmails } from './services/booking-emails.js';
+import { OutboxRelay } from './services/outbox-relay.js';
 
 /** Starts the relay and the consumers, and lets each finish what it is doing on shutdown. */
 @Injectable()

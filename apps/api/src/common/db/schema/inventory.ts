@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { HOLD_STATUSES, SEAT_STATUSES } from '../../../modules/inventory/domain/hold-lifecycle.js';
+import { HOLD_STATUSES, SEAT_STATUSES } from '../../constants/inventory.js';
 import { user } from './auth.js';
 import { events, ticketTypes, venueSeats, venueSections } from './catalog.js';
 import { tenantIsolation, tenantOrgId } from './rls.js';

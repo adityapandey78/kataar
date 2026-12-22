@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS, ledgerFor, orderRefOf } from './checkout-driver.js';
 import { ENV, type Env } from '../src/config/env.js';
+import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS, ledgerFor, orderRefOf } from './checkout-driver.js';
 import { FakePaymentProviders, type WebhookDelivery } from './fakes/payment-providers.js';
 import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp, testEnv } from './support.js';
 
