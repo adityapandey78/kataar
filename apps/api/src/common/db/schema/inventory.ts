@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { HOLD_STATUSES, SEAT_STATUSES } from '../../../modules/inventory/domain/hold-lifecycle.js';
+import { user } from './auth.js';
 import { events, ticketTypes, venueSeats, venueSections } from './catalog.js';
 import { tenantIsolation, tenantOrgId } from './rls.js';
 
@@ -31,6 +32,8 @@ export const eventSeats = pgTable(
     ticketTypeId: uuid('ticket_type_id')
       .notNull()
       .references(() => ticketTypes.id, { onDelete: 'restrict' }),
+    // The seat's position in the event, from 0, in section and row order: its bit in the live seat map. Never changes.
+    seatIndex: integer('seat_index').notNull(),
     status: seatStatus('status').notNull().default('available'),
     holdId: uuid('hold_id'),
     holdExpiresAt: timestamp('hold_expires_at', { withTimezone: true }),
@@ -94,6 +97,8 @@ export const holds = pgTable(
     orgId: tenantOrgId(),
     // Client-supplied, so the foreign key includes org_id (see events_org_id_unique).
     eventId: uuid('event_id').notNull(),
+    // Who holds it in the storefront; null when the organizer placed it (box office, API).
+    buyerId: uuid('buyer_id').references(() => user.id, { onDelete: 'restrict' }),
     status: holdStatus('status').notNull().default('active'),
     // Priced when placed, so the booking charges exactly what the buyer was shown.
     totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
@@ -112,6 +117,8 @@ export const holds = pgTable(
       foreignColumns: [events.orgId, events.id],
     }).onDelete('cascade'),
     index('holds_event_idx').on(table.eventId),
+    // One live hold per buyer and event, so one person cannot fence off seats with many holds.
+    uniqueIndex('holds_buyer_active_unique').on(table.eventId, table.buyerId).where(sql`${table.status} = 'active' and ${table.buyerId} is not null`),
     index('holds_active_expiry_idx').on(table.expiresAt).where(sql`${table.status} = 'active'`),
     tenantIsolation(table.orgId),
   ],

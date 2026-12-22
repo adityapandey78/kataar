@@ -1,0 +1,291 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from './checkout-driver.js';
+import { FakePaymentProviders } from './fakes/payment-providers.js';
+import { eventFor, type PublishedEvent, smallTheatre, type VenueResponse } from './fixtures.js';
+import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, PASSWORD, signInBuyer, signInCodeFor, type TestApp, uniqueEmail } from './support.js';
+
+interface Hold {
+  id: string;
+  status: string;
+  totalMinor: number;
+  seatIds: string[];
+}
+
+const floorOf = (onSale: PublishedEvent) => onSale.venue.sections.find((section) => section.kind === 'general_admission')?.id ?? '';
+const code = (res: { json: () => unknown }) => (res.json() as { code?: string }).code;
+const sendCode = (client: Client, email: string, type = 'sign-in') =>
+  client.request('POST', '/v1/auth/email-otp/send-verification-otp', { body: { email, type } });
+const signIn = (client: Client, email: string, otp: string) => client.request('POST', '/v1/auth/sign-in/email-otp', { body: { email, otp } });
+
+describe('storefront (e2e)', () => {
+  let fake: FakePaymentProviders;
+  let t: TestApp;
+  let organizer: Organizer;
+  let driver: CheckoutDriver;
+  let store: string;
+
+  beforeAll(async () => {
+    fake = await FakePaymentProviders.start();
+    t = await createTestApp([], fakeProviderEnv(fake));
+    organizer = await createOrganizer(t, 'store');
+    driver = new CheckoutDriver(t, organizer, fake);
+    store = `/v1/store/${organizer.slug}`;
+  });
+
+  afterAll(async () => {
+    await t.app.close();
+    await fake.close();
+  });
+
+  const holdFloor = (buyer: Client, onSale: PublishedEvent, quantity = 1, headers = {}) =>
+    buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, {
+      body: { generalAdmission: [{ sectionId: floorOf(onSale), quantity }] },
+      headers,
+    });
+
+  describe('signing in with an emailed code', () => {
+    it('creates a verified account on first use, and signs the same account in next time', async () => {
+      const email = uniqueEmail('buyer');
+      await signInBuyer(t, email);
+      await signInBuyer(t, email);
+
+      expect(await ownerQuery('select email_verified from "user" where email = $1', [email])).toEqual([{ email_verified: true }]);
+    });
+
+    it('accepts a code once', async () => {
+      const email = uniqueEmail('buyer');
+      await signInBuyer(t, email);
+
+      expect((await signIn(new Client(t.http), email, signInCodeFor(t, email))).statusCode).toBe(400);
+    });
+
+    it('stops accepting the right code after repeated wrong guesses', async () => {
+      const email = uniqueEmail('buyer');
+      const client = new Client(t.http);
+      await sendCode(client, email);
+      const right = signInCodeFor(t, email);
+      const wrong = right === '000000' ? '000001' : '000000';
+      for (let guess = 0; guess < 3; guess++) await signIn(client, email, wrong);
+
+      expect((await signIn(client, email, right)).statusCode).toBeGreaterThanOrEqual(400);
+    });
+
+    it('limits codes per email address, however the address is capitalised', async () => {
+      const email = uniqueEmail('buyer');
+      const statuses: number[] = [];
+      for (let i = 0; i < 6; i++) statuses.push((await sendCode(new Client(t.http), i % 2 ? email.toUpperCase() : email)).statusCode);
+
+      expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    });
+
+    it('takes an account away from whoever registered the address without proving it', async () => {
+      const email = uniqueEmail('victim');
+      const attacker = new Client(t.http);
+      await attacker.request('POST', '/v1/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Squatter' } });
+      await signInBuyer(t, email);
+
+      expect((await attacker.request('POST', '/v1/auth/sign-in/email', { body: { email, password: PASSWORD } })).statusCode).toBe(401);
+    });
+
+    it('offers codes for signing in only', async () => {
+      const client = new Client(t.http);
+      const email = uniqueEmail('buyer');
+
+      expect((await sendCode(client, email, 'forget-password')).statusCode).toBe(404);
+      for (const path of ['email-otp/request-password-reset', 'forget-password/email-otp', 'email-otp/verify-email']) {
+        expect((await client.request('POST', `/v1/auth/${path}`, { body: { email, otp: '123456' } })).statusCode).toBe(404);
+      }
+    });
+  });
+
+  describe('browsing', () => {
+    it('shows anyone the events on sale, with venue, sections and prices', async () => {
+      const onSale = await driver.theatre();
+      const anyone = new Client(t.http);
+
+      const list = (await anyone.request('GET', store)).json<{ name: string; events: { id: string }[] }>();
+      expect(list.name).toBe('store org');
+      const listed = list.events.filter((event) => event.id === onSale.event.id);
+      expect(listed).toMatchObject([{ venue: { name: 'Rang Bhavan' }, cheapest: { priceMinor: 99_900, currency: 'INR' } }]);
+
+      const event = (await anyone.request('GET', `${store}/events/${onSale.event.id}`)).json();
+      expect(event).toMatchObject({
+        id: onSale.event.id,
+        venue: { name: 'Rang Bhavan', timezone: 'Asia/Kolkata' },
+        sections: [
+          { name: 'Stalls', kind: 'reserved', priceMinor: 250_000, currency: 'INR' },
+          { name: 'Floor', kind: 'general_admission', priceMinor: 99_900, currency: 'INR' },
+        ],
+      });
+    });
+
+    it('hides drafts, other organizers\' events and unknown stores', async () => {
+      const venue = (await organizer.api('POST', '/v1/venues', smallTheatre)).json<VenueResponse>();
+      const draft = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<{ id: string }>();
+      const other = await createOrganizer(t, 'rival');
+      const onSale = await driver.theatre();
+      const anyone = new Client(t.http);
+
+      expect((await anyone.request('GET', store)).body).not.toContain(draft.id);
+      expect((await anyone.request('GET', `${store}/events/${draft.id}`)).statusCode).toBe(404);
+      expect((await anyone.request('GET', `/v1/store/${other.slug}/events/${onSale.event.id}`)).statusCode).toBe(404);
+      expect((await anyone.request('GET', '/v1/store/no-such-store')).statusCode).toBe(404);
+    });
+  });
+
+  describe('buying', () => {
+    it('takes a signed-in buyer from seats to a paid booking', async () => {
+      const onSale = await driver.theatre();
+      const buyer = await signInBuyer(t);
+
+      const hold = (await holdFloor(buyer, onSale, 2)).json<Hold>();
+      const opened = await buyer.request('POST', `${store}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } });
+      expect(opened.statusCode).toBe(201);
+      const checkout = opened.json<Checkout>();
+      await driver.deliver(driver.buyerPays(checkout));
+
+      const paid = await eventually(
+        async () => (await buyer.request('GET', `${store}/checkouts/${checkout.id}`)).json<Checkout>(),
+        (current) => current.status === 'completed',
+      );
+      expect(paid).toMatchObject({ status: 'completed', amountMinor: 199_800 });
+    });
+
+    it('needs a signed-in buyer; an organizer key is not one', async () => {
+      const onSale = await driver.theatre();
+
+      expect((await holdFloor(new Client(t.http), onSale)).statusCode).toBe(401);
+      expect((await organizer.api('POST', `${store}/events/${onSale.event.id}/holds`, {})).statusCode).toBe(401);
+    });
+
+    it('gives a buyer no organizer access', async () => {
+      const onSale = await driver.theatre();
+      const buyer = await signInBuyer(t);
+
+      expect((await buyer.request('GET', `/v1/events/${onSale.event.id}`)).statusCode).toBe(403);
+      expect((await buyer.request('POST', `/v1/events/${onSale.event.id}/holds`, { body: {} })).statusCode).toBe(403);
+    });
+
+    it('keeps one buyer\'s hold and checkout from every other buyer', async () => {
+      const onSale = await driver.theatre();
+      const [asha, ravi] = [await signInBuyer(t), await signInBuyer(t)];
+      const hold = (await holdFloor(asha, onSale)).json<Hold>();
+
+      expect((await ravi.request('GET', `${store}/holds/${hold.id}`)).statusCode).toBe(404);
+      expect((await ravi.request('DELETE', `${store}/holds/${hold.id}`)).statusCode).toBe(404);
+      expect((await ravi.request('POST', `${store}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } })).statusCode).toBe(404);
+
+      const checkout = (await asha.request('POST', `${store}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } })).json<Checkout>();
+      expect((await ravi.request('GET', `${store}/checkouts/${checkout.id}`)).statusCode).toBe(404);
+      expect((await asha.request('GET', `${store}/checkouts/${checkout.id}`)).statusCode).toBe(200);
+    });
+
+    it('never replays one buyer\'s response to another who sends the same Idempotency-Key', async () => {
+      const onSale = await driver.theatre();
+      const [asha, ravi] = [await signInBuyer(t), await signInBuyer(t)];
+      const key = { 'idempotency-key': 'order-1' };
+
+      const first = (await holdFloor(asha, onSale, 1, key)).json<Hold>();
+      const retried = (await holdFloor(asha, onSale, 1, key)).json<Hold>();
+      const others = (await holdFloor(ravi, onSale, 1, key)).json<Hold>();
+
+      expect(retried.id).toBe(first.id);
+      expect(others.id).not.toBe(first.id);
+    });
+  });
+
+  it('shows a hold with its seats named and the server time to count down from', async () => {
+    const onSale = await driver.theatre();
+    const [stalls] = onSale.venue.sections;
+    const buyer = await signInBuyer(t);
+    const { seatIds } = (await buyer.request('GET', `${store}/events/${onSale.event.id}/sections/${stalls?.id}/seats`)).json<{ seatIds: string[] }>();
+    const placed = await buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, { body: { seatIds: [seatIds[6], seatIds[0]] } });
+
+    const hold = (await buyer.request('GET', `${store}/holds/${placed.json<Hold>().id}`)).json<{ seats: object[]; now: string }>();
+    expect(hold.seats).toEqual([
+      { section: 'Stalls', row: 'A', number: 1 },
+      { section: 'Stalls', row: 'B', number: 2 },
+    ]);
+    expect(Math.abs(Date.parse(hold.now) - t.clock.now().getTime())).toBeLessThan(5_000);
+  });
+
+  it('lets only a signed-in person add a passkey, bound to the storefront host', async () => {
+    const path = '/v1/auth/passkey/generate-register-options';
+    expect((await new Client(t.http).request('GET', path)).statusCode).toBe(401);
+    const options = (await (await signInBuyer(t)).request('GET', path)).json<object>();
+    expect(options).toMatchObject({ rp: { id: 'localhost' }, authenticatorSelection: { residentKey: 'required', userVerification: 'required' } });
+  });
+
+  describe('free tickets', () => {
+    it('are claimed without a payment, once, and only by the buyer holding them', async () => {
+      const paid = await driver.theatre();
+      const draft = await organizer.api('POST', '/v1/events', {
+        venueId: paid.venue.id,
+        name: 'Open Mic',
+        startsAt: '2030-01-15T14:30:00.000Z',
+        ticketTypes: [{ name: 'Entry', priceMinor: 0, currency: 'INR', sectionIds: paid.venue.sections.map((section) => section.id) }],
+      });
+      const event = draft.json<{ id: string }>();
+      await organizer.api('POST', `/v1/events/${event.id}/publish`);
+      const [buyer, stranger] = [await signInBuyer(t), await signInBuyer(t)];
+      const body = { generalAdmission: [{ sectionId: paid.venue.sections[1]?.id, quantity: 2 }] };
+      const hold = (await buyer.request('POST', `${store}/events/${event.id}/holds`, { body })).json<Hold>();
+
+      const checkout = await buyer.request('POST', `${store}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } });
+      expect([checkout.statusCode, code(checkout)]).toEqual([422, 'checkout.nothing_to_pay']);
+      expect((await stranger.request('POST', `${store}/holds/${hold.id}/claim`)).statusCode).toBe(404);
+
+      expect((await buyer.request('POST', `${store}/holds/${hold.id}/claim`)).statusCode).toBe(201);
+      expect((await buyer.request('POST', `${store}/holds/${hold.id}/claim`)).statusCode).toBe(409);
+      const wallet = (await buyer.request('GET', `${store}/tickets`)).body;
+      expect(wallet.match(/Open Mic/g)).toHaveLength(2);
+    });
+
+    it('cannot be claimed when they have a price', async () => {
+      const buyer = await signInBuyer(t);
+      const hold = (await holdFloor(buyer, await driver.theatre())).json<Hold>();
+      const claim = await buyer.request('POST', `${store}/holds/${hold.id}/claim`);
+      expect([claim.statusCode, code(claim)]).toEqual([422, 'hold.not_free']);
+    });
+  });
+
+  describe('one hold per buyer and event', () => {
+    it('refuses a second hold and names the first, until it is released', async () => {
+      const onSale = await driver.theatre();
+      const buyer = await signInBuyer(t);
+      const hold = (await holdFloor(buyer, onSale)).json<Hold>();
+
+      const second = await holdFloor(buyer, onSale);
+      expect(second.statusCode).toBe(409);
+      expect(second.json()).toMatchObject({ code: 'hold.already_active', details: { holdId: hold.id } });
+
+      expect((await buyer.request('DELETE', `${store}/holds/${hold.id}`)).statusCode).toBe(204);
+      expect((await holdFloor(buyer, onSale)).statusCode).toBe(201);
+    });
+
+    it('lets only one of several simultaneous requests through', async () => {
+      const onSale = await driver.theatre();
+      const buyer = await signInBuyer(t);
+
+      const answers = await Promise.all(Array.from({ length: 5 }, () => holdFloor(buyer, onSale)));
+
+      expect(answers.map((res) => res.statusCode).toSorted()).toEqual([201, 409, 409, 409, 409]);
+      const winner = answers.find((res) => res.statusCode === 201)?.json<Hold>();
+      for (const refused of answers.filter((res) => res.statusCode === 409)) {
+        expect(refused.json()).toMatchObject({ code: 'hold.already_active', details: { holdId: winner?.id } });
+      }
+    });
+
+    it('does not count an expired hold, and gives its places back', async () => {
+      const onSale = await driver.theatre();
+      const buyer = await signInBuyer(t);
+      const lapsed = (await holdFloor(buyer, onSale, 3)).json<Hold>();
+      t.clock.advance(HOLD_TTL_SECONDS + 1);
+
+      expect((await buyer.request('GET', `${store}/holds/${lapsed.id}`)).json()).toMatchObject({ status: 'expired' });
+      expect((await holdFloor(buyer, onSale, 1)).statusCode).toBe(201);
+      const [held] = await ownerQuery<{ held: string }>('select sum(held) as held from ga_buckets where event_id = $1', [onSale.event.id]);
+      expect(Number(held?.held)).toBe(1);
+    });
+  });
+});

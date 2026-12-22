@@ -10,5 +10,6 @@ import { WebhooksController } from './webhooks.controller.js';
   imports: [InventoryModule],
   controllers: [CheckoutController, WebhooksController],
   providers: [CheckoutService, RefundsService, ReconciliationService],
+  exports: [CheckoutService],
 })
 export class CheckoutModule {}

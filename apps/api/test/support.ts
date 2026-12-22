@@ -24,6 +24,8 @@ export function testEnv(): Env {
     DATABASE_URL: inject('databaseUrl'),
     VALKEY_URL: inject('valkeyUrl'),
     BETTER_AUTH_SECRET: 'test-only-secret-0123456789abcdef0123456789',
+    KAFKA_BROKERS: ['127.0.0.1:1'],
+    TICKET_SIGNING_KEY: 'a2F0YWFyLWxvY2FsLWRldi10aWNrZXQta2V5LTAwMDE',
     SMTP_URL: 'smtp://localhost:1',
     MAIL_FROM: 'Kataar <test@kataar.local>',
     RATE_LIMIT_PER_MINUTE: 0,
@@ -136,6 +138,22 @@ export async function signUpVerified(t: TestApp, email: string, name: string): P
   return client;
 }
 
+/** The code in the last sign-in mail to this address. */
+export function signInCodeFor(t: TestApp, email: string): string {
+  const code = t.mail.sent.findLast((m) => m.to === email)?.text.match(/\b\d{8}\b/)?.[0];
+  if (!code) throw new Error(`No sign-in code mailed to ${email}`);
+  return code;
+}
+
+/** Signs a buyer in with an emailed code, which creates the account on first use. */
+export async function signInBuyer(t: TestApp, email = uniqueEmail('buyer')): Promise<Client> {
+  const buyer = new Client(t.http);
+  await buyer.request('POST', '/v1/auth/email-otp/send-verification-otp', { body: { email, type: 'sign-in' } });
+  const res = await buyer.request('POST', '/v1/auth/sign-in/email-otp', { body: { email, otp: signInCodeFor(t, email) } });
+  if (res.statusCode !== 200) throw new Error(`Buyer sign-in failed: ${res.statusCode} ${res.body}`);
+  return buyer;
+}
+
 /** Inserts organizations directly as the schema owner (bypassing the API) for database-level tests. */
 export async function seedOrganizations(count: number): Promise<string[]> {
   const pool = new Pool({ connectionString: inject('ownerDatabaseUrl') });
@@ -159,6 +177,8 @@ export async function seedOrganizations(count: number): Promise<string[]> {
 export interface Organizer {
   owner: Client;
   orgId: string;
+  /** The organization's name in storefront URLs. */
+  slug: string;
   /** For clients outside this process, such as an API started as a child process. */
   apiKey: string;
   /** Calls the API as this organization's API key. */
@@ -173,15 +193,14 @@ export interface Organizer {
 /** A verified owner with a fresh organization and an API key for it. */
 export async function createOrganizer(t: TestApp, label = 'organizer'): Promise<Organizer> {
   const owner = await signUpVerified(t, uniqueEmail(label), `${label} owner`);
-  const org = await owner.request('POST', '/v1/auth/organization/create', {
-    body: { name: `${label} org`, slug: `${label}-${randomUUID().slice(0, 8)}` },
-  });
+  const slug = `${label}-${randomUUID().slice(0, 8)}`;
+  const org = await owner.request('POST', '/v1/auth/organization/create', { body: { name: `${label} org`, slug } });
   const orgId = org.json<{ id: string }>().id;
   const key = await owner.request('POST', '/v1/api-keys', { body: { name: 'tests' } });
   const apiKey = key.json<{ key: string }>().key;
   const api: Organizer['api'] = (method, url, body, headers = {}) =>
     t.http.inject({ method, url, payload: body, headers: { authorization: `Bearer ${apiKey}`, ...headers } });
-  return { owner, orgId, apiKey, api };
+  return { owner, orgId, slug, apiKey, api };
 }
 
 /** Invites a new user as a plain member of the organizer's org and returns them signed in, acting in that org. */

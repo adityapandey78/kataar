@@ -35,6 +35,11 @@ export function assertConfirmable(hold: { status: HoldStatus; expiresAt: Date },
   }
 }
 
+/** An active hold past its expiry reads as expired, even before anything has taken its seats back. */
+export function visibleHoldStatus(hold: { status: HoldStatus; expiresAt: Date }, now: Date): HoldStatus {
+  return hold.status === 'active' && now.getTime() >= hold.expiresAt.getTime() ? 'expired' : hold.status;
+}
+
 export type ReleaseAction = 'free_inventory' | 'nothing';
 
 /** Releasing twice is safe; releasing sold tickets is not allowed. */

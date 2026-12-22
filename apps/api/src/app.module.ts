@@ -14,6 +14,8 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CheckoutModule } from './modules/checkout/checkout.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { PaymentsModule } from './modules/payments/payment-providers.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
+import { StoreModule } from './modules/store/store.module.js';
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { PaymentsModule } from './modules/payments/payment-providers.js';
     CatalogModule,
     PaymentsModule,
     CheckoutModule,
+    StoreModule,
+    RealtimeModule,
     WorkflowsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: DomainErrorFilter }],

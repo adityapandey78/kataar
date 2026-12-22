@@ -367,7 +367,7 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
   (a capacity). An event maps each section to one ticket type through `event_sections`, whose primary key
   `(event_id, section_id)` makes a second price for a section impossible. One currency per event.
 - **Alternatives considered:** price per seat (huge payloads, rarely needed); seat geometry now (PLAN.md wants it for
-  the PixiJS map in Phase 3, not needed to sell).
+  the PixiJS map in Phase 3, not needed to sell; added there, see `phase-3.md` D23).
 - **Consequences:** a section cannot be split into price zones yet. Validation lives in pure functions
   (`seat-layout.ts`, `event-rules.ts`) with DTOs checking only shape and size.
 - **Revisit when:** organizers ask for price tiers inside a section or presale codes (Phase 5).

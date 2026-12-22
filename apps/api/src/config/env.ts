@@ -11,7 +11,15 @@ const envSchema = z
     WEB_URL: z.url(),
     DATABASE_URL: z.url(),
     VALKEY_URL: z.url(),
+    /** Comma-separated host:port list. Only the worker connects to Kafka. */
+    KAFKA_BROKERS: z
+      .string()
+      .min(1)
+      .default('localhost:9192')
+      .transform((brokers) => brokers.split(',').map((broker) => broker.trim())),
     BETTER_AUTH_SECRET: z.string().min(32),
+    /** Signs ticket QR codes (Ed25519): 32 random bytes in base64url. Changing it invalidates codes scanners know. */
+    TICKET_SIGNING_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
     SMTP_URL: z.url(),
     MAIL_FROM: z.string().min(3),
     /** Requests per minute from one client address; 0 turns the limit off (load tests). */

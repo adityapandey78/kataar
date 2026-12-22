@@ -1,0 +1,14 @@
+'use client';
+import { Button } from '@/components/ui/button';
+
+export default function ErrorPage() {
+  return (
+    <main className="mx-auto max-w-[84rem] px-5 pt-32 lg:px-10">
+      <h1 className="display text-[clamp(3.75rem,10vw,9rem)]">That did not load</h1>
+      <p className="mt-6 mb-8 max-w-lg text-lg text-mute">Something went wrong on our side. Tickets you hold or have bought are safe.</p>
+      <Button tone="rani" onClick={() => window.location.reload()}>
+        Try again
+      </Button>
+    </main>
+  );
+}

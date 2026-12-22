@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { Placement, StageSpec } from '../../../modules/catalog/domain/seat-layout.js';
 import { EVENT_STATUSES } from '../../../modules/catalog/domain/event-rules.js';
 import { tenantIsolation, tenantOrgId } from './rls.js';
 
@@ -15,6 +16,7 @@ export const venues = pgTable(
     name: text('name').notNull(),
     timezone: text('timezone').notNull(),
     capacity: integer('capacity').notNull(),
+    stage: jsonb('stage').$type<StageSpec>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique('venues_org_id_unique').on(table.orgId, table.id), tenantIsolation(table.orgId)],
@@ -33,6 +35,8 @@ export const venueSections = pgTable(
     name: text('name').notNull(),
     kind: sectionKind('kind').notNull(),
     capacity: integer('capacity').notNull(),
+    // Null for every section of a venue without a map.
+    placement: jsonb('placement').$type<Placement>(),
   },
   (table) => [
     unique('venue_sections_org_id_unique').on(table.orgId, table.id),

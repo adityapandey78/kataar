@@ -25,14 +25,14 @@ export class VenuesService {
   create(principal: Principal, input: CreateVenueDto) {
     assertManager(principal);
     const sections = input.sections.map(toSectionSpec);
-    const { capacity } = validateVenueLayout(sections);
+    const { capacity } = validateVenueLayout(sections, input.stage);
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const venue = oneRow(
         await tx
           .insert(venues)
-          .values({ orgId, name: input.name, timezone: input.timezone, capacity })
+          .values({ orgId, name: input.name, timezone: input.timezone, capacity, stage: input.stage })
           .returning({ id: venues.id }),
       );
 
@@ -40,7 +40,7 @@ export class VenuesService {
         const savedSection = oneRow(
           await tx
             .insert(venueSections)
-            .values({ orgId, venueId: venue.id, name: section.name, kind: section.kind, capacity: sectionCapacity(section) })
+            .values({ orgId, venueId: venue.id, name: section.name, kind: section.kind, capacity: sectionCapacity(section), placement: section.placement })
             .returning({ id: venueSections.id }),
         );
         if (section.kind === 'reserved') await insertSeats(tx, orgId, savedSection.id, section.rows);
@@ -64,13 +64,13 @@ export class VenuesService {
 /** Reads a venue inside the caller's tenant transaction; row-level security hides other organizations' venues. */
 export async function findVenue(tx: Tx, venueId: string) {
   const [venue] = await tx
-    .select({ id: venues.id, name: venues.name, timezone: venues.timezone, capacity: venues.capacity, createdAt: venues.createdAt })
+    .select({ id: venues.id, name: venues.name, timezone: venues.timezone, capacity: venues.capacity, stage: venues.stage, createdAt: venues.createdAt })
     .from(venues)
     .where(eq(venues.id, venueId));
   if (!venue) throw new NotFoundException('Venue not found');
 
   const sections = await tx
-    .select({ id: venueSections.id, name: venueSections.name, kind: venueSections.kind, capacity: venueSections.capacity })
+    .select({ id: venueSections.id, name: venueSections.name, kind: venueSections.kind, capacity: venueSections.capacity, placement: venueSections.placement })
     .from(venueSections)
     .where(eq(venueSections.venueId, venueId))
     .orderBy(venueSections.id);
@@ -78,11 +78,12 @@ export async function findVenue(tx: Tx, venueId: string) {
 }
 
 function toSectionSpec(section: SectionDto): SectionSpec {
+  const { name, placement } = section;
   switch (section.kind) {
     case 'reserved':
-      return { name: section.name, kind: 'reserved', rows: section.rows ?? [] };
+      return { name, placement, kind: 'reserved', rows: section.rows ?? [] };
     case 'general_admission':
-      return { name: section.name, kind: 'general_admission', capacity: section.capacity ?? 0 };
+      return { name, placement, kind: 'general_admission', capacity: section.capacity ?? 0 };
   }
 }
 

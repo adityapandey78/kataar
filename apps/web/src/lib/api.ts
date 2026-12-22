@@ -1,0 +1,33 @@
+/** Works in the browser and while rendering on the server; layout.tsx hands the server's value to the browser. */
+export const apiUrl =
+  (typeof document === 'undefined' ? process.env.API_URL : document.documentElement.dataset.apiUrl) ?? 'http://localhost:4100';
+
+/** An error the API answered with. `code` is stable; `message` is written for people. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | null,
+    message: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** Calls the API as whoever is signed in. */
+export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object): Promise<T> {
+  const response = await fetch(apiUrl + path, {
+    method,
+    credentials: 'include',
+    ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+  if (response.status === 204) return undefined as T;
+  const answer: unknown = await response.json().catch(() => null);
+  if (response.ok) return answer as T;
+  const { code = null, message, details } = (answer ?? {}) as { code?: string; message?: string | string[]; details?: Record<string, unknown> };
+  throw new ApiError(response.status, code, [message ?? 'Something went wrong. Try again.'].flat().join('. '), details);
+}
+
+/** What to tell the person. A failed fetch has only a technical message, so it is replaced. */
+export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'We could not reach Kataar. Check your connection and try again.');

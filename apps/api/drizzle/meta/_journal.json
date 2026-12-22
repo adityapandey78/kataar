@@ -64,6 +64,48 @@
       "when": 1797529334292,
       "tag": "0008_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797955283609,
+      "tag": "0009_buyers",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797955438909,
+      "tag": "0010_tickets",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797955637581,
+      "tag": "0011_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797957588979,
+      "tag": "0012_seat_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797959536810,
+      "tag": "0013_passkeys",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797962690252,
+      "tag": "0014_venue_map",
+      "breakpoints": true
     }
   ]
 }

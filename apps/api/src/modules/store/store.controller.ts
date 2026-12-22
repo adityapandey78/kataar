@@ -1,0 +1,90 @@
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
+import type { Buyer } from '../../common/types/principal.js';
+import { CheckoutService } from '../checkout/checkout.service.js';
+import { StartCheckoutDto } from '../checkout/dto/start-checkout.dto.js';
+import { PlaceHoldDto } from '../inventory/dto/place-hold.dto.js';
+import { HoldsService } from '../inventory/holds.service.js';
+import { TicketsService } from '../tickets/tickets.service.js';
+import { BuyerGuard, CurrentBuyer } from './buyer.guard.js';
+import { StoreService } from './store.service.js';
+
+/** What anyone can see of an organizer's store. */
+@Controller('v1/store/:store')
+export class StoreController {
+  constructor(private readonly stores: StoreService) {}
+
+  @Get()
+  async home(@Param('store') slug: string) {
+    const { orgId, ...store } = await this.stores.find(slug);
+    return { ...store, events: await this.stores.upcomingEvents(orgId) };
+  }
+
+  @Get('events/:eventId')
+  async event(@Param('store') slug: string, @Param('eventId', ParseUUIDPipe) eventId: string) {
+    const { orgId } = await this.stores.find(slug);
+    return this.stores.event(orgId, eventId);
+  }
+}
+
+/** What a signed-in buyer does in it, on their own holds, checkouts and tickets only. */
+@Controller('v1/store/:store')
+@UseGuards(BuyerGuard)
+export class BuyerController {
+  constructor(
+    private readonly holds: HoldsService,
+    private readonly checkout: CheckoutService,
+    private readonly tickets: TicketsService,
+  ) {}
+
+  @Post('events/:eventId/holds')
+  placeHold(@CurrentBuyer() buyer: Buyer, @Param('eventId', ParseUUIDPipe) eventId: string, @Body() body: PlaceHoldDto) {
+    return this.holds.place(buyer, eventId, body);
+  }
+
+  @Get('holds/:id')
+  hold(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+    return this.holds.get(buyer, id);
+  }
+
+  @Delete('holds/:id')
+  @HttpCode(204)
+  releaseHold(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.holds.release(buyer, id);
+  }
+
+  /** For free tickets; anything with a price goes through a checkout. */
+  @Post('holds/:id/claim')
+  claimFree(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+    return this.holds.claimFree(buyer, id);
+  }
+
+  /** 201 with a new checkout, or 200 with the one already open for this hold. */
+  @Post('holds/:id/checkout')
+  async startCheckout(
+    @CurrentBuyer() buyer: Buyer,
+    @Param('id', ParseUUIDPipe) holdId: string,
+    @Body() body: StartCheckoutDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { checkout, created } = await this.checkout.start(buyer, holdId, body.provider);
+    void reply.status(created ? 201 : 200);
+    return checkout;
+  }
+
+  @Get('checkouts/:id')
+  getCheckout(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+    return this.checkout.get(buyer.orgId, id, buyer.userId);
+  }
+
+  @Get('tickets')
+  wallet(@CurrentBuyer() buyer: Buyer) {
+    return this.tickets.wallet(buyer.orgId, buyer.userId);
+  }
+
+  @Get('tickets/:id/codes')
+  @Header('cache-control', 'no-store')
+  ticketCodes(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+    return this.tickets.codes(buyer.orgId, buyer.userId, id);
+  }
+}

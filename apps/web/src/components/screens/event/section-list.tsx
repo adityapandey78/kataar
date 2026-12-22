@@ -1,0 +1,64 @@
+import { Button } from '@/components/ui/button';
+import { formatCount, formatPrice } from '@/lib/format';
+import { priceColours } from '@/lib/price-colours';
+import type { EventSection } from '@/lib/types';
+import type { EventScreenProps } from '../props';
+import { Stepper } from './stepper';
+
+const FEW = 20;
+
+type Props = EventScreenProps & { canChoose: boolean; closed: boolean };
+
+export function SectionList({ event, map, availability, quantities, selection, busy, canChoose, closed, onOpenSection, onQuantity }: Props) {
+  const colours = map && priceColours(event.sections); // the map's legend
+  const roomLeft = event.maxTicketsPerHold - selection.count;
+  return (
+    <>
+      <ul>
+        {event.sections.map((section) => {
+          const left = availability[section.id]?.left ?? null;
+          const quantity = quantities[section.id] ?? 0;
+          const gone = left === 0 && quantity === 0;
+          const quiet = gone || closed;
+          return (
+            <li key={section.id} id={`section-${section.id}`} className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-4 border-b border-line py-6 lg:gap-x-8 ${canChoose ? 'lg:grid-cols-[1fr_9rem_10rem]' : ''}`}>
+              <div className="min-w-0">
+                <h3 className={`text-xl leading-tight font-bold tracking-[-0.01em] lg:text-2xl ${quiet ? 'text-mute' : ''}`}>{section.name}</h3>
+                <p className="mt-1 text-mute">
+                  {colours && <span aria-hidden className="mr-2 inline-block size-3 rounded-[3px]" style={{ background: colours[section.id] }} />}
+                  {section.ticketType}
+                  {!closed && <PlacesLeft section={section} left={left} />}
+                </p>
+              </div>
+              <p className={`display figures self-start text-right text-[1.75rem] lg:self-center lg:text-4xl ${quiet ? 'text-faint' : ''}`}>{formatPrice(section.priceMinor, section.currency)}</p>
+              {canChoose && !gone && (
+                <div className="max-lg:col-span-2">
+                  {section.kind === 'reserved' ? (
+                    <Button size="small" className="w-full" onClick={() => onOpenSection(section.id)}>
+                      Pick seats<span className="sr-only"> in {section.name}</span>
+                    </Button>
+                  ) : (
+                    <Stepper name={section.name} value={quantity} max={quantity + Math.min(roomLeft, left ?? roomLeft)} disabled={busy} onChange={(next) => onQuantity(section.id, next)} />
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {canChoose && <p className="mt-4 text-[0.9375rem] text-faint">Up to {event.maxTicketsPerHold} tickets each time.</p>}
+    </>
+  );
+}
+
+function PlacesLeft({ section, left }: { section: EventSection; left: number | null }) {
+  if (left === null) return null;
+  const noun = section.kind === 'reserved' ? 'seats' : 'places';
+  if (left === 0) return <span className="block font-semibold text-ink">Sold out</span>;
+  if (left <= FEW) return <span className="block font-bold text-rani">Only {left} left</span>;
+  return (
+    <span className="figures block">
+      {formatCount(left)} {noun} left
+    </span>
+  );
+}

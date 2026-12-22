@@ -10,7 +10,7 @@ import type { Principal } from '../../common/types/principal.js';
 import { ENV, type Env } from '../../config/env.js';
 import { auditActorFor } from '../audit/audit-actor.js';
 import { AuditService } from '../audit/audit.service.js';
-import { assertManager } from '../auth/permissions.js';
+import { assertManager, buyerScope } from '../auth/permissions.js';
 import { HoldsService } from '../inventory/holds.service.js';
 import { salePostings } from '../ledger/domain/postings.js';
 import { postEntry } from '../ledger/ledger.js';
@@ -67,19 +67,20 @@ export class CheckoutService {
 
   /** Opens a payment for a hold, or returns the checkout already open for it (`created: false`). */
   async start(principal: Principal, holdId: string, providerName: PaymentProviderName) {
-    assertManager(principal);
+    const buyerId = buyerScope(principal);
     const provider = this.providers.find(providerName);
     if (!provider) throw new DomainError('payments.provider_unavailable', `Payments through ${providerName} are not available`);
     const { orgId } = principal;
 
     const opening = await this.tenantDb.withTenant(orgId, async (tx) => {
-      const hold = await this.holdsService.lockForCheckout(tx, holdId);
+      const hold = await this.holdsService.lockForCheckout(tx, holdId, buyerId);
       const columns = { id: checkouts.id, provider: checkouts.provider, status: checkouts.status, createdAt: checkouts.createdAt };
       if (hold.checkoutId !== null) {
         const existing = oneRow(await tx.select(columns).from(checkouts).where(eq(checkouts.id, hold.checkoutId)));
         if (existing.provider !== providerName) throw new ConflictError('checkout.exists', `This hold is being paid for through ${existing.provider}`);
         return { ...existing, ...hold, holdId, created: false };
       }
+      if (hold.totalMinor === 0) throw new DomainError('checkout.nothing_to_pay', 'These tickets are free; claim them instead');
       const checkout = oneRow(
         await tx
           .insert(checkouts)
@@ -167,7 +168,8 @@ export class CheckoutService {
     return this.get(orgId, checkoutId);
   }
 
-  async get(orgId: string, checkoutId: string): Promise<CheckoutView> {
+  /** With `buyerId`, only a checkout of that buyer's own hold. */
+  async get(orgId: string, checkoutId: string, buyerId: string | null = null): Promise<CheckoutView> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [checkout] = await tx
         .select({
@@ -185,7 +187,7 @@ export class CheckoutService {
         })
         .from(checkouts)
         .innerJoin(holds, eq(holds.id, checkouts.holdId))
-        .where(eq(checkouts.id, checkoutId));
+        .where(and(eq(checkouts.id, checkoutId), buyerId === null ? undefined : eq(holds.buyerId, buyerId)));
       if (!checkout) throw new NotFoundException('Checkout not found');
       const refundList = await tx
         .select({ id: refunds.id, reason: refunds.reason, status: refunds.status, amountMinor: refunds.amountMinor })
