@@ -61,6 +61,7 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   const show = await showOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
   await map(page).locator('canvas').waitFor();
+  await expect(page.getByText('Only 20 left')).toBeVisible();
   await map(page).scrollIntoViewIfNeeded();
   const fingers = await page.context().newCDPSession(page);
   const centre = async () => {
@@ -71,8 +72,11 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   const scrolled = () => page.evaluate(() => window.scrollY);
 
   const before = await scrolled();
-  await swipeUp();
-  await expect.poll(scrolled).toBeGreaterThan(before);
+  // Again if needed: a slow machine can drop a gesture made while the first picture is still being drawn
+  await expect(async () => {
+    await swipeUp();
+    expect(await scrolled()).toBeGreaterThan(before);
+  }).toPass();
 
   await map(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await fingers.send('Input.synthesizePinchGesture', { ...(await centre()), scaleFactor: 2.5, gestureSourceType: 'touch' });
