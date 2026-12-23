@@ -64,6 +64,12 @@ test('the shared package depends on neither the apps nor any library', () => {
   for (const refused of ['zod', '@/common/a', '../../../../apps/api/src/a.ts']) assert.equal(only(file, `import { a } from '${refused}';`).length, 1, refused);
 });
 
+test('the SDK depends on nothing of ours', () => {
+  const file = 'packages/sdk/src/client.ts';
+  assert.deepEqual(only(file, "import type { B } from './generated.ts';"), []);
+  for (const refused of ['@kataar/shared', '../../shared/src/a.ts']) assert.equal(only(file, `import { a } from '${refused}';`).length, 1, refused);
+});
+
 test('one table is changed by one module; others may read it, and a Map is no table', () => {
   const schema = { [`${API}/common/db/schema/a.ts`]: "export const holds = pgTable('holds', {});" };
   const inventory = { [`${API}/modules/inventory/services/a.ts`]: 'await tx.update(holds).set({}); seen.delete(eventId);' };

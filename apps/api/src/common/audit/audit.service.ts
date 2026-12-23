@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { desc } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
 import { auditEvents } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -25,11 +24,5 @@ export class AuditService {
   /** For changes made outside our transactions (e.g. by the auth library). */
   recordForOrg(orgId: string, event: AuditEventInput): Promise<void> {
     return this.tenantDb.withTenant(orgId, (tx) => this.record(tx, orgId, event));
-  }
-
-  list(orgId: string, limit: number) {
-    return this.tenantDb.withTenant(orgId, (tx) =>
-      tx.select().from(auditEvents).orderBy(desc(auditEvents.createdAt)).limit(limit),
-    );
   }
 }

@@ -1,11 +1,9 @@
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
-import { callProvider, type CapturedPaymentPage, type CreatePaymentRequest, InvalidWebhookError, LIST_PAGE_SIZE, type PaymentEvent, type PaymentProvider, PaymentProviderError, type ProviderPayment, type ProviderRefund, readResponse, type RefundRequest, signaturesMatch, singleHeader, type WebhookHeaders, webhookJson } from '@/modules/payments/providers/payment-provider.js';
+import { callRazorpay, type RazorpayCredentials, unixSeconds } from '@/modules/payments/providers/razorpay-api.js';
+import { type CapturedPaymentPage, type CreatePaymentRequest, InvalidWebhookError, LIST_PAGE_SIZE, type PaymentEvent, type PaymentProvider, PaymentProviderError, type ProviderPayment, type ProviderRefund, readResponse, type RefundRequest, signaturesMatch, singleHeader, type WebhookHeaders, webhookJson } from '@/modules/payments/providers/payment-provider.js';
 
-export interface RazorpayConfig {
-  apiUrl: string;
-  keyId: string;
-  keySecret: string;
+export interface RazorpayConfig extends RazorpayCredentials {
   webhookSecret: string;
 }
 
@@ -147,13 +145,6 @@ export class RazorpayProvider implements PaymentProvider {
   }
 
   private call(method: 'GET' | 'POST', path: string, body?: object): Promise<unknown> {
-    const credentials = Buffer.from(`${this.config.keyId}:${this.config.keySecret}`).toString('base64');
-    return callProvider('razorpay', `${this.config.apiUrl}${path}`, {
-      method,
-      headers: { authorization: `Basic ${credentials}`, 'content-type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    return callRazorpay(this.config, method, path, body);
   }
 }
-
-const unixSeconds = (date: Date) => Math.floor(date.getTime() / 1000);

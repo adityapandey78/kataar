@@ -14,10 +14,9 @@ import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { usePages } from '@/common/hooks/use-pages';
 import { useRefresh } from '@/common/hooks/use-refresh';
-import { fetchOrders } from '@/common/services/sales';
+import { fetchOrders, fetchSoldShows } from '@/common/services/sales';
 import { OrderTools } from '@/modules/orders/components/order-tools';
 import { countNew, type Filters, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
-import { fetchSoldShows } from '@/modules/orders/services/orders-api';
 
 /** Scrolled further than this, someone is reading rows that must not move. */
 const SCROLLED_PX = 160;

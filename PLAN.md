@@ -140,7 +140,8 @@ into its own service only when load data says so.
 | **inventory** (core) | Seat state, GA capacity, holds | See 3.1 |
 | **gate** | Waiting room, admission | See 3.2 |
 | **checkout** | Orders, payment intents, the checkout workflow | DBOS durable workflow; idempotency keys on every POST |
-| **payments** | Razorpay + Stripe adapters, webhooks, refunds, payouts | Two real providers behind one interface; Razorpay Route / Stripe Connect for organizer payouts |
+| **payments** | Razorpay + Stripe adapters, webhooks, refunds | Two real providers behind one interface |
+| **payouts** | Organizers' shares to their banks | Razorpay Route only: Stripe does not offer this to platforms in India. Add Stripe Connect with a company it supports |
 | **ledger** | Accounts, double-entry journal, balances, reconciliation | Append-only, balanced at write time, corrections by reversal only |
 | **tickets** | Issuance, wallet, rotating QR, transfers, face-value resale | Ed25519-signed rotating codes, verifiable offline |
 | **entry** | Scanner PWA, check-in sync | Offline-first, syncs scans, flags duplicates |
@@ -333,7 +334,7 @@ the waiting room would protect. Three pull requests:
    audit log, public API docs, TypeScript SDK. On-sale settings for the queue and caps come with Phase 5.
 - **DoD:** a new organizer signs up, builds a venue, runs an on-sale and receives a test payout without touching the
   database by hand.
-- **Status:** part 1 built. Of part 2, everything is built but the visual seat-map editor: events, venues as lists of
+- **Status:** part 1 built. Part 3 is built; the SDK is not published yet. Of part 2, everything is built but the visual seat-map editor: events, venues as lists of
   sections, orders, refunds, money, the buyer's home, and Explore. Screens: `docs/product-flows.md`. Decisions: `docs/decisions/phase-4.md`.
 
 ### Phase 5: Gate and Shield

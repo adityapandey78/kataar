@@ -3,6 +3,7 @@ import type { PaymentProviderName } from '@kataar/shared';
 import { ENV, type Env } from '@/config/env.js';
 import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
 import { RazorpayProvider } from '@/modules/payments/providers/razorpay.js';
+import { RazorpayRoute } from '@/modules/payments/providers/razorpay-route.js';
 import { StripeProvider } from '@/modules/payments/providers/stripe.js';
 
 /** The payment providers this deployment has credentials for. */
@@ -10,17 +11,14 @@ import { StripeProvider } from '@/modules/payments/providers/stripe.js';
 export class PaymentProviders {
   private readonly enabled = new Map<PaymentProviderName, PaymentProvider>();
 
+  /** Pays organizers. Null without Razorpay's credentials. */
+  readonly route: RazorpayRoute | null = null;
+
   constructor(@Inject(ENV) env: Env) {
     if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET) {
-      this.enabled.set(
-        'razorpay',
-        new RazorpayProvider({
-          apiUrl: env.RAZORPAY_API_URL,
-          keyId: env.RAZORPAY_KEY_ID,
-          keySecret: env.RAZORPAY_KEY_SECRET,
-          webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
-        }),
-      );
+      const credentials = { apiUrl: env.RAZORPAY_API_URL, keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET };
+      this.enabled.set('razorpay', new RazorpayProvider({ ...credentials, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET }));
+      this.route = new RazorpayRoute(credentials);
     }
     if (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET) {
       this.enabled.set(

@@ -41,6 +41,19 @@ export interface DayRange {
   to: string;
 }
 
+/** From an address, which may say anything. */
+export const readRange = (from: string | null, to: string | null): DayRange | null => (isDay(from) && isDay(to) && from <= to ? { from, to } : null);
+
+/** 31 February has the right shape, but comes back as another day. The years at both ends of the calendar have no day before or after. */
+function isDay(text: string | null): text is string {
+  if (!text || !/^\d{4}-\d\d-\d\d$/.test(text)) return false;
+  if (text < '2000' || text >= '2100') return false;
+  return !Number.isNaN(utc(text)) && addDays(text, 0) === text;
+}
+
+/** How many days a range has. */
+export const daysIn = ({ from, to }: DayRange): number => (utc(to) - utc(from)) / DAY_MS + 1;
+
 export interface Limits {
   min?: string;
   max?: string;

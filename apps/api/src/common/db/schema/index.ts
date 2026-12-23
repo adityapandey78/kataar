@@ -6,5 +6,7 @@ export * from '@/common/db/schema/idempotency.js';
 export * from '@/common/db/schema/inventory.js';
 export * from '@/common/db/schema/ledger.js';
 export * from '@/common/db/schema/checkout.js';
+export * from '@/common/db/schema/payouts.js';
 export * from '@/common/db/schema/tickets.js';
 export * from '@/common/db/schema/outbox.js';
+export * from '@/common/db/schema/webhooks.js';

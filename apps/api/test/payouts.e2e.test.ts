@@ -1,0 +1,241 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Json, PayoutsView } from '@kataar/shared';
+import { PayoutsService } from '@/modules/payouts/services/payouts.service.js';
+import { CheckoutDriver, entriesFor, eventually, ledgerFor, openTestStore, type ProviderName, type TestStore } from '@test/checkout-driver.js';
+import { publishedEvent, smallTheatre } from '@test/fixtures.js';
+import { createOrganizer, inviteMember, type Organizer, ownerQuery } from '@test/support.js';
+
+const DAY = 24 * 3600;
+const BANK = { holderName: 'Indie Nights', accountNumber: '5010 0012 345678', ifsc: 'hdfc0001234' };
+const DETAILS = { ...BANK, legalName: 'Indie Nights LLP', businessType: 'llp', pan: 'abcde1234f' };
+/** Two seats at 2,500 rupees, less the 2% fee and its GST. */
+const SHARE = 2 * 244_100;
+
+describe('payouts (e2e)', () => {
+  let store: TestStore;
+  let organizer: Organizer;
+  let driver: CheckoutDriver;
+
+  beforeAll(async () => {
+    store = await openTestStore('payouts');
+  });
+  afterAll(() => store.close());
+  beforeEach(async () => {
+    store.fake.refuseTransfers = null;
+    organizer = await createOrganizer(store.t, 'payee');
+    driver = new CheckoutDriver(store.t, organizer, store.fake);
+  });
+
+  const setUp = (body: object = DETAILS, who = organizer) => who.owner.request('POST', '/v1/payout-account', { body });
+  const view = async (who = organizer) => (await who.api('GET', '/v1/payouts')).json<Json<PayoutsView>>();
+  const runPayouts = () => store.t.app.get(PayoutsService).runNow();
+  const sentTo = (who = organizer) => store.fake.transfersTo(who.orgId);
+  const statuses = async () => (await view()).payouts.map(({ status }) => status);
+  const settled = (status: string) => eventually(statuses, (all) => all[0] === status);
+  const accountAtRazorpay = () => [...store.fake.linkedAccounts.values()].find(({ reference }) => reference === organizer.orgId)!;
+  /** A payout as a crash leaves it: in the database, and not on its way. */
+  const writtenDown = async (amountMinor: number) => {
+    const [{ id }] = (await ownerQuery<{ id: string }>("insert into payouts (org_id, provider_account_id, amount_minor, currency, created_at) values ($1, $2, $3, 'INR', now()) returning id", [organizer.orgId, accountAtRazorpay().id, amountMinor])) as [{ id: string }];
+    return id;
+  };
+  /** Sells two seats of an event that starts in `days`. */
+  const sell = async (days = 1, provider: ProviderName = 'razorpay') => {
+    const startsAt = new Date(store.t.clock.now().getTime() + days * DAY * 1000).toISOString();
+    const opened = await driver.openCheckout(provider, await publishedEvent(organizer.api, smallTheatre, { startsAt }));
+    await driver.deliver(driver.buyerPays(opened.checkout));
+    await driver.settled(opened.checkout.id, (current) => current.status === 'completed');
+    return { checkoutId: opened.checkout.id, eventId: opened.event.event.id };
+  };
+
+  it('pays an event two days after it starts, once, and follows it to the bank', async () => {
+    await setUp();
+    const { eventId, checkoutId } = await sell(1);
+    expect((await view()).upcoming).toMatchObject([{ event: { id: eventId }, amountMinor: SHARE }]);
+
+    store.t.clock.advance(3 * DAY - 60);
+    await runPayouts();
+    expect(sentTo()).toEqual([]);
+
+    store.t.clock.advance(120);
+    await Promise.all([runPayouts(), runPayouts()]);
+    await settled('sent');
+    await runPayouts();
+    expect(sentTo()).toMatchObject([{ amount: SHARE, currency: 'INR' }]);
+    const during = await view();
+    expect(during).toMatchObject({ upcoming: [], payouts: [{ status: 'sent', amountMinor: SHARE, bankReference: null, events: [{ id: eventId, amountMinor: SHARE }] }] });
+
+    const bankReference = store.fake.bankReceives(sentTo()[0]!.id);
+    await runPayouts();
+    expect((await view()).payouts).toMatchObject([{ status: 'paid', bankReference }]);
+    const ledger = await ledgerFor(checkoutId, during.payouts[0]!.id);
+    expect([ledger.organizer_payable, Object.values(ledger).reduce((sum, balance) => sum + balance, 0)]).toEqual([0, 0]);
+  });
+
+  it('pays several events together, and takes a late refund from the next payout', async () => {
+    await setUp();
+    const first = await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    await settled('sent');
+
+    await driver.refund(first.checkoutId);
+    await runPayouts();
+    expect(await statuses()).toEqual(['sent']);
+    expect((await view()).upcoming).toMatchObject([{ event: { id: first.eventId }, amountMinor: -SHARE }]);
+
+    await sell(1);
+    await sell(1);
+    await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    await eventually(() => sentTo().length, (count) => count === 2);
+    expect(sentTo()[1]).toMatchObject({ amount: 2 * SHARE });
+    expect((await view()).payouts[0]!.events).toHaveLength(4);
+    expect((await view()).upcoming).toEqual([]);
+  });
+
+  it('owes the money again when Razorpay refuses, and pays it the next day', async () => {
+    await setUp();
+    await sell(1);
+    store.t.clock.advance(3 * DAY);
+    store.fake.refuseTransfers = 'Insufficient balance';
+    await runPayouts();
+    await settled('failed');
+    const failed = (await view()).payouts[0]!;
+    expect((await entriesFor(failed.id)).toSorted()).toEqual(['payout', 'payout_returned']);
+    expect((await view()).upcoming).toMatchObject([{ amountMinor: SHARE }]);
+
+    store.fake.refuseTransfers = null;
+    await runPayouts();
+    await settled('sent');
+    expect(await statuses()).toEqual(['sent', 'failed']);
+    expect(sentTo()).toHaveLength(1);
+  });
+
+  it('sends one that a crash left written down but never sent', async () => {
+    await setUp();
+    const { eventId } = await sell(1);
+    store.t.clock.advance(3 * DAY);
+    const id = await writtenDown(SHARE);
+    await ownerQuery('insert into payout_lines (org_id, payout_id, event_id, amount_minor) values ($1, $2, $3, $4)', [organizer.orgId, id, eventId, SHARE]);
+
+    await runPayouts();
+    await settled('sent');
+    expect(sentTo()).toHaveLength(1);
+  });
+
+  it('pays nothing without an account, or while Razorpay is still checking it', async () => {
+    await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    expect(await statuses()).toEqual([]);
+
+    store.fake.activation = 'under_review';
+    await setUp();
+    store.fake.activation = 'activated';
+    expect((await view()).account?.status).toBe('checking');
+    store.t.clock.advance(2 * DAY);
+    accountAtRazorpay().activation = 'activated';
+    await runPayouts();
+    await settled('sent');
+    expect((await view()).account?.status).toBe('active');
+  });
+
+  it('pays nothing for a day after the bank account changes, and tells every owner', async () => {
+    await setUp();
+    await sell(1);
+    store.t.clock.advance(3 * DAY);
+    const res = await organizer.owner.request('PUT', '/v1/payout-account/bank', { body: { ...BANK, accountNumber: '99990000111122' } });
+    expect(res.statusCode).toBe(204);
+    expect(store.t.mail.sent.filter(({ text }) => text.includes('ending in 1122'))).toHaveLength(1);
+
+    await runPayouts();
+    expect(await statuses()).toEqual([]);
+    store.t.clock.advance(DAY);
+    await runPayouts();
+    await settled('sent');
+    expect((await view()).account).toMatchObject({ holderName: 'Indie Nights', accountLast4: '1122' });
+  });
+
+  it('holds back a payout already written down when the bank account changes', async () => {
+    await setUp();
+    await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await writtenDown(SHARE);
+    await organizer.owner.request('PUT', '/v1/payout-account/bank', { body: { ...BANK, accountNumber: '99990000111122' } });
+
+    await runPayouts();
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect([sentTo(), await statuses()]).toEqual([[], ['pending']]);
+    // Within the quick retries of the same workflow
+    store.t.clock.advance(DAY);
+    await settled('sent');
+    expect(sentTo()).toHaveLength(1);
+  });
+
+  it('tells the owners and writes down who asked, also when the answer to a bank change is lost', async () => {
+    await setUp();
+    store.fake.failNext(503);
+    const res = await organizer.owner.request('PUT', '/v1/payout-account/bank', { body: { ...BANK, accountNumber: '99990000333344' } });
+    expect(res.json()).toMatchObject({ code: 'payouts.provider_unavailable' });
+    expect(store.t.mail.sent.filter(({ text }) => text.includes('ending in 3344'))).toHaveLength(1);
+    const audit = (await organizer.owner.request('GET', '/v1/audit-events?limit=100')).json<{ data: { action: string }[] }>();
+    expect(audit.data.map(({ action }) => action)).toContain('payout_account.change_requested');
+  });
+
+  it('notices an account Razorpay stops paying, whatever is wrong with an older payout', async () => {
+    await setUp();
+    await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    await settled('sent');
+    await ownerQuery("update payouts set provider_transfer_id = 'trf_gone' where org_id = $1", [organizer.orgId]);
+    accountAtRazorpay().activation = 'suspended';
+    await runPayouts();
+    expect((await view()).account?.status).toBe('needs_attention');
+  });
+
+  it('leaves out what Stripe took', async () => {
+    await setUp();
+    await sell(1, 'stripe');
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    expect(await view()).toMatchObject({ upcoming: [], payouts: [], elsewhere: [{ currency: 'INR', amountMinor: SHARE }] });
+  });
+
+  it('gives Razorpay the details and keeps none of them', async () => {
+    expect((await setUp()).statusCode).toBe(204);
+    expect(accountAtRazorpay().details).toMatchObject({ legal_info: { pan: 'ABCDE1234F' }, settlement_accounts: [{ bank_account: { account_number: '50100012345678', code: 'HDFC0001234' } }] });
+
+    const tables = await ownerQuery<{ name: string }>("select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
+    for (const { name } of tables) {
+      const [{ found }] = (await ownerQuery<{ found: string }>(`select count(*) as found from "${name}" as row where row::text ~ 'ABCDE1234F|50100012345678'`)) as [{ found: string }];
+      expect([name, Number(found)]).toEqual([name, 0]);
+    }
+  });
+
+  it('says what is wrong with the details, and changes nothing', async () => {
+    for (const wrong of [{ pan: 'ABCDE' }, { ifsc: 'HDFC1001234' }, { accountNumber: '12' }, { businessType: 'circus' }, { legalName: '  ' }]) {
+      expect((await setUp({ ...DETAILS, ...wrong })).statusCode).toBe(400);
+    }
+    store.fake.failNext(400);
+    const refused = await setUp();
+    expect([refused.statusCode, refused.json<{ code: string }>().code]).toEqual([422, 'payout_account.refused']);
+    store.fake.failNext(503);
+    expect((await setUp()).json()).toMatchObject({ code: 'payouts.provider_unavailable' });
+    expect((await view()).account).toBeNull();
+    expect((await organizer.owner.request('PUT', '/v1/payout-account/bank', { body: BANK })).json()).toMatchObject({ code: 'payout_account.missing' });
+    expect((await setUp()).statusCode).toBe(204);
+    expect((await setUp()).json()).toMatchObject({ code: 'payout_account.exists' });
+  });
+
+  it('lets only an owner say where the money goes, and shows nobody another organization', async () => {
+    const admin = await inviteMember(store.t, organizer, 'admin');
+    expect((await admin.request('POST', '/v1/payout-account', { body: DETAILS })).statusCode).toBe(403);
+    expect((await organizer.api('POST', '/v1/payout-account', DETAILS)).statusCode).toBe(403);
+    await setUp();
+    await sell(1);
+    const other = await createOrganizer(store.t, 'stranger');
+    expect(await view(other)).toEqual({ now: expect.any(String), account: null, upcoming: [], payouts: [], elsewhere: [] });
+  });
+});

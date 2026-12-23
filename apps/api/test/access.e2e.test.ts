@@ -9,11 +9,14 @@ const ATTEMPTS: Record<Permission, (client: Client) => ReturnType<Client['reques
   'organization.update': (client) => client.request('POST', '/v1/auth/organization/update', { body: { data: { name: 'Renamed' } } }),
   'team.manage': (client) => client.request('GET', '/v1/team'),
   'api_key.manage': (client) => client.request('GET', '/v1/api-keys'),
+  'webhook.manage': (client) => client.request('GET', '/v1/webhooks'),
   'audit.read': (client) => client.request('GET', '/v1/audit-events'),
   'catalog.write': (client) => client.request('POST', `/v1/events/${SOME_ID}/publish`),
   'sale.operate': (client) => client.request('DELETE', `/v1/holds/${SOME_ID}`),
   'order.read': (client) => client.request('GET', `/v1/checkouts/${SOME_ID}`),
   'order.refund': (client) => client.request('POST', `/v1/checkouts/${SOME_ID}/refund`),
+  'payout.read': (client) => client.request('GET', '/v1/payouts'),
+  'payout_account.manage': (client) => client.request('PUT', '/v1/payout-account/bank', { body: { holderName: 'Indie Nights', accountNumber: '50100012345678', ifsc: 'HDFC0001234' } }),
 };
 
 const invite = (client: Client, role: string, email = uniqueEmail('invitee')) =>

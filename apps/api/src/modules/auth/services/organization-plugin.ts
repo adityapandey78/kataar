@@ -84,7 +84,7 @@ export const organizationPlugin = ({ webUrl, sendMail, audit, roleOf }: Deps) =>
           actor: whoeverAsked(),
           action: 'member.role_updated',
           target: { type: 'member', id: member.id },
-          metadata: { from: previousRole, to: member.role },
+          metadata: { userId: member.userId, from: previousRole, to: member.role },
         }),
       afterCreateInvitation: ({ invitation, inviter, organization: org }) =>
         audit(org.id, {

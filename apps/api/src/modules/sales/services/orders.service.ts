@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, exists, inArray, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
-import type { OrderList, OrderRow, OrderStatus, OrderView } from '@kataar/shared';
+import { type OrderList, type OrderRow, type OrderStatus, type OrderView, REFERENCE_LENGTH } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { bookings, checkouts, events, holds, refunds, tickets, ticketTypes, user, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -10,10 +10,12 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { OrdersQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { saleSplit } from '@/modules/sales/services/receipts.js';
 
-const REFERENCE_LENGTH = 8;
 const reference = sql<string>`upper(right(${holds.id}::text, ${sql.raw(String(REFERENCE_LENGTH))}))`;
 
 const status = sql<OrderStatus>`case ${checkouts.status} when 'refunding' then 'refunding' when 'refunded' then 'refunded' else 'sold' end`;
+
+/** When it was sold, or when money was first asked for. */
+export const placedAt = sql<Date>`coalesce(${bookings.createdAt}, ${checkouts.createdAt}, ${holds.createdAt})`;
 
 /** An order is a hold that was sold, or one that took money. Holds that ran out are not. Its id is the hold's. */
 @Injectable()
@@ -47,7 +49,7 @@ export class OrdersService {
   }
 }
 
-type FoundOrder = OrderRow & Pick<OrderView, 'checkoutId' | 'venue'> & { providerPaymentId: string | null };
+export type FoundOrder = OrderRow & Pick<OrderView, 'checkoutId' | 'venue'> & { providerPaymentId: string | null };
 
 interface Wanted {
   eventId?: string | undefined;
@@ -58,7 +60,7 @@ interface Wanted {
   limit: number;
 }
 
-function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Promise<FoundOrder[]> {
+export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Promise<FoundOrder[]> {
   const sold = tx
     .select({ holdId: bookings.holdId })
     .from(bookings)
@@ -88,7 +90,7 @@ function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Promise<F
       reference,
       status,
       refundRefused: exists(refusedRefund(tx)).mapWith(Boolean) as SQL<boolean>,
-      createdAt: sql<Date>`coalesce(${bookings.createdAt}, ${checkouts.createdAt}, ${holds.createdAt})`.mapWith(holds.createdAt),
+      createdAt: placedAt.mapWith(holds.createdAt),
       event: { id: events.id, name: events.name, startsAt: events.startsAt, timezone: venues.timezone },
       buyer: { name: user.name, email: user.email },
       tickets: sql<number>`(select count(*)::int from ${tickets} where ${tickets.bookingId} = ${bookings.id})`,

@@ -21,6 +21,12 @@ export const JOURNAL_ENTRY_KINDS = [
   'payment_to_refund',
   // The gateway paid a refund out to the buyer.
   'refund',
+  // The buyer's bank sent a paid refund back: it is owed to them again.
+  'refund_returned',
+  // An organizer's share was sent to their bank account.
+  'payout',
+  // A payout did not leave, so the organizer is owed it again.
+  'payout_returned',
 ] as const;
 export type JournalEntryKind = (typeof JOURNAL_ENTRY_KINDS)[number];
 

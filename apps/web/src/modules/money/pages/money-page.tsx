@@ -5,10 +5,12 @@ import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Panel } from '@/common/components/panel';
 import { ReceiptPaper } from '@/common/components/receipt';
+import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { formatMoney } from '@/common/helpers/format';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchMoney, type Money } from '@/common/services/sales';
+import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { ShowMoney } from '@/modules/money/components/show-money';
 
 export function MoneyPage() {
@@ -16,11 +18,12 @@ export function MoneyPage() {
 }
 
 function Ledger() {
-  const { active } = useAccount();
+  const { active, can } = useAccount();
   const { data, error, reload } = useLoaded(fetchMoney);
   return (
     <Page showId={data?.shows[0]?.event.id}>
       <PageTitle>Money</PageTitle>
+      <MoneyTabs />
       {(error || !data) && <Waiting error={error} onRetry={reload} />}
       {data?.totals.length === 0 && <p className="border-t border-line pt-6 text-xl">No money yet. The first paid ticket starts this receipt.</p>}
       {data && data.totals.length > 0 && (
@@ -32,6 +35,7 @@ function Ledger() {
                 <Outside total={total} />
               </div>
             ))}
+            {can('payout.read') && <ActionLink href="/dashboard/money/payouts">See when it is paid</ActionLink>}
           </div>
           <Panel title="By event">
             <ShowMoney shows={data.shows} />

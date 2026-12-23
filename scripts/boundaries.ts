@@ -14,7 +14,8 @@ interface Place {
 }
 
 const ROOT = /^apps\/(api|web)\/src\//;
-const SHARED = 'packages/shared/src/';
+/** Packages stand alone: `shared` also runs in the browser, and `sdk` in other people's software. */
+const PACKAGE = /^packages\/(\w+)\/src\//;
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s(?:[^'";]*?\sfrom\s*)?'([^']+)'|\bimport\('([^']+)'\)/g;
 
 /** Areas that must not know who uses them, and what they may import besides themselves. */
@@ -23,9 +24,10 @@ const MAY_IMPORT: Record<string, string[]> = {
   config: ['config', 'common'],
   modules: ['modules', 'common', 'config'],
   worker: ['worker', 'common', 'config'],
+  openapi: ['openapi', 'modules', 'common', 'config'],
 };
-/** These also run in plain Node (`pnpm demo`, the browser tests' API), which does not know `@/`. */
-const RUN_BY_NODE = /^apps\/(web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/payment-providers)\.ts$)/;
+/** These also run in plain Node (`pnpm demo`, the browser tests' API, the SDK), which does not know `@/`. */
+const RUN_BY_NODE = /^(packages\/|apps\/(web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/payment-providers)\.ts$))/;
 /** The only common code business rules may use: no framework, database or network. */
 const DOMAIN_MAY_USE = /\/common\/(constants|types|errors\/domain-error|events\/domain-events|mail\/mail\.service)\b/;
 
@@ -33,8 +35,9 @@ export function findViolations(sources: Sources): string[] {
   const violations: string[] = [];
 
   for (const [file, source] of Object.entries(sources)) {
-    if (file.startsWith(SHARED)) {
-      if (!file.includes('.spec.')) violations.push(...sharedViolations(file, source));
+    const root = PACKAGE.exec(file);
+    if (root) {
+      if (!file.includes('.spec.')) violations.push(...packageViolations(file, source, root));
       continue;
     }
     if (!RUN_BY_NODE.test(file)) {
@@ -79,11 +82,10 @@ export function apiModuleUses(sources: Sources): Map<string, Set<string>> {
   return uses;
 }
 
-/** The shared package runs in the browser, in Node and in tests, so it may use nothing but itself. */
-const sharedViolations = (file: string, source: string): string[] =>
+const packageViolations = (file: string, source: string, [root, name]: RegExpExecArray): string[] =>
   importsOf(source)
-    .filter((specifier) => !targetOf(file, specifier)?.startsWith(SHARED))
-    .map((specifier) => `${file}: the shared package may not import ${specifier}`);
+    .filter((specifier) => !targetOf(file, specifier)?.startsWith(root))
+    .map((specifier) => `${file}: the ${name} package may not import ${specifier}`);
 
 // ponytail: sees drizzle's insert, update and delete, not SQL written by hand (stockEvent's insert into event_seats);
 // parse those strings too if a module starts writing its tables that way.

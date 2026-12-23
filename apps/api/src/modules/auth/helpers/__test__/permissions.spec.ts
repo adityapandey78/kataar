@@ -24,8 +24,8 @@ describe('assertCan', () => {
     expect(allowedTo(user(role))).toEqual(ROLE_PERMISSIONS[role]);
   });
 
-  it('lets an API key run the business but not decide who has access to it', () => {
-    expect(allowedTo(apiKey)).toEqual(['audit.read', 'catalog.write', 'sale.operate', 'order.read', 'order.refund']);
+  it('lets an API key run the business but not decide who has access to it or where the money goes', () => {
+    expect(allowedTo(apiKey)).toEqual(['catalog.write', 'sale.operate', 'order.read', 'order.refund', 'payout.read']);
   });
 
   it('never lets a buyer act for the organization', () => {

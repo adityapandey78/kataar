@@ -7,6 +7,8 @@ export interface JournalEntry {
   orgId: string;
   kind: JournalEntryKind;
   referenceId: string;
+  /** Which time, for what can happen again to the same reference. Left out: the first. */
+  attempt?: number;
   currency: string;
   postings: Posting[];
 }
@@ -19,8 +21,8 @@ export async function postEntry(tx: Tx, entry: JournalEntry): Promise<boolean> {
   assertBalanced(entry.postings);
   const [created] = await tx
     .insert(journalEntries)
-    .values({ orgId: entry.orgId, kind: entry.kind, referenceId: entry.referenceId, currency: entry.currency })
-    .onConflictDoNothing({ target: [journalEntries.orgId, journalEntries.kind, journalEntries.referenceId] })
+    .values({ orgId: entry.orgId, kind: entry.kind, referenceId: entry.referenceId, attempt: entry.attempt, currency: entry.currency })
+    .onConflictDoNothing({ target: [journalEntries.orgId, journalEntries.kind, journalEntries.referenceId, journalEntries.attempt] })
     .returning({ id: journalEntries.id });
   if (!created) return false;
 

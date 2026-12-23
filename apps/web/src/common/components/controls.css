@@ -111,7 +111,6 @@
     overflow-wrap: anywhere;
     cursor: pointer;
     outline: none;
-    scroll-margin-block: 0.25rem;
   }
   .drop-option[data-active] {
     background: color-mix(in oklab, var(--color-ink) 12%, transparent);

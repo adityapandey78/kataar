@@ -12,10 +12,16 @@ export type Money = Json<MoneyView>;
 export type Receipt = NonNullable<Sales['money']>;
 
 /** Leaves out what is not set, so an empty filter is no filter. */
-const query = (values: Record<string, string | number | null | undefined>) =>
+export const query = (values: Record<string, string | number | null | undefined>) =>
   new URLSearchParams(Object.entries(values).flatMap(([key, value]) => (value ? [[key, String(value)]] : []))).toString();
 
 export const fetchShows = (when: ShowListName, page: { cursor?: string | null; limit?: number } = {}) => api<Shows>('GET', `/v1/events?${query({ when, ...page })}`);
+
+/** Every show that can have orders: what is coming, then what is over. */
+export async function fetchSoldShows() {
+  const lists = await Promise.all([fetchShows('upcoming', { limit: 100 }), fetchShows('over', { limit: 100 })]);
+  return lists.flatMap(({ shows }) => shows);
+}
 
 export const fetchSales = (eventId: string) => api<Sales>('GET', `/v1/events/${encodeURIComponent(eventId)}/sales`);
 

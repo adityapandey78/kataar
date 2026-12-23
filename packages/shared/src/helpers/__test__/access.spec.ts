@@ -3,12 +3,13 @@ import { ORG_ROLES, PERMISSIONS } from '../../constants/access.ts';
 import { can, isOrgRole } from '../access.ts';
 
 describe('roles', () => {
-  it('gives owners and admins everything', () => {
-    for (const permission of PERMISSIONS) expect([can('owner', permission), can('admin', permission)]).toEqual([true, true]);
+  it('gives owners everything, and admins all but the say over where the money goes', () => {
+    expect(PERMISSIONS.filter((permission) => !can('owner', permission))).toEqual([]);
+    expect(PERMISSIONS.filter((permission) => !can('admin', permission))).toEqual(['payout_account.manage']);
   });
 
   it('lets only owners and admins change who has access', () => {
-    for (const permission of ['team.manage', 'api_key.manage', 'audit.read', 'organization.update'] as const) {
+    for (const permission of ['team.manage', 'api_key.manage', 'webhook.manage', 'audit.read', 'organization.update'] as const) {
       expect(ORG_ROLES.filter((role) => can(role, permission))).toEqual(['owner', 'admin']);
     }
   });

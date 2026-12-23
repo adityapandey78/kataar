@@ -1,0 +1,3640 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kataar API",
+    "version": "1",
+    "description": "Sell tickets from your own software. Every route needs an API key, which an owner or admin makes under Settings, Developers."
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "paths": {
+    "/v1/venues": {
+      "get": {
+        "operationId": "venues.list",
+        "tags": [
+          "venues"
+        ],
+        "summary": "List your venues",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List your venues",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "venues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "city": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "description": "IANA, such as Asia/Kolkata."
+                          },
+                          "capacity": {
+                            "type": "integer"
+                          },
+                          "sections": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "reserved",
+                                    "general_admission"
+                                  ]
+                                },
+                                "capacity": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "kind",
+                                "capacity"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "city",
+                          "timezone",
+                          "capacity",
+                          "sections"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "venues"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "venues.create",
+        "tags": [
+          "venues"
+        ],
+        "summary": "Add a venue with its seats",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVenue"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Add a venue with its seats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/venues/{id}": {
+      "get": {
+        "operationId": "venues.get",
+        "tags": [
+          "venues"
+        ],
+        "summary": "Read one venue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "operationId": "events.list",
+        "tags": [
+          "events"
+        ],
+        "summary": "List your events and how they sell",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "when",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "draft",
+                "over"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List your events and how they sell",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "now": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "shows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventRow"
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Send it back as `cursor` for the next page. Null on the last one."
+                    }
+                  },
+                  "required": [
+                    "now",
+                    "shows",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "events.create",
+        "tags": [
+          "events"
+        ],
+        "summary": "Create a draft event",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Create a draft event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}": {
+      "get": {
+        "operationId": "events.get",
+        "tags": [
+          "events"
+        ],
+        "summary": "Read one event as it is set up",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one event as it is set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "events.change",
+        "tags": [
+          "events"
+        ],
+        "summary": "Replace a draft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replace a draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/publish": {
+      "post": {
+        "operationId": "events.publish",
+        "tags": [
+          "events"
+        ],
+        "summary": "Put a draft on sale",
+        "description": "From then on its seats and prices are fixed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now."
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Put a draft on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/close": {
+      "post": {
+        "operationId": "events.close",
+        "tags": [
+          "events"
+        ],
+        "summary": "Stop selling",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stop selling",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/reopen": {
+      "post": {
+        "operationId": "events.reopen",
+        "tags": [
+          "events"
+        ],
+        "summary": "Sell again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sell again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/description": {
+      "put": {
+        "operationId": "events.describe",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change the description, also while on sale",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "description"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the description, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/sales": {
+      "get": {
+        "operationId": "events.sales",
+        "tags": [
+          "events"
+        ],
+        "summary": "How one event sells, section by section",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How one event sells, section by section",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "now": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "show": {
+                      "$ref": "#/components/schemas/EventRow"
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "holdTtlSeconds": {
+                      "type": "integer"
+                    },
+                    "maxTicketsPerHold": {
+                      "type": "integer"
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "capacity": {
+                            "type": "integer"
+                          },
+                          "sold": {
+                            "type": "integer"
+                          },
+                          "held": {
+                            "type": "integer"
+                          },
+                          "available": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "reserved",
+                              "general_admission"
+                            ]
+                          },
+                          "ticketType": {
+                            "type": "string"
+                          },
+                          "priceMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "currency": {
+                            "type": "string",
+                            "description": "ISO 4217, such as INR."
+                          }
+                        },
+                        "required": [
+                          "capacity",
+                          "sold",
+                          "held",
+                          "available",
+                          "id",
+                          "name",
+                          "kind",
+                          "ticketType",
+                          "priceMinor",
+                          "currency"
+                        ]
+                      }
+                    },
+                    "money": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Receipt"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "now",
+                    "show",
+                    "description",
+                    "holdTtlSeconds",
+                    "maxTicketsPerHold",
+                    "sections",
+                    "money"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/availability": {
+      "get": {
+        "operationId": "events.availability",
+        "tags": [
+          "events"
+        ],
+        "summary": "Places left in each section",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Places left in each section",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "eventId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sectionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "reserved",
+                              "general_admission"
+                            ]
+                          },
+                          "capacity": {
+                            "type": "integer"
+                          },
+                          "available": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "sectionId",
+                          "kind",
+                          "capacity",
+                          "available"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "eventId",
+                    "sections"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/seats": {
+      "get": {
+        "operationId": "events.seats",
+        "tags": [
+          "events"
+        ],
+        "summary": "Every seat of a section and whether it is free",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sectionId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every seat of a section and whether it is free",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seats": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "seatId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "rowLabel": {
+                            "type": "string"
+                          },
+                          "seatNumber": {
+                            "type": "integer"
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "seatId",
+                          "rowLabel",
+                          "seatNumber",
+                          "available"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "seats"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/holds": {
+      "post": {
+        "operationId": "holds.place",
+        "tags": [
+          "holds"
+        ],
+        "summary": "Hold seats or places for a buyer",
+        "description": "All of them or none. They are free again when the hold expires.",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewHold"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Hold seats or places for a buyer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hold"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/holds/{id}/confirm": {
+      "post": {
+        "operationId": "holds.confirm",
+        "tags": [
+          "holds"
+        ],
+        "summary": "Sell a hold outside of Kataar",
+        "description": "For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sell a hold outside of Kataar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/holds/{id}": {
+      "delete": {
+        "operationId": "holds.release",
+        "tags": [
+          "holds"
+        ],
+        "summary": "Give a hold back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Give a hold back"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/holds/{holdId}/checkout": {
+      "post": {
+        "operationId": "checkouts.start",
+        "tags": [
+          "checkouts"
+        ],
+        "summary": "Take payment for a hold",
+        "description": "Answers 201 with a new checkout, or 200 with the one this hold already has.",
+        "parameters": [
+          {
+            "name": "holdId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "razorpay",
+                      "stripe"
+                    ]
+                  }
+                },
+                "required": [
+                  "provider"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Take payment for a hold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Take payment for a hold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/checkouts/{id}": {
+      "get": {
+        "operationId": "checkouts.get",
+        "tags": [
+          "checkouts"
+        ],
+        "summary": "Read one checkout",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one checkout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/checkouts/{id}/refund": {
+      "post": {
+        "operationId": "checkouts.refund",
+        "tags": [
+          "checkouts"
+        ],
+        "summary": "Refund a whole order",
+        "description": "The tickets stop working at once. The money arrives when the payment provider pays it out.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Refund a whole order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/refunds/{id}/retry": {
+      "post": {
+        "operationId": "refunds.retry",
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Try a refused refund again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Try a refused refund again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "operationId": "orders.list",
+        "tags": [
+          "orders"
+        ],
+        "summary": "List orders, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sold",
+                "refunding",
+                "refunded"
+              ]
+            }
+          },
+          {
+            "name": "refundRefused",
+            "in": "query",
+            "required": false,
+            "description": "Only orders whose money the payment provider would not send back.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Part of the buyer's email address, or the order's reference.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 254
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List orders, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderRow"
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Send it back as `cursor` for the next page. Null on the last one."
+                    }
+                  },
+                  "required": [
+                    "orders",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/orders/{id}": {
+      "get": {
+        "operationId": "orders.get",
+        "tags": [
+          "orders"
+        ],
+        "summary": "Read one order with its buyer and tickets",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one order with its buyer and tickets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/money": {
+      "get": {
+        "operationId": "money.earned",
+        "tags": [
+          "money"
+        ],
+        "summary": "What you earned, in all and per event",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What you earned, in all and per event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "type": "string",
+                            "description": "ISO 4217, such as INR."
+                          },
+                          "salesMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "refundedMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "feeMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "gstMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "yoursMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "owedToBuyersMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "outsideMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "salesMinor",
+                          "refundedMinor",
+                          "feeMinor",
+                          "gstMinor",
+                          "yoursMinor",
+                          "owedToBuyersMinor",
+                          "outsideMinor"
+                        ]
+                      }
+                    },
+                    "shows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "type": "string",
+                            "description": "ISO 4217, such as INR."
+                          },
+                          "salesMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "refundedMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "feeMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "gstMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "yoursMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "event": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "startsAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "timezone": {
+                                "type": "string",
+                                "description": "IANA, such as Asia/Kolkata."
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "startsAt",
+                              "timezone"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "salesMinor",
+                          "refundedMinor",
+                          "feeMinor",
+                          "gstMinor",
+                          "yoursMinor",
+                          "event"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "totals",
+                    "shows"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/payouts": {
+      "get": {
+        "operationId": "money.payouts",
+        "tags": [
+          "money"
+        ],
+        "summary": "What was paid to your bank, and what comes next",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What was paid to your bank, and what comes next",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payouts"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/reports/sales": {
+      "get": {
+        "operationId": "reports.sales",
+        "tags": [
+          "reports"
+        ],
+        "summary": "Sales by day and by event",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "A day in India, included.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "A day in India, included. At most a year after `from`.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sales by day and by event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/reports/orders.csv": {
+      "get": {
+        "operationId": "reports.ordersFile",
+        "tags": [
+          "reports"
+        ],
+        "summary": "Every order of a period as CSV",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "A day in India, included.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "A day in India, included. At most a year after `from`.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every order of a period as CSV",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "booking": {
+      "post": {
+        "operationId": "webhooks.booking",
+        "summary": "A booking was confirmed or cancelled",
+        "description": "Sent to the addresses under Settings, Developers, and signed as described on standardwebhooks.com. Answer with any 2xx status within ten seconds, or it is sent again for 3 days.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any text of up to 255 characters. Sent again with the same key within 24 hours, a request does nothing twice: it gets the first answer. While the first is still running that is 409 `idempotency.in_progress`: ask again.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "Refused, and why",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holdId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217, such as INR."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seatIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "generalAdmission": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sectionId",
+                "quantity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "holdId",
+          "eventId",
+          "totalMinor",
+          "currency",
+          "createdAt",
+          "seatIds",
+          "generalAdmission"
+        ]
+      },
+      "ChangedEvent": {
+        "type": "object",
+        "properties": {
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "music",
+              "comedy",
+              "theatre",
+              "dance",
+              "sports",
+              "festival",
+              "workshop",
+              "talk",
+              "other"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "With its offset, such as 2027-01-10T19:30:00+05:30."
+          },
+          "holdTtlSeconds": {
+            "type": "integer",
+            "description": "How long a buyer has to pay."
+          },
+          "maxTicketsPerHold": {
+            "type": "integer"
+          },
+          "ticketTypes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "priceMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "currency": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 3,
+                  "description": "ISO 4217, such as INR."
+                },
+                "sectionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 100
+                }
+              },
+              "required": [
+                "name",
+                "priceMinor",
+                "currency",
+                "sectionIds"
+              ]
+            },
+            "maxItems": 50
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now."
+          }
+        },
+        "required": [
+          "venueId",
+          "name",
+          "startsAt",
+          "ticketTypes"
+        ]
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holdId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "razorpay",
+              "stripe"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "opening",
+              "awaiting_payment",
+              "completed",
+              "refunding",
+              "refunded",
+              "failed",
+              "expired"
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217, such as INR."
+          },
+          "clientParams": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the payment provider's own checkout needs to open."
+          },
+          "bookingId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "late_payment",
+                    "duplicate_payment",
+                    "organizer_request"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "succeeded",
+                    "failed"
+                  ]
+                },
+                "amountMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                }
+              },
+              "required": [
+                "id",
+                "reason",
+                "status",
+                "amountMinor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "holdId",
+          "provider",
+          "status",
+          "amountMinor",
+          "currency",
+          "clientParams",
+          "bookingId",
+          "failureReason",
+          "createdAt",
+          "expiresAt",
+          "refunds"
+        ]
+      },
+      "Event": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "music",
+              "comedy",
+              "theatre",
+              "dance",
+              "sports",
+              "festival",
+              "workshop",
+              "talk",
+              "other"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "closed"
+            ]
+          },
+          "holdTtlSeconds": {
+            "type": "integer"
+          },
+          "maxTicketsPerHold": {
+            "type": "integer"
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string",
+            "description": "Differs after every change."
+          },
+          "ticketTypes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "priceMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "sectionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "priceMinor",
+                "currency",
+                "sectionIds"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "venueId",
+          "name",
+          "description",
+          "category",
+          "startsAt",
+          "status",
+          "holdTtlSeconds",
+          "maxTicketsPerHold",
+          "publishedAt",
+          "createdAt",
+          "version",
+          "ticketTypes"
+        ]
+      },
+      "EventRow": {
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "type": "integer"
+          },
+          "sold": {
+            "type": "integer"
+          },
+          "held": {
+            "type": "integer"
+          },
+          "available": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "closed"
+            ]
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "venue": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string",
+                "description": "IANA, such as Asia/Kolkata."
+              }
+            },
+            "required": [
+              "name",
+              "timezone"
+            ]
+          },
+          "soldLastHour": {
+            "type": "integer"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "grossMinor": {
+                    "type": "integer",
+                    "description": "In the currency's smallest unit, such as paise."
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO 4217, such as INR."
+                  }
+                },
+                "required": [
+                  "grossMinor",
+                  "currency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "capacity",
+          "sold",
+          "held",
+          "available",
+          "id",
+          "name",
+          "startsAt",
+          "status",
+          "publishedAt",
+          "venue",
+          "soldLastHour",
+          "sales"
+        ]
+      },
+      "Hold": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "confirmed",
+              "released",
+              "expired"
+            ]
+          },
+          "totalMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217, such as INR."
+          },
+          "seatIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "generalAdmission": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sectionId",
+                "quantity"
+              ]
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "status",
+          "totalMinor",
+          "currency",
+          "seatIds",
+          "generalAdmission",
+          "expiresAt"
+        ]
+      },
+      "NewEvent": {
+        "type": "object",
+        "properties": {
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "music",
+              "comedy",
+              "theatre",
+              "dance",
+              "sports",
+              "festival",
+              "workshop",
+              "talk",
+              "other"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "With its offset, such as 2027-01-10T19:30:00+05:30."
+          },
+          "holdTtlSeconds": {
+            "type": "integer",
+            "description": "How long a buyer has to pay."
+          },
+          "maxTicketsPerHold": {
+            "type": "integer"
+          },
+          "ticketTypes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "priceMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "currency": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 3,
+                  "description": "ISO 4217, such as INR."
+                },
+                "sectionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 100
+                }
+              },
+              "required": [
+                "name",
+                "priceMinor",
+                "currency",
+                "sectionIds"
+              ]
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "venueId",
+          "name",
+          "startsAt",
+          "ticketTypes"
+        ]
+      },
+      "NewHold": {
+        "type": "object",
+        "properties": {
+          "seatIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 50
+          },
+          "generalAdmission": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "sectionId",
+                "quantity"
+              ]
+            },
+            "maxItems": 20
+          }
+        },
+        "required": []
+      },
+      "NewVenue": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA, such as Asia/Kolkata."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "reserved",
+                    "general_admission"
+                  ]
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8
+                      },
+                      "seats": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "seats"
+                    ]
+                  },
+                  "maxItems": 500,
+                  "description": "For a reserved section, front row first."
+                },
+                "capacity": {
+                  "type": "integer",
+                  "description": "For a standing section."
+                },
+                "placement": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": -5000,
+                      "maximum": 5000
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": -5000,
+                      "maximum": 5000
+                    },
+                    "rotation": {
+                      "type": "number",
+                      "minimum": -360,
+                      "maximum": 360
+                    },
+                    "curveRadius": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    },
+                    "width": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    },
+                    "depth": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "rotation"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind"
+              ]
+            },
+            "maxItems": 100
+          },
+          "stage": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "rectangle",
+                  "ellipse"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "minimum": -5000,
+                "maximum": 5000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -5000,
+                "maximum": 5000
+              },
+              "width": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "depth": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5000
+              }
+            },
+            "required": [
+              "label",
+              "shape",
+              "x",
+              "y",
+              "width",
+              "depth"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "timezone",
+          "sections"
+        ]
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "description": "What people read out to each other."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sold",
+              "refunding",
+              "refunded"
+            ]
+          },
+          "refundRefused": {
+            "type": "boolean",
+            "description": "The payment provider would not send the money back, so it is still owed."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "event": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timezone": {
+                "type": "string",
+                "description": "IANA, such as Asia/Kolkata."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "startsAt",
+              "timezone"
+            ]
+          },
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "email"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when you placed it yourself."
+          },
+          "tickets": {
+            "type": "integer"
+          },
+          "totalMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217, such as INR."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "razorpay",
+                  "stripe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "venue": {
+            "type": "string"
+          },
+          "checkoutId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "section": {
+                  "type": "string"
+                },
+                "seat": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "row": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "row",
+                        "number"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ticketType": {
+                  "type": "string"
+                },
+                "priceMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "cancelled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "section",
+                "seat",
+                "ticketType",
+                "priceMinor",
+                "cancelled"
+              ]
+            }
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "razorpay",
+                      "stripe"
+                    ]
+                  },
+                  "providerPaymentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "feeMinor": {
+                    "type": "integer",
+                    "description": "In the currency's smallest unit, such as paise."
+                  },
+                  "gstMinor": {
+                    "type": "integer",
+                    "description": "In the currency's smallest unit, such as paise."
+                  },
+                  "yoursMinor": {
+                    "type": "integer",
+                    "description": "In the currency's smallest unit, such as paise."
+                  }
+                },
+                "required": [
+                  "provider",
+                  "providerPaymentId",
+                  "feeMinor",
+                  "gstMinor",
+                  "yoursMinor"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "late_payment",
+                    "duplicate_payment",
+                    "organizer_request"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "succeeded",
+                    "failed"
+                  ]
+                },
+                "amountMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "providerRefundId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "reason",
+                "status",
+                "amountMinor",
+                "currency",
+                "providerRefundId",
+                "createdAt",
+                "updatedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "refundRefused",
+          "createdAt",
+          "event",
+          "buyer",
+          "tickets",
+          "totalMinor",
+          "currency",
+          "provider",
+          "venue",
+          "checkoutId",
+          "lines",
+          "payment",
+          "refunds"
+        ]
+      },
+      "OrderRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "description": "What people read out to each other."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sold",
+              "refunding",
+              "refunded"
+            ]
+          },
+          "refundRefused": {
+            "type": "boolean",
+            "description": "The payment provider would not send the money back, so it is still owed."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "event": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timezone": {
+                "type": "string",
+                "description": "IANA, such as Asia/Kolkata."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "startsAt",
+              "timezone"
+            ]
+          },
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "email"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when you placed it yourself."
+          },
+          "tickets": {
+            "type": "integer"
+          },
+          "totalMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217, such as INR."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "razorpay",
+                  "stripe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "refundRefused",
+          "createdAt",
+          "event",
+          "buyer",
+          "tickets",
+          "totalMinor",
+          "currency",
+          "provider"
+        ]
+      },
+      "Payouts": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "checking",
+                      "active",
+                      "needs_attention"
+                    ]
+                  },
+                  "holderName": {
+                    "type": "string"
+                  },
+                  "accountLast4": {
+                    "type": "string"
+                  },
+                  "changedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "status",
+                  "holderName",
+                  "accountLast4",
+                  "changedAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "timezone": {
+                      "type": "string",
+                      "description": "IANA, such as Asia/Kolkata."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "startsAt",
+                    "timezone"
+                  ]
+                },
+                "amountMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "payableAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "event",
+                "amountMinor",
+                "payableAt"
+              ]
+            }
+          },
+          "payouts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "sent",
+                    "paid",
+                    "failed"
+                  ]
+                },
+                "amountMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "bankReference": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "paidAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "amountMinor": {
+                        "type": "integer",
+                        "description": "In the currency's smallest unit, such as paise."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "amountMinor"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "amountMinor",
+                "currency",
+                "bankReference",
+                "createdAt",
+                "paidAt",
+                "events"
+              ]
+            }
+          },
+          "elsewhere": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "amountMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                }
+              },
+              "required": [
+                "currency",
+                "amountMinor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "now",
+          "account",
+          "upcoming",
+          "payouts",
+          "elsewhere"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable, to decide by. Only broken business rules have one, such as `hold.sold_out`."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217, such as INR."
+          },
+          "salesMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "refundedMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "feeMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "gstMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          },
+          "yoursMinor": {
+            "type": "integer",
+            "description": "In the currency's smallest unit, such as paise."
+          }
+        },
+        "required": [
+          "currency",
+          "salesMinor",
+          "refundedMinor",
+          "feeMinor",
+          "gstMinor",
+          "yoursMinor"
+        ],
+        "description": "sales - refunded - fee - gst = yours, always."
+      },
+      "SalesReport": {
+        "type": "object",
+        "properties": {
+          "everSold": {
+            "type": "boolean"
+          },
+          "tickets": {
+            "type": "integer"
+          },
+          "refundedTickets": {
+            "type": "integer"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "salesMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "refundedMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "feeMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "gstMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "yoursMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "outsideMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                }
+              },
+              "required": [
+                "currency",
+                "salesMinor",
+                "refundedMinor",
+                "feeMinor",
+                "gstMinor",
+                "yoursMinor",
+                "outsideMinor"
+              ]
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "tickets": {
+                  "type": "integer"
+                },
+                "salesMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "refundedMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                }
+              },
+              "required": [
+                "day",
+                "currency",
+                "tickets",
+                "salesMinor",
+                "refundedMinor"
+              ]
+            }
+          },
+          "shows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "salesMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "refundedMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "feeMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "gstMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "yoursMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "tickets": {
+                  "type": "integer"
+                },
+                "event": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "timezone": {
+                      "type": "string",
+                      "description": "IANA, such as Asia/Kolkata."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "startsAt",
+                    "timezone"
+                  ]
+                }
+              },
+              "required": [
+                "currency",
+                "salesMinor",
+                "refundedMinor",
+                "feeMinor",
+                "gstMinor",
+                "yoursMinor",
+                "tickets",
+                "event"
+              ]
+            }
+          }
+        },
+        "required": [
+          "everSold",
+          "tickets",
+          "refundedTickets",
+          "totals",
+          "days",
+          "shows"
+        ]
+      },
+      "Venue": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA, such as Asia/Kolkata."
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "shape": {
+                    "type": "string",
+                    "enum": [
+                      "rectangle",
+                      "ellipse"
+                    ]
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "depth": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "label",
+                  "shape",
+                  "x",
+                  "y",
+                  "width",
+                  "depth"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "reserved",
+                    "general_admission"
+                  ]
+                },
+                "capacity": {
+                  "type": "integer"
+                },
+                "placement": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "rotation": {
+                          "type": "number"
+                        },
+                        "curveRadius": {
+                          "type": "number"
+                        },
+                        "width": {
+                          "type": "number"
+                        },
+                        "depth": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "rotation"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "capacity",
+                "placement"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "timezone",
+          "capacity",
+          "stage",
+          "createdAt",
+          "sections"
+        ]
+      },
+      "WebhookMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The same for every try, so it tells a repeat from something new."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "booking.confirmed",
+              "booking.cancelled",
+              "test"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "bookingId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "orderId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "eventId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ticketCount": {
+                "type": "integer"
+              },
+              "totalMinor": {
+                "type": "integer",
+                "description": "In the currency's smallest unit, such as paise."
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO 4217, such as INR."
+              }
+            },
+            "required": [
+              "bookingId",
+              "orderId",
+              "eventId",
+              "ticketCount",
+              "totalMinor",
+              "currency"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "createdAt",
+          "data"
+        ]
+      }
+    }
+  }
+}

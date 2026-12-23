@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { AUDIT_ACTOR_TYPES } from '@kataar/shared';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 export const auditEvents = pgTable(
@@ -7,7 +8,7 @@ export const auditEvents = pgTable(
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     orgId: tenantOrgId(),
-    actorType: text('actor_type', { enum: ['user', 'api_key', 'system'] }).notNull(),
+    actorType: text('actor_type', { enum: AUDIT_ACTOR_TYPES }).notNull(),
     actorId: text('actor_id'),
     action: text('action').notNull(),
     targetType: text('target_type'),

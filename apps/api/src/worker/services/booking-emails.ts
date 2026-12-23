@@ -1,22 +1,18 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Consumer, stringDeserializers } from '@platformatic/kafka';
 import { asc, eq } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
 import { bookings, events, holds, organization, processedEvents, tickets, user, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
-import { BOOKING_EVENTS_TOPIC, type DomainEvent, domainEventSchema } from '@/common/events/domain-events.js';
+import type { DomainEvent } from '@/common/events/domain-events.js';
 import { MailService } from '@/common/mail/mail.service.js';
 import { ENV, type Env } from '@/config/env.js';
 import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
-import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
+import { followBookingEvents } from '@/worker/helpers/follow-booking-events.js';
 
 const CONSUMER = 'booking-emails';
-const RETRY_MS = { first: 500, max: 30_000 };
 /** Tries for an address the mail server turns away for now (full mailbox); every other buyer waits meanwhile. */
 const MAX_ADDRESS_TRIES = 4;
-const COMMIT_WAIT_MS = 5_000;
 
 /** Emails buyers when their booking is confirmed or cancelled. */
 @Injectable()
@@ -30,70 +26,18 @@ export class BookingEmails {
   ) {}
 
   run(signal: AbortSignal): Promise<void> {
-    return untilStopped(signal, this.logger, () => this.consume(signal));
+    return followBookingEvents({ name: CONSUMER, brokers: this.env.KAFKA_BROKERS, logger: this.logger, signal, handle: (event, tries) => this.sendOrSkip(event, tries) });
   }
 
-  private async consume(signal: AbortSignal): Promise<void> {
-    const consumer = new Consumer({
-      groupId: `kataar-${CONSUMER}`,
-      clientId: `kataar-${CONSUMER}`,
-      bootstrapBrokers: this.env.KAFKA_BROKERS,
-      deserializers: stringDeserializers,
-    });
+  /** Throws for an outage (mail server, database), which would fail every other email too. An address that is turned away is logged and skipped. */
+  private async sendOrSkip(event: DomainEvent, tries: number): Promise<void> {
     try {
-      // A group with no history starts at the oldest event, so nothing sold before its first start is skipped.
-      const stream = await consumer.consume({ topics: [BOOKING_EVENTS_TOPIC], mode: 'committed', fallbackMode: 'earliest', autocommit: false });
-      const stop = () => void stream.close();
-      // The client reports a lost group membership only here. Closing the stream makes `untilStopped` join again.
-      consumer.on('error', (error: unknown) => {
-        this.logger.error(`Kafka consumer failed: ${describeError(error)}`);
-        stop();
-      });
-      signal.addEventListener('abort', stop, { once: true });
-      if (signal.aborted) stop();
-      try {
-        for await (const message of stream) {
-          const finished = await this.handleUntilDone(message.value, signal);
-          if (!finished) break; // shutting down: not committed, so the next worker gets it
-          // While the group is rebalancing at shutdown a commit may never answer. Uncommitted events are only repeated.
-          await Promise.race([message.commit(), sleep(COMMIT_WAIT_MS, undefined, { ref: false })]);
-        }
-      } finally {
-        signal.removeEventListener('abort', stop);
-      }
-    } finally {
-      await consumer.close(true);
+      await this.handle(event);
+    } catch (error) {
+      const refusal = refusalOf(error);
+      if (refusal === null || (refusal === 'for_now' && tries < MAX_ADDRESS_TRIES)) throw error;
+      this.logger.error(`Email for event ${event.id} was refused: ${describeError(error)}`);
     }
-  }
-
-  /**
-   * Retries an outage (mail server, database) for as long as it lasts: it would fail every other email too.
-   * An event that can never succeed, or whose address keeps being turned away, is logged and skipped. False when stopped before the event was handled.
-   */
-  private async handleUntilDone(value: string | undefined, signal: AbortSignal): Promise<boolean> {
-    const parsed = domainEventSchema.safeParse(parseJson(value));
-    if (!parsed.success) {
-      this.logger.error('Skipped a message that is not a booking event');
-      return true;
-    }
-    let tries = 0;
-    for (let delayMs = RETRY_MS.first; !signal.aborted; delayMs = Math.min(delayMs * 2, RETRY_MS.max)) {
-      tries++;
-      try {
-        await this.handle(parsed.data);
-        return true;
-      } catch (error) {
-        const reason = describeError(error);
-        const refusal = refusalOf(error);
-        if (refusal === 'for_good' || (refusal === 'for_now' && tries >= MAX_ADDRESS_TRIES)) {
-          this.logger.error(`Email for event ${parsed.data.id} was refused: ${reason}`);
-          return true;
-        }
-        this.logger.warn(`Email for event ${parsed.data.id} failed, trying again: ${reason}`);
-        await pause(delayMs, signal);
-      }
-    }
-    return false;
   }
 
   /**
@@ -144,14 +88,6 @@ export class BookingEmails {
       .where(eq(tickets.bookingId, bookingId))
       .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
     return { ...details, tickets: booked, ticketsUrl: `${this.env.WEB_URL}/${slug}/tickets` };
-  }
-}
-
-function parseJson(value: string | undefined): unknown {
-  try {
-    return JSON.parse(value ?? '');
-  } catch {
-    return undefined;
   }
 }
 

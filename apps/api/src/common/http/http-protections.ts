@@ -1,13 +1,20 @@
 import { Logger } from '@nestjs/common';
 import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
+import { PAYMENT_PROVIDER_NAMES } from '@kataar/shared';
 import type { Env } from '@/config/env.js';
 import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
 
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 /** Load balancers call these constantly; limiting them would take healthy instances out of rotation. */
-const UNLIMITED_PATHS = new Set(['/healthz', '/readyz']);
+const HEALTH_PATHS = ['/healthz', '/readyz'];
+/**
+ * Come from a few provider addresses at sale speed; their signature is what keeps others out.
+ * ponytail: unlimited by address; allow only the providers' published IP ranges at the edge before launch.
+ */
+const PAYMENT_PATHS = PAYMENT_PROVIDER_NAMES.map((name) => `/v1/webhooks/${name}`);
+const UNLIMITED_PATHS = new Set([...HEALTH_PATHS, ...PAYMENT_PATHS]);
 
 /** Headers for a JSON API: nothing may embed, sniff or frame its responses. */
 export function securityHeaders(nodeEnv: Env['NODE_ENV']): Record<string, string> {
@@ -38,9 +45,7 @@ export function registerHttpProtections(fastify: FastifyInstance, env: Env, valk
   // rendered by the web server all count as its one address: before launch it has to pass on the visitor's, with proof.
   fastify.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?', 1)[0] ?? '';
-    // Webhooks come from a few provider addresses at sale speed; their signature is what keeps others out.
-    // ponytail: unlimited by address; allow only the providers' published IP ranges at the edge before launch.
-    if (UNLIMITED_PATHS.has(path) || path.startsWith('/v1/webhooks/')) return;
+    if (UNLIMITED_PATHS.has(path)) return;
     const key = `ratelimit:ip:${request.ip}`;
     try {
       const count = await incrementWithExpiry(valkey, key, RATE_LIMIT_WINDOW_SECONDS);

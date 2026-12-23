@@ -1,0 +1,81 @@
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { type Json, type NewWebhook, WEBHOOK_EVENTS, WEBHOOK_RETRY_DAYS } from '@kataar/shared';
+import { Panel, Rows } from '@/common/components/panel';
+import { SecretOnce } from '@/common/components/secret-once';
+import { TextButton } from '@/common/components/text-button';
+import { LoadError } from '@/common/components/waiting';
+import { formatWhen } from '@/common/helpers/when';
+import { useAccount } from '@/common/hooks/use-account';
+import { useLoaded } from '@/common/hooks/use-loaded';
+import { WebhookForm } from '@/modules/settings/components/webhook-form';
+import { EVENT_NAMES, howItIsDoing, withoutScheme } from '@/modules/settings/helpers/webhook-words';
+import { createWebhook, fetchWebhooks, type Webhook } from '@/modules/settings/services/webhooks-api';
+
+export const webhookPath = (id: string) => `/dashboard/settings/developers/webhooks/${id}`;
+
+export function Webhooks() {
+  const router = useRouter();
+  const { data: webhooks, error, reload } = useLoaded(fetchWebhooks);
+  const [adding, setAdding] = useState(false);
+  const [created, setCreated] = useState<Json<NewWebhook> | null>(null);
+  return (
+    <Panel
+      title="Webhooks"
+      aside={
+        !adding &&
+        !created && (
+          <TextButton className="text-ink" onClick={() => setAdding(true)}>
+            Add an address
+          </TextButton>
+        )
+      }
+    >
+      <p className="mb-5 text-mute">We tell your software the moment something is booked or cancelled. If it does not answer, we keep trying for {WEBHOOK_RETRY_DAYS} days.</p>
+      {adding && (
+        <WebhookForm
+          focus
+          button="Add address"
+          values={{ url: '', events: [...WEBHOOK_EVENTS] }}
+          onSave={async (values) => {
+            setCreated(await createWebhook(values));
+            setAdding(false);
+            void reload();
+          }}
+        >
+          <TextButton onClick={() => setAdding(false)}>Cancel</TextButton>
+        </WebhookForm>
+      )}
+      {created && (
+        <SecretOnce secret={created.secret} name="The signing secret" onSaved={() => router.push(webhookPath(created.id))}>
+          Copy this signing secret now. It is not shown again. With it your software can check that a message is really from Kataar.
+        </SecretOnce>
+      )}
+      {error && <LoadError onRetry={reload}>{error}</LoadError>}
+      {!webhooks && !error && <p className="py-3 text-mute">Loading</p>}
+      {webhooks?.length === 0 && !adding && <p className="border-t border-line pt-4 text-mute">No addresses yet. Add one to hear about bookings as they happen.</p>}
+      <Rows>
+        {webhooks?.map((webhook) => (
+          <Address key={webhook.id} webhook={webhook} />
+        ))}
+      </Rows>
+    </Panel>
+  );
+}
+
+function Address({ webhook }: { webhook: Webhook }) {
+  const { account } = useAccount();
+  const { text, alert } = howItIsDoing(webhook, (iso) => formatWhen(iso, account.preferences));
+  return (
+    <li>
+      <Link href={webhookPath(webhook.id)} className="group block py-3.5">
+        <span className="block text-[1.0625rem] font-bold [overflow-wrap:anywhere] group-hover:underline">{withoutScheme(webhook.url)}</span>
+        <span className="block text-mute">
+          {webhook.events.map((event, i) => (i === 0 ? EVENT_NAMES[event] : EVENT_NAMES[event].toLowerCase())).join(', ')}. <span className={alert ? 'font-medium text-alert' : ''}>{text}</span>
+        </span>
+      </Link>
+    </li>
+  );
+}

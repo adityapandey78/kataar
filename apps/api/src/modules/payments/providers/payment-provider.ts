@@ -69,13 +69,16 @@ export class PaymentProviderError extends Error {
   readonly provider: PaymentProviderName;
   readonly status: number | undefined;
   readonly retryable: boolean;
+  /** The provider's own words, when it gave any. */
+  readonly reason: string | null;
 
-  constructor(provider: PaymentProviderName, status: number | undefined, retryable: boolean, message: string, options?: ErrorOptions) {
+  constructor(provider: PaymentProviderName, status: number | undefined, retryable: boolean, message: string, options?: ErrorOptions & { reason?: string | null }) {
     super(message, options);
     this.name = 'PaymentProviderError';
     this.provider = provider;
     this.status = status;
     this.retryable = retryable;
+    this.reason = options?.reason ?? null;
   }
 }
 
@@ -100,9 +103,10 @@ export async function callProvider(provider: PaymentProviderName, url: string, i
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) return body;
 
-  // Rate limits and server errors pass; anything else is the provider refusing this request.
-  const retryable = response.status === 429 || response.status >= 500;
-  throw new PaymentProviderError(provider, response.status, retryable, `${provider} answered ${response.status}: ${errorText(body)}`);
+  // Rate limits, server errors and an earlier try still running (409) pass; anything else is the provider refusing.
+  const retryable = response.status === 409 || response.status === 429 || response.status >= 500;
+  const reason = errorText(body);
+  throw new PaymentProviderError(provider, response.status, retryable, `${provider} answered ${response.status}: ${reason ?? 'no error description'}`, { reason });
 }
 
 /** A provider's response read through its schema; an unexpected shape is a refusal, not worth retrying. */
@@ -113,10 +117,10 @@ export function readResponse<T>(provider: PaymentProviderName, schema: z.ZodType
 }
 
 /** The provider's own error text (Razorpay: error.description, Stripe: error.message), shortened. */
-function errorText(body: unknown): string {
+function errorText(body: unknown): string | null {
   const error = (body as { error?: { description?: unknown; message?: unknown } } | null)?.error;
   const text = error?.description ?? error?.message;
-  return typeof text === 'string' ? text.slice(0, 200) : 'no error description';
+  return typeof text === 'string' ? text.slice(0, 200) : null;
 }
 
 /** The single value of a header, or undefined when it is missing or repeated. */

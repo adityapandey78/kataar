@@ -55,6 +55,15 @@ interface ChoiceProps extends DropLabels {
 const keepKeyboard = (event: MouseEvent) => event.preventDefault();
 const isLetter = (event: KeyboardEvent) => event.key.length === 1 && event.key !== ' ' && !event.metaKey && !event.ctrlKey && !event.altKey;
 
+/** Scrolls the list alone. `scrollIntoView` moves the page as well, and the popup with it, away from the pointer. */
+function reveal(list: Element | null, option: Element | null | undefined, centred = false) {
+  if (!list || !option) return;
+  const [around, own] = [list.getBoundingClientRect(), option.getBoundingClientRect()];
+  const [above, below] = [own.top - around.top, own.bottom - around.bottom];
+  if (centred) list.scrollTop += (above + below) / 2;
+  else list.scrollTop += Math.min(above, 0) + Math.max(below, 0);
+}
+
 /** The list behind every select. The keyboard stays on one element, which names the option it is on. */
 export function Choice({ value, search, nothing, startAt, find, onChange, ...rest }: ChoiceProps) {
   const id = useId();
@@ -83,11 +92,11 @@ export function Choice({ value, search, nothing, startAt, find, onChange, ...res
   const onShown = () => {
     // On a touch screen the box waits for a tap, or the keyboard would cover the list
     const target = box.current && matchMedia('(pointer: fine)').matches ? box.current : button.current;
-    target?.focus();
-    list.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
+    reveal(list.current, list.current?.querySelector('[data-active]'), true);
   };
   useEffect(() => {
-    document.getElementById(`${id}-option-${active}`)?.scrollIntoView({ block: 'nearest' });
+    reveal(list.current, document.getElementById(`${id}-option-${active}`));
   }, [active, id]);
 
   const jump = (letter: string) => {

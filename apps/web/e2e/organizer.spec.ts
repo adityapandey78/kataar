@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, pickSeat, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, pickSeat, popupOpened, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
 
 const PASSWORD = 'browser-test-password';
 
@@ -210,9 +210,11 @@ async function describeEvent(page: Page, name: string, day: number): Promise<voi
   await page.getByRole('textbox', { name: 'Event name' }).fill(name);
   await choose(page, 'Category', 'Festival');
   await page.getByRole('button', { name: /^Date/ }).click();
+  await popupOpened(page);
   await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
   await page.getByRole('combobox', { name: 'Start time' }).click();
+  await popupOpened(page);
   await page.getByRole('option', { name: '7:30 pm' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
 }
@@ -229,6 +231,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   // The first event of a store needs a venue as well
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Lamp Court');
   await page.getByRole('combobox', { name: 'City' }).click();
+  await popupOpened(page);
   await page.getByRole('combobox', { name: 'Search: City' }).fill('Hampi');
   await page.getByRole('option', { name: /Hampi/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('40');
@@ -288,6 +291,7 @@ test('Back asks before it throws away an event, and one that could not go on sal
   await describeEvent(page, 'Lost Answer', 15);
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Lamp Court');
   await page.getByRole('combobox', { name: 'City' }).click();
+  await popupOpened(page);
   await page.getByRole('combobox', { name: 'Search: City' }).fill('Hampi');
   await page.getByRole('option', { name: /Hampi/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('40');
@@ -425,4 +429,128 @@ test('a filter that has not been answered yet cannot be continued', async ({ pag
   await expect(more).toBeHidden();
   slow.resolve();
   await expect(more).toBeVisible();
+});
+
+test('an owner says where the money goes, and sees what is still to come', async ({ page, browser }) => {
+  const show = await showOnSale();
+  const theirs = await (await browser.newContext()).newPage();
+  await fakeRazorpay(theirs);
+  await theirs.goto(show.path);
+  await theirs.getByRole('link', { name: 'Sign in to choose' }).click();
+  await signInWithCode(theirs);
+  await buySeat(theirs, 'B', 4);
+
+  await page.goto('/login?next=/dashboard/money');
+  await page.getByRole('textbox', { name: 'Email' }).fill(show.email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, show.email);
+  await page.getByRole('link', { name: 'Payouts', exact: true }).click();
+  await expect(page.getByText('Add a bank account before the first event is due.')).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(show.name) })).toContainText('₹2,441 so far');
+
+  await page.getByRole('link', { name: 'Set up payouts' }).click();
+  await choose(page, 'Business type', 'LLP');
+  await page.getByRole('textbox', { name: 'Legal name' }).fill('Indie Nights LLP');
+  await page.getByRole('textbox', { name: 'PAN' }).fill('abcde1234');
+  await page.getByRole('textbox', { name: 'Account holder' }).fill('Indie Nights');
+  await page.getByRole('textbox', { name: 'Account number', exact: true }).fill('5010 0012 3456');
+  await page.getByRole('textbox', { name: 'Account number again' }).fill('501000123456');
+  await page.getByRole('textbox', { name: 'IFSC' }).fill('hdfc0001234');
+  await page.getByRole('button', { name: 'Send to Razorpay' }).click();
+  await expect(page.getByText('A PAN looks like ABCDE1234F.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'PAN' })).toBeFocused();
+  await page.getByRole('textbox', { name: 'PAN' }).fill('abcde1234f');
+  await page.getByRole('button', { name: 'Send to Razorpay' }).click();
+
+  await expect(page.getByText(/^Sent\. No payout leaves before/)).toBeVisible();
+  await expect(page.getByText('Indie Nights, account ending 3456')).toBeVisible();
+  await expect.poll(() => lastMailTo(show.email)).toContain('ending in 3456');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('payouts.png'), fullPage: true });
+
+  await page.getByRole('link', { name: 'Change bank account' }).click();
+  await page.getByRole('textbox', { name: 'Account holder' }).fill('Indie Nights');
+  await page.getByRole('textbox', { name: 'Account number', exact: true }).fill('999900001111');
+  await page.getByRole('textbox', { name: 'Account number again' }).fill('999900001111');
+  await page.getByRole('textbox', { name: 'IFSC' }).fill('HDFC0001234');
+  await page.getByRole('button', { name: 'Change bank account' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Change bank account' }).click();
+  await expect(page.getByText('Indie Nights, account ending 1111')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Sales report' }).click();
+  await expect(page.getByRole('heading', { name: 'Tickets sold' })).toBeVisible();
+  const day = page.getByRole('slider', { name: 'Day' });
+  await expect(day).toHaveAttribute('aria-valuetext', /: 1 ticket, ₹2,500 sold$/);
+  await day.press('ArrowLeft');
+  await expect(day).toHaveAttribute('aria-valuetext', /: 0 tickets$/);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download orders' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^orders-.*\.csv$/);
+  await expect(page.getByText('Downloaded')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('report.png'), fullPage: true });
+  await choose(page, 'Period', 'Last month');
+  await expect(page.getByText('Nothing sold in these days.')).toBeVisible();
+  await expect(page).toHaveURL(/period=last-month/);
+});
+
+test('an owner makes a key for their software, takes it back, and finds both in the activity', async ({ page }) => {
+  await openStore(page);
+  await page.goto('/dashboard/settings/developers');
+  await page.getByRole('link', { name: 'How the API works' }).click();
+  await expect(page.getByRole('heading', { name: 'Kataar API' })).toBeVisible();
+  const holding = page.getByRole('region', { name: 'Hold seats or places for a buyer' });
+  await expect(holding).toContainText('POST /v1/events/{eventId}/holds');
+  await holding.getByText('Body').click();
+  await expect(holding.getByText('generalAdmission').first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('docs.png') });
+  await page.goBack();
+  await page.getByRole('button', { name: 'New key' }).click();
+  await page.getByRole('button', { name: 'Create key' }).click();
+  await expect(page.getByText('Give the key a name.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Box office till');
+  await page.getByRole('button', { name: 'Create key' }).click();
+  const shown = page.getByRole('group', { name: 'The new API key' });
+  await expect(shown.locator('code')).toHaveText(/^\w{20,}$/);
+  await shown.getByRole('button', { name: 'I have saved it' }).click();
+  await expect(shown).toBeHidden();
+  await page.getByRole('button', { name: 'Revoke Box office till' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click();
+  await expect(page.getByText('Box office till no longer works')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Activity' }).click();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'revoked the API key Box office till' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('activity.png'), fullPage: true });
+  await choose(page, 'Kind', 'Refunds');
+  await expect(page.getByText('Nothing like that yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByText('opened the store')).toBeVisible();
+});
+
+test('an owner adds an address for their software, tries it, turns it off and removes it', async ({ page }) => {
+  await openStore(page);
+  await page.goto('/dashboard/settings/developers');
+  await page.getByRole('button', { name: 'Add an address' }).click();
+  await page.getByRole('button', { name: 'Add address' }).click();
+  await expect(page.getByText('Use a full address that starts with https://.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Address' }).fill('https://127.0.0.1/hooks');
+  await page.getByRole('button', { name: 'Add address' }).click();
+  await expect(page.getByText('This address cannot be reached from the internet.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Address' }).fill('https://hooks.example.com/kataar');
+  await page.getByRole('button', { name: 'Add address' }).click();
+  await expect(page.getByRole('group', { name: 'The signing secret' }).locator('code')).toHaveText(/^whsec_/);
+  await page.getByRole('button', { name: 'I have saved it' }).click();
+
+  await expect(page.getByRole('heading', { name: 'hooks.example.com/kataar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send a test' }).click();
+  await expect(page.getByText('Waiting to be sent')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('webhook.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('button', { name: 'Send a test' })).toBeDisabled();
+  await page.getByRole('link', { name: 'Failed' }).click();
+  await expect(page.getByText('Not sent, because the address was turned off.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove this address' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('No addresses yet.')).toBeVisible();
 });

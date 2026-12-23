@@ -2,6 +2,10 @@ import { fileURLToPath } from 'node:url';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
+const WORKER_TEST = 'test/worker.test.ts';
+/** Starting a container takes seconds, and minutes on a machine that is busy with something else. */
+const withContainers = { globalSetup: ['./test/global-setup.ts'], testTimeout: 60_000, hookTimeout: 600_000 };
+
 export default defineConfig({
   // SWC (not esbuild) so Nest's decorator metadata is emitted in tests too.
   plugins: [swc.vite()],
@@ -21,10 +25,14 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['test/**/*.test.ts'],
-          globalSetup: ['./test/global-setup.ts'],
-          testTimeout: 30_000,
-          hookTimeout: 120_000,
+          exclude: [WORKER_TEST],
+          ...withContainers,
         },
+      },
+      {
+        extends: true,
+        // Alone with its stores: a worker takes the messages of every organization, also of other files' tests.
+        test: { name: 'worker', include: [WORKER_TEST], ...withContainers },
       },
     ],
   },

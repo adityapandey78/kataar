@@ -1,20 +1,6 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import { ORDER_STATUSES, type OrderStatus, SHOW_LISTS, type ShowListName } from '@kataar/shared';
-
-class PageDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit = 50;
-
-  /** The id of the last row already seen. */
-  @IsOptional()
-  @IsUUID()
-  cursor?: string;
-}
+import { PageDto } from '@/common/dto/page.dto.js';
 
 export class ShowsQueryDto extends PageDto {
   @IsOptional()

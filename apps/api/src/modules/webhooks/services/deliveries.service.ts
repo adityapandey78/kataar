@@ -1,0 +1,86 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, count, desc, eq, lt, or } from 'drizzle-orm';
+import { MAX_SENT_BY_HAND, WEBHOOK_TEST, type WebhookDeliveries, type WebhookDelivery, type WebhookMessage } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { oneRow, type Tx } from '@/common/db/db.js';
+import { webhookDeliveries, webhookEndpoints } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Principal } from '@/common/types/principal.js';
+import { queueDelivery } from '@/common/webhooks/queue-delivery.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
+import type { DeliveriesQueryDto } from '@/modules/webhooks/dto/webhook.dto.js';
+
+type Delivery = typeof webhookDeliveries.$inferSelect;
+
+/** What was sent to an address, and sending something to it by hand. The worker does the sending. */
+@Injectable()
+export class DeliveriesService {
+  constructor(
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly tenantDb: TenantDb,
+  ) {}
+
+  list(principal: Principal, endpointId: string, { state, cursor, limit }: DeliveriesQueryDto): Promise<WebhookDeliveries> {
+    assertCan(principal, 'webhook.manage');
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      await findEndpoint(tx, endpointId);
+      const rows = await tx
+        .select()
+        .from(webhookDeliveries)
+        .where(and(eq(webhookDeliveries.endpointId, endpointId), state && eq(webhookDeliveries.state, state), cursor ? lt(webhookDeliveries.id, cursor) : undefined))
+        .orderBy(desc(webhookDeliveries.id))
+        .limit(limit + 1);
+      const shown = rows.slice(0, limit);
+      return { data: shown.map(view), nextCursor: rows.length > limit ? (shown.at(-1)?.id ?? null) : null };
+    });
+  }
+
+  sendTest(principal: Principal, endpointId: string): Promise<WebhookDelivery> {
+    const id = randomUUID();
+    const createdAt = this.clock.now();
+    const message: WebhookMessage = {
+      id,
+      type: WEBHOOK_TEST,
+      createdAt,
+      data: { bookingId: randomUUID(), orderId: randomUUID(), eventId: randomUUID(), ticketCount: 2, totalMinor: 250_000, currency: 'INR' },
+    };
+    return this.send(principal, endpointId, () => Promise.resolve({ eventId: id, type: WEBHOOK_TEST, body: JSON.stringify(message) }));
+  }
+
+  sendAgain(principal: Principal, endpointId: string, deliveryId: string): Promise<WebhookDelivery> {
+    return this.send(principal, endpointId, async (tx) => {
+      const [before] = await tx.select().from(webhookDeliveries).where(and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.endpointId, endpointId)));
+      if (!before) throw new NotFoundException('Delivery not found');
+      if (before.state === 'waiting') throw new ConflictError('webhook.still_sending', 'This one is still being sent');
+      return { eventId: before.eventId, type: before.type, body: before.body, isRepeat: true };
+    });
+  }
+
+  private send(principal: Principal, endpointId: string, what: (tx: Tx) => Promise<Pick<Delivery, 'eventId' | 'type' | 'body'> & { isRepeat?: boolean }>): Promise<WebhookDelivery> {
+    assertCan(principal, 'webhook.manage');
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      // Locked alone, so that two at once cannot both be the last one allowed
+      const { enabledSince } = await findEndpoint(tx, endpointId, 'update');
+      if (enabledSince === null) throw new ConflictError('webhook.off', 'This address is off. Turn it on first.');
+      const byHand = or(eq(webhookDeliveries.type, WEBHOOK_TEST), eq(webhookDeliveries.isRepeat, true));
+      const { waiting } = oneRow(
+        await tx.select({ waiting: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.endpointId, endpointId), eq(webhookDeliveries.state, 'waiting'), byHand)),
+      );
+      if (waiting >= MAX_SENT_BY_HAND) throw new ConflictError('webhook.too_many_waiting', `${MAX_SENT_BY_HAND} messages are still on their way to this address. Wait for them first.`);
+      const queued = await queueDelivery(tx, { ...(await what(tx)), orgId: principal.orgId, endpointId, createdAt: this.clock.now() });
+      if (!queued) throw new ConflictError('webhook.still_sending', 'This one is still being sent');
+      return view(queued);
+    });
+  }
+}
+
+/** Locked, so nobody turns the address off halfway. */
+async function findEndpoint(tx: Tx, id: string, lock: 'share' | 'update' = 'share') {
+  const [endpoint] = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, id)).for(lock);
+  if (!endpoint) throw new NotFoundException('Webhook address not found');
+  return endpoint;
+}
+
+const view = ({ id, type, createdAt, state, tries, responseStatus }: Delivery): WebhookDelivery => ({ id, event: type, createdAt, state, tries, responseStatus });

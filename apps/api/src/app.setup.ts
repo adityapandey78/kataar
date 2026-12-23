@@ -11,6 +11,6 @@ export function configureApp(app: NestFastifyApplication): void {
   const env = app.get<Env>(ENV);
   registerHttpProtections(app.getHttpAdapter().getInstance(), env, app.get<Redis>(VALKEY));
   // Fastify's own default leaves out everything but GET, HEAD and POST.
-  app.enableCors({ origin: [env.WEB_URL], credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE'] });
+  app.enableCors({ origin: [env.WEB_URL], credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] });
   app.useGlobalPipes(new RefuseNulPipe(), new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 }

@@ -10,17 +10,18 @@ main.ts, worker.ts     the two entry points
 app.module.ts          puts the modules together
 config/                the environment, validated once at start
 common/                shared by every module; knows none of them
-  audit/ cache/ clock/ db/ errors/ events/ http/ idempotency/ mail/ validation/ workflows/
+  audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ validation/ webhooks/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, realtime, sales, store, tickets
+modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, payouts, realtime, sales, store, tickets, webhooks
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
   repositories/        queries shared by several services (inventory only, so far)
   domain/              business rules as plain functions: no framework, database or network
   dto/ guards/ decorators/ helpers/ providers/
-worker/                outbox relay and emails, the second process
+openapi/               the public API described in types the compiler checks against the controllers
+worker/                outbox relay, emails and webhooks to organizers, the second process
 ```
 
 A module has only the folders it needs. Tests of one file sit in a `__test__` folder beside it; tests that need a real
@@ -33,7 +34,7 @@ app/                   routes only: read the address, fetch, render a module's p
 common/                shared by several modules
   components/          the shell, posters, tickets, rows and buttons both sides are built from
   constants/ helpers/ hooks/ services/ types/
-modules/<area>/        landing, explore, store, event, checkout, tickets, auth, dashboard, shows, orders, money, team, settings
+modules/<area>/        landing, explore, store, event, checkout, tickets, auth, dashboard, shows, orders, money, team, settings, docs
   pages/               one per route: owns data, session, timers and navigation
   components/          what it looks like; no fetching
   helpers/             plain functions
@@ -45,12 +46,22 @@ modules/<area>/        landing, explore, store, event, checkout, tickets, auth, 
 
 ```
 constants/             closed lists and numbers both sides use (statuses, providers, code length)
-contracts/             what the store routes answer
+contracts/             what the API answers
 helpers/               formats both sides compute (one bit per seat)
 ```
 
 Imported as `@kataar/shared`. The API returns these types; the storefront reads them as `Json<T>`, in which dates are strings.
 A change on one side that the other does not expect fails `pnpm typecheck`.
+
+## SDK (`packages/sdk`)
+
+For organizers' own software, so it uses nothing of ours and has no dependencies. `openapi.json` comes from
+`apps/api/src/openapi`, and `src/generated.ts` from `openapi.json`; a test on each side fails when they are out of date.
+
+```bash
+pnpm --filter @kataar/api test:unit -u src/openapi
+pnpm --filter @kataar/sdk generate
+```
 
 ## How the API modules depend on each other
 
@@ -64,6 +75,8 @@ flowchart LR
   audit --> auth
   account --> auth & tickets
   sales --> auth
+  payouts --> auth & payments & ledger
+  webhooks --> auth
 ```
 
 `discover`, `health`, `ledger`, `payments` and `tickets` use no other module.
@@ -86,7 +99,8 @@ flowchart LR
 | API `modules/<area>` | `common`, `config`, and other modules as long as no loop forms |
 | any `domain/` | itself, Node, `@kataar/shared`, and `common`'s constants, types and domain errors |
 | `worker` | `common`, `config` |
-| `packages/shared` | itself only |
+| `openapi` | everything of the API but `worker`; only `app.module.ts` imports it |
+| `packages/shared`, `packages/sdk` | itself only |
 | storefront `modules/<area>` | `common` only; what two modules need moves to `common` |
 
 - Everything is imported from the source root (`@/common/db/db.js`), never with `./` or `../`, except in files plain Node

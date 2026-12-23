@@ -1,0 +1,130 @@
+import { type AuditAction, isOrgRole, referenceOf } from '@kataar/shared';
+import { ROLES } from '@/common/constants/roles';
+import { addDays, todayIn } from '@/common/helpers/calendar';
+import { formatDay, formatMoney, plural } from '@/common/helpers/format';
+import type { Entry } from '@/modules/settings/services/activity-api';
+
+/** A name in a sentence, which may lead somewhere. */
+export interface Named {
+  name: string;
+  href?: string;
+}
+type Sentence = (string | Named)[];
+
+/** What is gone, or never had a name, is told apart by the end of its id. */
+const nameless = (kind: string, id: string): Named => ({ name: `${kind.replaceAll('_', ' ')} ${referenceOf(id)}` });
+
+export function whoDid({ actor }: Entry): string {
+  switch (actor.type) {
+    case 'user':
+      return actor.name ?? nameless('person', actor.id ?? '').name;
+    case 'api_key':
+      return actor.name ? `API key ${actor.name}` : nameless('API key', actor.id ?? '').name;
+    case 'system':
+      return 'Kataar';
+  }
+}
+
+/** What was done, to stand after the name of who did it. */
+export function whatWasDone(entry: Entry): Sentence {
+  const { action, actor, metadata } = entry;
+  const said = (key: string): string => (typeof metadata[key] === 'string' ? metadata[key] : '');
+  const counted = (key: string): number => (typeof metadata[key] === 'number' ? metadata[key] : 0);
+  const word = (key: string): Named => ({ name: said(key) });
+  const role = (key: string) => (isOrgRole(said(key)) ? ROLES[said(key) as keyof typeof ROLES].name : said(key));
+  const money = (key = 'amountMinor') => formatMoney(counted(key), said('currency') || 'INR');
+  const target = targetOf(entry);
+  const itself = actor.id !== null && actor.id === said('userId');
+
+  // Every action has its case, or the typecheck fails; the address may still bring one from a newer version
+  switch (action as AuditAction) {
+    case 'event.created':
+      return ['created ', target];
+    case 'event.updated':
+      return ['changed the draft of ', target];
+    case 'event.published':
+      return ['put ', target, ' on sale'];
+    case 'event.sales_closed':
+      return ['closed sales for ', target];
+    case 'event.sales_reopened':
+      return ['reopened sales for ', target];
+    case 'event.description_changed':
+      return ['changed the description of ', target];
+    case 'venue.created':
+      return ['added the venue ', target, `, ${plural(counted('capacity'), 'place')}`];
+    case 'booking.refunded':
+      return [`refunded ${money()} on order `, target];
+    case 'refund.retried':
+      return [`tried the refund of ${money()} on order `, target, ' again'];
+    case 'invitation.created':
+      return ['invited ', word('email'), ` as ${role('role')}`];
+    case 'invitation.cancelled':
+      return ['cancelled the invitation for ', word('email')];
+    case 'member.added':
+      return itself ? [`joined as ${role('role')}`] : ['added ', target, ` as ${role('role')}`];
+    case 'member.role_updated':
+      return ['changed ', target, ` from ${role('from')} to ${role('to')}`];
+    case 'member.removed':
+      return itself ? ['left the team'] : ['removed ', target];
+    case 'organization.created':
+      return ['opened the store'];
+    case 'organization.updated':
+      return ['renamed the organization to ', word('name')];
+    case 'payout.created':
+      return ['made a ', { name: `payout of ${money()}`, href: '/dashboard/money/payouts' }];
+    case 'payout.failed':
+      return ['could not send a ', { name: `payout of ${money()}`, href: '/dashboard/money/payouts' }];
+    case 'payout_account.created':
+      return [`set up payouts to the account ending ${said('accountLast4')}`];
+    case 'payout_account.change_requested':
+      return [`asked to change the bank account to the one ending ${said('accountLast4')}`];
+    case 'payout_account.changed':
+      return [`changed the bank account to the one ending ${said('accountLast4')}`];
+    case 'api_key.created':
+      return ['made the API key ', target];
+    case 'api_key.revoked':
+      return ['revoked the API key ', target];
+    case 'webhook.created':
+      return ['added the webhook address ', word('host')];
+    case 'webhook.updated':
+      return ['changed the webhook address ', word('host')];
+    case 'webhook.removed':
+      return ['removed the webhook address ', word('host')];
+    case 'webhook.turned_on':
+      return ['turned the webhook address ', word('host'), ' on'];
+    case 'webhook.turned_off':
+      return ['turned the webhook address ', word('host'), ' off'];
+    case 'orders.downloaded':
+      return [`downloaded the orders from ${dayOf(said('from'))} to ${dayOf(said('to'))}`];
+    case 'booking.created':
+      return counted('totalMinor') > 0 ? [`sold ${money('totalMinor')}, order `, target] : ['gave out free tickets, order ', target];
+    default:
+      return [action];
+  }
+}
+
+const dayOf = (day: string) => (day ? formatDay(`${day}T00:00:00Z`, 'UTC') : '');
+
+function targetOf({ target }: Entry): Named {
+  if (!target) return { name: '' };
+  const { type, id, name, orderId } = target;
+  if (name === null) return nameless(type, id);
+  if (orderId) return { name, href: `/dashboard/orders/${orderId}` };
+  switch (type) {
+    case 'event':
+      return { name, href: `/dashboard/shows/${id}` };
+    case 'member':
+      return { name, href: '/dashboard/team' };
+    default:
+      return { name };
+  }
+}
+
+/** The heading of a day in someone's own timezone: "Today", "Yesterday", "Sat, 10 Jan 2027". */
+export function dayHeading(iso: string, timezone: string | null, now: number): string {
+  const zone = timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const day = todayIn(zone, Date.parse(iso));
+  const today = todayIn(zone, now);
+  if (day === today) return 'Today';
+  return day === addDays(today, -1) ? 'Yesterday' : `${dayOf(day)} ${day.slice(0, 4)}`;
+}

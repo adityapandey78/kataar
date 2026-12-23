@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { Poster } from '@/common/components/poster';
-import { formatDay, formatMoney } from '@/common/helpers/format';
+import { formatDay, formatMoney, plural } from '@/common/helpers/format';
 import type { Money } from '@/common/services/sales';
 
 /** What each show left behind. On a phone only that, and its date. */
-export function ShowMoney({ shows }: { shows: Money['shows'] }) {
+export function ShowMoney({ shows }: { shows: (Money['shows'][number] & { tickets?: number })[] }) {
   return (
     <ul className="divide-y divide-line border-y border-line">
-      {shows.map(({ event, currency, salesMinor, refundedMinor, feeMinor, gstMinor, yoursMinor }) => {
+      {shows.map(({ event, tickets, currency, salesMinor, refundedMinor, feeMinor, gstMinor, yoursMinor }) => {
         const taken = feeMinor + gstMinor;
         return (
           <li key={`${event.id}:${currency}`}>
@@ -15,7 +15,9 @@ export function ShowMoney({ shows }: { shows: Money['shows'] }) {
               <Poster seed={event.id} className="aspect-[4/5] w-full" />
               <span className="min-w-0">
                 <span className="display block text-[1.375rem] !leading-[1.05] lg:text-[1.625rem]">{event.name}</span>
-                <span className="mt-1 block text-mute">{formatDay(event.startsAt, event.timezone)}</span>
+                <span className="mt-1 block text-mute">{formatDay(event.startsAt, event.timezone)}
+                  {tickets !== undefined && `, ${plural(tickets, 'ticket')}`}
+                </span>
                 <span className="figures mt-0.5 block text-mute max-md:hidden">
                   {formatMoney(salesMinor, currency)} sold
                   {refundedMinor > 0 && `, ${formatMoney(refundedMinor, currency)} refunded`}

@@ -13,3 +13,4 @@ export const MAX_SEATS_PER_ROW = 200;
 export const MAX_VENUE_CAPACITY = 200_000;
 
 export const MAX_SEARCH = 80;
+export const MAX_API_KEY_NAME = 64;

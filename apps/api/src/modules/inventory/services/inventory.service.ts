@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import type { SeatMap } from '@kataar/shared';
+import type { EventAvailability, SeatMap } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { eventSeats, eventSections, events, gaBuckets, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
@@ -36,7 +36,7 @@ export class InventoryService {
   }
 
   // For organizers. Buyers watch the live seat map (modules/realtime), which does not count seats per request.
-  availability(orgId: string, eventId: string) {
+  availability(orgId: string, eventId: string): Promise<EventAvailability> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
       await assertEventVisible(tx, eventId);

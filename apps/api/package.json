@@ -17,7 +17,7 @@
     "db:migrate": "drizzle-kit migrate && node --env-file-if-exists=../../.env scripts/migrate-workflows.ts",
     "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs",
     "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration"
+    "test:integration": "vitest run --project integration --project worker"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",
@@ -45,6 +45,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@kataar/sdk": "workspace:*",
     "@nestjs/testing": "12.6.3",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.31",

@@ -112,9 +112,20 @@ export async function typeMailedCode(page: Page, email: string): Promise<void> {
   await codeField.fill(await freshCode(email));
 }
 
+/**
+ * Waits until a list or calendar stands still. While it slides in on a busy machine, Playwright takes it for unstable, scrolls the
+ * page to try again, and then clicks where it was before the scroll. That closes it, and the test waits for ever.
+ */
+export async function popupOpened(page: Page): Promise<void> {
+  const popup = page.locator('.drop:popover-open');
+  await expect(popup).toBeVisible();
+  await popup.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+}
+
 /** Picks from one of our own lists. An option may say more than its name. */
 export async function choose(page: Page, list: string, option: string): Promise<void> {
   await page.getByRole('combobox', { name: list, exact: true }).click();
+  await popupOpened(page);
   await page.getByRole('option', { name: new RegExp(`^${option}`) }).click();
 }
 

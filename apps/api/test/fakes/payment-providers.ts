@@ -37,6 +37,25 @@ interface Payment {
   createdAt: number;
 }
 
+interface LinkedAccount {
+  id: string;
+  productId: string;
+  reference: string;
+  activation: string;
+  details: { legal_info?: { pan: string }; settlement_accounts: { bank_account: { account_number: string } }[] };
+}
+
+interface Transfer {
+  id: string;
+  account: string;
+  amount: number;
+  currency: string;
+  notes: Record<string, string>;
+  status: string;
+  utr: string | null;
+  createdAt: number;
+}
+
 export class FakePaymentProviders {
   url = '';
   /** Every call Kataar made, for assertions like "created exactly one refund". */
@@ -45,6 +64,16 @@ export class FakePaymentProviders {
   readonly payments = new Map<string, Payment>();
   readonly refunds = new Map<string, Refund>();
 
+  readonly linkedAccounts = new Map<string, LinkedAccount>();
+  readonly transfers = new Map<string, Transfer>();
+  /** How new linked accounts start out. */
+  activation = 'activated';
+  /** Set to refuse every transfer with these words. */
+  refuseTransfers: string | null = null;
+  /** The next transfers are made, but the answer is lost on the way. */
+  loseTransferAnswers = 0;
+
+  private readonly transferReplies = new Map<string, string>();
   private readonly server: Server;
   private readonly stripeReplies = new Map<string, object>();
   private readonly scriptedFailures: number[] = [];
@@ -154,6 +183,23 @@ export class FakePaymentProviders {
     );
   }
 
+  /** The buyer's bank sends back a refund Stripe had already reported as paid. */
+  stripeRefundComesBack(refundId: string, signedAt = new Date()): WebhookDelivery {
+    const refund = this.mustFind(this.refunds, refundId);
+    refund.status = 'failed';
+    return this.stripeEvent('refund.failed', stripeRefund(refund), signedAt);
+  }
+
+  /** The bank has the money of a transfer. */
+  bankReceives(transferId: string): string {
+    return (this.mustFind(this.transfers, transferId).utr ??= this.newId('UTR'));
+  }
+
+  transfersTo(reference: string): Transfer[] {
+    const account = [...this.linkedAccounts.values()].find((linked) => linked.reference === reference);
+    return [...this.transfers.values()].filter((transfer) => transfer.account === account?.id);
+  }
+
   // HTTP side: what Kataar calls.
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -181,6 +227,8 @@ export class FakePaymentProviders {
       const waiting = [...this.refunds.values()].findLast((refund) => refund.status === 'pending' && this.payments.get(refund.paymentId)?.orderRef === orderId);
       return reply(response, 200, this.razorpayRefundSettles(waiting?.id ?? 'refund yet', outcome as 'processed' | 'failed'));
     }
+    if (path.startsWith('/v2/accounts')) return this.razorpayAccounts(request, response, method, path, raw);
+    if (path.startsWith('/v1/transfers')) return this.razorpayTransfers(request, response, method, url, raw);
     if (method === 'GET' && path === '/v1/payments') return this.razorpayListPayments(request, response, url.searchParams);
     if (method === 'GET' && path === '/v1/events') return this.stripeListSucceededEvents(request, response, url.searchParams);
     return reply(response, 404, { error: { description: `No fake for ${method} ${path}` } });
@@ -211,6 +259,55 @@ export class FakePaymentProviders {
     }
     const refund = this.addRefund(paymentId, body.amount, body.notes?.kataar_refund_id ?? '', 'pending', 'rfnd');
     reply(response, 200, toRazorpay(refund));
+  }
+
+  private razorpayAccounts(request: IncomingMessage, response: ServerResponse, method: string, path: string, raw: string): void {
+    if (!this.razorpayAuthorized(request)) return razorpayError(response, 401, 'Authentication failed');
+    if (method === 'POST') {
+      const body = JSON.parse(raw) as LinkedAccount['details'] & { reference_id: string };
+      if ([...this.linkedAccounts.values()].some(({ reference }) => reference === body.reference_id)) return razorpayError(response, 400, 'An account with this reference_id already exists');
+      const account: LinkedAccount = { id: this.newId('acc'), productId: this.newId('acc_prd'), reference: body.reference_id, activation: this.activation, details: body };
+      this.linkedAccounts.set(account.id, account);
+      return reply(response, 200, { id: account.id, entity: 'linked_account', status: 'created', product_config: product(account) });
+    }
+    const account = this.mustFind(this.linkedAccounts, path.split('/')[3] ?? '');
+    if (method === 'PATCH') Object.assign(account.details, JSON.parse(raw));
+    reply(response, 200, product(account));
+  }
+
+  private razorpayTransfers(request: IncomingMessage, response: ServerResponse, method: string, url: URL, raw: string): void {
+    if (!this.razorpayAuthorized(request)) return razorpayError(response, 401, 'Authentication failed');
+    if (method === 'POST') {
+      if (this.refuseTransfers) return razorpayError(response, 400, this.refuseTransfers);
+      const key = String(request.headers['x-transfer-idempotency']);
+      const before = this.transferReplies.get(key);
+      if (before) return reply(response, 200, shown(this.mustFind(this.transfers, before)));
+      const { account, amount, currency, notes } = JSON.parse(raw) as Pick<Transfer, 'account' | 'amount' | 'currency' | 'notes'>;
+      if (!this.linkedAccounts.has(account)) return razorpayError(response, 400, 'The account does not exist');
+      const transfer: Transfer = { id: this.newId('trf'), account, amount, currency, notes, status: 'processed', utr: null, createdAt: nowSeconds() };
+      this.transfers.set(transfer.id, transfer);
+      this.transferReplies.set(key, transfer.id);
+      if (this.loseTransferAnswers > 0) {
+        this.loseTransferAnswers--;
+        return razorpayError(response, 502, 'Bad gateway');
+      }
+      return reply(response, 200, shown(transfer));
+    }
+    const [, , , id] = url.pathname.split('/');
+    if (id) return reply(response, 200, shown(this.mustFind(this.transfers, id)));
+    const query = url.searchParams;
+    const settled = query.get('recipient_settlement_id');
+    const skip = Number(query.get('skip') ?? 0), count = Number(query.get('count') ?? 10);
+    const items = [...this.transfers.values()]
+      .filter((transfer) => (settled ? settlement(transfer) === settled : transfer.createdAt >= Number(query.get('from'))))
+      .slice(skip, skip + count)
+      .map((transfer) => ({ ...shown(transfer), ...(settled && { recipient_settlement: { id: settled, status: 'processed', utr: transfer.utr } }) }));
+    reply(response, 200, { entity: 'collection', count: items.length, items });
+  }
+
+  /** Forgets which transfers were asked for, as Razorpay may after a while. */
+  forgetTransferKeys(): void {
+    this.transferReplies.clear();
   }
 
   /** Razorpay lists by creation time, inclusive, paged by count and skip. */
@@ -272,7 +369,7 @@ export class FakePaymentProviders {
       return stripeError(response, 400, `Refund amount (${amount}) is greater than unrefunded amount on charge`);
     }
     const refund = this.addRefund(paymentId, amount, form.get('metadata[kataar_refund_id]') ?? '', 'succeeded', 're');
-    const body = { id: refund.id, object: 'refund', payment_intent: paymentId, amount, status: refund.status, metadata: { kataar_refund_id: refund.ourRefundId } };
+    const body = stripeRefund(refund);
     this.rememberStripeReply(request, body);
     reply(response, 200, body);
   }
@@ -334,6 +431,29 @@ export class FakePaymentProviders {
     return found;
   }
 }
+
+const stripeRefund = ({ id, paymentId, amount, status, ourRefundId }: Refund) => ({
+  id,
+  object: 'refund',
+  payment_intent: paymentId,
+  amount,
+  status,
+  metadata: { kataar_refund_id: ourRefundId },
+});
+
+const product = ({ productId, activation }: LinkedAccount) => ({ id: productId, entity: 'product', product_name: 'route', activation_status: activation });
+const settlement = ({ id }: Transfer) => `setl_${id}`;
+
+const shown = (transfer: Transfer) => ({
+  id: transfer.id,
+  entity: 'transfer',
+  status: transfer.status,
+  settlement_status: transfer.utr ? 'settled' : 'pending',
+  recipient_settlement_id: transfer.utr ? settlement(transfer) : null,
+  amount: transfer.amount,
+  notes: transfer.notes,
+  error: null,
+});
 
 function toRazorpay(refund: Refund) {
   return {

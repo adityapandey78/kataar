@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Amount } from '@/common/components/amount';
 import { formatMoney } from '@/common/helpers/format';
 import type { Receipt } from '@/common/services/sales';
@@ -12,37 +12,75 @@ const LINES = [
 ] as const;
 const YOURS = 'What is left of your ticket sales, and belongs to you.';
 
-/** Money as a paper receipt. Pointing at a line, or moving the keyboard to it, says what it is. */
-export function ReceiptPaper({ receipt, title }: { receipt: Receipt; title: string }) {
-  const [about, setAbout] = useState(YOURS);
-  const explain = (text: string) => ({ onPointerEnter: () => setAbout(text), onFocus: () => setAbout(text), onClick: () => setAbout(text) });
-  const { currency } = receipt;
+interface SlipLine {
+  key: string;
+  name: ReactNode;
+  minor: number;
+  /** Said below the total when someone points at the line, or moves the keyboard to it. */
+  about?: string;
+}
+
+interface SlipProps {
+  title: string;
+  lines: SlipLine[];
+  total: SlipLine;
+  currency: string;
+  /** Shown below the total until a line is pointed at. */
+  children?: ReactNode;
+}
+
+/** Money as paper: a line for each part, and what they come to. */
+export function PaperSlip({ title, lines, total, currency, children }: SlipProps) {
+  const [about, setAbout] = useState<string | null>(null);
+  const explained = (text: string, look: string, content: ReactNode) => {
+    const explain = () => setAbout(text);
+    return (
+      <button type="button" onPointerEnter={explain} onFocus={explain} onClick={explain} className={`receipt-line w-full text-left ${look}`}>
+        {content}
+      </button>
+    );
+  };
+  const wrap = ({ about: text }: SlipLine, look: string, content: ReactNode) => (text === undefined ? <span className={look}>{content}</span> : explained(text, look, content));
   return (
     <div className="receipt">
       <div className="receipt-paper px-6 pt-7 pb-9">
         <p className="display text-2xl">{title}</p>
         <ul className="figures mt-5 text-[1.0625rem]">
-          {LINES.map(({ key, name, sign, about: text }) => (
-            <li key={key}>
-              <button type="button" {...explain(text)} className="receipt-line flex min-h-11 w-full items-baseline gap-2 py-2.5 text-left">
-                <span>{name}</span>
-                <span aria-hidden className="receipt-dots grow" />
-                {/* Minus nothing is nothing */}
-                <span className="font-bold">{formatMoney(receipt[key] === 0 ? 0 : sign * receipt[key], currency)}</span>
-              </button>
+          {lines.map((line) => (
+            <li key={line.key}>
+              {wrap(
+                line,
+                'flex min-h-11 items-baseline gap-2 py-2.5',
+                <>
+                  <span className="min-w-0 break-words">{line.name}</span>
+                  <span aria-hidden className="receipt-dots grow" />
+                  <span className="font-bold">{formatMoney(line.minor, currency)}</span>
+                </>,
+              )}
             </li>
           ))}
           <li className="mt-3 border-t-2 border-dashed border-current pt-3">
-            <button type="button" {...explain(YOURS)} className="receipt-line w-full py-1.5 text-left">
-              <span className="block font-bold">Yours</span>
-              <span className="mt-1.5 block">
-                <Amount minor={receipt.yoursMinor} currency={currency} max={4.5} />
-              </span>
-            </button>
+            {wrap(
+              total,
+              'block py-1.5',
+              <>
+                <span className="block font-bold">{total.name}</span>
+                <span className="mt-1.5 block">
+                  <Amount minor={total.minor} currency={currency} max={4.5} />
+                </span>
+              </>,
+            )}
           </li>
         </ul>
-        <output className="mt-4 block min-h-[4.2em] text-[0.9375rem] leading-snug">{about}</output>
+        {total.about === undefined ? <div className="mt-4 text-[0.9375rem] leading-snug">{children}</div> : <output className="mt-4 block min-h-[4.2em] text-[0.9375rem] leading-snug">{about ?? total.about}</output>}
       </div>
     </div>
   );
+}
+
+/** What was sold, what was taken from it, and what is left. */
+export function ReceiptPaper({ receipt, title }: { receipt: Receipt; title: string }) {
+  // Minus nothing is nothing
+  const lines = LINES.map(({ sign, ...line }) => ({ ...line, minor: receipt[line.key] === 0 ? 0 : sign * receipt[line.key] }));
+  return <PaperSlip title={title} lines={lines} total={{ key: 'yoursMinor', name: 'Yours', minor: receipt.yoursMinor, about: YOURS }} currency={receipt.currency} />;
 }
