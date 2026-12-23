@@ -33,5 +33,8 @@ export interface EventSection {
 export interface EventDetails extends EventSummary {
   description: string | null;
   maxTicketsPerHold: number;
+  /** Null: as soon as it is published. */
+  salesOpenAt: Date | null;
+  waitingRoom: boolean;
   sections: EventSection[];
 }

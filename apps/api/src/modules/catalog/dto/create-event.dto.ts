@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -64,6 +65,16 @@ export class CreateEventDto {
   @IsOptional()
   @IsInt()
   maxTicketsPerHold?: number;
+
+  /** Left out: sales open when the event is published. */
+  @IsOptional()
+  @IsMoment()
+  salesOpenAt?: string;
+
+  /** Buyers queue for their turn instead of all choosing seats at once. */
+  @IsOptional()
+  @IsBoolean()
+  waitingRoom?: boolean;
 
   @IsArray()
   @ArrayMaxSize(MAX_TICKET_TYPES)

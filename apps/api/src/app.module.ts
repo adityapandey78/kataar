@@ -19,6 +19,7 @@ import { HealthModule } from '@/modules/health/health.module.js';
 import { PaymentsModule } from '@/modules/payments/payments.module.js';
 import { PayoutsModule } from '@/modules/payouts/payouts.module.js';
 import { RealtimeModule } from '@/modules/realtime/realtime.module.js';
+import { RoomsModule } from '@/modules/rooms/rooms.module.js';
 import { SalesModule } from '@/modules/sales/sales.module.js';
 import { StoreModule } from '@/modules/store/store.module.js';
 import { WebhooksModule } from '@/modules/webhooks/webhooks.module.js';
@@ -46,6 +47,7 @@ import { OpenApiController } from '@/openapi/openapi.controller.js';
     StoreModule,
     DiscoverModule,
     RealtimeModule,
+    RoomsModule,
     WebhooksModule,
     WorkflowsModule,
   ],

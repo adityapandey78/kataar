@@ -58,6 +58,12 @@ test('every file is imported from the source root, not with ./ or ../', () => {
   assert.deepEqual(only('apps/web/demo/start.ts', "import { a } from '../e2e/venues.ts';"), []);
 });
 
+test('the gate uses only its own files and packages', () => {
+  const file = 'apps/gate/src/app.ts';
+  assert.deepEqual(only(file, "import Fastify from 'fastify';\nimport { a } from '@kataar/shared';\nimport { b } from './rooms.ts';"), []);
+  assert.equal(only(file, "import { a } from '../../api/src/config/env.ts';").length, 1);
+});
+
 test('the shared package depends on neither the apps nor any library', () => {
   const file = 'packages/shared/src/contracts/a.ts';
   assert.deepEqual(only(file, "import type { B } from '../constants/b.ts';"), []);

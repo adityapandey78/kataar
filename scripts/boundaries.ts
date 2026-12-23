@@ -16,6 +16,8 @@ interface Place {
 const ROOT = /^apps\/(api|web)\/src\//;
 /** Packages stand alone: `shared` also runs in the browser, and `sdk` in other people's software. */
 const PACKAGE = /^packages\/(\w+)\/src\//;
+/** Small enough to run without a build, and to move to the edge: it shares nothing with the API but `@kataar/shared`. */
+const GATE = 'apps/gate/';
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s(?:[^'";]*?\sfrom\s*)?'([^']+)'|\bimport\('([^']+)'\)/g;
 
 /** Areas that must not know who uses them, and what they may import besides themselves. */
@@ -27,7 +29,7 @@ const MAY_IMPORT: Record<string, string[]> = {
   openapi: ['openapi', 'modules', 'common', 'config'],
 };
 /** These also run in plain Node (`pnpm demo`, the browser tests' API, the SDK), which does not know `@/`. */
-const RUN_BY_NODE = /^(packages\/|apps\/(web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/payment-providers)\.ts$))/;
+const RUN_BY_NODE = /^(packages\/|apps\/(gate\/|web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/payment-providers)\.ts$))/;
 /** The only common code business rules may use: no framework, database or network. */
 const DOMAIN_MAY_USE = /\/common\/(constants|types|errors\/domain-error|events\/domain-events|mail\/mail\.service)\b/;
 
@@ -39,6 +41,9 @@ export function findViolations(sources: Sources): string[] {
     if (root) {
       if (!file.includes('.spec.')) violations.push(...packageViolations(file, source, root));
       continue;
+    }
+    if (file.startsWith(GATE)) {
+      for (const specifier of importsOf(source)) if (!isInGate(file, specifier)) violations.push(`${file}: the gate may not import ${specifier}`);
     }
     if (!RUN_BY_NODE.test(file)) {
       for (const specifier of importsOf(source)) if (specifier.startsWith('.')) violations.push(`${file}: import ${specifier} from the source root, with @/`);
@@ -103,6 +108,8 @@ function tablesWithSeveralWriters(sources: Sources): string[] {
 }
 
 const importsOf = (source: string): string[] => [...source.matchAll(IMPORT)].flatMap((match) => match[1] ?? match[2] ?? []);
+
+const isInGate = (file: string, specifier: string) => !specifier.startsWith('@/') && (targetOf(file, specifier)?.startsWith(GATE) ?? true);
 
 /** The imported path from the repository root, or null for a package. `@/` is the source root of the file's own app. */
 function targetOf(file: string, specifier: string): string | null {

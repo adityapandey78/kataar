@@ -1,5 +1,6 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import type { MoneyView, OrderList, OrderView } from '@kataar/shared';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
@@ -21,7 +22,7 @@ export class OrdersController {
   }
 
   @Get('orders/:id')
-  get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string): Promise<OrderView> {
+  get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<OrderView> {
     return this.orders.get(principal, id);
   }
 

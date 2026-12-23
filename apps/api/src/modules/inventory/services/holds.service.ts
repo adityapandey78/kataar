@@ -8,17 +8,20 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
-import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, assertSalesOpen, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import { holdTotal } from '@/modules/inventory/domain/pricing.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '@/modules/inventory/repositories/free-inventory.js';
 import { freeHeldInventory, gaItemsOf } from '@/modules/inventory/repositories/held-inventory.js';
-import { findActiveHold, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
+import { findActiveHold, hasBoughtSince, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
+import { Admissions } from '@/modules/inventory/services/admissions.js';
+import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
 
-/** How many expired holds one reclaim pass takes back. */
-export const RECLAIM_BATCH = 100;
+/** How many expired holds one transaction takes back, and how many of those one call does at most. */
+const RECLAIM_BATCH = 100;
+const MAX_RECLAIM_BATCHES = 20;
 
 // ponytail: drizzle builds every statement's SQL per call, about 40% of busy API CPU on the hold path
 // (docs/benchmarks/phase-1.md); move hold and release to hand-written SQL once API CPU, not Postgres, limits a shard.
@@ -32,19 +35,35 @@ export class HoldsService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly liveSeats: LiveSeats,
+    private readonly admissions: Admissions,
+    private readonly speed: HoldSpeed,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** When expired holds may be what is in the way, takes them back and tries once more. */
-  async place(principal: Principal, eventId: string, input: PlaceHoldDto) {
-    const { orgId } = principal;
+  /** `admission` is what the gate gave a buyer who waited, for an event with a waiting room. */
+  async place(principal: Principal, eventId: string, input: PlaceHoldDto, admission?: string) {
     const buyerId = buyerScope(principal, 'sale.operate');
+    const admittedAt = buyerId === null ? null : await this.admissions.admittedAt(admission, eventId, buyerId);
+    const place = () => this.placeOrReclaim(principal.orgId, eventId, buyerId, input, admittedAt);
+    if (buyerId === null || admittedAt === null) return place();
+
+    const hold = await this.speed.measure(eventId, place);
+    this.admissions.leave(eventId, buyerId);
+    return hold;
+  }
+
+  /** When expired holds may be what is in the way, takes them back and tries once more. */
+  private async placeOrReclaim(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto, admittedAt: Date | null) {
     try {
-      return await this.placeOnce(orgId, eventId, buyerId, input);
+      return await this.placeOnce(orgId, eventId, buyerId, input, admittedAt);
     } catch (error) {
       if (!(error instanceof ConflictError)) throw error;
       let reclaimed = 0;
       switch (error.code) {
+        // Whoever tries to skip the queue costs as little as possible
+        case 'hold.sales_not_open':
+        case 'hold.not_admitted':
+          throw error;
         case 'hold.sold_out':
           reclaimed = await this.reclaimExpiredHolds(orgId, eventId);
           break;
@@ -57,7 +76,7 @@ export class HoldsService {
         const active = buyerId === null ? null : await this.tenantDb.withTenant(orgId, (tx) => findActiveHold(tx, eventId, buyerId));
         throw active ? alreadyActive(active) : error;
       }
-      return this.placeOnce(orgId, eventId, buyerId, input);
+      return this.placeOnce(orgId, eventId, buyerId, input, admittedAt);
     }
   }
 
@@ -122,14 +141,20 @@ export class HoldsService {
     if (freed) this.liveSeats.mark(freed.eventId, freed.seatIndexes, 'free');
   }
 
-  private async placeOnce(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto) {
+  private async placeOnce(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto, admittedAt: Date | null) {
     const now = this.clock.now();
     const { seatIndexes, ...placed } = await this.tenantDb.withTenant(orgId, async (tx) => {
       const event = await findEventOnSale(tx, eventId);
       const request = normalizeHoldRequest(input, event);
       if (buyerId !== null) {
+        assertSalesOpen(event.salesOpenAt, now);
         assertNotStarted(event.startsAt, now);
+        assertAdmitted(event, admittedAt);
         await assertNoActiveHold(tx, eventId, buyerId);
+        // Only now: a hold that is paid for in this moment is found by one of the two
+        if (event.waitingRoom && admittedAt && (await hasBoughtSince(tx, eventId, buyerId, admittedAt))) {
+          throw new ConflictError('hold.admission_used', 'You have bought tickets with this turn. Join the queue again for more');
+        }
       }
 
       // 1. Check everything the buyer asked for is free, and price it.
@@ -179,11 +204,18 @@ export class HoldsService {
     return placed;
   }
 
+  /** Without this, places in lapsed holds look sold, and nobody would try to buy them. */
+  async reclaimAllExpiredHolds(orgId: string, eventId: string): Promise<void> {
+    for (let batch = 0; batch < MAX_RECLAIM_BATCHES; batch++) {
+      if ((await this.reclaimExpiredHolds(orgId, eventId)) < RECLAIM_BATCH) return;
+    }
+  }
+
   /**
    * Marks expired holds (all of the event's, or one buyer's) as expired and gives their seats and general admission
    * places back. Returns how many it took back, at most RECLAIM_BATCH.
    */
-  reclaimExpiredHolds(orgId: string, eventId: string, buyerId: string | null = null): Promise<number> {
+  private reclaimExpiredHolds(orgId: string, eventId: string, buyerId: string | null = null): Promise<number> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
       // Two buyers reclaiming at once each take different holds.
@@ -212,7 +244,7 @@ export class HoldsService {
 
 async function findEventOnSale(tx: Tx, eventId: string) {
   const [event] = await tx
-    .select({ status: events.status, startsAt: events.startsAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold })
+    .select({ status: events.status, startsAt: events.startsAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom })
     .from(events)
     .where(eq(events.id, eventId));
   if (!event) throw new NotFoundException('Event not found');

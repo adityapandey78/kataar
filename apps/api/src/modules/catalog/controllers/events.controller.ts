@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
@@ -17,36 +18,36 @@ export class EventsController {
   }
 
   @Get(':id')
-  get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+  get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.events.get(principal.orgId, id);
   }
 
   @Put(':id')
-  change(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: ChangeEventDto) {
+  change(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeEventDto) {
     return this.events.change(principal, id, body);
   }
 
   @Post(':id/publish')
   @HttpCode(200)
-  publish(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body?: PublishEventDto) {
+  publish(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body?: PublishEventDto) {
     return this.events.publish(principal, id, body?.version);
   }
 
   @Post(':id/close')
   @HttpCode(200)
-  close(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+  close(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.events.setSales(principal, id, 'closed');
   }
 
   @Post(':id/reopen')
   @HttpCode(200)
-  reopen(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+  reopen(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.events.setSales(principal, id, 'on_sale');
   }
 
   /** At any time, unlike the rest of an event: nobody bought a ticket at a wording. */
   @Put(':id/description')
-  describe(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: ChangeDescriptionDto) {
+  describe(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeDescriptionDto) {
     return this.events.describe(principal, id, body.description);
   }
 }

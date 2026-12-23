@@ -28,6 +28,7 @@ export function testEnv(): Env {
     KAFKA_BROKERS: ['127.0.0.1:1'],
     TICKET_SIGNING_KEY: 'a2F0YWFyLWxvY2FsLWRldi10aWNrZXQta2V5LTAwMDE',
     WEBHOOK_SIGNING_KEY: 'a2F0YWFyLWxvY2FsLWRldi13ZWJob29rLWtleS0wMDE',
+    GATE_SECRET: 'test-only-gate-secret-0123456789abcdef',
     SMTP_URL: 'smtp://localhost:1',
     MAIL_FROM: 'Kataar <test@kataar.local>',
     RATE_LIMIT_PER_MINUTE: 0,

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { EVENT_CATEGORIES, EVENT_STATUSES, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
 import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
@@ -85,6 +85,9 @@ export const events = pgTable(
     status: eventStatus('status').notNull().default('draft'),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
     maxTicketsPerHold: integer('max_tickets_per_hold').notNull(),
+    /** Null: as soon as it is published. */
+    salesOpenAt: timestamp('sales_open_at', { withTimezone: true }),
+    waitingRoom: boolean('waiting_room').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -98,6 +101,7 @@ export const events = pgTable(
       columns: [table.orgId, table.venueId],
       foreignColumns: [venues.orgId, venues.id],
     }),
+    check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
     tenantIsolation(table.orgId),

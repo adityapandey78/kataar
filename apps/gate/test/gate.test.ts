@@ -1,0 +1,334 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { Redis } from 'ioredis';
+import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { commitmentTo, type Json, noteKey, type NotePurpose, positionOf, readNote, type RoomAdmission, type RoomEvent, type RoomPlace, ROOMS_KEY, type RoomView, signNote } from '@kataar/shared';
+import { buildApp } from '../src/app.ts';
+import { gateKeys } from '../src/keys.ts';
+import { Rooms } from '../src/rooms.ts';
+import { DRAW } from '../src/scripts.ts';
+
+const key = await noteKey('test-secret-of-at-least-32-characters');
+const WEB_URL = 'http://localhost:3100';
+const MINUTE = 60_000;
+
+let container: StartedTestContainer;
+let valkey: Redis;
+let clock = Date.now();
+let eventId: string;
+let gate: FastifyInstance;
+let rooms: Rooms;
+
+const startGate = async (connection = valkey) => {
+  const made = new Rooms({
+    valkey: connection,
+    now: () => clock,
+    onError: (error) => {
+      throw error;
+    },
+  });
+  return { rooms: made, app: await buildApp({ rooms: made, key, webUrl: WEB_URL, now: () => clock, isReady: async () => true }) };
+};
+
+/** What the API would write. */
+const report = (change: Partial<RoomEvent> = {}) =>
+  valkey.set(gateKeys(eventId).event, JSON.stringify({ status: 'on_sale', opensAt: clock + MINUTE, startsAt: clock + 60 * MINUTE, placesLeft: 500, ...change } satisfies RoomEvent));
+
+const sign = (purpose: NotePurpose, buyerId: string, change: { eventId?: string; number?: number; until?: number } = {}) =>
+  signNote(key, { purpose, eventId, buyerId, number: null, until: clock + 10 * MINUTE, ...change });
+const post = (path: string, body: object, app = gate) => app.inject({ method: 'POST', url: `/rooms/${eventId}/${path}`, payload: body });
+const join = async (buyerId: string) => (await post('places', { pass: await sign('pass', buyerId) })).json<RoomPlace>();
+const enter = (place: string) => post('admissions', { place });
+const view = async () => (await gate.inject(`/rooms/${eventId}`)).json<Json<RoomView>>();
+/** What each API process would write about how long holds of this event take. */
+const holdsTake = (speeds: Record<string, number>) => valkey.hset(gateKeys(eventId).holdSpeed, speeds);
+const called = async () => Number(await valkey.hget(gateKeys(eventId).queue, 'called'));
+/** A second later: whichever process called last does not keep the next one from it. */
+const nextSecond = async (by = rooms) => {
+  clock += 1000;
+  await valkey.del(gateKeys(eventId).caller);
+  await by.tick();
+};
+const open = async () => {
+  clock += MINUTE;
+  await nextSecond();
+};
+
+beforeAll(async () => {
+  container = await new GenericContainer('valkey/valkey:9.2-alpine')
+    .withExposedPorts(6379)
+    .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
+    .start();
+  valkey = new Redis(container.getMappedPort(6379), container.getHost());
+});
+afterAll(async () => {
+  await valkey.quit();
+  await container.stop();
+});
+beforeEach(async () => {
+  await valkey.flushall();
+  clock = Date.now();
+  eventId = randomUUID();
+  ({ rooms, app: gate } = await startGate());
+  await valkey.hset(ROOMS_KEY, eventId, 'org');
+  await report();
+  await rooms.tick();
+});
+
+describe('joining', () => {
+  it('gives a buyer one number, however often and at once they ask', async () => {
+    const pass = await sign('pass', 'asha');
+    const answers = await Promise.all(Array.from({ length: 50 }, () => post('places', { pass })));
+    expect(answers.map((answer) => answer.statusCode).toSorted()).toEqual([...Array.from({ length: 49 }, () => 200), 201]);
+    expect(new Set(answers.map((answer) => answer.json<RoomPlace>().number))).toEqual(new Set([1]));
+    expect((await join('meera')).number).toBe(2);
+  });
+
+  it('needs a pass for this event that is not over', async () => {
+    const refused = [await sign('place', 'asha'), await sign('pass', 'asha', { eventId: randomUUID() }), await sign('pass', 'asha', { until: clock }), 'nonsense'];
+    for (const pass of refused) expect((await post('places', { pass })).statusCode).toBe(401);
+    expect((await post('places', {})).statusCode).toBe(400);
+    expect(await valkey.exists(gateKeys(eventId).last)).toBe(0);
+  });
+
+  it('is one room, however the event id is written', async () => {
+    const answer = await gate.inject({ method: 'POST', url: `/rooms/${eventId.toUpperCase()}/places`, payload: { pass: await sign('pass', 'asha') } });
+    expect(answer.statusCode).toBe(201);
+    expect((await join('asha')).number).toBe(1);
+  });
+
+  it('is over when sales are closed, or the event has started', async () => {
+    await report({ status: 'closed' });
+    await rooms.tick();
+    expect((await post('places', { pass: await sign('pass', 'asha') })).json()).toMatchObject({ statusCode: 409, code: 'room.closed' });
+    expect((await enter(await sign('place', 'asha', { number: 1 }))).json()).toMatchObject({ statusCode: 409, code: 'room.closed' });
+    await report({ startsAt: clock });
+    await rooms.tick();
+    expect((await view()).state).toBe('closed');
+  });
+});
+
+describe('the opening', () => {
+  it('draws the order of everyone who is there, and shows that it was not chosen afterwards', async () => {
+    const early = await Promise.all(['a', 'b', 'c', 'd', 'e'].map(join));
+    const before = await view();
+    expect(before).toMatchObject({ state: 'waiting', called: 0, draw: null });
+    expect((await enter(early[0]!.place)).json()).toMatchObject({ statusCode: 409, code: 'room.not_called' });
+
+    await open();
+    const late = await join('late');
+    const { draw, state } = await view();
+    expect(state).toBe('open');
+    expect(draw?.size).toBe(5);
+    expect(await commitmentTo(draw!.seed)).toBe(before.commitment);
+    const positions = await Promise.all([...early, late].map(({ number }) => positionOf(number, draw!)));
+    expect(positions.slice(0, 5).toSorted()).toEqual([1, 2, 3, 4, 5]);
+    expect(positions[5]).toBe(6);
+  });
+
+  it('happens once, and calls each number once, with several gates', async () => {
+    const other = await startGate();
+    for (let buyer = 0; buyer < 30; buyer++) await join(`buyer-${buyer}`);
+    clock += MINUTE;
+    await Promise.all([rooms.tick(), other.rooms.tick()]);
+    clock += 1000;
+    await Promise.all([rooms.tick(), other.rooms.tick()]);
+    expect(await called()).toBe(10);
+    expect(await valkey.pttl(gateKeys(eventId).caller)).not.toBe(-1);
+
+    // A gate that comes too late with the draw does not move anybody
+    await join('late');
+    const { queue, last } = gateKeys(eventId);
+    await valkey.eval(DRAW, 2, queue, last, clock + 60 * MINUTE);
+    await rooms.tick();
+    expect((await view()).draw?.size).toBe(30);
+  });
+
+  it('is announced with the same hash by every gate, also when two see the room first at the same time', async () => {
+    eventId = randomUUID();
+    await valkey.hset(ROOMS_KEY, eventId, 'org');
+    await report();
+    const other = await startGate();
+    await Promise.all([rooms.tick(), other.rooms.tick()]);
+    const theirs = (await other.app.inject(`/rooms/${eventId}`)).json<Json<RoomView>>();
+    expect((await view()).commitment).toBe(theirs.commitment);
+  });
+
+  it('is at once for sales without an opening time', async () => {
+    await report({ opensAt: null });
+    await nextSecond();
+    const { place } = await join('asha');
+    await nextSecond();
+    expect((await enter(place)).statusCode).toBe(200);
+  });
+});
+
+describe('being called', () => {
+  it('gives an admission for this buyer and event, the same one when asked again', async () => {
+    const { place } = await join('asha');
+    await open();
+    await nextSecond();
+    const admitted = await enter(place);
+    expect(admitted.statusCode).toBe(200);
+    const { admission, expiresAt } = admitted.json<Json<RoomAdmission>>();
+    expect(await readNote(key, 'admission', admission, new Date(clock))).toMatchObject({ eventId, buyerId: 'asha' });
+    clock += MINUTE;
+    expect((await enter(place)).json<Json<RoomAdmission>>().expiresAt).toBe(expiresAt);
+    expect((await enter(admission)).statusCode).toBe(401);
+  });
+
+  it('is good for one visit: after it the buyer queues again, behind the others', async () => {
+    const { place } = await join('asha');
+    await join('meera');
+    await open();
+    await nextSecond();
+    await enter(place);
+    clock += 10 * MINUTE;
+    expect((await enter(place)).json()).toMatchObject({ statusCode: 410, code: 'room.place_used' });
+    expect((await enter(place)).statusCode).toBe(410);
+
+    const again = await join('asha');
+    expect(again.number).toBe(3);
+    await nextSecond();
+    expect(await called()).toBe(3);
+    expect((await enter(place)).statusCode).toBe(410);
+    expect((await enter(again.place)).statusCode).toBe(200);
+  });
+
+  it('lets no more in than there are places left, and the next when someone is done', async () => {
+    await report({ placesLeft: 2 });
+    const places = await Promise.all(['a', 'b', 'c'].map(join));
+    await open();
+    await nextSecond();
+    const { draw, called: upTo } = await view();
+    expect(upTo).toBe(2);
+    const inOrder = await Promise.all(places.map(async (place) => ({ ...place, position: await positionOf(place.number, draw!) })));
+    const [first, second, third] = inOrder.toSorted((a, b) => a.position - b.position).map(({ place }) => place);
+    expect([(await enter(first!)).statusCode, (await enter(second!)).statusCode, (await enter(third!)).statusCode]).toEqual([200, 200, 409]);
+    await nextSecond();
+    expect(await called()).toBe(2);
+
+    // What the API does when a buyer holds seats
+    await valkey.zpopmin(gateKeys(eventId).inside);
+    await nextSecond();
+    expect((await enter(third!)).statusCode).toBe(200);
+  });
+
+  it('goes on with the next when those called do not come, and has no room for more when they come after all', async () => {
+    await report({ placesLeft: 2 });
+    const places = await Promise.all(['a', 'b', 'c', 'd'].map(join));
+    await open();
+    await nextSecond();
+    await nextSecond();
+    expect(await called()).toBe(2);
+    clock += 31_000;
+    await nextSecond();
+    expect(await called()).toBe(4);
+    const answers = await Promise.all(places.map(({ place }) => enter(place)));
+    expect(answers.map(({ statusCode }) => statusCode).toSorted()).toEqual([200, 200, 503, 503]);
+    const full = answers.find(({ statusCode }) => statusCode === 503)!;
+    expect(full.json()).toMatchObject({ code: 'room.full' });
+    expect(full.headers).toMatchObject({ 'retry-after': '5', 'cache-control': 'no-store' });
+  });
+
+  it('goes on with the next when those inside leave without buying', async () => {
+    await report({ placesLeft: 2 });
+    const places = await Promise.all(['a', 'b', 'c', 'd'].map(join));
+    await open();
+    await nextSecond();
+    for (const { place } of places) await enter(place);
+    expect(await valkey.zcard(gateKeys(eventId).inside)).toBe(2);
+    clock += 10 * MINUTE;
+    await nextSecond();
+    expect(await called()).toBe(4);
+  });
+
+  it('is slower while any API process is slow, and faster again after that', async () => {
+    for (let buyer = 0; buyer < 40; buyer++) await join(`buyer-${buyer}`);
+    await holdsTake({ 'api-1': 5, 'api-2': 80 });
+    await open();
+    await nextSecond();
+    expect(await called()).toBe(5);
+    await valkey.hdel(gateKeys(eventId).holdSpeed, 'api-2');
+    await nextSecond();
+    expect(await called()).toBe(10);
+    await nextSecond();
+    expect(await called()).toBe(25);
+  });
+
+  it.each([
+    ['tickets are sold out', () => report({ placesLeft: 0, opensAt: clock }), 'sold_out'],
+    ['sales are closed', () => report({ status: 'closed', opensAt: clock }), 'closed'],
+    ['no API reports the event', () => valkey.del(gateKeys(eventId).event), 'open'],
+  ])('waits while %s', async (_, happens, state) => {
+    await join('asha');
+    await open();
+    await happens();
+    await nextSecond();
+    expect(await view()).toMatchObject({ called: 0, state });
+  });
+
+  it('happens by itself once the gate runs', async () => {
+    await report({ opensAt: null });
+    const { place } = await join('asha');
+    rooms.start();
+    await expect.poll(async () => (await enter(place)).statusCode, { timeout: 20_000 }).toBe(200);
+    await rooms.stop();
+  });
+});
+
+describe('when something is down', () => {
+  it('says so, and not that sales are closed, when no API has told a new gate about the event', async () => {
+    await valkey.del(gateKeys(eventId).event);
+    const fresh = await startGate();
+    await expect(fresh.rooms.tick()).rejects.toThrow('No API has reported');
+    expect((await fresh.app.inject(`/rooms/${eventId}`)).json()).toMatchObject({ statusCode: 503, code: 'room.unavailable' });
+    expect((await post('places', { pass: await sign('pass', 'asha') }, fresh.app)).statusCode).toBe(503);
+  });
+
+  it('asks to come back when Valkey does not answer', async () => {
+    const gone = valkey.duplicate();
+    await gone.ping();
+    const { app } = await startGate(gone);
+    gone.disconnect();
+    const answer = await post('places', { pass: await sign('pass', 'asha') }, app);
+    expect(answer.json()).toMatchObject({ statusCode: 503, code: 'room.unavailable' });
+    expect(answer.headers['retry-after']).toBe('5');
+  });
+
+  it('publishes a new hash with a new seed when Valkey has lost the room', async () => {
+    const { commitment } = await view();
+    await valkey.del(gateKeys(eventId).queue);
+    await join('asha');
+    await open();
+    const after = await view();
+    expect(after.commitment).not.toBe(commitment);
+    expect(await commitmentTo(after.draw!.seed)).toBe(after.commitment);
+  });
+});
+
+describe('the answer for everyone', () => {
+  it('may be kept for a second, and says nothing about anyone', async () => {
+    await join('asha');
+    const answer = await gate.inject({ url: `/rooms/${eventId}`, headers: { origin: WEB_URL } });
+    expect(answer.headers).toMatchObject({ 'cache-control': 'public, max-age=1', 'access-control-allow-origin': WEB_URL, 'x-content-type-options': 'nosniff' });
+    expect(Object.keys(answer.json()).toSorted()).toEqual(['called', 'commitment', 'draw', 'now', 'opensAt', 'state']);
+  });
+
+  it('is not there for an event without a waiting room, and no cache keeps that', async () => {
+    const answer = await gate.inject(`/rooms/${randomUUID()}`);
+    expect([answer.statusCode, answer.headers['cache-control']]).toEqual([404, 'no-store']);
+    expect((await gate.inject('/rooms/not-an-event')).statusCode).toBe(400);
+  });
+
+  it('forgets a room a day after its event', async () => {
+    const { place } = await join('asha');
+    await open();
+    await nextSecond();
+    await enter(place);
+    const { startsAt } = JSON.parse((await valkey.get(gateKeys(eventId).event))!) as RoomEvent;
+    const { event: _event, holdSpeed: _holdSpeed, caller: _caller, ...own } = gateKeys(eventId);
+    for (const name of Object.values(own)) expect([name, await valkey.pexpiretime(name)]).toEqual([name, startsAt + 24 * 60 * MINUTE]);
+  });
+});

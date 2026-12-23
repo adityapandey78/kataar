@@ -1,6 +1,7 @@
-import { Controller, Get, Header, Logger, Param, ParseUUIDPipe, Req, Res, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Header, Logger, Param, Req, Res, ServiceUnavailableException } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { describeError } from '@/common/errors/describe-error.js';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { StoreService } from '@/modules/store/services/store.service.js';
 import { LiveAvailability } from '@/modules/realtime/services/live-availability.service.js';
@@ -25,7 +26,7 @@ export class RealtimeController {
 
   @Get('seatmap')
   @Header('cache-control', CACHE_MAP)
-  async seatMap(@Param('store') slug: string, @Param('eventId', ParseUUIDPipe) eventId: string) {
+  async seatMap(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string) {
     return this.inventory.seatMap(await this.stores.orgOfEvent(slug, eventId), eventId);
   }
 
@@ -33,8 +34,8 @@ export class RealtimeController {
   @Header('cache-control', CACHE_STATIC)
   async sectionSeats(
     @Param('store') slug: string,
-    @Param('eventId', ParseUUIDPipe) eventId: string,
-    @Param('sectionId', ParseUUIDPipe) sectionId: string,
+    @Param('eventId', UuidPipe) eventId: string,
+    @Param('sectionId', UuidPipe) sectionId: string,
   ) {
     return this.inventory.sectionSeatIds(await this.stores.orgOfEvent(slug, eventId), eventId, sectionId);
   }
@@ -43,7 +44,7 @@ export class RealtimeController {
   @Get('live')
   async watch(
     @Param('store') slug: string,
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('eventId', UuidPipe) eventId: string,
     @Req() request: FastifyRequest,
     @Res() reply: FastifyReply,
   ): Promise<void> {

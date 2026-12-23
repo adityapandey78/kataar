@@ -82,6 +82,8 @@ export class StoreService {
           description: events.description,
           category: events.category,
           maxTicketsPerHold: events.maxTicketsPerHold,
+          salesOpenAt: events.salesOpenAt,
+          waitingRoom: events.waitingRoom,
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
         })
         .from(events)

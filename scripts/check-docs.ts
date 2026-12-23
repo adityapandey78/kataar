@@ -4,7 +4,7 @@ import { diagramProblems, missingPaths } from './docs.ts';
 
 const ARCHITECTURE = 'docs/architecture.md';
 /** Folders PLAN.md describes that later phases will add. */
-const PLANNED = new Set(['apps/gate', 'apps/worker']);
+const PLANNED = new Set(['apps/worker']);
 
 process.chdir(new URL('..', import.meta.url).pathname);
 const read = (file: string) => readFileSync(file, 'utf8');

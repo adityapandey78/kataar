@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import type { NewWebhook, WebhookDeliveries, WebhookDelivery, WebhookList, WebhookView } from '@kataar/shared';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import { IdempotencyExempt } from '@/common/idempotency/idempotency-exempt.decorator.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -28,36 +29,36 @@ export class WebhooksController {
   }
 
   @Get(':id')
-  get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string): Promise<WebhookView> {
+  get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<WebhookView> {
     return this.webhooks.get(principal, id);
   }
 
   @Patch(':id')
-  update(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateWebhookDto): Promise<WebhookView> {
+  update(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: UpdateWebhookDto): Promise<WebhookView> {
     return this.webhooks.update(principal, id, body);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  remove(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<void> {
     return this.webhooks.remove(principal, id);
   }
 
   @Get(':id/deliveries')
-  listDeliveries(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Query() query: DeliveriesQueryDto): Promise<WebhookDeliveries> {
+  listDeliveries(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() query: DeliveriesQueryDto): Promise<WebhookDeliveries> {
     return this.deliveries.list(principal, id, query);
   }
 
   @Post(':id/test')
-  test(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string): Promise<WebhookDelivery> {
+  test(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<WebhookDelivery> {
     return this.deliveries.sendTest(principal, id);
   }
 
   @Post(':id/deliveries/:deliveryId/resend')
   resend(
     @CurrentPrincipal() principal: Principal,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('deliveryId', ParseUUIDPipe) deliveryId: string,
+    @Param('id', UuidPipe) id: string,
+    @Param('deliveryId', UuidPipe) deliveryId: string,
   ): Promise<WebhookDelivery> {
     return this.deliveries.sendAgain(principal, id, deliveryId);
   }

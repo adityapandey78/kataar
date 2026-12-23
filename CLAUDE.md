@@ -28,11 +28,11 @@ If a request goes against one of these, say so and ask. Do not quietly build som
 
 ## Structure
 
-- `apps/api`: NestJS on Fastify. `apps/web`: the Next.js storefront. `packages/shared`: what both must agree on.
+- `apps/api`: NestJS on Fastify. `apps/web`: the Next.js storefront. `apps/gate`: the waiting room, plain Fastify. `packages/shared`: what both must agree on.
   `packages/sdk`: for organizers' own software, generated from the API's description (`docs/architecture.md`).
 - One folder per business area in `src/modules`; `src/common` holds what several modules need and knows none of them.
 - Import with `@/` from the app's source root, also within a folder; `./` and `../` fail lint. Tests use `@test/` (API)
-  and `@e2e/` (storefront). Files that plain Node runs (`packages`, `scripts`, `apps/web/demo`) must stay relative.
+  and `@e2e/` (storefront). Files that plain Node runs (`packages`, `scripts`, `apps/gate`, `apps/web/demo`) must stay relative.
 - **Anything the API sends and a client reads is defined once, in `@kataar/shared`**: statuses, response types, code
   lengths, bit layouts. The API returns the shared type, the storefront reads it as `Json<T>`, so a mismatch fails the
   typecheck. What only one app uses stays in that app.

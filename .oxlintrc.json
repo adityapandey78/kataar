@@ -15,6 +15,18 @@
     "typescript/no-explicit-any": "error",
     "typescript/consistent-type-imports": "off",
     "no-console": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@nestjs/common",
+            "importNames": ["ParseUUIDPipe"],
+            "message": "Use UuidPipe (common/http/uuid.pipe.ts): one id must have one spelling."
+          }
+        ]
+      }
+    ],
     "typescript/no-extraneous-class": [
       "warn",
       {
@@ -37,6 +49,14 @@
     "**/next-env.d.ts"
   ],
   "overrides": [
+    {
+      "files": [
+        "apps/api/src/common/http/uuid.pipe.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
     {
       "files": [
         "apps/web/**"

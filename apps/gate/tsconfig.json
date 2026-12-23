@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    // Node runs these files as they are, so only types it can strip: no enums, no parameter properties
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src", "test", "*.ts"]
+}

@@ -25,6 +25,16 @@ export function assertEventOnSale(status: EventStatus): void {
   }
 }
 
+/** Only buyers wait for the opening. The organizer can sell before it. */
+export function assertSalesOpen(salesOpenAt: Date | null, now: Date): void {
+  if (salesOpenAt && now.getTime() < salesOpenAt.getTime()) throw new ConflictError('hold.sales_not_open', 'Sales for this event have not opened yet', { salesOpenAt });
+}
+
+/** For an event with a waiting room, only the gate lets buyers in. */
+export function assertAdmitted(event: { waitingRoom: boolean }, admittedAt: Date | null): void {
+  if (event.waitingRoom && !admittedAt) throw new ConflictError('hold.not_admitted', 'This event has a waiting room. Wait for your turn there first');
+}
+
 /** Buyers buy online until the event starts. The organizer can go on selling at the door. */
 export function assertNotStarted(startsAt: Date, now: Date): void {
   if (now.getTime() >= startsAt.getTime()) throw new ConflictError('hold.event_started', 'This event has started, so its tickets are no longer sold here');

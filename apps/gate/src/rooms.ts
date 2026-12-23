@@ -1,0 +1,190 @@
+import { randomBytes } from 'node:crypto';
+import type { Redis } from 'ioredis';
+import { ADMISSION_MS, commitmentTo, positionOf, type RoomEvent, ROOMS_KEY, type RoomState, type RoomView } from '@kataar/shared';
+import { capacity, FIRST_RATE, nextCall } from './calling.ts';
+import { gateKeys } from './keys.ts';
+import { ADMIT, CALL, DRAW, JOIN } from './scripts.ts';
+
+const TICK_MS = 1000;
+/** Whoever was called and is not here after this long is not waited for. */
+const EXPECTED_MS = 30_000;
+/** How long a room is kept once its event starts. */
+const KEPT_MS = 24 * 60 * 60 * 1000;
+
+/** What this process last read of a room. Every question a waiting browser asks is answered from it. */
+interface Room {
+  event: RoomEvent;
+  /** Nobody may know it before the draw. */
+  seed: string;
+  commitment: string;
+  /** How many are in the draw. Null until there is one. */
+  size: number | null;
+  called: number;
+}
+
+type Refusal = 'not_called' | 'used' | 'full' | 'closed';
+export type Admission = { until: number } | { refused: Refusal };
+
+interface Options {
+  valkey: Redis;
+  now(): number;
+  onError(error: unknown): void;
+}
+
+/** Hands out numbers and calls them. All state is in Valkey, so any number of processes can do this side by side. */
+export class Rooms {
+  private readonly rooms = new Map<string, Room>();
+  /** Every event with a room, also those no API has told us about yet. */
+  private listed = new Set<string>();
+  private readonly options: Options;
+  private timer: NodeJS.Timeout | null = null;
+  private ticking: Promise<void> | null = null;
+
+  constructor(options: Options) {
+    this.options = options;
+  }
+
+  start(): void {
+    const next = () => {
+      this.ticking ??= this.tick()
+        .catch(this.options.onError)
+        .finally(() => (this.ticking = null));
+    };
+    next();
+    this.timer = setInterval(next, TICK_MS);
+  }
+
+  async stop(): Promise<void> {
+    if (this.timer) clearInterval(this.timer);
+    await this.ticking;
+  }
+
+  /** Anyone may ask this, about any id, so an unknown one is not worth a question to Valkey. */
+  async view(eventId: string): Promise<RoomView | null> {
+    const room = this.listed.has(eventId) ? await this.find(eventId) : null;
+    if (!room) return null;
+    const now = this.options.now();
+    const { event, called, commitment, seed, size } = room;
+    const draw = size === null ? null : { seed, size };
+    return { state: stateOf(room, now), opensAt: event.opensAt === null ? null : new Date(event.opensAt), called, commitment, draw, now: new Date(now) };
+  }
+
+  /** The buyer's number, and whether it is a new one. Null when there is no room to join, or not any more. */
+  async join(eventId: string, buyerId: string): Promise<{ number: number; isNew: boolean; until: number } | null> {
+    const room = await this.find(eventId);
+    if (!room || stateOf(room, this.options.now()) === 'closed') return null;
+    const { startsAt } = room.event;
+    const keys = gateKeys(eventId);
+    const [number, isNew] = (await this.options.valkey.eval(JOIN, 2, keys.places, keys.last, startsAt + KEPT_MS, buyerId)) as [number, number];
+    return { number, isNew: isNew === 1, until: startsAt };
+  }
+
+  async admit(eventId: string, buyerId: string, number: number): Promise<Admission> {
+    const { valkey } = this.options;
+    const now = this.options.now();
+    const room = await this.find(eventId);
+    if (!room || stateOf(room, now) === 'closed') return { refused: 'closed' };
+    const { seed, size, called } = room;
+    if (size === null || (await positionOf(number, { seed, size })) > called) return { refused: 'not_called' };
+
+    const keys = gateKeys(eventId);
+    const { startsAt, placesLeft } = room.event;
+    const until = Math.min(now + ADMISSION_MS, startsAt);
+    const answer = String(await valkey.eval(ADMIT, 4, keys.admitted, keys.inside, keys.places, keys.queue, startsAt + KEPT_MS, buyerId, number, now, until, capacity(placesLeft)));
+    return answer === 'used' || answer === 'full' ? { refused: answer } : { until: Number(answer) };
+  }
+
+  /** Reads every room again, opens those whose time has come, and calls the next ones. */
+  async tick(): Promise<void> {
+    const eventIds = await this.options.valkey.hkeys(ROOMS_KEY);
+    this.listed = new Set(eventIds);
+    for (const eventId of this.rooms.keys()) if (!this.listed.has(eventId)) this.rooms.delete(eventId);
+    const results = await Promise.allSettled(eventIds.map((eventId) => this.advance(eventId)));
+    for (const result of results) if (result.status === 'rejected') this.options.onError(result.reason);
+  }
+
+  private async advance(eventId: string): Promise<void> {
+    const { valkey, now } = this.options;
+    const room = await this.read(eventId);
+    if (!room) return;
+    const { event, size } = room;
+    const keys = gateKeys(eventId);
+    if (size === null && (event.opensAt === null || now() >= event.opensAt)) {
+      await valkey.eval(DRAW, 2, keys.queue, keys.last, event.startsAt + KEPT_MS);
+    } else if (size !== null && stateOf(room, now()) === 'open') {
+      // One process a second, whichever is first
+      if (!(await valkey.set(keys.caller, '1', 'PX', TICK_MS - 100, 'NX'))) return;
+      await this.call(eventId, event);
+    } else return;
+    await this.read(eventId);
+  }
+
+  private async call(eventId: string, event: RoomEvent): Promise<void> {
+    const { valkey } = this.options;
+    const keys = gateKeys(eventId);
+    const now = this.options.now();
+    await valkey.zremrangebyscore(keys.inside, '-inf', now);
+    const [last, queue, inside, speeds, isReporting, [earlier]] = await Promise.all([
+      valkey.get(keys.last),
+      valkey.hgetall(keys.queue),
+      valkey.zcard(keys.inside),
+      valkey.hvals(keys.holdSpeed),
+      valkey.exists(keys.event),
+      valkey.zrangebyscore(keys.calls, now - EXPECTED_MS, '+inf', 'LIMIT', 0, 1),
+    ]);
+    const called = Number(queue.called ?? 0);
+    const arrived = Number(queue.arrived ?? 0);
+    const [, calledThen = called, arrivedThen = arrived] = earlier?.split(':').map(Number) ?? [];
+    const next = nextCall({
+      waiting: Math.max(0, Number(last ?? 0) - called),
+      inside,
+      expected: Math.max(0, called - calledThen - (arrived - arrivedThen)),
+      placesLeft: event.placesLeft,
+      rate: Number(queue.rate ?? FIRST_RATE),
+      slowestHoldMs: isReporting === 0 ? null : Math.max(0, ...speeds.map(Number)),
+    });
+    await valkey.eval(CALL, 2, keys.queue, keys.calls, event.startsAt + KEPT_MS, called, called + next.call, next.rate, now - EXPECTED_MS, now, `${now}:${called}:${arrived}`);
+  }
+
+  private async find(eventId: string): Promise<Room | null> {
+    return this.rooms.get(eventId) ?? this.read(eventId);
+  }
+
+  private async read(eventId: string): Promise<Room | null> {
+    const { valkey } = this.options;
+    const keys = gateKeys(eventId);
+    const [reported, queue] = await Promise.all([valkey.get(keys.event), valkey.hgetall(keys.queue)]);
+    // While no API reports, people keep their place and see what was last known
+    const before = this.rooms.get(eventId);
+    const event = reported ? (JSON.parse(reported) as RoomEvent) : before?.event;
+    if (!event) {
+      if (await valkey.hexists(ROOMS_KEY, eventId)) throw new Error(`No API has reported the event of room ${eventId}`);
+      return null;
+    }
+    const seed = queue.seed ?? (await this.chooseSeed(eventId, event));
+    const room: Room = {
+      event,
+      seed,
+      commitment: before?.seed === seed ? before.commitment : await commitmentTo(seed),
+      size: queue.size === undefined ? null : Number(queue.size),
+      called: Number(queue.called ?? 0),
+    };
+    this.rooms.set(eventId, room);
+    return room;
+  }
+
+  /** The first process to ask decides. */
+  private async chooseSeed(eventId: string, { startsAt }: RoomEvent): Promise<string> {
+    const { valkey } = this.options;
+    const { queue } = gateKeys(eventId);
+    await valkey.hsetnx(queue, 'seed', randomBytes(32).toString('base64url'));
+    await valkey.pexpireat(queue, startsAt + KEPT_MS);
+    return (await valkey.hget(queue, 'seed'))!;
+  }
+}
+
+function stateOf({ event, size }: Room, now: number): RoomState {
+  if (event.status === 'closed' || now >= event.startsAt) return 'closed';
+  if (size === null) return 'waiting';
+  return event.placesLeft > 0 ? 'open' : 'sold_out';
+}

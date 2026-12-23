@@ -39,6 +39,9 @@ export interface EventSetup {
   status: EventStatus;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  /** Null: as soon as it is published. */
+  salesOpenAt: Date | null;
+  waitingRoom: boolean;
   publishedAt: Date | null;
   createdAt: Date;
   /** Differs after every change. Sent back with a change or on publishing, it refuses what was meant for an older state. */

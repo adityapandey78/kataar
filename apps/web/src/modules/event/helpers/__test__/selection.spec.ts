@@ -10,6 +10,8 @@ const event: EventDetails = {
   status: 'on_sale',
   category: 'music',
   description: null,
+  salesOpenAt: null,
+  waitingRoom: false,
   maxTicketsPerHold: 3,
   venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' },
   sections: [
