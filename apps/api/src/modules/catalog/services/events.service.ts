@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import type { EventSetup } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -7,9 +9,10 @@ import { oneRow, type Tx } from '@/common/db/db.js';
 import { events, eventSections, ticketTypes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
-import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertStartsInFuture, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertCanChange, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import type { ChangeEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
 
@@ -22,45 +25,37 @@ export class EventsService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  create(principal: Principal, input: CreateEventDto) {
-    assertManager(principal);
-    const startsAt = new Date(input.startsAt);
-    assertStartsInFuture(startsAt, this.clock.now());
-    const settings = validateEventSettings({ holdTtlSeconds: input.holdTtlSeconds, maxTicketsPerHold: input.maxTicketsPerHold });
+  create(principal: Principal, input: CreateEventDto): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+    const fields = this.checked(input);
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const venue = await findVenue(tx, input.venueId);
-      validateTicketTypes(
-        venue.sections.map((section) => section.id),
-        input.ticketTypes,
-      );
+      await checkPricing(tx, input);
+      const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields }).returning({ id: events.id }));
+      await priceSections(tx, orgId, id, input.ticketTypes);
+      await this.recordChange(tx, principal, 'event.created', id);
+      return findEvent(tx, id);
+    });
+  }
 
-      const event = oneRow(
-        await tx
-          .insert(events)
-          .values({ orgId, venueId: venue.id, name: input.name, startsAt, ...settings })
-          .returning({ id: events.id }),
-      );
+  /** Replaces a draft with what is sent, prices included. */
+  change(principal: Principal, eventId: string, input: ChangeEventDto): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+    const fields = this.checked(input);
+    const { orgId } = principal;
 
-      for (const type of input.ticketTypes) {
-        const ticketType = oneRow(
-          await tx
-            .insert(ticketTypes)
-            .values({ orgId, eventId: event.id, name: type.name, priceMinor: type.priceMinor, currency: type.currency })
-            .returning({ id: ticketTypes.id }),
-        );
-        await tx
-          .insert(eventSections)
-          .values(type.sectionIds.map((sectionId) => ({ orgId, eventId: event.id, sectionId, ticketTypeId: ticketType.id })));
-      }
-
-      await this.audit.record(tx, orgId, {
-        actor: auditActorFor(principal),
-        action: 'event.created',
-        target: { type: 'event', id: event.id },
-      });
-      return findEvent(tx, event.id);
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const event = await lockEvent(tx, eventId);
+      assertCanChange(event.status);
+      assertUnchanged(event.version, input.version);
+      await checkPricing(tx, input);
+      await tx.update(events).set(fields).where(eq(events.id, eventId));
+      // Takes the sections' prices with them
+      await tx.delete(ticketTypes).where(eq(ticketTypes.eventId, eventId));
+      await priceSections(tx, orgId, eventId, input.ticketTypes);
+      await this.recordChange(tx, principal, 'event.updated', eventId);
+      return findEvent(tx, eventId);
     });
   }
 
@@ -68,35 +63,66 @@ export class EventsService {
     return this.tenantDb.withTenant(orgId, (tx) => findEvent(tx, eventId));
   }
 
-  publish(principal: Principal, eventId: string) {
-    assertManager(principal);
+  publish(principal: Principal, eventId: string, version?: string) {
+    assertCan(principal, 'catalog.write');
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      // Lock the row so two publish calls cannot both see a draft.
-      const [event] = await tx.select({ status: events.status }).from(events).where(eq(events.id, eventId)).for('update');
-      if (!event) throw new NotFoundException('Event not found');
-
+      const event = await lockEvent(tx, eventId);
       const status = nextStatusOnPublish(event.status);
-      await tx.update(events).set({ status, publishedAt: this.clock.now() }).where(eq(events.id, eventId));
+      assertUnchanged(event.version, version);
+      const now = this.clock.now();
+      // A draft may have waited past its own start
+      assertStartsInFuture(event.startsAt, now);
+      await tx.update(events).set({ status, publishedAt: now }).where(eq(events.id, eventId));
       await this.inventory.stockEvent(tx, orgId, eventId);
 
-      await this.audit.record(tx, orgId, {
-        actor: auditActorFor(principal),
-        action: 'event.published',
-        target: { type: 'event', id: eventId },
-      });
+      await this.recordChange(tx, principal, 'event.published', eventId);
       return findEvent(tx, eventId);
     });
   }
+
+  private checked({ venueId, name, description, category = 'other', startsAt, holdTtlSeconds, maxTicketsPerHold }: CreateEventDto) {
+    const start = new Date(startsAt);
+    assertStartsInFuture(start, this.clock.now());
+    // Null and not undefined, so that a change can take it away
+    return { venueId, name, description: description ?? null, category, startsAt: start, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold }) };
+  }
+
+  private recordChange(tx: Tx, principal: Principal, action: 'event.created' | 'event.updated' | 'event.published', id: string) {
+    return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'event', id } });
+  }
 }
 
-async function findEvent(tx: Tx, eventId: string) {
+/** Locks the event, so that of two people changing or publishing it one waits and then sees what the other did. */
+async function lockEvent(tx: Tx, eventId: string): Promise<EventSetup> {
+  await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update');
+  return findEvent(tx, eventId);
+}
+
+async function checkPricing(tx: Tx, { venueId, ticketTypes: types }: CreateEventDto): Promise<void> {
+  const venue = await findVenue(tx, venueId);
+  validateTicketTypes(
+    venue.sections.map((section) => section.id),
+    types,
+  );
+}
+
+async function priceSections(tx: Tx, orgId: string, eventId: string, types: CreateEventDto['ticketTypes']): Promise<void> {
+  for (const { name, priceMinor, currency, sectionIds } of types) {
+    const ticketType = oneRow(await tx.insert(ticketTypes).values({ orgId, eventId, name, priceMinor, currency }).returning({ id: ticketTypes.id }));
+    await tx.insert(eventSections).values(sectionIds.map((sectionId) => ({ orgId, eventId, sectionId, ticketTypeId: ticketType.id })));
+  }
+}
+
+async function findEvent(tx: Tx, eventId: string): Promise<EventSetup> {
   const [event] = await tx
     .select({
       id: events.id,
       venueId: events.venueId,
       name: events.name,
+      description: events.description,
+      category: events.category,
       startsAt: events.startsAt,
       status: events.status,
       holdTtlSeconds: events.holdTtlSeconds,
@@ -119,11 +145,12 @@ async function findEvent(tx: Tx, eventId: string) {
     .where(eq(eventSections.eventId, eventId))
     .orderBy(eventSections.sectionId);
 
-  return {
+  const setup = {
     ...event,
     ticketTypes: types.map((type) => ({
       ...type,
       sectionIds: pricedSections.filter((link) => link.ticketTypeId === type.id).map((link) => link.sectionId),
     })),
   };
+  return { ...setup, version: createHash('sha256').update(JSON.stringify(setup)).digest('base64url') };
 }

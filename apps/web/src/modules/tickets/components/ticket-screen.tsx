@@ -39,7 +39,7 @@ function Place({ ticket }: Pick<TicketScreenProps, 'ticket'>) {
     <div className="flex items-end justify-between gap-5">
       <p className="min-w-0 pb-1 leading-tight font-semibold text-balance">
         {section}
-        <span className="block opacity-85">{ticketType}</span>
+        {ticketType !== section && <span className="block opacity-85">{ticketType}</span>}
       </p>
       {seat && <SeatNumbers {...seat} />}
     </div>

@@ -8,8 +8,10 @@ const event: EventDetails = {
   name: 'Opening Night',
   startsAt: '2030-01-15T14:30:00.000Z',
   status: 'on_sale',
+  category: 'music',
+  description: null,
   maxTicketsPerHold: 3,
-  venue: { name: 'Rang Bhavan', timezone: 'Asia/Kolkata' },
+  venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' },
   sections: [
     { ...section, id: 'stalls', name: 'Stalls', kind: 'reserved', priceMinor: 250_000 },
     { ...section, id: 'floor', name: 'Floor', kind: 'general_admission', priceMinor: 99_900 },

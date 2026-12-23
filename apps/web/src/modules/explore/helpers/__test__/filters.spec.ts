@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { daysOf, discoverQuery, exploreHref, knownCity, NO_FILTERS, parseFilters, setFilters } from '@/modules/explore/helpers/filters';
+import type { Filters } from '@/modules/explore/types';
+
+/** Wednesday 23 December 2026, half past midnight in India, where it is still Tuesday in UTC. */
+const WEDNESDAY = Date.parse('2026-12-22T19:00:00Z');
+const noonOn = (day: string) => Date.parse(`${day}T12:00:00+05:30`);
+const asked = (filters: Partial<Filters>) => Object.fromEntries(new URLSearchParams(discoverQuery({ ...NO_FILTERS, ...filters }, WEDNESDAY)));
+
+describe('parseFilters', () => {
+  it('finds nothing in an empty address', () => {
+    expect(parseFilters({})).toEqual(NO_FILTERS);
+  });
+
+  it.each<[string, Parameters<typeof parseFilters>[0]]>([
+    ['a word that is no choice', { category: 'opera', when: 'someday', price: '7', sort: 'random' }],
+    ['a repeated value', { q: ['a', 'b'], city: ['Pune', 'Goa'] }],
+    ['a day that does not exist', { from: '2027-02-31', to: '2027-03-02' }],
+    ['days in the wrong order', { from: '2027-01-12', to: '2027-01-10' }],
+    ['the last day there is', { from: '9999-12-31', to: '9999-12-31' }],
+    ['the year 0', { from: '0000-01-01', to: '0000-01-02' }],
+    ['half a range', { from: '2027-01-12' }],
+    ['only spaces', { q: '   ', city: ' ' }],
+  ])('ignores %s', (_, address) => {
+    expect(parseFilters(address)).toEqual(NO_FILTERS);
+  });
+
+  it('cuts a search the API would refuse', () => {
+    expect(parseFilters({ q: 'x'.repeat(200) }).q).toHaveLength(80);
+  });
+});
+
+describe('knownCity', () => {
+  it.each([
+    ['written our way', 'pune', { total: 0 }, 'Pune'],
+    ['too small for the list, but with events', 'Hampi', { total: 2 }, 'Hampi'],
+    ['nobody has heard of', 'Call 1800 000 now', { total: 0 }, null],
+    ['while the answer failed', 'Hampi', null, null],
+  ])('names a city %s', (_, city, results, expected) => {
+    expect(knownCity(city, ['Goa', 'Pune'], results)).toBe(expected);
+  });
+});
+
+describe('exploreHref', () => {
+  it('leaves defaults out', () => {
+    expect(exploreHref(NO_FILTERS)).toBe('/explore');
+  });
+
+  it.each<Filters>([
+    { q: 'rock & roll', category: 'music', city: 'Jaipur', when: 'weekend', price: '500', sort: 'price' },
+    { ...NO_FILTERS, when: { from: '2027-01-10', to: '2027-01-12' } },
+  ])('is read back as it was written: $when', (filters) => {
+    expect(parseFilters(Object.fromEntries(new URLSearchParams(exploreHref(filters).split('?')[1])))).toEqual(filters);
+  });
+});
+
+describe('daysOf', () => {
+  it('counts days in India, whatever the clock says elsewhere', () => {
+    expect(daysOf('today', WEDNESDAY)).toEqual({ from: '2026-12-23', to: '2026-12-23' });
+    expect(daysOf('tomorrow', WEDNESDAY)).toEqual({ from: '2026-12-24', to: '2026-12-24' });
+    expect(daysOf('week', WEDNESDAY)).toEqual({ from: '2026-12-23', to: '2026-12-29' });
+  });
+
+  it.each([
+    ['Wednesday', '2026-12-23', '2026-12-26', '2026-12-27'],
+    ['Saturday', '2026-12-26', '2026-12-26', '2026-12-27'],
+    ['Sunday', '2026-12-27', '2026-12-27', '2026-12-27'],
+  ])('knows the weekend on a %s', (_, today, from, to) => {
+    expect(daysOf('weekend', noonOn(today))).toEqual({ from, to });
+  });
+});
+
+describe('discoverQuery', () => {
+  it('asks for the soonest events when nothing is set', () => {
+    expect(asked({})).toEqual({ limit: '24', sort: 'soonest' });
+  });
+
+  it('ends a range at the start of the day after, in India', () => {
+    expect(asked({ when: { from: '2027-01-10', to: '2027-01-12' } })).toMatchObject({ from: '2027-01-09T18:30:00.000Z', to: '2027-01-12T18:30:00.000Z' });
+  });
+
+  it('sends prices in paise, and free as 0', () => {
+    expect(asked({ price: '2500' })).toMatchObject({ maxPriceMinor: '250000' });
+    expect(asked({ price: 'free' })).toMatchObject({ maxPriceMinor: '0' });
+  });
+});
+
+describe('setFilters', () => {
+  it('names what is set and takes off one at a time, but not the sort', () => {
+    const filters: Filters = { ...NO_FILTERS, city: 'Goa', when: { from: '2027-01-10', to: '2027-01-12' }, sort: 'price' };
+    const set = setFilters(filters);
+    expect(set.map(({ name }) => name)).toEqual(['Goa', '10 Jan to 12 Jan']);
+    expect(set[0]!.without).toEqual({ ...filters, city: null });
+  });
+});

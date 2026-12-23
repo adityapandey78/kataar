@@ -2,14 +2,16 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsInt,
-  IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   ValidateNested,
 } from 'class-validator';
+import { EVENT_CATEGORIES, type EventCategory, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
+import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
 // Shape and size limits only. Business rules (pricing every section, currencies, settings ranges) live in domain/event-rules.ts.
@@ -17,7 +19,7 @@ import { Trim } from '@/common/validation/trim.js';
 export class TicketTypeDto {
   @Trim()
   @IsString()
-  @Length(1, 80)
+  @Length(1, MAX_TICKET_NAME)
   name!: string;
 
   @IsInt()
@@ -39,10 +41,20 @@ export class CreateEventDto {
 
   @Trim()
   @IsString()
-  @Length(1, 160)
+  @Length(1, MAX_EVENT_NAME)
   name!: string;
 
-  @IsISO8601({ strict: true, strictSeparator: true })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @Length(1, MAX_EVENT_DESCRIPTION)
+  description?: string;
+
+  @IsOptional()
+  @IsIn(EVENT_CATEGORIES)
+  category?: EventCategory;
+
+  @IsMoment()
   startsAt!: string;
 
   @IsOptional()
@@ -54,7 +66,7 @@ export class CreateEventDto {
   maxTicketsPerHold?: number;
 
   @IsArray()
-  @ArrayMaxSize(50)
+  @ArrayMaxSize(MAX_TICKET_TYPES)
   @ValidateNested({ each: true })
   @Type(() => TicketTypeDto)
   ticketTypes!: TicketTypeDto[];

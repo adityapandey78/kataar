@@ -1,17 +1,19 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
+import type { VenueList } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
-import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { planSeats, type RowSpec, sectionCapacity, type SectionSpec, validateVenueLayout } from '@/modules/catalog/domain/seat-layout.js';
 import type { CreateVenueDto, SectionDto } from '@/modules/catalog/dto/create-venue.dto.js';
 
 /** Postgres allows 65,535 parameters per statement; 4 columns x 5,000 seats stays well under it. */
 const SEATS_PER_INSERT = 5_000;
+const LISTED_VENUES = 100;
 
 @Injectable()
 export class VenuesService {
@@ -23,7 +25,7 @@ export class VenuesService {
   // ponytail: a whole venue is written in one transaction (up to 200k seats, a few seconds); move large imports to a
   // background job when organizers upload venues bigger than that.
   create(principal: Principal, input: CreateVenueDto) {
-    assertManager(principal);
+    assertCan(principal, 'catalog.write');
     const sections = input.sections.map(toSectionSpec);
     const { capacity } = validateVenueLayout(sections, input.stage);
     const { orgId } = principal;
@@ -32,7 +34,7 @@ export class VenuesService {
       const venue = oneRow(
         await tx
           .insert(venues)
-          .values({ orgId, name: input.name, timezone: input.timezone, capacity, stage: input.stage })
+          .values({ orgId, name: input.name, city: input.city, timezone: input.timezone, capacity, stage: input.stage })
           .returning({ id: venues.id }),
       );
 
@@ -56,6 +58,24 @@ export class VenuesService {
     });
   }
 
+  // ponytail: the newest 100 venues, no paging; add a cursor when an organizer has more.
+  list(orgId: string): Promise<VenueList> {
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const found = await tx
+        .select({ id: venues.id, name: venues.name, city: venues.city, timezone: venues.timezone, capacity: venues.capacity })
+        .from(venues)
+        .orderBy(desc(venues.id))
+        .limit(LISTED_VENUES);
+      const sections = await tx
+        .select({ venueId: venueSections.venueId, id: venueSections.id, name: venueSections.name, kind: venueSections.kind, capacity: venueSections.capacity })
+        .from(venueSections)
+        .where(inArray(venueSections.venueId, found.map(({ id }) => id)))
+        .orderBy(asc(venueSections.id));
+      const byVenue = Map.groupBy(sections, ({ venueId }) => venueId);
+      return { venues: found.map((venue) => ({ ...venue, sections: (byVenue.get(venue.id) ?? []).map(({ venueId: _venueId, ...section }) => section) })) };
+    });
+  }
+
   get(orgId: string, venueId: string) {
     return this.tenantDb.withTenant(orgId, (tx) => findVenue(tx, venueId));
   }
@@ -64,7 +84,7 @@ export class VenuesService {
 /** Reads a venue inside the caller's tenant transaction; row-level security hides other organizations' venues. */
 export async function findVenue(tx: Tx, venueId: string) {
   const [venue] = await tx
-    .select({ id: venues.id, name: venues.name, timezone: venues.timezone, capacity: venues.capacity, stage: venues.stage, createdAt: venues.createdAt })
+    .select({ id: venues.id, name: venues.name, city: venues.city, timezone: venues.timezone, capacity: venues.capacity, stage: venues.stage, createdAt: venues.createdAt })
     .from(venues)
     .where(eq(venues.id, venueId));
   if (!venue) throw new NotFoundException('Venue not found');

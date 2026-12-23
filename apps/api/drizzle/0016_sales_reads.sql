@@ -1,0 +1,4 @@
+CREATE INDEX "bookings_org_hold_idx" ON "bookings" USING btree ("org_id","hold_id");--> statement-breakpoint
+CREATE INDEX "holds_buyer_idx" ON "holds" USING btree ("buyer_id") WHERE "holds"."buyer_id" is not null;--> statement-breakpoint
+CREATE INDEX "checkouts_unsold_idx" ON "checkouts" USING btree ("org_id","hold_id") WHERE "checkouts"."booking_id" is null and "checkouts"."status" in ('refunding', 'refunded');--> statement-breakpoint
+CREATE POLICY "buyer_reads_own" ON "holds" AS PERMISSIVE FOR SELECT TO "kataar_app" USING ("holds"."buyer_id" = nullif(current_setting('app.user_id', true), '')::uuid);

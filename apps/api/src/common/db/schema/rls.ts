@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy, pgRole, uuid } from 'drizzle-orm/pg-core';
 import { organization } from '@/common/db/schema/auth.js';
 
@@ -13,6 +13,28 @@ export const tenantOrgId = (onDelete: 'cascade' | 'restrict' = 'cascade') =>
   uuid('org_id')
     .notNull()
     .references(() => organization.id, { onDelete });
+
+/**
+ * Lets a signed-in buyer find their own rows in every store, inside a transaction that sets `app.user_id` and no
+ * organization. Read only: writing still needs the organization.
+ */
+export const buyerReads = (buyerId: AnyPgColumn) =>
+  pgPolicy('buyer_reads_own', {
+    for: 'select',
+    to: appRole,
+    using: sql`${buyerId} = nullif(current_setting('app.user_id', true), '')::uuid`,
+  });
+
+/**
+ * Lets anyone read what is on sale in every store, inside a transaction that sets `app.audience` and no organization.
+ * Read only. `published` must leave out drafts.
+ */
+export const publicReads = (published: SQL) =>
+  pgPolicy('public_reads_published', {
+    for: 'select',
+    to: appRole,
+    using: sql`current_setting('app.audience', true) = 'public' and ${published}`,
+  });
 
 /**
  * Tenant isolation: a row is visible and writable only inside a transaction whose

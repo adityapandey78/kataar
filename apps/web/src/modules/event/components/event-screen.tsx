@@ -5,10 +5,14 @@ import { ButtonLink } from '@/common/components/button';
 import { Headline } from '@/common/components/headline';
 import { Notice } from '@/common/components/notice';
 import { Poster } from '@/common/components/poster';
+import { ActionLink } from '@/common/components/text-button';
+import { TextLink } from '@/common/components/text-link';
+import { CATEGORIES } from '@/common/constants/categories';
 import { eventDate } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
+import { About } from '@/modules/event/components/about';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
@@ -23,7 +27,7 @@ function showInList(sectionId: string) {
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { event, viewer, signInHref, live, availability, map, openSection, activeHoldHref, selection, busy, error, onToggleSeat } = props;
+  const { storeSlug, storeName, exploreHref, event, viewer, signInHref, live, availability, map, openSection, activeHoldHref, selection, busy, error, onToggleSeat } = props;
   const { weekday, day, month, year, time } = eventDate(event.startsAt, event.venue.timezone);
   const closed = event.status === 'closed';
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
@@ -37,8 +41,17 @@ export function EventScreen(props: EventScreenProps) {
       </div>
       <div className="mx-auto grid max-w-[84rem] px-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-20 lg:px-10 lg:pt-32">
         <div className="relative -mt-24 min-w-0 lg:mt-0">
+          {exploreHref && (
+            <ActionLink href={exploreHref} className="mb-3 gap-2 lg:-mt-4 lg:mb-6">
+              <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M11.5 4l-6 6 6 6M5.5 10H18" />
+              </svg>
+              Back to Explore
+            </ActionLink>
+          )}
           <Headline max={18}>{event.name}</Headline>
-          <dl className="mt-7 flex flex-wrap gap-x-10 gap-y-4 lg:mt-8">
+          <p className="mt-5 text-lg font-semibold lg:mt-7 lg:text-xl">{CATEGORIES[event.category].one}</p>
+          <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
             <div>
               <dt className="label text-mute">Date</dt>
               <dd className="mt-1 text-lg leading-tight font-semibold">
@@ -49,9 +62,18 @@ export function EventScreen(props: EventScreenProps) {
             </div>
             <div>
               <dt className="label text-mute">Venue</dt>
-              <dd className="mt-1 text-lg leading-tight font-semibold">{event.venue.name}</dd>
+              <dd className="mt-1 text-lg leading-tight font-semibold">
+                <TextLink href={`/explore?${new URLSearchParams({ q: event.venue.name })}`}>{event.venue.name}</TextLink>
+                {event.venue.city && (
+                  <>
+                    <br />
+                    {event.venue.city}
+                  </>
+                )}
+              </dd>
             </div>
           </dl>
+          {event.description && <About text={event.description} />}
 
           {closed && <Verdict title="Sales have closed" body="Tickets for this event are no longer on sale. If you already have one, it is in My tickets." />}
           {!closed && soldOut && <Verdict title="Sold out" body="Every place is taken. Seats come back when someone runs out of time to pay, and this page updates by itself when they do." />}
@@ -106,6 +128,10 @@ export function EventScreen(props: EventScreenProps) {
               <Notice error>{error}</Notice>
             </div>
           )}
+
+          <p className="mt-14 border-t border-line pt-5 text-mute">
+            Sold by {storeName}. <TextLink href={`/${storeSlug}`}>See everything they sell</TextLink>
+          </p>
 
           {canChoose && selection.count > 0 && openSection === null && (
             <div className="sticky bottom-4 z-20 mt-10 lg:bottom-6">

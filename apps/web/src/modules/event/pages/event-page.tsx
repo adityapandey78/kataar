@@ -8,14 +8,16 @@ import { ApiError, messageOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
 import type { EventDetails, SeatMap } from '@/common/types/event';
 import { EventScreen } from '@/modules/event/components/event-screen';
-import { countFree } from '@/modules/event/helpers/availability';
+import { countFree } from '@/common/helpers/availability';
 import { EMPTY_SELECTION, findSeat, setQuantity, summarize, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
-import { useLiveAvailability } from '@/modules/event/hooks/use-live-availability';
+import { useLastExplore } from '@/common/hooks/use-last-explore';
+import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services/event-api';
 
-export function EventPage({ storeSlug, event }: { storeSlug: string; event: EventDetails }) {
+export function EventPage({ storeSlug, storeName, event }: { storeSlug: string; storeName: string; event: EventDetails }) {
   const router = useRouter();
   const { viewer } = useViewer();
+  const exploreHref = useLastExplore();
   const { availability, live } = useLiveAvailability(storeSlug, event.id);
   const [seatMap, setSeatMap] = useState<SeatMap | null>(null);
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
@@ -98,6 +100,8 @@ export function EventPage({ storeSlug, event }: { storeSlug: string; event: Even
   return (
     <EventScreen
       storeSlug={storeSlug}
+      storeName={storeName}
+      exploreHref={exploreHref}
       event={event}
       viewer={viewer}
       signInHref={signInHref}

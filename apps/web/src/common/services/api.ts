@@ -16,7 +16,7 @@ export class ApiError extends Error {
 }
 
 /** Calls the API as whoever is signed in. */
-export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object): Promise<T> {
+export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: object): Promise<T> {
   const response = await fetch(apiUrl + path, {
     method,
     credentials: 'include',
@@ -28,6 +28,19 @@ export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, bo
   const { code = null, message, details } = (answer ?? {}) as { code?: string; message?: string | string[]; details?: Record<string, unknown> };
   throw new ApiError(response.status, code, [message ?? 'Something went wrong. Try again.'].flat().join('. '), details);
 }
+
+/** Null when there is no such thing here. 400 is a malformed id in the address bar. */
+export async function orNull<T>(answer: Promise<T>): Promise<T | null> {
+  try {
+    return await answer;
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+}
+
+/** Changes something through the API's sign-in, account and team routes. */
+export const authPost = (path: string, body: object = {}) => api('POST', `/v1/auth${path}`, body);
 
 /** What to tell the person. A failed fetch has only a technical message, so it is replaced. */
 export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'We could not reach Kataar. Check your connection and try again.');

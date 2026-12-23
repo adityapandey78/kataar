@@ -55,7 +55,8 @@ export class StoreService {
           name: events.name,
           startsAt: events.startsAt,
           status: publicStatus,
-          venue: { name: venues.name, timezone: venues.timezone },
+          category: events.category,
+          venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           // One currency per event, so its smallest is simply its currency
           cheapest: { priceMinor: min(ticketTypes.priceMinor).mapWith(Number), currency: sql<string>`min(${ticketTypes.currency})` },
         })
@@ -77,8 +78,10 @@ export class StoreService {
           name: events.name,
           startsAt: events.startsAt,
           status: publicStatus,
+          description: events.description,
+          category: events.category,
           maxTicketsPerHold: events.maxTicketsPerHold,
-          venue: { name: venues.name, timezone: venues.timezone },
+          venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))

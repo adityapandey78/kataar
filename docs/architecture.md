@@ -13,7 +13,7 @@ common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ errors/ events/ http/ idempotency/ mail/ validation/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        audit, auth, catalog, checkout, health, inventory, ledger, payments, realtime, store, tickets
+modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, realtime, sales, store, tickets
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
@@ -31,8 +31,9 @@ database are in `apps/api/test`.
 ```
 app/                   routes only: read the address, fetch, render a module's page
 common/                shared by several modules
-  components/ helpers/ hooks/ services/ types/
-modules/<area>/        landing, store, event, checkout, tickets, auth
+  components/          the shell, posters, tickets, rows and buttons both sides are built from
+  constants/ helpers/ hooks/ services/ types/
+modules/<area>/        landing, explore, store, event, checkout, tickets, auth, dashboard, shows, orders, money, team, settings
   pages/               one per route: owns data, session, timers and navigation
   components/          what it looks like; no fetching
   helpers/             plain functions
@@ -61,9 +62,11 @@ flowchart LR
   catalog --> inventory & auth
   inventory --> tickets & auth
   audit --> auth
+  account --> auth & tickets
+  sales --> auth
 ```
 
-`health`, `ledger`, `payments` and `tickets` use no other module.
+`discover`, `health`, `ledger`, `payments` and `tickets` use no other module.
 
 ## Adding code
 
@@ -89,7 +92,9 @@ flowchart LR
 - Everything is imported from the source root (`@/common/db/db.js`), never with `./` or `../`, except in files plain Node
   runs. The build turns `@/` into plain
   relative imports, so nothing extra runs in production.
-- A module changes only its own tables, and may read others' in its queries.
+- A module changes only its own tables, and may read others' in its queries. `sales` and `discover` only read: how shows, orders and
+  money look to an organizer, and what every store has on sale. Only `discover` reads across organizations, through
+  `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own.
 - The diagram above, and every path these documents name, must match the code.
 
 The rules are in `scripts/boundaries.ts` and `scripts/docs.ts`, with tests beside them. `CLAUDE.md` and `.claude` tell coding

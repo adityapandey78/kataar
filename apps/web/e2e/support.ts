@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Page, request } from '@playwright/test';
+import type { EventCategory } from '@kataar/shared';
 import { API_URL, FAKE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
 import { theatre } from '@e2e/venues';
 
-const uniqueEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
+export const uniqueEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
 
 /** The text of the newest mail to an address, once it has arrived. */
-async function lastMailTo(email: string): Promise<string> {
+export async function lastMailTo(email: string): Promise<string> {
   const mail = await request.newContext({ baseURL: MAILPIT_URL });
   let id: string | undefined;
   await expect
@@ -21,6 +22,25 @@ async function lastMailTo(email: string): Promise<string> {
   return Text;
 }
 
+/** Each code works once, and somebody who signs in twice has the first one's mail as well. */
+const usedCodes = new Set<string>();
+
+async function freshCode(email: string): Promise<string> {
+  let code = '';
+  // Mail is sent after the answer, and an earlier code, link or notice may still be the newest one
+  await expect
+    .poll(async () => {
+      code = codeIn(await lastMailTo(email));
+      return code !== '' && !usedCodes.has(code);
+    })
+    .toBe(true);
+  usedCodes.add(code);
+  return code;
+}
+
+const codeIn = (mail: string): string => mail.match(/\b\d{8}\b/)?.[0] ?? '';
+export const linkIn = (mail: string): string => mail.match(/https?:\/\/\S+/)?.[0] ?? '';
+
 async function post<T>(api: APIRequestContext, path: string, data?: object): Promise<T> {
   const response = await api.post(path, data ? { data } : {});
   if (!response.ok()) throw new Error(`POST ${path} answered ${response.status()}: ${await response.text()}`);
@@ -30,31 +50,41 @@ async function post<T>(api: APIRequestContext, path: string, data?: object): Pro
 export interface Show {
   /** Calls the API as the organizer. */
   organizer: APIRequestContext;
+  email: string;
   eventId: string;
   slug: string;
   name: string;
   path: string;
 }
 
+interface ShowSettings {
+  free?: boolean;
+  venue?: typeof theatre;
+  name?: string;
+  category?: EventCategory;
+  city?: string;
+}
+
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre } = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, city }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `show-${randomUUID().slice(0, 8)}`;
-  await post(api, '/v1/auth/sign-up/email', { email, password: 'browser-test-password', name: 'Organizer' });
-  const link = (await lastMailTo(email)).match(/https?:\/\/\S+/)?.[0] ?? '';
-  await api.get(link, { maxRedirects: 0 });
+  await post(api, '/v1/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+  await post(api, '/v1/auth/sign-in/email-otp', { email, otp: await freshCode(email) });
+  await post(api, '/v1/auth/update-user', { name: 'Organizer' });
   await post(api, '/v1/auth/organization/create', { name: 'Indie Nights', slug });
   const venue = await post<{ id: string; sections: { id: string; name: string }[] }>(api, '/v1/venues', {
     name: 'Rang Bhavan',
+    city,
     timezone: 'Asia/Kolkata',
     stage,
     sections: sections.map(({ priceMinor: _price, ...section }) => section),
   });
-  const name = 'Monsoon Sessions';
   const event = await post<{ id: string }>(api, '/v1/events', {
     venueId: venue.id,
     name,
+    category,
     startsAt: '2030-01-15T14:30:00.000Z',
     ticketTypes: [...Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor)].map(([priceMinor, group]) => ({
       name: group.length > 1 ? `Tier ${priceMinor}` : group[0]![1].name,
@@ -64,18 +94,46 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     })),
   });
   await post(api, `/v1/events/${event.id}/publish`);
-  return { organizer: api, eventId: event.id, slug, name, path: `/${slug}/events/${event.id}` };
+  return { organizer: api, email, eventId: event.id, slug, name, path: `/${slug}/events/${event.id}` };
 }
 
 /** Signs in on the page the browser is on, with the code from the email. */
 export async function signInWithCode(page: Page, email = uniqueEmail('buyer')): Promise<string> {
   await page.getByRole('textbox', { name: /email/i }).fill(email);
   await page.keyboard.press('Enter');
+  await typeMailedCode(page, email);
+  return email;
+}
+
+/** On the page that asks for the code just mailed to `email`. */
+export async function typeMailedCode(page: Page, email: string): Promise<void> {
   const codeField = page.getByRole('textbox', { name: /code/i }).first();
   await expect(codeField).toBeVisible();
-  const code = (await lastMailTo(email)).match(/\b\d{8}\b/)?.[0] ?? '';
-  await codeField.fill(code);
-  return email;
+  await codeField.fill(await freshCode(email));
+}
+
+/** Picks from one of our own lists. An option may say more than its name. */
+export async function choose(page: Page, list: string, option: string): Promise<void> {
+  await page.getByRole('combobox', { name: list, exact: true }).click();
+  await page.getByRole('option', { name: new RegExp(`^${option}`) }).click();
+}
+
+export async function pickSeat(page: Page, row: string, number: number): Promise<void> {
+  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await page.getByRole('gridcell', { name: new RegExp(`^Row ${row}, seat ${number}\\b`) }).click();
+  await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
+}
+
+export async function holdSeat(page: Page, row: string, number: number): Promise<void> {
+  await pickSeat(page, row, number);
+  await page.waitForURL('**/checkout/**');
+}
+
+/** From the event page to a paid ticket. Needs `fakeRazorpay` first. */
+export async function buySeat(page: Page, row: string, number: number): Promise<void> {
+  await holdSeat(page, row, number);
+  await page.getByRole('button', { name: /^Pay / }).click();
+  await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
 }
 
 /**

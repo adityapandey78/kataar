@@ -18,6 +18,11 @@ export interface CheckoutScreenProps {
    */
   state: 'ready' | 'paying' | 'confirmed' | 'expired' | 'refunding';
   error: string | null;
+  /** Letting the hold go: under way, or why it was refused. */
+  release: { busy: boolean; error: string | null };
+  /** The first new ticket, once it is known which one that is. */
+  ticketHref: string;
+  exploreHref: string;
   onPay(): void;
   onRelease(): void;
 }

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ticketKeyPair, verifyTicketCode } from '@/modules/tickets/domain/ticket-code.js';
 import { type Checkout, CheckoutDriver, eventually, openTestStore, type TestStore } from '@test/checkout-driver.js';
 import type { PublishedEvent } from '@test/fixtures.js';
-import { Client, type Organizer, ownerQuery, signInBuyer, type TestApp, testEnv } from '@test/support.js';
+import { Client, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv } from '@test/support.js';
 
 interface Ticket {
   id: string;
@@ -49,7 +49,7 @@ describe('tickets (e2e)', () => {
   };
 
   it('gives the buyer one ticket per seat and per standing place once they have paid', async () => {
-    const buyer = await signInBuyer(t);
+    const buyer = await signInWithCode(t);
     const onSale = await driver.theatre();
     await buy(buyer, onSale);
 
@@ -64,7 +64,7 @@ describe('tickets (e2e)', () => {
   });
 
   it('issues once however often the payment is reported', async () => {
-    const buyer = await signInBuyer(t);
+    const buyer = await signInWithCode(t);
     const { webhook } = await buy(buyer, await driver.theatre());
     await Promise.all([driver.deliver(webhook), driver.deliver(webhook)]);
 
@@ -79,7 +79,7 @@ describe('tickets (e2e)', () => {
   });
 
   it('shows codes a scanner accepts, for the ticket\'s owner only', async () => {
-    const [asha, ravi] = [await signInBuyer(t), await signInBuyer(t)];
+    const [asha, ravi] = [await signInWithCode(t), await signInWithCode(t)];
     const onSale = await driver.theatre();
     await buy(asha, onSale);
     const [ticket] = await walletOf(asha);
@@ -98,7 +98,7 @@ describe('tickets (e2e)', () => {
   });
 
   it('cancels every ticket of a refunded booking and stops its codes; the seats can be sold again', async () => {
-    const buyer = await signInBuyer(t);
+    const buyer = await signInWithCode(t);
     const onSale = await driver.theatre();
     const { checkout } = await buy(buyer, onSale);
     await driver.refund(checkout.id);
@@ -108,7 +108,7 @@ describe('tickets (e2e)', () => {
     expect(tickets.map((ticket) => ticket.status)).toEqual(Array(5).fill('cancelled'));
     expect((await buyer.request('GET', `${store}/tickets/${tickets[0]?.id}/codes`)).json()).toMatchObject({ code: 'ticket.cancelled' });
 
-    const next = await signInBuyer(t);
+    const next = await signInWithCode(t);
     await buy(next, onSale);
     expect((await walletOf(next)).map((ticket) => ticket.status)).toEqual(Array(5).fill('valid'));
   });

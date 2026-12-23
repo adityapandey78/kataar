@@ -7,6 +7,9 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 /** Injection tokens. */
 export const PG_POOL = Symbol('PG_POOL');
 export const DB = Symbol('DB');
+/** The same database over a few connections of its own, for what anyone may ask without signing in. */
+export const PUBLIC_POOL = Symbol('PUBLIC_POOL');
+export const PUBLIC_DB = Symbol('PUBLIC_DB');
 
 /** The single row an `insert … returning` produced. */
 export function oneRow<T>(rows: T[]): T {

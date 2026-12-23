@@ -10,7 +10,7 @@ import { checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
-import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { paymentToRefundPostings, refundPaidPostings, saleReversalPostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
@@ -58,7 +58,7 @@ export class RefundsService {
    * to the buyer through the provider (a durable workflow). Asking again changes nothing.
    */
   async refundBooking(principal: Principal, checkoutId: string): Promise<void> {
-    assertManager(principal);
+    assertCan(principal, 'order.refund');
     const { orgId } = principal;
     const refundOrder = await this.tenantDb.withTenant(orgId, async (tx): Promise<RefundOrder | null> => {
       const [checkout] = await tx

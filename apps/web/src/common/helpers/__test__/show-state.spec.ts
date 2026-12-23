@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { sellingNow, showState, stateLabel } from '@/common/helpers/show-state';
+
+const now = '2027-01-10T12:00:00.000Z';
+const show = { status: 'on_sale' as const, startsAt: '2027-01-16T15:30:00.000Z', capacity: 60, held: 0, available: 40, soldLastHour: 0 };
+
+describe('show state', () => {
+  it.each([
+    [{ status: 'draft' as const, startsAt: '2027-01-01T00:00:00.000Z' }, 'Draft'],
+    [{ startsAt: '2027-01-09T23:00:00.000Z' }, 'Over'],
+    [{ startsAt: '2027-01-10T01:00:00.000Z' }, 'On sale'],
+    [{ status: 'closed' as const, available: 0 }, 'Sales closed'],
+    [{ available: 0 }, 'Sold out'],
+    [{ available: 0, held: 6 }, 'All taken, 6 being paid for'],
+    [{ available: 6 }, '6 left'],
+    [{ available: 7 }, 'On sale'],
+  ])('%o is "%s"', (change, label) => {
+    const changed = { ...show, ...change };
+    expect(stateLabel(showState(changed, now), changed)).toBe(label);
+  });
+
+  it('lists running sales, the busiest first, and never a draft or a show that is over', () => {
+    const shows = [
+      { ...show, id: 'quiet' },
+      { ...show, id: 'paying', held: 2 },
+      { ...show, id: 'busy', soldLastHour: 9 },
+      { ...show, id: 'draft', status: 'draft' as const, soldLastHour: 9 },
+      { ...show, id: 'over', startsAt: '2027-01-01T00:00:00.000Z', soldLastHour: 9 },
+    ];
+    expect(sellingNow(shows, now).map(({ id }) => id)).toEqual(['busy', 'paying']);
+  });
+});

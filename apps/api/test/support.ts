@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { Pool } from 'pg';
 import { inject } from 'vitest';
+import type { OrgRole } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
 import { ENV, type Env } from '@/config/env.js';
@@ -127,15 +128,20 @@ export function uniqueEmail(label: string): string {
   return `${label}-${randomUUID().slice(0, 8)}@example.test`;
 }
 
-/** Signs up, follows the emailed verification link (which signs the user in) and returns the client. */
-export async function signUpVerified(t: TestApp, email: string, name: string): Promise<Client> {
-  const client = new Client(t.http);
-  const signUp = await client.request('POST', '/v1/auth/sign-up/email', { body: { email, password: PASSWORD, name } });
-  if (signUp.statusCode !== 200) throw new Error(`Sign-up failed: ${signUp.statusCode} ${signUp.body}`);
-  const link = t.mail.linkSentTo(email);
-  const verify = await client.request('GET', link.pathname + link.search);
-  if (verify.statusCode !== 302) throw new Error(`Verification failed: ${verify.statusCode} ${verify.body}`);
+/** A new person with a name, signed in the way the web app does it. */
+export async function signUp(t: TestApp, email: string, name: string): Promise<Client> {
+  const client = await signInWithCode(t, email);
+  await client.request('POST', '/v1/auth/update-user', { body: { name } });
   return client;
+}
+
+/** Gives an address a password through the mailed link, which ends every session it has. */
+export async function setPassword(t: TestApp, email: string, newPassword = PASSWORD): Promise<void> {
+  const client = new Client(t.http);
+  await client.request('POST', '/v1/auth/request-password-reset', { body: { email } });
+  const token = new URLSearchParams(t.mail.linkSentTo(email).hash.slice(1)).get('token');
+  const res = await client.request('POST', '/v1/auth/reset-password', { body: { token, newPassword } });
+  if (res.statusCode !== 200) throw new Error(`Setting a password failed: ${res.statusCode} ${res.body}`);
 }
 
 /** The code in the last sign-in mail to this address. */
@@ -145,13 +151,13 @@ export function signInCodeFor(t: TestApp, email: string): string {
   return code;
 }
 
-/** Signs a buyer in with an emailed code, which creates the account on first use. */
-export async function signInBuyer(t: TestApp, email = uniqueEmail('buyer')): Promise<Client> {
-  const buyer = new Client(t.http);
-  await buyer.request('POST', '/v1/auth/email-otp/send-verification-otp', { body: { email, type: 'sign-in' } });
-  const res = await buyer.request('POST', '/v1/auth/sign-in/email-otp', { body: { email, otp: signInCodeFor(t, email) } });
-  if (res.statusCode !== 200) throw new Error(`Buyer sign-in failed: ${res.statusCode} ${res.body}`);
-  return buyer;
+/** Signs in with an emailed code, which creates the account on first use. */
+export async function signInWithCode(t: TestApp, email = uniqueEmail('buyer')): Promise<Client> {
+  const client = new Client(t.http);
+  await client.request('POST', '/v1/auth/email-otp/send-verification-otp', { body: { email, type: 'sign-in' } });
+  const res = await client.request('POST', '/v1/auth/sign-in/email-otp', { body: { email, otp: signInCodeFor(t, email) } });
+  if (res.statusCode !== 200) throw new Error(`Sign-in failed: ${res.statusCode} ${res.body}`);
+  return client;
 }
 
 /** Inserts organizations directly as the schema owner (bypassing the API) for database-level tests. */
@@ -190,9 +196,9 @@ export interface Organizer {
   ) => Promise<LightMyRequestResponse>;
 }
 
-/** A verified owner with a fresh organization and an API key for it. */
+/** An owner with a fresh organization and an API key for it. */
 export async function createOrganizer(t: TestApp, label = 'organizer'): Promise<Organizer> {
-  const owner = await signUpVerified(t, uniqueEmail(label), `${label} owner`);
+  const owner = await signUp(t, uniqueEmail(label), `${label} owner`);
   const slug = `${label}-${randomUUID().slice(0, 8)}`;
   const org = await owner.request('POST', '/v1/auth/organization/create', { body: { name: `${label} org`, slug } });
   const orgId = org.json<{ id: string }>().id;
@@ -203,13 +209,13 @@ export async function createOrganizer(t: TestApp, label = 'organizer'): Promise<
   return { owner, orgId, slug, apiKey, api };
 }
 
-/** Invites a new user as a plain member of the organizer's org and returns them signed in, acting in that org. */
-export async function inviteMember(t: TestApp, organizer: Organizer): Promise<Client> {
-  const email = uniqueEmail('member');
-  await organizer.owner.request('POST', '/v1/auth/organization/invite-member', { body: { email, role: 'member' } });
+/** Invites a new user to the organizer's org and returns them signed in, acting in that org. */
+export async function inviteMember(t: TestApp, organizer: Organizer, role: OrgRole = 'gate_staff', email = uniqueEmail(role)): Promise<Client> {
+  await organizer.owner.request('POST', '/v1/auth/organization/invite-member', { body: { email, role } });
   const invitationId = t.mail.linkSentTo(email).pathname.split('/').pop() ?? '';
-  const member = await signUpVerified(t, email, 'Plain Member');
-  await member.request('POST', '/v1/auth/organization/accept-invitation', { body: { invitationId } });
+  const member = await signUp(t, email, `The ${role}`);
+  const accepted = await member.request('POST', '/v1/auth/organization/accept-invitation', { body: { invitationId } });
+  if (accepted.statusCode !== 200) throw new Error(`Joining failed: ${accepted.statusCode} ${accepted.body}`);
   return member;
 }
 

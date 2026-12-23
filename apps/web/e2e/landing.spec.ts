@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { showOnSale, signInWithCode, typeMailedCode } from '@e2e/support';
 
-test('a visitor names a show, buys a seat for it and holds the ticket', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('textbox', { name: 'Name your show' }).fill('Ghazal Under Stars');
-  await page.getByRole('link', { name: 'Put it on sale' }).click();
+test('an organizer to be names an event, buys a seat for it and holds the ticket', async ({ page }) => {
+  await page.goto('/organizers');
+  await page.getByRole('textbox', { name: 'Name your event' }).fill('Ghazal Under Stars');
+  await page.getByRole('link', { name: 'See a sale' }).click();
 
   const seats = page.getByRole('group', { name: /Example seats for Ghazal Under Stars/ });
   const holdSeat = page.getByRole('button', { name: /^Hold 1 seat/ });
@@ -21,4 +22,35 @@ test('a visitor names a show, buys a seat for it and holds the ticket', async ({
   await page.getByRole('button', { name: 'Take a screenshot' }).click();
   await page.getByRole('button', { name: 'Skip to the next code' }).click();
   await expect(page.getByText('Your screenshot no longer works.')).toBeVisible();
+});
+
+test('a buyer says so on the first page, and lands among the events', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'What brings you here?' })).toBeVisible();
+  await page.getByRole('link', { name: 'Continue as a buyer' }).click();
+  await page.waitForURL('**/sign-in**');
+  const email = await signInWithCode(page);
+  await page.waitForURL('**/explore');
+  // Nothing of the organizers' side
+  await expect(page.getByRole('link', { name: /create event/i })).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /tickets$/i }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
+
+  await page.goto('/');
+  await page.getByRole('link', { name: `Continue as ${email}` }).click();
+  await page.waitForURL('**/explore');
+});
+
+test('an organizer says so on the first page, and lands in their office', async ({ page }) => {
+  const show = await showOnSale();
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Continue as an organizer' }).click();
+  await page.waitForURL('**/login**');
+  await page.getByRole('textbox', { name: 'Email' }).fill(show.email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, show.email);
+  await page.waitForURL('**/dashboard');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Open Indie Nights' }).click();
+  await page.waitForURL('**/dashboard');
 });

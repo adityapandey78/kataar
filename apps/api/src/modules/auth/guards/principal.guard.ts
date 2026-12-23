@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
+import { isOrgRole } from '@kataar/shared';
 import { DB, type Db } from '@/common/db/db.js';
 import { member } from '@/common/db/schema/index.js';
 import type { AuthedRequest, Principal } from '@/common/types/principal.js';
@@ -51,6 +52,7 @@ export class PrincipalGuard implements CanActivate {
       .where(and(eq(member.organizationId, orgId), eq(member.userId, session.user.id)))
       .limit(1);
     if (!membership) throw new ForbiddenException('Not a member of the active organization');
+    if (!isOrgRole(membership.role)) throw new ForbiddenException('Your role no longer exists; ask an owner for a new one');
 
     return { kind: 'user', userId: session.user.id, orgId, role: membership.role };
   }

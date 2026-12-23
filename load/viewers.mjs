@@ -24,16 +24,24 @@ async function call(method, path, { body, headers = {} } = {}) {
   return res;
 }
 
+/** The API answers before the mail is sent, so this looks a few times. */
+async function mailedCode(email) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const { messages } = await (await call('GET', `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
+    if (messages[0]) return (await (await call('GET', `${MAILPIT}/api/v1/message/${messages[0].ID}`)).json()).Text.match(/\b\d{8}\b/)[0];
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error('No sign-in code arrived');
+}
+
 /** A new organizer with a 50,000-seat stadium on sale. */
 async function stadiumOnSale() {
   const email = `viewers-${Date.now()}@example.test`;
   const slug = `viewers-${Date.now()}`;
   const browser = { origin: ORIGIN };
-  await call('POST', '/v1/auth/sign-up/email', { body: { email, password: 'load-test-password-123', name: 'Load Test' }, headers: browser });
-  const { messages } = await (await call('GET', `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
-  const { Text } = await (await call('GET', `${MAILPIT}/api/v1/message/${messages[0].ID}`)).json();
-  const verified = await call('GET', Text.match(/https?:\/\/\S+/)[0].replace(/^https?:\/\/[^/]+/, API));
-  const cookie = verified.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
+  await call('POST', '/v1/auth/email-otp/send-verification-otp', { body: { email, type: 'sign-in' }, headers: browser });
+  const signedIn = await call('POST', '/v1/auth/sign-in/email-otp', { body: { email, otp: await mailedCode(email) }, headers: browser });
+  const cookie = signedIn.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
   await call('POST', '/v1/auth/organization/create', { body: { name: 'Viewers', slug }, headers: { ...browser, cookie } });
   // Creating the organization makes it the session's active one.
   const { key } = await (await call('POST', '/v1/api-keys', { body: { name: 'viewers' }, headers: { ...browser, cookie } })).json();

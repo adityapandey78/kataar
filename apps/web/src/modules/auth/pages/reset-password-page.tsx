@@ -1,0 +1,43 @@
+'use client';
+import { useState, type SubmitEvent } from 'react';
+import { MIN_PASSWORD_LENGTH } from '@kataar/shared';
+import { Button, ButtonLink } from '@/common/components/button';
+import { Field } from '@/common/components/field';
+import { TextLink } from '@/common/components/text-link';
+import { useAction } from '@/common/hooks/use-action';
+import { Entrance } from '@/modules/auth/components/entrance';
+import { explainAuth } from '@/common/helpers/auth-message';
+import { resetPassword } from '@/modules/auth/services/auth-api';
+
+export function ResetPasswordPage() {
+  const { busy, error, run } = useAction(explainAuth);
+  const [done, setDone] = useState(false);
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const password = String(new FormData(event.currentTarget).get('password'));
+    // After the #, so that it never reached a server's log.
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+    void run(() => resetPassword(token, password)).then(setDone);
+  };
+
+  if (done) {
+    return (
+      <Entrance title="All set" progress={1}>
+        <p className="mb-6 text-lg leading-snug">Your password is changed and every device is signed out.</p>
+        <ButtonLink href="/login" tone="rani" className="w-full">
+          Log in
+        </ButtonLink>
+      </Entrance>
+    );
+  }
+  return (
+    <Entrance title="Choose a new password" progress={0.6} error={error} footer={<TextLink href="/forgot-password">Ask for a new link</TextLink>}>
+      <form onSubmit={submit} className="grid gap-5">
+        <Field label="New password" name="password" type="password" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters. A few words in a row work well.`} />
+        <Button type="submit" tone="rani" busy={busy}>
+          Save it
+        </Button>
+      </form>
+    </Entrance>
+  );
+}

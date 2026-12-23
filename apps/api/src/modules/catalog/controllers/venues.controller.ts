@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import type { VenueList } from '@kataar/shared';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
@@ -13,6 +14,11 @@ export class VenuesController {
   @Post()
   create(@CurrentPrincipal() principal: Principal, @Body() body: CreateVenueDto) {
     return this.venues.create(principal, body);
+  }
+
+  @Get()
+  list(@CurrentPrincipal() principal: Principal): Promise<VenueList> {
+    return this.venues.list(principal.orgId);
   }
 
   @Get(':id')

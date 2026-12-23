@@ -4,7 +4,7 @@ import { AuditService } from '@/common/audit/audit.service.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { apikey } from '@/common/db/schema/index.js';
 import type { Principal } from '@/common/types/principal.js';
-import { MANAGER_ROLES } from '@/modules/auth/helpers/permissions.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
 import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
 
@@ -34,7 +34,8 @@ export class ApiKeysService {
     return { id: created.id, name: created.name, key: created.key, start: created.start, createdAt: created.createdAt };
   }
 
-  list(orgId: string) {
+  list(principal: Principal) {
+    assertCan(principal, 'api_key.manage');
     return this.db
       .select({
         id: apikey.id,
@@ -45,7 +46,7 @@ export class ApiKeysService {
         createdAt: apikey.createdAt,
       })
       .from(apikey)
-      .where(eq(apikey.referenceId, orgId))
+      .where(eq(apikey.referenceId, principal.orgId))
       .orderBy(desc(apikey.createdAt));
   }
 
@@ -68,8 +69,8 @@ export class ApiKeysService {
   }
 
   private assertKeyManager(principal: Principal): UserPrincipal {
-    if (principal.kind !== 'user') throw new ForbiddenException('API keys cannot manage API keys');
-    if (!MANAGER_ROLES.has(principal.role)) throw new ForbiddenException('Only owners and admins manage API keys');
+    assertCan(principal, 'api_key.manage');
+    if (principal.kind !== 'user') throw new ForbiddenException('Only people manage API keys');
     return principal;
   }
 }

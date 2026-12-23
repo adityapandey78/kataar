@@ -11,7 +11,7 @@ import { ENV } from '@/config/env.js';
 import { WorkerModule } from '@/worker/worker.module.js';
 import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from '@test/checkout-driver.js';
 import { FakePaymentProviders } from '@test/fakes/payment-providers.js';
-import { CapturedMail, createOrganizer, createTestApp, type Organizer, ownerQuery, signInBuyer, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
+import { CapturedMail, createOrganizer, createTestApp, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
 
 /** Fails the first sends to an address, as a mail server does during an outage or for an unknown mailbox. */
 class FlakyMail extends CapturedMail {
@@ -82,7 +82,7 @@ describe('worker: outbox to Kafka to email', () => {
 
   /** A buyer with two standing tickets, paid for. */
   const purchase = async (email = uniqueEmail('buyer'), { late = false } = {}) => {
-    const buyer = await signInBuyer(t, email);
+    const buyer = await signInWithCode(t, email);
     const onSale = await driver.theatre();
     const store = `/v1/store/${organizer.slug}`;
     const generalAdmission = [{ sectionId: onSale.venue.sections[1]?.id, quantity: 2 }];

@@ -1,0 +1,47 @@
+import { houseStrokes } from '@/common/helpers/house';
+import { formatCount } from '@/common/helpers/format';
+import type { Show } from '@/common/services/sales';
+
+type Counted = Pick<Show, 'capacity' | 'sold' | 'held' | 'available'>;
+
+/**
+ * The queue motif as the one chart organizers read: a stroke per place, tall when sold, pink and half way up while
+ * someone pays, short when free. Decorative, so its numbers must also be written beside it.
+ */
+export function HouseLine({ show, most, className = 'h-5' }: { show: Counted; most: number; className?: string }) {
+  const { sold, held, free } = houseStrokes(show, most);
+  const total = sold + held + free;
+  return (
+    <svg aria-hidden viewBox={`0 0 ${total * 6 - 3} 20`} preserveAspectRatio="none" className={`house-line w-full ${className}`}>
+      {Array.from({ length: total }, (_, place) => (
+        <rect key={place} x={place * 6} width="3" height="20" data-state={strokeState(place, sold, held)} />
+      ))}
+    </svg>
+  );
+}
+
+function strokeState(place: number, sold: number, held: number): 'sold' | 'held' | 'free' {
+  if (place < sold) return 'sold';
+  return place < sold + held ? 'held' : 'free';
+}
+
+/** The line's numbers. Each stands next to the stroke it counts, so the text is also the key to the drawing. */
+export function HouseCounts({ show, soldLastHour }: { show: Counted; soldLastHour: number }) {
+  return (
+    <ul className="figures flex flex-wrap gap-x-7 gap-y-1">
+      <Count state="free">{`${formatCount(show.available)} free`}</Count>
+      <Count state="sold">{`${formatCount(soldLastHour)} in the last hour`}</Count>
+      {/* Last, because it comes and goes and must not push the others about */}
+      {show.held > 0 && <Count state="held">{`${formatCount(show.held)} being paid for`}</Count>}
+    </ul>
+  );
+}
+
+const Count = ({ state, children }: { state: 'sold' | 'held' | 'free'; children: string }) => (
+  <li className="flex items-end gap-2.5 font-semibold">
+    <svg aria-hidden viewBox="0 0 3 20" className="house-line house-key mb-[0.28em] h-[0.95em] w-[0.24em]" preserveAspectRatio="none">
+      <rect width="3" height="20" data-state={state} />
+    </svg>
+    {children}
+  </li>
+);

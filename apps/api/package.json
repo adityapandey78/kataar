@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",
+    "@better-auth/core": "1.7.30",
     "@better-auth/passkey": "1.7.30",
     "@dbos-inc/dbos-sdk": "5.7.0",
     "@kataar/shared": "workspace:*",

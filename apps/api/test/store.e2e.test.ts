@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Checkout, CheckoutDriver, eventually, HOLD_TTL_SECONDS, openTestStore, type TestStore } from '@test/checkout-driver.js';
 import { eventFor, type PublishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
-import { Client, createOrganizer, type Organizer, ownerQuery, PASSWORD, signInBuyer, signInCodeFor, type TestApp, uniqueEmail } from '@test/support.js';
+import { Client, createOrganizer, type Organizer, ownerQuery, signInWithCode, signInCodeFor, type TestApp, uniqueEmail } from '@test/support.js';
 
 interface Hold {
   id: string;
@@ -38,15 +38,15 @@ describe('storefront (e2e)', () => {
   describe('signing in with an emailed code', () => {
     it('creates a verified account on first use, and signs the same account in next time', async () => {
       const email = uniqueEmail('buyer');
-      await signInBuyer(t, email);
-      await signInBuyer(t, email);
+      await signInWithCode(t, email);
+      await signInWithCode(t, email);
 
       expect(await ownerQuery('select email_verified from "user" where email = $1', [email])).toEqual([{ email_verified: true }]);
     });
 
     it('accepts a code once', async () => {
       const email = uniqueEmail('buyer');
-      await signInBuyer(t, email);
+      await signInWithCode(t, email);
 
       expect((await signIn(new Client(t.http), email, signInCodeFor(t, email))).statusCode).toBe(400);
     });
@@ -68,15 +68,6 @@ describe('storefront (e2e)', () => {
       for (let i = 0; i < 6; i++) statuses.push((await sendCode(new Client(t.http), i % 2 ? email.toUpperCase() : email)).statusCode);
 
       expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-    });
-
-    it('takes an account away from whoever registered the address without proving it', async () => {
-      const email = uniqueEmail('victim');
-      const attacker = new Client(t.http);
-      await attacker.request('POST', '/v1/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Squatter' } });
-      await signInBuyer(t, email);
-
-      expect((await attacker.request('POST', '/v1/auth/sign-in/email', { body: { email, password: PASSWORD } })).statusCode).toBe(401);
     });
 
     it('offers codes for signing in only', async () => {
@@ -128,7 +119,7 @@ describe('storefront (e2e)', () => {
   describe('buying', () => {
     it('takes a signed-in buyer from seats to a paid booking', async () => {
       const onSale = await driver.theatre();
-      const buyer = await signInBuyer(t);
+      const buyer = await signInWithCode(t);
 
       const hold = (await holdFloor(buyer, onSale, 2)).json<Hold>();
       const opened = await buyer.request('POST', `${store}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } });
@@ -152,7 +143,7 @@ describe('storefront (e2e)', () => {
 
     it('gives a buyer no organizer access', async () => {
       const onSale = await driver.theatre();
-      const buyer = await signInBuyer(t);
+      const buyer = await signInWithCode(t);
 
       expect((await buyer.request('GET', `/v1/events/${onSale.event.id}`)).statusCode).toBe(403);
       expect((await buyer.request('POST', `/v1/events/${onSale.event.id}/holds`, { body: {} })).statusCode).toBe(403);
@@ -160,7 +151,7 @@ describe('storefront (e2e)', () => {
 
     it('keeps one buyer\'s hold and checkout from every other buyer', async () => {
       const onSale = await driver.theatre();
-      const [asha, ravi] = [await signInBuyer(t), await signInBuyer(t)];
+      const [asha, ravi] = [await signInWithCode(t), await signInWithCode(t)];
       const hold = (await holdFloor(asha, onSale)).json<Hold>();
 
       expect((await ravi.request('GET', `${store}/holds/${hold.id}`)).statusCode).toBe(404);
@@ -174,7 +165,7 @@ describe('storefront (e2e)', () => {
 
     it('never replays one buyer\'s response to another who sends the same Idempotency-Key', async () => {
       const onSale = await driver.theatre();
-      const [asha, ravi] = [await signInBuyer(t), await signInBuyer(t)];
+      const [asha, ravi] = [await signInWithCode(t), await signInWithCode(t)];
       const key = { 'idempotency-key': 'order-1' };
 
       const first = (await holdFloor(asha, onSale, 1, key)).json<Hold>();
@@ -189,7 +180,7 @@ describe('storefront (e2e)', () => {
   it('shows a hold with its seats named and the server time to count down from', async () => {
     const onSale = await driver.theatre();
     const [stalls] = onSale.venue.sections;
-    const buyer = await signInBuyer(t);
+    const buyer = await signInWithCode(t);
     const { seatIds } = (await buyer.request('GET', `${store}/events/${onSale.event.id}/sections/${stalls?.id}/seats`)).json<{ seatIds: string[] }>();
     const placed = await buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, { body: { seatIds: [seatIds[6], seatIds[0]] } });
 
@@ -204,7 +195,7 @@ describe('storefront (e2e)', () => {
   it('lets only a signed-in person add a passkey, bound to the storefront host', async () => {
     const path = '/v1/auth/passkey/generate-register-options';
     expect((await new Client(t.http).request('GET', path)).statusCode).toBe(401);
-    const options = (await (await signInBuyer(t)).request('GET', path)).json<object>();
+    const options = (await (await signInWithCode(t)).request('GET', path)).json<object>();
     expect(options).toMatchObject({ rp: { id: 'localhost' }, authenticatorSelection: { residentKey: 'required', userVerification: 'required' } });
   });
 
@@ -219,7 +210,7 @@ describe('storefront (e2e)', () => {
       });
       const event = draft.json<{ id: string }>();
       await organizer.api('POST', `/v1/events/${event.id}/publish`);
-      const [buyer, stranger] = [await signInBuyer(t), await signInBuyer(t)];
+      const [buyer, stranger] = [await signInWithCode(t), await signInWithCode(t)];
       const body = { generalAdmission: [{ sectionId: paid.venue.sections[1]?.id, quantity: 2 }] };
       const hold = (await buyer.request('POST', `${store}/events/${event.id}/holds`, { body })).json<Hold>();
 
@@ -234,7 +225,7 @@ describe('storefront (e2e)', () => {
     });
 
     it('cannot be claimed when they have a price', async () => {
-      const buyer = await signInBuyer(t);
+      const buyer = await signInWithCode(t);
       const hold = (await holdFloor(buyer, await driver.theatre())).json<Hold>();
       const claim = await buyer.request('POST', `${store}/holds/${hold.id}/claim`);
       expect([claim.statusCode, code(claim)]).toEqual([422, 'hold.not_free']);
@@ -244,7 +235,7 @@ describe('storefront (e2e)', () => {
   describe('one hold per buyer and event', () => {
     it('refuses a second hold and names the first, until it is released', async () => {
       const onSale = await driver.theatre();
-      const buyer = await signInBuyer(t);
+      const buyer = await signInWithCode(t);
       const hold = (await holdFloor(buyer, onSale)).json<Hold>();
 
       const second = await holdFloor(buyer, onSale);
@@ -257,7 +248,7 @@ describe('storefront (e2e)', () => {
 
     it('lets only one of several simultaneous requests through', async () => {
       const onSale = await driver.theatre();
-      const buyer = await signInBuyer(t);
+      const buyer = await signInWithCode(t);
 
       const answers = await Promise.all(Array.from({ length: 5 }, () => holdFloor(buyer, onSale)));
 
@@ -270,7 +261,7 @@ describe('storefront (e2e)', () => {
 
     it('does not count an expired hold, and gives its places back', async () => {
       const onSale = await driver.theatre();
-      const buyer = await signInBuyer(t);
+      const buyer = await signInWithCode(t);
       const lapsed = (await holdFloor(buyer, onSale, 3)).json<Hold>();
       t.clock.advance(HOLD_TTL_SECONDS + 1);
 

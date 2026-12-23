@@ -5,3 +5,15 @@ export type PublicEventStatus = Exclude<EventStatus, 'draft'>;
 
 export const SECTION_KINDS = ['reserved', 'general_admission'] as const;
 export type SectionKind = (typeof SECTION_KINDS)[number];
+
+/** What an event is. One each; `other` for what does not say. */
+export const EVENT_CATEGORIES = ['music', 'comedy', 'theatre', 'dance', 'sports', 'festival', 'workshop', 'talk', 'other'] as const;
+export type EventCategory = (typeof EVENT_CATEGORIES)[number];
+
+export const DISCOVER_SORTS = ['soonest', 'price'] as const;
+export type DiscoverSort = (typeof DISCOVER_SORTS)[number];
+
+export const PLACES_LEFT = ['many', 'few', 'none'] as const;
+export type PlacesLeft = (typeof PLACES_LEFT)[number];
+/** From this share of the house down, what is left is few. */
+export const FEW_LEFT = 0.1;

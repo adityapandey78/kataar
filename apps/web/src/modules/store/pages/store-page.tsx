@@ -3,9 +3,11 @@ import type { CSSProperties } from 'react';
 import { Headline } from '@/common/components/headline';
 import { Poster } from '@/common/components/poster';
 import { Queue } from '@/common/components/queue';
-import { eventDate, formatDay, formatDayTime, formatFrom, formatPrice } from '@/common/helpers/format';
+import { ShowCard } from '@/common/components/show-card';
+import { eventDate, formatPrice } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
-import type { ListedEvent, Store } from '@/modules/store/types';
+import type { ListedEvent } from '@/common/types/event';
+import type { Store } from '@/modules/store/types';
 
 export function StorePage({ store }: { store: Store }) {
   const onSale = store.events.filter((event) => event.status === 'on_sale');
@@ -70,28 +72,11 @@ function Shelf({ title, slug, events }: { title: string; slug: string; events: L
       <ul className={`grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:gap-x-7 lg:gap-y-12 ${wide ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
         {events.map((event) => (
           <li key={event.id}>
-            <Card slug={slug} event={event} />
+            <ShowCard slug={slug} event={event} />
           </li>
         ))}
       </ul>
     </section>
-  );
-}
-
-function Card({ slug, event }: { slug: string; event: ListedEvent }) {
-  const { timezone, name } = event.venue;
-  return (
-    <Link href={`/${slug}/events/${event.id}`} className="poster-link block">
-      <Poster seed={event.id} name={event.name} className={`aspect-[4/5] ${event.status === 'closed' ? 'opacity-55 grayscale' : ''}`} />
-      <h3 className="mt-4 leading-tight font-bold text-balance lg:text-lg">{event.name}</h3>
-      <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
-        <span className="lg:hidden">{formatDay(event.startsAt, timezone)}</span>
-        <span className="max-lg:hidden">{formatDayTime(event.startsAt, timezone)}</span>
-        <br />
-        {name}
-      </p>
-      {event.status === 'on_sale' && <p className="figures mt-2 font-bold">{formatFrom(event.cheapest)}</p>}
-    </Link>
   );
 }
 

@@ -435,9 +435,9 @@ describe('checkout (e2e)', () => {
   // --- access ---
 
   describe('access', () => {
-    it('lets members read a checkout but not start one', async () => {
+    it('lets support read a checkout but not start one', async () => {
       const { checkout } = await driver.openCheckout();
-      const member = await inviteMember(testApp, organizer);
+      const member = await inviteMember(testApp, organizer, 'support');
       const anotherHold = await driver.heldSeats(await driver.theatre(), 1);
 
       expect((await member.request('GET', `/v1/checkouts/${checkout.id}`)).statusCode).toBe(200);

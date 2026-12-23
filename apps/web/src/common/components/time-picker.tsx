@@ -1,0 +1,31 @@
+'use client';
+import type { HourCycle } from '@kataar/shared';
+import type { DropLabels } from '@/common/components/drop';
+import { Choice } from '@/common/components/select';
+import { timeInWords, timeOptions } from '@/common/helpers/clock';
+
+/** When most events start. */
+const EVENING = '19:00';
+
+interface Props extends DropLabels {
+  /** 'HH:MM', on a 24 hour clock. */
+  value: string | null;
+  onChange(time: string): void;
+  hourCycle?: HourCycle;
+}
+
+/** A time of day: every quarter of an hour in a list, any other minute by typing it. */
+export function TimePicker({ value, hourCycle = 'h12', ...rest }: Props) {
+  return (
+    <Choice
+      {...rest}
+      value={value ?? ''}
+      shown={value && timeInWords(value, hourCycle)}
+      placeholder="Choose a time"
+      search="Type a time"
+      nothing={`Type it like ${timeInWords('19:40', hourCycle)}.`}
+      startAt={EVENING}
+      find={(typed) => timeOptions(typed, hourCycle)}
+    />
+  );
+}

@@ -1,8 +1,5 @@
-import type { Placement, Stage } from '@kataar/shared';
+import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, type Placement, type Stage } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
-
-export const MAX_SEATS_PER_ROW = 200;
-export const MAX_VENUE_CAPACITY = 200_000;
 
 export interface RowSpec {
   label: string;

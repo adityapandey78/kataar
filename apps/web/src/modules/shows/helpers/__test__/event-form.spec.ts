@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { EMPTY_EVENT, errorsIn, type EventForm, fromSetup, ifAllSell, minorToPrice, priceToMinor, reachable, startOf, ticketTypes, toBody } from '@/modules/shows/helpers/event-form';
+import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
+
+const section = (id: string, name: string, capacity: number) => ({ id, name, kind: 'general_admission' as const, capacity });
+const venue = { id: 'v', name: 'Hall', city: 'Pune', timezone: 'Asia/Kolkata', capacity: 350, sections: [section('a', 'Floor', 200), section('b', 'Left', 100), section('c', 'Right', 50)] };
+const now = Date.parse('2026-12-23T10:00:00Z');
+const form: EventForm = {
+  ...EMPTY_EVENT,
+  name: ' Trial ',
+  category: 'music',
+  date: '2027-01-10',
+  time: '19:30',
+  venueId: 'v',
+  tickets: { a: { name: 'Floor', price: '1,800' }, b: { name: 'Sides', price: '900.50' }, c: { name: 'sides ', price: '900.5' } },
+};
+
+describe('prices', () => {
+  it.each([
+    ['1800', 180_000],
+    ['₹1,800', 180_000],
+    ['19.99', 1_999],
+    ['1.1', 110],
+    ['0', 0],
+    ['1', 100],
+    ['500000', 50_000_000],
+    ['5,00,000.01', null],
+    ['0.50', null],
+    ['1.999', null],
+    ['-5', null],
+    ['1e3', null],
+    ['free', null],
+    ['', null],
+  ])('reads %s', (typed, minor) => {
+    expect(priceToMinor(typed)).toBe(minor);
+  });
+
+  it('are written back as they would be typed', () => {
+    expect([0, 180_000, 1_999, 5].map(minorToPrice)).toEqual(['0', '1800', '19.99', '0.05']);
+  });
+});
+
+describe('the time at the venue', () => {
+  it('does not depend on the device, and holds over a change to summer time', () => {
+    expect(startOf(form, venue)).toBe(Date.parse('2027-01-10T14:00:00Z'));
+    expect(momentAt('2027-03-28', '00:30', 'Europe/London')).toBe(Date.parse('2027-03-28T00:30:00Z'));
+    expect(momentAt('2027-03-28', '12:00', 'Europe/London')).toBe(Date.parse('2027-03-28T11:00:00Z'));
+    expect(wallClock('2027-01-10T14:00:00Z', 'Asia/Kolkata')).toEqual({ date: '2027-01-10', time: '19:30' });
+  });
+});
+
+describe('tickets', () => {
+  it('join the sections that share a name', () => {
+    expect(ticketTypes(form, venue).map(({ name, priceMinor, sections }) => [name, priceMinor, sections.length])).toEqual([
+      ['Floor', 180_000, 1],
+      ['Sides', 90_050, 2],
+    ]);
+    expect(ifAllSell(ticketTypes(form, venue))).toBe(200 * 180_000 + 150 * 90_050);
+  });
+
+  it('need a name and one price each', () => {
+    expect(errorsIn('tickets', form, venue, now)).toEqual({});
+    const wrong = { ...form, tickets: { a: { name: '', price: '5' }, b: { name: 'Sides', price: '900' }, c: { name: 'Sides', price: '800' } } };
+    expect(errorsIn('tickets', wrong, venue, now)).toEqual({ 'ticket:a': 'Name this ticket.', 'price:c': '"Sides" has two prices. Give them different names, or the same price.' });
+    expect(errorsIn('tickets', { ...form, tickets: {} }, venue, now)['price:a']).toBe('Type a price, or 0 for free.');
+    expect(errorsIn('tickets', { ...form, tickets: {}, free: true }, venue, now)).toEqual({});
+  });
+
+  it('are at most fifty kinds', () => {
+    const large = { ...venue, sections: Array.from({ length: 51 }, (_, i) => section(`s${i}`, `Block ${i}`, 1)) };
+    expect(errorsIn('tickets', { ...form, free: true }, large, now).tickets).toContain('at most 50');
+  });
+});
+
+describe('the steps', () => {
+  it('open the first one that is not finished', () => {
+    expect(reachable(null, form, venue, now)).toBe('details');
+    expect(reachable('review', form, venue, now)).toBe('review');
+    expect(reachable('review', form, null, now)).toBe('venue');
+    expect(reachable('tickets', { ...form, name: ' ' }, venue, now)).toBe('details');
+    expect(reachable('nonsense', form, venue, now)).toBe('details');
+  });
+
+  it('refuse a time that has passed', () => {
+    expect(errorsIn('details', { ...form, date: '2026-12-23', time: '15:30' }, venue, now)).toEqual({ time: 'That time has passed. Choose a later one.' });
+    expect(Object.keys(errorsIn('details', EMPTY_EVENT, null, now))).toEqual(['name', 'category', 'date', 'time']);
+  });
+});
+
+describe('what the API is sent', () => {
+  it('is trimmed, in paise, and without an empty description', () => {
+    expect(toBody(form, venue)).toEqual({
+      venueId: 'v',
+      name: 'Trial',
+      category: 'music',
+      startsAt: '2027-01-10T14:00:00.000Z',
+      holdTtlSeconds: 480,
+      maxTicketsPerHold: 10,
+      ticketTypes: [
+        { name: 'Floor', priceMinor: 180_000, currency: 'INR', sectionIds: ['a'] },
+        { name: 'Sides', priceMinor: 90_050, currency: 'INR', sectionIds: ['b', 'c'] },
+      ],
+    });
+  });
+
+  it('comes back as the same form, and is sent unchanged again', () => {
+    const body = toBody({ ...form, about: 'Two halves' }, venue);
+    const setup = { ...body, id: 'e', description: 'Two halves', status: 'draft' as const, publishedAt: null, createdAt: '', version: 'v1', ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })) };
+    expect(toBody(fromSetup(setup, venue), venue)).toEqual(body);
+  });
+});

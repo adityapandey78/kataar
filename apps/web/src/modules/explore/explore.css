@@ -1,0 +1,114 @@
+@layer components {
+  .explore-search {
+    display: block;
+    margin-top: 1.25rem;
+  }
+  .explore-chips {
+    margin: 1rem -1.25rem 0;
+    padding: 0.25rem 1.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  /* A chip is a small ticket: bitten on both sides */
+  .explore-chip {
+    --bite: 5px;
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding: 0 1.125rem;
+    border-radius: 0.375rem;
+    background: var(--color-lifted);
+    font-weight: 600;
+    white-space: nowrap;
+    mask:
+      radial-gradient(circle var(--bite) at 0 50%, #0000 96%, #000) 0 0 / 51% 100% no-repeat,
+      radial-gradient(circle var(--bite) at 100% 50%, #0000 96%, #000) 100% 0 / 51% 100% no-repeat;
+    transition:
+      background-color 140ms ease,
+      transform 140ms var(--ease-out);
+  }
+  .explore-chip[aria-current] {
+    background: var(--color-ink);
+    color: var(--color-canvas);
+  }
+  .explore-chip:active {
+    transform: scale(0.96);
+  }
+  /* The mask would cut an outline off, so the focus is drawn inside */
+  .explore-chip:focus-visible {
+    outline-offset: -4px;
+  }
+  .explore-chip[aria-current]:focus-visible {
+    outline-color: var(--color-canvas);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .explore-chip:hover:not([aria-current]) {
+      background: color-mix(in oklab, var(--color-lifted), white 12%);
+    }
+  }
+  .explore-filters {
+    display: flex;
+    gap: 0.5rem;
+    /* A fieldset is otherwise as wide as its words */
+    min-width: 0;
+    margin-top: 0.75rem;
+  }
+  .explore-results {
+    transition: opacity 160ms ease;
+  }
+  .explore-results[data-looking] {
+    opacity: 0.4;
+  }
+
+  @media (max-width: 63.99rem) {
+    /* What narrows the list stays in reach while it scrolls */
+    .explore-search,
+    .explore-filters {
+      position: sticky;
+      z-index: 20;
+      margin-inline: -1.25rem;
+      padding-inline: 1.25rem;
+      background: var(--color-canvas);
+    }
+    .explore-search {
+      top: 0;
+      padding-block: 0.5rem;
+    }
+    .explore-filters {
+      top: 4.5rem;
+      margin-top: 0.25rem;
+      padding-block: 0.25rem 0.625rem;
+    }
+    /* Three fit while nothing is set. A long value makes the row slide rather than cutting words short. */
+    .explore-filters {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .explore-filters > * {
+      flex: none;
+    }
+    .explore-filters .pill {
+      padding: 0 1.875rem 0 0.8125rem;
+      background-position:
+        right 0.9375rem center,
+        right 0.5625rem center;
+      font-size: 1rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .explore-search {
+      float: right;
+      width: 24rem;
+      margin-top: 1rem;
+    }
+    .explore-chips {
+      clear: both;
+      margin: 0;
+      padding: 2rem 0 0;
+      overflow: visible;
+    }
+    .explore-filters {
+      margin-top: 1rem;
+    }
+  }
+}

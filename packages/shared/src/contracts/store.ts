@@ -1,11 +1,12 @@
-import type { PublicEventStatus, SectionKind } from '../constants/event.ts';
+import type { EventCategory, PublicEventStatus, SectionKind } from '../constants/event.ts';
 
 export interface EventSummary {
   id: string;
   name: string;
   startsAt: Date;
   status: PublicEventStatus;
-  venue: { name: string; timezone: string };
+  category: EventCategory;
+  venue: { name: string; city: string | null; timezone: string };
 }
 
 export interface ListedEvent extends EventSummary {
@@ -30,6 +31,7 @@ export interface EventSection {
 }
 
 export interface EventDetails extends EventSummary {
+  description: string | null;
   maxTicketsPerHold: number;
   sections: EventSection[];
 }

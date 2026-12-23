@@ -30,7 +30,7 @@ export class CheckoutService {
 
   /** Opens a payment for a hold, or returns the checkout already open for it (`created: false`). */
   async start(principal: Principal, holdId: string, providerName: PaymentProviderName) {
-    const buyerId = buyerScope(principal);
+    const buyerId = buyerScope(principal, 'sale.operate');
     const provider = this.providers.find(providerName);
     if (!provider) throw new DomainError('payments.provider_unavailable', `Payments through ${providerName} are not available`);
     const { orgId } = principal;

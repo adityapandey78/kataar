@@ -1,0 +1,58 @@
+import Link from 'next/link';
+import { Headline } from '@/common/components/headline';
+import { HouseCounts, HouseLine } from '@/common/components/house-line';
+import { Poster } from '@/common/components/poster';
+import { ShowHero } from '@/common/components/show-hero';
+import { formatCount, formatDayTime } from '@/common/helpers/format';
+import type { Show } from '@/common/services/sales';
+
+const hrefOf = ({ id }: Show) => `/dashboard/shows/${id}`;
+
+/** The busiest sale fills the top of the page, the way the lead show does in the store. */
+export function LeadSale({ show }: { show: Show }) {
+  return (
+    <Link href={hrefOf(show)} className="poster-link block">
+      <ShowHero
+        show={show}
+        heading={
+          <div>
+            <Headline as="h2" max={13}>
+              {show.name}
+            </Headline>
+            <p className="mt-4 text-lg leading-snug">
+              <strong>Selling now</strong>
+              <span className="block text-mute">
+                {formatDayTime(show.startsAt, show.venue.timezone)}, {show.venue.name}
+              </span>
+            </p>
+          </div>
+        }
+      />
+    </Link>
+  );
+}
+
+export function AlsoSelling({ shows }: { shows: Show[] }) {
+  if (shows.length === 0) return null;
+  return (
+    <ul className="mt-12 divide-y divide-line border-y border-line lg:mt-16">
+      {shows.map((show) => (
+        <li key={show.id}>
+          <Link href={hrefOf(show)} className="poster-link row-link grid items-center gap-x-10 gap-y-4 py-6 lg:grid-cols-[13rem_minmax(0,17rem)_minmax(0,1fr)]">
+            <Poster seed={show.id} strip className="h-20 w-full lg:h-24" />
+            <span>
+              <span className="display block text-[2rem]">{show.name}</span>
+              <span className="figures mt-2 block font-bold">
+                {formatCount(show.sold)} of {formatCount(show.capacity)} sold
+              </span>
+            </span>
+            <div>
+              <HouseLine show={show} most={60} className="mb-3 block h-8" />
+              <HouseCounts show={show} soldLastHour={show.soldLastHour} />
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
