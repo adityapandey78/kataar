@@ -1,3 +1,5 @@
+import type { StageShape } from '../constants/event.ts';
+
 /**
  * Where a section sits on the venue map. One unit is the width of a seat; y grows downward, as on a screen.
  * The seats' own positions follow from the rows, so a stadium's map stays a few numbers per section.
@@ -18,7 +20,7 @@ export interface Placement {
 /** What everyone faces: a stage, a field, a ring. `x` and `y` are its centre. */
 export interface Stage {
   label: string;
-  shape: 'rectangle' | 'ellipse';
+  shape: StageShape;
   x: number;
   y: number;
   width: number;

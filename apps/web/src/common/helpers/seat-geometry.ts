@@ -1,4 +1,4 @@
-import type { Placement, SeatMap, SeatMapRow } from '@/common/types/event';
+import type { Placement, SeatMap, SeatMapRow, Stage } from '@/common/types/event';
 
 // Works out where every seat is from the few numbers an organizer gives per section, and which seat is under a point.
 // One unit is the width of a seat; y grows downward.
@@ -55,14 +55,17 @@ export interface PlacedSection {
 
 /** The sections of a venue that has a map; null when it has none. */
 export function placeSections({ sections }: SeatMap): PlacedSection[] | null {
-  const placed = sections.flatMap(({ id, rows, placement }) => {
-    if (!placement) return [];
-    const outline = outlineOf(placement, rows);
-    const depth = rows.length > 0 ? (rows.length - 1) * ROW_PITCH : (placement.depth ?? 0);
-    return [{ id, rows, placement, outline, centre: pointIn(placement, 0, depth / 2), box: boxAround(outline) }];
-  });
+  const placed = sections.flatMap(({ id, rows, placement }) => (placement ? [placeSection(id, rows, placement)] : []));
   return placed.length > 0 && placed.length === sections.length ? placed : null;
 }
+
+export function placeSection(id: string, rows: SeatMapRow[], placement: Placement): PlacedSection {
+  const outline = outlineOf(placement, rows);
+  return { id, rows, placement, outline, centre: centreOf(rows, placement), box: boxAround(outline) };
+}
+
+/** The middle of a section. It does not move with the section's curve. */
+export const centreOf = (rows: SeatMapRow[], placement: Placement) => pointIn(placement, 0, (rows.length > 0 ? (rows.length - 1) * ROW_PITCH : (placement.depth ?? 0)) / 2);
 
 /** The section's edge, half a seat outside its outermost seats. */
 function outlineOf(placement: Placement, rows: SeatMapRow[]): Point[] {
@@ -78,6 +81,12 @@ function outlineOf(placement: Placement, rows: SeatMapRow[]): Point[] {
   const leftSide = bands.flatMap(({ half, from, to }) => [pointIn(placement, -half, from), pointIn(placement, -half, to)]);
   return [...across(front.half, front.from), ...rightSide, ...across(back.half, back.to).toReversed(), ...leftSide.toReversed()].map(({ x, y }) => ({ x, y }));
 }
+
+export function stageBox({ x, y, width, depth }: Stage): Box {
+  return { left: x - width / 2, right: x + width / 2, top: y - depth / 2, bottom: y + depth / 2 };
+}
+
+export const cornersOf = ({ left, top, right, bottom }: Box): Point[] => [{ x: left, y: top }, { x: right, y: bottom }];
 
 export function boxAround(points: Point[]): Box {
   const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };

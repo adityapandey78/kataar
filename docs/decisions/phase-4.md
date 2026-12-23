@@ -1,6 +1,6 @@
 # Phase 4 decisions: organizer web app
 
-Started 2026-12-23. **In progress.** Parts 1 and 3 are built. Of part 2, the visual map editor is left.
+Started 2026-12-23. All three parts are built. The SDK is not published yet.
 
 Phases 4 and 5 swapped places on 2026-12-23. Records written before then call the waiting room Phase 4 and the
 organizer app Phase 5.
@@ -13,7 +13,7 @@ organizer app Phase 5.
 | 2. Running events | Shows, live sales, orders, refunds and money for organizers; one home for a buyer's tickets | Built |
 | | One first page with two ways in, Explore with search and filters, creating events and changing drafts in the browser | Built |
 | | Closing and reopening sales, no online sales after the start, a new description, retrying a refused refund | Built |
-| | Venues with a visual map editor | Not started |
+| | Venues with a visual map editor, and rows of different lengths | Built |
 | 3. Business tools | Payouts, and refunds the buyer's bank sends back | Built |
 | | Sales report, API keys, webhooks, activity | Built |
 | | Public API docs at `/docs`, and a TypeScript SDK | Built. The SDK is not published yet |
@@ -340,6 +340,23 @@ Scanning gets its permission with its feature (Phase 6).
 ### D36. API keys cannot read the activity
 - **Reason:** it names the team, with addresses. A key at a till that leaks should not give those away.
 
+### D37. The map can change at any time, the seats never
+- **Problem:** published events hold stock for each seat, so a venue in use cannot get other rows. But a map drawn wrong, or
+  drawn after sales began, should not need a new venue.
+- **Decision:** `PUT /v1/venues/:id/map` replaces the placement of every section and the stage, and nothing else. A placement
+  only says where a section is drawn; tickets, holds and live availability go by seat. Of two changes at
+  the same moment one is refused with 409 `busy.retry`: waiting would keep database connections from the sales.
+- **Cost:** the public seat map may now be kept for 5 minutes instead of an hour. The lists of seat ids, which are larger, still
+  keep for an hour.
+
+### D38. The editor draws with SVG and shares the buyer's geometry
+- **Decision:** where a section lies comes from `seat-geometry.ts`, the same code that draws the buyer's map, so both agree. The
+  drawing itself is SVG and not the buyer's PixiJS: a section is one shape and one dashed line per row, where the dashes
+  are the seats. A ground of 50,000 seats is 72 sections, and only the dragged one is drawn again.
+- **Everything has a field.** Dragging is quick, but the sliders and numbers beside the map can do all of it, exactly and without a pointer.
+- **Bend is an angle,** how much of a circle the longest row covers. The API keeps a radius, which nobody can picture.
+- **Overlaps are a warning, not an error.** A balcony over the stalls is real, and only the organizer knows.
+
 ## 5. How it is proven
 
 | Promise | Proof |
@@ -354,6 +371,9 @@ Scanning gets its permission with its feature (Phase 6).
 | Explore shows only what is on sale, and finds it by every filter | `apps/api/test/discover.e2e.test.ts` |
 | The public read sees no draft, buyer or sale, and cannot write | `apps/api/test/rls.test.ts` |
 | Only a draft can be changed, by its own organization, completely or not at all | `apps/api/test/catalog.e2e.test.ts` |
+| A map changes under an event on sale without changing a seat, only by its own organization, whole or not at all | The same file |
+| Overlaps are found, also where rows line up exactly, and a stadium of touching blocks has none | `apps/web/src/modules/shows/helpers/__test__/venue-map.spec.ts` |
+| An organizer adds a venue, draws its map, takes a step back, saves and removes it | `apps/web/e2e/organizer.spec.ts` |
 | Closed or started events sell nothing online, and open payments still finish | `apps/api/test/store.e2e.test.ts` |
 | A payout is sent once: two runs at once, a crash, a lost answer, a forgotten key | `apps/api/test/payouts.e2e.test.ts`, `apps/api/test/razorpay-route.test.ts` |
 | A refund the bank sends back is owed again, and all accounts end at zero | `apps/api/test/checkout.e2e.test.ts` |
@@ -381,6 +401,9 @@ Scanning gets its permission with its feature (Phase 6).
 - Pages the web server renders (Explore, stores) reach the API from the web server's address, so all visitors share one
   rate limit of 1,200 requests a minute there. Before launch the web server has to pass on each visitor's address in a
   way nobody else can, which depends on what stands in front of it.
+- When two people draw the same map at once, the last one to save wins. The activity shows both.
+- A venue's name, city, timezone, sections and seats cannot be changed, and a venue cannot be deleted. Add another one instead.
+- The browser's form makes venues in India's timezone, with rows named A, B, C. The API takes others.
 - Anyone can open a store and be listed on Explore, under any name, also one that looks like another organizer's.
 - Explore's city list names the 100 cities with the most events; the search finds the others.
 - Explore compares prices as numbers, which is right while every store sells in one currency.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cityOptions, EMPTY_VENUE, gridInWords, newSection, rowName, totalPlaces, toVenueBody, venueErrors, type VenueForm, wholeNumber } from '@/modules/shows/helpers/venue-form';
+import { cityOptions, EMPTY_VENUE, rowsInWords, newSection, rowName, totalPlaces, toVenueBody, venueErrors, type VenueForm, wholeNumber } from '@/modules/shows/helpers/venue-form';
 
 const form: VenueForm = {
   name: ' Trial hall ',
@@ -10,14 +10,17 @@ const form: VenueForm = {
   ],
 };
 
+const fan = (seats: string): VenueForm => ({ ...form, sections: [{ ...newSection(0, 'Circle'), kind: 'reserved', rows: '3', seats }] });
+
 describe('a new venue', () => {
   it('names rows A to Z, then AA', () => {
     expect([0, 25, 26, 27, 51, 52, 99].map(rowName)).toEqual(['A', 'Z', 'AA', 'AB', 'AZ', 'BA', 'CV']);
   });
 
   it('says what the numbers make', () => {
-    expect(gridInWords({ rows: 12, seats: 12 })).toBe('Rows A to L, 12 seats each: 144 places');
-    expect(gridInWords({ rows: 1, seats: 1 })).toBe('Row A, 1 seat: 1 place');
+    expect(rowsInWords(Array.from({ length: 12 }, () => 12))).toBe('Rows A to L, 12 seats each: 144 places');
+    expect(rowsInWords([1])).toBe('Row A, 1 seat: 1 place');
+    expect(rowsInWords([10, 11, 12])).toBe('Rows A to C, 10 to 12 seats: 33 places');
     expect(totalPlaces(form)).toBe(1_224);
   });
 
@@ -44,6 +47,13 @@ describe('a new venue', () => {
         { name: 'Stalls', kind: 'reserved', rows: [{ label: 'A', seats: 12 }, { label: 'B', seats: 12 }] },
       ],
     });
+  });
+
+  it('takes rows of different lengths, one number for each', () => {
+    expect(toVenueBody(fan(' 10, 11 12')).sections).toEqual([{ name: 'Circle', kind: 'reserved', rows: [{ label: 'A', seats: 10 }, { label: 'B', seats: 11 }, { label: 'C', seats: 12 }] }]);
+    expect(venueErrors(fan('10, 11'))).toEqual({ 'seats:0': 'Give one number for all rows, or one for each of the 3.' });
+    expect(venueErrors(fan('10, 11, 201'))).toEqual({ 'seats:0': 'Use 1 to 200 seats in a row.' });
+    expect(venueErrors(fan('10,,'))).toHaveProperty('seats:0');
   });
 
   it('offers own cities once, among the large ones', () => {

@@ -22,6 +22,7 @@ describe('sending to an address a stranger gave us', () => {
   const [key, cert] = [join(files, 'key.pem'), join(files, 'cert.pem')];
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=hooks.example.com'], { stdio: 'ignore' });
   let connections = 0;
+  let endlessClosed = false;
   const got: { path?: string; id?: unknown; body: string }[] = [];
   const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (request, response) => {
     let body = '';
@@ -37,7 +38,10 @@ describe('sending to an address a stranger gave us', () => {
           return;
         case '/endless': {
           const more = setInterval(() => response.write('x'.repeat(32 * 1024)), 1);
-          response.on('close', () => clearInterval(more));
+          response.on('close', () => {
+            clearInterval(more);
+            endlessClosed = true;
+          });
           return;
         }
         default:
@@ -111,6 +115,6 @@ describe('sending to an address a stranger gave us', () => {
     expect(await post('/moved')).toBe(302);
     expect(got.map(({ path }) => path)).toEqual(['/ok', '/moved']);
     expect(await post('/endless')).toBe(200);
-    await vi.waitFor(() => new Promise<void>((resolve, reject) => server.getConnections((_, open) => (open <= 2 ? resolve() : reject(new Error(`${open} still open`))))));
+    await vi.waitFor(() => expect(endlessClosed).toBe(true));
   });
 });

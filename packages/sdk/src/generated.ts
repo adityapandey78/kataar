@@ -40,6 +40,28 @@ export interface ChangedEvent {
   version?: string;
 }
 
+export interface ChangedMap {
+  sections: {
+    id: string;
+    placement: {
+      x: number;
+      y: number;
+      rotation: number;
+      curveRadius?: number;
+      width?: number;
+      depth?: number;
+    };
+  }[];
+  stage?: {
+    label: string;
+    shape: 'rectangle' | 'ellipse';
+    x: number;
+    y: number;
+    width: number;
+    depth: number;
+  };
+}
+
 export interface Checkout {
   id: string;
   holdId: string;
@@ -435,6 +457,11 @@ export interface Venue {
       width?: number;
       depth?: number;
     } | null;
+    /** Front row first. None for a standing section. */
+    rows: {
+      label: string;
+      seats: number;
+    }[];
   }[];
 }
 
@@ -470,6 +497,8 @@ class Venues {
       /** IANA, such as Asia/Kolkata. */
       timezone: string;
       capacity: number;
+      /** Whether buyers see a map, or only a list of sections. */
+      hasMap: boolean;
       sections: {
         id: string;
         name: string;
@@ -489,6 +518,14 @@ class Venues {
   /** Read one venue. */
   get(id: string, options?: RequestOptions): Promise<Venue> {
     return this.#client.request('GET', `/v1/venues/${part(id)}`, { ...options });
+  }
+
+  /**
+   * Change the map of a venue.
+   * Places every section, or none for no map. Seats stay the same seats, so it also works while events are on sale. Buyers see it within 5 minutes.
+   */
+  changeMap(id: string, body: ChangedMap, options?: RequestOptions): Promise<Venue> {
+    return this.#client.request('PUT', `/v1/venues/${part(id)}/map`, { body, ...options });
   }
 }
 

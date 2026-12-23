@@ -5,7 +5,7 @@ import { Button } from '@/common/components/button';
 import { between, type Camera, fit, keepInside, toMap, type View, zoomAt } from '@/common/helpers/camera';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
-import { boxAround, hit, type Point } from '@/common/helpers/seat-geometry';
+import { boxAround, cornersOf, hit, type Point, stageBox } from '@/common/helpers/seat-geometry';
 import type { EventSection } from '@/common/types/event';
 import { BUTTON_ZOOM, CLOSE_UP, MARGIN, MOVE_MS, NOTE_HEIGHT, NOTE_REACH, PICK_SCALE, TAP_SLOP } from '@/modules/event/constants';
 import type { VenueMapScene } from '@/modules/event/helpers/venue-map-scene';
@@ -35,7 +35,7 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
   const { stage, sections: placed, isFree, isSelected } = map;
   const box = useMemo(() => {
     const corners = placed.flatMap((section) => section.outline);
-    if (stage) corners.push({ x: stage.x - stage.width / 2, y: stage.y - stage.depth / 2 }, { x: stage.x + stage.width / 2, y: stage.y + stage.depth / 2 });
+    if (stage) corners.push(...cornersOf(stageBox(stage)));
     return boxAround(corners);
   }, [placed, stage]);
 

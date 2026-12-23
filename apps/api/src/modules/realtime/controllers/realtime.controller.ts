@@ -7,8 +7,10 @@ import { LiveAvailability } from '@/modules/realtime/services/live-availability.
 
 /** Open seat maps one process serves; more are turned away to another instance instead of slowing everyone down. */
 const MAX_VIEWERS = 20_000;
-/** The seat map never changes once an event is published. */
+/** Which seats there are never changes once an event is published. */
 const CACHE_STATIC = 'public, max-age=3600';
+/** But an organizer may still move sections on the map. */
+const CACHE_MAP = 'public, max-age=300';
 
 /** The seat map anyone can watch. */
 @Controller('v1/store/:store/events/:eventId')
@@ -22,7 +24,7 @@ export class RealtimeController {
   ) {}
 
   @Get('seatmap')
-  @Header('cache-control', CACHE_STATIC)
+  @Header('cache-control', CACHE_MAP)
   async seatMap(@Param('store') slug: string, @Param('eventId', ParseUUIDPipe) eventId: string) {
     return this.inventory.seatMap(await this.stores.orgOfEvent(slug, eventId), eventId);
   }

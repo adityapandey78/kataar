@@ -334,8 +334,7 @@ the waiting room would protect. Three pull requests:
    audit log, public API docs, TypeScript SDK. On-sale settings for the queue and caps come with Phase 5.
 - **DoD:** a new organizer signs up, builds a venue, runs an on-sale and receives a test payout without touching the
   database by hand.
-- **Status:** part 1 built. Part 3 is built; the SDK is not published yet. Of part 2, everything is built but the visual seat-map editor: events, venues as lists of
-  sections, orders, refunds, money, the buyer's home, and Explore. Screens: `docs/product-flows.md`. Decisions: `docs/decisions/phase-4.md`.
+- **Status:** part 1 built. Part 3 is built; the SDK is not published yet. Part 2 is built: events, venues with their map editor, orders, refunds, money, the buyer's home, and Explore. Screens: `docs/product-flows.md`. Decisions: `docs/decisions/phase-4.md`.
 
 ### Phase 5: Gate and Shield
 - Edge waiting room with randomized pre-queue, adaptive admission, signed admission tokens.

@@ -1,7 +1,7 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { type Json, MAX_EVENT_DESCRIPTION, type VenueList } from '@kataar/shared';
-import { eventFor, type EventResponse, placedTheatre, smallTheatre, type VenueResponse } from '@test/fixtures.js';
+import { eventFor, type EventResponse, placedTheatre, publishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
 import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from '@test/support.js';
 
 describe('catalog: venues and events (e2e)', () => {
@@ -57,14 +57,75 @@ describe('catalog: venues and events (e2e)', () => {
         city: 'Pune',
         timezone: 'Asia/Kolkata',
         capacity: 310,
+        hasMap: false,
         sections: newer.sections.map(({ id, name, kind, capacity }) => ({ id, name, kind, capacity })),
       });
+    });
+
+    it('answers with the rows in the order they were given, front row first', async () => {
+      const rows = [{ label: 'Z', seats: 3 }, { label: 'AA', seats: 4 }, { label: 'B', seats: 12 }];
+      const { id } = (await organizer.api('POST', '/v1/venues', { ...smallTheatre, sections: [{ name: 'Circle', kind: 'reserved', rows }, smallTheatre.sections[1]] })).json<VenueResponse>();
+      expect((await organizer.api('GET', `/v1/venues/${id}`)).json()).toMatchObject({ sections: [{ name: 'Circle', rows }, { name: 'Floor', rows: [] }] });
     });
 
     it('keeps a venue map', async () => {
       const res = await organizer.api('POST', '/v1/venues', placedTheatre);
       expect(res.statusCode).toBe(201);
       expect(res.json()).toMatchObject({ stage: placedTheatre.stage, sections: placedTheatre.sections.map(({ placement }) => ({ placement })) });
+      const { venues } = (await organizer.api('GET', '/v1/venues')).json<Json<VenueList>>();
+      expect(venues[0]).toMatchObject({ id: res.json<VenueResponse>().id, hasMap: true });
+    });
+
+    it('moves sections on the map, also while an event there is on sale, and takes the map away', async () => {
+      const { venue, event } = await publishedEvent(organizer.api);
+      const [stalls, floor] = venue.sections;
+      const [forStalls, forFloor] = placedTheatre.sections.map(({ placement }) => placement);
+      const { stage } = placedTheatre;
+      const seats = async () => (await t.http.inject({ method: 'GET', url: `/v1/store/${organizer.slug}/events/${event.id}/sections/${stalls?.id}/seats` })).json<{ seatIds: string[] }>();
+      const before = await seats();
+      const change = (body: object, by = organizer) => by.api('PUT', `/v1/venues/${venue.id}/map`, body);
+      const map = { stage, sections: [{ id: floor?.id, placement: forFloor }, { id: stalls?.id, placement: forStalls }] };
+
+      const changed = await change(map);
+      expect(changed.statusCode).toBe(200);
+      expect(changed.json()).toMatchObject({ stage, sections: [{ name: 'Stalls', placement: forStalls }, { name: 'Floor', placement: forFloor }] });
+      const seen = await t.http.inject({ method: 'GET', url: `/v1/store/${organizer.slug}/events/${event.id}/seatmap` });
+      expect(seen.json()).toMatchObject({ seatCount: 10, stage, sections: [{ placement: forStalls }, { placement: forFloor }] });
+      expect(before.seatIds).toHaveLength(10);
+      expect(await seats()).toEqual(before);
+      expect(seen.headers['cache-control']).toBe('public, max-age=300');
+
+      const elsewhere = await createVenue();
+      for (const [sections, code] of [
+        [map.sections.slice(1), 'venue.map_incomplete'],
+        [[...map.sections, map.sections[0]], 'venue.unknown_section'],
+        [[...map.sections, { id: elsewhere.sections[0]?.id, placement: forStalls }], 'venue.unknown_section'],
+        [[{ id: floor?.id, placement: forStalls }, { id: stalls?.id, placement: forStalls }], 'venue.invalid_placement'],
+      ]) {
+        const refused = await change({ stage, sections });
+        expect([refused.statusCode, refused.json<{ code: string }>().code]).toEqual([422, code]);
+      }
+      for (const broken of [{ stage: [], sections: map.sections }, { sections: map.sections.map(({ id }) => ({ id, placement: [] })) }, { sections: map.sections.map(({ id }) => ({ id })) }]) {
+        expect((await change(broken)).statusCode).toBe(400);
+      }
+      expect((await change(map, await createOrganizer(t, 'map-stranger'))).statusCode).toBe(404);
+      expect((await organizer.api('GET', `/v1/venues/${venue.id}`)).json()).toEqual(changed.json());
+
+      expect((await change({ sections: [] })).json()).toMatchObject({ stage: null, sections: [{ placement: null }, { placement: null }] });
+      const log = (await organizer.owner.request('GET', `/v1/audit-events?limit=5`)).json<{ data: { action: string }[] }>();
+      expect(log.data.filter(({ action }) => action === 'venue.map_changed')).toHaveLength(2);
+    });
+
+    it('refuses a second change of the same map at once, instead of keeping a connection waiting', async () => {
+      const venue = await createVenue();
+      const other = new Client({ connectionString: inject('ownerDatabaseUrl') });
+      await other.connect();
+      await other.query('begin');
+      await other.query('select 1 from venues where id = $1 for no key update', [venue.id]);
+      const refused = await organizer.api('PUT', `/v1/venues/${venue.id}/map`, { sections: [] });
+      await other.query('rollback');
+      await other.end();
+      expect([refused.statusCode, refused.json<{ code: string }>().code]).toEqual([409, 'busy.retry']);
     });
 
     it('answers a broken layout rule with 422 and the rule code', async () => {
@@ -84,6 +145,8 @@ describe('catalog: venues and events (e2e)', () => {
       ['an unknown time zone', { ...smallTheatre, timezone: 'Mars/Olympus' }],
       ['an unknown section kind', { ...smallTheatre, sections: [{ name: 'Box', kind: 'vip', capacity: 4 }] }],
       ['a stage beyond the edge of the map', { ...placedTheatre, stage: { ...placedTheatre.stage, x: 1e9 } }],
+      ['a list for a stage', { ...placedTheatre, stage: [] }],
+      ['a list for a placement', { ...smallTheatre, sections: [{ ...smallTheatre.sections[0], placement: [] }] }],
       ['an extra field', { ...smallTheatre, ownerId: 'someone-else' }],
     ])('rejects %s with 400', async (_case, body) => {
       expect((await organizer.api('POST', '/v1/venues', body)).statusCode).toBe(400);
@@ -320,6 +383,7 @@ describe('catalog: venues and events (e2e)', () => {
       const venue = await createVenue();
       const event = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
       expect((await member.request('PUT', `/v1/events/${event.id}`, { body: eventFor(venue) })).statusCode).toBe(403);
+      expect((await member.request('PUT', `/v1/venues/${venue.id}/map`, { body: { sections: [] } })).statusCode).toBe(403);
     });
   });
 });

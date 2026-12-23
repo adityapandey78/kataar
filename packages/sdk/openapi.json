@@ -56,6 +56,10 @@
                           "capacity": {
                             "type": "integer"
                           },
+                          "hasMap": {
+                            "type": "boolean",
+                            "description": "Whether buyers see a map, or only a list of sections."
+                          },
                           "sections": {
                             "type": "array",
                             "items": {
@@ -94,6 +98,7 @@
                           "city",
                           "timezone",
                           "capacity",
+                          "hasMap",
                           "sections"
                         ]
                       }
@@ -170,6 +175,55 @@
         "responses": {
           "200": {
             "description": "Read one venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/venues/{id}/map": {
+      "put": {
+        "operationId": "venues.changeMap",
+        "tags": [
+          "venues"
+        ],
+        "summary": "Change the map of a venue",
+        "description": "Places every section, or none for no map. Seats stay the same seats, so it also works while events are on sale. Buyers see it within 5 minutes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangedMap"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the map of a venue",
             "content": {
               "application/json": {
                 "schema": {
@@ -1827,6 +1881,116 @@
           "name",
           "startsAt",
           "ticketTypes"
+        ]
+      },
+      "ChangedMap": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "placement": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": -5000,
+                      "maximum": 5000
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": -5000,
+                      "maximum": 5000
+                    },
+                    "rotation": {
+                      "type": "number",
+                      "minimum": -360,
+                      "maximum": 360
+                    },
+                    "curveRadius": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    },
+                    "width": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    },
+                    "depth": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "rotation"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "placement"
+              ]
+            },
+            "maxItems": 100
+          },
+          "stage": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "rectangle",
+                  "ellipse"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "minimum": -5000,
+                "maximum": 5000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -5000,
+                "maximum": 5000
+              },
+              "width": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "depth": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5000
+              }
+            },
+            "required": [
+              "label",
+              "shape",
+              "x",
+              "y",
+              "width",
+              "depth"
+            ]
+          }
+        },
+        "required": [
+          "sections"
         ]
       },
       "Checkout": {
@@ -3548,6 +3712,25 @@
                       "type": "null"
                     }
                   ]
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "seats": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "seats"
+                    ]
+                  },
+                  "description": "Front row first. None for a standing section."
                 }
               },
               "required": [
@@ -3555,7 +3738,8 @@
                 "name",
                 "kind",
                 "capacity",
-                "placement"
+                "placement",
+                "rows"
               ]
             }
           }

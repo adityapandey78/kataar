@@ -60,7 +60,7 @@ export class InventoryService {
     });
   }
 
-  /** The venue's sections with their rows by seat index, and where they sit on its map. Fixed once the event is published. */
+  /** The venue's sections with their rows by seat index, and where they sit on its map. Only the places on the map can change once the event is published. */
   seatMap(orgId: string, eventId: string): Promise<SeatMap> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [venue] = await tx.select({ stage: venues.stage }).from(events).innerJoin(venues, eq(venues.id, events.venueId)).where(eq(events.id, eventId));

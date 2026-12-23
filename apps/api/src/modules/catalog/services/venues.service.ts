@@ -1,14 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { asc, desc, eq, inArray } from 'drizzle-orm';
-import type { VenueList } from '@kataar/shared';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { VenueDetails, VenueList } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { DomainError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { planSeats, type RowSpec, sectionCapacity, type SectionSpec, validateVenueLayout } from '@/modules/catalog/domain/seat-layout.js';
+import { planSeats, type RowSpec, sectionCapacity, type SectionSpec, validateMap, validateVenueLayout } from '@/modules/catalog/domain/seat-layout.js';
+import type { ChangeMapDto } from '@/modules/catalog/dto/change-map.dto.js';
 import type { CreateVenueDto, SectionDto } from '@/modules/catalog/dto/create-venue.dto.js';
 
 /** Postgres allows 65,535 parameters per statement; 4 columns x 5,000 seats stays well under it. */
@@ -24,7 +26,7 @@ export class VenuesService {
 
   // ponytail: a whole venue is written in one transaction (up to 200k seats, a few seconds); move large imports to a
   // background job when organizers upload venues bigger than that.
-  create(principal: Principal, input: CreateVenueDto) {
+  create(principal: Principal, input: CreateVenueDto): Promise<VenueDetails> {
     assertCan(principal, 'catalog.write');
     const sections = input.sections.map(toSectionSpec);
     const { capacity } = validateVenueLayout(sections, input.stage);
@@ -54,7 +56,31 @@ export class VenuesService {
         target: { type: 'venue', id: venue.id },
         metadata: { capacity },
       });
-      return findVenue(tx, venue.id);
+      return venueDetails(tx, venue.id);
+    });
+  }
+
+  /** Moves the sections and the stage, also while events there are on sale: every seat stays the same seat. No sections and no stage: no map. */
+  changeMap(principal: Principal, venueId: string, { sections, stage }: ChangeMapDto): Promise<VenueDetails> {
+    assertCan(principal, 'catalog.write');
+    const { orgId } = principal;
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      // Two maps must not end up mixed. The second change is refused, not queued: each one waiting would keep a connection from the sales
+      await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for('no key update', { noWait: true });
+      const venue = await venueDetails(tx, venueId);
+      const placements = new Map(sections.map(({ id, placement }) => [id, placement]));
+      const known = new Set(venue.sections.map(({ id }) => id));
+      if (placements.size < sections.length || sections.some(({ id }) => !known.has(id))) {
+        throw new DomainError('venue.unknown_section', 'Name each section of this venue once, and no others');
+      }
+      validateMap(venue.sections.map((section) => ({ ...section, placement: placements.get(section.id) })), stage);
+
+      await tx.update(venues).set({ stage: stage ?? null }).where(eq(venues.id, venueId));
+      for (const { id } of venue.sections) {
+        await tx.update(venueSections).set({ placement: placements.get(id) ?? null }).where(eq(venueSections.id, id));
+      }
+      await this.audit.record(tx, orgId, { actor: auditActorFor(principal), action: 'venue.map_changed', target: { type: 'venue', id: venueId } });
+      return { ...venue, stage: stage ?? null, sections: venue.sections.map((section) => ({ ...section, placement: placements.get(section.id) ?? null })) };
     });
   }
 
@@ -67,17 +93,22 @@ export class VenuesService {
         .orderBy(desc(venues.id))
         .limit(LISTED_VENUES);
       const sections = await tx
-        .select({ venueId: venueSections.venueId, id: venueSections.id, name: venueSections.name, kind: venueSections.kind, capacity: venueSections.capacity })
+        .select({ venueId: venueSections.venueId, id: venueSections.id, name: venueSections.name, kind: venueSections.kind, capacity: venueSections.capacity, placement: venueSections.placement })
         .from(venueSections)
         .where(inArray(venueSections.venueId, found.map(({ id }) => id)))
         .orderBy(asc(venueSections.id));
       const byVenue = Map.groupBy(sections, ({ venueId }) => venueId);
-      return { venues: found.map((venue) => ({ ...venue, sections: (byVenue.get(venue.id) ?? []).map(({ venueId: _venueId, ...section }) => section) })) };
+      return {
+        venues: found.map((venue) => {
+          const own = byVenue.get(venue.id) ?? [];
+          return { ...venue, hasMap: own.some(({ placement }) => placement !== null), sections: own.map(({ id, name, kind, capacity }) => ({ id, name, kind, capacity })) };
+        }),
+      };
     });
   }
 
-  get(orgId: string, venueId: string) {
-    return this.tenantDb.withTenant(orgId, (tx) => findVenue(tx, venueId));
+  get(orgId: string, venueId: string): Promise<VenueDetails> {
+    return this.tenantDb.withTenant(orgId, (tx) => venueDetails(tx, venueId));
   }
 }
 
@@ -95,6 +126,18 @@ export async function findVenue(tx: Tx, venueId: string) {
     .where(eq(venueSections.venueId, venueId))
     .orderBy(venueSections.id);
   return { ...venue, sections };
+}
+
+async function venueDetails(tx: Tx, venueId: string): Promise<VenueDetails> {
+  const venue = await findVenue(tx, venueId);
+  const rows = await tx
+    .select({ sectionId: venueSeats.sectionId, label: venueSeats.rowLabel, seats: sql<number>`count(*)`.mapWith(Number) })
+    .from(venueSeats)
+    .where(inArray(venueSeats.sectionId, venue.sections.map(({ id }) => id)))
+    .groupBy(venueSeats.sectionId, venueSeats.rowLabel)
+    .orderBy(sql`min(${venueSeats.id}::text)`);
+  const bySection = Map.groupBy(rows, ({ sectionId }) => sectionId);
+  return { ...venue, sections: venue.sections.map((section) => ({ ...section, rows: (bySection.get(section.id) ?? []).map(({ label, seats }) => ({ label, seats })) })) };
 }
 
 function toSectionSpec(section: SectionDto): SectionSpec {

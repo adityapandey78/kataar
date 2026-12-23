@@ -33,6 +33,8 @@ export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
+export const isEmpty = (errors: Errors) => Object.keys(errors).length === 0;
+export const only = (errors: Errors, shown: (field: string) => boolean): Errors => Object.fromEntries(Object.entries(errors).filter(([field]) => shown(field)));
 
 /** Rupees as typed, in paise; null when it is no price. Read from the text, because decimals of a float drift. */
 export function priceToMinor(typed: string): number | null {

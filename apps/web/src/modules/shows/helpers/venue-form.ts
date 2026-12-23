@@ -1,8 +1,9 @@
 import { MAX_CITY, MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, type SectionKind } from '@kataar/shared';
-import { formatCount } from '@/common/helpers/format';
+import { formatCount, plural } from '@/common/helpers/format';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 
-export const MAX_SECTIONS = 20;
+/** Of the form. The API takes more. */
+export const MAX_FORM_SECTIONS = 20;
 const MAX_ROWS = 100;
 
 export interface SectionForm {
@@ -12,6 +13,7 @@ export interface SectionForm {
   /** Numbers stay as typed until they are sent, so that a half-typed one is not corrected under someone's fingers. */
   places: string;
   rows: string;
+  /** One number for every row, or one for each. */
   seats: string;
 }
 
@@ -37,26 +39,36 @@ export function rowName(index: number): string {
   return index < 26 ? letter : rowName(Math.floor(index / 26) - 1) + letter;
 }
 
-/** Rows and seats of a numbered section, or null while they are not both right. */
-export function gridOf({ rows, seats }: SectionForm): { rows: number; seats: number } | null {
-  const [r, s] = [wholeNumber(rows, MAX_ROWS), wholeNumber(seats, MAX_SEATS_PER_ROW)];
-  return r && s ? { rows: r, seats: s } : null;
+/** "12", or "10, 11, 12"; null when one of them cannot be the length of a row. */
+function numbersIn(seats: string): number[] | null {
+  const numbers = seats.trim().split(/[,\s]+/).map((typed) => wholeNumber(typed, MAX_SEATS_PER_ROW));
+  return numbers.every((number) => number !== null) ? numbers : null;
 }
 
-/** "Rows A to L, 12 seats each: 144 places" */
-export function gridInWords({ rows, seats }: { rows: number; seats: number }): string {
-  const named = rows === 1 ? 'Row A' : `Rows A to ${rowName(rows - 1)}`;
-  return `${named}, ${seats} ${seats === 1 ? 'seat' : 'seats'}${rows === 1 ? '' : ' each'}: ${formatCount(rows * seats)} ${rows * seats === 1 ? 'place' : 'places'}`;
+/** The seats in each row of a numbered section, front row first, or null while its fields are not both right. */
+export function rowSizes({ rows, seats }: SectionForm): number[] | null {
+  const [count, sizes] = [wholeNumber(rows, MAX_ROWS), numbersIn(seats)];
+  if (!count || !sizes) return null;
+  if (sizes.length === 1) return Array.from({ length: count }, () => sizes[0]!);
+  return sizes.length === count ? sizes : null;
+}
+
+const seatsIn = (sizes: number[]) => sizes.reduce((total, size) => total + size, 0);
+
+/** "Rows A to L, 12 seats each: 144 places", or "Rows A to C, 10 to 12 seats: 33 places" */
+export function rowsInWords(sizes: number[]): string {
+  const named = sizes.length === 1 ? 'Row A' : `Rows A to ${rowName(sizes.length - 1)}`;
+  const [fewest, most] = [Math.min(...sizes), Math.max(...sizes)];
+  const each = fewest === most ? plural(most, 'seat') + (sizes.length === 1 ? '' : ' each') : `${fewest} to ${most} seats`;
+  return `${named}, ${each}: ${plural(seatsIn(sizes), 'place')}`;
 }
 
 export function sectionPlaces(section: SectionForm): number {
   switch (section.kind) {
     case 'general_admission':
       return wholeNumber(section.places, Number.MAX_SAFE_INTEGER) ?? 0;
-    case 'reserved': {
-      const grid = gridOf(section);
-      return grid ? grid.rows * grid.seats : 0;
-    }
+    case 'reserved':
+      return seatsIn(rowSizes(section) ?? []);
   }
 }
 
@@ -78,7 +90,8 @@ export function venueErrors(form: VenueForm): Errors {
         break;
       case 'reserved':
         if (!wholeNumber(section.rows, MAX_ROWS)) errors[`rows:${section.key}`] = `Use 1 to ${MAX_ROWS} rows.`;
-        if (!wholeNumber(section.seats, MAX_SEATS_PER_ROW)) errors[`seats:${section.key}`] = `Use 1 to ${MAX_SEATS_PER_ROW} seats in a row.`;
+        if (!numbersIn(section.seats)) errors[`seats:${section.key}`] = `Use 1 to ${MAX_SEATS_PER_ROW} seats in a row.`;
+        else if (!errors[`rows:${section.key}`] && !rowSizes(section)) errors[`seats:${section.key}`] = `Give one number for all rows, or one for each of the ${section.rows.trim()}.`;
         break;
     }
   }
@@ -104,10 +117,8 @@ export function toVenueBody(form: VenueForm): VenueBody {
       switch (section.kind) {
         case 'general_admission':
           return { name, kind: section.kind, capacity: sectionPlaces(section) };
-        case 'reserved': {
-          const { rows, seats } = gridOf(section)!;
-          return { name, kind: section.kind, rows: Array.from({ length: rows }, (_, i) => ({ label: rowName(i), seats })) };
-        }
+        case 'reserved':
+          return { name, kind: section.kind, rows: rowSizes(section)!.map((seats, i) => ({ label: rowName(i), seats })) };
       }
     }),
   };

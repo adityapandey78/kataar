@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type Show, showOnSale, signInWithCode } from '@e2e/support';
+import { moveFingers, type Show, showOnSale, signInWithCode } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const map = (page: Page) => page.getByRole('img', { name: /Map of the venue/ });
@@ -56,25 +56,6 @@ test('tapping a seat before signing in says what to do, and stays after the fing
   await expect(page.getByText('Sign in to choose seats')).toBeVisible();
 });
 
-type Finger = { x: number; y: number };
-
-/**
- * Moves fingers across the screen, each from its first point to its second. Real touch events, because Chrome's
- * ready-made gestures (`Input.synthesizeScrollGesture`) never scroll the page on Linux, where CI runs.
- */
-async function drag(page: Page, fingers: [from: Finger, to: Finger][]) {
-  const touch = await page.context().newCDPSession(page);
-  const steps = 10;
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers.map(([from], id) => ({ ...from, id })) });
-  for (let step = 1; step <= steps; step++) {
-    const touchPoints = fingers.map(([from, to], id) => ({ x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps, id }));
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints });
-    await page.waitForTimeout(16);
-  }
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await touch.detach();
-}
-
 test('two fingers zoom the map, one finger scrolls the page past it', async ({ page }, { project }) => {
   test.skip(project.name !== 'phone', 'needs a touch screen');
   const show = await showOnSale({ venue: theatreWithMap });
@@ -88,7 +69,7 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   };
   const swipeUp = async () => {
     const { x, y } = await centre();
-    await drag(page, [[{ x, y }, { x, y: y - 150 }]]);
+    await moveFingers(page, [[{ x, y }, { x, y: y - 150 }]]);
   };
   const scrolled = () => page.evaluate(() => window.scrollY);
 
@@ -98,7 +79,7 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
 
   await map(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const { x, y } = await centre();
-  await drag(page, [
+  await moveFingers(page, [
     [{ x: x - 40, y }, { x: x - 100, y }],
     [{ x: x + 40, y }, { x: x + 100, y }],
   ]);
