@@ -2,6 +2,8 @@
 export const apiUrl =
   (typeof document === 'undefined' ? process.env.API_URL : document.documentElement.dataset.apiUrl) ?? 'http://localhost:4100';
 
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 /** An error the API answered with. `code` is stable; `message` is written for people. */
 export class ApiError extends Error {
   constructor(
@@ -16,12 +18,11 @@ export class ApiError extends Error {
 }
 
 /** Calls the API as whoever is signed in. */
-export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
-  const response = await fetch(apiUrl + path, {
-    method,
-    credentials: 'include',
-    ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-  });
+export const api = <T>(method: Method, path: string, body?: object, headers: Record<string, string> = {}): Promise<T> => request<T>(apiUrl + path, { method, credentials: 'include', headers }, body);
+
+/** Calls one of our services. They all answer errors in the same shape. */
+export async function request<T>(url: string, init: Omit<RequestInit, 'body'>, body?: object): Promise<T> {
+  const response = await fetch(url, { ...init, ...(body && { headers: { ...init.headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
   if (response.status === 204) return undefined as T;
   const answer: unknown = await response.json().catch(() => null);
   if (response.ok) return answer as T;

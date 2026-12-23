@@ -87,11 +87,11 @@ function listed(when: ShowListName, now: Date, cursor: string | undefined): { wh
   }
 }
 
-type FoundShow = Pick<ShowRow, 'id' | 'name' | 'startsAt' | 'status' | 'publishedAt' | 'venue'>;
+type FoundShow = Pick<ShowRow, 'id' | 'name' | 'startsAt' | 'status' | 'publishedAt' | 'salesOpenAt' | 'waitingRoom' | 'venue'>;
 
 function showRows(tx: Tx, where: SQL | undefined, orderBy: SQL[], limit: number): Promise<FoundShow[]> {
   return tx
-    .select({ id: events.id, name: events.name, startsAt: events.startsAt, status: events.status, publishedAt: events.publishedAt, venue: { name: venues.name, timezone: venues.timezone } })
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt, status: events.status, publishedAt: events.publishedAt, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom, venue: { name: venues.name, timezone: venues.timezone } })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .where(where)

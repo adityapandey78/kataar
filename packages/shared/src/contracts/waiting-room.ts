@@ -31,6 +31,17 @@ export interface RoomAdmission {
   expiresAt: Date;
 }
 
+/** How an organizer sees their queue. Counted in people, not in tickets. */
+export interface RoomFigures {
+  joined: number;
+  /** Joined, and not called yet. */
+  waiting: number;
+  /** Came in when they were called, whether or not they bought. */
+  letIn: number;
+  /** Choosing seats at this moment. */
+  choosing: number;
+}
+
 /** What the API tells the gate about an event, through Valkey. */
 export interface RoomEvent {
   status: PublicEventStatus;

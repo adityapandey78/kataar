@@ -13,21 +13,30 @@ import { ShowHero } from '@/common/components/show-hero';
 import { ShowLabel } from '@/common/components/show-label';
 import { ActionLink, ConfirmButton } from '@/common/components/text-button';
 import { LoadError, Waiting } from '@/common/components/waiting';
-import { formatCount, formatDayTime, plural } from '@/common/helpers/format';
+import { formatCount, formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
 import { showState } from '@/common/helpers/show-state';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { useRefresh } from '@/common/hooks/use-refresh';
+import { useServerClock } from '@/common/hooks/use-server-time';
 import { orNull } from '@/common/services/api';
 import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/services/sales';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { LiveMark } from '@/modules/shows/components/live-mark';
+import { OpeningPanel } from '@/modules/shows/components/opening-panel';
+import { RoomPanel } from '@/modules/shows/components/room-panel';
 import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
-import { changeDescription, publishShow } from '@/modules/shows/services/shows-api';
+import { changeDescription, changeOpening, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
+
+/** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
+const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
+
+/** The queue moves faster than sales do. */
+const ROOM_MS = 3_000;
 
 export function ShowPage({ eventId }: { eventId: string }) {
   const { account, active, can } = useAccount();
@@ -68,7 +77,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
       {/* The answer may have been lost on the way, and the event be on sale after all */}
       {news && (draft || news.kind !== 'not_on_sale') && (
         <div className="mb-8">
-          <Outcome news={news} name={show.name} path={`/${active.slug}/events/${show.id}`} />
+          <Outcome news={news} opensLater={state === 'opens_later'} name={show.name} path={`/${active.slug}/events/${show.id}`} />
         </div>
       )}
       <ShowHero
@@ -97,9 +106,10 @@ export function ShowPage({ eventId }: { eventId: string }) {
               }}
             /> : undefined}
       />
-      {selling && state !== 'started' && state !== 'closed' && show.sold === 0 && show.publishedAt && <p className="mt-5 text-lg">On sale since {formatWhen(show.publishedAt, account.preferences)}. No tickets sold yet.</p>}
+      {selling && state !== 'started' && state !== 'closed' && state !== 'opens_later' && show.sold === 0 && show.publishedAt && <p className="mt-5 text-lg">On sale since {formatWhen(onSaleSince(show.publishedAt, show.salesOpenAt), account.preferences)}. No tickets sold yet.</p>}
       <div className="mt-16 grid items-start gap-x-16 gap-y-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-14">
+          {selling && <AtTheDoor sales={sales} onChanged={reload} />}
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
           </Panel>
@@ -143,8 +153,45 @@ function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: R
   );
 }
 
-function Draft({ sales: { show }, onPublished }: { sales: Sales; onPublished(): Promise<void> }) {
+/** What stands between buyers and the seats: a time that has not come, a queue, or both. */
+function AtTheDoor({ sales: { show, now }, onChanged }: { sales: Sales; onChanged(): Promise<unknown> }) {
+  const { account, can } = useAccount();
+  const { id, status, startsAt, salesOpenAt, waitingRoom, venue } = show;
+  const clock = useServerClock(now, salesOpenAt !== null);
+  return (
+    <>
+      {status !== 'closed' && salesOpenAt && clock < Date.parse(salesOpenAt) && (
+        <OpeningPanel
+          opensAt={salesOpenAt}
+          startsAt={startsAt}
+          timezone={venue.timezone}
+          waitingRoom={waitingRoom}
+          now={clock}
+          mayChange={can('catalog.write')}
+          hourCycle={account.preferences.hourCycle}
+          onSave={(change) => changeOpening(id, change).then(onChanged)}
+        />
+      )}
+      {waitingRoom && Date.parse(now) < Date.parse(startsAt) && <Room eventId={id} opensAt={salesOpenAt} now={clock} />}
+    </>
+  );
+}
+
+function Room({ eventId, opensAt, now }: { eventId: string; opensAt: string | null; now: number }) {
+  const { data: figures, error, reload } = useLoaded(useCallback(() => fetchRoom(eventId), [eventId]));
+  useRefresh(reload, { every: ROOM_MS });
+  if (figures) return <RoomPanel figures={figures} opensAt={opensAt} now={now} />;
+  return (
+    <Panel title="Waiting room">
+      <Waiting error={error} onRetry={reload} />
+    </Panel>
+  );
+}
+
+function Draft({ sales: { show, now }, onPublished }: { sales: Sales; onPublished(): Promise<void> }) {
   const { can } = useAccount();
+  const { salesOpenAt } = show;
+  const opening = salesOpenAt && Date.parse(now) < Date.parse(salesOpenAt) ? formatDateTime(salesOpenAt, show.venue.timezone) : null;
   return (
     <section aria-label="Before it goes on sale">
       <p className="display text-[clamp(3rem,14vw,6.5rem)]">{formatCount(show.capacity)} places</p>
@@ -153,7 +200,7 @@ function Draft({ sales: { show }, onPublished }: { sales: Sales; onPublished(): 
         <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
           <ConfirmButton
             raised
-            {...putOnSale(show.name)}
+            {...putOnSale(show.name, opening)}
             keep="Not yet"
             onConfirm={() => publishShow(show.id).then(onPublished)}
           >
@@ -169,11 +216,11 @@ function Draft({ sales: { show }, onPublished }: { sales: Sales; onPublished(): 
 }
 
 /** What has just happened to this event, for whoever did it. */
-function Outcome({ news, name, path }: { news: News; name: string; path: string }) {
+function Outcome({ news, opensLater, name, path }: { news: News; opensLater: boolean; name: string; path: string }) {
   if (news.kind === 'not_on_sale') return <Notice error>It is saved, but not on sale yet: {news.message}</Notice>;
   return (
     <output className="flex flex-wrap items-center gap-x-6 border-l-4 border-ink pl-4 text-lg font-bold">
-      <span className="py-2">{OUTCOMES[news.kind]}</span>
+      <span className="py-2">{news.kind === 'on_sale' && opensLater ? 'Buyers can see it now. Sales open by themselves.' : OUTCOMES[news.kind]}</span>
       {news.kind === 'on_sale' && (
         <CopyButton value={window.location.origin + path} label={`Copy the link of ${name}`}>
           Copy link

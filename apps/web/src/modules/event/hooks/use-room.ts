@@ -1,0 +1,200 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { type Json, positionOf, type RoomAdmission, type RoomView } from '@kataar/shared';
+import { useServerClock } from '@/common/hooks/use-server-time';
+import { ApiError, messageOf } from '@/common/services/api';
+import type { EventDetails } from '@/common/types/event';
+import type { Viewer } from '@/common/types/viewer';
+import { forgetPlace, keepPlace, type KeptPlace, keptPlace } from '@/modules/event/helpers/place-store';
+import { CROWD_MS } from '@/modules/event/hooks/use-event';
+import { askAgainIn, isGone, mayEnter, missesAfter, PACE_MS, peopleAMinute, placeIn, roomStep, type Sample, whenRefused } from '@/modules/event/helpers/room';
+import { getRoomPass } from '@/modules/event/services/event-api';
+import { enterRoom, getRoom, takePlace } from '@/modules/event/services/gate-api';
+import type { RoomStep } from '@/modules/event/types';
+
+interface Options {
+  running: boolean;
+  viewer: Viewer;
+  /** Whether it is known who is looking. */
+  asked: boolean;
+  onClosed(): void;
+  /** Something is not as the event says: asks for it again. */
+  lookAgain(withinMs?: number): void;
+  onSignedOut(): void;
+  onError(message: string): void;
+}
+
+const codeOf = (failure: unknown) => (failure instanceof ApiError ? failure.code : null);
+const statusOf = (failure: unknown) => (failure instanceof ApiError ? failure.status : null);
+
+/** The buyer's way through the event's waiting room, from joining it to choosing seats. */
+export function useRoom(storeSlug: string, event: EventDetails, { running, viewer, asked, onClosed, lookAgain, onSignedOut, onError }: Options) {
+  const eventId = event.id;
+  const email = viewer?.email ?? null;
+  // Undefined until this device has been asked
+  const [place, setPlace] = useState<KeptPlace | null | undefined>();
+  const [view, setView] = useState<Json<RoomView> | null>(null);
+  const [position, setPosition] = useState<{ of: string; is: number } | null>(null);
+  const [turn, setTurn] = useState<Json<RoomAdmission> | null>(null);
+  const [turnOver, setTurnOver] = useState(false);
+  const [pace, setPace] = useState<number | null>(null);
+  const [joining, setJoining] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const samples = useRef<Sample[]>([]);
+  const now = useServerClock(view?.now ?? event.now, running);
+
+  const [placeOf, setPlaceOf] = useState<string | null | undefined>();
+  if (asked && placeOf !== email) {
+    setPlaceOf(email);
+    setPlace(email ? keptPlace(eventId, email) : null);
+    setTurn(null);
+    setTurnOver(false);
+  }
+
+  // The draw is the same for everyone, and each browser works out its own position from it
+  const drawn = place && view?.draw ? `${place.number}:${view.draw.size}:${view.draw.seed}` : null;
+  useEffect(() => {
+    if (!drawn) return;
+    let current = true;
+    const [number, size, seed] = drawn.split(':') as [string, string, string];
+    void positionOf(Number(number), { seed, size: Number(size) }).then((is) => current && setPosition({ of: drawn, is }));
+    return () => {
+      current = false;
+    };
+  }, [drawn]);
+
+  const step: RoomStep = roomStep({ asked: asked && place !== undefined, joined: Boolean(place), turnOver, view, position: position?.of === drawn ? (position?.is ?? null) : null, turn, pace }, now);
+  const { name } = step;
+
+  /** They have bought, or the gate says that their time is up. */
+  const endTurn = useCallback(() => {
+    setPlace(null);
+    setTurn(null);
+    setTurnOver(true);
+  }, []);
+
+  // The device remembers what this page knows, until the place is used up
+  const kept = name === 'over' ? null : place;
+  useEffect(() => {
+    if (!email || kept === undefined) return;
+    if (kept) keepPlace(eventId, email, kept);
+    else forgetPlace(eventId);
+  }, [kept, email, eventId]);
+
+  // Whoever is inside has nothing to ask the room
+  const asking = running && name !== 'inside';
+  const number = place?.number;
+  const isOpen = event.salesOpenAt === null;
+  useEffect(() => {
+    if (!asking) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    let expected = number !== undefined;
+    let misses = 0;
+    const ask = async () => {
+      let latest: Json<RoomView> | null = null;
+      try {
+        latest = await getRoom(eventId);
+        if (stopped) return;
+        expected = true;
+        misses = 0;
+        const at = Date.parse(latest.now);
+        samples.current = latest.state === 'open' ? [...samples.current.filter((sample) => sample.at > at - PACE_MS), { at, called: latest.called }] : [];
+        setPace(peopleAMinute(samples.current));
+        setView(latest);
+        const { commitment } = latest;
+        setPlace((current) => current && placeIn(current, commitment));
+        setReconnecting(false);
+        if (latest.state === 'closed') onClosed();
+      } catch (failure) {
+        if (stopped) return;
+        misses = missesAfter(statusOf(failure), misses);
+        setReconnecting(misses === 0);
+        // As long as nobody has joined, there is none
+        if (expected && isGone(misses)) {
+          setPlace(null);
+          // Switched off by the organizer, or lost with everyone's places. All who wait find out in the same moment
+          lookAgain(CROWD_MS);
+        }
+      }
+      timer = setTimeout(() => void ask(), askAgainIn(latest, latest ? Date.parse(latest.now) : 0, Math.random(), isOpen));
+    };
+    void ask();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [asking, eventId, number, isOpen, onClosed, lookAgain]);
+
+  // Their turn begins when they see it: time that runs in a hidden tab would be lost
+  const pass = view && mayEnter(step, view.called) ? place?.place : undefined;
+  useEffect(() => {
+    if (!pass) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    let entering = false;
+    const enter = async () => {
+      if (entering || document.visibilityState !== 'visible') return;
+      clearTimeout(timer);
+      entering = true;
+      try {
+        const admitted = await enterRoom(eventId, pass);
+        if (!stopped) setTurn(admitted);
+      } catch (failure) {
+        if (stopped) return;
+        switch (whenRefused(codeOf(failure))) {
+          case 'turn_over':
+            return endTurn();
+          case 'place_lost':
+            return setPlace(null);
+          case 'try_again':
+            timer = setTimeout(() => void enter(), 4_000 + Math.random() * 2_000);
+        }
+      } finally {
+        entering = false;
+      }
+    };
+    void enter();
+    const look = () => void enter();
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [pass, eventId, endTurn]);
+
+  const join = async () => {
+    if (!email) return onSignedOut();
+    setJoining(true);
+    try {
+      const taken = await takePlace(eventId, (await getRoomPass(storeSlug, eventId)).pass);
+      samples.current = [];
+      setTurnOver(false);
+      setTurn(null);
+      setPlace(taken);
+    } catch (failure) {
+      switch (statusOf(failure)) {
+        case 401:
+          return onSignedOut();
+        case 404:
+        case 409:
+          lookAgain();
+      }
+      onError(messageOf(failure)); // until the event says so itself
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const opensAt = view ? view.opensAt : event.salesOpenAt;
+  return {
+    opensAt: opensAt !== null && now < Date.parse(opensAt) ? opensAt : null,
+    now,
+    room: { step, joining, reconnecting, onJoin: () => void join() },
+    admission: name === 'inside' ? (turn?.admission ?? null) : null,
+    endTurn,
+    /** Back to waiting, with the place they have: sales are not open after all. */
+    leaveTurn: () => setTurn(null),
+  };
+}

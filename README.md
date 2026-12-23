@@ -88,6 +88,8 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/audit-events` | session (`audit.read`) | Who did what in the organization |
 | `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id`, `PUT /v1/venues/:id/map` | session or API key (`catalog.write` to create or change) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map. Only the map can be changed later, also while events there are on sale |
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
+| `PUT /v1/events/:id/opening` | session or API key (`catalog.write`) | Moves the opening of sales, or opens them now, and switches the waiting room, as long as sales have not opened |
+| `GET /v1/events/:id/room` | session or API key | The waiting room in numbers: who joined, who waits, who was let in, who is choosing |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
 | `POST /v1/events/:id/holds` | session or API key (`sale.operate`) | Hold seats and general admission places for the event's hold time, all or nothing |
 | `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (`sale.operate`) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), or release it; refused while a checkout's payment is open |
@@ -113,7 +115,7 @@ The gate has three more, on its own address:
 
 | Route | Auth | Purpose |
 |---|---|---|
-| `POST /rooms/:eventId/places` | a pass | The buyer's number in the queue, the same one however often it is asked for |
+| `POST /rooms/:eventId/places` | a pass | The buyer's number in the queue, the same one however often it is asked for until their turn is over |
 | `GET /rooms/:eventId` | public | How far the queue is. The same answer for everyone, so a CDN can keep it for a second |
 | `POST /rooms/:eventId/admissions` | a place | The admission to hold seats with, once the number is called |
 

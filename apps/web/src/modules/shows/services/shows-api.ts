@@ -1,4 +1,4 @@
-import type { EventSetup, Json, VenueDetails, VenueList } from '@kataar/shared';
+import type { EventSetup, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventBody } from '@/modules/shows/helpers/event-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
@@ -20,6 +20,9 @@ export const closeSales = (eventId: string) => api('POST', `${pathOf(eventId)}/c
 export const reopenSales = (eventId: string) => api('POST', `${pathOf(eventId)}/reopen`);
 /** Also for an event on sale. Empty words take it away. */
 export const changeDescription = (eventId: string, words: string) => api('PUT', `${pathOf(eventId)}/description`, { description: words.trim() || null });
+/** Until sales have opened. Without a time: now. */
+export const changeOpening = (eventId: string, opening: { salesOpenAt: string | null; waitingRoom: boolean }) => api('PUT', `${pathOf(eventId)}/opening`, opening);
+export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
 
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);

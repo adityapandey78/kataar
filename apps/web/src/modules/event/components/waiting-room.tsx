@@ -1,0 +1,184 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { ADMISSION_MS } from '@kataar/shared';
+import { Button, ButtonLink } from '@/common/components/button';
+import { formatCount, formatCountdown, formatDayTime, plural } from '@/common/helpers/format';
+import { secondsUntil } from '@/common/hooks/use-server-time';
+import type { BuyerRoom, EventScreenProps } from '@/modules/event/types';
+import { BigDigits, BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
+import { LAST_MINUTE } from '@/modules/event/components/turn-time';
+
+type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'viewer' | 'signInHref' | 'error'> & { room: BuyerRoom; soldOut: boolean };
+
+const TURN = plural(ADMISSION_MS / 60_000, 'minute');
+const RECONNECTING = 'The waiting room does not answer at the moment. This page keeps trying by itself. If you have joined, your place is kept.';
+
+/** From joining to one's turn, one moment after the other. */
+export function WaitingRoom(props: Props) {
+  const { event, room, error } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const mayJoin = room.step.name === 'outside' || room.step.name === 'over';
+  const couldJoin = useRef(mayJoin);
+  useEffect(() => {
+    // The button went away with the press, and the keyboard with it. At any other step it stays where it is.
+    if (couldJoin.current && !mayJoin && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    couldJoin.current = mayJoin;
+  }, [mayJoin]);
+  const moment = momentOf(props);
+  return <Moment ref={heading} seed={event.id} error={error} {...moment} words={room.reconnecting ? RECONNECTING : moment.words} />;
+}
+
+function momentOf(props: Props): MomentProps {
+  const { event, opensAt, now, room, soldOut } = props;
+  const { step } = room;
+  switch (step.name) {
+    case 'asking':
+      if (opensAt !== null) return beforeOpening(props, opensAt);
+      return { title: 'Waiting room', figure: <BigWords>One moment</BigWords>, under: 'Looking for your place', scene: 'line', words: '' };
+    case 'outside':
+      if (opensAt !== null) return { ...beforeOpening(props, opensAt), action: <Join {...props}>Join the waiting room</Join> };
+      if (step.soldOut) {
+        return {
+          title: 'Every ticket is taken right now',
+          figure: <BigWords>Sold out</BigWords>,
+          under: 'Tickets can still come back',
+          scene: 'line',
+          soldOut: true,
+          words: 'They come back when someone does not pay, and go to whoever is next in line. If you join, you start at the end.',
+          action: <Join {...props}>Join the line</Join>,
+        };
+      }
+      return {
+        title: 'Sales are open',
+        figure: <BigWords>Join the line</BigWords>,
+        under: 'You go in when it is your turn',
+        scene: 'line',
+        // This device only knows of a place that was taken on it
+        words: `You start at the end, and when it is your turn you have ${TURN} to choose. Joined on another device already? Join here too: it is the same place.`,
+        action: <Join {...props}>Join the line</Join>,
+      };
+    case 'lobby':
+      return {
+        title: 'You are in the draw',
+        figure: opensAt === null ? <BigWords>Any moment</BigWords> : <Countdown to={opensAt} now={now} />,
+        under: opensAt === null ? 'Sales are about to open' : `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
+        scene: 'crowd',
+        joined: true,
+        words: 'Then everyone here gets a random place in line, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw.',
+        news: 'You are in the draw. Your place in line is shown when sales open.',
+      };
+    case 'drawing':
+      return {
+        title: 'Sales are open',
+        figure: <BigWords>Drawing places</BigWords>,
+        under: 'This takes a moment',
+        scene: 'line',
+        joined: true,
+        words: 'Everyone who was here by the opening gets a random place in line.',
+        news: 'Sales are open. Your place in line is being drawn.',
+      };
+    case 'line':
+      return {
+        title: `You are number ${formatCount(step.number)}`,
+        figure: step.ahead > 0 ? <BigDigits widest={formatCount(step.number)}>{formatCount(step.ahead)}</BigDigits> : <BigWords>You are next</BigWords>,
+        under: (
+          <>
+            {step.ahead > 0 && <span>ahead of you</span>}
+            <span className="text-mute">{waitWords(step.minutes)}</span>
+          </>
+        ),
+        scene: 'line',
+        ahead: step.ahead,
+        joined: true,
+        words: `When it is your turn, this page lets you in by itself, and you have ${TURN} to choose. You can look at something else: the name of this tab tells you when, and your turn waits for you. Tickets keep selling meanwhile.`,
+        news: `You are number ${formatCount(step.number)} in line`,
+      };
+    case 'called':
+      return {
+        title: 'Your wait is over',
+        figure: <BigWords>Your turn</BigWords>,
+        under: 'You are being let in',
+        scene: 'line',
+        ahead: 0,
+        joined: true,
+        words: 'If this takes a moment, everyone inside is still choosing. You are among the next to go in.',
+        call: 'It is your turn. You are being let in.',
+      };
+    case 'inside': {
+      const left = secondsUntil(step.until, now);
+      const last = left <= LAST_MINUTE;
+      return {
+        title: last ? 'Last minute to choose' : 'It is your turn',
+        figure: (
+          <BigDigits timer urgent={last}>
+            {formatCountdown(left)}
+          </BigDigits>
+        ),
+        under: 'to choose',
+        scene: 'open',
+        joined: true,
+        soldOut,
+        words: soldOut
+          ? 'Every place is taken right now. When someone does not pay, their places come back here by themselves.'
+          : `One order, of up to ${plural(event.maxTicketsPerHold, 'ticket')}. Once they are held, you get separate time to pay.`,
+        // Without the minutes: after a reload there are fewer than there were
+        call: last ? 'One minute left to choose' : 'It is your turn. Choose your places now.',
+      };
+    }
+    case 'over':
+      return {
+        title: 'Thank you for waiting',
+        figure: <BigWords>Your turn is over</BigWords>,
+        under: 'Want more tickets? Join again',
+        scene: 'line',
+        words: `A turn ends after ${TURN}, or once you have bought. If you join again, you start at the end of the line. What you bought is in My tickets.`,
+        news: 'Your turn is over',
+        action: <Join {...props}>Join again</Join>,
+      };
+    case 'sold_out':
+      return {
+        title: 'Every ticket is taken right now',
+        figure: <BigWords>Sold out</BigWords>,
+        under: `You stay number ${formatCount(step.number)}`,
+        scene: 'line',
+        ahead: step.ahead,
+        joined: true,
+        soldOut: true,
+        words: 'Tickets come back when someone does not pay. The line then moves on, and this page moves with it.',
+        news: 'Sold out for now. You keep your place in line.',
+      };
+  }
+}
+
+function beforeOpening({ event, now, viewer }: Props, opensAt: string): MomentProps {
+  return {
+    title: `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
+    figure: <Countdown to={opensAt} now={now} />,
+    under: 'left to join the draw',
+    scene: 'crowd',
+    words: `Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing.${viewer === null ? ' Sign in to join: it is one place for each account.' : ''}`,
+  };
+}
+
+function Join({ viewer, signInHref, room, children }: Props & { children: string }) {
+  if (viewer === null) {
+    return (
+      <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
+        Sign in to join
+      </ButtonLink>
+    );
+  }
+  return (
+    <Button tone="rani" busy={room.joining} onClick={room.onJoin} className="max-lg:w-full">
+      {children}
+    </Button>
+  );
+}
+
+/** Nobody plans by a guess of more than an hour, so it does not pretend to know better. */
+function waitWords(minutes: number | null): string {
+  if (minutes === null) return 'Working out the wait';
+  if (minutes > 60) return 'More than an hour';
+  return minutes <= 1 ? 'About a minute' : `About ${plural(minutes, 'minute')}`;
+}

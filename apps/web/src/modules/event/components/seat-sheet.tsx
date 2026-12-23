@@ -42,7 +42,7 @@ export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }
           <p className="figures mt-1.5 text-mute">
             {formatPrice(section.priceMinor, section.currency)} each
             {live && left !== null && `, ${plural(left, 'seat')} left`}
-            {!live && <span className="font-semibold text-alert">, reconnecting</span>}
+            {live === false && <span className="font-semibold text-alert">, reconnecting</span>}
           </p>
         </div>
         <Button size="small" onClick={() => onOpenSection(null)}>
@@ -60,7 +60,7 @@ export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }
         <output className="block px-2 text-[0.9375rem] font-semibold text-ink">
           {full && <span className="mb-3 block">That is the limit of {plural(event.maxTicketsPerHold, 'ticket')}. Remove one to change seats.</span>}
         </output>
-        <SelectionBar selection={selection} busy={busy} onHold={props.onHold} />
+        <SelectionBar selection={selection} busy={busy} onHold={props.onHold} room={props.room} now={props.now} />
       </footer>
     </dialog>
   );

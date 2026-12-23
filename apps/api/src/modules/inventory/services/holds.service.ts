@@ -14,7 +14,7 @@ import { holdTotal } from '@/modules/inventory/domain/pricing.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '@/modules/inventory/repositories/free-inventory.js';
 import { freeHeldInventory, gaItemsOf } from '@/modules/inventory/repositories/held-inventory.js';
-import { findActiveHold, hasBoughtSince, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
+import { findActiveHold, hasBoughtInTurn, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
@@ -63,6 +63,7 @@ export class HoldsService {
         // Whoever tries to skip the queue costs as little as possible
         case 'hold.sales_not_open':
         case 'hold.not_admitted':
+        case 'hold.admission_used':
           throw error;
         case 'hold.sold_out':
           reclaimed = await this.reclaimExpiredHolds(orgId, eventId);
@@ -151,10 +152,6 @@ export class HoldsService {
         assertNotStarted(event.startsAt, now);
         assertAdmitted(event, admittedAt);
         await assertNoActiveHold(tx, eventId, buyerId);
-        // Only now: a hold that is paid for in this moment is found by one of the two
-        if (event.waitingRoom && admittedAt && (await hasBoughtSince(tx, eventId, buyerId, admittedAt))) {
-          throw new ConflictError('hold.admission_used', 'You have bought tickets with this turn. Join the queue again for more');
-        }
       }
 
       // 1. Check everything the buyer asked for is free, and price it.
@@ -172,6 +169,7 @@ export class HoldsService {
           totalMinor,
           currency,
           seatIds: request.seatIds,
+          admittedAt,
           createdAt: now,
           expiresAt: new Date(now.getTime() + event.holdTtlSeconds * 1000),
         })
@@ -179,6 +177,10 @@ export class HoldsService {
         .onConflictDoNothing()
         .returning({ id: holds.id, status: holds.status, expiresAt: holds.expiresAt });
       if (!hold) throw alreadyActive();
+      // Only now that this hold keeps the buyer's other requests out: before it, one of them could still buy unseen
+      if (event.waitingRoom && buyerId !== null && admittedAt && (await hasBoughtInTurn(tx, eventId, buyerId, admittedAt))) {
+        throw new ConflictError('hold.admission_used', 'You have bought tickets with this turn. Join the queue again for more');
+      }
       if (request.seatIds.length > 0) {
         await tx
           .update(eventSeats)

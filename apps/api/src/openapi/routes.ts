@@ -4,6 +4,7 @@ import { CheckoutController } from '@/modules/checkout/controllers/checkout.cont
 import { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
 import { PayoutsController } from '@/modules/payouts/controllers/payouts.controller.js';
+import { EventRoomController } from '@/modules/rooms/controllers/rooms.controller.js';
 import { OrdersController } from '@/modules/sales/controllers/orders.controller.js';
 import { ReportsController } from '@/modules/sales/controllers/reports.controller.js';
 import { ShowsController } from '@/modules/sales/controllers/shows.controller.js';
@@ -68,8 +69,16 @@ export const ROUTES: Route[] = [
   }),
   route(EventsController, 'close', { name: 'events.close', summary: 'Stop selling', answer: s.event }),
   route(EventsController, 'reopen', { name: 'events.reopen', summary: 'Sell again', answer: s.event }),
+  route(EventsController, 'changeOpening', {
+    name: 'events.changeOpening',
+    summary: 'Change when sales open, and whether buyers queue',
+    description: 'Until sales have opened. To stop sales that are open, close them.',
+    body: s.newOpening,
+    answer: s.event,
+  }),
   route(EventsController, 'describe', { name: 'events.describe', summary: 'Change the description, also while on sale', body: s.newDescription, answer: s.event }),
   route(ShowsController, 'sales', { name: 'events.sales', summary: 'How one event sells, section by section', answer: s.eventSales }),
+  route(EventRoomController, 'figures', { name: 'events.queue', summary: 'The waiting room of an event, in numbers', answer: s.room }),
   route(EventInventoryController, 'availability', { name: 'events.availability', summary: 'Places left in each section', answer: s.availability }),
   route(EventInventoryController, 'seats', { name: 'events.seats', summary: 'Every seat of a section and whether it is free', queryIds: ['sectionId'], answer: s.seats }),
 

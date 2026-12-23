@@ -91,7 +91,7 @@ test('50,544 seats move at 60 frames a second', async ({ page }) => {
   const map = page.getByRole('img', { name: /Map of the venue/ });
   await map.locator('canvas').waitFor();
   await map.scrollIntoViewIfNeeded();
-  await expect(page.getByText('Live', { exact: true })).toBeVisible();
+  await expect(page.getByText('Updates live')).toBeVisible();
   await page.waitForTimeout(1_000);
 
   const card = await page.evaluate(() => {

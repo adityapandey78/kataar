@@ -339,7 +339,7 @@ the waiting room would protect. Three pull requests:
 - **Status:** part 1 built. Part 3 is built; the SDK is not published yet. Part 2 is built: events, venues with their map editor, orders, refunds, money, the buyer's home, and Explore. Screens: `docs/product-flows.md`. Decisions: `docs/decisions/phase-4.md`.
 
 ### Phase 5: Gate and Shield
-- Waiting room with randomized pre-queue, adaptive admission, signed admissions. The queue itself is built (2026-12-23); its screens are next.
+- Waiting room with randomized pre-queue, adaptive admission, signed admissions. Built with its screens (2026-12-23).
 - Shield: Turnstile, passkey-bound caps, velocity rules, risk score; REA-driven bot research → rules.
 - Red-team bot fleet attacks staging during load tests.
 - **DoD:** 1M simulated queue entrants locally with flat origin load and 250k concurrently active buyers;

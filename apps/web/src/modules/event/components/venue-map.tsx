@@ -2,7 +2,7 @@
 
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/common/components/button';
-import { between, type Camera, fit, keepInside, toMap, type View, zoomAt } from '@/common/helpers/camera';
+import { between, type Camera, fit, keepInside, MAX_SCALE, toMap, type View, zoomAt } from '@/common/helpers/camera';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import { boxAround, cornersOf, hit, type Point, stageBox } from '@/common/helpers/seat-geometry';
@@ -11,9 +11,26 @@ import { BUTTON_ZOOM, CLOSE_UP, MARGIN, MOVE_MS, NOTE_HEIGHT, NOTE_REACH, PICK_S
 import type { VenueMapScene } from '@/modules/event/helpers/venue-map-scene';
 import type { VenueMapData } from '@/modules/event/types';
 
+type Target =
+  | { does: 'nothing' | 'closer' }
+  | { does: 'list'; sectionId: string }
+  | { does: 'pick' | 'explain'; index: number; mine: boolean; free: boolean; label: string };
+
+const CURSORS: Record<Target['does'], string> = {
+  nothing: 'cursor-default',
+  closer: 'cursor-zoom-in',
+  list: 'cursor-pointer',
+  pick: 'cursor-pointer',
+  explain: 'cursor-not-allowed',
+};
+/** The whole venue shows, give or take a rounding. */
+const WHOLE = 1.02;
+
 interface Props {
   map: VenueMapData;
   sections: EventSection[];
+  /** Whether it is known which seats are free. While it is not, the map shows none as taken, and does not explain what that looks like. */
+  known: boolean;
   /** Whether seats can be picked now; the map can be looked around either way. */
   canChoose: boolean;
   /** What to say when a free seat is tapped but cannot be chosen yet. */
@@ -25,12 +42,13 @@ interface Props {
 }
 
 /** The whole venue, for eyes and fingers. Everything it does can also be done from the section list, by keyboard and screen reader. */
-export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat, onStandingSection }: Props) {
+export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onToggleSeat, onStandingSection }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<VenueMapScene>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [zoomed, setZoomed] = useState(false);
   const [note, setNote] = useState<(Point & { text: string }) | null>(null);
+  const [pointed, setPointed] = useState<Target['does']>('nothing');
 
   const { stage, sections: placed, isFree, isSelected } = map;
   const box = useMemo(() => {
@@ -62,29 +80,35 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
         else motion.current = null;
       }
       scene.current?.draw(camera.current);
-      setZoomed(camera.current.scale > whole().scale * 1.02);
+      setZoomed(camera.current.scale > whole().scale * WHOLE);
     };
     frame.current = requestAnimationFrame(paint);
   }, [whole]);
+
+  /** The map moves, so something else is under the mouse. */
+  const forgetPoint = useCallback(() => {
+    setNote(null);
+    setPointed('nothing');
+  }, []);
 
   const look = useCallback(
     (next: Camera) => {
       motion.current = null;
       camera.current = keepInside(next, whole(), box);
-      setNote(null);
+      forgetPoint();
       redraw();
     },
-    [box, whole, redraw],
+    [box, whole, forgetPoint, redraw],
   );
 
   const glideTo = useCallback(
     (next: Camera) => {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return look(next);
       motion.current = { from: camera.current, to: keepInside(next, whole(), box), startedAt: performance.now() };
-      setNote(null);
+      forgetPoint();
       redraw();
     },
-    [box, whole, look, redraw],
+    [box, whole, look, forgetPoint, redraw],
   );
 
   useEffect(() => {
@@ -94,7 +118,7 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
     const colours = priceColours(sections);
     const looks = Object.fromEntries(sections.map(({ id, name, priceMinor, currency }) => [id, { text: `${name}\n${formatPrice(priceMinor, currency)}`, colour: colours[id]! }]));
     const watcher = new ResizeObserver(() => {
-      const wasWhole = camera.current.scale <= whole().scale * 1.02;
+      const wasWhole = camera.current.scale <= whole().scale * WHOLE;
       view.current = { width: element.clientWidth, height: element.clientHeight };
       scene.current?.resize(view.current);
       look(wasWhole ? whole() : camera.current);
@@ -147,30 +171,49 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
   }, [look]);
 
   const nameOf = (id: string) => sections.find((section) => section.id === id)?.name ?? '';
-  const under = (at: Point) => hit(placed, toMap(camera.current, view.current, at));
+
+  /** What a tap there does. The mouse shows it beforehand. */
+  const targetAt = (at: Point): Target => {
+    const { scale } = camera.current;
+    const found = hit(placed, toMap(camera.current, view.current, at));
+    if (found && !found.seat) return { does: 'list', sectionId: found.section.id };
+    // Between the seats a tap only goes closer from afar: once closer, it is where one takes hold of the map
+    if (!found?.seat || scale < PICK_SCALE) return { does: (found || scale <= whole().scale * WHOLE) && scale < MAX_SCALE ? 'closer' : 'nothing' };
+    const { section, seat } = found;
+    const mine = isSelected(seat.index);
+    const free = isFree(seat.index);
+    const does = (mine && canChoose) || (free && (canChoose || whyNot !== null)) ? 'pick' : 'explain';
+    return { does, index: seat.index, mine, free, label: `${nameOf(section.id)}, row ${seat.row}, seat ${seat.number}${free || mine ? '' : ', taken'}` };
+  };
 
   /** Says something above a point, without leaving the map. */
   const say = (at: Point, text: string) => setNote({ x: Math.min(view.current.width - NOTE_REACH, Math.max(NOTE_REACH, at.x)), y: Math.max(NOTE_HEIGHT, at.y), text });
 
   const tap = (at: Point) => {
-    const found = under(at);
-    if (!found) return;
-    if (!found.seat) return onStandingSection(found.section.id);
-    if (camera.current.scale < PICK_SCALE) return glideTo({ ...toMap(camera.current, view.current, at), scale: CLOSE_UP });
-    const { index } = found.seat;
-    const mine = isSelected(index);
-    if (whyNot && isFree(index)) return say(at, whyNot);
-    if (canChoose && !mine && isFree(index) && limit !== null) return say(at, `That is the limit of ${plural(limit, 'ticket')}`);
-    if (canChoose && (mine || isFree(index))) onToggleSeat(index);
-    describe(at);
+    const target = targetAt(at);
+    switch (target.does) {
+      case 'nothing':
+        return;
+      case 'list':
+        return onStandingSection(target.sectionId);
+      case 'closer':
+        return glideTo({ ...toMap(camera.current, view.current, at), scale: Math.max(CLOSE_UP, camera.current.scale * BUTTON_ZOOM) });
+      case 'pick':
+        if (whyNot && target.free) return say(at, whyNot);
+        if (!target.mine && limit !== null) return say(at, `That is the limit of ${plural(limit, 'ticket')}`);
+        onToggleSeat(target.index);
+        return say(at, target.label);
+      case 'explain':
+        return say(at, target.label);
+    }
   };
 
-  const describe = (at: Point) => {
-    const found = camera.current.scale < PICK_SCALE ? null : under(at);
-    if (!found?.seat) return setNote(null);
-    const { section, seat } = found;
-    const open = isFree(seat.index) || isSelected(seat.index);
-    say(at, `${nameOf(section.id)}, row ${seat.row}, seat ${seat.number}${open ? '' : ', taken'}`);
+  /** A mouse passes over. */
+  const pointAt = (at: Point) => {
+    const target = targetAt(at);
+    setPointed(target.does);
+    if ('label' in target) say(at, target.label);
+    else setNote(null);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
@@ -184,7 +227,7 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const at = pointOf(event);
     const before = pointers.current.get(event.pointerId);
-    if (!before) return describe(at); // a mouse passing over
+    if (!before) return pointAt(at);
     const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
     pointers.current.set(event.pointerId, at);
     travelled.current += Math.hypot(at.x - before.x, at.y - before.y);
@@ -215,7 +258,7 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
           role="img"
           aria-label="Map of the venue. Every section and seat is also in the list below."
           // From afar an up or down swipe scrolls the page; close up it moves the map
-          className={`absolute inset-0 select-none [&_canvas]:pointer-events-none [&_canvas]:absolute ${zoomed ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-zoom-in touch-pan-y'}`}
+          className={`absolute inset-0 select-none [&_canvas]:pointer-events-none [&_canvas]:absolute ${zoomed ? 'touch-none' : 'touch-pan-y'} ${pointed === 'nothing' && zoomed ? 'cursor-grab active:cursor-grabbing' : CURSORS[pointed]}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -247,12 +290,12 @@ export function VenueMap({ map, sections, canChoose, whyNot, limit, onToggleSeat
           </Button>
         </div>
       </div>
-      <Legend sections={sections} />
+      <Legend sections={sections} known={known} />
     </>
   );
 }
 
-function Legend({ sections }: { sections: EventSection[] }) {
+function Legend({ sections, known }: { sections: EventSection[]; known: boolean }) {
   const colours = priceColours(sections);
   const prices = [...new Map(sections.filter(({ kind }) => kind === 'reserved').map((section) => [section.priceMinor, section])).values()];
   return (
@@ -265,10 +308,12 @@ function Legend({ sections }: { sections: EventSection[] }) {
             {formatPrice(priceMinor, currency)}
           </li>
         ))}
-      <li className="flex items-center gap-2">
-        <span aria-hidden>×</span>
-        Taken
-      </li>
+      {known && (
+        <li className="flex items-center gap-2">
+          <span aria-hidden>×</span>
+          Taken
+        </li>
+      )}
     </ul>
   );
 }

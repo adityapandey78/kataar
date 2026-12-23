@@ -1,20 +1,17 @@
-import type { Ref } from 'react';
 import { MAX_EVENT_DESCRIPTION } from '@kataar/shared';
 import { TextArea } from '@/common/components/field';
 
 interface Props {
   value: string;
   error?: string | null;
-  ref?: Ref<HTMLTextAreaElement>;
   onChange(words: string): void;
   onBlur?(): void;
 }
 
 /** What buyers read about an event, with how much room is left. */
-export function AboutField({ value, error, ref, onChange, onBlur }: Props) {
+export function AboutField({ value, error, onChange, onBlur }: Props) {
   return (
     <TextArea
-      ref={ref}
       label="About, optional"
       rows={5}
       value={value}

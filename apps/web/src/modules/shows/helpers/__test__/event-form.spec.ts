@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_EVENT, errorsIn, type EventForm, fromSetup, ifAllSell, minorToPrice, priceToMinor, reachable, startOf, ticketTypes, toBody } from '@/modules/shows/helpers/event-form';
+import { EMPTY_EVENT, errorsIn, type EventForm, fromSetup, ifAllSell, minorToPrice, openingErrors, priceToMinor, reachable, startOf, ticketTypes, toBody } from '@/modules/shows/helpers/event-form';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 
 const section = (id: string, name: string, capacity: number) => ({ id, name, kind: 'general_admission' as const, capacity });
@@ -14,6 +14,8 @@ const form: EventForm = {
   venueId: 'v',
   tickets: { a: { name: 'Floor', price: '1,800' }, b: { name: 'Sides', price: '900.50' }, c: { name: 'sides ', price: '900.5' } },
 };
+const later = (opensDate: string | null, opensTime: string | null) => ({ opensLater: true, opensDate, opensTime });
+const openingWrong = (opening: Parameters<typeof openingErrors>[0]) => openingErrors(opening, startOf(form, venue), 'Asia/Kolkata', now);
 
 describe('prices', () => {
   it.each([
@@ -72,6 +74,26 @@ describe('tickets', () => {
   });
 });
 
+describe('the opening of sales', () => {
+  it('needs a day and a time only when it is later', () => {
+    expect(openingWrong({ ...later(null, null), opensLater: false })).toEqual({});
+    expect(openingWrong(later(null, null))).toEqual({ opensDate: 'Choose the day sales open.', opensTime: 'Choose the time sales open.' });
+    expect(openingWrong(later('2027-01-02', '12:00'))).toEqual({});
+  });
+
+  it('lies between now and the start, by the clock at the venue', () => {
+    expect(openingWrong(later('2026-12-23', '15:30'))).toEqual({ opensTime: 'That time has passed. Choose a later one.' });
+    expect(openingWrong(later('2026-12-23', '15:31'))).toEqual({});
+    expect(openingWrong(later('2027-01-10', '19:29'))).toEqual({});
+    expect(openingWrong(later('2027-01-10', '19:30'))).toEqual({ opensTime: 'Sales must open before the event starts.' });
+  });
+
+  it('keeps the tickets from being finished while it is wrong', () => {
+    expect(errorsIn('tickets', { ...form, ...later('2027-01-10', '20:00') }, venue, now)).toHaveProperty('opensTime');
+    expect(reachable('review', { ...form, ...later(null, '12:00') }, venue, now)).toBe('tickets');
+  });
+});
+
 describe('the steps', () => {
   it('open the first one that is not finished', () => {
     expect(reachable(null, form, venue, now)).toBe('details');
@@ -104,11 +126,14 @@ describe('what the API is sent', () => {
     });
   });
 
-  it('comes back as the same form, and is sent unchanged again', () => {
-    // The form does not show the last two yet, and must not take away what was set through the API
-    const body = toBody({ ...form, about: 'Two halves', salesOpenAt: '2027-01-01T06:30:00.000Z', waitingRoom: true }, venue);
-    expect(body).toMatchObject({ salesOpenAt: '2027-01-01T06:30:00.000Z', waitingRoom: true });
-    const setup = { ...body, salesOpenAt: '2027-01-01T06:30:00.000Z', id: 'e', description: 'Two halves', status: 'draft' as const, publishedAt: null, createdAt: '', version: 'v1', ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })) };
-    expect(toBody(fromSetup(setup, venue), venue)).toEqual(body);
+  it.each([
+    ['Asia/Kolkata', '2027-01-01T06:30:00.000Z'],
+    ['Asia/Dubai', '2027-01-01T08:00:00.000Z'],
+  ])('comes back as the same form, and is sent unchanged again, for a venue in %s', (timezone, salesOpenAt) => {
+    const there = { ...venue, timezone };
+    const body = toBody({ ...form, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true }, there);
+    expect(body).toMatchObject({ salesOpenAt, waitingRoom: true });
+    const setup = { ...body, salesOpenAt, id: 'e', description: 'Two halves', status: 'draft' as const, publishedAt: null, createdAt: '', version: 'v1', ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })) };
+    expect(toBody(fromSetup(setup, there), there)).toEqual(body);
   });
 });

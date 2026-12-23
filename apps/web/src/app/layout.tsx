@@ -11,9 +11,9 @@ const display = Rozha_One({ weight: '400', subsets: ['latin', 'latin-ext', 'deva
 const text = Anek_Latin({ axes: ['wdth'], subsets: ['latin', 'latin-ext'], variable: '--font-anek' });
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  await connection(); // API_URL is read per request, so one build runs in every environment
+  await connection(); // The addresses are read per request, so one build runs in every environment
   return (
-    <html lang="en-IN" data-api-url={process.env.API_URL ?? 'http://localhost:4100'} className={`${display.variable} ${text.variable}`}>
+    <html lang="en-IN" data-api-url={process.env.API_URL ?? 'http://localhost:4100'} data-gate-url={process.env.GATE_URL ?? 'http://localhost:4200'} className={`${display.variable} ${text.variable}`}>
       <body className="bg-canvas font-sans text-ink antialiased">{children}</body>
     </html>
   );

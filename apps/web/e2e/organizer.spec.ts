@@ -516,6 +516,48 @@ test('sales are closed and reopened, and the words about an event on sale put be
   await expect(theirs.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
 });
 
+test('sales open later, with a waiting room, or as soon as the organizer says so', async ({ page }) => {
+  const { email } = await showOnSale({ free: true });
+  await page.goto('/login');
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, email);
+  await expect(page).toHaveURL('/dashboard');
+  await page.goto('/dashboard/shows/new');
+  await describeEvent(page, 'Late Bells', 15);
+  const goOn = page.getByRole('button', { name: 'Continue' });
+  await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
+  await goOn.click();
+  await page.getByRole('switch', { name: 'This event is free' }).check();
+  await page.getByRole('radio', { name: 'At a set time' }).check();
+  await page.getByRole('switch', { name: 'Waiting room' }).check();
+  await goOn.click();
+  await expect(page.getByText('Choose the day sales open.')).toBeVisible();
+  await page.getByRole('button', { name: /^Opening day/ }).click();
+  await popupOpened(page);
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('gridcell', { name: /\b10\b/ }).click();
+  await choose(page, 'Opening time', '12:00 pm');
+  await goOn.click();
+  await expect(page.getByText(/^Sales open \w+, 10 \w+, 12:00 pm$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Put Late Bells on sale?' });
+  await expect(question).toContainText(/buy from 10 \w+, 12:00 pm/);
+  await question.getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByText('Buyers can see it now. Sales open by themselves.')).toBeVisible();
+  await expect(page.getByText('Nobody has joined yet.', { exact: false })).toBeVisible();
+
+  const opening = page.getByRole('heading', { name: 'Opening' });
+  await page.getByRole('button', { name: 'Change when sales open' }).click();
+  await choose(page, 'Opening time', '1:00 pm');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^Opens 10 \w+, 1:00 pm$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Open sales now' }).click();
+  await page.getByRole('alertdialog', { name: 'Open sales now?' }).getByRole('button', { name: 'Open sales' }).click();
+  await expect(opening).toBeHidden();
+  await expect(page.getByText('On sale', { exact: true })).toBeVisible();
+});
+
 test('a filter that has not been answered yet cannot be continued', async ({ page }) => {
   const show = await showOnSale();
   await page.goto('/login?next=/dashboard/orders');

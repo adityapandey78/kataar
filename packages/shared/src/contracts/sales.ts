@@ -19,6 +19,9 @@ export interface ShowRow extends Places {
   startsAt: Date;
   status: EventStatus;
   publishedAt: Date | null;
+  /** Null: as soon as it was published. */
+  salesOpenAt: Date | null;
+  waitingRoom: boolean;
   venue: { name: string; timezone: string };
   soldLastHour: number;
   /** Every booking that still stands, box office included. Null for someone who may not see orders. */

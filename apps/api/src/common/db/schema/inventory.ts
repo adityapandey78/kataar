@@ -108,6 +108,8 @@ export const holds = pgTable(
     seatIds: uuid('seat_ids').array().notNull(),
     // Set when a checkout opens a payment for this hold: from then on only that checkout may confirm it, until it expires.
     checkoutId: uuid('checkout_id'),
+    // When the buyer's turn in the waiting room began, by the gate's clock: it names the turn, which is good for one purchase.
+    admittedAt: timestamp('admitted_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },

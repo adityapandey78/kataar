@@ -7,12 +7,13 @@ import { apiUrl } from '@/common/services/api';
 /** Before asking again after an error answer; doubled at random, so viewers do not all return at once. */
 const RETRY_MS = 3_000;
 
-/** Follows an event's live availability. After a dropped connection the last state stays, with `live` false. */
-export function useLiveAvailability(storeSlug: string, eventId: string): { availability: AvailabilityState | null; live: boolean } {
+/** Follows an event's live availability while `running`. `live` is null until the first answer. After a dropped connection the last state stays, with `live` false. */
+export function useLiveAvailability(storeSlug: string, eventId: string, running = true): { availability: AvailabilityState | null; live: boolean | null } {
   const [availability, setAvailability] = useState<AvailabilityState | null>(null);
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState<boolean | null>(null);
 
   useEffect(() => {
+    if (!running) return;
     let source: EventSource;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const open = () => {
@@ -35,8 +36,9 @@ export function useLiveAvailability(storeSlug: string, eventId: string): { avail
     return () => {
       clearTimeout(retry);
       source.close();
+      setLive(null);
     };
-  }, [storeSlug, eventId]);
+  }, [storeSlug, eventId, running]);
 
   return { availability, live };
 }

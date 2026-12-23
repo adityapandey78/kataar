@@ -16,6 +16,7 @@ import { assertConfirmable, assertNoOpenPayment } from '@/modules/inventory/doma
 import { quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import { gaItemsOf, seatsStillHeldBy } from '@/modules/inventory/repositories/held-inventory.js';
 import { lockHold } from '@/modules/inventory/repositories/holds.js';
+import { Admissions } from '@/modules/inventory/services/admissions.js';
 
 /** Turns holds into sold bookings, and cancelled bookings back into inventory on sale. */
 @Injectable()
@@ -23,6 +24,7 @@ export class BookingsService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
+    private readonly admissions: Admissions,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -123,6 +125,8 @@ export class BookingsService {
       target: { type: 'booking', id: booking.id },
       metadata: { holdId, totalMinor: hold.totalMinor, currency: hold.currency },
     });
+    // Should the transaction fail after all, the buyer has only lost their turn
+    if (hold.buyerId !== null && hold.admittedAt !== null) this.admissions.finish(hold.eventId, hold.buyerId, hold.admittedAt);
     return {
       id: booking.id,
       holdId,

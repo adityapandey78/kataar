@@ -30,7 +30,7 @@ export interface ChangedEvent {
   maxTicketsPerHold?: number;
   /** When buyers can start to buy online. Left out: when the event is published. */
   salesOpenAt?: string;
-  /** Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event. */
+  /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
   ticketTypes: {
     name: string;
@@ -127,6 +127,8 @@ export interface EventRow {
   startsAt: string;
   status: 'draft' | 'on_sale' | 'closed';
   publishedAt: string | null;
+  salesOpenAt: string | null;
+  waitingRoom: boolean;
   venue: {
     name: string;
     /** IANA, such as Asia/Kolkata. */
@@ -169,7 +171,7 @@ export interface NewEvent {
   maxTicketsPerHold?: number;
   /** When buyers can start to buy online. Left out: when the event is published. */
   salesOpenAt?: string;
-  /** Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event. */
+  /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
   ticketTypes: {
     name: string;
@@ -595,6 +597,18 @@ class Events {
     return this.#client.request('POST', `/v1/events/${part(id)}/reopen`, { ...options });
   }
 
+  /**
+   * Change when sales open, and whether buyers queue.
+   * Until sales have opened. To stop sales that are open, close them.
+   */
+  changeOpening(id: string, body: {
+    /** Null: at once. */
+    salesOpenAt: string | null;
+    waitingRoom: boolean;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/opening`, { body, ...options });
+  }
+
   /** Change the description, also while on sale. */
   describe(id: string, body: {
     description: string | null;
@@ -626,6 +640,19 @@ class Events {
     money: Receipt | null;
   }> {
     return this.#client.request('GET', `/v1/events/${part(id)}/sales`, { ...options });
+  }
+
+  /** The waiting room of an event, in numbers. */
+  queue(eventId: string, options?: RequestOptions): Promise<{
+    /** Someone who joins again, after their turn, counts again. */
+    joined: number;
+    /** Joined, and not called yet. */
+    waiting: number;
+    letIn: number;
+    /** Let in, and choosing seats at this moment. */
+    choosing: number;
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(eventId)}/room`, { ...options });
   }
 
   /** Places left in each section. */

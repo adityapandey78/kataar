@@ -9,6 +9,7 @@ import { Page } from '@/common/components/page';
 import { Poster } from '@/common/components/poster';
 import { ActionLink } from '@/common/components/text-button';
 import { CATEGORIES } from '@/common/constants/categories';
+import { formatDateTime } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { ApiError, messageOf } from '@/common/services/api';
@@ -18,7 +19,7 @@ import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
 import { VenueStep } from '@/modules/shows/components/venue-step';
-import { errorsIn, type EventForm, isEmpty, only, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
+import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { type News, tell } from '@/modules/shows/helpers/news';
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
@@ -133,9 +134,11 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
     if (!venue) return;
     const moment = Date.now();
     setNow(moment);
-    if (!isEmpty(errorsIn('details', form, venue, moment))) {
+    // A time may have passed since its step was finished
+    const unfinished = reachable('review', form, venue, moment);
+    if (unfinished !== 'review') {
       setAsking(false);
-      return leaveField('details');
+      return leaveField(unfinished);
     }
     setRefusal(null);
     await saving.run(async () => {
@@ -167,6 +170,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
   const name = form.name.trim();
   const seed = useSettled(name) || NO_NAME;
   const posterSeed = draft?.id ?? seed;
+  const opening = venue && openingOf(form, venue.timezone);
   return (
     <Page showId={posterSeed}>
       <div className="grid gap-x-20 lg:grid-cols-[minmax(0,42rem)_minmax(0,20rem)] lg:justify-between">
@@ -220,7 +224,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
                 }
               />
             )}
-            {step === 'tickets' && venue && <TicketsStep form={form} venue={venue} errors={errors} change={change} leaveField={leaveField} />}
+            {step === 'tickets' && venue && <TicketsStep form={form} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
             {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} onChange={goTo} />}
           </div>
           {refusal && (
@@ -260,7 +264,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
       </div>
       <ConfirmDialog
         open={asking}
-        {...putOnSale(name)}
+        {...putOnSale(name, venue && opening !== null ? formatDateTime(new Date(opening).toISOString(), venue.timezone) : null)}
         confirmLabel="Put on sale"
         cancelLabel="Not yet"
         busy={saving.busy}

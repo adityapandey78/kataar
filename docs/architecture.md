@@ -83,10 +83,10 @@ pnpm --filter @kataar/sdk generate
 ```mermaid
 flowchart LR
   realtime --> store & inventory
-  rooms --> store & inventory
+  rooms --> store & inventory & auth
   store --> checkout & inventory & tickets & auth
   checkout --> inventory & ledger & payments & auth
-  catalog --> inventory & auth
+  catalog --> rooms & inventory & auth
   inventory --> tickets & auth
   audit --> auth
   account --> auth & tickets

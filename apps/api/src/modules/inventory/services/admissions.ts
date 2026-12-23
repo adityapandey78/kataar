@@ -6,6 +6,13 @@ import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { ENV, type Env } from '@/config/env.js';
 
+// KEYS: admitted, places. ARGV: buyer, when the turn ends that they bought in. A place they took after that turn stays, and so
+// does a turn that they have been given with it.
+const FINISH = `
+  if redis.call('HGET', KEYS[1], ARGV[1]) ~= ARGV[2] then return end
+  redis.call('HDEL', KEYS[1], ARGV[1])
+  redis.call('HDEL', KEYS[2], ARGV[1])`;
+
 /** Whom the gate let in from an event's waiting room. */
 @Injectable()
 export class Admissions {
@@ -30,5 +37,11 @@ export class Admissions {
   /** Whoever has seats makes room for the next. Never fails or delays the caller: the admission ends by itself. */
   leave(eventId: string, buyerId: string): void {
     this.valkey.zrem(roomKeys(eventId).inside, buyerId).catch((error: unknown) => this.logger.warn(`Buyer still counts as choosing: ${describeError(error)}`));
+  }
+
+  /** A turn is good for one purchase. Without this the buyer would find that out on their next hold, which is refused in any case. */
+  finish(eventId: string, buyerId: string, admittedAt: Date): void {
+    const { admitted, places } = roomKeys(eventId);
+    this.valkey.eval(FINISH, 2, admitted, places, buyerId, admittedAt.getTime() + ADMISSION_MS).catch((error: unknown) => this.logger.warn(`Turn not ended after a purchase: ${describeError(error)}`));
   }
 }

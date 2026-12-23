@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
 import { holds } from '@/common/db/schema/index.js';
 
@@ -11,11 +11,11 @@ export async function findActiveHold(tx: Tx, eventId: string, buyerId: string) {
   return active ?? null;
 }
 
-export async function hasBoughtSince(tx: Tx, eventId: string, buyerId: string, since: Date): Promise<boolean> {
+export async function hasBoughtInTurn(tx: Tx, eventId: string, buyerId: string, admittedAt: Date): Promise<boolean> {
   const [bought] = await tx
     .select({ id: holds.id })
     .from(holds)
-    .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId), eq(holds.status, 'confirmed'), gte(holds.createdAt, since)))
+    .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId), eq(holds.status, 'confirmed'), eq(holds.admittedAt, admittedAt)))
     .limit(1);
   return bought !== undefined;
 }
@@ -29,6 +29,7 @@ export async function lockHold(tx: Tx, holdId: string, buyerId: string | null) {
       eventId: holds.eventId,
       buyerId: holds.buyerId,
       status: holds.status,
+      admittedAt: holds.admittedAt,
       expiresAt: holds.expiresAt,
       totalMinor: holds.totalMinor,
       currency: holds.currency,

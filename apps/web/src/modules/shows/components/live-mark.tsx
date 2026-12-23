@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { Connection } from '@/common/components/connection';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 
 /** Counting a house is work for the database, so however fast seats go, it is asked no more often than this. */
@@ -30,10 +31,5 @@ export function LiveMark({ slug, eventId, onRing }: { slug: string; eventId: str
     [],
   );
 
-  return (
-    <output className={`flex items-center gap-2.5 font-bold ${live ? '' : 'text-alert'}`}>
-      <span aria-hidden className={`h-4 w-[3px] ${live ? 'bg-rani' : 'bg-alert opacity-50'}`} />
-      {live ? 'Live' : 'Reconnecting'}
-    </output>
-  );
+  return <Connection live={live} />;
 }

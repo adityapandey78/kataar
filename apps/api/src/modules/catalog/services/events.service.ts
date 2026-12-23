@@ -11,12 +11,13 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertCanChange, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
-import type { ChangeEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
+import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
-type EventAction = 'event.created' | 'event.updated' | 'event.published' | 'event.sales_closed' | 'event.sales_reopened' | 'event.description_changed';
+type EventAction = 'event.created' | 'event.updated' | 'event.published' | 'event.sales_closed' | 'event.sales_reopened' | 'event.description_changed' | 'event.opening_changed';
 
 @Injectable()
 export class EventsService {
@@ -24,6 +25,7 @@ export class EventsService {
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
     private readonly inventory: InventoryService,
+    private readonly rooms: RoomsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -85,10 +87,10 @@ export class EventsService {
   }
 
   /** Closes or reopens the sales of a published event. Holds already placed can still be paid for. */
-  setSales(principal: Principal, eventId: string, status: PublicEventStatus): Promise<EventSetup> {
+  async setSales(principal: Principal, eventId: string, status: PublicEventStatus): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
 
-    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+    const changed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const event = await lockEvent(tx, eventId);
       assertPublished(event.status);
       if (event.status === status) return event;
@@ -96,6 +98,27 @@ export class EventsService {
       await this.recordChange(tx, principal, status === 'closed' ? 'event.sales_closed' : 'event.sales_reopened', eventId);
       return findEvent(tx, eventId);
     });
+    await this.rooms.refresh(principal.orgId, eventId);
+    return changed;
+  }
+
+  async changeOpening(principal: Principal, eventId: string, { salesOpenAt, waitingRoom }: ChangeOpeningDto): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+
+    const changed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      const event = await lockEvent(tx, eventId);
+      assertPublished(event.status);
+      const now = this.clock.now();
+      assertNotOpened(event.salesOpenAt, now);
+      if (salesOpenAt !== null) assertOpensInFuture(new Date(salesOpenAt), now);
+      const opening = salesOpenAt === null ? now : new Date(salesOpenAt);
+      assertSalesOpenBeforeStart(opening, event.startsAt);
+      await tx.update(events).set({ salesOpenAt: opening, waitingRoom }).where(eq(events.id, eventId));
+      await this.recordChange(tx, principal, 'event.opening_changed', eventId);
+      return findEvent(tx, eventId);
+    });
+    await this.rooms.refresh(principal.orgId, eventId);
+    return changed;
   }
 
   describe(principal: Principal, eventId: string, description: string | null): Promise<EventSetup> {

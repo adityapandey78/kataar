@@ -6,6 +6,8 @@ export interface EventSummary {
   startsAt: Date;
   status: PublicEventStatus;
   category: EventCategory;
+  /** Null once sales are open. */
+  salesOpenAt: Date | null;
   venue: { name: string; city: string | null; timezone: string };
 }
 
@@ -33,8 +35,7 @@ export interface EventSection {
 export interface EventDetails extends EventSummary {
   description: string | null;
   maxTicketsPerHold: number;
-  /** Null: as soon as it is published. */
-  salesOpenAt: Date | null;
   waitingRoom: boolean;
   sections: EventSection[];
+  now: Date;
 }

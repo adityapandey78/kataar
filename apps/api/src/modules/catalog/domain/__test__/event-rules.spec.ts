@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -96,6 +96,27 @@ describe('assertSalesOpenBeforeStart', () => {
 
   it('refuses sales that would open when the event starts, or later', () => {
     expect(errorCode(() => assertSalesOpenBeforeStart(startsAt, startsAt))).toBe('event.sales_open_after_start');
+  });
+});
+
+describe('assertNotOpened', () => {
+  const now = new Date('2027-03-01T12:00:00Z');
+
+  it('lets an opening be moved while it is still to come', () => {
+    expect(() => assertNotOpened(new Date('2027-03-01T12:00:01Z'), now)).not.toThrow();
+  });
+
+  it.each([null, now, new Date('2027-02-28T12:00:00Z')])('refuses once sales have opened (at %s)', (salesOpenAt) => {
+    expect(errorCode(() => assertNotOpened(salesOpenAt, now))).toBe('event.sales_opened');
+  });
+});
+
+describe('assertOpensInFuture', () => {
+  const now = new Date('2027-03-01T12:00:00Z');
+
+  it('accepts a time still to come, and no other', () => {
+    expect(() => assertOpensInFuture(new Date('2027-03-01T12:00:01Z'), now)).not.toThrow();
+    expect(errorCode(() => assertOpensInFuture(now, now))).toBe('event.sales_open_in_past');
   });
 });
 

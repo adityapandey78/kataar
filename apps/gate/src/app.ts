@@ -1,5 +1,5 @@
 import cors from '@fastify/cors';
-import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 'fastify';
 import { z } from 'zod';
 import { type NoteKey, readNote, type RoomAdmission, type RoomPlace, signNote } from '@kataar/shared';
 import type { Rooms } from './rooms.ts';
@@ -20,7 +20,7 @@ interface Options {
 
 export async function buildApp({ rooms, key, webUrl, now, isReady, logger = false }: Options): Promise<FastifyInstance> {
   // Signed notes are the largest thing anyone has to send. A line in the log for each question of a crowd would be the crowd again
-  const app = Fastify({ logger, bodyLimit: 4096, disableRequestLogging: true });
+  const app = Fastify({ logger, bodyLimit: 4096, logController: new LogController({ disableRequestLogging: true }) });
   await app.register(cors, { origin: [webUrl], methods: ['GET', 'POST'] });
   app.addHook('onSend', async (_request, reply) => {
     reply.headers({ 'content-security-policy': "default-src 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
@@ -30,16 +30,19 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status < 500) return refuse(reply, status, 'room.invalid_request', 'This request is not one the waiting room knows');
     request.log.error(error);
-    return refuse(reply.header('retry-after', '5'), 503, 'room.unavailable', 'The waiting room does not answer now. Your place is kept; try again');
+    return unavailable(reply);
   });
 
   app.get('/healthz', () => ({ status: 'ok' }));
   app.get('/readyz', async (_request, reply) => ((await isReady()) ? { status: 'ok' } : refuse(reply, 503, 'room.unavailable', 'Valkey does not answer')));
 
   app.get('/rooms/:eventId', async (request, reply) => {
-    const room = await rooms.view(roomPath.parse(request.params).eventId);
-    if (!room) return refuse(reply, 404, 'room.not_found', 'This event has no waiting room');
-    return reply.header('cache-control', 'public, max-age=1').send(room);
+    const room = rooms.view(roomPath.parse(request.params).eventId);
+    // Whatever the answer is. Without it, a crowd would come past the cache just when the gate is in trouble
+    reply.header('cache-control', 'public, max-age=1');
+    if (room === null) return refuse(reply, 404, 'room.not_found', 'This event has no waiting room');
+    if (room === 'unread') return unavailable(reply);
+    return reply.send(room);
   });
 
   app.post('/rooms/:eventId/places', async (request, reply) => {
@@ -78,6 +81,10 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
   return app;
 }
 
-/** The same shape as the API's errors. Never kept by a cache: what is refused now may be right in a second. */
-const refuse = (reply: FastifyReply, statusCode: number, code: string, message: string) =>
-  reply.code(statusCode).header('cache-control', 'no-store').send({ statusCode, code, message });
+/** The same shape as the API's errors. Not kept by a cache unless the route says so: what is refused now may be right in a second. */
+function refuse(reply: FastifyReply, statusCode: number, code: string, message: string) {
+  if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
+  return reply.code(statusCode).send({ statusCode, code, message });
+}
+
+const unavailable = (reply: FastifyReply) => refuse(reply.header('retry-after', '5'), 503, 'room.unavailable', 'The waiting room does not answer now. Your place is kept; try again');

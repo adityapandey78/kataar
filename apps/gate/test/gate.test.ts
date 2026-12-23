@@ -55,6 +55,13 @@ const open = async () => {
   await nextSecond();
 };
 
+/** A crowd asks all the time, and must not get past the cache just when the gate is in trouble. */
+const expectCachedRefusal = async (app: FastifyInstance) => {
+  const answer = await app.inject(`/rooms/${eventId}`);
+  expect(answer.json()).toMatchObject({ statusCode: 503, code: 'room.unavailable' });
+  expect(answer.headers['cache-control']).toBe('public, max-age=1');
+};
+
 beforeAll(async () => {
   container = await new GenericContainer('valkey/valkey:9.2-alpine')
     .withExposedPorts(6379)
@@ -155,6 +162,51 @@ describe('the opening', () => {
     expect((await view()).commitment).toBe(theirs.commitment);
   });
 
+  it('is undone when the organizer moved the opening in the same second, and draws everyone who is there by then', async () => {
+    const early = await join('early');
+    await open();
+    await nextSecond();
+    expect((await enter(early.place)).statusCode).toBe(200);
+    const { commitment } = await view();
+
+    await report({ opensAt: clock + MINUTE });
+    await nextSecond();
+    expect(await view()).toMatchObject({ state: 'waiting', called: 0, draw: null });
+    expect((await enter(early.place)).json()).toMatchObject({ code: 'room.not_called' });
+    const later = await Promise.all(Array.from({ length: 20 }, (_, i) => join(`later-${i}`)));
+    await open();
+    const { draw, commitment: after } = await view();
+    expect([draw?.size, after]).toEqual([21, commitment]);
+    const positions = await Promise.all([early, ...later].map(({ number }) => positionOf(number, draw!)));
+    expect(new Set(positions)).toEqual(new Set(Array.from({ length: 21 }, (_, i) => i + 1)));
+    for (let second = 0; second < 3; second++) await nextSecond();
+    expect((await enter(early.place)).statusCode).toBe(200);
+  });
+
+  it('lets nobody in any more once it is undone, also not through a gate that has not heard of it', async () => {
+    const early = await join('early');
+    await open();
+    await nextSecond();
+    const other = await startGate();
+    await other.rooms.tick();
+    await report({ opensAt: clock + MINUTE });
+    await nextSecond();
+    expect((await post('admissions', { place: early.place }, other.app)).json()).toMatchObject({ code: 'room.not_called' });
+    expect(await valkey.exists(gateKeys(eventId).admitted)).toBe(0);
+  });
+
+  it('is not undone by a gate whose clock is a little behind, and says nothing of the draw before the opening', async () => {
+    await join('asha');
+    await open();
+    clock -= 3000;
+    await rooms.tick();
+    expect(await view()).toMatchObject({ state: 'waiting', draw: null });
+    clock += 3000;
+    await rooms.tick();
+    await join('late');
+    expect((await view()).draw?.size).toBe(1);
+  });
+
   it('is at once for sales without an opening time', async () => {
     await report({ opensAt: null });
     await nextSecond();
@@ -178,6 +230,14 @@ describe('being called', () => {
     expect((await enter(admission)).statusCode).toBe(401);
   });
 
+  it('lasts as long as ever shortly before the event, since its end says when the turn began', async () => {
+    const { place } = await join('asha');
+    await open();
+    await report({ opensAt: clock, startsAt: clock + 2 * MINUTE });
+    await nextSecond();
+    expect(Date.parse((await enter(place)).json<Json<RoomAdmission>>().expiresAt)).toBe(clock + 10 * MINUTE);
+  });
+
   it('is good for one visit: after it the buyer queues again, behind the others', async () => {
     const { place } = await join('asha');
     await join('meera');
@@ -194,6 +254,17 @@ describe('being called', () => {
     expect(await called()).toBe(3);
     expect((await enter(place)).statusCode).toBe(410);
     expect((await enter(again.place)).statusCode).toBe(200);
+  });
+
+  it('gives a new number as soon as the turn is over, without a last try at the old one', async () => {
+    const { place } = await join('asha');
+    await open();
+    await nextSecond();
+    await enter(place);
+    expect((await join('asha')).number).toBe(1);
+    clock += 10 * MINUTE;
+    expect((await join('asha')).number).toBe(2);
+    expect((await enter(place)).statusCode).toBe(410);
   });
 
   it('lets no more in than there are places left, and the next when someone is done', async () => {
@@ -283,8 +354,15 @@ describe('when something is down', () => {
     await valkey.del(gateKeys(eventId).event);
     const fresh = await startGate();
     await expect(fresh.rooms.tick()).rejects.toThrow('No API has reported');
-    expect((await fresh.app.inject(`/rooms/${eventId}`)).json()).toMatchObject({ statusCode: 503, code: 'room.unavailable' });
+    await expectCachedRefusal(fresh.app);
     expect((await post('places', { pass: await sign('pass', 'asha') }, fresh.app)).statusCode).toBe(503);
+  });
+
+  it('does not say that a room is gone before it has read which ones there are', async () => {
+    const fresh = await startGate();
+    await expectCachedRefusal(fresh.app);
+    await fresh.rooms.tick();
+    expect((await fresh.app.inject(`/rooms/${eventId}`)).statusCode).toBe(200);
   });
 
   it('asks to come back when Valkey does not answer', async () => {
@@ -316,9 +394,9 @@ describe('the answer for everyone', () => {
     expect(Object.keys(answer.json()).toSorted()).toEqual(['called', 'commitment', 'draw', 'now', 'opensAt', 'state']);
   });
 
-  it('is not there for an event without a waiting room, and no cache keeps that', async () => {
+  it('is not there for an event without a waiting room, which may be kept for a second too', async () => {
     const answer = await gate.inject(`/rooms/${randomUUID()}`);
-    expect([answer.statusCode, answer.headers['cache-control']]).toEqual([404, 'no-store']);
+    expect([answer.statusCode, answer.headers['cache-control']]).toEqual([404, 'public, max-age=1']);
     expect((await gate.inject('/rooms/not-an-event')).statusCode).toBe(400);
   });
 

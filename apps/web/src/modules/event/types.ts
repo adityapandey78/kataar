@@ -27,6 +27,34 @@ export interface VenueMapData {
   isSelected(index: number): boolean;
 }
 
+/** Where the buyer stands with the event's waiting room. */
+export type RoomStep =
+  /** Not known yet: the session or the room has not answered. */
+  | { name: 'asking' }
+  /** Has not joined, or is signed out. */
+  | { name: 'outside'; soldOut: boolean }
+  /** Joined before the opening. */
+  | { name: 'lobby' }
+  /** Sales have opened, and the draw is a moment away. */
+  | { name: 'drawing' }
+  /** `number` is their position, `ahead` how many are called before them, `minutes` a guess once there is something to guess from. */
+  | { name: 'line'; number: number; ahead: number; minutes: number | null }
+  /** It is their turn, and they are being let in. Longer than a moment only when everyone inside is still choosing. */
+  | { name: 'called' }
+  | { name: 'inside'; until: string }
+  /** Their time is up, or they have bought. They may join again, at the end. */
+  | { name: 'over' }
+  /** They keep their place: tickets come back when someone does not pay. */
+  | { name: 'sold_out'; number: number; ahead: number };
+
+export interface BuyerRoom {
+  step: RoomStep;
+  joining: boolean;
+  /** The waiting room does not answer at the moment. Places are kept. */
+  reconnecting: boolean;
+  onJoin(): void;
+}
+
 export interface EventScreenProps {
   storeSlug: string;
   storeName: string;
@@ -35,8 +63,14 @@ export interface EventScreenProps {
   event: EventDetails;
   viewer: Viewer;
   signInHref: string;
-  /** Whether live updates are arriving right now. */
-  live: boolean;
+  /** When sales open; null once they have. */
+  opensAt: string | null;
+  /** The server's time, a second old at most. */
+  now: number;
+  /** Null for an event without a waiting room. */
+  room: BuyerRoom | null;
+  /** Whether live updates are arriving right now; null while the first ones are on their way. */
+  live: boolean | null;
   availability: Record<string, SectionAvailability>;
   /** Null while loading, and for a venue whose sections have no positions. */
   map: VenueMapData | null;

@@ -3,6 +3,7 @@ import { and, asc, eq, gt, gte, isNotNull, lt, lte, or, type SQL, sql } from 'dr
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Discovery, DiscoverSort } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { openingAhead } from '@/common/db/opening.js';
 import { events, organization, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
@@ -30,7 +31,8 @@ export class DiscoverService {
   // tens of thousands; put a search index in front when there are more, or when a sale brings everyone here at once.
   // ponytail: prices are compared as numbers, which is right while every store sells in one currency.
   async find({ q, category, city, from, to, maxPriceMinor, sort, limit, cursor }: DiscoverQueryDto): Promise<Discovery> {
-    const onSale = and(eq(events.status, 'on_sale'), gt(events.startsAt, this.clock.now()));
+    const now = this.clock.now();
+    const onSale = and(eq(events.status, 'on_sale'), gt(events.startsAt, now));
     const matches = and(
       onSale,
       q === undefined ? undefined : or(contains(events.name, q), contains(venues.name, q), contains(venues.city, q), contains(organization.name, q)),
@@ -52,6 +54,7 @@ export class DiscoverService {
           startsAt: events.startsAt,
           status: sql<'on_sale'>`${events.status}`,
           category: events.category,
+          salesOpenAt: openingAhead(now),
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           cheapest: { priceMinor: cheapest.mapWith(Number), currency },
           store: { name: organization.name, slug: organization.slug },
