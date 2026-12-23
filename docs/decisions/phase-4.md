@@ -12,6 +12,7 @@ organizer app Phase 5.
 | 1. Accounts and access | Sign-up, login, password reset, organizations, invitations, roles, profile, security, preferences | Built |
 | 2. Running events | Shows, live sales, orders, refunds and money for organizers; one home for a buyer's tickets | Built |
 | | One first page with two ways in, Explore with search and filters, creating events and changing drafts in the browser | Built |
+| | Closing and reopening sales, no online sales after the start, a new description, retrying a refused refund | Built |
 | | Venues with a visual map editor | Not started |
 | 3. Business tools | Reports, payouts, API keys, webhooks, audit log | Not started |
 
@@ -206,7 +207,9 @@ Payouts and scanning get their permissions with their features (part 3 and Phase
   someone could put prices on sale that they never saw. API clients may leave it out.
 - **Its start:** a draft may wait longer than its own date, so publishing checks the start again.
 - **Limit:** "Put on sale" on a draft's own page sends no version, so it publishes what is saved at that moment.
-- **Later:** changing the text of an event on sale, and moving its date with a message to every buyer.
+- **Its description** can be changed at any time (`PUT /v1/events/:id/description`): nobody buys at a wording. The name and
+  category stay, because the name is on tickets already sold.
+- **Later:** moving the date of an event on sale, with a message to every buyer.
 
 ### D20. Our own select, date, time and question
 - **Context:** the browser's versions look different on every system and like none of ours.
@@ -223,6 +226,29 @@ Payouts and scanning get their permissions with their features (part 3 and Phase
   Holds and checkouts keep the other 20. An event's places are counted once for everyone who asks at the same moment.
 - **Why:** Explore is open to anyone and searches without an index, and it is busiest exactly when a sale starts.
 
+### D23. Closing sales stops new holds, not payments
+- **Decision:** `POST /v1/events/:id/close` and `/reopen` move a published event between `on_sale` and `closed`. Only
+  placing a hold asks for that status. Whoever already holds tickets can still pay. It stops the box office too, and can
+  be undone until the event is over.
+- **Why:** a buyer may be at the bank at that moment. Refusing their money would mean a refund for nothing.
+- **Asking twice** changes nothing and is written to the audit log once.
+
+### D24. Buyers stop at the start, the box office does not
+- **Decision:** from `startsAt` on, a buyer's hold is refused (`hold.event_started`) and the public page reads as closed.
+  Holds the organizer places, by a team member or an API key, still work.
+- **Why:** nobody should pay online for a show that is already playing, but tickets are sold at the door.
+- **No job closes events:** the start is compared with the clock on each hold, so nothing can run late.
+
+### D25. A refused refund is tried again as a new attempt
+- **Context:** the provider refused, the money is still owed. Asking again under the same name gets the same refusal:
+  Stripe repeats its first answer for a key, and we find Razorpay's failed refund by our own note.
+- **Decision:** the refund stays one row with one ledger history, and counts its `attempt`. Each attempt has its own name at
+  the provider (`<refund id>:2`) and its own durable workflow. `POST /v1/refunds/:id/retry` needs `order.refund`.
+- **Late webhooks:** a refusal counts only for the attempt under way. Money that arrived counts from any attempt.
+- **Never twice:** the refund is locked while it is counted up, so three clicks send one. Refunds are always for the whole
+  payment, and a provider refuses to give back more than was paid.
+- **Limit:** a refund someone made by hand at the provider cannot be marked as paid here yet.
+
 ## 5. How it is proven
 
 | Promise | Proof |
@@ -237,6 +263,8 @@ Payouts and scanning get their permissions with their features (part 3 and Phase
 | Explore shows only what is on sale, and finds it by every filter | `apps/api/test/discover.e2e.test.ts` |
 | The public read sees no draft, buyer or sale, and cannot write | `apps/api/test/rls.test.ts` |
 | Only a draft can be changed, by its own organization, completely or not at all | `apps/api/test/catalog.e2e.test.ts` |
+| Closed or started events sell nothing online, and open payments still finish | `apps/api/test/store.e2e.test.ts` |
+| A refused refund is sent once per retry, and an old refusal cannot stop a new one | `apps/api/test/checkout.e2e.test.ts` |
 | A reset link works once and ends every session | `apps/api/test/account.e2e.test.ts` |
 | Mail cannot be used to flood or to find accounts | The same file |
 | Browsers may send every method the web app uses | The same file. Phase 3 allowed only GET and POST, so "Let these tickets go" never reached the API from a browser |
@@ -250,12 +278,14 @@ Payouts and scanning get their permissions with their features (part 3 and Phase
   working; giving it an owner again is a support task until there is a platform admin.
 - Audit events for members are written after the library's change, not in its transaction. A crash between the two loses the event.
 - Someone who chose the light theme sees a dark page while their account loads.
-- Sales of a show cannot be closed, and a show can still sell after it has started.
 - Pages the web server renders (Explore, stores) reach the API from the web server's address, so all visitors share one
   rate limit of 1,200 requests a minute there. Before launch the web server has to pass on each visitor's address in a
   way nobody else can, which depends on what stands in front of it.
 - Anyone can open a store and be listed on Explore, under any name, also one that looks like another organizer's.
 - Explore's city list names the 100 cities with the most events; the search finds the others.
 - Explore compares prices as numbers, which is right while every store sells in one currency.
-- A refund the provider refused stays owed and visible, but nobody can try it again from the app.
+- A refund that Stripe first reports as paid and days later as failed (the buyer's bank sent it back) is not noticed: the
+  order stays "Refunded". Taking it back needs a ledger entry per attempt, which comes with payouts.
+- A refund on its way whose last webhook is lost stays "Going back": reconciliation asks the provider about payments only.
+- A refused refund that was then paid by hand outside Kataar stays "owed" in the ledger: nothing can mark it as paid.
 - A person in several organizations starts each session in the one they joined first.

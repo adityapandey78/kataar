@@ -74,7 +74,7 @@ export class ReconciliationService {
       } while (cursor !== null);
     }
     const pending = await DBOS.runStep(() => this.pendingRefunds(), { name: 'pending_refunds' });
-    // A refund already running is not started twice: its workflow id comes from its payment.
+    // A refund already running is not started twice: its workflow id comes from its payment and attempt.
     await this.startRefunds(pending);
     report.refunds += pending.length;
     this.logger.log(`Reconciliation up to ${until.toISOString()}: ${JSON.stringify(report)}`);
@@ -119,6 +119,7 @@ export class ReconciliationService {
             amountMinor: refunds.amountMinor,
             currency: refunds.currency,
             reason: refunds.reason,
+            attempt: refunds.attempt,
           })
           .from(refunds)
           .innerJoin(checkouts, eq(checkouts.id, refunds.checkoutId))

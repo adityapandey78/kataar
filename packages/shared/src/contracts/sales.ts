@@ -53,6 +53,7 @@ export interface Receipt {
 export interface ShowSales {
   now: Date;
   show: ShowRow;
+  description: string | null;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
   sections: SectionSales[];

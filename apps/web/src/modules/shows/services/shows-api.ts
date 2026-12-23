@@ -13,6 +13,11 @@ export const publishShow = (eventId: string, version?: string) => api('POST', `$
 export const createShow = (body: EventBody) => api<Setup>('POST', '/v1/events', body);
 /** Drafts only. What is left out goes back to its default, so the body is always whole. */
 export const changeShow = ({ id, version }: Pick<Setup, 'id' | 'version'>, body: EventBody) => api<Setup>('PUT', pathOf(id), { ...body, version });
+/** Holds that were placed before can still be paid for. */
+export const closeSales = (eventId: string) => api('POST', `${pathOf(eventId)}/close`);
+export const reopenSales = (eventId: string) => api('POST', `${pathOf(eventId)}/reopen`);
+/** Also for an event on sale. Empty words take it away. */
+export const changeDescription = (eventId: string, words: string) => api('PUT', `${pathOf(eventId)}/description`, { description: words.trim() || null });
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
 
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);

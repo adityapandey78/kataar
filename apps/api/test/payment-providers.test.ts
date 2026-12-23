@@ -75,7 +75,7 @@ describe('refunding', () => {
   it.each(['razorpay', 'stripe'])('%s: a retried refund returns the first refund, never a second one', async (name) => {
     const provider = providers().find((candidate) => candidate.name === name) as PaymentProvider;
     const providerPaymentId = await paidPayment(provider);
-    const request = { refundId: randomUUID(), providerPaymentId, amountMinor: 250_000 };
+    const request = { refundRef: randomUUID(), providerPaymentId, amountMinor: 250_000 };
 
     const first = await provider.refund(request);
     const retried = await provider.refund(request);
@@ -87,9 +87,9 @@ describe('refunding', () => {
   it.each(['razorpay', 'stripe'])('%s: refusing to refund more than was paid is final, not worth retrying', async (name) => {
     const provider = providers().find((candidate) => candidate.name === name) as PaymentProvider;
     const providerPaymentId = await paidPayment(provider, 1000);
-    await provider.refund({ refundId: randomUUID(), providerPaymentId, amountMinor: 1000 });
+    await provider.refund({ refundRef: randomUUID(), providerPaymentId, amountMinor: 1000 });
 
-    const second = provider.refund({ refundId: randomUUID(), providerPaymentId, amountMinor: 1 });
+    const second = provider.refund({ refundRef: randomUUID(), providerPaymentId, amountMinor: 1 });
 
     await expect(second).rejects.toMatchObject({ name: 'PaymentProviderError', retryable: false });
   });

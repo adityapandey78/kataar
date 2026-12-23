@@ -37,6 +37,13 @@ export class CheckoutController {
     return this.checkout.get(principal.orgId, id);
   }
 
+  /** 202: a refund the provider refused is sent to it once more. */
+  @Post('refunds/:id/retry')
+  @HttpCode(202)
+  async retryRefund(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.checkout.get(principal.orgId, await this.refunds.retry(principal, id));
+  }
+
   @Get('checkouts/:id')
   get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
     assertCan(principal, 'order.read');

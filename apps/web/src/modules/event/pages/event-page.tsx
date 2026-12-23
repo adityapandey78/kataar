@@ -14,6 +14,8 @@ import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services/event-api';
 
+const CLOSED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.event_started']);
+
 export function EventPage({ storeSlug, storeName, event }: { storeSlug: string; storeName: string; event: EventDetails }) {
   const router = useRouter();
   const { viewer } = useViewer();
@@ -86,6 +88,8 @@ export function EventPage({ storeSlug, storeName, event }: { storeSlug: string; 
     } catch (failure) {
       setBusy(false);
       if (failure instanceof ApiError && failure.status === 401) return router.push(signInHref);
+      // Sales closed while the page was open: the event as it is now says so itself
+      if (failure instanceof ApiError && failure.code !== null && CLOSED.has(failure.code)) return router.refresh();
       const { holdId } = failure instanceof ApiError ? failure.details : {};
       if (typeof holdId === 'string') setActiveHoldId(holdId);
       else setError(messageOf(failure));

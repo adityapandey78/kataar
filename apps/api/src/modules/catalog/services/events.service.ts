@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import type { EventSetup } from '@kataar/shared';
+import type { EventSetup, PublicEventStatus } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -11,10 +11,12 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertCanChange, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertCanChange, assertPublished, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 import type { ChangeEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
+
+type EventAction = 'event.created' | 'event.updated' | 'event.published' | 'event.sales_closed' | 'event.sales_reopened' | 'event.description_changed';
 
 @Injectable()
 export class EventsService {
@@ -82,6 +84,31 @@ export class EventsService {
     });
   }
 
+  /** Closes or reopens the sales of a published event. Holds already placed can still be paid for. */
+  setSales(principal: Principal, eventId: string, status: PublicEventStatus): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      const event = await lockEvent(tx, eventId);
+      assertPublished(event.status);
+      if (event.status === status) return event;
+      await tx.update(events).set({ status }).where(eq(events.id, eventId));
+      await this.recordChange(tx, principal, status === 'closed' ? 'event.sales_closed' : 'event.sales_reopened', eventId);
+      return findEvent(tx, eventId);
+    });
+  }
+
+  describe(principal: Principal, eventId: string, description: string | null): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      await lockEvent(tx, eventId);
+      await tx.update(events).set({ description }).where(eq(events.id, eventId));
+      await this.recordChange(tx, principal, 'event.description_changed', eventId);
+      return findEvent(tx, eventId);
+    });
+  }
+
   private checked({ venueId, name, description, category = 'other', startsAt, holdTtlSeconds, maxTicketsPerHold }: CreateEventDto) {
     const start = new Date(startsAt);
     assertStartsInFuture(start, this.clock.now());
@@ -89,7 +116,7 @@ export class EventsService {
     return { venueId, name, description: description ?? null, category, startsAt: start, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold }) };
   }
 
-  private recordChange(tx: Tx, principal: Principal, action: 'event.created' | 'event.updated' | 'event.published', id: string) {
+  private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string) {
     return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'event', id } });
   }
 }

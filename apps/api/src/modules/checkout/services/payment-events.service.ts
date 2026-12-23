@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { isUUID } from 'class-validator';
 import { and, eq } from 'drizzle-orm';
 import type { PaymentProviderName, RefundReason } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -8,6 +7,7 @@ import { checkouts, paymentRoutes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BadRequestError, ConflictError } from '@/common/errors/domain-error.js';
 import { actionForPaymentEvent } from '@/modules/checkout/domain/checkout-lifecycle.js';
+import { readRefundRef } from '@/modules/checkout/domain/refund-attempts.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { salePostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
@@ -51,11 +51,12 @@ export class PaymentEventsService {
       }
       case 'refund_succeeded':
       case 'refund_failed': {
-        // A refund made outside Kataar (the provider's dashboard) carries no refund id of ours.
-        if (event.refundRef === null || !isUUID(event.refundRef)) return;
+        // A refund made outside Kataar (the provider's dashboard) carries no name of ours.
+        const attempt = readRefundRef(event.refundRef);
+        if (!attempt) return;
         const route = await this.routeOf(provider.name, event.providerPaymentId);
         const outcome = event.kind === 'refund_succeeded' ? 'succeeded' : 'failed';
-        if (route) await this.refundsService.settle(route.orgId, event.refundRef, outcome, event.providerRefundId);
+        if (route) await this.refundsService.settle(route.orgId, attempt, outcome, event.providerRefundId);
         return;
       }
     }

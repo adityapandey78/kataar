@@ -144,7 +144,7 @@ balance, inserts the entry with `ON CONFLICT DO NOTHING`, inserts its lines, ret
 | Member | What it does |
 |---|---|
 | `createPayment({ checkoutId, amountMinor, currency })` | Creates a Razorpay order or a Stripe PaymentIntent. Returns `providerOrderRef` (what webhooks refer to) and `clientParams` (what the storefront's checkout script needs, never secret). |
-| `refund({ refundId, providerPaymentId, amountMinor })` | Refunds, safe to retry with the same `refundId`. Returns `succeeded` or `pending`. |
+| `refund({ refundRef, providerPaymentId, amountMinor })` | Refunds, safe to retry with the same `refundRef` (one per attempt, D25 in `phase-4.md`). Returns `succeeded` or `pending`. |
 | `parseWebhook(rawBody, headers, now)` | Verifies the signature, then reads the event into a provider-neutral `PaymentEvent`, or `null` for events Kataar ignores. Throws `InvalidWebhookError`. |
 
 **Neutral events:** `payment_captured`, `payment_failed`, `refund_succeeded`, `refund_failed`.
@@ -164,7 +164,7 @@ balance, inserts the entry with `ON CONFLICT DO NOTHING`, inserts its lines, ret
 | Razorpay | `POST /v1/orders` (Basic auth, JSON; `receipt` and `notes.kataar_checkout_id` = checkout id) | None offered. A retry can leave an unused order, which expires and moves no money. |
 | Razorpay | `GET /v1/payments/:id/refunds`, then `POST /v1/payments/:id/refund` (`notes.kataar_refund_id`) | Look up our refund id first; create only if absent. Razorpay also refuses refunds beyond the amount paid. |
 | Stripe | `POST /v1/payment_intents` (Bearer, form-encoded) | `Idempotency-Key: checkout_<id>` |
-| Stripe | `POST /v1/refunds` | `Idempotency-Key: refund_<id>` |
+| Stripe | `POST /v1/refunds` | `Idempotency-Key: refund_<refundRef>` |
 
 **Webhook signatures:**
 

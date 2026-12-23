@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Checkout, CheckoutDriver, eventually, HOLD_TTL_SECONDS, openTestStore, type TestStore } from '@test/checkout-driver.js';
-import { eventFor, type PublishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
+import { eventFor, publishedEvent, type PublishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
 import { Client, createOrganizer, type Organizer, ownerQuery, signInWithCode, signInCodeFor, type TestApp, uniqueEmail } from '@test/support.js';
 
 interface Hold {
@@ -100,6 +100,38 @@ describe('storefront (e2e)', () => {
           { name: 'Floor', kind: 'general_admission', priceMinor: 99_900, currency: 'INR' },
         ],
       });
+    });
+
+    it('sells nothing while sales are closed, but lets someone who is paying finish', async () => {
+      const onSale = await driver.theatre();
+      const [paying, late] = [await signInWithCode(t, uniqueEmail('paying')), await signInWithCode(t, uniqueEmail('late'))];
+      const held = (await holdFloor(paying, onSale)).json<Hold>();
+      const seen = async () => (await late.request('GET', `${store}/events/${onSale.event.id}`)).json<{ status: string }>().status;
+
+      expect((await organizer.api('POST', `/v1/events/${onSale.event.id}/close`)).statusCode).toBe(200);
+      expect(await seen()).toBe('closed');
+      const refused = await holdFloor(late, onSale);
+      expect([refused.statusCode, code(refused)]).toEqual([409, 'hold.event_not_on_sale']);
+      const checkout = (await paying.request('POST', `${store}/holds/${held.id}/checkout`, { body: { provider: 'razorpay' } })).json<Checkout>();
+      await driver.deliver(driver.buyerPays(checkout));
+      expect((await driver.settled(checkout.id, ({ status }) => status === 'completed')).status).toBe('completed');
+
+      await organizer.api('POST', `/v1/events/${onSale.event.id}/reopen`);
+      expect(await seen()).toBe('on_sale');
+      expect((await holdFloor(late, onSale)).statusCode).toBe(201);
+    });
+
+    it('stops selling online when the event starts, while the box office goes on', async () => {
+      const startsAt = new Date(t.clock.now().getTime() + 60_000).toISOString();
+      const onSale = await publishedEvent(organizer.api, smallTheatre, { startsAt });
+      const buyer = await signInWithCode(t, uniqueEmail('late'));
+      t.clock.advance(60);
+
+      const refused = await holdFloor(buyer, onSale);
+      expect([refused.statusCode, code(refused)]).toEqual([409, 'hold.event_started']);
+      expect((await buyer.request('GET', `${store}/events/${onSale.event.id}`)).json()).toMatchObject({ status: 'closed' });
+      const atTheDoor = await organizer.api('POST', `/v1/events/${onSale.event.id}/holds`, { generalAdmission: [{ sectionId: floorOf(onSale), quantity: 1 }] });
+      expect(atTheDoor.statusCode).toBe(201);
     });
 
     it('hides drafts, other organizers\' events and unknown stores', async () => {

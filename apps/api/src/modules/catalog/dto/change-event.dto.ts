@@ -1,4 +1,6 @@
-import { IsOptional, IsString, Length } from 'class-validator';
+import { IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { MAX_EVENT_DESCRIPTION } from '@kataar/shared';
+import { Trim } from '@/common/validation/trim.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 
 export class PublishEventDto {
@@ -7,6 +9,15 @@ export class PublishEventDto {
   @IsString()
   @Length(1, 64)
   version?: string;
+}
+
+export class ChangeDescriptionDto {
+  /** Null takes it away. */
+  @ValidateIf((body: ChangeDescriptionDto) => body.description !== null)
+  @Trim()
+  @IsString()
+  @Length(1, MAX_EVENT_DESCRIPTION)
+  description!: string | null;
 }
 
 export class ChangeEventDto extends CreateEventDto {

@@ -8,7 +8,8 @@ describe('show state', () => {
   it.each([
     [{ status: 'draft' as const, startsAt: '2027-01-01T00:00:00.000Z' }, 'Draft'],
     [{ startsAt: '2027-01-09T23:00:00.000Z' }, 'Over'],
-    [{ startsAt: '2027-01-10T01:00:00.000Z' }, 'On sale'],
+    [{ startsAt: '2027-01-10T01:00:00.000Z' }, 'Started'],
+    [{ startsAt: now }, 'Started'],
     [{ status: 'closed' as const, available: 0 }, 'Sales closed'],
     [{ available: 0 }, 'Sold out'],
     [{ available: 0, held: 6 }, 'All taken, 6 being paid for'],

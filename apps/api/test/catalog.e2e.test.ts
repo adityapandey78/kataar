@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
-import type { Json, VenueList } from '@kataar/shared';
+import { type Json, MAX_EVENT_DESCRIPTION, type VenueList } from '@kataar/shared';
 import { eventFor, type EventResponse, placedTheatre, smallTheatre, type VenueResponse } from '@test/fixtures.js';
 import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from '@test/support.js';
 
@@ -20,6 +20,17 @@ describe('catalog: venues and events (e2e)', () => {
     expect(res.statusCode).toBe(201);
     return res.json();
   }
+
+  const onSale = async () => {
+    const event = (await organizer.api('POST', '/v1/events', eventFor(await createVenue(), { description: 'Old words' }))).json<EventResponse>();
+    await organizer.api('POST', `/v1/events/${event.id}/publish`);
+    return event.id;
+  };
+  const actionsFor = async (id: string) =>
+    (await organizer.api('GET', '/v1/audit-events?limit=200'))
+      .json<{ data: { action: string; targetId: string }[] }>()
+      .data.filter((entry) => entry.targetId === id)
+      .map(({ action }) => action);
 
   describe('venues', () => {
     it('creates a venue with reserved and standing sections and reports their capacity', async () => {
@@ -225,10 +236,54 @@ describe('catalog: venues and events (e2e)', () => {
       await organizer.api('PUT', `/v1/events/${event.id}`, eventFor(venue));
       await organizer.api('POST', `/v1/events/${event.id}/publish`);
 
-      const audit = (await organizer.api('GET', '/v1/audit-events?limit=200')).json<{ data: { action: string; targetId: string }[] }>();
-      const actionsFor = (id: string) => audit.data.filter((e) => e.targetId === id).map((e) => e.action);
-      expect(actionsFor(venue.id)).toEqual(['venue.created']);
-      expect(actionsFor(event.id).toSorted()).toEqual(['event.created', 'event.published', 'event.updated']);
+      expect(await actionsFor(venue.id)).toEqual(['venue.created']);
+      expect((await actionsFor(event.id)).toSorted()).toEqual(['event.created', 'event.published', 'event.updated']);
+    });
+  });
+
+  describe('an event on sale', () => {
+    it('closes and reopens its sales, and says so once', async () => {
+      const id = await onSale();
+      for (const [action, status] of [['close', 'closed'], ['close', 'closed'], ['reopen', 'on_sale']] as const) {
+        const res = await organizer.api('POST', `/v1/events/${id}/${action}`);
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ id, status });
+      }
+      expect((await actionsFor(id)).toSorted()).toEqual(['event.created', 'event.published', 'event.sales_closed', 'event.sales_reopened']);
+    });
+
+    it('has no sales to close or open before it is published', async () => {
+      const draft = (await organizer.api('POST', '/v1/events', eventFor(await createVenue()))).json<EventResponse>();
+      for (const action of ['close', 'reopen']) {
+        const res = await organizer.api('POST', `/v1/events/${draft.id}/${action}`);
+        expect(res.statusCode).toBe(409);
+        expect(res.json()).toMatchObject({ code: 'event.not_published' });
+      }
+    });
+
+    it('changes its description and nothing else', async () => {
+      const id = await onSale();
+      const { version: _before, ...before } = (await organizer.api('GET', `/v1/events/${id}`)).json<{ version: string }>();
+
+      const res = await organizer.api('PUT', `/v1/events/${id}/description`, { description: '  New words  ' });
+      expect(res.statusCode).toBe(200);
+      const { version: _after, ...after } = res.json<{ version: string }>();
+      expect(after).toEqual({ ...before, description: 'New words' });
+      expect(await actionsFor(id)).toContain('event.description_changed');
+
+      expect((await organizer.api('PUT', `/v1/events/${id}/description`, { description: null })).json()).toMatchObject({ description: null });
+      for (const body of [{ description: 'x'.repeat(MAX_EVENT_DESCRIPTION + 1) }, { description: 'Words', name: 'Another show' }, {}]) {
+        expect((await organizer.api('PUT', `/v1/events/${id}/description`, body)).statusCode).toBe(400);
+      }
+    });
+
+    it('is not for another organization, nor for a member who may not change events', async () => {
+      const id = await onSale();
+      const [rival, member] = [await createOrganizer(t, 'rival'), await inviteMember(t, organizer)];
+      for (const [method, path, body] of [['POST', 'close', {}], ['POST', 'reopen', {}], ['PUT', 'description', { description: 'Mine' }]] as const) {
+        expect((await rival.api(method, `/v1/events/${id}/${path}`, body)).statusCode).toBe(404);
+        expect((await member.request(method, `/v1/events/${id}/${path}`, { body })).statusCode).toBe(403);
+      }
     });
   });
 

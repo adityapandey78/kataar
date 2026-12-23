@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_STATUSES, type HoldStatus } from '@kataar/shared';
 import { errorCode, outcomeOf } from '@test/unit/domain-error.js';
-import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
 
 const now = new Date('2027-01-10T10:00:00.000Z');
 const secondsFromNow = (seconds: number) => new Date(now.getTime() + seconds * 1000);
@@ -32,6 +32,13 @@ describe('assertEventOnSale', () => {
 
   it.each(['draft', 'closed'] as const)('refuses holds while the event is %s', (status) => {
     expect(errorCode(() => assertEventOnSale(status))).toBe('hold.event_not_on_sale');
+  });
+});
+
+describe('assertNotStarted', () => {
+  it('sells online until the moment the event starts', () => {
+    expect(() => assertNotStarted(secondsFromNow(1), now)).not.toThrow();
+    expect(errorCode(() => assertNotStarted(now, now))).toBe('hold.event_started');
   });
 });
 

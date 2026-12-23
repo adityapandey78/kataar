@@ -4,6 +4,7 @@ import type { Show } from '@/common/services/sales';
 const LOOKS: Readonly<Record<ShowState, string>> = {
   draft: 'text-mute',
   over: 'text-mute',
+  started: 'text-mute',
   closed: 'text-mute',
   sold_out: 'stamp my-1.5 px-2 py-1 text-[0.8125rem] leading-none uppercase',
   all_taken: 'text-alert',

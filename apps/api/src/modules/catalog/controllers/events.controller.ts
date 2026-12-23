@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGu
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { ChangeEventDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 
@@ -30,5 +30,23 @@ export class EventsController {
   @HttpCode(200)
   publish(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body?: PublishEventDto) {
     return this.events.publish(principal, id, body?.version);
+  }
+
+  @Post(':id/close')
+  @HttpCode(200)
+  close(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.events.setSales(principal, id, 'closed');
+  }
+
+  @Post(':id/reopen')
+  @HttpCode(200)
+  reopen(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.events.setSales(principal, id, 'on_sale');
+  }
+
+  /** At any time, unlike the rest of an event: nobody bought a ticket at a wording. */
+  @Put(':id/description')
+  describe(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: ChangeDescriptionDto) {
+    return this.events.describe(principal, id, body.description);
   }
 }

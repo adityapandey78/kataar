@@ -21,11 +21,13 @@ import { useLoaded } from '@/common/hooks/use-loaded';
 import { useRefresh } from '@/common/hooks/use-refresh';
 import { orNull } from '@/common/services/api';
 import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/services/sales';
+import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { LiveMark } from '@/modules/shows/components/live-mark';
+import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
-import { publishShow } from '@/modules/shows/services/shows-api';
+import { changeDescription, publishShow } from '@/modules/shows/services/shows-api';
 
 export function ShowPage({ eventId }: { eventId: string }) {
   const { account, active, can } = useAccount();
@@ -72,7 +74,21 @@ export function ShowPage({ eventId }: { eventId: string }) {
       <ShowHero
         show={show}
         selling={selling}
-        heading={<Heading sales={sales} live={selling && <LiveMark slug={active.slug} eventId={show.id} onRing={refresh} />} />}
+        heading={
+          <Heading
+            sales={sales}
+            live={selling && <LiveMark slug={active.slug} eventId={show.id} onRing={refresh} />}
+            action={state !== 'over' && can('catalog.write') && (
+                <SalesSwitch
+                  show={show}
+                  onChanged={() => {
+                    setNews(null);
+                    return reload();
+                  }}
+                />
+              )}
+          />
+        }
         instead={draft ? <Draft
               sales={sales}
               onPublished={async () => {
@@ -81,12 +97,13 @@ export function ShowPage({ eventId }: { eventId: string }) {
               }}
             /> : undefined}
       />
-      {selling && show.sold === 0 && show.publishedAt && <p className="mt-5 text-lg">On sale since {formatWhen(show.publishedAt, account.preferences)}. No tickets sold yet.</p>}
+      {selling && state !== 'started' && state !== 'closed' && show.sold === 0 && show.publishedAt && <p className="mt-5 text-lg">On sale since {formatWhen(show.publishedAt, account.preferences)}. No tickets sold yet.</p>}
       <div className="mt-16 grid items-start gap-x-16 gap-y-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-14">
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
           </Panel>
+          {!draft && <AboutPanel text={sales.description} mayChange={can('catalog.write')} onSave={(words) => changeDescription(show.id, words).then(reload)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
         </div>
         <div className="grid min-w-0 gap-12">
@@ -100,7 +117,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
   );
 }
 
-function Heading({ sales: { show, now }, live }: { sales: Sales; live: ReactNode }) {
+function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: ReactNode; action: ReactNode }) {
   const { active } = useAccount();
   const path = `/${active.slug}/events/${show.id}`;
   return (
@@ -120,6 +137,7 @@ function Heading({ sales: { show, now }, live }: { sales: Sales; live: ReactNode
             </CopyButton>
           </>
         )}
+        {action}
       </div>
     </div>
   );
