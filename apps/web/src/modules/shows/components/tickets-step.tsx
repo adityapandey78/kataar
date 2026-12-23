@@ -1,25 +1,26 @@
-import { MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
+import { type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { Select } from '@/common/components/select';
+import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { plural } from '@/common/helpers/format';
+import { OpeningFields } from '@/modules/shows/components/opening-fields';
 import { type EventForm, type TicketRow, ticketRows } from '@/modules/shows/helpers/event-form';
 import type { Venue } from '@/modules/shows/services/shows-api';
 import type { StepProps } from '@/modules/shows/types';
 
 const PAY_MINUTES = [5, 8, 10, 15, 30];
 
-export function TicketsStep({ form, venue, errors, change, leaveField }: StepProps & { form: EventForm; venue: Venue }) {
+export function TicketsStep({ form, venue, errors, change, leaveField, hourCycle }: StepProps & { form: EventForm; venue: Venue; hourCycle: HourCycle }) {
   const rows = ticketRows(form, venue);
   const set = (row: TicketRow, part: Partial<Pick<TicketRow, 'name' | 'price'>>) => change({ tickets: { ...form.tickets, [row.section.id]: { name: row.name, price: row.price, ...part } } });
   const priceForAll = (price: string) => change({ tickets: Object.fromEntries(rows.map(({ section, name }) => [section.id, { name, price }])) });
   return (
     <>
-      <label className="flex min-h-11 items-center gap-4 text-[1.125rem] font-bold">
-        <input type="checkbox" role="switch" className="switch" checked={form.free} aria-checked={form.free} onChange={(event) => change({ free: event.target.checked })} />
+      <Switch on={form.free} onChange={(free) => change({ free })}>
         This event is free
-      </label>
+      </Switch>
       {errors.tickets && <p className="font-medium text-alert">{errors.tickets}</p>}
       <div>
         <ul className="divide-y divide-line border-y border-line">
@@ -68,6 +69,9 @@ export function TicketsStep({ form, venue, errors, change, leaveField }: StepPro
       <div className="grid items-start gap-6 sm:grid-cols-2">
         <Amount value={form.maxTickets} onChange={(maxTickets) => change({ maxTickets })} />
         <Select label="Time to pay" value={String(form.holdSeconds)} options={payOptions(form.holdSeconds)} hint="Seats go back on sale after this." onChange={(value) => change({ holdSeconds: Number(value) })} />
+      </div>
+      <div className="mt-3 grid gap-6 border-t border-line pt-7">
+        <OpeningFields form={form} errors={errors} change={change} leaveField={leaveField} latest={form.date} hourCycle={hourCycle} />
       </div>
     </>
   );

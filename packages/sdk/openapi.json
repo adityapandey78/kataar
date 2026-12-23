@@ -577,6 +577,76 @@
         }
       }
     },
+    "/v1/events/{id}/opening": {
+      "put": {
+        "operationId": "events.changeOpening",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change when sales open, and whether buyers queue",
+        "description": "Until sales have opened. To stop sales that are open, close them.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "salesOpenAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null: at once."
+                  },
+                  "waitingRoom": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "salesOpenAt",
+                  "waitingRoom"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change when sales open, and whether buyers queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/description": {
       "put": {
         "operationId": "events.describe",
@@ -767,6 +837,64 @@
                     "maxTicketsPerHold",
                     "sections",
                     "money"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/room": {
+      "get": {
+        "operationId": "events.queue",
+        "tags": [
+          "events"
+        ],
+        "summary": "The waiting room of an event, in numbers",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The waiting room of an event, in numbers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "joined": {
+                      "type": "integer",
+                      "description": "Someone who joins again, after their turn, counts again."
+                    },
+                    "waiting": {
+                      "type": "integer",
+                      "description": "Joined, and not called yet."
+                    },
+                    "letIn": {
+                      "type": "integer"
+                    },
+                    "choosing": {
+                      "type": "integer",
+                      "description": "Let in, and choosing seats at this moment."
+                    }
+                  },
+                  "required": [
+                    "joined",
+                    "waiting",
+                    "letIn",
+                    "choosing"
                   ]
                 }
               }
@@ -1838,7 +1966,7 @@
           },
           "waitingRoom": {
             "type": "boolean",
-            "description": "Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event."
+            "description": "Buyers queue for their turn instead of all choosing seats at once."
           },
           "ticketTypes": {
             "type": "array",
@@ -2327,6 +2455,20 @@
               }
             ]
           },
+          "salesOpenAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waitingRoom": {
+            "type": "boolean"
+          },
           "venue": {
             "type": "object",
             "properties": {
@@ -2381,6 +2523,8 @@
           "startsAt",
           "status",
           "publishedAt",
+          "salesOpenAt",
+          "waitingRoom",
           "venue",
           "soldLastHour",
           "sales"
@@ -2506,7 +2650,7 @@
           },
           "waitingRoom": {
             "type": "boolean",
-            "description": "Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event."
+            "description": "Buyers queue for their turn instead of all choosing seats at once."
           },
           "ticketTypes": {
             "type": "array",

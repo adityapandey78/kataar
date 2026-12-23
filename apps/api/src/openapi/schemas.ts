@@ -2,10 +2,10 @@ import {
   CHECKOUT_STATUSES, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, type EventAvailability, type EventSetup, HOLD_STATUSES,
   MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
-  REFUND_REASONS, REFUND_STATUSES, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
+  REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
 } from '@kataar/shared';
-import { ChangeDescriptionDto, ChangeEventDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
@@ -87,13 +87,17 @@ const eventFields = {
   holdTtlSeconds: optional(about(whole, 'How long a buyer has to pay.')),
   maxTicketsPerHold: optional(whole),
   salesOpenAt: optional(about(moment, 'When buyers can start to buy online. Left out: when the event is published.')),
-  waitingRoom: optional(about(yesNo, 'Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event.')),
+  waitingRoom: optional(about(yesNo, 'Buyers queue for their turn instead of all choosing seats at once.')),
   ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }) }), { maxItems: MAX_TICKET_TYPES }),
 };
 export const newEvent = { dto: CreateEventDto, schema: name('NewEvent', object<CreateEventDto>(eventFields)) };
 export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', object<ChangeEventDto>({ ...eventFields, version: optional(version) })) };
 export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
 export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
+export const newOpening = {
+  dto: ChangeOpeningDto,
+  schema: object<ChangeOpeningDto>({ salesOpenAt: about(orNull(moment), 'Null: at once.'), waitingRoom: yesNo }),
+};
 export const newHold = {
   dto: PlaceHoldDto,
   schema: name('NewHold', object<PlaceHoldDto>({ seatIds: optional(list(id, { maxItems: 50 })), generalAdmission: optional(standing) })),
@@ -171,6 +175,8 @@ const eventRow = name(
     startsAt: time,
     status: oneOf(EVENT_STATUSES),
     publishedAt: orNull(time),
+    salesOpenAt: orNull(time),
+    waitingRoom: yesNo,
     venue: object<ShowRow['venue']>({ name: text, timezone }),
     soldLastHour: whole,
     sales: orNull(object<NonNullable<ShowRow['sales']>>({ grossMinor: money, currency })),
@@ -190,6 +196,12 @@ export const eventSales = object<ShowSales>({
   money: orNull(receipt),
 });
 
+export const room = object<RoomFigures>({
+  joined: about(whole, 'Someone who joins again, after their turn, counts again.'),
+  waiting: about(whole, 'Joined, and not called yet.'),
+  letIn: whole,
+  choosing: about(whole, 'Let in, and choosing seats at this moment.'),
+});
 export const availability = object<EventAvailability>({
   eventId: id,
   sections: list(object<EventAvailability['sections'][number]>({ sectionId: id, kind, capacity: whole, available: whole })),

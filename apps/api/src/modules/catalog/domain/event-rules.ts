@@ -107,6 +107,15 @@ export function assertSalesOpenBeforeStart(salesOpenAt: Date | null, startsAt: D
   if (salesOpenAt && salesOpenAt.getTime() >= startsAt.getTime()) throw new DomainError('event.sales_open_after_start', 'Sales must open before the event starts');
 }
 
+/** Until sales open nobody has bought, so their time can still move. */
+export function assertNotOpened(salesOpenAt: Date | null, now: Date): void {
+  if (!salesOpenAt || salesOpenAt.getTime() <= now.getTime()) throw new ConflictError('event.sales_opened', 'Sales have already opened. To stop them, close sales.');
+}
+
+export function assertOpensInFuture(salesOpenAt: Date, now: Date): void {
+  if (salesOpenAt.getTime() <= now.getTime()) throw new DomainError('event.sales_open_in_past', 'That time has passed. Choose a later one, or open sales now.');
+}
+
 export function assertStartsInFuture(startsAt: Date, now: Date): void {
   if (startsAt.getTime() <= now.getTime()) throw new DomainError('event.starts_in_past', 'An event must start in the future');
 }

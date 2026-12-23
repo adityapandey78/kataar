@@ -21,11 +21,17 @@ describe('catalog: venues and events (e2e)', () => {
     return res.json();
   }
 
-  const onSale = async () => {
-    const event = (await organizer.api('POST', '/v1/events', eventFor(await createVenue(), { description: 'Old words' }))).json<EventResponse>();
+  const inHours = (hours: number) => new Date(t.clock.now().getTime() + hours * 3_600_000).toISOString();
+  const opening = async (id: string, body: object) => {
+    const res = await organizer.api('PUT', `/v1/events/${id}/opening`, body);
+    return { http: res.statusCode, ...res.json<{ code?: string; salesOpenAt: string }>() };
+  };
+  const onSale = async (change: object = {}) => {
+    const event = (await organizer.api('POST', '/v1/events', eventFor(await createVenue(), { description: 'Old words', ...change }))).json<EventResponse>();
     await organizer.api('POST', `/v1/events/${event.id}/publish`);
     return event.id;
   };
+  const opensIn = async (hours: number) => onSale({ startsAt: inHours(48), salesOpenAt: inHours(hours) });
   const actionsFor = async (id: string) =>
     (await organizer.owner.request('GET', '/v1/audit-events?limit=100'))
       .json<{ data: { action: string; target: { id: string } | null }[] }>()
@@ -340,10 +346,46 @@ describe('catalog: venues and events (e2e)', () => {
       }
     });
 
+    describe('whose sales open later', () => {
+      it('can open at another time, with or without a waiting room, as long as they have not opened', async () => {
+        const id = await opensIn(2);
+        const later = inHours(3);
+        expect(await opening(id, { salesOpenAt: later, waitingRoom: true })).toMatchObject({ http: 200, salesOpenAt: later, waitingRoom: true });
+        expect(await actionsFor(id)).toContain('event.opening_changed');
+        expect(await opening(id, { salesOpenAt: later, waitingRoom: false })).toMatchObject({ http: 200, waitingRoom: false });
+        t.clock.advance(3 * 3600);
+        expect(await opening(id, { salesOpenAt: inHours(1), waitingRoom: false })).toMatchObject({ http: 409, code: 'event.sales_opened' });
+      });
+
+      it('can open now, which is kept as the time they opened', async () => {
+        const id = await opensIn(2);
+        const asked = t.clock.now().getTime();
+        const { salesOpenAt } = await opening(id, { salesOpenAt: null, waitingRoom: false });
+        expect(Date.parse(salesOpenAt)).toBeGreaterThanOrEqual(asked);
+        expect(Date.parse(salesOpenAt)).toBeLessThanOrEqual(t.clock.now().getTime());
+        expect(await opening(id, { salesOpenAt: null, waitingRoom: false })).toMatchObject({ http: 409, code: 'event.sales_opened' });
+      });
+
+      it('cannot open in the past, after the start, or without saying when', async () => {
+        const id = await opensIn(2);
+        expect(await opening(id, { salesOpenAt: inHours(-1), waitingRoom: false })).toMatchObject({ http: 422, code: 'event.sales_open_in_past' });
+        expect(await opening(id, { salesOpenAt: inHours(48), waitingRoom: false })).toMatchObject({ http: 422, code: 'event.sales_open_after_start' });
+        for (const body of [{ waitingRoom: true }, { salesOpenAt: 'tomorrow', waitingRoom: true }, { salesOpenAt: inHours(3) }, { salesOpenAt: inHours(3), waitingRoom: true, name: 'x' }]) {
+          expect((await opening(id, body)).http).toBe(400);
+        }
+      });
+
+      it('have no opening to move when they opened with the event, or are still a draft', async () => {
+        expect(await opening(await onSale(), { salesOpenAt: inHours(1), waitingRoom: true })).toMatchObject({ http: 409, code: 'event.sales_opened' });
+        const draft = (await organizer.api('POST', '/v1/events', eventFor(await createVenue(), { salesOpenAt: inHours(1) }))).json<EventResponse>();
+        expect(await opening(draft.id, { salesOpenAt: inHours(2), waitingRoom: true })).toMatchObject({ http: 409, code: 'event.not_published' });
+      });
+    });
+
     it('is not for another organization, nor for a member who may not change events', async () => {
       const id = await onSale();
       const [rival, member] = [await createOrganizer(t, 'rival'), await inviteMember(t, organizer)];
-      for (const [method, path, body] of [['POST', 'close', {}], ['POST', 'reopen', {}], ['PUT', 'description', { description: 'Mine' }]] as const) {
+      for (const [method, path, body] of [['POST', 'close', {}], ['POST', 'reopen', {}], ['PUT', 'description', { description: 'Mine' }], ['PUT', 'opening', { salesOpenAt: null, waitingRoom: true }]] as const) {
         expect((await rival.api(method, `/v1/events/${id}/${path}`, body)).statusCode).toBe(404);
         expect((await member.request(method, `/v1/events/${id}/${path}`, { body })).statusCode).toBe(403);
       }

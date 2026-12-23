@@ -4,7 +4,7 @@ import { Headline } from '@/common/components/headline';
 import { Poster } from '@/common/components/poster';
 import { Queue } from '@/common/components/queue';
 import { ShowCard } from '@/common/components/show-card';
-import { eventDate, formatPrice } from '@/common/helpers/format';
+import { eventDate, formatDateTime, formatPrice } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
 import type { Store } from '@/modules/store/types';
@@ -60,7 +60,10 @@ function Lead({ slug, event }: { slug: string; event: ListedEvent }) {
   );
 }
 
-const invitation = ({ cheapest }: ListedEvent) => (cheapest.priceMinor === 0 ? 'Get free tickets' : `Tickets from ${formatPrice(cheapest.priceMinor, cheapest.currency)}`);
+function invitation({ cheapest, salesOpenAt, venue }: ListedEvent): string {
+  if (salesOpenAt) return `Sales open ${formatDateTime(salesOpenAt, venue.timezone)}`;
+  return cheapest.priceMinor === 0 ? 'Get free tickets' : `Tickets from ${formatPrice(cheapest.priceMinor, cheapest.currency)}`;
+}
 
 function Shelf({ title, slug, events }: { title: string; slug: string; events: ListedEvent[] }) {
   if (events.length === 0) return null;

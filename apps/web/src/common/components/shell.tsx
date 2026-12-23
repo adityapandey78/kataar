@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
 import { ActionLink } from '@/common/components/text-button';
 import { signInPath } from '@/common/helpers/sign-in-path';
+import { forgetPerson } from '@/common/helpers/this-device';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchAccount } from '@/common/services/account';
@@ -13,7 +14,10 @@ import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
 const EXPLORE = '/explore';
 const TICKETS = '/tickets';
 /** Afresh, so that nothing on the next page remembers who was signed in. */
-const leave = () => window.location.assign('/');
+const leave = () => {
+  forgetPerson();
+  window.location.assign('/');
+};
 
 /** The frame around every page a buyer sees. In a store it carries the store's name, and is otherwise the same. */
 export function Shell({ store, children }: { store?: { name: string; slug: string }; children: ReactNode }) {

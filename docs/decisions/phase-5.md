@@ -1,14 +1,13 @@
 # Phase 5 decisions: waiting room and bot protection
 
-Started 2026-12-23. Part 1, the queue, is built and has no screens yet: the switch can be set through the API, but our store pages cannot sell an
-event that has it on until part 2.
+Started 2026-12-23. The queue and its screens are built. Bot protection and the large load test are next.
 
 ## 1. Scope
 
 | Part | Delivers | State |
 |---|---|---|
 | 1. Queue | Sales that open at a set time, the waiting room, admission that follows how fast the API can hold seats | Built |
-| 2. Screens | The buyer's waiting page; the organizer's switch, opening time and live view of the queue | Designed |
+| 2. Screens | The buyer's waiting page; the organizer's switch, opening time and live view of the queue | Built |
 | 3. Shield | Tickets per person, a challenge for browsers, speed rules, a risk score, bots of our own that attack it, a fairness report | Outlined |
 | 4. Proof | 1M people in one queue and 250k buyers past it, on this laptop as far as it goes | Outlined |
 
@@ -50,11 +49,14 @@ second, so 15M people waiting reach us as a few requests a second.
 
 | Room | Page says | Behind it |
 |---|---|---|
-| Not open yet | "Sales open at 12:00. Everyone here by then gets a random place" | Joining gives a number: 1, 2, 3 |
-| Opens | "You are number 48,210" | The numbers so far are shuffled, once, for everyone |
+| Not open yet | A countdown. "Everyone who joins by then gets a random place in line" | Joining gives a number: 1, 2, 3 |
+| Opens | "You are number 48,210", and how many are ahead | The numbers so far are shuffled, once, for everyone |
 | Open, joined later | "You are number 912,004" | Behind everyone who was there, in order of arrival |
-| Called | The seat map | The browser trades its place for an admission, valid for 10 minutes |
-| Sold out | "Sold out" | Nobody else is called |
+| Called | "It is your turn", 10 minutes, and which seats are free | The browser trades its place for an admission |
+| Bought, or the 10 minutes are over | "Your turn is over", and a way to join again | The place and the admission are used up |
+| Sold out | "Sold out. You stay number 48,210" | Nobody else is called until places come back |
+
+Every step with its words is in `docs/product-flows.md` (2.4.1 and 2.4.2), the organizer's side in 3.3 and 3.7.
 
 ## 3. Low-level design
 
@@ -65,7 +67,9 @@ second, so 15M people waiting reach us as a few requests a second.
 | `sales_open_at` | Null: on sale as soon as it is published, as today. Otherwise no online holds before it, with or without a waiting room |
 | `waiting_room` | Off unless switched on |
 
-Both are part of the draft, like the date. Moving the opening of a published event comes with the screens.
+A hold has one more: `admitted_at` says in which turn it was placed (D11).
+
+Both columns of the event are part of the draft, like the date. Until sales have opened, both can still be changed with `PUT /v1/events/:id/opening` (D10).
 
 **Three signed notes, one format** (`packages/shared/src/helpers/signed-note.ts`): what it is for, event, person, number or nothing, end time, HMAC-SHA256.
 
@@ -82,8 +86,8 @@ everywhere (`UuidPipe` in the API): Postgres takes capitals for the same id, Val
 
 | Route | Answers |
 |---|---|
-| `POST /rooms/:eventId/places` | The buyer's place. Asking again gives the same one |
-| `GET /rooms/:eventId` | State, opening time, highest number called, and after opening the seed and size of the draw. `cache-control: public, max-age=1`. From the process's memory, also for ids that are no room |
+| `POST /rooms/:eventId/places` | The buyer's place. Asking again gives the same one, until their turn is over |
+| `GET /rooms/:eventId` | State, opening time, highest number called, and after opening the seed and size of the draw. `cache-control: public, max-age=1`. From the process's memory, also for ids that are no room. A refusal may be kept for a second as well: a crowd must not come past the cache just when the gate is in trouble |
 | `POST /rooms/:eventId/admissions` | An admission, or 409 when the number has not been called |
 
 **Valkey, per event** (all keys share the `{eventId}` tag, so they live on one shard)
@@ -92,8 +96,8 @@ everywhere (`UuidPipe` in the API): Postgres takes capitals for the same id, Val
 |---|---|
 | `room:{eventId}:event` | From the API: status, opening, start, places left. Every 2 s while sales are open, once a minute before that and when closed. Gone 8 s after the next one was due |
 | `room:{eventId}:hold-speed` | Each API process's hold p99 for this event, of the last seconds |
-| `room:{eventId}:last` | Highest number given |
-| `room:{eventId}:places` | Person to number, so nobody gets two |
+| `room:{eventId}:last` | Highest number given. The API reads this one, `queue` and `inside` for the organizer's figures |
+| `room:{eventId}:places` | Person to number, so nobody gets two. The API takes a buyer out when they have bought |
 | `room:{eventId}:queue` | Seed and size of the draw, highest position called, how many came, the rate |
 | `room:{eventId}:admitted` | Until when each person let in may choose |
 | `room:{eventId}:inside` | The same for those still choosing. The API takes a buyer out when they hold seats |
@@ -119,6 +123,26 @@ last holds to Valkey, and the target is the 50 ms of `PLAN.md`. When no API proc
 
 **The API's side** (`apps/api/src/modules/rooms`) hands out passes and reports the event. The gate never asks the API anything, and a pass for an event
 it already knows comes from Valkey.
+
+**The buyer's page** (`apps/web/src/modules/event`)
+
+| File | Does |
+|---|---|
+| `helpers/room.ts` | The rules, without React: where the buyer stands (`roomStep`), how long it may take, when to ask the gate again |
+| `hooks/use-room.ts` | Asks the gate, joins, works out the position, trades the place for an admission when it is called |
+| `hooks/use-opening.ts` | The countdown of an event without a waiting room. Asks the API once a minute whether the time has moved |
+| `hooks/use-event.ts` | The event as it is now, asked for from the API without loading the page again (D14) |
+| `helpers/place-store.ts` | Keeps the place on the device, with the account it belongs to and the hash of its draw |
+| `components/waiting-room.tsx`, `line-picture.tsx` | What each step says and shows |
+
+| The room is | The page asks again after |
+|---|---|
+| Not open yet | Half a minute, or at the opening if that is sooner, and up to 2 s more by chance |
+| Open | 4 to 6 s |
+| Sold out | 10 to 15 s |
+| Not answering, or not there yet | 2 to 4 s |
+
+Nobody inside asks at all. The chance keeps a crowd that saw the same countdown from asking in the same moment.
 
 ## 4. Decisions
 
@@ -172,6 +196,47 @@ it already knows comes from Valkey.
 - **One purchase.** Within the turn a buyer can release seats and choose others, but once they have bought, the admission is used up. Otherwise the first one called could
   buy again and again for 10 minutes.
 
+### D10. The opening can be moved until it has come, and never afterwards
+- **Problem:** a band is late, or a poster had the wrong time on it. Everything else about a published event is fixed.
+- **Decision:** time and waiting room can be changed as long as sales have not opened, also to "now". The API tells the gate at once. If that
+  fails, or an older report comes in after it, the next one is due within 2 s.
+- **Moved in the very second of the draw:** the draw is undone, nobody is inside any more, the API refuses a turn from before the opening, and everyone who has joined by the new opening is in the next one. Otherwise all who come
+  after the first draw would stand in order of arrival, although the page promises them a random place. The seed stays the same, or every place kept on a device would be
+  worthless. It is shown only while sales are open, so at most a few pages saw it for a second.
+- **Not possible:** switching a waiting room on during a sale. People are choosing by then, and none of them has a place.
+- **Cost:** a page that is open long before the opening learns of an earlier time within half a minute. Everyone who is in the draw still has the same chance.
+
+### D11. Buying ends the turn
+- **Problem:** after a purchase the buyer's place stayed used until their 10 minutes were over, and "Join again" gave the same used place back.
+- **Decision:** the purchase takes the buyer out of `places` and `admitted`, and the gate gives a new number to anyone whose turn is over. The hold remembers its
+  turn by the moment it began, so a purchase ends only that one: whoever pays late and has been let in again by then keeps the new one. Two times are never compared, only whether
+  they are the same, because the clocks of gate and API may differ.
+- **Two requests at once:** whether the turn is used is looked up after the hold is in. From then on the one-hold-per-buyer index keeps the buyer's other requests out, so none of
+  them can buy unseen between the look and the hold.
+- **Alternative:** no second turn for whoever has bought. That is the tickets-per-person limit of part 3, and it belongs there, with a number the organizer sets.
+
+### D12. People who wait do not follow the seats
+- **Problem:** the event page keeps a live connection to the API for the free seats. A crowd in the waiting room would be a crowd at the API after all.
+- **Decision:** the live connection starts with the turn. Until then the page shows the map and prices, which come from a cache, and says that free places show later.
+- **Cost:** nobody can see from the line whether their favourite block is gone.
+
+### D13. The browser keeps the place, and asks for the admission when somebody is looking
+- **Decision:** the signed place is in the browser's local storage, so a reload or a closed tab loses nothing. The admission is only in memory, and asked for again after a reload:
+  it is the same one, also while everything is taken for the moment. A place is traded in only while the page is visible, because the 10 minutes start with it. The tab's name says "Your turn" until then.
+- **What if the queue was lost:** the hash of the draw is kept with the place. Another hash means another queue, and the page offers to join it. A gate that has just started
+  answers "not now", never "no such room", before it has read which rooms there are.
+- **Alternative:** our server remembers and answers "do you have a place?". A question to Valkey for each visitor, where today only joining is one.
+- **Signing out** takes everything of that person off the device.
+- **Cost:** on a second device the buyer presses "Join" once more, and gets the same place.
+
+### D14. A crowd that hears news together does not act on it together
+- **Problem:** when sales close, everyone who waits finds out within seconds. If each page then loaded itself again, thousands of requests would go through our web server, which the API
+  takes for a single visitor and stops after 1,200 a minute. Every store's pages would fail with it.
+- **Decision:** a page never loads itself again. That sales have closed it knows from the gate's public answer, and asks nobody. A refusal to join or to
+  enter is not enough for it: a gate that has lost the room refuses in the same words. If the room is gone it asks the API for the event, at some moment
+  within the next half minute.
+- **Cost:** when a waiting room is switched off, some see the open sale up to half a minute later than others.
+
 ## 5. How it is proven
 
 | Claim | Test |
@@ -183,7 +248,15 @@ it already knows comes from Valkey.
 | No hold without an admission, or with someone else's, an old one or one for another event | Integration test on the API (`apps/api/test/waiting-room.e2e.test.ts`) |
 | One admission buys once, and another spelling of the event id opens no second queue | Same file |
 | Too slow an API lets fewer people in, a dead one nobody | Unit test on the rule, integration tests on both sides of Valkey |
-| A buyer waits, is called and buys | Not yet: browser test, phone and desktop, with part 2 |
+| Where a buyer stands, for every answer of the gate | Unit tests on `roomStep` (`apps/web/src/modules/event/helpers`) |
+| A buyer waits, is called, buys, and has had their turn | Browser test, phone and desktop (`apps/web/e2e/buy-tickets.spec.ts`) |
+| An organizer sets, moves and brings forward the opening | Browser test (`apps/web/e2e/organizer.spec.ts`), rules and refusals in `apps/api/test/catalog.e2e.test.ts` |
+| Once bought, a buyer gets a new place, and a late payment does not end their next turn | Integration tests on both sides of Valkey |
+| An opening that is moved reaches the gate even if telling it fails or an old report comes late, and undoes a draw that came too early | Same |
+| A turn from before the opening buys nothing, also when the opening was put off after the draw and one gate has not heard of it | Integration tests on both sides of Valkey |
+| Another store's address cannot stop an event's queue | `apps/api/test/waiting-room.e2e.test.ts` |
+| Those who wait are not connected to the API, a turn starts when the buyer looks and survives a reload, whatever the device's clock says | Browser test of the queue |
+| A crowd that hears that sales have closed sends no request to the web server or the API, and signing out leaves nothing behind | Browser test (`buy-tickets.spec.ts`) |
 | 1M people in one queue with a flat load on the API | Not yet: `load/`, on a quiet laptop, part 4 |
 
 ## 6. What `PLAN.md` said before
@@ -198,9 +271,12 @@ it already knows comes from Valkey.
 
 ## 7. Known limits
 
+- Half a minute spreads the questions of a crowd of some thousands. For hundreds of thousands the event's answer has to come from a CDN too.
+- The clocks of two gates may be 5 s apart at most, so an opening that is moved by less than that does not undo the draw.
 - Accounts are free, so one person can make several. That is what part 3 is for: until then the queue is fair between accounts, not between people.
 - If Valkey loses its data, the queue starts again and everyone joins anew. It needs saving to disk and a replica in production.
-- Our store pages cannot sell an event with the switch on until part 2. The API's description says so.
+- Nobody is told outside the page that it is their turn. A phone may put a hidden tab to sleep, and then the turn waits, but tickets keep selling. A push message or mail needs its own decision.
+- Someone far back is not told how small their chance is. The page says how many are ahead, not how many places are left.
 - Every pass still costs one small Postgres query, for the store's name in the address. The crowd that joins at the opening is what part 4 has to measure.
 - An organization's open rooms are reported one after the other. With hundreds open at the same time, its own queues slow down; others do not.
 - With few holds in two seconds, one slow one counts as slow for all of them, and that queue takes some seconds to get its speed back. Part 4 tunes the numbers.

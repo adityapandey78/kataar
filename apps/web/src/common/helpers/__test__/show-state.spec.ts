@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sellingNow, showState, stateLabel } from '@/common/helpers/show-state';
 
 const now = '2027-01-10T12:00:00.000Z';
-const show = { status: 'on_sale' as const, startsAt: '2027-01-16T15:30:00.000Z', capacity: 60, held: 0, available: 40, soldLastHour: 0 };
+const show = { status: 'on_sale' as const, startsAt: '2027-01-16T15:30:00.000Z', capacity: 60, held: 0, available: 40, soldLastHour: 0, salesOpenAt: null, venue: { name: 'Hall', timezone: 'Asia/Kolkata' } };
 
 describe('show state', () => {
   it.each([
@@ -11,6 +11,9 @@ describe('show state', () => {
     [{ startsAt: '2027-01-10T01:00:00.000Z' }, 'Started'],
     [{ startsAt: now }, 'Started'],
     [{ status: 'closed' as const, available: 0 }, 'Sales closed'],
+    [{ status: 'closed' as const, salesOpenAt: '2027-01-12T06:30:00.000Z' }, 'Sales closed'],
+    [{ salesOpenAt: '2027-01-12T06:30:00.000Z', available: 0 }, 'Opens 12 Jan, 12:00 pm'],
+    [{ salesOpenAt: now }, 'On sale'],
     [{ available: 0 }, 'Sold out'],
     [{ available: 0, held: 6 }, 'All taken, 6 being paid for'],
     [{ available: 6 }, '6 left'],
@@ -26,6 +29,7 @@ describe('show state', () => {
       { ...show, id: 'paying', held: 2 },
       { ...show, id: 'busy', soldLastHour: 9 },
       { ...show, id: 'draft', status: 'draft' as const, soldLastHour: 9 },
+      { ...show, id: 'box office before the opening', salesOpenAt: '2027-01-12T06:30:00.000Z' },
       { ...show, id: 'over', startsAt: '2027-01-01T00:00:00.000Z', soldLastHour: 9 },
     ];
     expect(sellingNow(shows, now).map(({ id }) => id)).toEqual(['busy', 'paying']);

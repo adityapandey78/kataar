@@ -1,5 +1,6 @@
 import type { Redis } from 'ioredis';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Client as Database } from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import { ADMISSION_HEADER, ADMISSION_MS, noteKey, readNote, type RoomEvent, roomKeys, type RoomPass, ROOMS_KEY, signNote } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
@@ -41,7 +42,13 @@ describe('waiting room', () => {
   const passFor = ({ event }: PublishedEvent, by = buyer, store = organizer.slug) => by.request('POST', `/v1/store/${store}/events/${event.id}/room-pass`);
   const sign = (eventId: string, change: object = {}) =>
     signNote(key, { purpose: 'admission', eventId, buyerId, number: null, until: t.clock.now().getTime() + 60_000, ...change });
+  /** When a turn ends that begins now, by the clock of a gate that is ahead of ours. */
+  const newTurn = () => t.clock.now().getTime() + 2000 + ADMISSION_MS;
   const reported = async ({ event }: PublishedEvent) => JSON.parse((await valkey.get(roomKeys(event.id).event)) ?? 'null') as RoomEvent | null;
+  const figures = async (show: PublishedEvent, api = organizer.api) => {
+    const answer = await api('GET', `/v1/events/${show.event.id}/room`);
+    return { status: answer.statusCode, ...answer.json<object>() };
+  };
   /** Reports at once instead of when it is due, until the gate is told this. */
   const expectReport = (show: PublishedEvent, expected: Partial<RoomEvent>) =>
     expect
@@ -93,6 +100,15 @@ describe('waiting room', () => {
     expect((await organizer.api('POST', `/v1/events/${id}/holds`, floor(show))).statusCode).toBe(201);
   });
 
+  it('does not know a turn from before the opening, as after one that was put off too late', async () => {
+    const salesOpenAt = inHours(1);
+    const show = await withRoom({ salesOpenAt });
+    const turnAt = (began: number) => sign(show.event.id, { until: began + ADMISSION_MS });
+    t.clock.advance(HOUR);
+    expect((await hold(show, await turnAt(Date.parse(salesOpenAt) - 1))).json()).toMatchObject({ statusCode: 409, code: 'hold.not_admitted' });
+    expect((await hold(show, await turnAt(Date.parse(salesOpenAt)))).statusCode).toBe(201);
+  });
+
   it('proves to the gate who a signed-in buyer is', async () => {
     const show = await withRoom();
     const answer = await passFor(show);
@@ -114,7 +130,7 @@ describe('waiting room', () => {
 
   it('is good for one purchase, and for choosing again before it', async () => {
     const show = await withRoom({}, 0);
-    const until = t.clock.now().getTime() + ADMISSION_MS;
+    const until = newTurn();
     const admission = await sign(show.event.id, { until });
     const first = await hold(show, admission);
     await buyer.request('DELETE', `/v1/store/${organizer.slug}/holds/${first.json<{ id: string }>().id}`);
@@ -123,8 +139,64 @@ describe('waiting room', () => {
     expect((await buyer.request('POST', `/v1/store/${organizer.slug}/holds/${second.json<{ id: string }>().id}/claim`)).statusCode).toBeLessThan(300);
     expect((await hold(show, admission)).json()).toMatchObject({ statusCode: 409, code: 'hold.admission_used' });
 
-    t.clock.advance(1);
-    expect((await hold(show, await sign(show.event.id, { until: t.clock.now().getTime() + ADMISSION_MS }))).statusCode).toBe(201);
+    expect((await hold(show, await sign(show.event.id, { until: until + 1 }))).statusCode).toBe(201);
+  });
+
+  it('is good for one purchase also when a second request is halfway through while the first one buys', async () => {
+    const show = await withRoom({}, 0);
+    const admission = await sign(show.event.id, { until: newTurn() });
+    const place = (body: object) => buyer.request('POST', `/v1/store/${organizer.slug}/events/${show.event.id}/holds`, { body, headers: { [ADMISSION_HEADER]: admission } });
+    const [seat] = (await organizer.api('GET', `/v1/events/${show.event.id}/seats?sectionId=${show.venue.sections[0]!.id}`)).json<{ seats: { seatId: string }[] }>().seats;
+    const someone = new Database({ connectionString: inject('ownerDatabaseUrl') });
+    await someone.connect();
+    try {
+      await someone.query('update ticket_types set price_minor = 0 where event_id = $1', [show.event.id]);
+      // Holds back whoever prices a standing place, which is after the first checks
+      await someone.query('begin; lock table event_sections in access exclusive mode');
+      const second = place(floor(show));
+      await vi.waitFor(async () => {
+        const { rows } = await someone.query('select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))');
+        expect(rows).not.toHaveLength(0);
+      }, 5_000);
+      const { id } = (await place({ seatIds: [seat!.seatId] })).json<{ id: string }>();
+      expect((await buyer.request('POST', `/v1/store/${organizer.slug}/holds/${id}/claim`)).statusCode).toBeLessThan(300);
+      await someone.query('commit');
+      expect((await second).json()).toMatchObject({ statusCode: 409, code: 'hold.admission_used' });
+    } finally {
+      await someone.end();
+    }
+  });
+
+  it('ends the turn of a buyer who has bought, but not the place they took after it', async () => {
+    const show = await withRoom({}, 0);
+    const { places, admitted } = roomKeys(show.event.id);
+    const buy = async (until: number, meanwhile = async (): Promise<unknown> => undefined) => {
+      const { id } = (await hold(show, await sign(show.event.id, { until }))).json<{ id: string }>();
+      await meanwhile();
+      expect((await buyer.request('POST', `/v1/store/${organizer.slug}/holds/${id}/claim`)).statusCode).toBeLessThan(300);
+    };
+    await valkey.hset(places, { [buyerId]: 1, other: 2 });
+    const turn = newTurn();
+    await valkey.hset(admitted, { [buyerId]: turn, other: 2 });
+    await buy(turn);
+    await expect.poll(() => valkey.hgetall(places)).toEqual({ other: '2' });
+    expect(await valkey.hgetall(admitted)).toEqual({ other: '2' });
+
+    // Paid for so late that the buyer already stands in the queue again
+    await valkey.hset(places, { [buyerId]: 3 });
+    const script = vi.spyOn(valkey, 'eval');
+    await buy(turn + 1);
+    await expect.poll(() => script.mock.results.length).toBeGreaterThan(0);
+    await Promise.all(script.mock.results.map(({ value }) => value as Promise<unknown>));
+    expect(await valkey.hget(places, buyerId)).toBe('3');
+
+    // Or has been let in again by then
+    script.mockClear();
+    await buy(turn + 2, () => valkey.hset(admitted, { [buyerId]: turn + 60_000 }));
+    await expect.poll(() => script.mock.results.length).toBeGreaterThan(0);
+    await Promise.all(script.mock.results.map(({ value }) => value as Promise<unknown>));
+    script.mockRestore();
+    expect([await valkey.hget(places, buyerId), await valkey.hexists(admitted, buyerId)]).toEqual(['3', 1]);
   });
 
   it('does not repeat a refusal once the buyer is let in, with the same idempotency key', async () => {
@@ -144,6 +216,8 @@ describe('waiting room', () => {
     const rival = await createOrganizer(t, 'rooms-rival');
     await passFor(show); // now it is known, and comes from Valkey
     expect((await passFor(show, buyer, rival.slug)).statusCode).toBe(404);
+    // And asking there does not stop the queue here
+    expect(await valkey.exists(roomKeys(show.event.id).event)).toBe(1);
   });
 
   it('asks Valkey and not Postgres about an event it knows, and keeps no pass for a repeated request', async () => {
@@ -207,16 +281,115 @@ describe('waiting room', () => {
     await expect.poll(() => valkey.pttl(reporter(later)), { timeout: 20_000 }).toBeGreaterThan(10_000);
   });
 
-  it('goes on with the other rooms when one cannot be reported', async () => {
-    const missing = '00000000-0000-7000-8000-000000000000';
-    // Alone in the list, the first one is asked for first
-    await valkey.del(ROOMS_KEY);
-    await valkey.hset(ROOMS_KEY, missing, organizer.orgId);
-    const show = await withRoom();
+  it('tells the gate at once when the organizer moves the opening, closes sales or opens them again', async () => {
+    const show = await withRoom({ salesOpenAt: inHours(2) });
+    const { id } = show.event;
     await passFor(show);
-    await valkey.del(roomKeys(show.event.id).event);
+    const later = inHours(5);
+    await organizer.api('PUT', `/v1/events/${id}/opening`, { salesOpenAt: later, waitingRoom: true });
+    expect(await reported(show)).toMatchObject({ opensAt: Date.parse(later) });
+    await organizer.api('POST', `/v1/events/${id}/close`);
+    expect(await reported(show)).toMatchObject({ status: 'closed' });
+    await organizer.api('POST', `/v1/events/${id}/reopen`);
+    expect(await reported(show)).toMatchObject({ status: 'on_sale' });
+    await valkey.set(reporter(show), '1', 'PX', 60_000); // the next report was a minute away
+    await organizer.api('PUT', `/v1/events/${id}/opening`, { salesOpenAt: null, waitingRoom: true });
+    expect((await reported(show))!.opensAt).toBeLessThanOrEqual(t.clock.now().getTime());
+    expect(await valkey.pttl(reporter(show))).toBeLessThanOrEqual(2_000);
+  });
+
+  it('changes the event even when the gate cannot be told, and tells it a moment later', async () => {
+    const show = await withRoom({ salesOpenAt: inHours(2) });
+    await passFor(show);
+    await valkey.set(reporter(show), '1', 'PX', 60_000);
+    const later = inHours(3);
+    const availability = vi.spyOn(t.app.get(InventoryService), 'availability').mockRejectedValue(new Error('down'));
+    const answer = await organizer.api('PUT', `/v1/events/${show.event.id}/opening`, { salesOpenAt: later, waitingRoom: true });
+    availability.mockRestore();
+    expect(answer.statusCode).toBe(200);
+    await expect.poll(async () => (await reported(show))?.opensAt, { timeout: 20_000 }).toBe(Date.parse(later));
+  });
+
+  it('does not leave the gate with the old opening when a slower report comes in after the change', async () => {
+    const show = await withRoom({ salesOpenAt: inHours(2) });
+    const later = inHours(3);
+    await valkey.set(reporter(show), '1', 'PX', 60_000);
+    const inventory = t.app.get(InventoryService);
+    const count = inventory.availability.bind(inventory);
+    const { promise: held, resolve: goOn } = Promise.withResolvers<void>();
+    const { promise: counting, resolve: isCounting } = Promise.withResolvers<void>();
+    const availability = vi.spyOn(inventory, 'availability').mockImplementationOnce(async (...of) => {
+      isCounting();
+      await held;
+      return count(...of);
+    });
+    const slow = passFor(show);
+    await counting;
+    await valkey.hset(ROOMS_KEY, show.event.id, organizer.orgId);
+    await organizer.api('PUT', `/v1/events/${show.event.id}/opening`, { salesOpenAt: later, waitingRoom: true });
+    goOn();
+    await slow;
+    availability.mockRestore();
+    await expect.poll(async () => (await reported(show))?.opensAt, { timeout: 20_000 }).toBe(Date.parse(later));
+  });
+
+  it('has no room any more once the organizer switches it off, and the same one when it is on again', async () => {
+    const show = await withRoom({ salesOpenAt: inHours(2) });
+    const { id } = show.event;
+    const setRoom = (waitingRoom: boolean) => organizer.api('PUT', `/v1/events/${id}/opening`, { salesOpenAt: inHours(2), waitingRoom });
+    await passFor(show);
+    await setRoom(false);
+    expect([await reported(show), await valkey.hexists(ROOMS_KEY, id), (await passFor(show)).statusCode]).toEqual([null, 0, 404]);
+    await setRoom(true);
+    expect((await passFor(show)).statusCode).toBe(201);
+    expect(await valkey.hget(ROOMS_KEY, id)).toBe(organizer.orgId);
+  });
+
+  describe('as the organizer sees it', () => {
+    it('counts who joined, who waits, who was let in and who is choosing now', async () => {
+      const show = await withRoom();
+      expect(await figures(show)).toEqual({ status: 200, joined: 0, waiting: 0, letIn: 0, choosing: 0 });
+      const { last, queue, inside } = roomKeys(show.event.id);
+      const now = t.clock.now().getTime();
+      await valkey.set(last, 50);
+      expect(await figures(show)).toMatchObject({ joined: 50, waiting: 50 });
+      await valkey.hset(queue, { size: 40, called: 30, arrived: 25 });
+      await valkey.zadd(inside, now - 1, 'gone', now + 1000, 'choosing', now + 2000, 'choosing too');
+      expect(await figures(show)).toEqual({ status: 200, joined: 50, waiting: 20, letIn: 25, choosing: 2 });
+      // Who came late to a sold-out room was not called, and still there are more calls than people
+      await valkey.hset(queue, { called: 60 });
+      expect(await figures(show)).toMatchObject({ waiting: 0 });
+    });
+
+    it('stands in the list of events and on the page of each one, with the opening', async () => {
+      const salesOpenAt = inHours(2);
+      const { id } = (await withRoom({ salesOpenAt })).event;
+      const { shows } = (await organizer.api('GET', '/v1/events?limit=100')).json<{ shows: { id: string }[] }>();
+      const { show } = (await organizer.api('GET', `/v1/events/${id}/sales`)).json<{ show: object }>();
+      for (const row of [shows.find((one) => one.id === id), show]) expect(row).toMatchObject({ salesOpenAt, waitingRoom: true });
+    });
+
+    it('is only for the organization itself, and only for events with a waiting room', async () => {
+      const show = await withRoom();
+      const rival = await createOrganizer(t, 'rival');
+      expect((await figures(show, rival.api)).status).toBe(404);
+      expect((await figures(await publishedEvent(organizer.api))).status).toBe(404);
+      expect((await buyer.request('GET', `/v1/events/${show.event.id}/room`)).statusCode).toBe(403);
+    });
+  });
+
+  it('goes on with the other rooms when one cannot be reported', async () => {
+    const [broken, show] = [await withRoom(), await withRoom()];
+    // Whichever is asked for first, it is asked for beside the one that fails
+    for (const one of [broken, show]) await passFor(one);
+    const inventory = t.app.get(InventoryService);
+    const works = inventory.availability.bind(inventory);
+    const availability = vi.spyOn(inventory, 'availability').mockImplementation((orgId, eventId) => (eventId === broken.event.id ? Promise.reject(new Error('down')) : works(orgId, eventId)));
+    await valkey.del(roomKeys(show.event.id).event, reporter(broken));
     await expectReport(show, { status: 'on_sale' });
-    expect(await valkey.hdel(ROOMS_KEY, missing)).toBe(1); // it was asked for all the time
+    expect(availability.mock.calls.some(([, eventId]) => eventId === broken.event.id)).toBe(true);
+    expect(await valkey.hexists(ROOMS_KEY, broken.event.id)).toBe(1); // asked for again next time
+    availability.mockRestore();
   });
 
   it('tells the gate how long holds take, only those of buyers it let in', async () => {

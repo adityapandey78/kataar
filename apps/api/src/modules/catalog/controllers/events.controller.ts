@@ -3,7 +3,7 @@ import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { ChangeDescriptionDto, ChangeEventDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 
@@ -43,6 +43,12 @@ export class EventsController {
   @HttpCode(200)
   reopen(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.events.setSales(principal, id, 'on_sale');
+  }
+
+  /** Until sales have opened. */
+  @Put(':id/opening')
+  changeOpening(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeOpeningDto) {
+    return this.events.changeOpening(principal, id, body);
   }
 
   /** At any time, unlike the rest of an event: nobody bought a ticket at a wording. */

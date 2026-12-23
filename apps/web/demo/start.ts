@@ -8,7 +8,9 @@ import { openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 import { FAKE_RAZORPAY, FakePaymentProviders, type WebhookDelivery } from '../../api/test/fakes/payment-providers.ts';
 import { MAIL_URL, PASSWORD, until } from './client.ts';
 import { crowd } from './crowd.ts';
-import { ASHA, BUYERS, freshen, MEERA, seed, STORE } from './seed.ts';
+import { queue } from './queue.ts';
+import { ASHA, BUYERS, eventNamed, freshen, MEERA, QUEUE_OPENS_MS, seed, STORE } from './seed.ts';
+import { SHOWS } from './shows.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const PAYMENTS_PORT = 4620;
@@ -47,15 +49,19 @@ const keepPending = new Set<string>();
 void settleRefunds();
 await seed(db, fake, pay, keepPending);
 await freshen(db, pay);
+const queued = { ...SHOWS.find((show) => show.queue)!, opensAt: new Date(Date.now() + QUEUE_OPENS_MS) };
+const queuedId = await eventNamed(queued.name);
 process.stdout.write(`
 The demo is ready. The landing page logs you in as either of them.
   Landing    ${WEB_URL}
   Buyer      ${ASHA.email}, ${PASSWORD}
   Organizer  ${MEERA.email}, ${PASSWORD}
   Store      ${WEB_URL}/${STORE.slug}
+  Queue      ${WEB_URL}/${STORE.slug}/events/${queuedId} (opens at ${queued.opensAt.toLocaleTimeString()}, join before)
   Mail       ${MAIL_URL} (sign-in codes and tickets arrive here)
 
 `);
+void queue(queuedId).catch((error: unknown) => process.stderr.write(`Demo queue: ${String(error)}\n`));
 await crowd(BUYERS, pay);
 
 /** Serves the window's script, and pays orders by delivering the provider's signed webhook. */

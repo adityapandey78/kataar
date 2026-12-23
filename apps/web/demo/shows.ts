@@ -15,6 +15,10 @@ export interface DemoShow {
   orders?: { tickets: number; each: number };
   /** Not put on sale. */
   draft?: true;
+  /** Buyers wait in a queue, which opens again some minutes after every start of the demo. */
+  queue?: true;
+  /** Sales open by themselves, this many days from now. */
+  opensInDays?: number;
 }
 
 const rowsOf = (count: number, seats: number, grow = 0) => Array.from({ length: count }, (_, i) => ({ label: String.fromCharCode(65 + i), seats: seats + i * grow }));
@@ -93,6 +97,14 @@ export function nextWeekend(day: 6 | 7, hour: number): string {
 }
 
 export const SHOWS: DemoShow[] = [
+  {
+    name: 'One Night, No Encore', category: 'music', venueName: 'The Upper Room', city: 'Mumbai', startsAt: inDays(63, 21), venue: smallRoom(8, 14, 299_900), groupsSold: 0, queue: true,
+    description: 'A hundred and twelve chairs, one band and a set they will never play again. No phones, no recording, no second date.',
+  },
+  {
+    name: 'First Mango Festival', category: 'festival', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(84, 16), venue: standingRoom(400, 79_900), groupsSold: 0, opensInDays: 2,
+    description: 'Forty kinds of mango, six bands and a chutney contest with real judges. Come hungry and in old clothes.',
+  },
   // Created as a coming event, because nothing can be sold for a past one, and moved into the past afterwards
   {
     name: 'Monsoon Jazz', category: 'music', venueName: 'The Back Room', city: 'Mumbai', startsAt: inDays(3), venue: smallRoom(6, 10, 120_000), groupsSold: 0,

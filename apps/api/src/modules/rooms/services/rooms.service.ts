@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, NotFoundException, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { noteKey, type RoomEvent, roomKeys, type RoomPass, ROOMS_KEY, signNote } from '@kataar/shared';
+import { noteKey, type RoomEvent, type RoomFigures, roomKeys, type RoomPass, ROOMS_KEY, signNote } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { events } from '@/common/db/schema/index.js';
@@ -65,6 +65,28 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     return { pass: await signNote(await this.key, { purpose: 'pass', eventId, buyerId: userId, number: null, until: now.getTime() + PASS_MS }) };
   }
 
+  /** After the organizer changed the event, so that the gate does not go by the old one until the next report is due. */
+  refresh(orgId: string, eventId: string): Promise<void> {
+    return this.orWarn(eventId, async () => {
+      if ((await this.valkey.hget(ROOMS_KEY, eventId)) !== orgId) return;
+      // Whatever goes wrong now, or if a report that is on its way still tells the old, the next one is due at once
+      await this.valkey.del(reporterOf(eventId));
+      await this.renew(orgId, eventId);
+    });
+  }
+
+  /** The queue in numbers, for its organizer. All zero until someone joins. */
+  async figures(orgId: string, eventId: string): Promise<RoomFigures> {
+    if (!(await this.find(orgId, eventId))) throw noRoom();
+    const { last, queue, inside } = roomKeys(eventId);
+    const [joined, [called, arrived], choosing] = await Promise.all([
+      this.valkey.get(last).then(Number),
+      this.valkey.hmget(queue, 'called', 'arrived').then((counts) => counts.map(Number)),
+      this.valkey.zcount(inside, this.clock.now().getTime(), '+inf'),
+    ]);
+    return { joined, waiting: Math.max(0, joined - called!), letIn: arrived!, choosing };
+  }
+
   /** Tells the gate about every room. Of all processes, whoever comes to a room first does it. */
   async reportAll(): Promise<void> {
     const rooms = Object.entries(await this.valkey.hgetall(ROOMS_KEY));
@@ -80,17 +102,26 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   // ponytail: an organization's rooms one after the other. Once one has hundreds open at the same time, do a few of them side by side.
   private async reportEach(orgId: string, eventIds: string[]): Promise<void> {
     for (const eventId of eventIds) {
-      try {
-        const reporter = `room:{${eventId}}:reporter`;
-        if (!(await this.valkey.set(reporter, '1', 'PX', REPORT_MS - 100, 'NX'))) continue;
-        const event = await this.report(orgId, eventId);
-        const now = this.clock.now().getTime();
-        if (event.startsAt <= now) await this.valkey.hdel(ROOMS_KEY, eventId);
-        else await this.valkey.pexpire(reporter, untilNextReport(event, now) - 100);
-      } catch (error) {
-        // One room's trouble is not the others'
-        this.logger.warn(`Waiting room ${eventId} not reported: ${describeError(error)}`);
-      }
+      // One room's trouble is not the others'
+      await this.orWarn(eventId, async () => {
+        if (await this.valkey.set(reporterOf(eventId), '1', 'PX', REPORT_MS - 100, 'NX')) await this.renew(orgId, eventId);
+      });
+    }
+  }
+
+  private async renew(orgId: string, eventId: string): Promise<void> {
+    const event = await this.report(orgId, eventId);
+    const now = this.clock.now().getTime();
+    if (!event) await this.valkey.del(roomKeys(eventId).event); // switched off: the gate must not go on with it
+    if (!event || event.startsAt <= now) await this.valkey.hdel(ROOMS_KEY, eventId);
+    else await this.valkey.pexpire(reporterOf(eventId), untilNextReport(event, now) - 100);
+  }
+
+  private async orWarn(eventId: string, work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      this.logger.warn(`Waiting room ${eventId} not reported: ${describeError(error)}`);
     }
   }
 
@@ -110,18 +141,25 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
 
   private async openNow(orgId: string, eventId: string): Promise<RoomEvent> {
     const event = await this.report(orgId, eventId);
+    if (!event) throw noRoom();
     if (event.startsAt > this.clock.now().getTime()) await this.valkey.hset(ROOMS_KEY, eventId, orgId);
     return event;
   }
 
-  private async report(orgId: string, eventId: string): Promise<RoomEvent> {
+  private async find(orgId: string, eventId: string) {
     const [found] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({ status: events.status, opensAt: events.salesOpenAt, startsAt: events.startsAt })
         .from(events)
         .where(and(eq(events.id, eventId), eq(events.waitingRoom, true))),
     );
-    if (!found || found.status === 'draft') throw new NotFoundException('This event has no waiting room');
+    return found && found.status !== 'draft' ? { ...found, status: found.status } : null;
+  }
+
+  /** Null when this organization has no such event, or it has no waiting room. */
+  private async report(orgId: string, eventId: string): Promise<RoomEvent | null> {
+    const found = await this.find(orgId, eventId);
+    if (!found) return null;
     const now = this.clock.now().getTime();
     const startsAt = found.startsAt.getTime();
     // Counting takes a look at every seat, which an event that sells nothing any more does not need
@@ -138,6 +176,11 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     return sections.reduce((sum, { available }) => sum + available, 0);
   }
 }
+
+/** Which process reports the room, until the next report is due. */
+const reporterOf = (eventId: string) => `room:{${eventId}}:reporter`;
+
+const noRoom = () => new NotFoundException('This event has no waiting room');
 
 /** The report before the opening is due when it opens, so that from then on the gate has one that is new. */
 function untilNextReport({ status, opensAt }: RoomEvent, now: number): number {

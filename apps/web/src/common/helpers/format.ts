@@ -60,6 +60,12 @@ export function formatDayTime(iso: string, timeZone: string): string {
   return `${formatDay(iso, timeZone)}, ${eventDate(iso, timeZone).time}`;
 }
 
+/** For something near, where the weekday says no more: 2 Jan, 12:00 pm. */
+export function formatDateTime(iso: string, timeZone: string): string {
+  const { day, month, time } = eventDate(iso, timeZone);
+  return `${day} ${month}, ${time}`;
+}
+
 /** Seconds as m:ss, never below zero. */
 export function formatCountdown(seconds: number): string {
   const left = Math.max(0, Math.floor(seconds));

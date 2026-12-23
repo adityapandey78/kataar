@@ -30,9 +30,12 @@ export function assertSalesOpen(salesOpenAt: Date | null, now: Date): void {
   if (salesOpenAt && now.getTime() < salesOpenAt.getTime()) throw new ConflictError('hold.sales_not_open', 'Sales for this event have not opened yet', { salesOpenAt });
 }
 
-/** For an event with a waiting room, only the gate lets buyers in. */
-export function assertAdmitted(event: { waitingRoom: boolean }, admittedAt: Date | null): void {
-  if (event.waitingRoom && !admittedAt) throw new ConflictError('hold.not_admitted', 'This event has a waiting room. Wait for your turn there first');
+/**
+ * For an event with a waiting room, only the gate lets buyers in. A turn from before the opening does not count: the opening was
+ * moved after the gate had already begun, and there is a new draw.
+ */
+export function assertAdmitted(event: { waitingRoom: boolean; salesOpenAt: Date | null }, admittedAt: Date | null): void {
+  if (event.waitingRoom && (!admittedAt || admittedAt < (event.salesOpenAt ?? admittedAt))) throw new ConflictError('hold.not_admitted', 'This event has a waiting room. Wait for your turn there first');
 }
 
 /** Buyers buy online until the event starts. The organizer can go on selling at the door. */

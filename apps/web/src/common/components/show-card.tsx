@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { PlacesLeft } from '@kataar/shared';
 import { Poster } from '@/common/components/poster';
 import { CATEGORIES } from '@/common/constants/categories';
-import { formatDayTime, formatFrom } from '@/common/helpers/format';
+import { formatDateTime, formatDayTime, formatFrom } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
 
@@ -43,7 +43,8 @@ function Price({ event, left }: Pick<Props, 'event' | 'left'>) {
   return (
     <p className="figures mt-2 flex flex-wrap gap-x-3 font-bold">
       {formatFrom(event.cheapest)}
-      {left === 'few' && <span className="text-alert">Few left</span>}
+      {event.salesOpenAt && <span>Opens {formatDateTime(event.salesOpenAt, event.venue.timezone)}</span>}
+      {left === 'few' && !event.salesOpenAt && <span className="text-alert">Few left</span>}
     </p>
   );
 }

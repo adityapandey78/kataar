@@ -102,6 +102,22 @@ describe('storefront (e2e)', () => {
       });
     });
 
+    it('says when sales open, until they have', async () => {
+      const [startsAt, salesOpenAt] = [172_800_000, 3_600_000].map((ms) => new Date(t.clock.now().getTime() + ms).toISOString());
+      const { event } = await publishedEvent(organizer.api, smallTheatre, { startsAt, salesOpenAt });
+      const seen = async () => {
+        const anyone = new Client(t.http);
+        const { events } = (await anyone.request('GET', store)).json<{ events: { id: string; salesOpenAt: string | null }[] }>();
+        const { salesOpenAt: opensAt, now } = (await anyone.request('GET', `${store}/events/${event.id}`)).json<{ salesOpenAt: string | null; now: string }>();
+        return { listed: events.find(({ id }) => id === event.id)?.salesOpenAt, opensAt, now };
+      };
+      const before = await seen();
+      expect(before).toMatchObject({ listed: salesOpenAt, opensAt: salesOpenAt });
+      expect(Math.abs(Date.parse(before.now) - t.clock.now().getTime())).toBeLessThan(60_000);
+      t.clock.advance(3600);
+      expect(await seen()).toMatchObject({ listed: null, opensAt: null });
+    });
+
     it('sells nothing while sales are closed, but lets someone who is paying finish', async () => {
       const onSale = await driver.theatre();
       const [paying, late] = [await signInWithCode(t, uniqueEmail('paying')), await signInWithCode(t, uniqueEmail('late'))];

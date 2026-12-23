@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Page, request } from '@playwright/test';
-import type { EventCategory } from '@kataar/shared';
-import { API_URL, FAKE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
+import type { EventCategory, Json, RoomFigures, RoomView } from '@kataar/shared';
+import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
 import { theatre } from '@e2e/venues';
 
 export const uniqueEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
@@ -63,10 +63,12 @@ interface ShowSettings {
   name?: string;
   category?: EventCategory;
   city?: string;
+  salesOpenAt?: string;
+  waitingRoom?: boolean;
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, city }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, city, salesOpenAt, waitingRoom }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `show-${randomUUID().slice(0, 8)}`;
@@ -86,6 +88,8 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     name,
     category,
     startsAt: '2030-01-15T14:30:00.000Z',
+    salesOpenAt,
+    waitingRoom,
     ticketTypes: [...Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor)].map(([priceMinor, group]) => ({
       name: group.length > 1 ? `Tier ${priceMinor}` : group[0]![1].name,
       priceMinor: free ? 0 : priceMinor,
@@ -96,6 +100,28 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
   await post(api, `/v1/events/${event.id}/publish`);
   return { organizer: api, email, eventId: event.id, slug, name, path: `/${slug}/events/${event.id}` };
 }
+
+/** The organizer lets sales open now, or at another time. */
+export async function openSales({ organizer, eventId }: Show, { waitingRoom, at = null }: { waitingRoom: boolean; at?: string | null }): Promise<void> {
+  const answer = await organizer.put(`/v1/events/${eventId}/opening`, { data: { salesOpenAt: at, waitingRoom } });
+  expect(answer.ok()).toBe(true);
+}
+
+/** What the gate tells everyone who waits. */
+export const roomOf = async ({ organizer, eventId }: Show) => (await (await organizer.get(`${GATE_URL}/rooms/${eventId}`)).json()) as Json<RoomView>;
+
+/** What the organizer sees of the queue. */
+export const queueOf = async ({ organizer, eventId }: Show) => (await (await organizer.get(`/v1/events/${eventId}/room`)).json()) as RoomFigures;
+
+/** The buyer goes to another tab, or comes back. */
+export const lookAway = (page: Page, away: boolean) =>
+  page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, away ? 'hidden' : 'visible');
+
+/** What this browser has kept of whoever is signed in. */
+export const keptKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('kataar:')));
 
 /** Signs in on the page the browser is on, with the code from the email. */
 export async function signInWithCode(page: Page, email = uniqueEmail('buyer')): Promise<string> {

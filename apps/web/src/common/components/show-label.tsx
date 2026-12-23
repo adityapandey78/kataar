@@ -6,6 +6,7 @@ const LOOKS: Readonly<Record<ShowState, string>> = {
   over: 'text-mute',
   started: 'text-mute',
   closed: 'text-mute',
+  opens_later: '',
   sold_out: 'stamp my-1.5 px-2 py-1 text-[0.8125rem] leading-none uppercase',
   all_taken: 'text-alert',
   nearly_gone: 'text-alert',

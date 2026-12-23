@@ -52,9 +52,14 @@ describe('assertSalesOpen', () => {
 
 describe('assertAdmitted', () => {
   it('asks buyers of an event with a waiting room, and only those, to be let in first', () => {
-    expect(errorCode(() => assertAdmitted({ waitingRoom: true }, null))).toBe('hold.not_admitted');
-    expect(() => assertAdmitted({ waitingRoom: true }, now)).not.toThrow();
-    expect(() => assertAdmitted({ waitingRoom: false }, null)).not.toThrow();
+    expect(errorCode(() => assertAdmitted({ waitingRoom: true, salesOpenAt: null }, null))).toBe('hold.not_admitted');
+    expect(() => assertAdmitted({ waitingRoom: true, salesOpenAt: null }, now)).not.toThrow();
+    expect(() => assertAdmitted({ waitingRoom: false, salesOpenAt: now }, null)).not.toThrow();
+  });
+
+  it('counts only turns that began once sales had opened', () => {
+    expect(errorCode(() => assertAdmitted({ waitingRoom: true, salesOpenAt: now }, secondsFromNow(-1)))).toBe('hold.not_admitted');
+    expect(() => assertAdmitted({ waitingRoom: true, salesOpenAt: now }, now)).not.toThrow();
   });
 });
 

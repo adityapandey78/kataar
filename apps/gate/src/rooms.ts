@@ -3,11 +3,13 @@ import type { Redis } from 'ioredis';
 import { ADMISSION_MS, commitmentTo, positionOf, type RoomEvent, ROOMS_KEY, type RoomState, type RoomView } from '@kataar/shared';
 import { capacity, FIRST_RATE, nextCall } from './calling.ts';
 import { gateKeys } from './keys.ts';
-import { ADMIT, CALL, DRAW, JOIN } from './scripts.ts';
+import { ADMIT, CALL, DRAW, JOIN, UNDO_DRAW } from './scripts.ts';
 
 const TICK_MS = 1000;
 /** Whoever was called and is not here after this long is not waited for. */
 const EXPECTED_MS = 30_000;
+/** So far the clocks of two gates may be apart. */
+const CLOCKS_APART_MS = 5_000;
 /** How long a room is kept once its event starts. */
 const KEPT_MS = 24 * 60 * 60 * 1000;
 
@@ -34,8 +36,8 @@ interface Options {
 /** Hands out numbers and calls them. All state is in Valkey, so any number of processes can do this side by side. */
 export class Rooms {
   private readonly rooms = new Map<string, Room>();
-  /** Every event with a room, also those no API has told us about yet. */
-  private listed = new Set<string>();
+  /** Every event with a room, also those no API has told us about yet. Null until this process has read the list. */
+  private listed: ReadonlySet<string> | null = null;
   private readonly options: Options;
   private timer: NodeJS.Timeout | null = null;
   private ticking: Promise<void> | null = null;
@@ -59,23 +61,28 @@ export class Rooms {
     await this.ticking;
   }
 
-  /** Anyone may ask this, about any id, so an unknown one is not worth a question to Valkey. */
-  async view(eventId: string): Promise<RoomView | null> {
-    const room = this.listed.has(eventId) ? await this.find(eventId) : null;
-    if (!room) return null;
+  /**
+   * Anyone may ask this, about any id and all the time, so it is answered from memory and never asks Valkey. Null when there is no
+   * such room. To someone who waits that means that their place is lost, so a gate that cannot know it yet says 'unread'.
+   */
+  view(eventId: string): RoomView | 'unread' | null {
+    const room = this.rooms.get(eventId);
+    if (!room) return this.listed?.has(eventId) === false ? null : 'unread';
     const now = this.options.now();
     const { event, called, commitment, seed, size } = room;
-    const draw = size === null ? null : { seed, size };
-    return { state: stateOf(room, now), opensAt: event.opensAt === null ? null : new Date(event.opensAt), called, commitment, draw, now: new Date(now) };
+    const state = stateOf(room, now);
+    const draw = size === null || state === 'waiting' ? null : { seed, size };
+    return { state, opensAt: event.opensAt === null ? null : new Date(event.opensAt), called, commitment, draw, now: new Date(now) };
   }
 
   /** The buyer's number, and whether it is a new one. Null when there is no room to join, or not any more. */
   async join(eventId: string, buyerId: string): Promise<{ number: number; isNew: boolean; until: number } | null> {
+    const now = this.options.now();
     const room = await this.find(eventId);
-    if (!room || stateOf(room, this.options.now()) === 'closed') return null;
+    if (!room || stateOf(room, now) === 'closed') return null;
     const { startsAt } = room.event;
     const keys = gateKeys(eventId);
-    const [number, isNew] = (await this.options.valkey.eval(JOIN, 2, keys.places, keys.last, startsAt + KEPT_MS, buyerId)) as [number, number];
+    const [number, isNew] = (await this.options.valkey.eval(JOIN, 3, keys.places, keys.last, keys.admitted, startsAt + KEPT_MS, buyerId, now)) as [number, number];
     return { number, isNew: isNew === 1, until: startsAt };
   }
 
@@ -83,22 +90,31 @@ export class Rooms {
     const { valkey } = this.options;
     const now = this.options.now();
     const room = await this.find(eventId);
-    if (!room || stateOf(room, now) === 'closed') return { refused: 'closed' };
+    const state = room && stateOf(room, now);
+    if (!room || state === 'closed') return { refused: 'closed' };
     const { seed, size, called } = room;
-    if (size === null || (await positionOf(number, { seed, size })) > called) return { refused: 'not_called' };
+    if (state === 'waiting' || size === null || (await positionOf(number, { seed, size })) > called) return { refused: 'not_called' };
 
     const keys = gateKeys(eventId);
     const { startsAt, placesLeft } = room.event;
-    const until = Math.min(now + ADMISSION_MS, startsAt);
+    const until = now + ADMISSION_MS; // also when the event starts before that: the API tells from it when the turn began
     const answer = String(await valkey.eval(ADMIT, 4, keys.admitted, keys.inside, keys.places, keys.queue, startsAt + KEPT_MS, buyerId, number, now, until, capacity(placesLeft)));
-    return answer === 'used' || answer === 'full' ? { refused: answer } : { until: Number(answer) };
+    switch (answer) {
+      case 'not_called':
+      case 'used':
+      case 'full':
+        return { refused: answer };
+      default:
+        return { until: Number(answer) };
+    }
   }
 
   /** Reads every room again, opens those whose time has come, and calls the next ones. */
   async tick(): Promise<void> {
     const eventIds = await this.options.valkey.hkeys(ROOMS_KEY);
-    this.listed = new Set(eventIds);
-    for (const eventId of this.rooms.keys()) if (!this.listed.has(eventId)) this.rooms.delete(eventId);
+    const listed = new Set(eventIds);
+    this.listed = listed;
+    for (const eventId of this.rooms.keys()) if (!listed.has(eventId)) this.rooms.delete(eventId);
     const results = await Promise.allSettled(eventIds.map((eventId) => this.advance(eventId)));
     for (const result of results) if (result.status === 'rejected') this.options.onError(result.reason);
   }
@@ -111,6 +127,8 @@ export class Rooms {
     const keys = gateKeys(eventId);
     if (size === null && (event.opensAt === null || now() >= event.opensAt)) {
       await valkey.eval(DRAW, 2, keys.queue, keys.last, event.startsAt + KEPT_MS);
+    } else if (size !== null && stateOf(room, now()) === 'waiting') {
+      await valkey.eval(UNDO_DRAW, 5, keys.queue, keys.event, keys.admitted, keys.inside, keys.calls, now(), CLOCKS_APART_MS);
     } else if (size !== null && stateOf(room, now()) === 'open') {
       // One process a second, whichever is first
       if (!(await valkey.set(keys.caller, '1', 'PX', TICK_MS - 100, 'NX'))) return;
@@ -185,6 +203,7 @@ export class Rooms {
 
 function stateOf({ event, size }: Room, now: number): RoomState {
   if (event.status === 'closed' || now >= event.startsAt) return 'closed';
-  if (size === null) return 'waiting';
+  // Drawn or not: the organizer may have moved the opening in the very second of the draw
+  if (size === null || (event.opensAt !== null && now < event.opensAt)) return 'waiting';
   return event.placesLeft > 0 ? 'open' : 'sold_out';
 }

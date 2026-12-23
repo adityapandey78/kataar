@@ -3,8 +3,14 @@
 const KEEP = `
   for _, key in ipairs(KEYS) do redis.call('PEXPIREAT', key, ARGV[1]) end`;
 
-// KEYS: places, last. ARGV: keep until, buyer. One number for each buyer, however often they ask.
+// KEYS: places, last, admitted. ARGV: keep until, buyer, now. One number for each buyer, however often they ask, and a new one
+// after their turn.
 export const JOIN = `
+  local ends = redis.call('HGET', KEYS[3], ARGV[2])
+  if ends and tonumber(ends) <= tonumber(ARGV[3]) then
+    redis.call('HDEL', KEYS[3], ARGV[2])
+    redis.call('HDEL', KEYS[1], ARGV[2])
+  end
   local known = redis.call('HGET', KEYS[1], ARGV[2])
   if known then return {tonumber(known), 0} end
   local number = redis.call('INCR', KEYS[2])
@@ -15,6 +21,15 @@ export const JOIN = `
 export const DRAW = `
   redis.call('HSETNX', KEYS[1], 'size', redis.call('GET', KEYS[2]) or 0)${KEEP}`;
 
+// KEYS: queue, event, admitted, inside, calls. ARGV: now, how far a gate's clock may be behind. For an opening that was moved after
+// the draw: everyone who has a number by then is to be in the next one. The seed stays, so that nobody's place becomes worthless.
+export const UNDO_DRAW = `
+  local event = redis.call('GET', KEYS[2])
+  local opensAt = event and cjson.decode(event).opensAt
+  if type(opensAt) ~= 'number' or opensAt <= tonumber(ARGV[1]) + tonumber(ARGV[2]) then return end
+  redis.call('HDEL', KEYS[1], 'size', 'called', 'arrived', 'rate')
+  redis.call('DEL', KEYS[3], KEYS[4], KEYS[5])`;
+
 // KEYS: queue, calls. ARGV: keep until, called before, called now, rate, the oldest call to remember, now, this call.
 // Only one of two processes that read the same number may raise it.
 export const CALL = `
@@ -24,8 +39,9 @@ export const CALL = `
   redis.call('ZADD', KEYS[2], ARGV[6], ARGV[7])${KEEP}`;
 
 // KEYS: admitted, inside, places, queue. ARGV: keep until, buyer, number, now, until, how many may be inside.
-// Answers until when they may choose, or why not. A place lets its buyer in once.
+// Answers until when they may choose, or why not. A place lets its buyer in once. Another process may have undone the draw.
 export const ADMIT = `
+  if redis.call('HEXISTS', KEYS[4], 'size') == 0 then return 'not_called' end
   local ends = redis.call('HGET', KEYS[1], ARGV[2])
   if ends and tonumber(ends) > tonumber(ARGV[4]) then return ends end
   if redis.call('HGET', KEYS[3], ARGV[2]) ~= ARGV[3] then return 'used' end

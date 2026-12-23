@@ -1,42 +1,74 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { type CSSProperties, memo, useState } from 'react';
 import { ButtonLink } from '@/common/components/button';
+import { Connection } from '@/common/components/connection';
 import { Headline } from '@/common/components/headline';
 import { Notice } from '@/common/components/notice';
 import { Poster } from '@/common/components/poster';
 import { ActionLink } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
 import { CATEGORIES } from '@/common/constants/categories';
-import { eventDate } from '@/common/helpers/format';
+import { eventDate, formatDateTime } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
 import { About } from '@/modules/event/components/about';
+import { Opening } from '@/modules/event/components/opening';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
 import { VenueMap } from '@/modules/event/components/venue-map';
+import { WaitingRoom } from '@/modules/event/components/waiting-room';
+
+/** While a clock runs the page is drawn every second, and its large drawings need not be. */
+const StillPoster = memo(Poster);
+
+const scrolling = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
 /** Brings a standing section's row into view, where its places are chosen. */
 function showInList(sectionId: string) {
   const row = document.getElementById(`section-${sectionId}`);
   const folded = row?.closest('details');
   if (folded) folded.open = true;
-  row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  row?.scrollIntoView({ block: 'center', behavior: scrolling() });
+}
+
+/** To the seats, with the keyboard as well. */
+function lookAtSeats() {
+  const heading = document.getElementById('sections');
+  heading?.scrollIntoView({ behavior: scrolling() });
+  heading?.focus({ preventScroll: true });
+}
+
+/** What the map answers when a free seat is tapped too early. */
+function whyNotYet({ event, viewer, opensAt, room }: EventScreenProps): string | null {
+  if (opensAt !== null) return `Sales open ${formatDateTime(opensAt, event.venue.timezone)}`;
+  if (room !== null && room.step.name !== 'inside') return 'Choose when it is your turn';
+  return viewer === null ? 'Sign in to choose seats' : null;
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, exploreHref, event, viewer, signInHref, live, availability, map, openSection, activeHoldHref, selection, busy, error, onToggleSeat } = props;
+  const { storeSlug, storeName, exploreHref, event, viewer, signInHref, live, availability, map, openSection, activeHoldHref, selection, busy, error, opensAt, room, onToggleSeat } = props;
   const { weekday, day, month, year, time } = eventDate(event.startsAt, event.venue.timezone);
   const closed = event.status === 'closed';
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
-  const canChoose = viewer !== null && !closed && !soldOut && activeHoldHref === null;
+  const inside = room?.step.name === 'inside';
+  const open = !closed && opensAt === null && (room === null || inside);
+  const known = room === null || inside;
+  const canChoose = open && viewer !== null && !soldOut && activeHoldHref === null;
+  // Someone who saw the countdown sees it turn into the opening. Whoever comes later finds the usual page.
+  const [sawCountdown] = useState(opensAt !== null);
+  const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
+  const waits = !closed && (room !== null || showsOpening);
+  // Said where someone is looking: at the top while they wait, at the seats once they choose
+  const whileWaiting = open || closed ? null : error;
+  const about = event.description && <About text={event.description} />;
 
   return (
     <div className="ambient" style={{ '--glow': paletteFor(event.id).ground, '--glow-x': '78%' } as CSSProperties}>
       <div className="relative lg:hidden">
-        <Poster seed={event.id} className="h-[23rem] !rounded-none [mask-image:linear-gradient(#000_50%,transparent_96%)]" />
+        <StillPoster seed={event.id} className={`${waits ? 'h-[13rem]' : 'h-[23rem]'} !rounded-none [mask-image:linear-gradient(#000_50%,transparent_96%)]`} />
         <div aria-hidden className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-canvas/90 to-transparent" />
       </div>
       <div className="mx-auto grid max-w-[84rem] px-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-20 lg:px-10 lg:pt-32">
@@ -73,19 +105,24 @@ export function EventScreen(props: EventScreenProps) {
               </dd>
             </div>
           </dl>
-          {event.description && <About text={event.description} />}
+
+          {!closed && room !== null && <WaitingRoom {...props} room={room} soldOut={soldOut} error={whileWaiting} />}
+          {showsOpening && <Opening {...props} error={whileWaiting} soldOut={soldOut} choosing={selection.count > 0} onLook={lookAtSeats} />}
+          {/* Nobody whose turn has come should have to get past it to the seats */}
+          {room === null && about}
 
           {closed && <Verdict title="Sales have closed" body="Tickets for this event are no longer on sale. If you already have one, it is in My tickets." />}
-          {!closed && soldOut && <Verdict title="Sold out" body="Every place is taken. Seats come back when someone runs out of time to pay, and this page updates by itself when they do." />}
+          {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. Seats come back when someone runs out of time to pay, and this page updates by itself when they do." />}
 
           <section aria-labelledby="sections" className="mt-12">
             <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
-              <h2 id="sections" className="text-2xl font-bold tracking-[-0.02em] lg:text-3xl">
-                {closed || soldOut ? 'Tickets' : 'Choose your place'}
+              <h2 id="sections" tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
+                {headingFor(open, closed || soldOut)}
               </h2>
-              {!closed && <Connection live={live} />}
+              {!closed && known && <Connection live={live} />}
             </div>
-            {!closed && viewer === null && !soldOut && (
+            {!closed && room !== null && <p className="mt-4 text-mute">{known ? 'Every place shown as free is free right now.' : 'Have a look around while you wait. Which places are free shows when it is your turn.'}</p>}
+            {open && viewer === null && !soldOut && (
               <Prompt text="Sign in first, so the seats you choose are held in your name.">
                 <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
                   Sign in to choose
@@ -103,8 +140,9 @@ export function EventScreen(props: EventScreenProps) {
               <VenueMap
                 map={map}
                 sections={event.sections}
+                known={known}
                 canChoose={canChoose && !busy}
-                whyNot={viewer === null ? 'Sign in to choose seats' : null}
+                whyNot={whyNotYet(props)}
                 limit={selection.count >= event.maxTicketsPerHold ? event.maxTicketsPerHold : null}
                 onToggleSeat={onToggleSeat}
                 onStandingSection={showInList}
@@ -116,31 +154,32 @@ export function EventScreen(props: EventScreenProps) {
                   <span className="group-open:hidden">Show all {event.sections.length} sections</span>
                   <span className="hidden group-open:inline">Hide the sections</span>
                 </summary>
-                <SectionList {...props} canChoose={canChoose} closed={closed} />
+                <SectionList {...props} canChoose={canChoose} closed={closed} known={known} />
               </details>
             ) : (
-              <SectionList {...props} canChoose={canChoose} closed={closed} />
+              <SectionList {...props} canChoose={canChoose} closed={closed} known={known} />
             )}
           </section>
 
-          {error && openSection === null && (
+          {error && (open || closed) && openSection === null && (
             <div className="mt-6">
               <Notice error>{error}</Notice>
             </div>
           )}
+          {room !== null && about}
 
           <p className="mt-14 border-t border-line pt-5 text-mute">
             Sold by {storeName}. <TextLink href={`/${storeSlug}`}>See everything they sell</TextLink>
           </p>
 
-          {canChoose && selection.count > 0 && openSection === null && (
+          {canChoose && (inside || selection.count > 0) && openSection === null && (
             <div className="sticky bottom-4 z-20 mt-10 lg:bottom-6">
-              <SelectionBar {...props} />
+              <SelectionBar {...props} onLook={lookAtSeats} />
             </div>
           )}
         </div>
         <div className="max-lg:hidden">
-          <Poster seed={event.id} name={event.name} className="sticky top-10 aspect-[4/5] rotate-[1.5deg]" />
+          <StillPoster seed={event.id} name={event.name} className="sticky top-10 aspect-[4/5] rotate-[1.5deg]" />
         </div>
       </div>
       {canChoose && openSection && <SeatSheet {...props} openSection={openSection} />}
@@ -148,13 +187,9 @@ export function EventScreen(props: EventScreenProps) {
   );
 }
 
-function Connection({ live }: { live: boolean }) {
-  return (
-    <output className={`flex shrink-0 items-center gap-2 text-[0.9375rem] font-semibold ${live ? 'text-mute' : 'text-alert'}`}>
-      {live ? <span aria-hidden className="size-2 rounded-full bg-ink" /> : <span aria-hidden className="spinner !size-3.5" />}
-      {live ? 'Live' : 'Reconnecting'}
-    </output>
-  );
+function headingFor(open: boolean, over: boolean): string {
+  if (over) return 'Tickets';
+  return open ? 'Choose your place' : 'Places and prices';
 }
 
 /** What to do before seats can be chosen. In the page, not floating over it, so it never covers the map. */
@@ -170,8 +205,8 @@ function Prompt({ text, children }: { text: string; children: React.ReactNode })
 function Verdict({ title, body }: { title: string; body: string }) {
   return (
     <div className="mt-12">
-      <p className="display text-5xl text-rani lg:text-6xl">{title}</p>
-      <p className="mt-4 max-w-lg text-lg text-mute">{body}</p>
+      <h2 className="display text-5xl text-rani lg:text-6xl">{title}</h2>
+      <output className="mt-4 block max-w-lg text-lg text-mute">{body}</output>
     </div>
   );
 }

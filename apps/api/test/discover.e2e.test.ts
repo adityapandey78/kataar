@@ -63,6 +63,7 @@ describe('discovering events (e2e)', () => {
     expect(events[0]).toEqual({
       id: expect.any(String),
       name: 'Raga Dawn',
+      salesOpenAt: null,
       startsAt: '2030-03-01T03:30:00.000Z',
       status: 'on_sale',
       category: 'music',

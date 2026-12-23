@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
 import { CATEGORIES } from '@/common/constants/categories';
-import { eventDate, formatMoney, formatPrice, plural } from '@/common/helpers/format';
-import { CURRENCY, type EventForm, ifAllSell, placesOf, startOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { eventDate, formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
+import { CURRENCY, type EventForm, ifAllSell, openingOf, placesOf, startOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
 const SECTIONS_NAMED = 4;
@@ -49,8 +49,26 @@ export function ReviewStep({ form, venue, seed, onChange }: { form: EventForm; v
           Up to {plural(form.maxTickets, 'ticket')} in one order, {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.
         </p>
       </Part>
+      <Part title="Opening" step="tickets" onChange={onChange}>
+        <Opening form={form} venue={venue} />
+      </Part>
     </div>
   );
+}
+
+function Opening({ form, venue }: { form: EventForm; venue: Venue }) {
+  const opening = openingOf(form, venue.timezone);
+  return (
+    <>
+      <p className="figures text-lg font-bold">{opening === null ? 'Sales open as soon as it is on sale' : `Sales open ${formatDayTime(new Date(opening).toISOString(), venue.timezone)}`}</p>
+      <p className="text-mute">{roomWords(form.waitingRoom, opening !== null)}</p>
+    </>
+  );
+}
+
+function roomWords(waitingRoom: boolean, opensLater: boolean): string {
+  if (!waitingRoom) return 'No waiting room. Everyone can choose at the same time.';
+  return opensLater ? 'With a waiting room. Everyone who joins before then gets a random place in line.' : 'With a waiting room. Buyers stand in line in the order they come.';
 }
 
 /** Which sections a ticket is for, unless its name says so already. */

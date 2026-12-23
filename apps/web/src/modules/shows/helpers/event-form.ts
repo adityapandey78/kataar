@@ -12,6 +12,7 @@ export const CURRENCY = 'INR';
 const PRICE = { min: 100, max: 50_000_000 };
 const PRICE_RULE = 'Use ₹0, or a price from ₹1 to ₹5,00,000.';
 const HOME_ZONE = 'Asia/Kolkata';
+const PASSED = 'That time has passed. Choose a later one.';
 
 export interface EventForm {
   name: string;
@@ -25,14 +26,16 @@ export interface EventForm {
   tickets: Record<string, { name: string; price: string }>;
   maxTickets: number;
   holdSeconds: number;
-  // Set through the API only, until this form shows them. Kept here so that saving does not take them away
-  salesOpenAt: string | null;
+  /** Whether sales open by themselves at a set time, or as soon as the event is put on sale. */
+  opensLater: boolean;
+  opensDate: string | null;
+  opensTime: string | null;
   waitingRoom: boolean;
 }
 
 export const aboutProblem = (words: string): string | null => (words.trim().length > MAX_EVENT_DESCRIPTION ? `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.` : null);
 
-export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, holdSeconds: 480, salesOpenAt: null, waitingRoom: false };
+export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -89,6 +92,22 @@ export const ifAllSell = (types: TicketType[]) => types.reduce((sum, { priceMino
 /** Null until a date and a time are chosen. */
 export const startOf = ({ date, time }: EventForm, venue: Venue | null): number | null => (date && time ? momentAt(date, time, venue?.timezone ?? HOME_ZONE) : null);
 
+/** When sales open by themselves; null when they open with the event, or while it is not chosen. */
+export const openingOf = ({ opensLater, opensDate, opensTime }: Pick<EventForm, 'opensLater' | 'opensDate' | 'opensTime'>, timezone: string): number | null =>
+  opensLater && opensDate && opensTime ? momentAt(opensDate, opensTime, timezone) : null;
+
+export function openingErrors(form: Pick<EventForm, 'opensLater' | 'opensDate' | 'opensTime'>, start: number | null, timezone: string, now: number): Errors {
+  const errors: Errors = {};
+  if (!form.opensLater) return errors;
+  if (!form.opensDate) errors.opensDate = 'Choose the day sales open.';
+  if (!form.opensTime) errors.opensTime = 'Choose the time sales open.';
+  const opening = openingOf(form, timezone);
+  if (opening === null) return errors;
+  if (opening <= now) errors.opensTime = PASSED;
+  else if (start !== null && opening >= start) errors.opensTime = 'Sales must open before the event starts.';
+  return errors;
+}
+
 function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors {
   const errors: Errors = {};
   if (!form.name.trim()) errors.name = 'Give the event a name.';
@@ -96,15 +115,15 @@ function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors
   if (!form.date) errors.date = 'Choose a date.';
   const start = startOf(form, venue);
   if (!form.time) errors.time = 'Choose a start time.';
-  else if (start !== null && start <= now) errors.time = 'That time has passed. Choose a later one.';
+  else if (start !== null && start <= now) errors.time = PASSED;
   const tooLong = aboutProblem(form.about);
   if (tooLong) errors.about = tooLong;
   return errors;
 }
 
-function ticketErrors(form: EventForm, venue: Venue | null): Errors {
-  const errors: Errors = {};
-  if (!venue) return errors;
+function ticketErrors(form: EventForm, venue: Venue | null, now: number): Errors {
+  if (!venue) return {};
+  const errors = openingErrors(form, startOf(form, venue), venue.timezone, now);
   const prices = new Map<string, number>();
   for (const { section, name, price } of ticketRows(form, venue)) {
     const key = keyOf(name);
@@ -127,7 +146,7 @@ export function errorsIn(step: Step, form: EventForm, venue: Venue | null, now: 
     case 'venue':
       return venue ? {} : { venue: 'Choose a venue, or add one.' };
     case 'tickets':
-      return ticketErrors(form, venue);
+      return ticketErrors(form, venue, now);
     case 'review':
       return {};
   }
@@ -155,6 +174,7 @@ export interface EventBody {
 /** What the API is sent. Only for a form without errors. */
 export function toBody(form: EventForm, venue: Venue): EventBody {
   const description = form.about.trim();
+  const opening = openingOf(form, venue.timezone);
   return {
     venueId: venue.id,
     name: form.name.trim(),
@@ -163,7 +183,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     startsAt: new Date(startOf(form, venue)!).toISOString(),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
-    ...(form.salesOpenAt && { salesOpenAt: form.salesOpenAt }),
+    ...(opening !== null && { salesOpenAt: new Date(opening).toISOString() }),
     waitingRoom: form.waitingRoom,
     ticketTypes: ticketTypes(form, venue).map(({ name, priceMinor, sections }) => ({ name, priceMinor, currency: CURRENCY, sectionIds: sections.map(({ id }) => id) })),
   };
@@ -172,17 +192,21 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
 /** A saved draft, as if it had just been typed. */
 export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
   const { ticketTypes: types } = setup;
+  const timezone = venue?.timezone ?? HOME_ZONE;
+  const opening = setup.salesOpenAt === null ? null : wallClock(setup.salesOpenAt, timezone);
   return {
     name: setup.name,
     category: setup.category,
-    ...wallClock(setup.startsAt, venue?.timezone ?? HOME_ZONE),
+    ...wallClock(setup.startsAt, timezone),
     about: setup.description ?? '',
     venueId: setup.venueId,
     free: types.every(({ priceMinor }) => priceMinor === 0),
     tickets: Object.fromEntries(types.flatMap(({ name, priceMinor, sectionIds }) => sectionIds.map((id) => [id, { name, price: minorToPrice(priceMinor) }]))),
     maxTickets: setup.maxTicketsPerHold,
     holdSeconds: setup.holdTtlSeconds,
-    salesOpenAt: setup.salesOpenAt,
+    opensLater: opening !== null,
+    opensDate: opening?.date ?? null,
+    opensTime: opening?.time ?? null,
     waitingRoom: setup.waitingRoom,
   };
 }

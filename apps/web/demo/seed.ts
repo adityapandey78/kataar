@@ -1,9 +1,12 @@
-import type { openLocalDatabase } from '../../api/test/fakes/local-database.ts';
+import { emptyRoom, type openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 import type { FakePaymentProviders } from '../../api/test/fakes/payment-providers.ts';
 import { Person } from './client.ts';
-import { type DemoShow, HARBOUR_SHOWS, SHOWS, SLOW_HANDS_SHOWS, THIRD_BELL_SHOWS } from './shows.ts';
+import { type DemoShow, HARBOUR_SHOWS, inDays, SHOWS, SLOW_HANDS_SHOWS, THIRD_BELL_SHOWS } from './shows.ts';
 
 type Database = ReturnType<typeof openLocalDatabase>;
+
+/** How long after a start of the demo the queue opens: time to log in and join it. */
+export const QUEUE_OPENS_MS = 5 * 60_000;
 
 export const STORE = { name: 'Rang Bhavan Presents', slug: 'rang-bhavan' };
 
@@ -193,9 +196,19 @@ export async function freshen(db: Database, pay: Pay): Promise<void> {
   await addWebhook(db);
   // Load tests leave their shows on sale, and buyers would find them between the real ones
   await db.query(`update events set status = 'closed' where status = 'on_sale' and org_id in (select id from organization where slug ~ '^(load|viewers)-[0-9]+$')`);
+  await reopenQueue(db);
   await db.query('update events set hold_ttl_seconds = 3600 where id = $1', [await eventNamed('Garba on the Pier')]);
   // Refused while the one from an earlier start is still running
   await new Room(STORE.slug, await eventNamed('Garba on the Pier'), pay).hold(ASHA, 2).catch(() => null);
+}
+
+/** Through the database, because sales that have opened cannot be opened again. */
+async function reopenQueue(db: Database): Promise<void> {
+  for (const { name } of SHOWS.filter(({ queue }) => queue)) {
+    const eventId = await eventNamed(name);
+    await db.query('update events set sales_open_at = $2 where id = $1', [eventId, new Date(Date.now() + QUEUE_OPENS_MS)]);
+    await emptyRoom(eventId);
+  }
 }
 
 /** An address that nothing answers at, with a message in every state. What sells from now on joins them, and waits. */
@@ -226,7 +239,7 @@ export async function eventNamed(name: string): Promise<string> {
 
 /** Finds the show, or creates it with its first groups of guests, and returns its id. */
 async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]): Promise<{ id: string; isNew: boolean }> {
-  const { name, category, description, startsAt, venue, groupsSold, draft } = show;
+  const { name, category, description, startsAt, venue, groupsSold, draft, queue, opensInDays } = show;
   for (const when of ['upcoming', 'draft', 'over']) {
     const { shows } = await owner.call<{ shows: { id: string; name: string }[] }>(`/v1/events?limit=100&when=${when}`);
     const existing = shows.find((found) => found.name === name);
@@ -241,6 +254,8 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     category,
     description,
     startsAt,
+    waitingRoom: queue,
+    salesOpenAt: opensInDays && inDays(opensInDays, 12),
     ticketTypes: [...byPrice].map(([priceMinor, group]) => ({
       name: group[0]![1].name.split(' ')[0],
       priceMinor,

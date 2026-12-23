@@ -4,6 +4,8 @@ import { theatreWithMap } from '@e2e/venues';
 
 const map = (page: Page) => page.getByRole('img', { name: /Map of the venue/ });
 
+const cursor = (page: Page) => map(page).evaluate((element) => getComputedStyle(element).cursor);
+
 /** Clicks a point of the map, given as shares of its width and height. */
 async function tapBetween(page: Page, x: number, y: number) {
   const box = (await map(page).boundingBox())!;
@@ -150,4 +152,48 @@ test('a seat someone else takes changes on the map by itself', async ({ page }, 
     await point();
     await expect(page.getByText('Stalls, row A, seat 6, taken')).toBeVisible({ timeout: 300 });
   }).toPass();
+  expect(await cursor(page)).toBe('not-allowed');
+});
+
+test('the mouse shows beforehand what a click on the map does', async ({ page }, { project }) => {
+  test.skip(project.name !== 'desktop', 'needs a mouse to point with');
+  await openMap(page);
+  const box = (await map(page).boundingBox())!;
+  const pointAt = (x: number, y: number) => page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+
+  await pointAt(0.52, 0.82); // a free seat
+  await expect.poll(() => cursor(page)).toBe('pointer');
+  await pointAt(0.02, 0.5); // beside the seats
+  await expect.poll(() => cursor(page)).toBe('zoom-in');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Whole venue' })).toBeVisible();
+  await page.waitForTimeout(600); // until it has arrived
+
+  await pointAt(0.02, 0.51);
+  await expect.poll(() => cursor(page)).toBe('grab');
+  await page.mouse.down();
+  await pointAt(0.2, 0.51);
+  await expect.poll(() => cursor(page)).toBe('grabbing');
+  await page.mouse.up();
+});
+
+test('the page says when seats stop updating by themselves, not while it connects for the first time', async ({ page }) => {
+  const show = await showOnSale({ venue: theatreWithMap });
+  const answered = Promise.withResolvers<void>();
+  let asked = 0;
+  await page.route('**/events/*/live', async (route) => {
+    asked += 1;
+    if (asked > 1) return route.continue();
+    await answered.promise;
+    return route.abort();
+  });
+  await page.goto(show.path);
+  await expect.poll(() => asked).toBe(1);
+  await expect(page.getByRole('heading', { name: 'Choose your place' })).toBeVisible();
+  await expect(page.getByText('Reconnecting')).toHaveCount(0);
+
+  answered.resolve();
+  await expect(page.getByText('Reconnecting')).toBeVisible();
+  await expect(page.getByText('Updates live')).toBeVisible({ timeout: 15_000 });
 });

@@ -1,5 +1,6 @@
-import { IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 import { MAX_EVENT_DESCRIPTION } from '@kataar/shared';
+import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 
@@ -18,6 +19,16 @@ export class ChangeDescriptionDto {
   @IsString()
   @Length(1, MAX_EVENT_DESCRIPTION)
   description!: string | null;
+}
+
+export class ChangeOpeningDto {
+  /** Null: at once. */
+  @ValidateIf((body: ChangeOpeningDto) => body.salesOpenAt !== null)
+  @IsMoment()
+  salesOpenAt!: string | null;
+
+  @IsBoolean()
+  waitingRoom!: boolean;
 }
 
 export class ChangeEventDto extends CreateEventDto {
