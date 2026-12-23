@@ -18,14 +18,20 @@ test('a copied link is said on the button, for its full time after every press, 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { slug, eventId } = await openShow(page);
   const before = await width(page);
+  // The clock stands still between our steps, or a slow machine uses up the time
   await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
   await button(page).click();
   await expect(button(page).getByText('Copied', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/${slug}/events/${eventId}$`));
   expect(await width(page)).toBe(before);
 
   await page.clock.runFor(1_500);
+  // The second press has been heard when its tick is a new one
+  const tick = button(page).locator('svg');
+  await tick.evaluate((first) => first.setAttribute('data-first', ''));
   await button(page).click();
+  await expect(tick).not.toHaveAttribute('data-first');
   await page.clock.runFor(1_500);
   await expect(button(page).getByText('Copied', { exact: true })).toBeVisible();
   await page.clock.runFor(1_000);

@@ -2,10 +2,10 @@
 import { type Dispatch, type SetStateAction, useId, useRef } from 'react';
 import { MAX_SECTION_NAME, MAX_VENUE_NAME, type SectionKind } from '@kataar/shared';
 import { Button } from '@/common/components/button';
+import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import { Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
-import { Select } from '@/common/components/select';
 import { TextButton } from '@/common/components/text-button';
 import { formatCount } from '@/common/helpers/format';
 import type { Errors } from '@/modules/shows/helpers/event-form';

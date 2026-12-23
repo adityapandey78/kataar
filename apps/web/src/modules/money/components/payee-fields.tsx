@@ -1,6 +1,6 @@
 import { BUSINESS_TYPES } from '@kataar/shared';
+import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
-import { Select } from '@/common/components/select';
 import { type BankForm, BUSINESS_NAMES, type PayeeForm, type Problems } from '@/modules/money/helpers/payee-form';
 
 const BUSINESS_OPTIONS = BUSINESS_TYPES.map((value) => ({ value, label: BUSINESS_NAMES[value] }));

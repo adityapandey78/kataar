@@ -1,7 +1,6 @@
 'use client';
-import { DaysFilter } from '@/common/components/days-filter';
+import { DaysFilter, Select } from '@/common/components/controls';
 import { Calendar, Pin, Rupee } from '@/common/components/icons';
-import { Select } from '@/common/components/select';
 import { type DayRange, todayIn } from '@/common/helpers/calendar';
 import { SortSelect } from '@/modules/explore/components/sort-select';
 import { PRICE_NAMES, WHEN_NAMES } from '@/modules/explore/helpers/filters';

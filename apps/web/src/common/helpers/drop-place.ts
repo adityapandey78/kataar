@@ -14,8 +14,9 @@ interface Room {
 }
 
 /** A list opens under its control, where people look for it. If there is no room the page moves first, and then the list gets shorter. */
-export function placeUnder({ top, bottom }: Pick<DOMRect, 'top' | 'bottom'>, { need, window, canScroll }: Room): { scroll: number; above: boolean } {
-  const room = window - bottom - GAP;
-  const scroll = Math.max(0, Math.min(need - room, canScroll, top - NAME));
-  return { scroll, above: room + scroll < Math.min(need, LEAST) };
+export function placeUnder({ top, bottom }: Pick<DOMRect, 'top' | 'bottom'>, { need, window, canScroll }: Room): { scroll: number; above: boolean; room: number } {
+  const below = window - bottom - GAP;
+  const scroll = Math.max(0, Math.min(need - below, canScroll, top - NAME));
+  const above = below + scroll < Math.min(need, LEAST);
+  return { scroll, above, room: above ? top - NAME : below + scroll };
 }

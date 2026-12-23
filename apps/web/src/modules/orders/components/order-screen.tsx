@@ -1,8 +1,8 @@
 'use client';
 import type { ReactNode } from 'react';
 import { Button } from '@/common/components/button';
+import { Help } from '@/common/components/controls';
 import { CopyButton } from '@/common/components/copy-button';
-import { Help } from '@/common/components/help';
 import { Return } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';

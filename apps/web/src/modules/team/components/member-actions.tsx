@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
 import type { OrgRole } from '@kataar/shared';
+import { Select } from '@/common/components/controls';
 import { Trash } from '@/common/components/icons';
-import { Select } from '@/common/components/select';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { ROLES } from '@/common/constants/roles';
 import { explainTeam, memberRemoved } from '@/modules/team/helpers/says';

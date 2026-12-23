@@ -276,10 +276,19 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 ### D20. The drawing says how it feels, the words say what happened
 - **Decision:** one family of ticket stubs with faces, in the theme's own colours (`moods.tsx`). The operation names its mood, and never the colour alone carries meaning. No green: the theme has none.
 
-### D21. Lists are the browser's popover, placed by the page
-- **Decision:** `drop.tsx` opens a list beside its field on a wide screen, and as a sheet from below on a phone. `drop-place.ts` decides above or below from the room there is, as a plain function with
-  tests.
-- **Alternative:** a component library for menus. The browser already gives the top layer, Escape and the press beside it.
+### D21. Lists, calendars, menus and explanations stand on React Aria, in our own look
+- **Decision:** React Aria Components does the keyboard, the roles, the focus and what a screen reader hears. The look, the words and the place on the page are ours. The owner asked for it, after our own versions
+  worked but had to follow every rule of accessibility by hand. There are about 180 lines fewer of ours.
+- **Where:** `common/components/aria/` is the only folder that may import the library, and `controls.tsx` is the only door to it. Lint checks both. A page imports `Select` from `controls` and cannot tell what is behind it.
+- **It comes after the page.** The library weighs about as much as half a page. `controls.tsx` loads it with `next/dynamic`, and the server still draws the controls. In compressed JavaScript that a page asks for itself,
+  Explore went from 200 to 194 kB and sign-in from 200 to 186 kB. After it come 103 kB on Explore and 73 kB on sign-in, once.
+- **A sheet hides the page.** While something is open, the page behind it is `inert`: neither a finger, nor the keyboard, nor a screen reader gets there. Our own sheets did not do that.
+- **What stays ours:** the place. `drop-place.ts` moves the page when there is too little room under a control, where the library would turn the list over or cut it. On a phone the styles make it a sheet from below.
+- **What stays the browser's:** questions and the seat sheet (`<dialog>`), switches, single choices and text fields. They have the right behaviour already. Slips, the names of drawn buttons and the seat map stay our own,
+  because the library has nothing for the last and less than we need for the others.
+- **Alternatives:** Radix and Headless UI have no calendar, so the hardest part would have stayed ours.
+- **Cost:** a press on a list in the first moment of a slow connection does nothing until the library is there. The library brings its few words in about 30 languages, 6 to 10 kB, which we do not
+  strip. `UNSAFE_PortalProvider`, which puts popups into the organizer's colours, may change with a new version.
 
 ### D22. Storybook shows the parts, and is not part of the site
 - **Decision:** a development tool with its stories beside the components. It is where one sees every icon, sound and state of a slip without breaking a connection.
@@ -329,7 +338,8 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | Refused, no answer and done each say something else, and a repaired failure takes its old slip away | Unit tests (`operation.spec.ts`, `toast.spec.ts`), and `says.spec.ts` of each module |
 | A slip stops its time under the mouse and goes by itself, a failed one leaves a stub that gives its words back | Browser test, phone and desktop (`apps/web/e2e/toasts.spec.ts`) |
 | Copying says so on the button without moving it, and works without a clipboard | `apps/web/e2e/copy.spec.ts` |
-| Lists open from below on a phone and beside their field on a wide screen, and never leave the screen | `apps/web/e2e/lists.spec.ts`, unit tests of `drop-place.ts` |
+| Lists open from below on a phone and at their field on a wide screen, and the page moves up when there is too little room | `apps/web/e2e/lists.spec.ts`, unit tests of `drop-place.ts` |
+| While a list is open the page behind it cannot be reached, and the keyboard goes back to its control | `apps/web/e2e/lists.spec.ts`, `explore.spec.ts` |
 | Names of drawn buttons reach mouse and keyboard, explanations also a finger | `apps/web/e2e/explanations.spec.ts` |
 | A wrong field says it in our words under itself, never in the browser's box, and the button below does not move | Unit test (`field-problem.spec.ts`), browser test, phone and desktop (`apps/web/e2e/fields.spec.ts`) |
 | Sounds follow their switch, which the device remembers, and stay away from a hidden tab, an entry code and a payment window | Unit tests (`sound.spec.ts`), browser test, phone and desktop (`apps/web/e2e/sounds.spec.ts`) |

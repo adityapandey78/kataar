@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { type HourCycle, HOUR_CYCLES, type Theme, THEMES } from '@kataar/shared';
+import { Select } from '@/common/components/controls';
 import { Panel } from '@/common/components/panel';
-import { Select } from '@/common/components/select';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';

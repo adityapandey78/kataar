@@ -1,8 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
+import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
-import { Select } from '@/common/components/select';
 import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { plural } from '@/common/helpers/format';

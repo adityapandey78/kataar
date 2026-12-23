@@ -1254,7 +1254,7 @@ used, and one webhook address with delivered, waiting and failed rows. Harbour N
 
 ## 7. Controls and questions
 
-Three shared components in `apps/web/src/common/components`, used by both sides. No new dependency.
+Shared components in `apps/web/src/common/components`, used by both sides. Lists and pickers stand on React Aria (`controls.tsx`, see D21 of `docs/decisions/phase-5.md`), the modal on the browser's `<dialog>`.
 
 - **Select:** a button showing the value, and a list in the house look. Arrow keys, Home, End, typing a letter, Enter, Escape. Above 10 choices it has a
   search field. On a phone it opens as a sheet from below, rows at least 44 px.

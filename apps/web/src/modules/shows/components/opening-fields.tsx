@@ -1,8 +1,7 @@
 import { useId } from 'react';
 import { ADMISSION_MS, type HourCycle } from '@kataar/shared';
-import { DatePicker } from '@/common/components/date-picker';
+import { DatePicker, TimePicker } from '@/common/components/controls';
 import { Switch } from '@/common/components/switch';
-import { TimePicker } from '@/common/components/time-picker';
 import { todayIn } from '@/common/helpers/calendar';
 import { plural } from '@/common/helpers/format';
 import type { EventForm } from '@/modules/shows/helpers/event-form';

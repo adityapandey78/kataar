@@ -1,8 +1,6 @@
 import { type EventCategory, EVENT_CATEGORIES, type HourCycle, MAX_EVENT_NAME } from '@kataar/shared';
-import { DatePicker } from '@/common/components/date-picker';
+import { DatePicker, Select, TimePicker } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
-import { Select } from '@/common/components/select';
-import { TimePicker } from '@/common/components/time-picker';
 import { CATEGORIES } from '@/common/constants/categories';
 import { addMonths, todayIn } from '@/common/helpers/calendar';
 import { AboutField } from '@/modules/shows/components/about-field';

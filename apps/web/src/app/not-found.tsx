@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ButtonLink } from '@/common/components/button';
+import { SoundSwitch } from '@/common/components/sound-switch';
 
 export const metadata: Metadata = { title: 'Not found' };
 
@@ -11,6 +12,9 @@ export default function NotFound() {
       <div className="flex flex-wrap gap-3.5">
         <ButtonLink href="/explore">Explore events</ButtonLink>
         <ButtonLink href="/">Go to Kataar</ButtonLink>
+      </div>
+      <div className="mt-16">
+        <SoundSwitch />
       </div>
     </main>
   );

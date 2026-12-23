@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, test } from '@playwright/test';
-import { choose, popupOpened, showOnSale } from '@e2e/support';
+import { choose, listNamed, popupOpened, showOnSale } from '@e2e/support';
 
 test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
   // Every other test puts events on sale too, so these two have a city of their own
@@ -11,9 +11,9 @@ test('anyone finds an event by place, kind, price and name, and comes back to th
 
   await page.goto('/explore');
   // The list has a search box of its own once there are more than ten cities
-  await page.getByRole('combobox', { name: 'City' }).click();
+  await listNamed(page, 'City').click();
   await popupOpened(page);
-  const search = page.getByRole('combobox', { name: 'Search: City' });
+  const search = page.getByRole('searchbox', { name: 'Search: City' });
   if (await search.isVisible()) await search.fill(city);
   await page.getByRole('option', { name: city }).click();
   await expect(page.getByRole('heading', { level: 1, name: `What's on in ${city}` })).toBeVisible();
@@ -76,7 +76,7 @@ test('dates can be picked in any order and cleared again, and the keyboard stays
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page).toHaveURL('/explore');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('combobox', { name: 'When' })).toBeFocused();
+  await expect(listNamed(page, 'When')).toBeFocused();
 });
 
 test('opening a list or a calendar leaves the page where it is', async ({ page }) => {
@@ -86,17 +86,19 @@ test('opening a list or a calendar leaves the page where it is', async ({ page }
   await page.addStyleTag({ content: 'main { padding-bottom: 200vh }' });
   const scrolled = () => page.evaluate(() => scrollY);
   const open = async (control: Locator) => {
+    // A sheet needs a moment to leave
+    await expect(page.locator('.drop')).toHaveCount(0);
     await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
     const { x, y } = (await control.boundingBox())!;
     // Playwright's own click may scroll
     await page.mouse.click(x + 20, y + 20);
   };
 
-  await open(page.getByRole('combobox', { name: 'Price', exact: true }));
+  await open(listNamed(page, 'Price'));
   await expect(page.getByRole('option', { name: 'Any price' })).toBeVisible();
   expect(await scrolled()).toBe(120);
   await page.keyboard.press('End');
-  await expect(page.getByRole('option').last()).toHaveAttribute('data-active');
+  await expect(page.getByRole('option').last()).toHaveAttribute('data-focused');
   expect(await scrolled()).toBe(120);
   await page.keyboard.press('Escape');
 
@@ -106,6 +108,6 @@ test('opening a list or a calendar leaves the page where it is', async ({ page }
   await page.getByRole('gridcell', { name: /\b10\b/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await open(page.getByRole('button', { name: /^Dates/ }));
-  await expect(page.locator('[data-day]:focus')).toBeVisible();
+  await expect(page.locator('.calendar-day:focus')).toBeVisible();
   expect(await scrolled()).toBe(120);
 });

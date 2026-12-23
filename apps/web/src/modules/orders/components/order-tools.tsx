@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { Select } from '@/common/components/controls';
 import { SearchField } from '@/common/components/field';
-import { Select } from '@/common/components/select';
 import { Tabs } from '@/common/components/tabs';
 import { formatDay } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';

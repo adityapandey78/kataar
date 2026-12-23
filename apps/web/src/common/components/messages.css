@@ -28,7 +28,7 @@
     }
   }
   /* `--arrow`: how far from its left end, set by `placeNote` */
-  .note::after,
+  .note:not([data-over])::after,
   .note-arrow::after {
     content: "";
     position: absolute;
@@ -51,6 +51,17 @@
   .note[data-instant] {
     transition: none;
   }
+  /* The same arrow, where the library finds the place of the note */
+  .note-tip {
+    width: 14px;
+    height: 8px;
+    margin-block: -1px;
+    background: inherit;
+    clip-path: polygon(0 0, 100% 0, 100% 1px, 50% 100%, 0 1px);
+  }
+  .note-tip[data-placement="bottom"] {
+    clip-path: polygon(0 100%, 100% 100%, 100% calc(100% - 1px), 50% 0, 0 calc(100% - 1px));
+  }
 
   /* 44px to touch, and no taller than the line it stands in */
   .help {
@@ -66,7 +77,7 @@
   .help:focus-visible {
     outline-offset: -6px;
   }
-  .help:has(+ :popover-open) {
+  .help[aria-expanded="true"] {
     color: var(--color-ink);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -80,6 +91,8 @@
     font-size: 1rem;
     font-weight: 500;
     line-height: 1.4;
+  }
+  .note > [role="dialog"] {
     outline: none;
   }
 
@@ -99,7 +112,7 @@
     }
   }
   /* What is behind a dialog cannot be pressed or read out, so a slip waits, and then begins with its full time. The same under a menu, and where a page asks for quiet: an entry code, a payment window. */
-  html:has(dialog:modal, [popover="auto"]:popover-open, [data-quiet]) .toasts {
+  html:has(dialog:modal, [data-over], [data-quiet]) .toasts {
     display: none;
   }
 
@@ -394,15 +407,9 @@
 
   /* Opens under a copy button when the browser does not allow copying */
   .copy-note {
-    position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     width: min(24rem, calc(100vw - 1.5rem));
     max-width: none;
-    margin-block: 0.25rem;
     padding: 0.625rem;
-  }
-  .copy-note::after {
-    content: none;
   }
   .copy-note input {
     display: block;
@@ -417,13 +424,6 @@
   }
   .copy-note input:focus-visible {
     outline-color: var(--color-canvas);
-  }
-  /* Without anchors it lies at the foot of the screen, which still works */
-  @supports not (position-area: block-end) {
-    .copy-note {
-      inset: auto 0 max(1rem, env(safe-area-inset-bottom));
-      margin-inline: auto;
-    }
   }
 }
 

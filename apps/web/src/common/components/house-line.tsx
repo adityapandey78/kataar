@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Help } from '@/common/components/help';
+import { Help } from '@/common/components/controls';
 import { houseStrokes } from '@/common/helpers/house';
 import { formatCount } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
-import { DropPopup } from '@/common/components/drop';
+import { DropMenu } from '@/common/components/controls';
 import { type Icon as IconType, Leave, Search, Swap, Ticket } from '@/common/components/icons';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { ActionLink } from '@/common/components/text-button';
@@ -93,9 +93,6 @@ function Place({ href, icon: Icon, current, children }: { href: string; icon: Ic
   );
 }
 
-const ANCHOR = '--account';
-const MENU = { className: 'menu' };
-
 function AccountMenu({ email }: { email: string }) {
   const { busy, error, run } = useAction();
   // Only for the way to the other side. Without it the menu is whole, so nothing is said when it fails.
@@ -103,11 +100,9 @@ function AccountMenu({ email }: { email: string }) {
   const sells = (account?.organizations.length ?? 0) > 0;
   const signOut = () => void run(() => orThrow(authClient.signOut()), SIGNED_OUT).then((out) => out && leave());
   return (
-    <>
-      <button type="button" popoverTarget="account" aria-label={`Account, ${email}`} data-name={email} className="btn w-11 !px-0 uppercase" data-size="small" style={{ anchorName: ANCHOR }}>
-        {email[0]}
-      </button>
-      <DropPopup id="account" anchor={ANCHOR} title="Account" atEnd panel={MENU}>
+    <DropMenu title="Account" face={email[0]} aria-label={`Account, ${email}`} data-name={email} className="btn w-11 !px-0 uppercase" data-size="small">
+      {() => (
+        <>
         <p className="label text-mute">Signed in as</p>
         <p className="mt-1 mb-4 font-semibold break-words">{email}</p>
         <div className="mb-5 border-t border-line pt-2">
@@ -128,7 +123,8 @@ function AccountMenu({ email }: { email: string }) {
           <Leave />
           Sign out
         </Button>
-      </DropPopup>
-    </>
+        </>
+      )}
+    </DropMenu>
   );
 }
