@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
+import { Select } from '@/common/components/controls';
 import { Field, SearchField, TextArea } from '@/common/components/field';
-import { Select } from '@/common/components/select';
 import { Switch } from '@/common/components/switch';
 
 export default { title: 'Fields' } satisfies Meta;

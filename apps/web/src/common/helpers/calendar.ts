@@ -22,19 +22,6 @@ export function addMonths(day: string, count: number): string {
 /** 0 for Monday to 6 for Sunday. */
 export const weekday = (day: string): number => (new Date(utc(day)).getUTCDay() + 6) % 7;
 
-/** The weeks of a day's month from Monday, with null where another month's days would stand. */
-export function weeksOf(day: string): (string | null)[][] {
-  const first = `${day.slice(0, 7)}-01`;
-  const length = (utc(addMonths(first, 1)) - utc(first)) / DAY_MS;
-  const lead = weekday(first);
-  return Array.from({ length: Math.ceil((lead + length) / 7) }, (_, week) =>
-    Array.from({ length: 7 }, (_day, i) => {
-      const date = week * 7 + i - lead;
-      return date >= 0 && date < length ? addDays(first, date) : null;
-    }),
-  );
-}
-
 /** Whole days, both included. */
 export interface DayRange {
   from: string;
@@ -59,41 +46,12 @@ export interface Limits {
   max?: string;
 }
 
-export const isWithin = (day: string, { min, max }: Limits): boolean => (!min || day >= min) && (!max || day <= max);
-
 export function clampDay(day: string, { min, max }: Limits): string {
   if (min && day < min) return min;
   return max && day > max ? max : day;
 }
 
-/** Where a key leads in the calendar, or null when the key does not move. */
-export function dayAfterKey(key: string, shift: boolean, day: string): string | null {
-  switch (key) {
-    case 'ArrowLeft':
-      return addDays(day, -1);
-    case 'ArrowRight':
-      return addDays(day, 1);
-    case 'ArrowUp':
-      return addDays(day, -7);
-    case 'ArrowDown':
-      return addDays(day, 7);
-    case 'Home':
-      return addDays(day, -weekday(day));
-    case 'End':
-      return addDays(day, 6 - weekday(day));
-    case 'PageUp':
-      return addMonths(day, shift ? -12 : -1);
-    case 'PageDown':
-      return addMonths(day, shift ? 12 : 1);
-    default:
-      return null;
-  }
-}
-
 const words = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(utc(day));
-
-/** "January 2027" */
-export const monthInWords = (day: string) => words(day, { month: 'long', year: 'numeric' });
 
 /** "Sat 10 January 2027" */
 export const dayInWords = (day: string) => `${words(day, { weekday: 'short' })} ${words(day, { day: 'numeric', month: 'long', year: 'numeric' })}`;

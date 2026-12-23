@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
-import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, moveFingers, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, listNamed, moveFingers, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
@@ -116,7 +116,7 @@ test('an invited person joins, and sees only what their role allows', async ({ p
   await makeAdmin();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.toast')).toContainText('Role changed back to Gate staff: Farah Khan');
-  await expect(page.getByRole('combobox', { name: 'Role of Farah Khan' })).toContainText('Gate staff');
+  await expect(listNamed(page, 'Role of Farah Khan')).toContainText('Gate staff');
   await makeAdmin();
   await gate.goto('/dashboard/team');
   await expect(gate.getByRole('button', { name: 'Send invitation' })).toBeVisible();
@@ -238,7 +238,7 @@ async function describeEvent(page: Page, name: string, day: number): Promise<voi
   await popupOpened(page);
   await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
-  await page.getByRole('combobox', { name: 'Start time' }).click();
+  await listNamed(page, 'Start time').click();
   await popupOpened(page);
   await page.getByRole('option', { name: '7:30 pm' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -255,9 +255,9 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
 
   // The first event of a store needs a venue as well
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Lamp Court');
-  await page.getByRole('combobox', { name: 'City' }).click();
+  await listNamed(page, 'City').click();
   await popupOpened(page);
-  await page.getByRole('combobox', { name: 'Search: City' }).fill('Hampi');
+  await page.getByRole('searchbox', { name: 'Search: City' }).fill('Hampi');
   await page.getByRole('option', { name: /Hampi/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('40');
   await page.getByRole('button', { name: 'Save venue' }).click();
@@ -306,7 +306,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await page.getByRole('link', { name: 'Venues' }).click();
   await page.getByRole('link', { name: 'Add a venue' }).click();
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Fan House');
-  await page.getByRole('combobox', { name: 'City' }).click();
+  await listNamed(page, 'City').click();
   await popupOpened(page);
   await page.getByRole('option', { name: 'Pune' }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('60');
@@ -356,7 +356,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   };
   await map.scrollIntoViewIfNeeded();
   await drag(await middleOf('Stalls'), await middleOf('Main floor'));
-  await expect(page.getByRole('combobox', { name: 'Chosen part' })).toContainText('Stalls');
+  await expect(listNamed(page, 'Chosen part')).toContainText('Stalls');
   await expect(overlap).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(overlap).toHaveCount(0);
@@ -386,7 +386,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await page.getByRole('button', { name: 'Add a stage' }).click();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Stage');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('combobox', { name: 'Chosen part' })).toContainText('Main floor');
+  await expect(listNamed(page, 'Chosen part')).toContainText('Main floor');
   await page.getByRole('button', { name: 'Undo' }).click();
 
   await page.getByRole('link', { name: 'All venues' }).click();
@@ -431,9 +431,9 @@ test('Back asks before it throws away an event, and one that could not go on sal
   await page.goto('/dashboard/shows/new');
   await describeEvent(page, 'Lost Answer', 15);
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Lamp Court');
-  await page.getByRole('combobox', { name: 'City' }).click();
+  await listNamed(page, 'City').click();
   await popupOpened(page);
-  await page.getByRole('combobox', { name: 'Search: City' }).fill('Hampi');
+  await page.getByRole('searchbox', { name: 'Search: City' }).fill('Hampi');
   await page.getByRole('option', { name: /Hampi/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('40');
   await page.getByRole('button', { name: 'Save venue' }).click();

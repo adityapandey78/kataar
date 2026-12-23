@@ -1,6 +1,6 @@
 import { DISCOVER_SORTS, type DiscoverSort } from '@kataar/shared';
+import { Select } from '@/common/components/controls';
 import { Filter } from '@/common/components/icons';
-import { Select } from '@/common/components/select';
 
 const NAMES: Readonly<Record<DiscoverSort, string>> = { soonest: 'Soonest first', price: 'Lowest price first' };
 const OPTIONS = DISCOVER_SORTS.map((value) => ({ value, label: NAMES[value] }));

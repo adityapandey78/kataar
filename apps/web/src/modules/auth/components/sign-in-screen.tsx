@@ -2,8 +2,8 @@
 
 import type { CSSProperties, SubmitEvent } from 'react';
 import { Button } from '@/common/components/button';
+import { Help } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
-import { Help } from '@/common/components/help';
 import { Key, Mail } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';

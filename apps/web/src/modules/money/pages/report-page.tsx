@@ -2,7 +2,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 import { REPORT_TIMEZONE } from '@kataar/shared';
-import { DaysFilter } from '@/common/components/days-filter';
+import { DaysFilter, Select } from '@/common/components/controls';
 import { Empty } from '@/common/components/empty';
 import { Download } from '@/common/components/icons';
 import { NoAccess } from '@/common/components/no-access';
@@ -10,7 +10,6 @@ import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Panel, RowsBlank } from '@/common/components/panel';
 import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
-import { Select } from '@/common/components/select';
 import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';

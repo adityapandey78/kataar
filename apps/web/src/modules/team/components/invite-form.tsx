@@ -2,11 +2,11 @@
 import { type SubmitEvent, useState } from 'react';
 import type { OrgRole } from '@kataar/shared';
 import { Button } from '@/common/components/button';
+import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import { Share } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
-import { Select } from '@/common/components/select';
 import { ROLES } from '@/common/constants/roles';
 import { useAction } from '@/common/hooks/use-action';
 import { explainTeam, invited } from '@/modules/team/helpers/says';

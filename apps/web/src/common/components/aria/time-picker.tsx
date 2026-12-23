@@ -1,7 +1,7 @@
 'use client';
 import type { HourCycle } from '@kataar/shared';
-import type { DropLabels } from '@/common/components/drop';
-import { Choice } from '@/common/components/select';
+import type { DropLabels } from '@/common/components/aria/drop';
+import { Choice } from '@/common/components/aria/select';
 import { timeInWords, timeOptions } from '@/common/helpers/clock';
 
 /** When most events start. */

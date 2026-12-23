@@ -1,8 +1,8 @@
 'use client';
-import { closeDrop, DropPopup } from '@/common/components/drop';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ButtonLink } from '@/common/components/button';
+import { DropMenu } from '@/common/components/controls';
 import { Calendar, Leave, People, Plus, Poster, Receipt, Rupee, Settings, Swap } from '@/common/components/icons';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { Strokes } from '@/common/components/strokes';
@@ -17,9 +17,6 @@ import { signOut, switchOrganization } from '@/common/services/account';
 import { switched } from '@/modules/dashboard/helpers/says';
 
 const CREATE = '/dashboard/shows/new';
-const MENU_ID = 'account-menu';
-const ANCHOR = '--account';
-const MENU = { className: 'menu' };
 
 const BAR = 'relative z-10 mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-4 px-5 lg:gap-x-10 lg:px-10';
 const NAME = 'display flex h-18 min-w-0 flex-1 items-center text-lg sm:text-xl lg:max-w-72 lg:flex-none lg:text-2xl';
@@ -89,11 +86,9 @@ function AccountMenu() {
   const leaveTo = (path: string, action: () => Promise<unknown>, says: Says) => void run(action, says).then((done) => done && window.location.assign(path));
 
   return (
-    <>
-      <button type="button" popoverTarget={MENU_ID} aria-label={`Your account, ${account.user.email}`} data-name={account.user.email} className="btn w-11 !px-0" data-size="small" data-tone="quiet" style={{ anchorName: ANCHOR }}>
-        <span aria-hidden>{initials(account.user.name || account.user.email)}</span>
-      </button>
-      <DropPopup id={MENU_ID} anchor={ANCHOR} title="Your account" atEnd panel={MENU}>
+    <DropMenu title="Your account" face={initials(account.user.name || account.user.email)} aria-label={`Your account, ${account.user.email}`} data-name={account.user.email} className="btn w-11 !px-0" data-size="small" data-tone="quiet">
+      {(close) => (
+        <>
         <p className="font-bold break-words">{account.user.name}</p>
         <p className="break-words text-mute">{account.user.email}</p>
         <p className="mt-1 text-mute">
@@ -114,7 +109,7 @@ function AccountMenu() {
             </li>
           ))}
           <li>
-            <ActionLink href="/dashboard/settings" className="gap-3" onClick={(event) => closeDrop(event.currentTarget)}>
+            <ActionLink href="/dashboard/settings" className="gap-3" onClick={close}>
               <Settings />
               Settings
             </ActionLink>
@@ -141,8 +136,9 @@ function AccountMenu() {
             </TextButton>
           </li>
         </ul>
-      </DropPopup>
-    </>
+        </>
+      )}
+    </DropMenu>
   );
 }
 

@@ -15,12 +15,15 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.30",
+    "@internationalized/date": "3.12.4",
     "@kataar/shared": "workspace:*",
     "better-auth": "1.7.30",
     "next": "16.5.2",
     "pixi.js": "8.23.0",
     "qrcode": "1.5.4",
     "react": "19.3.1",
+    "react-aria": "3.54.0",
+    "react-aria-components": "1.23.0",
     "react-dom": "19.3.1"
   },
   "devDependencies": {

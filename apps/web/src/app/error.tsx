@@ -1,5 +1,6 @@
 'use client';
 import { Button } from '@/common/components/button';
+import { SoundSwitch } from '@/common/components/sound-switch';
 
 export default function ErrorPage() {
   return (
@@ -9,6 +10,9 @@ export default function ErrorPage() {
       <Button tone="rani" onClick={() => window.location.reload()}>
         Try again
       </Button>
+      <div className="mt-16">
+        <SoundSwitch />
+      </div>
     </main>
   );
 }

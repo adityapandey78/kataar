@@ -2,11 +2,11 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { NOT_SALES } from '@kataar/shared';
+import { Select } from '@/common/components/controls';
 import { Empty } from '@/common/components/empty';
 import { NoAccessHere } from '@/common/components/no-access';
 import { MoreButton } from '@/common/components/more-button';
 import { RowsBlank } from '@/common/components/panel';
-import { Select } from '@/common/components/select';
 import { TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
 import { Waiting } from '@/common/components/waiting';

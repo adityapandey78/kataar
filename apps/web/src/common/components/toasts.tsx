@@ -16,7 +16,7 @@ const LEAVE_MS = 160;
 const TEAR_MS = 200;
 const MOVE_MS = 320;
 /** What lies above a slip and closes first. */
-const ABOVE = 'dialog:modal, [popover]:popover-open';
+const ABOVE = 'dialog:modal, [popover]:popover-open, [data-over]';
 /** As `--ease-in-out`. */
 const EASE = 'cubic-bezier(0.77, 0, 0.175, 1)';
 

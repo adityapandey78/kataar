@@ -33,6 +33,8 @@ database are in `apps/api/test`.
 app/                   routes only: read the address, fetch, render a module's page
 common/                shared by several modules
   components/          the shell, posters, tickets, rows and buttons both sides are built from
+    controls.tsx       lists, calendars, menus and explanations: import them from here
+    aria/              what they are made of. The only place that may import React Aria
   constants/ helpers/ hooks/ services/ types/
 modules/<area>/        landing, explore, store, event, checkout, tickets, auth, dashboard, shows, orders, money, team, settings, docs
   pages/               one per route: owns data, session, timers and navigation

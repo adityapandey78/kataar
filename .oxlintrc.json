@@ -51,6 +51,33 @@
   "overrides": [
     {
       "files": [
+        "apps/web/src/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react-aria", "react-aria/*", "react-aria-components", "react-aria-components/*", "@/common/components/aria/*"],
+                "message": "Import the control from common/components/controls.tsx, which loads the library after the page."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/common/components/aria/**",
+        "apps/web/src/common/components/controls.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
         "apps/api/src/common/http/uuid.pipe.ts"
       ],
       "rules": {
