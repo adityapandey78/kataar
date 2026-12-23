@@ -74,7 +74,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 
 | Route (public) | Answers |
 |---|---|
-| `GET .../events/:id/seatmap` | Sections and rows with their first seat index. Cached for an hour: it never changes |
+| `GET .../events/:id/seatmap` | Sections and rows with their first seat index. Cached for 5 minutes: an organizer may move sections on the map (Phase 4, D37) |
 | `GET .../sections/:id/seats` | Seat ids of one section in index order, fetched when a buyer opens it. Cached too |
 | `GET .../events/:id/live` | SSE: `snapshot` (one bit per seat, about 8 KB for 50,000 seats), then `delta` (`taken`, `freed`, `places`) |
 
@@ -251,7 +251,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - **Decision:** the server stores up to seven numbers per section. The browser derives every seat from its row and number.
 - **Why:** 50,000 stored positions would be a large download that repeats one formula. The same formula run backwards finds
   the seat under a finger with no search.
-- **Cost:** a row with a gap or an uneven bend cannot be described yet. The Phase 5 editor decides if that is needed.
+- **Cost:** a row with a gap or an uneven bend cannot be described yet. The map editor (Phase 4) does without it.
 
 ### D25. PixiJS, one particle container per section
 - **Decision:** moving the map changes a position and a scale. A seat that changes hands sends its own section to the
@@ -347,7 +347,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 
 ## 6. Known limits
 
-- Placements are sent through the API; the visual editor is Phase 5. Sections that overlap are not detected.
+- The API takes sections that overlap. The map editor warns about them (Phase 4, D38).
 - The 60 fps run slows the processor to stand in for a mid-range laptop but uses this machine's graphics card.
 - A Content-Security-Policy that forbids `eval` needs PixiJS's `pixi.js/unsafe-eval` import (Phase 8).
 - The storefront pays through Razorpay only. Stripe works in the API, but its browser script needs a publishable key the

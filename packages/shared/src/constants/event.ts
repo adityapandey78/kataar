@@ -6,6 +6,9 @@ export type PublicEventStatus = Exclude<EventStatus, 'draft'>;
 export const SECTION_KINDS = ['reserved', 'general_admission'] as const;
 export type SectionKind = (typeof SECTION_KINDS)[number];
 
+export const STAGE_SHAPES = ['rectangle', 'ellipse'] as const;
+export type StageShape = (typeof STAGE_SHAPES)[number];
+
 /** What an event is. One each; `other` for what does not say. */
 export const EVENT_CATEGORIES = ['music', 'comedy', 'theatre', 'dance', 'sports', 'festival', 'workshop', 'talk', 'other'] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];

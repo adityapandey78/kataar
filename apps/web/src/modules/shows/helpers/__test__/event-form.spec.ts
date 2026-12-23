@@ -3,7 +3,7 @@ import { EMPTY_EVENT, errorsIn, type EventForm, fromSetup, ifAllSell, minorToPri
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 
 const section = (id: string, name: string, capacity: number) => ({ id, name, kind: 'general_admission' as const, capacity });
-const venue = { id: 'v', name: 'Hall', city: 'Pune', timezone: 'Asia/Kolkata', capacity: 350, sections: [section('a', 'Floor', 200), section('b', 'Left', 100), section('c', 'Right', 50)] };
+const venue = { id: 'v', name: 'Hall', city: 'Pune', timezone: 'Asia/Kolkata', capacity: 350, hasMap: false, sections: [section('a', 'Floor', 200), section('b', 'Left', 100), section('c', 'Right', 50)] };
 const now = Date.parse('2026-12-23T10:00:00Z');
 const form: EventForm = {
   ...EMPTY_EVENT,

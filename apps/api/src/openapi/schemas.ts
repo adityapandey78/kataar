@@ -1,14 +1,14 @@
 import {
   CHECKOUT_STATUSES, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, type EventAvailability, type EventSetup, HOLD_STATUSES,
-  MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type OrderList, type OrderRow, ORDER_STATUSES,
+  MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
-  REFUND_REASONS, REFUND_STATUSES, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, type VenueList,
+  REFUND_REASONS, REFUND_STATUSES, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
 } from '@kataar/shared';
 import { ChangeDescriptionDto, ChangeEventDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
-import { CreateVenueDto, MAP_EDGE, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
-import type { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
+import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
+import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import type { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
@@ -50,7 +50,7 @@ export const reportQuery = {
 const onMap = decimalBetween(-MAP_EDGE, MAP_EDGE);
 const size = decimalBetween(1, MAP_EDGE);
 const placementRequest = object<PlacementDto>({ x: onMap, y: onMap, rotation: decimalBetween(-360, 360), curveRadius: optional(size), width: optional(size), depth: optional(size) });
-const stageRequest = object<StageDto>({ label: short(40), shape: oneOf(['rectangle', 'ellipse']), x: onMap, y: onMap, width: size, depth: size });
+const stageRequest = object<StageDto>({ label: short(MAX_STAGE_LABEL), shape: oneOf(STAGE_SHAPES), x: onMap, y: onMap, width: size, depth: size });
 export const newVenue = {
   dto: CreateVenueDto,
   schema: name(
@@ -67,11 +67,15 @@ export const newVenue = {
           capacity: optional(about(whole, 'For a standing section.')),
           placement: optional(placementRequest),
         }),
-        { maxItems: 100 },
+        { maxItems: MAX_SECTIONS },
       ),
       stage: optional(stageRequest),
     }),
   ),
+};
+export const changedMap = {
+  dto: ChangeMapDto,
+  schema: name('ChangedMap', object<ChangeMapDto>({ sections: list(object<PlacedSectionDto>({ id, placement: placementRequest }), { maxItems: MAX_SECTIONS }), stage: optional(stageRequest) })),
 };
 const version = about(short(64), 'The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now.');
 const eventFields = {
@@ -97,10 +101,10 @@ export const newCheckout = { dto: StartCheckoutDto, schema: object<StartCheckout
 // Answers
 
 const placement = object<Placement>({ x: decimal, y: decimal, rotation: decimal, curveRadius: optional(decimal), width: optional(decimal), depth: optional(decimal) });
-const stage = object<Stage>({ label: text, shape: oneOf(['rectangle', 'ellipse']), x: decimal, y: decimal, width: decimal, depth: decimal });
-export const venue: Schema<Answer<VenuesController, 'get'>> = name(
+const stage = object<Stage>({ label: text, shape: oneOf(STAGE_SHAPES), x: decimal, y: decimal, width: decimal, depth: decimal });
+export const venue = name(
   'Venue',
-  object<Answer<VenuesController, 'get'>>({
+  object<VenueDetails>({
     id,
     name: text,
     city: orNull(text),
@@ -108,7 +112,16 @@ export const venue: Schema<Answer<VenuesController, 'get'>> = name(
     capacity: whole,
     stage: orNull(stage),
     createdAt: time,
-    sections: list(object<Answer<VenuesController, 'get'>['sections'][number]>({ id, name: text, kind, capacity: whole, placement: orNull(placement) })),
+    sections: list(
+      object<VenueDetails['sections'][number]>({
+        id,
+        name: text,
+        kind,
+        capacity: whole,
+        placement: orNull(placement),
+        rows: about(list(object<VenueDetails['sections'][number]['rows'][number]>({ label: text, seats: whole })), 'Front row first. None for a standing section.'),
+      }),
+    ),
   }),
 );
 export const venues = object<VenueList>({
@@ -119,6 +132,7 @@ export const venues = object<VenueList>({
       city: orNull(text),
       timezone,
       capacity: whole,
+      hasMap: about(yesNo, 'Whether buyers see a map, or only a list of sections.'),
       sections: list(object<VenueList['venues'][number]['sections'][number]>({ id, name: text, kind, capacity: whole })),
     }),
   ),

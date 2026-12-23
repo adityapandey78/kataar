@@ -183,3 +183,22 @@ export async function fakeRazorpay(page: Page, { closeFirst = false } = {}) {
     refundIs: (outcome: 'processed' | 'failed') => expect(() => deliver(`refund/${outcome}`)).toPass({ timeout: 10_000 }),
   };
 }
+
+type Finger = { x: number; y: number };
+
+/**
+ * Moves fingers across the screen, each from its first point to its second. Real touch events, because Chrome's
+ * ready-made gestures (`Input.synthesizeScrollGesture`) never scroll the page on Linux, where CI runs.
+ */
+export async function moveFingers(page: Page, fingers: [from: Finger, to: Finger][]) {
+  const touch = await page.context().newCDPSession(page);
+  const steps = 10;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers.map(([from], id) => ({ ...from, id })) });
+  for (let step = 1; step <= steps; step++) {
+    const touchPoints = fingers.map(([from, to], id) => ({ x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps, id }));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints });
+    await page.waitForTimeout(16);
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+}

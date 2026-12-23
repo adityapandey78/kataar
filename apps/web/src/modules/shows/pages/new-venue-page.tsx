@@ -1,0 +1,65 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { ConfirmDialog } from '@/common/components/dialog';
+import { NoAccess } from '@/common/components/no-access';
+import { Page } from '@/common/components/page';
+import { PageTitle } from '@/common/components/page-title';
+import { ActionLink } from '@/common/components/text-button';
+import { useAccount } from '@/common/hooks/use-account';
+import { useAction } from '@/common/hooks/use-action';
+import { useLoaded } from '@/common/hooks/use-loaded';
+import { NewVenue } from '@/modules/shows/components/new-venue';
+import { isEmpty, only } from '@/modules/shows/helpers/event-form';
+import { EMPTY_VENUE, toVenueBody, venueErrors } from '@/modules/shows/helpers/venue-form';
+import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
+import { createVenue, fetchVenues } from '@/modules/shows/services/shows-api';
+
+export function NewVenuePage() {
+  return useAccount().can('catalog.write') ? <Create /> : <NoAccess cannot="add venues" />;
+}
+
+function Create() {
+  const router = useRouter();
+  const body = useRef<HTMLDivElement>(null);
+  const [form, setForm] = useState(EMPTY_VENUE);
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [tried, setTried] = useState(false);
+  const { busy, error, run } = useAction();
+  const { data: others } = useLoaded(fetchVenues);
+  const guard = useLeaveGuard(JSON.stringify(form) !== JSON.stringify(EMPTY_VENUE));
+
+  const save = async () => {
+    if (!isEmpty(venueErrors(form))) {
+      flushSync(() => setTried(true));
+      return body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+    await run(async () => {
+      const { id } = await createVenue(toVenueBody(form));
+      guard.release();
+      router.replace(`/dashboard/shows/venues/${id}`);
+    });
+  };
+
+  return (
+    <Page>
+      <ActionLink href="/dashboard/shows/venues">All venues</ActionLink>
+      <PageTitle>New venue</PageTitle>
+      <div ref={body} className="max-w-[42rem]">
+        <NewVenue
+          form={form}
+          errors={only(venueErrors(form), (field) => tried || left.has(field))}
+          ownCities={(others ?? []).map(({ city }) => city)}
+          busy={busy}
+          error={error}
+          onChange={setForm}
+          leaveField={(field) => setLeft((fields) => new Set(fields).add(field))}
+          onSave={() => void save()}
+          onCancel={null}
+        />
+      </div>
+      <ConfirmDialog open={guard.asking} danger title="Leave without saving?" body="What you typed for this venue will be lost." confirmLabel="Leave" cancelLabel="Keep editing" onConfirm={guard.leave} onCancel={guard.stay} />
+    </Page>
+  );
+}

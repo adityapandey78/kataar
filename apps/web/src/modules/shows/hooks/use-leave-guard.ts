@@ -8,6 +8,8 @@ interface Entry {
   floor?: boolean;
   inside?: boolean;
 }
+/** Pages whose work was saved. They stay in the history, and Back must not open them empty again. */
+const finished = new Set<string>();
 const entry = () => (window.history.state ?? {}) as Entry;
 
 /**
@@ -21,6 +23,8 @@ export function useLeaveGuard(unsaved: boolean) {
 
   useEffect(() => {
     if (entry().inside) return;
+    if (entry().floor && finished.has(window.location.pathname)) return window.history.back();
+    finished.delete(window.location.pathname);
     window.history.replaceState({ floor: true }, '');
     window.history.pushState({ inside: true }, '');
   }, []);
@@ -73,6 +77,7 @@ export function useLeaveGuard(unsaved: boolean) {
     /** Saved: nothing is lost any more by going on. */
     release: () => {
       released.current = true;
+      finished.add(window.location.pathname);
     },
   };
 }

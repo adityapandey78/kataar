@@ -1,4 +1,5 @@
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
+import type { Placement, Stage } from './seat-map.ts';
 
 /** An organizer's own venues, to choose from. */
 export interface VenueList {
@@ -8,8 +9,23 @@ export interface VenueList {
     city: string | null;
     timezone: string;
     capacity: number;
+    hasMap: boolean;
     sections: { id: string; name: string; kind: SectionKind; capacity: number }[];
   }[];
+}
+
+/** One venue with its rows and its map. */
+export interface VenueDetails {
+  id: string;
+  name: string;
+  city: string | null;
+  timezone: string;
+  capacity: number;
+  /** Null, like every placement, for a venue without a map. A map may do without a stage. */
+  stage: Stage | null;
+  createdAt: Date;
+  /** Standing sections have no rows. */
+  sections: { id: string; name: string; kind: SectionKind; capacity: number; placement: Placement | null; rows: { label: string; seats: number }[] }[];
 }
 
 /** An event as its organizer set it up: what creating and changing one answers. */

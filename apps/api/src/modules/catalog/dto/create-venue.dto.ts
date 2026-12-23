@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsTimeZone, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { MAX_CITY, MAX_SECTION_NAME, MAX_VENUE_NAME, SECTION_KINDS, type SectionKind } from '@kataar/shared';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsTimeZone, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { MAP_EDGE, MAX_CITY, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_VENUE_NAME, SECTION_KINDS, type SectionKind, STAGE_SHAPES, type StageShape } from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 
 // Shape and size limits only. Business rules (duplicates, seats per row, venue size) live in domain/seat-layout.ts.
@@ -14,8 +14,6 @@ export class RowDto {
   @IsInt()
   seats!: number;
 }
-
-export const MAP_EDGE = 5_000;
 
 class MapPointDto {
   @IsNumber()
@@ -57,11 +55,11 @@ export class PlacementDto extends MapPointDto {
 export class StageDto extends MapPointDto {
   @Trim()
   @IsString()
-  @Length(1, 40)
+  @Length(1, MAX_STAGE_LABEL)
   label!: string;
 
-  @IsIn(['rectangle', 'ellipse'])
-  shape!: 'rectangle' | 'ellipse';
+  @IsIn(STAGE_SHAPES)
+  shape!: StageShape;
 
   @IsNumber()
   @Min(1)
@@ -95,6 +93,7 @@ export class SectionDto {
   capacity?: number;
 
   @IsOptional()
+  @IsObject()
   @ValidateNested()
   @Type(() => PlacementDto)
   placement?: PlacementDto;
@@ -116,12 +115,13 @@ export class CreateVenueDto {
   timezone!: string;
 
   @IsArray()
-  @ArrayMaxSize(100)
+  @ArrayMaxSize(MAX_SECTIONS)
   @ValidateNested({ each: true })
   @Type(() => SectionDto)
   sections!: SectionDto[];
 
   @IsOptional()
+  @IsObject()
   @ValidateNested()
   @Type(() => StageDto)
   stage?: StageDto;

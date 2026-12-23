@@ -84,7 +84,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/me` | session or API key | The caller and their organization |
 | `GET/POST /v1/api-keys`, `DELETE /v1/api-keys/:id` | session (`api_key.manage`) | Org API keys (`Authorization: Bearer kt_...`) |
 | `GET /v1/audit-events` | session (`audit.read`) | Who did what in the organization |
-| `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id` | session or API key (`catalog.write` to create) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map |
+| `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id`, `PUT /v1/venues/:id/map` | session or API key (`catalog.write` to create or change) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map. Only the map can be changed later, also while events there are on sale |
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
 | `POST /v1/events/:id/holds` | session or API key (`sale.operate`) | Hold seats and general admission places for the event's hold time, all or nothing |

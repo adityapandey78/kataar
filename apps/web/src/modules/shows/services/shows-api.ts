@@ -1,9 +1,11 @@
-import type { EventSetup, Json, VenueList } from '@kataar/shared';
+import type { EventSetup, Json, VenueDetails, VenueList } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventBody } from '@/modules/shows/helpers/event-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
+import type { toMapBody } from '@/modules/shows/helpers/venue-map';
 
 export type Venue = Json<VenueList>['venues'][number];
+export type VenueWithMap = Json<VenueDetails>;
 export type Setup = Json<EventSetup>;
 
 const pathOf = (eventId: string) => `/v1/events/${encodeURIComponent(eventId)}`;
@@ -21,4 +23,7 @@ export const changeDescription = (eventId: string, words: string) => api('PUT', 
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
 
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);
-export const createVenue = (body: VenueBody) => api<Venue>('POST', '/v1/venues', body);
+export const fetchVenue = (venueId: string) => api<VenueWithMap>('GET', `/v1/venues/${encodeURIComponent(venueId)}`);
+export const createVenue = (body: VenueBody) => api<VenueWithMap>('POST', '/v1/venues', body);
+/** Without sections: takes the map away. */
+export const saveMap = (venueId: string, body: ReturnType<typeof toMapBody>) => api<VenueWithMap>('PUT', `/v1/venues/${encodeURIComponent(venueId)}/map`, body);

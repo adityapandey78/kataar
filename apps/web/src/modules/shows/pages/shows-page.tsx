@@ -9,6 +9,7 @@ import { PageTitle } from '@/common/components/page-title';
 import { Rows } from '@/common/components/panel';
 import { ShowRow } from '@/common/components/show-row';
 import { Tabs } from '@/common/components/tabs';
+import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { usePages } from '@/common/hooks/use-pages';
@@ -26,6 +27,9 @@ export function ShowsPage() {
   return (
     <Page>
       <PageTitle>Events</PageTitle>
+      <ActionLink href="/dashboard/shows/venues" className="mb-4">
+        Venues
+      </ActionLink>
       <Tabs label="Which events" tabs={SHOW_LISTS.map((list) => ({ name: LISTS[list].name, href: list === 'upcoming' ? '/dashboard/shows' : `/dashboard/shows?when=${list}`, current: list === when }))} />
       <ShowList key={when} when={when} />
     </Page>

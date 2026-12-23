@@ -8,7 +8,8 @@ import { Select } from '@/common/components/select';
 import { TextButton } from '@/common/components/text-button';
 import { formatCount } from '@/common/helpers/format';
 import type { Errors } from '@/modules/shows/helpers/event-form';
-import { cityOptions, gridInWords, gridOf, MAX_SECTIONS, newSection, type SectionForm, totalPlaces, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import { cityOptions, MAX_FORM_SECTIONS, newSection, rowSizes, rowsInWords, type SectionForm, totalPlaces, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import '@/modules/shows/venue-map.css';
 
 interface Props {
   form: VenueForm;
@@ -29,7 +30,6 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
   const changeSection = (key: number, part: Partial<SectionForm>) => onChange({ ...form, sections: form.sections.map((section) => (section.key === key ? { ...section, ...part } : section)) });
   return (
     <section aria-label="New venue" className="grid gap-5">
-      <h3 className="text-2xl font-bold tracking-[-0.02em]">New venue</h3>
       <div className="grid items-start gap-5 sm:grid-cols-2">
         <Field label="Venue name" value={form.name} maxLength={MAX_VENUE_NAME} autoComplete="off" error={errors.name} onChange={(event) => onChange({ ...form, name: event.target.value })} onBlur={() => leaveField('name')} />
         <Select label="City" value={form.city} options={cityOptions(ownCities)} searchable allowOther placeholder="Choose a city" error={errors.city} onChange={(city) => onChange({ ...form, city })} />
@@ -56,17 +56,17 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
         ))}
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-6">
-        {form.sections.length < MAX_SECTIONS ? (
+        {form.sections.length < MAX_FORM_SECTIONS ? (
           <TextButton ref={add} onClick={() => onChange({ ...form, sections: [...form.sections, newSection(Math.max(...form.sections.map(({ key }) => key)) + 1)] })}>Add a section</TextButton>
         ) : (
-          <span className="text-mute">{MAX_SECTIONS} sections at most here.</span>
+          <span className="text-mute">{MAX_FORM_SECTIONS} sections at most here.</span>
         )}
         <output className="figures text-lg font-bold">{formatCount(total)} places in all</output>
       </div>
       {errors.total && <p className="font-medium text-alert">{errors.total}</p>}
       <div className="border-t border-line pt-5">
-        <p className="max-w-xl text-[0.9375rem] leading-snug text-mute">Buyers choose from a list of sections. Rows of different lengths and a drawn map need the Kataar API for now.</p>
-        <p className="mt-3 max-w-xl leading-snug">Sections cannot be changed later, but you can add another venue.</p>
+        <p className="max-w-xl text-[0.9375rem] leading-snug text-mute">Buyers choose from a list of sections. To show them a map as well, draw it afterwards under Events, Venues.</p>
+        <p className="mt-3 max-w-xl leading-snug">Sections and seats cannot be changed later, but you can add another venue.</p>
         {error && (
           <div className="mt-4">
             <Notice error>{error}</Notice>
@@ -104,7 +104,7 @@ interface SectionProps {
 function Section({ section, number, errors, leaveField, onChange, onRemove }: SectionProps) {
   const id = useId();
   const { key, kind } = section;
-  const grid = gridOf(section);
+  const sizes = rowSizes(section);
   /** What every field of a section has in common. Section names repeat, so screen readers hear which one it is. */
   const field = (name: 'name' | 'places' | 'rows' | 'seats') => ({
     value: section[name],
@@ -140,14 +140,14 @@ function Section({ section, number, errors, leaveField, onChange, onRemove }: Se
           ) : (
             <>
               <Field label="Rows" inputMode="numeric" {...field('rows')} />
-              <Field label="Seats in each row" inputMode="numeric" {...field('seats')} />
+              <Field label="Seats in each row" hint="Not all the same? Give each row its own, front row first: 10, 11, 12" {...field('seats')} />
             </>
           )}
         </div>
-        {kind === 'reserved' && grid && (
+        {kind === 'reserved' && sizes && (
           <div className="mt-4">
-            <SeatRows {...grid} />
-            <p className="figures mt-2 text-mute">{gridInWords(grid)}</p>
+            <SeatRows sizes={sizes} />
+            <p className="figures mt-2 text-mute">{rowsInWords(sizes)}</p>
           </div>
         )}
       </fieldset>
@@ -156,14 +156,11 @@ function Section({ section, number, errors, leaveField, onChange, onRemove }: Se
 }
 
 /** A mark for every seat, so a wrong number of rows is seen before it is saved. */
-function SeatRows({ rows, seats }: { rows: number; seats: number }) {
-  const id = useId();
+function SeatRows({ sizes }: { sizes: number[] }) {
+  const widest = Math.max(...sizes);
   return (
-    <svg aria-hidden viewBox={`0 0 ${seats} ${rows}`} className="max-h-40" style={{ width: `min(100%, ${seats * 0.75}rem)` }} preserveAspectRatio="xMinYMin meet">
-      <pattern id={id} width="1" height="1" patternUnits="userSpaceOnUse">
-        <rect x="0.18" y="0.18" width="0.64" height="0.64" rx="0.16" fill="currentColor" />
-      </pattern>
-      <rect width={seats} height={rows} fill={`url(#${id})`} />
+    <svg aria-hidden viewBox={`0 0 ${widest} ${sizes.length}`} className="max-h-40" style={{ width: `min(100%, ${widest * 0.75}rem)` }} preserveAspectRatio="xMinYMin meet">
+      <path d={sizes.map((seats, row) => `M${(widest - seats) / 2} ${row + 0.5}h${seats}`).join('')} className="seat-line" />
     </svg>
   );
 }

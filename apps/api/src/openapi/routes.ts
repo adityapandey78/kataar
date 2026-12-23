@@ -46,6 +46,13 @@ export const ROUTES: Route[] = [
   route(VenuesController, 'list', { name: 'venues.list', summary: 'List your venues', answer: s.venues }),
   route(VenuesController, 'create', { name: 'venues.create', summary: 'Add a venue with its seats', body: s.newVenue, answer: s.venue }),
   route(VenuesController, 'get', { name: 'venues.get', summary: 'Read one venue', answer: s.venue }),
+  route(VenuesController, 'changeMap', {
+    name: 'venues.changeMap',
+    summary: 'Change the map of a venue',
+    description: 'Places every section, or none for no map. Seats stay the same seats, so it also works while events are on sale. Buyers see it within 5 minutes.',
+    body: s.changedMap,
+    answer: s.venue,
+  }),
 
   route(ShowsController, 'list', { name: 'events.list', summary: 'List your events and how they sell', query: s.eventsQuery, answer: s.events }),
   route(EventsController, 'create', { name: 'events.create', summary: 'Create a draft event', body: s.newEvent, answer: s.event }),

@@ -53,7 +53,7 @@ export function validateVenueLayout(sections: SectionSpec[], stage?: Stage): { c
 }
 
 /** A map is optional, but half a map would hide sections from buyers. */
-function validateMap(sections: SectionSpec[], stage: Stage | undefined): void {
+export function validateMap(sections: SectionSpec[], stage: Stage | undefined): void {
   const placed = sections.filter((section) => section.placement).length;
   if (placed === 0 && !stage) return;
   if (placed < sections.length) throw new DomainError('venue.map_incomplete', 'Place every section on the map, or none');

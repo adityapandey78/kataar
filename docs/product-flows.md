@@ -54,6 +54,7 @@ On one event the label is singular: Festival, Workshop, Talk.
 | `/dashboard/*` | organizer | The app | exists |
 | `/dashboard/shows/new` | organizer | Create event | new |
 | `/dashboard/shows/<id>/edit` | organizer | Change a draft | new |
+| `/dashboard/shows/venues`, `/dashboard/shows/venues/new`, `/dashboard/shows/venues/<id>` | organizer | Venues and their maps | new, 3.13 |
 | `/dashboard/money/payouts`, `/dashboard/money/payouts/account` | organizer | Payouts, and where they go | new, 3.8 |
 | `/dashboard/money/report` | organizer | Sales report | new, 3.9 |
 | `/dashboard/settings/developers`, `/dashboard/settings/developers/webhooks/<id>` | organizer | API keys and webhooks | new, 3.10, 3.11 |
@@ -273,6 +274,9 @@ Refund words:
 /dashboard/shows/new            Create event  new, section 3.7
 /dashboard/shows/<eventId>      One event     exists
 /dashboard/shows/<eventId>/edit Change draft  new, section 3.7
+/dashboard/shows/venues         Venues        new, section 3.13, from a link on Events
+/dashboard/shows/venues/new     New venue     new, section 3.13
+/dashboard/shows/venues/<id>    One venue     new, section 3.13, with the map editor
 /dashboard/orders               Orders        exists
 /dashboard/orders/<orderId>     One order     exists
 /dashboard/money                Money         exists, first tab of three
@@ -468,13 +472,13 @@ New venue form:
 | Section name | text, 80 | needed, no two alike | Name this section. / Two sections are called {name}. |
 | Kind | two choices side by side: "Standing or free seating", "Numbered seats" | default the first | none |
 | Places (first kind) | number | whole, 1 or more | How many people fit? Use a whole number, 1 or more. |
-| Rows, Seats in each row (second kind) | two numbers | rows 1 to 100, seats 1 to 200 | Use 1 to 100 rows. / Use 1 to 200 seats in a row. |
+| Rows, Seats in each row (second kind) | a number, and one number for all rows or one for each: "10, 11, 12", front row first | rows 1 to 100, seats 1 to 200 | Use 1 to 100 rows. / Use 1 to 200 seats in a row. / Give one number for all rows, or one for each of the {rows}. |
 
-- Under numbered seats, always: "Rows A to L, 12 seats each: 144 places". Rows are named A to Z, then AA, AB.
+- Under numbered seats, always: "Rows A to L, 12 seats each: 144 places", or "Rows A to C, 10 to 12 seats: 33 places", and a drawing of the rows. Rows are named A to Z, then AA, AB.
 - At the foot: "{total} places in all". Above 200,000: "A venue can hold at most 200,000 people."
-- One quiet line: "Buyers choose from a list of sections. Rows of different lengths and a drawn map need the Kataar API for now."
-- Button "Save venue" sends it, chooses it, and stays on the step. Before it: "Sections cannot be changed later, but you can add another venue."
-- The form sends no `placement`, no `stage`, and `Asia/Kolkata` as timezone. It does not ask for the timezone (P1).
+- One quiet line: "Buyers choose from a list of sections. To show them a map as well, draw it afterwards under Events, Venues."
+- Button "Save venue" sends it, chooses it, and stays on the step. Before it: "Sections and seats cannot be changed later, but you can add another venue."
+- The form sends no `placement` and no `stage` (3.13), and `Asia/Kolkata` as timezone. It does not ask for the timezone (P1).
 - If the API refuses, its message shows above the button and nothing typed is lost.
 
 **Step 3, Tickets.** Heading "What does it cost?"
@@ -741,6 +745,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `event.sales_closed`, `event.sales_reopened` | closed sales for {event}, reopened sales for {event} |
 | | `event.description_changed` | changed the description of {event} |
 | | `venue.created` | added the venue {venue}, {capacity} places |
+| | `venue.map_changed` | changed the map of {venue} |
 | Refunds | `booking.refunded` | refunded {amount} on order {reference} |
 | | `refund.retried` | tried the refund of {amount} on order {reference} again |
 | Team | `invitation.created`, `invitation.cancelled` | invited {email} as {role}, cancelled the invitation for {email} |
@@ -770,6 +775,24 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 
 **Phone:** filters as two buttons, then sentence, with the time under it. **Wide:** the time stands in a narrow column on the right.
 
+### 3.13 Venues (`/dashboard/shows/venues`)
+
+Reached by the link "Venues" on Events. Everyone in the organization sees it; adding and drawing need `catalog.write`.
+
+- **List:** newest first, each with city, places, and "With a map" or "No map yet". At its end "Draw the map" or "Open".
+- **Add a venue** (`/venues/new`): the form of 3.7. Saving it opens the venue's own page.
+- **One venue** (`/venues/<id>`): the map editor, then its sections. Without `catalog.write` the map can only be looked at.
+
+**The editor**
+- A venue without a map starts with a stage and its sections in rows, ready to save. "Arrange in rows" does the same later.
+- Press a section or the stage to choose it, drag to move it, half a seat at a time. A pink line shows when it is exactly
+  in line with the stage. The round handle turns it in steps of 5 degrees.
+- Beside the map, for the chosen part: Turn, Bend, Across, Down; for a standing section and the stage also Width and Depth; for the
+  stage its name and shape. The arrow keys move the chosen part, with Shift ten times as far.
+- "Undo" takes back one step. Leaving with changes asks first.
+- Sections that lie on top of each other are named in a note. They can still be saved.
+- "Save map": "Saved. Buyers see this map within five minutes." "Remove map" asks first; buyers then choose from the list.
+
 ## 4. API
 
 **Discover, venues and creating** (types in `packages/shared/src/contracts/discover.ts` and `catalog.ts`):
@@ -777,7 +800,9 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | Route | Guard and permission | State |
 |---|---|---|
 | `GET /v1/discover` | public | exists. `q`, `category`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `total`, `cities`, `nextCursor` |
-| `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections |
+| `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
+| `GET /v1/venues/:id` | Principal, any member | exists. With rows, placements and stage |
+| `PUT /v1/venues/:id/map` | `catalog.write`, writes `venue.map_changed` | Every section's placement and the stage, or no sections for no map. 422 `venue.map_incomplete`, `venue.unknown_section`, `venue.invalid_placement` |
 | `POST /v1/venues`, `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | as today | exist, with `city`, `category` and `description` |
 
 **Added for these screens** (both exist):
@@ -1074,6 +1099,8 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 |---|---|---|---|---|
 | Create event and draft page: Put on sale | Put {name} on sale? | Buyers can see it and buy at once. The date, venue and prices can no longer be changed. | Put on sale | Not yet |
 | Create event, change draft: leaving | Leave without saving? | What you typed for this event will be lost. | Leave (danger) | Keep editing |
+| New venue, its map: leaving | Leave without saving? | What you typed for this venue will be lost. / What you changed on this map will be lost. | Leave (danger) | Keep editing |
+| Remove a map | Take the map away? | Buyers will choose from a list of sections. Nobody loses a ticket. | Take it away (danger) | Keep the map |
 | One order: Refund | Refund {total}? | It goes back to {email, or "the buyer"}. {n} tickets stop working at once and the places go back on sale. This cannot be undone. | Refund {total} (danger) | Keep the order |
 | Team: Remove | Remove {name}? | They lose access to {organization} at once. You can invite them again. | Remove (danger) | Keep |
 | Team: Cancel invitation | Cancel this invitation? | The link sent to {email} stops working. | Cancel invitation (danger) | Keep it |
@@ -1119,7 +1146,7 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 | Organizer | Change the name of an event on sale, and its date with a message to every buyer |
 | Organizer | Keep an event off Explore, sold by link only |
 | Organizer | Own poster image |
-| Organizer | Seat map editor, rows of different lengths, timezone, a page to manage venues |
+| Organizer | A venue's timezone, and changing its name and city |
 | Organizer | Mark a refused refund as paid by hand |
 | Organizer | Who gave a refund, on the order page, from the audit log |
 | Organizer | Cancel free and box office orders, and refund every order of a cancelled event |

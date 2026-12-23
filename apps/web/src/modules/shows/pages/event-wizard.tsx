@@ -18,7 +18,7 @@ import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
 import { VenueStep } from '@/modules/shows/components/venue-step';
-import { type Errors, errorsIn, type EventForm, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
+import { errorsIn, type EventForm, isEmpty, only, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { type News, tell } from '@/modules/shows/helpers/news';
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
@@ -39,9 +39,6 @@ interface Props {
   venuesError: string | null;
   onRetryVenues(): unknown;
 }
-
-const isEmpty = (errors: Errors) => Object.keys(errors).length === 0;
-const only = (errors: Errors, shown: (field: string) => boolean): Errors => Object.fromEntries(Object.entries(errors).filter(([field]) => shown(field)));
 
 export function EventWizard({ title, initial, draft, venues: loaded, venuesError, onRetryVenues }: Props) {
   const router = useRouter();
@@ -109,7 +106,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
   const saveVenue = async () => {
     if (!isEmpty(venueErrors(venueForm))) return showErrors('new-venue');
     await savingVenue.run(async () => {
-      const saved = await createVenue(toVenueBody(venueForm));
+      const saved = { ...(await createVenue(toVenueBody(venueForm))), hasMap: false };
       // Drawn at once, so that the keyboard can move to the new venue in the list
       flushSync(() => {
         setAdded((others) => [saved, ...others]);
@@ -205,17 +202,20 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
                 }}
                 adding={
                   formOpen ? (
-                    <NewVenue
-                      form={venueForm}
-                      errors={errorsOfVenue}
-                      ownCities={(venues ?? []).map(({ city }) => city)}
-                      busy={savingVenue.busy}
-                      error={savingVenue.error}
-                      onChange={setVenueForm}
-                      leaveField={(field) => leaveField(`venue:${field}`)}
-                      onSave={() => void saveVenue()}
-                      onCancel={venues && venues.length > 0 ? closeVenueForm : null}
-                    />
+                    <>
+                      <h3 className="text-2xl font-bold tracking-[-0.02em]">New venue</h3>
+                      <NewVenue
+                        form={venueForm}
+                        errors={errorsOfVenue}
+                        ownCities={(venues ?? []).map(({ city }) => city)}
+                        busy={savingVenue.busy}
+                        error={savingVenue.error}
+                        onChange={setVenueForm}
+                        leaveField={(field) => leaveField(`venue:${field}`)}
+                        onSave={() => void saveVenue()}
+                        onCancel={venues && venues.length > 0 ? closeVenueForm : null}
+                      />
+                    </>
                   ) : undefined
                 }
               />

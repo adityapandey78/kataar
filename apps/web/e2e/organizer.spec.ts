@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, pickSeat, popupOpened, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { API_URL, WEB_URL } from '@e2e/addresses';
+import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, moveFingers, pickSeat, popupOpened, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
 
@@ -94,6 +96,15 @@ test('an invited person joins, and sees only what their role allows', async ({ p
   await expect(gate.getByRole('link', { name: 'Team', exact: true })).toHaveCount(0);
   await gate.goto('/dashboard/team');
   await expect(gate.getByText('Your role cannot see the team')).toBeVisible();
+  const { stage, sections } = theatreWithMap;
+  const venue = { name: 'Rang Bhavan', timezone: 'Asia/Kolkata', stage, sections: sections.map(({ priceMinor: _price, ...section }) => section) };
+  expect((await page.request.post(`${API_URL}/v1/venues`, { data: venue, headers: { origin: WEB_URL } })).status()).toBe(201);
+  await gate.goto('/dashboard/shows/venues');
+  await gate.getByRole('link', { name: 'Open Rang Bhavan' }).click();
+  await expect(gate.getByRole('img', { name: 'Map of the venue' }).getByText('Stalls')).toBeVisible();
+  await expect(gate.getByRole('button', { name: 'Save map' })).toHaveCount(0);
+  await gate.getByRole('link', { name: 'All venues' }).click();
+  await expect(gate.getByRole('link', { name: 'Add a venue' })).toHaveCount(0);
   await gate.goto('/dashboard/settings/organization');
   await expect(gate.getByRole('textbox', { name: 'Name' })).toHaveCount(0);
 
@@ -270,6 +281,102 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await buyer.getByRole('link', { name: new RegExp(`${name} again`) }).click();
   await expect(buyer.getByRole('heading', { level: 1, name: `${name} again` })).toBeVisible();
   await expect(buyer.getByText('₹499.50').first()).toBeVisible();
+});
+
+test('an organizer adds a venue with uneven rows and draws its map', async ({ page }, { project }) => {
+  await openStore(page);
+  await page.goto('/dashboard/shows');
+  await page.getByRole('link', { name: 'Venues' }).click();
+  await page.getByRole('link', { name: 'Add a venue' }).click();
+  await page.getByRole('textbox', { name: 'Venue name' }).fill('Fan House');
+  await page.getByRole('combobox', { name: 'City' }).click();
+  await popupOpened(page);
+  await page.getByRole('option', { name: 'Pune' }).click();
+  await page.getByRole('textbox', { name: 'Places' }).fill('60');
+  await page.getByRole('button', { name: 'Add a section' }).click();
+  const stalls = page.getByRole('group', { name: 'Section 2' });
+  await stalls.getByRole('radio', { name: 'Numbered seats' }).check();
+  await stalls.getByRole('textbox', { name: 'Rows' }).fill('3');
+  await stalls.getByRole('textbox', { name: 'Seats in each row' }).fill('10, 11, 12');
+  await stalls.getByRole('textbox', { name: 'Section name' }).fill('Stalls');
+  await expect(page.getByText('Rows A to C, 10 to 12 seats: 33 places')).toBeVisible();
+  await page.getByRole('button', { name: 'Save venue' }).click();
+
+  // Back does not lead to the form again, empty as if nothing had been saved
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText('Fan House');
+  await page.waitForFunction(() => window.history.state?.inside === true);
+  await page.goBack();
+  await expect(title).toHaveText('Venues');
+  await page.getByRole('link', { name: 'Draw the map of Fan House' }).click();
+
+  // It starts with everything in rows, and nothing on top of anything else
+  const map = page.getByRole('application');
+  await expect(map.getByText('Stalls')).toBeVisible();
+  const overlap = page.getByText('These lie on top of each other', { exact: false });
+  await expect(overlap).toHaveCount(0);
+
+  const middleOf = async (name: string) => {
+    const { x, y, width, height } = (await map.getByText(name).boundingBox())!;
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  // On a phone with a real finger, which must move the section and not the page
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    if (project.name === 'phone') return moveFingers(page, [[from, to]]);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await map.scrollIntoViewIfNeeded();
+  await drag(await middleOf('Stalls'), await middleOf('Main floor'));
+  await expect(page.getByRole('combobox', { name: 'Chosen part' })).toContainText('Stalls');
+  await expect(overlap).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(overlap).toHaveCount(0);
+
+  // With the keyboard: half a seat for every press
+  const across = page.getByRole('spinbutton', { name: 'Across' });
+  const before = Number(await across.inputValue());
+  await map.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(across).toHaveValue(String(before + 1));
+  await page.getByRole('slider', { name: 'Bend' }).fill('60');
+
+  // The handle turns it: pulled to the right of the section, it faces right
+  await map.scrollIntoViewIfNeeded(); // the fields are below it on a phone
+  const handle = (await map.locator('[data-turn] circle').last().boundingBox())!;
+  const stallsAt = await middleOf('Stalls');
+  await drag({ x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, { x: stallsAt.x + 90, y: stallsAt.y });
+  const turn = page.getByRole('slider', { name: 'Turn' });
+  await expect(turn).toHaveValue('90');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(turn).toHaveValue('0');
+
+  // A stage that is taken back leaves something else chosen
+  await choose(page, 'Chosen part', 'Stage');
+  await page.getByRole('button', { name: 'Remove the stage' }).click();
+  await page.getByRole('button', { name: 'Add a stage' }).click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Stage');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('combobox', { name: 'Chosen part' })).toContainText('Main floor');
+  await page.getByRole('button', { name: 'Undo' }).click();
+
+  await page.getByRole('link', { name: 'All venues' }).click();
+  await page.getByRole('alertdialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Keep editing' }).click();
+  await page.getByRole('button', { name: 'Save map' }).click();
+  await expect(page.getByText('Saved. Buyers see this map within five minutes.')).toBeVisible();
+  await page.reload();
+  await choose(page, 'Chosen part', 'Stalls');
+  await expect(page.getByRole('slider', { name: 'Bend' })).toHaveValue('60');
+  await expect(across).toHaveValue(String(before + 1));
+
+  await page.getByRole('button', { name: 'Remove map' }).click();
+  await page.getByRole('alertdialog', { name: 'Take the map away?' }).getByRole('button', { name: 'Take it away' }).click();
+  await expect(page.getByText('The map is gone.', { exact: false })).toBeVisible();
+  await page.getByRole('link', { name: 'All venues' }).click();
+  await expect(page.getByText('No map yet', { exact: false })).toBeVisible();
 });
 
 test('Back asks before it throws away an event, and one that could not go on sale is kept as a draft', async ({ page }) => {
