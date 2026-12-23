@@ -6,12 +6,13 @@ import { ConfirmDialog } from '@/common/components/dialog';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { ActionLink } from '@/common/components/text-button';
+import { BackLink } from '@/common/components/text-button';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { NewVenue } from '@/modules/shows/components/new-venue';
 import { isEmpty, only } from '@/modules/shows/helpers/event-form';
+import { venueSaved } from '@/modules/shows/helpers/says';
 import { EMPTY_VENUE, toVenueBody, venueErrors } from '@/modules/shows/helpers/venue-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { createVenue, fetchVenues } from '@/modules/shows/services/shows-api';
@@ -39,12 +40,12 @@ function Create() {
       const { id } = await createVenue(toVenueBody(form));
       guard.release();
       router.replace(`/dashboard/shows/venues/${id}`);
-    });
+    }, venueSaved(form.name.trim()));
   };
 
   return (
     <Page>
-      <ActionLink href="/dashboard/shows/venues">All venues</ActionLink>
+      <BackLink href="/dashboard/shows/venues">All venues</BackLink>
       <PageTitle>New venue</PageTitle>
       <div ref={body} className="max-w-[42rem]">
         <NewVenue

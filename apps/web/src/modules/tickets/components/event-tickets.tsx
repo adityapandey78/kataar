@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Code } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { placeOf, sectionOf, stockStyle } from '@/common/components/ticket';
 import { formatDayTime } from '@/common/helpers/format';
@@ -46,7 +47,12 @@ function Stub({ href, ticket, gone }: { href: string; ticket: Ticket; gone: bool
             <span className={`display mt-1.5 block text-[1.75rem] lg:text-4xl ${cancelled ? 'line-through decoration-2' : ''}`}>{ticket.seat ? placeOf(ticket) : ticket.section}</span>
           </span>
           {cancelled && <span className="stamp label shrink-0 px-2 py-1">Cancelled</span>}
-          {!grey && <span className="shrink-0 font-bold underline decoration-2 underline-offset-4 max-lg:sr-only">Show code</span>}
+          {!grey && (
+            <span className="flex shrink-0 items-center gap-2 font-bold underline decoration-2 underline-offset-4 max-lg:sr-only">
+              <Code />
+              Show code
+            </span>
+          )}
         </span>
       </span>
     </Link>

@@ -1,9 +1,11 @@
 'use client';
 import { useState } from 'react';
 import type { OrgRole } from '@kataar/shared';
+import { Trash } from '@/common/components/icons';
 import { Select } from '@/common/components/select';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { ROLES } from '@/common/constants/roles';
+import { explainTeam, memberRemoved } from '@/modules/team/helpers/says';
 
 interface Props {
   name: string;
@@ -28,7 +30,7 @@ export function MemberActions({ name, organization, role, self, choices, busy, o
         <Select hideLabel label={`Role of ${name}`} value={chosen} disabled={busy} options={choices.map((value) => ({ value, label: ROLES[value].name }))} onChange={(value) => setChosen(value as OrgRole)} />
       </div>
       {chosen === role ? (
-        <ConfirmButton danger disabled={busy} label={`Remove ${name}`} title={`Remove ${name}?`} body={`They lose access to ${organization} at once. You can invite them again.`} onConfirm={onRemove}>
+        <ConfirmButton danger icon={<Trash />} disabled={busy} label={`Remove ${name}`} title={`Remove ${name}?`} body={`They lose access to ${organization} at once. You can invite them again.`} explain={explainTeam} says={memberRemoved(name, organization)} onConfirm={onRemove}>
           Remove
         </ConfirmButton>
       ) : (

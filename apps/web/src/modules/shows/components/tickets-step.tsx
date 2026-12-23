@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import { type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
@@ -6,16 +7,30 @@ import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { plural } from '@/common/helpers/format';
 import { OpeningFields } from '@/modules/shows/components/opening-fields';
-import { type EventForm, type TicketRow, ticketRows } from '@/modules/shows/helpers/event-form';
+import { type EventForm, pricesBack, type TicketRow, ticketRows } from '@/modules/shows/helpers/event-form';
+import { samePrice } from '@/modules/shows/helpers/says';
+import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import type { Venue } from '@/modules/shows/services/shows-api';
 import type { StepProps } from '@/modules/shows/types';
 
 const PAY_MINUTES = [5, 8, 10, 15, 30];
 
-export function TicketsStep({ form, venue, errors, change, leaveField, hourCycle }: StepProps & { form: EventForm; venue: Venue; hourCycle: HourCycle }) {
+interface Props extends StepProps {
+  form: EventForm;
+  /** From what the form is by then: Undo comes after more has been typed. */
+  setForm: Dispatch<SetStateAction<EventForm>>;
+  venue: Venue;
+  hourCycle: HourCycle;
+}
+
+export function TicketsStep({ form, setForm, venue, errors, change, leaveField, hourCycle }: Props) {
+  const offerUndo = useUndoOffer();
   const rows = ticketRows(form, venue);
   const set = (row: TicketRow, part: Partial<Pick<TicketRow, 'name' | 'price'>>) => change({ tickets: { ...form.tickets, [row.section.id]: { name: row.name, price: row.price, ...part } } });
-  const priceForAll = (price: string) => change({ tickets: Object.fromEntries(rows.map(({ section, name }) => [section.id, { name, price }])) });
+  const priceForAll = (price: string) => {
+    change({ tickets: Object.fromEntries(rows.map(({ section, name }) => [section.id, { name, price }])) });
+    offerUndo(samePrice(price, rows.length, () => setForm((now) => ({ ...now, tickets: pricesBack(now.tickets, form.tickets, price) }))));
+  };
   return (
     <>
       <Switch on={form.free} onChange={(free) => change({ free })}>
@@ -93,11 +108,11 @@ function Amount({ value, onChange }: { value: number; onChange(value: number): v
         Most tickets in one order
       </p>
       <div className="grid max-w-56 grid-cols-[3rem_1fr_3rem] items-center">
-        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One fewer" disabled={value <= 1} onClick={() => onChange(value - 1)}>
+        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One fewer" data-name="" disabled={value <= 1} onClick={() => onChange(value - 1)}>
           <span aria-hidden>&minus;</span>
         </Button>
         <output className="display figures text-center text-3xl">{value}</output>
-        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One more" disabled={value >= MAX_TICKETS_PER_HOLD} onClick={() => onChange(value + 1)}>
+        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One more" data-name="" disabled={value >= MAX_TICKETS_PER_HOLD} onClick={() => onChange(value + 1)}>
           <span aria-hidden>+</span>
         </Button>
       </div>

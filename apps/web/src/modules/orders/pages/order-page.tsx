@@ -1,15 +1,17 @@
 'use client';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { LoadError, Waiting } from '@/common/components/waiting';
+import { toastFailed, withdraw } from '@/common/helpers/toast';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { useRefresh } from '@/common/hooks/use-refresh';
 import { orNull } from '@/common/services/api';
 import { fetchOrder } from '@/common/services/sales';
 import { AllOrders, BlankOrder, OrderScreen } from '@/modules/orders/components/order-screen';
+import { owedIn } from '@/modules/orders/helpers/says';
 import { refundOrder, retryRefund } from '@/modules/orders/services/orders-api';
 
 /** A refund settles within seconds or within days; the first is worth watching for. */
@@ -22,7 +24,17 @@ export function OrderPage({ orderId }: { orderId: string }) {
 function OneOrder({ orderId }: { orderId: string }) {
   const { can } = useAccount();
   const { data: order, error: loadError, reload } = useLoaded(useCallback(() => orNull(fetchOrder(orderId)), [orderId]));
-  useRefresh(reload, { every: SETTLING_MS, running: order?.refunds.some(({ status }) => status === 'pending') ?? false });
+  const pending = order?.refunds.some(({ status }) => status === 'pending') ?? false;
+  useRefresh(reload, { every: SETTLING_MS, running: pending });
+
+  // Accepted a moment ago and refused after all, while they were looking at another part of the page
+  const waited = useRef(false);
+  const refused = order?.refundRefused ? owedIn(order) : null;
+  useEffect(() => {
+    if (waited.current && !pending && refused) toastFailed(`Refund refused: ${refused}`, { mark: 'alert', about: waited });
+    if (pending) withdraw(waited);
+    waited.current = pending;
+  }, [pending, refused]);
 
   if (order === null) {
     return (

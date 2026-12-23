@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { Connection } from '@/common/components/connection';
 import { Headline } from '@/common/components/headline';
+import { Rupee, Ticket } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { TextLink } from '@/common/components/text-link';
 import { CATEGORIES } from '@/common/constants/categories';
@@ -38,22 +39,22 @@ function lookAtSeats() {
 }
 
 /** What the map answers when a free seat is tapped too early. */
-function whyNotYet({ event, signedOut, opensAt, room, activeHoldHref }: EventScreenProps): string | null {
+function whyNotYet({ event, signedOut, opensAt, room, activeHold }: EventScreenProps): string | null {
   if (opensAt !== null) return `Sales open ${formatDateTime(opensAt, event.venue.timezone)}`;
   if (room !== null && room.step.name !== 'inside') return 'Choose when it is your turn';
-  if (activeHoldHref !== null) return 'Pay for the tickets you are holding first';
+  if (activeHold !== null) return 'Pay for the tickets you are holding first';
   return signedOut ? 'Sign in to choose seats' : null;
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, event, signedOut, signInHref, live, availability, map, mapError, openSection, activeHoldHref, holdRefused, selection, busy, error, opensAt, room, going, onToggleSeat, onRetryMap } = props;
+  const { storeSlug, storeName, event, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, going, onToggleSeat, onRetryMap } = props;
   const { weekday, day, month, year, time } = eventDate(event.startsAt, event.venue.timezone);
   const closed = event.status === 'closed';
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
   const inside = room?.step.name === 'inside';
   const open = !closed && opensAt === null && (room === null || inside);
   const known = room === null || inside;
-  const canChoose = open && !signedOut && !soldOut && activeHoldHref === null;
+  const canChoose = open && !signedOut && !soldOut && activeHold === null;
   // Someone who saw the countdown sees it turn into the opening. Whoever comes later finds the usual page.
   const [sawCountdown] = useState(opensAt !== null);
   const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
@@ -65,9 +66,17 @@ export function EventScreen(props: EventScreenProps) {
   // Said where someone is looking: at the top while they wait, at the seats once they choose
   const whileWaiting = open || closed ? null : error;
   const about = event.description && <About text={event.description} />;
-  const holding = activeHoldHref && (
-    <Prompt text="You are already holding tickets for this event. Pay for them, or let them go, before you choose again.">
-      <ButtonLink href={activeHoldHref} tone="rani" className="max-lg:w-full">
+  const holding = activeHold && (
+    <Prompt
+      text={
+        <>
+          <strong className="block text-lg font-bold">You already hold tickets here</strong>
+          <span className="text-mute">They stay held until {eventDate(activeHold.until, event.venue.timezone).time}. Pay for them first. If you do not, they go back on sale then, and you can choose again.</span>
+        </>
+      }
+    >
+      <ButtonLink href={activeHold.href} tone="rani" className="max-lg:w-full">
+        <Rupee />
         Finish paying
       </ButtonLink>
     </Prompt>
@@ -78,6 +87,7 @@ export function EventScreen(props: EventScreenProps) {
       <EventFrame eventId={event.id} name={event.name} low={waits}>
         <Headline max={18}>{event.name}</Headline>
         <EventFacts
+          icon={CATEGORIES[event.category].Icon}
           category={CATEGORIES[event.category].one}
           date={
             <>
@@ -113,6 +123,7 @@ export function EventScreen(props: EventScreenProps) {
             }
           >
             <ButtonLink href={going.href} className="max-lg:w-full">
+              <Ticket />
               Show ticket
             </ButtonLink>
           </Prompt>
@@ -122,13 +133,13 @@ export function EventScreen(props: EventScreenProps) {
         {/* Nobody whose turn has come should have to get past it to the seats */}
         {room === null && about}
 
-        {closed && <Verdict title="Sales have closed" body="Tickets for this event are no longer on sale. If you already have one, it is in My tickets." />}
+        {closed && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
         {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." />}
 
         <section aria-labelledby="sections" className="mt-12">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
             <h2 id="sections" tabIndex={-1} className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
-              {headingFor(open && activeHoldHref === null, closed || soldOut)}
+              {headingFor(open && activeHold === null, closed || soldOut)}
             </h2>
             {!closed && known && <Connection live={live} />}
           </div>
@@ -170,7 +181,7 @@ export function EventScreen(props: EventScreenProps) {
 
         {error && (open || closed) && openSection === null && (
           <div className="mt-6">
-            <Notice error>{error}</Notice>
+            <Notice tone="failed" {...error} />
           </div>
         )}
         {room !== null && about}

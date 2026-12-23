@@ -6,6 +6,7 @@ import { Select } from '@/common/components/select';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
+import { saved } from '@/modules/settings/helpers/says';
 import { savePreferences } from '@/modules/settings/services/settings-api';
 
 const THEME_NAMES: Record<Theme, string> = { light: 'Light', dark: 'Dark', system: 'Same as this device' };
@@ -23,7 +24,7 @@ export function PreferencesPage() {
   const save = () => savePreferences({ theme, hourCycle, timezone }).then(reload);
   return (
     <Panel title="How it looks to you">
-      <SettingsForm button="Save" done="Saved" choices={chosen} onSave={save}>
+      <SettingsForm button="Save" says={saved('your preferences')} onSave={save}>
         <Select label="Theme" value={theme} options={THEME_OPTIONS} onChange={(value) => setChosen({ theme: value as Theme, hourCycle, timezone })} />
         <Select label="Clock" value={hourCycle} options={CLOCK_OPTIONS} onChange={(value) => setChosen({ theme, hourCycle: value as HourCycle, timezone })} />
         <Select

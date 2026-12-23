@@ -1,6 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
+import { Rupee, Ticket } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { formatCountdown, formatDayTime, plural } from '@/common/helpers/format';
 import { sortShows } from '@/common/helpers/my-shows';
@@ -21,6 +22,7 @@ function Row({ mine: { holds, tickets }, offset }: { mine: MyTickets; offset: nu
     return (
       <Slim eventId={hold.event.id} title={hold.event.name} detail={<>{plural(hold.tickets, 'ticket')} on hold, <span role="timer">{formatCountdown(secondsUntil(hold.expiresAt, now))}</span></>}>
         <ButtonLink href={`/${hold.store.slug}/checkout/${hold.id}`} tone="rani" size="small">
+          {hold.totalMinor === 0 ? <Ticket /> : <Rupee />}
           {hold.totalMinor === 0 ? 'Get tickets' : 'Finish paying'}
         </ButtonLink>
       </Slim>
@@ -33,6 +35,7 @@ function Row({ mine: { holds, tickets }, offset }: { mine: MyTickets; offset: nu
   return (
     <Slim eventId={event.id} title={`Next: ${event.name}`} detail={`${formatDayTime(event.startsAt, event.timezone)}, ${event.venue}`}>
       <ButtonLink href={`/${store.slug}/tickets/${ticket.id}`} size="small">
+        <Ticket />
         Show ticket
       </ButtonLink>
     </Slim>
@@ -41,7 +44,7 @@ function Row({ mine: { holds, tickets }, offset }: { mine: MyTickets; offset: nu
 
 function Slim({ eventId, title, detail, children }: { eventId: string; title: string; detail: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label="Yours" className="rise mt-5 flex items-center gap-4 overflow-hidden rounded-xl bg-raised pr-4 shadow-[0_0_0_1px_var(--color-line)] max-sm:flex-wrap max-sm:pr-0 max-sm:pb-4 lg:mt-6">
+    <section aria-label="Yours" className="rise mt-5 mb-7 flex items-center gap-4 overflow-hidden rounded-xl bg-raised pr-4 shadow-[0_0_0_1px_var(--color-line)] max-sm:flex-wrap max-sm:pr-0 max-sm:pb-4 lg:mt-6">
       <Poster strip seed={eventId} className="h-18 w-28 shrink-0 !rounded-none !shadow-none max-sm:h-10 max-sm:w-full" />
       <div className="min-w-0 grow max-sm:basis-40 max-sm:pl-4">
         <p className="truncate font-bold">{title}</p>

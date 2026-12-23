@@ -18,7 +18,7 @@ export function MoneyBack({ refunds }: { refunds: MyRefund[] }) {
               <p className="font-bold">
                 {event.name}, {store.name}
               </p>
-              <p className={status === 'failed' ? 'text-alert' : ''}>{whereRefundIs(status, formatDay(updatedAt, here()))}</p>
+              <p className={status === 'failed' ? 'text-alert' : ''}>{whereRefundIs(status, formatDay(updatedAt, here()), store.name)}</p>
               <p className="mt-1 text-mute">
                 {whyRefunded(reason, store.name)} Asked on {formatDay(createdAt, here())}.
               </p>

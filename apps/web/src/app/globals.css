@@ -126,6 +126,10 @@
     padding: 0 1rem;
     font-size: 0.9375rem;
   }
+  /* The spinner stands in its place */
+  .btn[aria-busy="true"] > svg {
+    display: none;
+  }
   .btn:is(:active, [data-going]):not(:disabled, [aria-disabled="true"]) {
     transform: translateY(4px);
     box-shadow:
@@ -402,7 +406,7 @@
     font-weight: 600;
     color: inherit;
   }
-  .loader-words[data-quiet] {
+  .loader-words[data-unsaid] {
     opacity: 0;
   }
 
@@ -637,14 +641,10 @@
   }
   .seat[data-state="t"] > i {
     color: #8b848e;
-    font-size: 1.25rem;
-    font-weight: 400;
   }
   .seat[data-state="s"] > i {
     background: var(--color-rani);
     color: #1a0009;
-    font-size: 1.05rem;
-    font-weight: 800;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.55),
       0 2px 0 var(--color-rani-deep),

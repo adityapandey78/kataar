@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DateRangePicker } from '@/common/components/date-picker';
 import { Select } from '@/common/components/select';
 import type { DayRange, Limits } from '@/common/helpers/calendar';
@@ -9,6 +9,7 @@ const DATES = 'dates';
 
 interface Props extends Limits {
   label: string;
+  icon?: ReactNode;
   /** The usual days. The first is what an empty calendar goes back to. */
   options: Option[];
   value: string | DayRange;
@@ -16,7 +17,7 @@ interface Props extends Limits {
 }
 
 /** A list of the usual days. "Choose dates" turns it into a calendar, and a calendar without dates turns back. */
-export function DaysFilter({ label, options, value, onChange, ...limits }: Props) {
+export function DaysFilter({ label, icon, options, value, onChange, ...limits }: Props) {
   const place = useRef<HTMLDivElement>(null);
   const usual = options[0]?.value ?? '';
   const [choosing, setChoosing] = useState(false);
@@ -47,10 +48,11 @@ export function DaysFilter({ label, options, value, onChange, ...limits }: Props
   return (
     <div ref={place} className="min-w-0">
       {calendar ? (
-        <DateRangePicker look="pill" label="Dates" placeholder="Choose dates" {...limits} value={range} onChange={(days) => onChange(days ?? usual)} />
+        <DateRangePicker look="pill" icon={icon} label="Dates" placeholder="Choose dates" {...limits} value={range} onChange={(days) => onChange(days ?? usual)} />
       ) : (
         <Select
           look="pill"
+          icon={icon}
           label={label}
           value={typeof value === 'string' ? value : usual}
           options={[...options, { value: DATES, label: 'Choose dates' }]}

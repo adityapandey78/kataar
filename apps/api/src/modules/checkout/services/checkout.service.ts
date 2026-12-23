@@ -40,7 +40,7 @@ export class CheckoutService {
       const columns = { id: checkouts.id, provider: checkouts.provider, status: checkouts.status, createdAt: checkouts.createdAt };
       if (hold.checkoutId !== null) {
         const existing = oneRow(await tx.select(columns).from(checkouts).where(eq(checkouts.id, hold.checkoutId)));
-        if (existing.provider !== providerName) throw new ConflictError('checkout.exists', `This hold is being paid for through ${existing.provider}`);
+        if (existing.provider !== providerName) throw new ConflictError('checkout.exists', 'A payment for these tickets is open already. Finish that one, or wait until your time runs out.');
         return { ...existing, ...hold, holdId, created: false };
       }
       if (hold.totalMinor === 0) throw new DomainError('checkout.nothing_to_pay', 'These tickets are free; claim them instead');

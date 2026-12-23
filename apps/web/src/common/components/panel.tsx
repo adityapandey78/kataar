@@ -2,11 +2,15 @@ import type { ReactNode } from 'react';
 import { Strokes } from '@/common/components/strokes';
 
 /** Part of an organizer's page: a title, then rows straight on the ground, as the store sets its shelves. */
-export function Panel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+export function Panel({ title, icon, help, aside, children }: { title: string; icon?: ReactNode; /** A `Help`, for a title that needs a sentence. */ help?: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="min-w-0">
       <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">{title}</h2>
+        <div className="flex items-center">
+          {icon && <span className="mr-3">{icon}</span>}
+          <h2 className="text-2xl font-bold tracking-[-0.02em]">{title}</h2>
+          {help}
+        </div>
         {aside && <div className="figures text-mute">{aside}</div>}
       </div>
       {children}

@@ -1,0 +1,498 @@
+/* What Kataar says in and beside the page: notices, names, explanations and slips. */
+@layer components {
+  /* A note has an arrow to what it is about. The seat note on the venue map is the same note. */
+  .note {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0.3125rem 0.625rem;
+    max-width: min(20rem, calc(100vw - 1rem));
+    overflow: visible;
+    border: 0;
+    border-radius: 0.375rem;
+    background: var(--color-ink);
+    color: var(--color-canvas);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    transform-origin: var(--arrow, 50%) 100%;
+    transition:
+      transform 120ms var(--ease-out),
+      opacity 120ms var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  /* `--arrow`: how far from its left end, set by `placeNote` */
+  .note::after,
+  .note-arrow::after {
+    content: "";
+    position: absolute;
+    /* 1px inside the note, or a hairline shows between them */
+    top: calc(100% - 1px);
+    left: var(--arrow, 50%);
+    width: 14px;
+    height: 8px;
+    margin-left: -7px;
+    background: inherit;
+    clip-path: polygon(0 0, 100% 0, 100% 1px, 50% 100%, 0 1px);
+  }
+  .note[data-side="below"] {
+    transform-origin: var(--arrow, 50%) 0;
+  }
+  .note[data-side="below"]::after {
+    top: -7px;
+    clip-path: polygon(0 100%, 100% 100%, 100% calc(100% - 1px), 50% 0, 0 calc(100% - 1px));
+  }
+  .note[data-instant] {
+    transition: none;
+  }
+
+  /* 44px to touch, and no taller than the line it stands in */
+  .help {
+    display: inline-grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.75rem -0.5rem;
+    vertical-align: middle;
+    border-radius: 0.5rem;
+    color: var(--color-mute);
+  }
+  .help:focus-visible {
+    outline-offset: -6px;
+  }
+  .help:has(+ :popover-open) {
+    color: var(--color-ink);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .help:hover {
+      color: var(--color-ink);
+    }
+  }
+  .help-note {
+    width: max-content;
+    padding: 0.75rem 0.875rem;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.4;
+    outline: none;
+  }
+
+  /* On a phone at the top, because the buy bar, the sheets and the keyboard own the bottom. On a wide screen in the lower right corner, where nothing else is fixed. */
+  .toasts {
+    --from: calc(-100% - 3rem);
+    position: fixed;
+    z-index: 40;
+    inset: max(0.75rem, env(safe-area-inset-top)) 0.75rem auto;
+    pointer-events: none;
+  }
+  @media (min-width: 64rem) {
+    .toasts {
+      --from: calc(100% + 3rem);
+      inset: auto 1.5rem 1.5rem auto;
+      width: 26rem;
+    }
+  }
+  /* What is behind a dialog cannot be pressed or read out, so a slip waits, and then begins with its full time. The same under a menu, and where a page asks for quiet: an entry code, a payment window. */
+  html:has(dialog:modal, [popover="auto"]:popover-open, [data-quiet]) .toasts {
+    display: none;
+  }
+
+  .toast {
+    position: relative;
+    max-width: 30rem;
+    margin-inline: auto;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    filter: drop-shadow(0 14px 22px var(--shade, rgb(0 0 0 / 0.7)));
+    transition: transform 280ms var(--ease-sheet);
+    @starting-style {
+      transform: translateY(var(--from));
+    }
+  }
+  .toast[data-held] {
+    transition: none;
+  }
+  /* The edge of the one that waits behind it */
+  .toast[data-more]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: auto 0.625rem -0.375rem;
+    height: 1rem;
+    border-radius: 0 0 0.5rem 0.5rem;
+    background: var(--color-alert);
+  }
+  @media (min-width: 64rem) {
+    .toast[data-more]::before {
+      inset: -0.375rem 0.625rem auto;
+      border-radius: 0.5rem 0.5rem 0 0;
+    }
+  }
+
+  /* Two pieces that meet at the tear: the stub, and the rest with the words */
+  .toast {
+    --stub: 3.25rem;
+    --bite: 6px;
+    display: grid;
+    grid-template-columns: var(--stub) minmax(0, 1fr);
+    min-height: 3.5rem;
+    color: var(--color-canvas);
+  }
+  .toast-stub,
+  .toast-left {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    border-radius: 0.5rem 0 0 0.5rem;
+    background: var(--color-ink);
+    mask:
+      radial-gradient(circle var(--bite) at 100% 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+      radial-gradient(circle var(--bite) at 100% 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+  }
+  .toast[data-tone="failed"] .toast-stub,
+  .toast-left {
+    background: var(--color-alert);
+  }
+  .toast-rest {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    /* The time runs under the words */
+    padding-bottom: 0.875rem;
+    border-radius: 0 0.5rem 0.5rem 0;
+    background: var(--color-ink);
+    transform-origin: 0 100%;
+    mask:
+      radial-gradient(circle var(--bite) at 0 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+      radial-gradient(circle var(--bite) at 0 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+  }
+  .toast-rest::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--bite) + 4px) auto calc(var(--bite) + 4px) 0;
+    width: 3px;
+    background: radial-gradient(circle, var(--color-canvas) 1.2px, #0000 1.6px) 0 0 / 3px 7px round;
+  }
+  .toast-words {
+    flex: 1 1 10rem;
+    min-width: 0;
+    padding: 0.875rem 0.25rem 0.5rem 1rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .toast-words > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .toast-ways {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+  .toast-ways > * {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.375rem;
+    font-weight: 800;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    touch-action: manipulation;
+  }
+  .toast-ways > .toast-close {
+    width: 3rem;
+    padding: 0;
+  }
+  .toasts :focus-visible {
+    outline-color: var(--color-canvas);
+    outline-offset: -5px;
+  }
+
+  /* The time of a slip: a line of strokes that go out one by one, as beside held seats. Those that are gone stay to be seen. */
+  .toast-clock,
+  .toast:not([data-tone="busy"]) .toast-rest::after {
+    content: "";
+    position: absolute;
+    inset: auto 1rem 0.625rem 0.8125rem;
+    height: 6px;
+    pointer-events: none;
+    /* The gap comes first, so no part of a stroke is left over where the last one ends */
+    background: linear-gradient(90deg, #0000 50%, currentColor 0) 0 0 / calc(100% / 48) 100%;
+  }
+  .toast-rest::after {
+    opacity: 0.22;
+  }
+  .toast-clock {
+    animation: toast-clock var(--lasts) steps(48) both;
+  }
+  /* Nobody knows how long it takes */
+  .toast[data-tone="busy"] .toast-clock {
+    visibility: hidden;
+    animation-duration: 1000000s;
+  }
+  .toast:is([data-held], :focus-within) .toast-clock {
+    animation-play-state: paused;
+  }
+  @media (hover: hover) {
+    .toast:hover .toast-clock {
+      animation-play-state: paused;
+    }
+  }
+
+  /* What is left of those that failed: in the corner of the slips, and on a phone at the right edge, under the header */
+  .toast-left {
+    --bite: 6px;
+    position: fixed;
+    inset: calc(max(0.75rem, env(safe-area-inset-top)) + 4rem) 0 auto auto;
+    width: 3.25rem;
+    min-height: 3.5rem;
+    padding-block: 0.5rem;
+    color: var(--color-canvas);
+    font-weight: 800;
+    line-height: 1.2;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  @media (min-width: 64rem) {
+    .toast-left {
+      inset: auto 1.5rem 1.5rem auto;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .toast-left:hover {
+      background: color-mix(in oklab, var(--color-alert), var(--color-ink) 25%);
+    }
+  }
+
+  /* The faces of the ticket. Each moves once, after what it stands on has landed. */
+  .mood {
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    overflow: visible;
+    transform-origin: 50% 100%;
+  }
+  .mood-piece {
+    transform: rotate(9deg);
+    transform-origin: 2.25px 19px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mood {
+      animation: 440ms var(--ease-out) 140ms backwards;
+    }
+    .mood[data-mood="joy"] {
+      animation-name: mood-joy;
+    }
+    .mood[data-mood="welcome"] {
+      transform-origin: 100% 50%;
+      animation-name: mood-welcome;
+    }
+    .mood[data-mood="nod"] {
+      animation-name: mood-nod;
+    }
+    .mood[data-mood="safe"] {
+      transform-origin: 50% 50%;
+      animation-name: mood-safe;
+      animation-duration: 280ms;
+    }
+    .mood-piece {
+      animation: mood-farewell 700ms var(--ease-in-out) 140ms backwards;
+    }
+    .mood[data-mood="patience"] {
+      animation-name: mood-patience;
+      animation-duration: 700ms;
+    }
+    .mood[data-mood="oops"] {
+      animation-name: mood-oops;
+    }
+    .mood[data-mood="pity"] {
+      animation-name: mood-pity;
+    }
+    /* What was there when the page came does not call for a look */
+    .notice:not([role="alert"]) .mood,
+    .notice:not([role="alert"]) .mood-piece,
+    .toast-left .mood {
+      animation: none;
+    }
+  }
+
+  /* A ticket printed on the page: its stub is tinted, and solid only when something failed */
+  .notice {
+    --stub: 3rem;
+    --bite: 5px;
+    --tint: var(--color-ink);
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 3rem;
+    padding-left: var(--stub);
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--tint) 8%, transparent);
+    color: var(--color-ink);
+    line-height: 1.4;
+    text-align: start;
+    mask:
+      radial-gradient(circle var(--bite) at var(--stub) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+      radial-gradient(circle var(--bite) at var(--stub) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+  }
+  .notice:is([data-tone="careful"], [data-tone="failed"]) {
+    --tint: var(--color-alert);
+  }
+  .notice-stub {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--stub);
+    display: grid;
+    place-items: center;
+    color: var(--tint);
+    background: radial-gradient(circle, color-mix(in oklab, var(--tint) 60%, transparent) 1.2px, #0000 1.6px) 100% 0 / 3px 7px round;
+    background-repeat: no-repeat round;
+  }
+  .notice[data-tone="failed"] .notice-stub {
+    background: var(--color-alert);
+    color: var(--color-canvas);
+  }
+  .notice-words {
+    flex: 1 1 15rem;
+    min-width: 0;
+    padding: 0.75rem 1rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .notice-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .notice-title + div {
+    margin-top: 0.125rem;
+    font-weight: 400;
+    color: color-mix(in oklab, var(--color-ink) 84%, transparent);
+  }
+  /* Beside the words, or under them when there is no room. A raised button has a lip below, so it stands a little higher */
+  .notice-way {
+    padding: 0.5rem 1rem 0.625rem;
+  }
+  .notice-way > :not(.btn) {
+    margin-block: -0.5rem;
+  }
+
+  /* Opens under a copy button when the browser does not allow copying */
+  .copy-note {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    width: min(24rem, calc(100vw - 1.5rem));
+    max-width: none;
+    margin-block: 0.25rem;
+    padding: 0.625rem;
+  }
+  .copy-note::after {
+    content: none;
+  }
+  .copy-note input {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    margin-top: 0.375rem;
+    padding: 0 0.75rem;
+    border-radius: 0.375rem;
+    background: color-mix(in oklab, var(--color-canvas) 10%, transparent);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .copy-note input:focus-visible {
+    outline-color: var(--color-canvas);
+  }
+  /* Without anchors it lies at the foot of the screen, which still works */
+  @supports not (position-area: block-end) {
+    .copy-note {
+      inset: auto 0 max(1rem, env(safe-area-inset-bottom));
+      margin-inline: auto;
+    }
+  }
+}
+
+@keyframes toast-clock {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+/* It jumps, and lands with its weight */
+@keyframes mood-joy {
+  0% {
+    transform: translateY(2px) scale(1.12, 0.82);
+  }
+  45% {
+    transform: translateY(-6px) scale(0.95, 1.06);
+  }
+  80% {
+    transform: scale(1.05, 0.94);
+  }
+}
+@keyframes mood-welcome {
+  from {
+    transform: perspective(5rem) rotateY(-75deg);
+  }
+}
+@keyframes mood-nod {
+  45% {
+    transform: translateY(2px) scaleY(0.86);
+  }
+}
+@keyframes mood-safe {
+  from {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+@keyframes mood-farewell {
+  0% {
+    transform: none;
+  }
+  35% {
+    transform: rotate(20deg);
+  }
+  65% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes mood-patience {
+  30%,
+  50% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes mood-oops {
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes mood-pity {
+  from {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+}

@@ -1,3 +1,4 @@
+import { SoundSwitch } from '@/common/components/sound-switch';
 import { formatCount } from '@/common/helpers/format';
 import { LiveTicket } from '@/modules/landing/components/live-ticket';
 import { Opening } from '@/modules/landing/components/opening';
@@ -64,6 +65,9 @@ export function LandingPage() {
             <div className="flex flex-wrap gap-3.5 max-sm:w-full lg:pb-3">
               <OpenStore className="btn land-dark max-sm:grow" />
             </div>
+          </div>
+          <div className={`${WIDE} land-sounds pt-12`}>
+            <SoundSwitch />
           </div>
           <p lang="hi" aria-hidden className="mt-10 px-[2vw] font-display text-[47vw] leading-[0.8] whitespace-nowrap select-none lg:mt-14">
             कतार

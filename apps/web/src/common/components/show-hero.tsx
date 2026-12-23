@@ -54,7 +54,7 @@ export const ShowHero = ({ show, heading, instead, selling = true }: Props) => (
       !instead && (
         <>
           <HouseLine show={show} most={120} className={HOUSE} />
-          {selling && <HouseCounts show={show} soldLastHour={show.soldLastHour} />}
+          {selling && <HouseCounts show={show} soldLastHour={show.soldLastHour} explained />}
         </>
       )
     }

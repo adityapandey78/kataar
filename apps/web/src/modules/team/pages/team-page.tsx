@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
 import { ORG_ROLES } from '@kataar/shared';
+import { Mail, Trash } from '@/common/components/icons';
 import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
@@ -9,6 +9,7 @@ import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/pan
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { ROLES } from '@/common/constants/roles';
+import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
@@ -16,7 +17,8 @@ import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchTeam } from '@/common/services/team';
 import { InviteForm } from '@/modules/team/components/invite-form';
 import { MemberActions } from '@/modules/team/components/member-actions';
-import { cancelInvitation, changeRole, invite, inviteAgain, removeMember } from '@/modules/team/services/team-api';
+import { explainTeam, invitationCancelled, invitedAgain, roleSays } from '@/modules/team/helpers/says';
+import { cancelInvitation, changeRole, invite, inviteAgain, removeMember, type RoleChange, undoRole } from '@/modules/team/services/team-api';
 
 export function TeamPage() {
   const { can } = useAccount();
@@ -27,17 +29,16 @@ export function TeamPage() {
 function ManageTeam() {
   const { active, account } = useAccount();
   const { data: team, error: loadError, reload } = useLoaded(fetchTeam);
-  const { busy, error, run } = useAction();
-  const [done, setDone] = useState('');
+  const { busy, error, run } = useAction(explainTeam);
 
   /** Busy until the new list is there, so nobody acts on the old one. */
-  const settle = async (action: () => Promise<unknown>, outcome: string) => {
-    setDone('');
-    await action();
+  const settle = async (action: Promise<unknown>) => {
+    await action;
     await reload();
-    setDone(outcome);
   };
-  const change = (action: () => Promise<unknown>, outcome: string) => run(() => settle(action, outcome));
+  const change = (action: Promise<unknown>, says: Says) => void run(() => settle(action), says);
+  // ponytail: a team page that was left and opened again before Undo was pressed shows the old list until it is loaded again
+  const giveRole = (given: RoleChange) => change(changeRole(given.id, given.to), roleSays(given, () => undoRole(given, account).finally(reload)));
   // Only an owner decides who else is one; the API holds to the same rule.
   const choices = ORG_ROLES.filter((role) => role !== 'owner' || active.role === 'owner');
   const { members, invitations } = team ?? { members: [], invitations: [] };
@@ -47,8 +48,7 @@ function ManageTeam() {
       <PageTitle>Team</PageTitle>
       <div className="grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid gap-14">
-          {error && <Notice error>{error}</Notice>}
-          <output className={done ? 'text-lg font-bold break-words' : 'sr-only'}>{done}</output>
+          {error && <Notice tone="failed">{error}</Notice>}
           <Panel title="People" aside={team && members.length}>
             {(loadError || !team) && (
               <Waiting what="your team" error={loadError} onRetry={reload} lead>
@@ -73,8 +73,8 @@ function ManageTeam() {
                         self={userId === account.user.id}
                         choices={choices}
                         busy={busy}
-                        onRole={(next) => void change(() => changeRole(id, next), `${name} is now ${ROLES[next].name}`)}
-                        onRemove={() => settle(() => removeMember(id), `${name} was removed`)}
+                        onRole={(next) => giveRole({ id, name, from: role, to: next })}
+                        onRemove={() => settle(removeMember(id))}
                       />
                     }
                   />
@@ -97,18 +97,22 @@ function ManageTeam() {
                     detail={`${ROLES[role].name}. Ends ${formatWhen(expiresAt, account.preferences)}.`}
                     action={
                       <>
-                        <TextButton disabled={busy} aria-label={`Send again to ${email}`} onClick={() => void change(() => inviteAgain(email, role), `Sent again to ${email}`)}>
+                        <TextButton disabled={busy} aria-label={`Send again to ${email}`} onClick={() => change(inviteAgain(email, role), invitedAgain(email))}>
+                          <Mail />
                           Send again
                         </TextButton>
                         <ConfirmButton
                           danger
+                          icon={<Trash />}
                           disabled={busy}
                           label={`Cancel the invitation for ${email}`}
                           title="Cancel this invitation?"
                           body={`The link sent to ${email} stops working.`}
                           confirmLabel="Cancel invitation"
                           keep="Keep it"
-                          onConfirm={() => settle(() => cancelInvitation(id), `The invitation for ${email} is cancelled`)}
+                          explain={explainTeam}
+                          says={invitationCancelled(email)}
+                          onConfirm={() => settle(cancelInvitation(id))}
                         >
                           Cancel
                         </ConfirmButton>
@@ -121,7 +125,7 @@ function ManageTeam() {
           )}
         </div>
         {/* Not above a list that is still to grow, or the form would run away on a phone */}
-        {(team || loadError) && <InviteForm choices={choices} busy={busy} onInvite={(email, role) => change(() => invite(email, role), `Invitation sent to ${email}`)} />}
+        {(team || loadError) && <InviteForm choices={choices} disabled={busy} onInvite={(email, role) => settle(invite(email, role))} />}
       </div>
     </Page>
   );

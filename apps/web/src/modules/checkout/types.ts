@@ -1,5 +1,6 @@
 import type { CheckoutView, HoldView, Json, RefundStatus } from '@kataar/shared';
 import type { EventSummary, TicketLine } from '@/common/types/event';
+import type { Problem } from '@/modules/checkout/helpers/says';
 
 export type Hold = Json<HoldView>;
 export type Checkout = Json<CheckoutView>;
@@ -9,7 +10,10 @@ export type PaymentWindow = 'closed' | 'open' | 'paid';
 
 export interface CheckoutScreenProps {
   storeSlug: string;
+  storeName: string;
   event: EventSummary;
+  /** Its tickets are chosen in turns, so whoever lets some go may have to wait again. */
+  inTurns: boolean;
   lines: TicketLine[];
   totalMinor: number;
   currency: string;
@@ -24,7 +28,7 @@ export interface CheckoutScreenProps {
   refund: RefundStatus;
   /** A payment was begun, so the API does not let these tickets go before the time runs out. */
   started: boolean;
-  error: string | null;
+  problem: Problem | null;
   /** Kataar does not answer at the moment. The page goes on asking. */
   unreachable: boolean;
   /** Letting the hold go: under way, or why it was refused. */

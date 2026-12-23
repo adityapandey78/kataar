@@ -1,3 +1,5 @@
+import { Offline } from '@/common/components/icons';
+
 /** Whether news of the seats still arrives by itself. The lamp sends out light as long as it does. Says nothing until that is known. */
 export function Connection({ live }: { live: boolean | null }) {
   if (live === null) return null;
@@ -11,7 +13,7 @@ export function Connection({ live }: { live: boolean | null }) {
             <span className="size-2.5 rounded-full bg-ink ring-3 ring-ink/25" />
           </>
         ) : (
-          <span className="spinner !size-3.5" />
+          <Offline className="size-4" />
         )}
       </span>
       {live ? 'Updates live' : 'Reconnecting'}

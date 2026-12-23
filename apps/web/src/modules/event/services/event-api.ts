@@ -1,4 +1,4 @@
-import { ADMISSION_HEADER, type RoomPass } from '@kataar/shared';
+import { ADMISSION_HEADER, type HoldView, type Json, type RoomPass } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventDetails, SeatMap } from '@/common/types/event';
 
@@ -21,7 +21,7 @@ export const getSectionSeats = (storeSlug: string, eventId: string, sectionId: s
 
 /** `admission` for an event with a waiting room. */
 export const placeHold = (storeSlug: string, eventId: string, request: HoldRequest, admission: string | null) =>
-  api<{ id: string }>('POST', `${eventPath(storeSlug, eventId)}/holds`, request, admission ? { [ADMISSION_HEADER]: admission } : {});
+  api<Pick<Json<HoldView>, 'id' | 'expiresAt'>>('POST', `${eventPath(storeSlug, eventId)}/holds`, request, admission ? { [ADMISSION_HEADER]: admission } : {});
 
 /** What the gate asks to see before it gives this buyer a place. */
 export const getRoomPass = (storeSlug: string, eventId: string) => api<RoomPass>('POST', `${eventPath(storeSlug, eventId)}/room-pass`);

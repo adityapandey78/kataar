@@ -17,6 +17,17 @@ export class ApiError extends Error {
   }
 }
 
+/** Nobody answered. After a change that is not a no: it may have happened. */
+export class NoAnswer extends Error {
+  constructor(changing: boolean) {
+    super(changing ? 'No answer came, so we cannot tell whether this was saved. Check your connection, then look again before you repeat it.' : UNREACHABLE);
+    this.name = 'NoAnswer';
+  }
+}
+
+/** Neither a yes nor a no. The auth client says 0, or nothing, when it reached nobody. */
+export const isUnanswered = (failure: unknown): boolean => !(failure instanceof ApiError) || failure.status === 0 || (failure.status >= 500 && !failure.code);
+
 /** The API said no, and will say so again. An outage, or too many requests, is worth another try. */
 export const isRefusal = (failure: unknown): failure is ApiError => failure instanceof ApiError && failure.status < 500 && failure.status !== 429;
 
@@ -35,18 +46,26 @@ export const api = <T>(method: Method, path: string, body?: object, headers: Rec
 
 /** Calls one of our services. They all answer errors in the same shape. */
 export async function request<T>(url: string, init: Omit<RequestInit, 'body'>, body?: object): Promise<T> {
-  const response = await fetchInTime(url, { ...init, ...(body && { headers: { ...init.headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+  const changing = init.method !== 'GET';
+  const response = await fetchInTime(url, { ...init, ...(body && { headers: { ...init.headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }) }).catch(() => {
+    throw new NoAnswer(changing);
+  });
   if (response.status === 204) return undefined as T;
   const answer: unknown = await response.json().catch(() => null);
   if (response.ok) return answer as T;
+  throw refusal(response.status, answer, changing);
+}
+
+/** `answer` is what came with it, which may be nothing at all. */
+export function refusal(status: number, answer: unknown, changing: boolean): ApiError {
   const { code = null, message, details } = (answer ?? {}) as { code?: string; message?: string | string[]; details?: Record<string, unknown> };
-  throw new ApiError(response.status, code, inWords(response.status, code, [message ?? []].flat().join('. ')), details);
+  return new ApiError(status, code, inWords(status, code, [message ?? []].flat().join('. '), changing), details);
 }
 
 /** An error without a code of ours was not foreseen, and the server's own words for it say nothing to a person. */
-export function inWords(status: number, code: string | null, message = ''): string {
-  if (status >= 500 && !code) return 'Something went wrong on our side. Wait a moment, then try again.';
-  return message || 'Something went wrong. Try again.';
+export function inWords(status: number, code: string | null, message = '', changing = true): string {
+  if (status >= 500 && !code) return changing ? 'Something went wrong on our side, and we cannot tell whether this was saved. Look again before you repeat it.' : 'Something went wrong on our side. Wait a moment, then try again.';
+  return message || (changing ? 'This was refused, and we do not know why. Nothing was changed. Load the page again, then try once more.' : 'Something went wrong. Load the page again.');
 }
 
 /** Null when there is no such thing here. 400 is a malformed id in the address bar. */
@@ -65,4 +84,4 @@ export const authPost = (path: string, body: object = {}) => api('POST', `/v1/au
 export const UNREACHABLE = 'We could not reach Kataar. Check your connection and try again.';
 
 /** What to tell the person. A failed fetch has only a technical message, so it is replaced. */
-export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : UNREACHABLE);
+export const messageOf = (error: unknown) => (error instanceof ApiError || error instanceof NoAnswer ? error.message : UNREACHABLE);

@@ -1,5 +1,7 @@
 import type { OrgRole } from '@kataar/shared';
+import { type Account, fetchAccount } from '@/common/services/account';
 import { authPost } from '@/common/services/api';
+import { fetchTeam } from '@/common/services/team';
 
 export const invite = (email: string, role: OrgRole) => authPost('/organization/invite-member', { email, role });
 /** Sends the same invitation again and gives it a new end date. */
@@ -7,3 +9,28 @@ export const inviteAgain = (email: string, role: OrgRole) => authPost('/organiza
 export const cancelInvitation = (invitationId: string) => authPost('/organization/cancel-invitation', { invitationId });
 export const changeRole = (memberId: string, role: OrgRole) => authPost('/organization/update-member-role', { memberId, role });
 export const removeMember = (memberId: string) => authPost('/organization/remove-member', { memberIdOrEmail: memberId });
+
+export interface RoleChange {
+  /** Of the member. */
+  id: string;
+  name: string;
+  from: OrgRole;
+  to: OrgRole;
+}
+
+/** Something else happened since the role was changed: they have this role now, or are gone, or another tab acts for somebody else. */
+export class Overtaken extends Error {
+  constructor(readonly by: OrgRole | 'gone' | 'elsewhere') {
+    super(by);
+  }
+}
+
+/** Gives the old role back, unless somebody has changed it since. `account`: who changed it, and for which organization. */
+export async function undoRole({ id, from, to }: RoleChange, account: Account): Promise<void> {
+  const now = await fetchAccount();
+  if (now && (now.user.id !== account.user.id || now.active?.id !== account.active?.id)) throw new Overtaken('elsewhere');
+  const role = (await fetchTeam()).members.find((member) => member.id === id)?.role;
+  // ponytail: whoever changes it between this look and the next line is overruled, until the API takes the role it should replace
+  if (role !== to) throw new Overtaken(role ?? 'gone');
+  await changeRole(id, from);
+}

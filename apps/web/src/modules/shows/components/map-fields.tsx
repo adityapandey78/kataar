@@ -2,6 +2,7 @@
 import { useId, useRef, useState } from 'react';
 import { MAP_EDGE, MAX_STAGE_LABEL, type Placement, type Stage, STAGE_SHAPES, type StageShape } from '@kataar/shared';
 import { Field } from '@/common/components/field';
+import { Trash } from '@/common/components/icons';
 import { Select } from '@/common/components/select';
 import { TextButton } from '@/common/components/text-button';
 import { bendOf, bent, changedStage, type DrawnSection, type MapDrawing, maxBend, moved, resized, STAGE, stageName, turned, upright, withStage } from '@/modules/shows/helpers/venue-map';
@@ -47,6 +48,7 @@ export function MapFields({ sections, drawing, chosen, onChoose, onChange }: Pro
               onChoose(sections[0]!.id);
             }}
           >
+            <Trash />
             Remove the stage
           </TextButton>
         )

@@ -11,6 +11,7 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { WebhookForm } from '@/modules/settings/components/webhook-form';
+import { addressAdded } from '@/modules/settings/helpers/says';
 import { EVENT_NAMES, howItIsDoing, withoutScheme } from '@/modules/settings/helpers/webhook-words';
 import { createWebhook, fetchWebhooks, type Webhook } from '@/modules/settings/services/webhooks-api';
 
@@ -38,11 +39,12 @@ export function Webhooks() {
         <WebhookForm
           focus
           button="Add address"
+          says={addressAdded}
           values={{ url: '', events: [...WEBHOOK_EVENTS] }}
           onSave={async (values) => {
-            setCreated(await createWebhook(values));
+            // Also when no answer came: then the list tells whether it was added
+            setCreated(await createWebhook(values).finally(reload));
             setAdding(false);
-            void reload();
           }}
         >
           <TextButton onClick={() => setAdding(false)}>Cancel</TextButton>

@@ -7,6 +7,14 @@
       color 700ms ease;
   }
 
+  /* The controls of the dark pages, in the colours of the event above */
+  .land-sounds {
+    --color-ink: var(--on-ground);
+    --color-mute: var(--on-ground);
+    --color-canvas: var(--ground);
+    --field: transparent;
+  }
+
   .btn.land-dark {
     --face: #0a090b;
     --lip: rgb(0 0 0 / 0.45);

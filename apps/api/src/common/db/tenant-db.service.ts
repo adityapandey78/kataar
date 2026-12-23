@@ -45,7 +45,7 @@ export class TenantDb {
     try {
       return await inTenant(this.db, orgId, fn);
     } catch (error) {
-      if (isLostRace(error)) throw new ConflictError('busy.retry', 'Something else changed this at the same moment. Try again.');
+      if (isLostRace(error)) throw new ConflictError('busy.retry', 'Nothing was changed, because somebody else was changing it at the same moment. Try again.');
       throw error;
     }
   }

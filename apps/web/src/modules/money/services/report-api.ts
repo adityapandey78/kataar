@@ -1,6 +1,6 @@
 import type { Json, SalesReport } from '@kataar/shared';
 import type { DayRange } from '@/common/helpers/calendar';
-import { api, ApiError, apiUrl } from '@/common/services/api';
+import { api, apiUrl, refusal } from '@/common/services/api';
 import { query } from '@/common/services/sales';
 
 export type Report = Json<SalesReport>;
@@ -14,7 +14,7 @@ export const fetchReport = (question: Question) => api<Report>('GET', `/v1/repor
 /** Whole before it is saved, so a file that breaks off is an error and not half a list. */
 export async function downloadOrders(question: Question): Promise<void> {
   const response = await fetch(`${apiUrl}/v1/reports/orders.csv?${query({ ...question })}`, { credentials: 'include' });
-  if (!response.ok) throw new ApiError(response.status, null, 'The file could not be made');
+  if (!response.ok) throw refusal(response.status, await response.json().catch(() => null), false);
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;

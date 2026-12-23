@@ -1,4 +1,5 @@
-import { formatCount } from '@/common/helpers/format';
+import type { Told } from '@/common/components/notice';
+import { formatCount, plural } from '@/common/helpers/format';
 import { seatName } from '@/common/helpers/seat-words';
 import { standingLines } from '@/common/helpers/standing-lines';
 import type { EventDetails, SeatMap, SeatMapRow, TicketLine } from '@/common/types/event';
@@ -36,13 +37,32 @@ export function withoutTakenSeats(selection: Selection, isFree: (index: number) 
 }
 
 /** Which seats the buyer has lost. Named, so that a second loss does not look like the first. */
-export function takenInWords(before: Selection, after: Selection, seatMap: SeatMap | null): string {
+export function takenInWords(before: Selection, after: Selection, seatMap: SeatMap | null): Told {
   const lost = [...before.seats].filter((index) => !after.seats.has(index)).toSorted((a, b) => a - b);
   const names = lost.flatMap((index) => (seatMap && findSeat(seatMap, index)) ?? []).map(seatName);
-  if (names.length === 1) return `Seat ${names[0]} has been taken. Choose another.`;
-  if (names.length === 2) return `Seats ${names.join(' and ')} have been taken. Choose others.`;
-  return `${formatCount(lost.length)} of your seats have been taken. Choose others.`;
+  return { title: title(), text: `${stillPicked(ticketCount(after))} ${lost.length === 1 ? 'Choose another one.' : 'Choose others.'} Seats are kept for you only once you press Hold tickets.`, mark: 'pity' };
+
+  function title(): string {
+    if (names.length === 1) return `Seat ${names[0]} has been taken`;
+    if (names.length === 2) return `Seats ${names.join(' and ')} are taken`;
+    return `${formatCount(lost.length)} of your seats are taken`;
+  }
 }
+
+function stillPicked(count: number): string {
+  if (count === 0) return 'Nothing is picked now.';
+  return count === 1 ? 'Your other place is still picked.' : `Your other ${count} places are still picked.`;
+}
+
+/** Sales have closed, or their turn is over, while places were picked and not yet held. */
+export const letGoInWords = (count: number): Told => ({
+  text: count === 1 ? 'The place you picked was not held, so others can take it.' : `The ${count} places you picked were not held, so others can take them.`,
+  mark: 'pity',
+});
+
+/** `standing`: some of them are not seats, which are easily forgotten here. */
+export const limitInWords = (limit: number, standing: boolean): string =>
+  `That is the limit of ${plural(limit, 'ticket')}. Remove ${limit === 1 ? 'it' : 'one'} to change seats.${standing ? ' Standing places count too.' : ''}`;
 
 export function findSeat(seatMap: SeatMap, index: number): { sectionId: string; row: string; number: number } | null {
   for (const section of seatMap.sections) {

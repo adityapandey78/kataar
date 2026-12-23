@@ -2,6 +2,9 @@
 
 import type { CSSProperties, SubmitEvent } from 'react';
 import { Button } from '@/common/components/button';
+import { Field } from '@/common/components/field';
+import { Help } from '@/common/components/help';
+import { Key, Mail } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { ActionLink } from '@/common/components/text-button';
@@ -21,7 +24,7 @@ export function SignInScreen(props: SignInScreenProps) {
         <div className="rise" key={step}>
           {error && (
             <div className="mb-6">
-              <Notice error>{error}</Notice>
+              <Notice tone="failed">{error}</Notice>
             </div>
           )}
           {step === 'email' ? <EmailStep {...props} /> : <CodeStep {...props} />}
@@ -45,19 +48,20 @@ function EmailStep({ email, busy, passkeysSupported, onEmail, onPasskey }: SignI
   return (
     <>
       <form onSubmit={submit}>
-        <label htmlFor="email" className="mb-2 block font-semibold">
-          Email
-        </label>
-        {/* oxlint-disable-next-line jsx-a11y/autocomplete-valid -- `webauthn` is in the HTML standard; it offers passkeys in autofill */}
-        <input id="email" name="email" type="email" required defaultValue={email} autoComplete="username webauthn" inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" className="field placeholder:text-faint" />
+        <Field label="Email" name="email" type="email" required defaultValue={email} autoComplete="username webauthn" inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" className="placeholder:text-faint" />
         <Button type="submit" tone="rani" busy={busy} className="mt-4 w-full">
+          <Mail />
           Email me a code
         </Button>
       </form>
       {passkeysSupported && (
-        <Button onClick={onPasskey} disabled={busy} className="mt-5 w-full">
-          Use a passkey
-        </Button>
+        <div className="mt-5 flex items-center gap-1">
+          <Button onClick={onPasskey} disabled={busy} className="grow">
+            <Key />
+            Use a passkey
+          </Button>
+          <Help about="a passkey">Sign in with your face, finger or screen lock instead of a code. You can add one in My tickets.</Help>
+        </div>
       )}
     </>
   );

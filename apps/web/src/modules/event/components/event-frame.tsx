@@ -1,7 +1,8 @@
 'use client';
 import { type CSSProperties, memo, type ReactNode } from 'react';
+import { Calendar, type Icon, Pin } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
-import { ActionLink } from '@/common/components/text-button';
+import { BackLink } from '@/common/components/text-button';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { backToExplore, useLastExplore } from '@/common/hooks/use-last-explore';
 
@@ -30,12 +31,9 @@ export function EventFrame({ eventId, name, low = false, children }: FrameProps)
       <div className="mx-auto grid max-w-[84rem] px-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-20 lg:px-10 lg:pt-32">
         <div className="relative -mt-24 min-w-0 lg:mt-0">
           {exploreHref && (
-            <ActionLink href={exploreHref} onClick={backToExplore} className="mb-3 gap-2 lg:-mt-4 lg:mb-6">
-              <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M11.5 4l-6 6 6 6M5.5 10H18" />
-              </svg>
+            <BackLink href={exploreHref} onClick={backToExplore} className="mb-3 lg:-mt-4 lg:mb-6">
               Back to Explore
-            </ActionLink>
+            </BackLink>
           )}
           {children}
         </div>
@@ -48,18 +46,29 @@ export function EventFrame({ eventId, name, low = false, children }: FrameProps)
 }
 
 /** What is known of an event at a glance, or the places of it. */
-export const EventFacts = ({ category, date, venue }: Record<'category' | 'date' | 'venue', ReactNode>) => (
+export const EventFacts = ({ icon: Icon, category, date, venue }: Record<'category' | 'date' | 'venue', ReactNode> & { /** Of the category, once it is known. */ icon?: Icon }) => (
   <>
-    <p className="mt-5 text-lg font-semibold lg:mt-7 lg:text-xl">{category}</p>
+    <p className="mt-5 flex items-center gap-3 text-lg font-semibold lg:mt-7 lg:text-xl">
+      {Icon && <Icon className="size-6" />}
+      {category}
+    </p>
     <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
-      <div>
-        <dt className="label text-mute">Date</dt>
-        <dd className="mt-1 text-lg leading-tight font-semibold">{date}</dd>
-      </div>
-      <div>
-        <dt className="label text-mute">Venue</dt>
-        <dd className="mt-1 text-lg leading-tight font-semibold">{venue}</dd>
-      </div>
+      <Fact icon={Calendar} term="Date">
+        {date}
+      </Fact>
+      <Fact icon={Pin} term="Venue">
+        {venue}
+      </Fact>
     </dl>
   </>
+);
+
+const Fact = ({ icon: Icon, term, children }: { icon: Icon; term: string; children: ReactNode }) => (
+  <div className="flex gap-3">
+    <dt className="text-mute">
+      <Icon className="size-6" />
+      <span className="sr-only">{term}</span>
+    </dt>
+    <dd className="text-lg leading-tight font-semibold">{children}</dd>
+  </div>
 );

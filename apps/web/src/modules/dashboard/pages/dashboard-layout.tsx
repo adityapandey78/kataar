@@ -9,12 +9,14 @@ import { Panel, Row, Rows } from '@/common/components/panel';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { ROLES } from '@/common/constants/roles';
+import { LOGGED_OUT } from '@/common/helpers/account-says';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { AccountContext } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { type Account, fetchAccount, signOut, switchOrganization } from '@/common/services/account';
 import { BlankTopBar, TopBar } from '@/modules/dashboard/components/top-bar';
+import { switched } from '@/modules/dashboard/helpers/says';
 import '@/modules/dashboard/workspace.css';
 
 /** Lets in whoever is signed in and acts for an organization, and sends everyone else to where that is put right. */
@@ -73,10 +75,10 @@ function LogOut() {
   const { busy, error, run } = useAction();
   return (
     <div className="mt-4">
-      <TextButton disabled={busy} onClick={() => void run(signOut).then((done) => done && window.location.assign('/'))}>
+      <TextButton disabled={busy} onClick={() => void run(signOut, LOGGED_OUT).then((done) => done && window.location.assign('/'))}>
         Log out
       </TextButton>
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice tone="failed">{error}</Notice>}
     </div>
   );
 }
@@ -89,7 +91,7 @@ function ChooseOrganization({ organizations, onChosen }: { organizations: Accoun
       <PageTitle>Choose an organization</PageTitle>
       <p className="mb-10 text-lg text-mute">You are no longer on the team you had open.</p>
       <Panel title="Your organizations">
-        {error && <Notice error>{error}</Notice>}
+        {error && <Notice tone="failed">{error}</Notice>}
         <Rows>
           {organizations.map(({ id, name, role }) => (
             <Row
@@ -97,7 +99,7 @@ function ChooseOrganization({ organizations, onChosen }: { organizations: Accoun
               title={name}
               detail={ROLES[role].name}
               action={
-                <TextButton disabled={busy} aria-label={`Open ${name}`} onClick={() => void run(() => switchOrganization(id).then(onChosen))}>
+                <TextButton disabled={busy} aria-label={`Open ${name}`} onClick={() => void run(() => switchOrganization(id).then(onChosen), switched(name))}>
                   Open
                 </TextButton>
               }

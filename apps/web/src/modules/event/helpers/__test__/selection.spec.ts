@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
-import { EMPTY_SELECTION, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { EMPTY_SELECTION, letGoInWords, limitInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
 const section = { capacity: 10, ticketType: 'Entry', currency: 'INR' };
 const event: EventDetails = {
@@ -52,9 +52,20 @@ describe('selection', () => {
 
   it('names the seats that somebody else took, as the buy bar does', () => {
     const picked = seats(1, 2, 6);
-    expect(takenInWords(picked, seats(1, 2), seatMap)).toBe('Seat B2 has been taken. Choose another.');
-    expect(takenInWords(picked, seats(2), seatMap)).toBe('Seats A2 and B2 have been taken. Choose others.');
-    expect(takenInWords(picked, seats(), seatMap)).toBe('3 of your seats have been taken. Choose others.');
+    expect(takenInWords(picked, seats(1, 2), seatMap)).toMatchObject({ title: 'Seat B2 has been taken', text: expect.stringMatching(/^Your other 2 places are still picked\. Choose another one\./) });
+    expect(takenInWords(picked, seats(2), seatMap)).toMatchObject({ title: 'Seats A2 and B2 are taken', text: expect.stringMatching(/^Your other place is still picked\. Choose others\./) });
+    expect(takenInWords(picked, seats(), seatMap)).toMatchObject({ title: '3 of your seats are taken', text: expect.stringMatching(/^Nothing is picked now\. Choose others\./) });
+  });
+
+  it('says that nobody keeps what was picked when it can no longer be held', () => {
+    expect(letGoInWords(1).text).toBe('The place you picked was not held, so others can take it.');
+    expect(letGoInWords(3).text).toBe('The 3 places you picked were not held, so others can take them.');
+  });
+
+  it('says how to change seats at the limit', () => {
+    expect(limitInWords(1, false)).toBe('That is the limit of 1 ticket. Remove it to change seats.');
+    expect(limitInWords(4, false)).toBe('That is the limit of 4 tickets. Remove one to change seats.');
+    expect(limitInWords(4, true)).toBe('That is the limit of 4 tickets. Remove one to change seats. Standing places count too.');
   });
 
   it('names and prices what is picked', () => {

@@ -51,7 +51,7 @@ export class PrincipalGuard implements CanActivate {
       .from(member)
       .where(and(eq(member.organizationId, orgId), eq(member.userId, session.user.id)))
       .limit(1);
-    if (!membership) throw new ForbiddenException('You are no longer on this team.');
+    if (!membership) throw new ForbiddenException(`You are no longer on this team${req.method === 'GET' ? '' : ', so this was not saved'}.`);
     if (!isOrgRole(membership.role)) throw new ForbiddenException('Your role no longer exists. Ask an owner for a new one.');
 
     return { kind: 'user', userId: session.user.id, orgId, role: membership.role };

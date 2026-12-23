@@ -3,7 +3,11 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
+import { DropPopup } from '@/common/components/drop';
+import { type Icon as IconType, Leave, Search, Swap, Ticket } from '@/common/components/icons';
+import { SoundSwitch } from '@/common/components/sound-switch';
 import { ActionLink } from '@/common/components/text-button';
+import { SIGNED_OUT } from '@/common/helpers/account-says';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { forgetPerson } from '@/common/helpers/this-device';
 import { useAction } from '@/common/hooks/use-action';
@@ -45,10 +49,10 @@ export function Shell({ store, children }: { store?: { name: string; slug: strin
             <span className="truncate py-1">{name}</span>
           </Link>
           <nav aria-label="Main" className="flex shrink-0 items-center gap-4 lg:gap-8">
-            <Place href={EXPLORE} current={pathname === EXPLORE}>
+            <Place href={EXPLORE} icon={Search} current={pathname === EXPLORE}>
               Explore
             </Place>
-            <Place href={signedOut ? signInPath(null, TICKETS) : TICKETS} current={pathname === TICKETS}>
+            <Place href={signedOut ? signInPath(null, TICKETS) : TICKETS} icon={Ticket} current={pathname === TICKETS}>
               <span className="max-sm:sr-only">My </span>
               <span className="max-sm:capitalize">tickets</span>
             </Place>
@@ -66,7 +70,7 @@ export function Shell({ store, children }: { store?: { name: string; slug: strin
         {children}
       </main>
       <footer className="mx-auto flex w-full max-w-[84rem] items-center justify-between gap-6 px-5 pt-16 pb-8 text-[0.9375rem] text-faint lg:px-10">
-        <span>{name}</span>
+        {signedOut || failed ? <SoundSwitch /> : <span>{name}</span>}
         {store && (
           <Link href={EXPLORE} className="flex min-h-11 shrink-0 items-center hover:text-ink">
             Ticketing by Kataar
@@ -77,42 +81,54 @@ export function Shell({ store, children }: { store?: { name: string; slug: strin
   );
 }
 
-function Place({ href, current, children }: { href: string; current: boolean; children: ReactNode }) {
+function Place({ href, icon: Icon, current, children }: { href: string; icon: IconType; current: boolean; children: ReactNode }) {
   return (
     <Link href={href} aria-current={current ? 'page' : undefined} className="shell-place">
-      <span>{children}</span>
+      <span className="flex items-center gap-2">
+        {/* On a phone the name of the store needs the room */}
+        <Icon className="size-5 max-sm:hidden" />
+        <span>{children}</span>
+      </span>
     </Link>
   );
 }
+
+const ANCHOR = '--account';
+const MENU = { className: 'menu' };
 
 function AccountMenu({ email }: { email: string }) {
   const { busy, error, run } = useAction();
   // Only for the way to the other side. Without it the menu is whole, so nothing is said when it fails.
   const { data: account } = useLoaded(fetchAccount);
   const sells = (account?.organizations.length ?? 0) > 0;
-  const signOut = () => void run(() => orThrow(authClient.signOut())).then((out) => out && leave());
+  const signOut = () => void run(() => orThrow(authClient.signOut()), SIGNED_OUT).then((out) => out && leave());
   return (
     <>
-      <button type="button" popoverTarget="account" aria-label="Account" className="btn w-11 !px-0 uppercase" data-size="small">
+      <button type="button" popoverTarget="account" aria-label={`Account, ${email}`} data-name={email} className="btn w-11 !px-0 uppercase" data-size="small" style={{ anchorName: ANCHOR }}>
         {email[0]}
       </button>
-      <div id="account" popover="auto" className="inset-auto top-18 right-5 m-0 w-72 rounded-lg bg-lifted p-5 text-ink shadow-[0_0_0_1px_var(--color-line),0_30px_60px_rgb(0_0_0/.8)] lg:right-[max(2.5rem,calc(50vw-39.5rem))]">
+      <DropPopup id="account" anchor={ANCHOR} title="Account" atEnd panel={MENU}>
         <p className="label text-mute">Signed in as</p>
         <p className="mt-1 mb-4 font-semibold break-words">{email}</p>
-        {sells && (
-          <p className="mb-4 border-t border-line pt-2">
-            <ActionLink href="/">Switch to selling</ActionLink>
-          </p>
-        )}
+        <div className="mb-5 border-t border-line pt-2">
+          {sells && (
+            <ActionLink href="/" className="gap-3">
+              <Swap />
+              Switch to selling
+            </ActionLink>
+          )}
+          <SoundSwitch />
+        </div>
         {error && (
           <p role="alert" className="mb-3 font-medium text-alert">
             {error}
           </p>
         )}
         <Button size="small" className="w-full" busy={busy} onClick={signOut}>
+          <Leave />
           Sign out
         </Button>
-      </div>
+      </DropPopup>
     </>
   );
 }

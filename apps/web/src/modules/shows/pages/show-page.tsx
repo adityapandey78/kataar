@@ -1,8 +1,9 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { PAYOUT_CURRENCY } from '@kataar/shared';
+import { PAYOUT_CURRENCY, type RoomFigures } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
+import { Edit, Open, People } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Missing } from '@/common/components/missing';
 import { NoOrdersYet, OrderRows, OrderRowsBlank } from '@/common/components/order-rows';
@@ -12,7 +13,7 @@ import { ReceiptPaper } from '@/common/components/receipt';
 import { ShowHero, ShowHeroBlank, Stage, StagePoster } from '@/common/components/show-hero';
 import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
-import { ActionLink, ConfirmButton } from '@/common/components/text-button';
+import { ActionLink, BackLink, ConfirmButton } from '@/common/components/text-button';
 import { Loading, LoadError, Waiting } from '@/common/components/waiting';
 import { formatCount, formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
 import { firstSale } from '@/common/helpers/order-words';
@@ -33,6 +34,8 @@ import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
+import { newsNotice } from '@/modules/shows/helpers/notices';
+import { onSale } from '@/modules/shows/helpers/says';
 import { changeDescription, changeOpening, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
@@ -80,7 +83,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
       {/* The answer may have been lost on the way, and the event be on sale after all */}
       {news && (draft || news.kind !== 'not_on_sale') && (
         <div className="mb-8">
-          <Outcome news={news} opensLater={state === 'opens_later'} name={show.name} path={`/${active.slug}/events/${show.id}`} />
+          <Outcome news={news} show={show} opensLater={state === 'opens_later'} />
         </div>
       )}
       <ShowHero
@@ -104,8 +107,8 @@ export function ShowPage({ eventId }: { eventId: string }) {
         instead={draft ? <Draft
               sales={sales}
               onPublished={async () => {
-                setNews({ kind: 'on_sale' });
                 await reload();
+                setNews({ kind: 'on_sale' });
               }}
             /> : undefined}
       />
@@ -116,7 +119,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
           </Panel>
-          {!draft && <AboutPanel text={sales.description} mayChange={can('catalog.write')} onSave={(words) => changeDescription(show.id, words).then(reload)} />}
+          {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} onSave={(words) => changeDescription(show.id, words).then(reload)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
         </div>
         <div className="grid min-w-0 gap-12">
@@ -147,9 +150,9 @@ const DidNotLoad = ({ eventId, error, reload }: { eventId: string; error: string
   <Stage poster={<StagePoster showId={eventId} />}>
     <div>
       <Waiting what="this event" error={error} onRetry={reload} />
-      <ActionLink href="/dashboard/shows" className="mt-4">
+      <BackLink href="/dashboard/shows" className="mt-4">
         All events
-      </ActionLink>
+      </BackLink>
     </div>
   </Stage>
 );
@@ -197,8 +200,11 @@ function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: R
         {live}
         {show.status !== 'draft' && (
           <>
-            <ActionLink href={path}>Open its page</ActionLink>
-            <CopyButton value={window.location.origin + path} label={`Copy the link of ${show.name}`}>
+            <ActionLink href={path}>
+              <Open />
+              Open its page
+            </ActionLink>
+            <CopyButton value={window.location.origin + path} label={`Copy link: ${show.name}`}>
               Copy link
             </CopyButton>
           </>
@@ -212,30 +218,33 @@ function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: R
 /** What stands between buyers and the seats: a time that has not come, a queue, or both. */
 function AtTheDoor({ sales: { show, now }, onChanged }: { sales: Sales; onChanged(): Promise<unknown> }) {
   const { account, can } = useAccount();
-  const { id, status, startsAt, salesOpenAt, waitingRoom, venue } = show;
+  const { id, name, status, startsAt, salesOpenAt, waitingRoom, venue } = show;
   const clock = useServerClock(now, salesOpenAt !== null);
+  const hasRoom = waitingRoom && Date.parse(now) < Date.parse(startsAt);
+  const room = useLoaded(useCallback(() => (hasRoom ? fetchRoom(id) : Promise.resolve(null)), [hasRoom, id]));
+  useRefresh(room.reload, { every: ROOM_MS, running: hasRoom });
   return (
     <>
       {status !== 'closed' && salesOpenAt && clock < Date.parse(salesOpenAt) && (
         <OpeningPanel
+          name={name}
           opensAt={salesOpenAt}
           startsAt={startsAt}
           timezone={venue.timezone}
           waitingRoom={waitingRoom}
+          joined={room.data?.joined ?? null}
           now={clock}
           mayChange={can('catalog.write')}
           hourCycle={account.preferences.hourCycle}
           onSave={(change) => changeOpening(id, change).then(onChanged)}
         />
       )}
-      {waitingRoom && Date.parse(now) < Date.parse(startsAt) && <Room eventId={id} opensAt={salesOpenAt} now={clock} />}
+      {hasRoom && <Room {...room} opensAt={salesOpenAt} now={clock} />}
     </>
   );
 }
 
-function Room({ eventId, opensAt, now }: { eventId: string; opensAt: string | null; now: number }) {
-  const { data: figures, error, reload } = useLoaded(useCallback(() => fetchRoom(eventId), [eventId]));
-  useRefresh(reload, { every: ROOM_MS });
+function Room({ data: figures, error, reload, opensAt, now }: ReturnType<typeof useLoaded<RoomFigures | null>> & { opensAt: string | null; now: number }) {
   if (figures) return <RoomPanel figures={figures} opensAt={opensAt} now={now} />;
   return (
     <Panel title="Waiting room">
@@ -251,7 +260,8 @@ function Room({ eventId, opensAt, now }: { eventId: string; opensAt: string | nu
 function Draft({ sales: { show, now }, onPublished }: { sales: Sales; onPublished(): Promise<void> }) {
   const { can } = useAccount();
   const { salesOpenAt } = show;
-  const opening = salesOpenAt && Date.parse(now) < Date.parse(salesOpenAt) ? formatDateTime(salesOpenAt, show.venue.timezone) : null;
+  const { timezone } = show.venue;
+  const opensAt = salesOpenAt && Date.parse(now) < Date.parse(salesOpenAt) ? salesOpenAt : null;
   return (
     <section aria-label="Before it goes on sale">
       <p className="display text-[clamp(3rem,14vw,6.5rem)]">{formatCount(show.capacity)} places</p>
@@ -260,13 +270,16 @@ function Draft({ sales: { show, now }, onPublished }: { sales: Sales; onPublishe
         <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
           <ConfirmButton
             raised
-            {...putOnSale(show.name, opening)}
+            icon={<People />}
+            {...putOnSale(show.name, opensAt && formatDateTime(opensAt, timezone))}
             keep="Not yet"
             onConfirm={() => publishShow(show.id).then(onPublished)}
+            says={onSale(show.name, opensAt && formatDayTime(opensAt, timezone))}
           >
             Put on sale
           </ConfirmButton>
           <ActionLink href={`/dashboard/shows/${show.id}/edit`} aria-label={`Change ${show.name}`}>
+            <Edit />
             Change
           </ActionLink>
         </div>
@@ -275,26 +288,26 @@ function Draft({ sales: { show, now }, onPublished }: { sales: Sales; onPublishe
   );
 }
 
-/** What has just happened to this event, for whoever did it. */
-function Outcome({ news, opensLater, name, path }: { news: News; opensLater: boolean; name: string; path: string }) {
-  if (news.kind === 'not_on_sale') return <Notice error>It is saved, but not on sale yet: {news.message}</Notice>;
-  return (
-    <output className="flex flex-wrap items-center gap-x-6 border-l-4 border-ink pl-4 text-lg font-bold">
-      <span className="py-2">{news.kind === 'on_sale' && opensLater ? 'Buyers can see it now. Sales open by themselves.' : OUTCOMES[news.kind]}</span>
-      {news.kind === 'on_sale' && (
-        <CopyButton value={window.location.origin + path} label={`Copy the link of ${name}`}>
-          Copy link
-        </CopyButton>
-      )}
-    </output>
-  );
-}
+/** What has just happened to this event, for whoever did it. The toast reads it out. */
+function Outcome({ news, show: { id, name, salesOpenAt, venue }, opensLater }: { news: News; show: Sales['show']; opensLater: boolean }) {
+  const { active } = useAccount();
+  const { way, ...told } = newsNotice(news, opensLater && salesOpenAt ? formatDayTime(salesOpenAt, venue.timezone) : null);
+  return <Notice {...told} action={way && wayOn(way)} />;
 
-const OUTCOMES: Readonly<Record<Exclude<News['kind'], 'not_on_sale'>, string>> = {
-  draft: 'Saved as a draft. Buyers cannot see it.',
-  changed: 'Saved. Buyers cannot see it yet.',
-  on_sale: 'It is on sale.',
-};
+  function wayOn(on: NonNullable<typeof way>): ReactNode {
+    switch (on) {
+      case 'Copy link':
+        return (
+          <CopyButton value={`${window.location.origin}/${active.slug}/events/${id}`} label={`Copy link: ${name}`}>
+            {on}
+          </CopyButton>
+        );
+      case 'Change the date':
+      case 'Check the event':
+        return <ActionLink href={`/dashboard/shows/${id}/edit`}>{on}</ActionLink>;
+    }
+  }
+}
 
 function TheOrders({ eventId, data, error, reload }: { eventId: string } & ReturnType<typeof useLoaded<Orders | null>>) {
   const first = data && firstSale(data.orders);

@@ -5,7 +5,7 @@ import { Missing } from '@/common/components/missing';
 import { Page } from '@/common/components/page';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { Strokes } from '@/common/components/strokes';
-import { ActionLink } from '@/common/components/text-button';
+import { BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
@@ -22,7 +22,7 @@ const PLACES = 'figures mt-2 mb-6 text-lg text-mute';
 export function VenuePage({ venueId }: { venueId: string }) {
   const { can } = useAccount();
   const { data: venue, error, reload } = useLoaded(useCallback(() => orNull(fetchVenue(venueId)), [venueId]));
-  const back = <ActionLink href="/dashboard/shows/venues">All venues</ActionLink>;
+  const back = <BackLink href="/dashboard/shows/venues">All venues</BackLink>;
   if (venue === undefined) {
     return (
       <Page>

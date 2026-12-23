@@ -2,6 +2,7 @@
 import { type KeyboardEvent, memo, type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { Placement } from '@kataar/shared';
 import { Button } from '@/common/components/button';
+import { Minus, Plus } from '@/common/components/icons';
 import { type Camera, fit, keepInside, toMap, toScreen, type View } from '@/common/helpers/camera';
 import { type Box, centreOf, placeSection, type Point, pointIn } from '@/common/helpers/seat-geometry';
 import { boxOf, type DrawnSection, type MapDrawing, moved, rowsPath, STAGE, stageName, turned, turnToward } from '@/modules/shows/helpers/venue-map';
@@ -200,11 +201,11 @@ export function MapCanvas({ sections, drawing, settled, editing }: Props) {
         </svg>
       )}
       <div className="absolute right-3 bottom-4 flex gap-2">
-        <Button size="small" className="w-11 !px-0 text-xl" aria-label="Zoom out" disabled={!closeUp} onClick={() => zoomBy(1 / BUTTON_ZOOM)}>
-          −
+        <Button size="small" className="w-11 !px-0" aria-label="Zoom out" data-name="" disabled={!closeUp} onClick={() => zoomBy(1 / BUTTON_ZOOM)}>
+          <Minus />
         </Button>
-        <Button size="small" className="w-11 !px-0 text-xl" aria-label="Zoom in" onClick={() => zoomBy(BUTTON_ZOOM)}>
-          +
+        <Button size="small" className="w-11 !px-0" aria-label="Zoom in" data-name="" onClick={() => zoomBy(BUTTON_ZOOM)}>
+          <Plus />
         </Button>
       </div>
     </div>

@@ -1,12 +1,15 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { SIGNED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
+import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
-import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
+import { useViewer } from '@/common/services/auth-client';
 import { SignInScreen } from '@/modules/auth/components/sign-in-screen';
 import { useResendCountdown } from '@/modules/auth/hooks/use-resend-countdown';
-import { sendCode, signInWithCode } from '@/modules/auth/services/auth-api';
+import { codeSent, NEW_CODE_SENT } from '@/modules/auth/helpers/says';
+import { sendCode, signInWithCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
 
 const neverChanges = () => () => undefined;
 
@@ -32,17 +35,19 @@ export function SignInPage({ storeName, returnTo }: { storeName: string | null; 
     if (signedIn) router.replace(returnTo);
   }, [signedIn, router, returnTo]);
 
-  const mailCode = async (address: string) => {
-    if (!(await run(() => sendCode(address)))) return;
+  const mailCode = async (address: string, says: Says) => {
+    if (!(await run(() => sendCode(address), says))) return;
     setEmail(address);
     setStep('code');
     startResend();
   };
-  const enter = (signIn: () => Promise<unknown>) =>
+  /** `signIn` tells the email it signed in with. */
+  const enter = (signIn: () => Promise<string>) =>
     void run(async () => {
-      await signIn();
+      const cameInAs = await signIn();
       await refresh();
-    });
+      return cameInAs;
+    }, SIGNED_IN);
 
   return (
     <SignInScreen
@@ -54,14 +59,14 @@ export function SignInPage({ storeName, returnTo }: { storeName: string | null; 
       error={error}
       passkeysSupported={passkeysSupported}
       resendIn={resendIn}
-      onEmail={(address) => void mailCode(address)}
-      onCode={(otp) => enter(() => signInWithCode(email, otp))}
-      onResend={() => void mailCode(email)}
+      onEmail={(address) => void mailCode(address, codeSent(address))}
+      onCode={(otp) => enter(() => signInWithCode(email, otp).then(() => email))}
+      onResend={() => void mailCode(email, NEW_CODE_SENT)}
       onChangeEmail={() => {
         setStep('email');
         clearError();
       }}
-      onPasskey={() => enter(() => orThrow(authClient.signIn.passkey()))}
+      onPasskey={() => enter(signInWithPasskey)}
     />
   );
 }

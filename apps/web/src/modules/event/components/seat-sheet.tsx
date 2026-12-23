@@ -5,6 +5,7 @@ import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
 import { Waiting } from '@/common/components/waiting';
 import { formatPrice, plural } from '@/common/helpers/format';
+import { limitInWords } from '@/modules/event/helpers/selection';
 import { priceColours } from '@/common/helpers/price-colours';
 import type { EventScreenProps, OpenSection } from '@/modules/event/types';
 import { SeatGrid } from '@/modules/event/components/seat-grid';
@@ -61,11 +62,11 @@ export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }
       <footer className="px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:px-10 lg:pb-7">
         {error && (
           <div className="mb-3 px-2">
-            <Notice error>{error}</Notice>
+            <Notice tone="failed" {...error} />
           </div>
         )}
         <output className="block px-2 text-[0.9375rem] font-semibold text-ink">
-          {full && <span className="mb-3 block">That is the limit of {plural(event.maxTicketsPerHold, 'ticket')}. Remove one to change seats.</span>}
+          {full && <span className="mb-3 block">{limitInWords(event.maxTicketsPerHold, Object.values(props.quantities).some((quantity) => quantity > 0))}</span>}
         </output>
         <SelectionBar selection={selection} busy={busy} onHold={props.onHold} room={props.room} now={props.now} />
       </footer>

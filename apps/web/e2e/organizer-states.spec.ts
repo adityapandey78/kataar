@@ -1,18 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { holdBack, lookAway, type Show, showOnSale, typeMailedCode } from '@e2e/support';
+import { holdBack, lookAway, openDashboard, showOnSale } from '@e2e/support';
 
 // What an organizer sees while the dashboard waits for an answer, when none comes, and when there is nothing yet
-
-/** Signs in as the organizer of a show and opens one of the dashboard's pages. */
-async function openDashboard(page: Page, { email }: Pick<Show, 'email'>, path = '') {
-  await page.goto(`/login?next=/dashboard${path}`);
-  await page.getByRole('textbox', { name: 'Email' }).fill(email);
-  await page.getByRole('button', { name: 'Email me a code' }).click();
-  await typeMailedCode(page, email);
-  await page.waitForURL(`/dashboard${path}`);
-}
 
 /** Lets an answer through, changed. */
 const rewrite = <Answer>(page: Page, url: string | RegExp, change: (answer: Answer) => unknown) =>
@@ -203,12 +194,12 @@ test('a full house and an event that is over say what that means', async ({ page
 
 test('settings say which part did not load, and let it be tried again', async ({ page }) => {
   await openDashboard(page, await showOnSale(), '/settings/security');
-  await expect(page.getByText('This device')).toBeVisible();
+  await expect(page.getByText('This device', { exact: true })).toBeVisible();
   await page.route('**/v1/auth/list-sessions*', (route) => route.abort());
   await page.reload();
   await expect(alerts(page)).toContainText('Your devices did not load');
   await expect(page.getByText('No passkeys yet')).toBeVisible();
   await page.unroute('**/v1/auth/list-sessions*');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('This device')).toBeVisible();
+  await expect(page.getByText('This device', { exact: true })).toBeVisible();
 });

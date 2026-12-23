@@ -5,6 +5,8 @@ import { MIN_PAYOUT_MINOR, PAYOUT_CURRENCY, PAYOUT_DELAY_DAYS } from '@kataar/sh
 import { Amount } from '@/common/components/amount';
 import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
+import { Help } from '@/common/components/help';
+import { Edit } from '@/common/components/icons';
 import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
@@ -19,7 +21,8 @@ import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { PayoutRows } from '@/modules/money/components/payout-rows';
-import { coolingEndsText, isCooling, outlook } from '@/modules/money/helpers/outlook';
+import { isCooling, outlook } from '@/modules/money/helpers/outlook';
+import { accountRefused, noAccountYet, savedWords } from '@/modules/money/helpers/says';
 import { type Account, fetchPayouts, type Payouts } from '@/modules/money/services/payouts-api';
 
 const ACCOUNT_PAGE = '/dashboard/money/payouts/account';
@@ -57,14 +60,16 @@ function Overview() {
       {data && (
         <div className="grid gap-12">
           <Saved account={data.account} now={data.now} />
-          <NeedsYou account={data.account} mayManage={mayManage} />
+          <NeedsYou view={data} mayManage={mayManage} />
           <div className={COLUMNS}>
             <div className="grid min-w-0 gap-14">
               <NotPaidYet view={data} />
               {data.elsewhere.length > 0 && <Elsewhere amounts={data.elsewhere} />}
             </div>
             <div className="grid min-w-0 gap-14">
-              <Panel title="Payouts">{data.payouts.length > 0 ? <PayoutRows payouts={data.payouts} /> : <NothingYet title="No payouts yet" />}</Panel>
+              <Panel title="Payouts" help={<Help about="a payout">One transfer from Kataar to your bank, made in the morning, for every event whose money is ready.</Help>}>
+                {data.payouts.length > 0 ? <PayoutRows payouts={data.payouts} /> : <NothingYet title="No payouts yet" />}
+              </Panel>
               {data.account && <BankAccount account={data.account} mayManage={mayManage} />}
             </div>
           </div>
@@ -78,35 +83,20 @@ function Overview() {
 function Saved({ account, now }: { account: Account | null; now: string }) {
   const saved = useSearchParams().get('saved');
   if (!account || !saved || !isCooling(account, now)) return null;
+  const { title, text } = savedWords(account, saved === 'new');
   return (
-    <output>
-      <Notice>
-        {saved === 'new' && account.status === 'checking' && 'Sent. Razorpay is checking your details.'}
-        {saved === 'new' && account.status !== 'checking' && `Sent. No payout leaves before ${coolingEndsText(account)}.`}
-        {saved !== 'new' && `Changed. No payout leaves before ${coolingEndsText(account)}.`}
-      </Notice>
-    </output>
+    <Notice title={title} mark="money">
+      {text}
+    </Notice>
   );
 }
 
-function NeedsYou({ account, mayManage }: { account: Account | null; mayManage: boolean }) {
-  if (!account) {
-    if (!mayManage) return <Notice>There is no bank account yet. Only an owner can add one.</Notice>;
-    return (
-      <Notice>
-        <p className="mb-3">Tell us where to send your money.</p>
-        <ButtonLink href={ACCOUNT_PAGE}>Set up payouts</ButtonLink>
-      </Notice>
-    );
-  }
+function NeedsYou({ view: { account, ...view }, mayManage }: { view: Payouts; mayManage: boolean }) {
+  const { active } = useAccount();
+  const { amountMinor } = outlook({ account, ...view });
+  if (!account) return <Notice tone="careful" {...noAccountYet(amountMinor, active.name, mayManage)} action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Set up payouts</ButtonLink>} />;
   if (account.status !== 'needs_attention') return null;
-  if (!mayManage) return <Notice error>Razorpay will not pay this account yet. An owner has to check the bank details.</Notice>;
-  return (
-    <Notice error>
-      <p className="mb-3">Razorpay will not pay this account yet. Check the bank details and send them again.</p>
-      <ButtonLink href={ACCOUNT_PAGE}>Check details</ButtonLink>
-    </Notice>
-  );
+  return <Notice tone="failed" {...accountRefused(amountMinor, active.name, mayManage)} action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Check details</ButtonLink>} />;
 }
 
 function NotPaidYet({ view }: { view: Payouts }) {
@@ -177,7 +167,12 @@ function BankAccount({ account: { holderName, accountLast4, status }, mayManage 
   return (
     <Panel title="Bank account">
       <Rows>
-        <Row title={`${holderName}, account ending ${accountLast4}`} detail={ACCOUNT_STATE[status]} action={mayManage && <ActionLink href={ACCOUNT_PAGE}>Change bank account</ActionLink>} />
+        <Row title={`${holderName}, account ending ${accountLast4}`} detail={ACCOUNT_STATE[status]} action={mayManage && (
+              <ActionLink href={ACCOUNT_PAGE}>
+                <Edit />
+                Change bank account
+              </ActionLink>
+            )} />
       </Rows>
     </Panel>
   );

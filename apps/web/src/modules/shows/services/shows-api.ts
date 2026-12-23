@@ -1,5 +1,5 @@
 import type { EventSetup, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
-import { api } from '@/common/services/api';
+import { api, ApiError } from '@/common/services/api';
 import type { EventBody } from '@/modules/shows/helpers/event-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
@@ -10,8 +10,13 @@ export type Setup = Json<EventSetup>;
 
 const pathOf = (eventId: string) => `/v1/events/${encodeURIComponent(eventId)}`;
 
+/** Whoever asks again because an answer was lost is refused for what the first try has done. That is what they wanted, and no failure, unless sales were closed since. */
+const unlessOnSale = (eventId: string, code: string) => async (error: unknown) => {
+  if (!(error instanceof ApiError && error.code === code) || (await fetchSetup(eventId)).status !== 'on_sale') throw error;
+};
+
 /** With a `version`, only while the event is still as it was then. */
-export const publishShow = (eventId: string, version?: string) => api('POST', `${pathOf(eventId)}/publish`, { version });
+export const publishShow = (eventId: string, version?: string) => api('POST', `${pathOf(eventId)}/publish`, { version }).catch(unlessOnSale(eventId, 'event.not_draft'));
 export const createShow = (body: EventBody) => api<Setup>('POST', '/v1/events', body);
 /** Drafts only. What is left out goes back to its default, so the body is always whole. */
 export const changeShow = ({ id, version }: Pick<Setup, 'id' | 'version'>, body: EventBody) => api<Setup>('PUT', pathOf(id), { ...body, version });
@@ -21,7 +26,10 @@ export const reopenSales = (eventId: string) => api('POST', `${pathOf(eventId)}/
 /** Also for an event on sale. Empty words take it away. */
 export const changeDescription = (eventId: string, words: string) => api('PUT', `${pathOf(eventId)}/description`, { description: words.trim() || null });
 /** Until sales have opened. Without a time: now. */
-export const changeOpening = (eventId: string, opening: { salesOpenAt: string | null; waitingRoom: boolean }) => api('PUT', `${pathOf(eventId)}/opening`, opening);
+export function changeOpening(eventId: string, opening: { salesOpenAt: string | null; waitingRoom: boolean }): Promise<unknown> {
+  const changed = api('PUT', `${pathOf(eventId)}/opening`, opening);
+  return opening.salesOpenAt === null ? changed.catch(unlessOnSale(eventId, 'event.sales_opened')) : changed;
+}
 export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
 
@@ -30,3 +38,10 @@ export const fetchVenue = (venueId: string) => api<VenueWithMap>('GET', `/v1/ven
 export const createVenue = (body: VenueBody) => api<VenueWithMap>('POST', '/v1/venues', body);
 /** Without sections: takes the map away. */
 export const saveMap = (venueId: string, body: ReturnType<typeof toMapBody>) => api<VenueWithMap>('PUT', `/v1/venues/${encodeURIComponent(venueId)}/map`, body);
+/** Only while there is none, or the newer map of somebody else would be lost. */
+export async function putMapBack(venueId: string, body: ReturnType<typeof toMapBody>): Promise<void> {
+  const { sections } = await fetchVenue(venueId);
+  // ponytail: one that is saved between this look and the next line is overruled, until the API takes the version it should replace, as for events
+  if (sections.some(({ placement }) => placement)) throw new ApiError(409, 'map.drawn_meanwhile', 'Somebody has drawn a new map meanwhile.');
+  await saveMap(venueId, body);
+}

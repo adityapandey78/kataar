@@ -1,5 +1,6 @@
 'use client';
 import { useCallback } from 'react';
+import { Alert } from '@/common/components/icons';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { ROLES } from '@/common/constants/roles';
@@ -22,7 +23,7 @@ export function NeedsYou({ refused, drafts, invitations }: Props) {
   const count = refused.length + drafts.length + invitations.length;
   if (count === 0) return null;
   return (
-    <Panel title="Needs you" aside={<span className="font-bold text-alert">{count}</span>}>
+    <Panel title="Needs you" icon={<Alert className="size-6 text-alert" />} aside={<span className="font-bold text-alert">{count}</span>}>
       <Rows>
         {refused.map(({ id, buyer, totalMinor, currency, event }) => (
           <Row

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cityOptions, EMPTY_VENUE, rowsInWords, newSection, rowName, totalPlaces, toVenueBody, venueErrors, type VenueForm, wholeNumber } from '@/modules/shows/helpers/venue-form';
+import { cityOptions, EMPTY_VENUE, rowsInWords, newSection, nextKey, putSectionBack, rowName, type SectionForm, totalPlaces, toVenueBody, venueErrors, type VenueForm, wholeNumber } from '@/modules/shows/helpers/venue-form';
 
 const form: VenueForm = {
   name: ' Trial hall ',
@@ -60,5 +60,20 @@ describe('a new venue', () => {
     const names = cityOptions(['Alibag', 'Mumbai', null]).map(({ value }) => value);
     expect(names.filter((name) => name === 'Mumbai')).toHaveLength(1);
     expect(names).toContain('Alibag');
+  });
+});
+
+describe('a removed section that comes back', () => {
+  const [floor, stalls] = form.sections as [SectionForm, SectionForm];
+
+  it('stands where it was, and leaves what was typed since', () => {
+    const since = { ...form, name: 'New name', sections: [{ ...stalls, seats: '14' }] };
+    expect(putSectionBack(since, floor, 0)).toEqual({ ...form, name: 'New name', sections: [floor, { ...stalls, seats: '14' }] });
+  });
+
+  it('does not share its key with a section added since', () => {
+    const added = { ...newSection(nextKey([floor]), 'Balcony'), places: '80' };
+    expect(added.key).toBe(stalls.key);
+    expect(putSectionBack({ ...form, sections: [floor, added] }, stalls, 1).sections).toEqual([floor, { ...stalls, key: 2 }, added]);
   });
 });

@@ -1,6 +1,6 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Text, Texture, WebGLRenderer } from 'pixi.js';
 import { type Camera, toScreen, type View } from '@/common/helpers/camera';
-import { type Box, type PlacedSection, seatPosition } from '@/common/helpers/seat-geometry';
+import { type Box, type PlacedSection, SEAT_DRAWING, seatPosition } from '@/common/helpers/seat-geometry';
 import type { Stage } from '@/common/types/event';
 
 // Draws the venue with PixiJS. Knows nothing of React, gestures or data: it is given a camera and each seat's state.
@@ -58,14 +58,12 @@ const PICTURES: Record<SeatState, (draw: CanvasRenderingContext2D, size: number)
   yours(draw, size) {
     fillRounded(draw, size, RANI);
     draw.strokeStyle = '#1a0009';
-    draw.lineWidth = size * 0.14;
-    draw.lineCap = 'round';
-    draw.lineJoin = 'round';
-    draw.beginPath();
-    draw.moveTo(size * 0.27, size * 0.52);
-    draw.lineTo(size * 0.44, size * 0.68);
-    draw.lineTo(size * 0.74, size * 0.34);
-    draw.stroke();
+    draw.fillStyle = '#1a0009';
+    draw.translate(size * 0.17, size * 0.2);
+    draw.scale((size * 0.66) / 20, (size * 0.66) / 20);
+    draw.lineWidth = 2.5;
+    draw.stroke(new Path2D(SEAT_DRAWING.strokes));
+    draw.fill(new Path2D(SEAT_DRAWING.solid));
   },
 };
 const STATES = Object.keys(PICTURES) as SeatState[];

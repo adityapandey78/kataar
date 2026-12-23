@@ -6,7 +6,7 @@ export function MoreButton({ shown, busy, error, onMore }: { shown: boolean; bus
   if (!shown) return null;
   return (
     <div className="mt-7 grid justify-items-start gap-4">
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice tone="failed">{error}</Notice>}
       <Button tone="quiet" size="small" busy={busy} onClick={() => void onMore()}>
         Show more
       </Button>

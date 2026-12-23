@@ -1,9 +1,10 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { REPORT_TIMEZONE } from '@kataar/shared';
 import { DaysFilter } from '@/common/components/days-filter';
 import { Empty } from '@/common/components/empty';
+import { Download } from '@/common/components/icons';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
@@ -23,6 +24,7 @@ import { DayStrokes, DayStrokesBlank } from '@/modules/money/components/day-stro
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { ShowMoney } from '@/modules/money/components/show-money';
 import { daysOf, PERIODS, readReport, type ReportFilters, reportPath } from '@/modules/money/helpers/period';
+import { downloadSays, whyNoFile } from '@/modules/money/helpers/says';
 import { dayName, strokesOf } from '@/modules/money/helpers/strokes';
 import { downloadOrders, fetchReport, type Question, type Report } from '@/modules/money/services/report-api';
 
@@ -137,7 +139,7 @@ function Answer({ question, report, period }: { question: Question; report: Repo
               {formatMoney(outsideMinor, currency)} sold outside Kataar&apos;s payments, not in the receipt
             </p>
           ))}
-          <Download question={question} />
+          <OrdersFile question={question} />
         </Panel>
         <Panel title="Day by day">
           <DayStrokes strokes={strokesOf(days, question)} />
@@ -163,15 +165,14 @@ function Answer({ question, report, period }: { question: Question; report: Repo
   );
 }
 
-function Download({ question }: { question: Question }) {
-  const { busy, error, run } = useAction(() => 'The file could not be made. Try again.');
-  const [done, setDone] = useState(false);
+function OrdersFile({ question }: { question: Question }) {
+  const { busy, error, run } = useAction(whyNoFile);
   return (
     <div className="mt-5">
-      <TextButton aria-busy={busy || undefined} disabled={busy} onClick={() => void run(() => downloadOrders(question)).then(setDone)}>
+      <TextButton aria-busy={busy || undefined} disabled={busy} onClick={() => void run(() => downloadOrders(question), downloadSays)}>
+        <Download />
         {busy ? 'Making the file' : 'Download orders'}
       </TextButton>
-      <output className="ml-4">{done && !busy && 'Downloaded'}</output>
       {error && (
         <p role="alert" className="font-medium text-alert">
           {error}

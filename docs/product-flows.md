@@ -12,7 +12,7 @@ belongs to them: the business tools, part 3 of Phase 4.
 - **Pink:** for buyers, "yours" or "act". In the organizer app, only a seat being bought right now. Organizer buttons stay ink on paper.
 - **Amber** (`alert`) is for "few left", "needs you", a lost connection and form errors.
 - **"Updates live"** is an ink lamp with a halo, on both sides, and has no colour of its own. It sends out light as long as news arrives by itself.
-  When news stops it becomes an amber spinner and "Reconnecting". Nothing shows until the first answer.
+  When news stops it becomes an amber sign for no connection and "Reconnecting". Nothing shows until the first answer.
 - **The mouse over a venue map** shows what a click does: a hand on a seat that can be picked and on a standing section, a magnifier where it goes closer, an open hand
   where the map can be moved, and "not allowed" on a seat that is taken.
 - **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. No others. The house line is
@@ -41,6 +41,15 @@ belongs to them: the business tools, part 3 of Phase 4.
 - **When there is nothing,** the title says so, one sentence says what puts something here, and at most one button leads there. A line of 40 strokes shows why at a glance: all low for nothing yet,
   a gap in the middle for nothing that matches, all tall for nothing left to do, tall behind a rope for not yours to see. On the first visit to My tickets and in a store without events a blank ticket
   or a blank poster stands there instead.
+- **Icons** are our own set (`common/components/icons.tsx`), and one drawing means one thing everywhere. They stand to the left of the words, 20 px beside text and in buttons, 16 px in chips, filters and small
+  text, 24 px beside facts and headings. The words or the button's label always say it all, because icons are not read out. While a button works, the spinner takes the icon's place. Empty places,
+  "Whole venue" and "Updates live" have none.
+- **A wrong field** says so under itself when the form is sent, with our own words and never in the browser's box: what to do, in amber, with the sign for a note. All wrong fields say it at once and the first has the
+  keyboard. The words go as soon as they are no longer true, nothing new is said while typing, and the line stays, so that the button does not move.
+- **Sounds** are soft keys and ticket paper, barely there, and answer a press: a raised button or a switch, a seat taken or given back, no further at the ticket limit. Four mark what somebody waited for:
+  seats held, tickets yours, an event or its sales opened, your turn. Never for typing, links, tabs, menus, failures, refunds or cancellations, in a hidden tab, over an entry code or while the
+  payment window is open. A sound never says what cannot also be seen. The switch "Sounds" is in both account menus, and at the foot of every page without one. It belongs to the
+  device: on with a mouse, off on a phone until it is asked for, because a phone set to silent may still play them.
 - **Permissions:** hide what a person may not do. A page opened by its address says which permission is missing. The API still refuses.
 
 **Event state**, one helper, first match wins:
@@ -162,8 +171,8 @@ published event is listed; letting an organizer keep one off the list is P1.
 |---|---|
 | Left | On `/explore`, `/tickets`, `/sign-in`: "Kataar", to `/explore`. In a store: the store's name, to `/<store>` |
 | Right | "Explore", "My tickets" (always `/tickets`), then the account button, or "Sign in" when signed out |
-| Account menu | Email. Then "Sign out", which leads to `/` |
-| Phone | Same, with "Tickets" for "My tickets". A long store name is cut, the links never are |
+| Account menu | Email, the switch "Sounds". Then "Sign out", which leads to `/` |
+| Phone | Same, without icons, and with "Tickets" for "My tickets". A long store name is cut, the links never are |
 
 - The current page's word is marked. Signed out, "My tickets" leads to `/sign-in?next=/tickets`.
 - The "{organization}, backstage" link goes. Someone who also sells gets one line in the menu, "Switch to selling", to `/`. The organizer menu has
@@ -247,7 +256,7 @@ and open as sheets from below. Sort moves to the count line. Search and the filt
 - After date and venue: "About", with `description`, line breaks kept, plain text only, folded after 6 lines with "Read more". No description, no heading.
 - Last line of the page: "Sold by {store}. See everything they sell", to `/<store>`.
 - **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". Not once the event is over. More can be bought as usual.
-- **They are holding tickets for it:** in the same place, "You are already holding tickets for this event. Pay for them, or let them go, before you choose again.", with "Finish paying". It goes away by
+- **They are holding tickets for it:** in the same place, "You already hold tickets here", with "Finish paying". It goes away by
   itself when their time runs out. Nothing is asked for those who are signed out.
 - **"Sign in to choose"** leads back to the seats, not to the top of the page.
 - **Somebody else takes a seat they had chosen:** "Seat C12 has been taken. Choose another." More than two are counted instead of named.
@@ -436,7 +445,8 @@ on the Create event page itself.
 
 **No sixth word in the header.** Payouts and the report answer questions about money, so Money gets tabs: "Earned", "Payouts" (`payout.read`), "Sales report". API keys, webhooks and the
 activity are looked at rarely, so they are tabs of Settings after "Organization": "Developers" (`api_key.manage` or `webhook.manage`) and "Activity" (`audit.read`). A tab the person may not open is left
-out, and one tab alone is not drawn. On a phone the tabs scroll sideways, as line 2 of the header does.
+out, and one tab alone is not drawn. On a phone these tabs scroll sideways. The places in the header do not: there the icon
+stands over its word, so that all five fit.
 
 | Role | Sees | Create event |
 |---|---|---|
@@ -531,7 +541,7 @@ room is on. Everyone who joins before then gets a random place in line." or "The
 office can sell."
 
 - "Change" opens day, time and the waiting room switch in place, as About does, with "Save" and "Cancel". What is wrong is said at once, with the messages of 3.7, and keeps "Save" off. Switching the
-  waiting room off says before saving: "Whoever has joined already loses their place in the draw. Everyone can choose at the same time once sales open."
+  waiting room off says before saving how many people have joined already, and that they lose their place in the draw.
 - "Open sales now" asks with the modal of section 7. Afterwards the block goes and the label turns to On sale.
 - Once sales have opened, neither the time nor the waiting room can be changed. Sales can be closed.
 
@@ -690,9 +700,9 @@ The rupee amount becomes paise by reading the text, never by multiplying a decim
 
 | What happens | What is shown |
 |---|---|
-| Save as draft | `/dashboard/shows/<id>` with "Saved as a draft. Buyers cannot see it." |
-| Put on sale | Creates, then publishes. `/dashboard/shows/<id>` with "It is on sale." and "Copy link". With an opening ahead: "Buyers can see it now. Sales open by themselves." |
-| Created, but publishing failed | The event's page as a draft, with "It is saved, but not on sale yet: {message}" and its own "Put on sale" |
+| Save as draft | `/dashboard/shows/<id>` with "Saved as a draft": "Buyers cannot see it. When everything is right, put it on sale from here." |
+| Put on sale | Creates, then publishes. `/dashboard/shows/<id>` with "It is on sale" and "Copy link". With an opening ahead: "Buyers can see it now", "Sales open by themselves on {opening}." |
+| Created, but publishing failed | The event's page as a draft, with "Saved, but not on sale", the reason, the way to repair it, and its own "Put on sale" |
 | Refused by the API | Its message above the buttons, or under the field it is about. `event.starts_in_past` leads to step 1 |
 | Connection lost while creating | "We could not tell whether it was saved. Look under Drafts before you try again." with a link to Drafts. No automatic second try: it could create two |
 | Venues do not load | Message and "Try again" in step 2. Adding a new venue still works |
@@ -848,7 +858,7 @@ Columns: Order, Sold at, Status, Event, Event starts, Buyer, Email, Tickets, Cur
 | Name missing | "Give the key a name." |
 | Creating failed | The message under the field; the name stays |
 | Lost connection while creating | "We could not tell whether a key was made. If a new one is in the list, revoke it: its secret is gone." The list loads again |
-| Revoked | The row goes, "{name} no longer works" is said above the list |
+| Revoked | The row goes, and a toast says "Key revoked: {name}" |
 
 **Primary action:** "Create key", only while the field is open. **Phone:** "Revoke" on its own line under the details.
 
@@ -975,7 +985,7 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
   stage its name and shape. The arrow keys move the chosen part, with Shift ten times as far.
 - "Undo" takes back one step. Leaving with changes asks first.
 - Sections that lie on top of each other are named in a note. They can still be saved.
-- "Save map": "Saved. Buyers see this map within five minutes." "Remove map" asks first; buyers then choose from the list.
+- "Save map": "Map saved. Buyers see it within five minutes." "Remove map" does it at once; buyers then choose from the list, and "Put it back" undoes it.
 
 ## 4. API
 
@@ -1299,20 +1309,40 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 | One event: Open sales now | Open sales now? | Buyers were told {opening}, and whoever comes then finds sales open already. With a waiting room: Those in the waiting room get their places at once. Always: This cannot be undone. | Open sales | Keep the time |
 | Create event, change draft: leaving | Leave without saving? | What you typed for this event will be lost. | Leave (danger) | Keep editing |
 | New venue, its map: leaving | Leave without saving? | What you typed for this venue will be lost. / What you changed on this map will be lost. | Leave (danger) | Keep editing |
-| Remove a map | Take the map away? | Buyers will choose from a list of sections. Nobody loses a ticket. | Take it away (danger) | Keep the map |
+| One event: Close sales | Close sales for {name}? | Nobody new can buy, online or at the door. Buyers who are paying right now can still finish, and tickets already sold stay valid. You can reopen sales later. | Close sales (danger) | Keep selling |
 | One order: Refund | Refund {total}? | It goes back to {email, or "the buyer"}. {n} tickets stop working at once and the places go back on sale. This cannot be undone. | Refund {total} (danger) | Keep the order |
 | Team: Remove | Remove {name}? | They lose access to {organization} at once. You can invite them again. | Remove (danger) | Keep |
 | Team: Cancel invitation | Cancel this invitation? | The link sent to {email} stops working. | Cancel invitation (danger) | Keep it |
 | Settings, organization: Leave | Leave {organization}? | You lose access at once. Only its owner or an admin can invite you back. | Leave (danger) | Stay |
-| Settings, security: Remove passkey | Remove {passkey name}? | You can no longer sign in with it. A code by email still works. | Remove (danger) | Keep |
-| Checkout: Let these tickets go | Let these tickets go? | They go back on sale at once, and someone else may take them. | Let them go (danger) | Keep them |
+| Settings, security: Remove passkey | Remove {passkey name}? | You can no longer sign in with it. A code by email still works. Delete it on your device too, or it is still offered there. | Remove (danger) | Keep |
+| Checkout: Let these tickets go | Let these tickets go? | They go back on sale at once, and someone else may take them. After a waiting room also: If your turn is over by then, you start at the end of the line again. | Let them go (danger) | Keep them |
 | Invitation: Decline | Decline this invitation? | You do not join {organization}. To join later, you need a new invitation. | Decline (danger) | Keep it |
-| Payouts: Change bank account | Send payouts to the account ending {last 4 typed}? | It replaces the account ending {accountLast4}. No payout leaves for 24 hours, and every owner gets an email. | Change account | Keep the old one |
-| API keys: Revoke | Revoke {name}? | Whatever uses this key stops working at once. This cannot be undone. | Revoke (danger) | Keep |
+| Payouts: Change bank account | Send payouts to the account ending {last 4 typed}? | Every owner gets an email about this, and no payout leaves for 24 hours. | Change account | Keep the old one |
+| API keys: Revoke | Revoke {name}? | Whatever uses this key stops working within a few seconds. This cannot be undone. | Revoke (danger) | Keep |
 | Webhooks: Turn off | Turn off {host}? | Bookings made while it is off are not sent, and not sent later either. | Turn off (danger) | Keep it on |
 | Webhooks: Remove | Remove {host}? | Nothing more is sent to it, and its deliveries are no longer listed. This cannot be undone. | Remove (danger) | Keep |
 
-No question for: sending a test or a delivery again, turning a webhook on, signing out, clearing filters, changing a role, removing an empty section, ending another session.
+No question for: sending a test or a delivery again, turning a webhook on, signing out, clearing filters, changing a role, removing a section or a map, ending another session. What a person may regret there has an Undo instead.
+
+**What is said after an operation.** Every operation says what became of it, on a slip of paper: at the top of a phone, where the buy bar and the keyboard are not, and in the lower right corner of a wide screen.
+
+| | It worked | It did not | Nobody knows (no answer came) |
+|---|---|---|---|
+| Says | The result first, the name last: "Role changed to Finance: Farah Khan" | What is still true: "Still on: {address}" | "We could not tell if it worked: {name}", and what is safe to do |
+| Drawing | Joy, safe, goodbye, sales or a nod, by what happened | Our fault, or alert when something keeps running that should not | As beside it |
+| Goes | After 6 to 14 seconds, by its length | After 15 seconds to a stub, which gives the words back until it is closed | As beside it |
+| On the page | The change itself | A notice with the reason and the way on, where the button is | The same |
+
+- The time left is a line of strokes that go out one by one, as beside held seats. It stops while the mouse or the keyboard is on the slip, and while the tab is hidden.
+- "Undo" only where the API can put back what was there: a changed role, a map, a removed section, one price for all. It never holds the request back.
+- Money and lost seats are always said on the page too. A typing mistake is said at its field and gets no slip.
+- No slip while the payment window or an entry code is open.
+- The words of each module are in its `helpers/says.ts`.
+
+**Explanations.** A button that is only a picture shows its name to a mouse that rests on it and to the keyboard. A word that needs a sentence has a question mark in a solid circle beside it that is pressed, so it works with a finger: a passkey, a payout, being paid
+for, Kataar's fee, GST on the fee. Both have an arrow that ends at the picture itself, also when the edge of the screen pushes the box aside. A finger never sees the names, so nothing is said only there.
+
+**Copy.** The button itself says "Copied" with its drawing for two seconds and keeps its width. Where the browser refuses, it says "Not copied" and shows the text to copy by hand.
 
 ## 8. What is now, what is next
 

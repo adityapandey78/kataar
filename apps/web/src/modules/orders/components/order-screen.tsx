@@ -2,11 +2,14 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/common/components/button';
 import { CopyButton } from '@/common/components/copy-button';
+import { Help } from '@/common/components/help';
+import { Return } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
+import { ABOUT_MONEY } from '@/common/components/receipt';
 import { Strokes } from '@/common/components/strokes';
-import { ActionLink, ConfirmButton } from '@/common/components/text-button';
+import { BackLink, ConfirmButton } from '@/common/components/text-button';
 import { BlankTicket, placeOf, sectionOf, TicketObject } from '@/common/components/ticket';
 import { formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import { orderStatus, PROVIDERS, REFUND_REASON_NAMES, REFUND_STATUS_NAMES } from '@/common/helpers/order-words';
@@ -14,15 +17,16 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import type { OrderDetails } from '@/common/services/sales';
+import { owedIn, refundRefused, refundSays, retrySays } from '@/modules/orders/helpers/says';
 
 const COLUMNS = 'grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem]';
 const NAME = 'display text-[clamp(2.75rem,12.5vw,4.25rem)] break-words lg:text-[6rem]';
 const TOTAL = 'display text-[clamp(4rem,20vw,6rem)] lg:text-[8.5rem]';
 
 export const AllOrders = () => (
-  <ActionLink href="/dashboard/orders" className="-mt-4 mb-4">
+  <BackLink href="/dashboard/orders" className="-mt-4 mb-4">
     All orders
-  </ActionLink>
+  </BackLink>
 );
 
 /** The place of an order that is on its way: who bought, for how much, and the ticket. */
@@ -83,7 +87,7 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
             {buyer && (
               <p className="mt-4 flex flex-wrap items-center gap-x-5 text-lg">
                 <span className="break-all">{buyer.email}</span>
-                <CopyButton value={buyer.email} label={`Copy ${buyer.email}`} />
+                <CopyButton value={buyer.email} label={`Copy email: ${buyer.email}`} />
               </p>
             )}
             <p className="figures text-mute">
@@ -96,17 +100,18 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
             </p>
             <div className="mt-6 grid gap-5">
               {outdated}
-              <Standing order={order} />
-              {mayRetry && <Retry onRetry={onRetry} />}
+              <Standing order={order} onRetry={mayRetry ? onRetry : null} />
               {mayRefund && (
                 <div>
                   <ConfirmButton
                     raised
                     danger
+                    icon={<Return />}
                     title={`Refund ${total}?`}
                     body={`It goes back to ${buyer?.email ?? 'the buyer'}. ${stopWorking(order.tickets)} This cannot be undone.`}
                     keep="Keep the order"
                     onConfirm={onRefund}
+                    says={refundSays({ money: total, buyer: buyer?.email ?? 'the buyer', tickets: order.tickets })}
                   >
                     {`Refund ${total}`}
                   </ConfirmButton>
@@ -147,17 +152,14 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
 const stopWorking = (tickets: number) => (tickets === 1 ? '1 ticket stops working at once and the place goes back on sale.' : `${plural(tickets, 'ticket')} stop working at once and the places go back on sale.`);
 
 /** What has become of the order, in a sentence, when its status alone would leave someone guessing. */
-function Standing({ order }: { order: OrderDetails }) {
-  const { status, refundRefused, lines, provider, refunds, currency, payment, totalMinor } = order;
+function Standing({ order, onRetry }: { order: OrderDetails; onRetry: Props['onRetry'] | null }) {
+  const { status, lines, payment, totalMinor } = order;
   const tooLate = lines.length === 0 && <Sentence>The payment arrived after the seats were let go, so nothing was sold and the money goes back.</Sentence>;
-  if (refundRefused) {
-    const owed = refunds.filter((refund) => refund.status === 'failed').reduce((sum, refund) => sum + refund.amountMinor, 0);
+  if (order.refundRefused) {
     return (
       <>
         {tooLate}
-        <Notice error>
-          {provider ? PROVIDERS[provider] : 'The payment company'} refused this refund. {formatMoney(owed, currency)} is still owed to the buyer, and is counted under Money.
-        </Notice>
+        <Refused order={order} onRetry={onRetry} />
       </>
     );
   }
@@ -171,15 +173,25 @@ function Standing({ order }: { order: OrderDetails }) {
   }
 }
 
-function Retry({ onRetry }: Pick<Props, 'onRetry'>) {
+/** `onRetry`: null for those who may not. */
+function Refused({ order, onRetry }: { order: OrderDetails; onRetry: Props['onRetry'] | null }) {
   const { busy, error, run } = useAction();
+  const owed = owedIn(order);
+  const provider = order.provider ? PROVIDERS[order.provider] : 'The payment company';
   return (
-    <div className="grid justify-items-start gap-3">
-      <Button busy={busy} onClick={() => void run(onRetry)}>
-        Try the refund again
-      </Button>
-      {error && <Notice error>{error}</Notice>}
-    </div>
+    <Notice
+      tone="failed"
+      title={error ? 'Refund not sent' : 'Refund refused'}
+      action={
+        onRetry && (
+          <Button busy={busy} onClick={() => void run(onRetry, retrySays({ money: owed, buyer: order.buyer?.email ?? 'the buyer' }))}>
+            Try the refund again
+          </Button>
+        )
+      }
+    >
+      {error ? `${error} ${owed} is still owed to the buyer. Pressing again is safe: the money is sent once.` : refundRefused(provider, owed, onRetry !== null)}
+    </Notice>
   );
 }
 
@@ -202,7 +214,7 @@ function Payment({ order: { payment, totalMinor, currency, status, lines } }: { 
           {providerPaymentId && (
             <span className="flex flex-wrap items-center justify-end gap-x-4 font-normal text-mute">
               <span className="break-all">{providerPaymentId}</span>
-              <CopyButton value={providerPaymentId} label={`Copy payment ${providerPaymentId}`} />
+              <CopyButton value={providerPaymentId} label={`Copy payment number: ${providerPaymentId}`} />
             </span>
           )}
         </Fact>
@@ -210,8 +222,8 @@ function Payment({ order: { payment, totalMinor, currency, status, lines } }: { 
         {/* With nothing sold there was no fee, and nothing to keep */}
         {lines.length > 0 && (
           <>
-            <Fact term="Kataar's fee">{formatMoney(feeMinor, currency)}</Fact>
-            <Fact term="GST on the fee">{formatMoney(gstMinor, currency)}</Fact>
+            <Fact term="Kataar's fee" help={<Help about="Kataar's fee">{ABOUT_MONEY.fee}</Help>}>{formatMoney(feeMinor, currency)}</Fact>
+            <Fact term="GST on the fee" help={<Help about="GST on the fee">{ABOUT_MONEY.gst}</Help>}>{formatMoney(gstMinor, currency)}</Fact>
             <Fact term={status === 'sold' ? 'Yours' : 'Yours, until the refund'}>
               <span className="text-xl">{formatMoney(yoursMinor, currency)}</span>
             </Fact>
@@ -222,9 +234,12 @@ function Payment({ order: { payment, totalMinor, currency, status, lines } }: { 
   );
 }
 
-const Fact = ({ term, children }: { term: string; children: ReactNode }) => (
+const Fact = ({ term, help, children }: { term: string; help?: ReactNode; children: ReactNode }) => (
   <div className="flex items-baseline justify-between gap-6 py-3">
-    <dt className="shrink-0">{term}</dt>
+    <dt className="shrink-0">
+      {term}
+      {help}
+    </dt>
     <dd className="figures grid justify-items-end text-right font-bold">{children}</dd>
   </div>
 );
@@ -245,7 +260,7 @@ function Refunds({ order: { refunds } }: { order: OrderDetails }) {
                 {providerRefundId && <span className="block break-all">{providerRefundId}</span>}
               </>
             }
-            action={providerRefundId && <CopyButton value={providerRefundId} label={`Copy refund ${providerRefundId}`} />}
+            action={providerRefundId && <CopyButton value={providerRefundId} label={`Copy refund number: ${providerRefundId}`} />}
           />
         ))}
       </Rows>

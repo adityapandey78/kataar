@@ -258,6 +258,51 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **Decision:** only a refusal by the API counts as an answer (`isRefusal`: 400 to 499, without 429). Everything else says what did not load, offers "Try again", and tries by itself once the
   connection is back. The API answers 503 and not 500 when a report takes too long or too many are running, so that the page can say it is busy.
 
+### D18. Every operation says what became of it
+- **Problem:** most operations ended without a word, or with one line far from the button. After a lost connection some said "failed" although the change had been made.
+- **Decision:** `useAction` and `ConfirmButton` take the words with the action (`Says`: done, failed, unsure), and `operation.ts` decides which of them is true. Three answers and not two: a refusal of
+  the API means "not done", no answer means "we could not tell", and then the words say whether a second press is safe.
+- **One owner of the words:** `helpers/says.ts` of each module. They are plain functions, so unit tests read them, and a page cannot make up its own.
+- **The slip repeats, it never tells alone:** it goes by itself, so the page says the same thing where the button is. A failed one leaves a stub, because those who looked away need it most.
+- **It survives a change of page** for ten seconds in the tab's own storage, because signing in or creating an event leads elsewhere. Only its words and its
+  drawing are kept, never something to press.
+- **Alternatives:** a library (Sonner and others) brings its own look, its own timing and no third answer. Kataar's needs one component and one list.
+
+### D19. Undo is a second operation, not a delay
+- **Decision:** the change is made at once, and Undo makes the opposite one. Offered only where the API can put back exactly what was there.
+- **Alternative:** hold the request back until the slip has gone. It feels the same, but whoever closes the tab in these seconds was told of a change that never happens.
+- **Cost:** what takes something from others at once (refund, key, member) keeps its question before, because no second operation can bring back what happened between.
+
+### D20. The drawing says how it feels, the words say what happened
+- **Decision:** one family of ticket stubs with faces, in the theme's own colours (`moods.tsx`). The operation names its mood, and never the colour alone carries meaning. No green: the theme has none.
+
+### D21. Lists are the browser's popover, placed by the page
+- **Decision:** `drop.tsx` opens a list beside its field on a wide screen, and as a sheet from below on a phone. `drop-place.ts` decides above or below from the room there is, as a plain function with
+  tests.
+- **Alternative:** a component library for menus. The browser already gives the top layer, Escape and the press beside it.
+
+### D22. Storybook shows the parts, and is not part of the site
+- **Decision:** a development tool with its stories beside the components. It is where one sees every icon, sound and state of a slip without breaking a connection.
+- **Cost:** a development dependency that has to follow Next.js. The site's build does not know of it.
+
+### D23. Our own icons, placed by the owner
+- **Decision:** one set drawn from the stroke of the house line. The owner chose the drawing and the side for every place in Storybook; that page is gone now that the site shows the choice.
+- **Alternative:** a public icon library. Quicker, and it looks like every other site.
+- **Cost:** on a phone the header of a store has no room for icons beside its name, so there they are left out.
+
+### D24. Sounds are made in the browser, and belong to the device
+- **Decision:** soft keys, barely there, on every raised button, and a ticket that two hands tear off. Only "your turn" is louder, because somebody waits for it. The owner chose them in Storybook from nine characters that were measured to be equally loud, after wood and steel turned out
+  too hard for daily use. `constants/sounds.ts` lists the parts of each sound, `helpers/sound.ts` plays them. One listener answers raised buttons. A result has its sound in the same place as its words
+  (`says.ts`), so a refund cannot get one by accident.
+- **Start:** on with a mouse, off on a phone. On Android web sound follows the media volume, so a phone on silent could click in a theatre.
+- **Alternative:** recorded files. They have to be loaded before the first press, and sound the same each time.
+- **Cost:** opening the sound output can stop a page for a third of a second, so it is opened after the first press, and that one may be silent.
+
+### D25. The browser finds what is wrong with a field, and we say it
+- **Decision:** forms keep `required`, `type="email"` and the like. The shared field catches the browser's `invalid` event, puts our words under the field (`helpers/field-problem.ts`) and the keyboard on the first one.
+- **Alternative:** our own box with an arrow beside the field. It covers the next field, and only one can be open at a time.
+- **Cost:** what is not a `Field` or a `TextArea` still gets the browser's box. There is none today. A server's refusal stays with the page's own `error`.
+
 ## 5. How it is proven
 
 | Claim | Test |
@@ -281,6 +326,14 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | The loader is the only one on the screen and stands in the middle, all blank parts glow in step, and nothing moves with reduced motion | Browser test, phone and desktop (`apps/web/e2e/loading.spec.ts`) |
 | Without a connection nobody is told that they are signed out or have no tickets, and each page can be tried again | Browser tests (`states.spec.ts`, `organizer-states.spec.ts`) |
 | A pressed link answers until the next page is there | `states.spec.ts` |
+| Refused, no answer and done each say something else, and a repaired failure takes its old slip away | Unit tests (`operation.spec.ts`, `toast.spec.ts`), and `says.spec.ts` of each module |
+| A slip stops its time under the mouse and goes by itself, a failed one leaves a stub that gives its words back | Browser test, phone and desktop (`apps/web/e2e/toasts.spec.ts`) |
+| Copying says so on the button without moving it, and works without a clipboard | `apps/web/e2e/copy.spec.ts` |
+| Lists open from below on a phone and beside their field on a wide screen, and never leave the screen | `apps/web/e2e/lists.spec.ts`, unit tests of `drop-place.ts` |
+| Names of drawn buttons reach mouse and keyboard, explanations also a finger | `apps/web/e2e/explanations.spec.ts` |
+| A wrong field says it in our words under itself, never in the browser's box, and the button below does not move | Unit test (`field-problem.spec.ts`), browser test, phone and desktop (`apps/web/e2e/fields.spec.ts`) |
+| Sounds follow their switch, which the device remembers, and stay away from a hidden tab, an entry code and a payment window | Unit tests (`sound.spec.ts`), browser test, phone and desktop (`apps/web/e2e/sounds.spec.ts`) |
+| Whoever is signed out at the checkout can sign in and pay for the same tickets | `apps/web/e2e/states.spec.ts` |
 | 1M people in one queue with a flat load on the API | Not yet: `load/`, on a quiet laptop, part 4 |
 
 ## 6. What `PLAN.md` said before
@@ -297,6 +350,9 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 
 - Half a minute spreads the questions of a crowd of some thousands. For hundreds of thousands the event's answer has to come from a CDN too.
 - The clocks of two gates may be 5 s apart at most, so an opening that is moved by less than that does not undo the draw.
+- A refund that was refused is tried again for all refunds of an order at once, and the page does not know why the provider refused it.
+- Changing the bank account pauses payouts for 24 hours before the provider is asked, so a refused change pauses them too. The page says so.
+- Slips, names, explanations and sounds were not tried with a screen reader, in Safari or on a real phone. Whether a phone on silent really plays the sounds was not tried either.
 - Accounts are free, so one person can make several. That is what part 3 is for: until then the queue is fair between accounts, not between people.
 - If Valkey loses its data, the queue starts again and everyone joins anew. It needs saving to disk and a replica in production.
 - Nobody is told outside the page that it is their turn. A phone may put a hidden tab to sleep, and then the turn waits, but tickets keep selling. A push message or mail needs its own decision.

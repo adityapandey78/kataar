@@ -17,7 +17,8 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
   const cancelled = ticket.status === 'cancelled';
   const used = cancelled || over;
   return (
-    <div className="ambient" style={{ '--glow': used ? '#3a3340' : paletteFor(ticket.event.id).ground, '--glow-x': '72%' } as CSSProperties}>
+    // Nothing may lie over the code while somebody holds it up
+    <div data-quiet={!used || undefined} className="ambient" style={{ '--glow': used ? '#3a3340' : paletteFor(ticket.event.id).ground, '--glow-x': '72%' } as CSSProperties}>
       <div className={`mx-auto max-w-[84rem] px-5 pt-19 lg:px-10 lg:pt-24 ${COLUMNS}`}>
         <div className="max-lg:order-last lg:pt-10">
           <Headline className="max-lg:sr-only">{ticket.event.name}</Headline>

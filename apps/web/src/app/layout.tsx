@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import '@/app/globals.css';
 import { Going } from '@/common/components/going';
+import { Everywhere } from '@/common/components/everywhere';
 
 export const metadata: Metadata = { title: { default: 'Kataar', template: '%s | Kataar' }, description: 'Find something to go to, and keep every ticket in one place.' };
 export const viewport: Viewport = { themeColor: '#0a090b', colorScheme: 'dark', viewportFit: 'cover' };
@@ -16,6 +17,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en-IN" data-api-url={process.env.API_URL ?? 'http://localhost:4100'} data-gate-url={process.env.GATE_URL ?? 'http://localhost:4200'} className={`${display.variable} ${text.variable}`}>
       <body className="bg-canvas font-sans text-ink antialiased">
+        {/* Before the page, so that the keyboard finds them first */}
+        <Everywhere />
         {children}
         <Going />
       </body>

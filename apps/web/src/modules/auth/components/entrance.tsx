@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
+import { SoundSwitch } from '@/common/components/sound-switch';
 
 interface Props {
   /** Nothing while it is not known who came: then the loader stands alone. */
@@ -48,12 +49,15 @@ export function Entrance({ title, progress = 0, error, children, footer }: Props
           <div className="rise" key={title}>
             {error && (
               <div className="mb-6">
-                <Notice error>{error}</Notice>
+                <Notice tone="failed">{error}</Notice>
               </div>
             )}
             {children}
             {footer && <div className="mt-7 text-mute">{footer}</div>}
           </div>
+        </div>
+        <div className="pt-14">
+          <SoundSwitch />
         </div>
       </div>
     </main>

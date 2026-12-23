@@ -34,7 +34,6 @@ export function SearchBox({ value, onSearch }: { value: string; onSearch(q: stri
   return (
     <search className="explore-search">
       <form
-        className="relative"
         onSubmit={(event) => {
           event.preventDefault();
           search(typed);
@@ -42,10 +41,6 @@ export function SearchBox({ value, onSearch }: { value: string; onSearch(q: stri
           box.current?.blur();
         }}
       >
-        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute top-1/2 left-4 z-1 size-5 -translate-y-1/2 text-mute" fill="none" stroke="currentColor" strokeWidth="2.25">
-          <circle cx="8.5" cy="8.5" r="5.75" />
-          <path d="m13 13 5 5" />
-        </svg>
         <SearchField
           ref={box}
           hideLabel
@@ -58,7 +53,7 @@ export function SearchBox({ value, onSearch }: { value: string; onSearch(q: stri
             setTyped('');
             search('');
           }}
-          className="!pl-12 !text-[1.0625rem] placeholder:text-mute"
+          className="!text-[1.0625rem] placeholder:text-mute"
         />
       </form>
     </search>

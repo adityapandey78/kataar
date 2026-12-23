@@ -1,14 +1,17 @@
 'use client';
-import { useId, useRef } from 'react';
+import { type Dispatch, type SetStateAction, useId, useRef } from 'react';
 import { MAX_SECTION_NAME, MAX_VENUE_NAME, type SectionKind } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
+import { Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Select } from '@/common/components/select';
 import { TextButton } from '@/common/components/text-button';
 import { formatCount } from '@/common/helpers/format';
 import type { Errors } from '@/modules/shows/helpers/event-form';
-import { cityOptions, MAX_FORM_SECTIONS, newSection, rowSizes, rowsInWords, type SectionForm, totalPlaces, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import { sectionRemoved } from '@/modules/shows/helpers/says';
+import { cityOptions, MAX_FORM_SECTIONS, newSection, nextKey, putSectionBack, rowSizes, rowsInWords, type SectionForm, totalPlaces, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import '@/modules/shows/venue-map.css';
 
 interface Props {
@@ -17,7 +20,8 @@ interface Props {
   ownCities: (string | null)[];
   busy: boolean;
   error: string | null;
-  onChange(form: VenueForm): void;
+  /** Also from what it is by then: Undo comes after more has been typed. */
+  onChange: Dispatch<SetStateAction<VenueForm>>;
   leaveField(field: string): void;
   onSave(): void;
   /** Null while there is no other venue to choose. */
@@ -26,6 +30,7 @@ interface Props {
 
 export function NewVenue({ form, errors, ownCities, busy, error, onChange, leaveField, onSave, onCancel }: Props) {
   const add = useRef<HTMLButtonElement>(null);
+  const offerUndo = useUndoOffer(busy);
   const total = totalPlaces(form);
   const changeSection = (key: number, part: Partial<SectionForm>) => onChange({ ...form, sections: form.sections.map((section) => (section.key === key ? { ...section, ...part } : section)) });
   return (
@@ -49,6 +54,7 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
                     // The button pressed goes away with its section
                     add.current?.focus();
                     onChange({ ...form, sections: form.sections.filter(({ key }) => key !== section.key) });
+                    offerUndo(sectionRemoved(section.name, index + 1, () => onChange((now) => putSectionBack(now, section, index))));
                   }
                 : null
             }
@@ -57,7 +63,7 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-6">
         {form.sections.length < MAX_FORM_SECTIONS ? (
-          <TextButton ref={add} onClick={() => onChange({ ...form, sections: [...form.sections, newSection(Math.max(...form.sections.map(({ key }) => key)) + 1)] })}>Add a section</TextButton>
+          <TextButton ref={add} onClick={() => onChange({ ...form, sections: [...form.sections, newSection(nextKey(form.sections))] })}>Add a section</TextButton>
         ) : (
           <span className="text-mute">{MAX_FORM_SECTIONS} sections at most here.</span>
         )}
@@ -69,7 +75,7 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
         <p className="mt-3 max-w-xl leading-snug">Sections and seats cannot be changed later, but you can add another venue.</p>
         {error && (
           <div className="mt-4">
-            <Notice error>{error}</Notice>
+            <Notice tone="failed">{error}</Notice>
           </div>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -122,6 +128,7 @@ function Section({ section, number, errors, leaveField, onChange, onRemove }: Se
           </div>
           {onRemove && (
             <TextButton className="mt-8 self-start" aria-label={`Remove ${section.name.trim() || `section ${number}`}`} onClick={onRemove}>
+              <Trash />
               Remove
             </TextButton>
           )}

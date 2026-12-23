@@ -1,9 +1,12 @@
 import type { OrgRole } from '@kataar/shared';
 import { api, authPost } from '@/common/services/api';
+import { authClient, orThrow } from '@/common/services/auth-client';
 
 export const sendCode = (email: string) => authPost('/email-otp/send-verification-otp', { email, type: 'sign-in' });
 /** Creates the account when the address is new. */
 export const signInWithCode = (email: string, otp: string) => authPost('/sign-in/email-otp', { email, otp });
+/** Tells the email it signed in with, which only the passkey knows. */
+export const signInWithPasskey = async () => (await orThrow(authClient.signIn.passkey()))!.user.email;
 export const requestPasswordReset = (email: string) => authPost('/request-password-reset', { email });
 export const resetPassword = (token: string, newPassword: string) => authPost('/reset-password', { token, newPassword });
 

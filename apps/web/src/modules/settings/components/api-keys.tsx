@@ -3,6 +3,7 @@ import { type SubmitEvent, useState } from 'react';
 import { MAX_API_KEY_NAME } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
+import { Key } from '@/common/components/icons';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { SecretOnce } from '@/common/components/secret-once';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
@@ -12,18 +13,14 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
-import { ApiError } from '@/common/services/api';
+import { keyMade, keyRevoked } from '@/modules/settings/helpers/says';
 import { createApiKey, fetchApiKeys, revokeApiKey } from '@/modules/settings/services/developers-api';
-
-/** A key may have been made without our seeing it, and nobody can ever read it again. */
-const explain = (error: unknown) => (error instanceof ApiError ? error.message : 'We could not tell whether a key was made. If a new one is in the list, revoke it: its secret is gone.');
 
 export function ApiKeys() {
   const { account } = useAccount();
   const { data: keys, error, reload } = useLoaded(fetchApiKeys);
   const [naming, setNaming] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
-  const [revoked, setRevoked] = useState<string | null>(null);
   const when = (iso: string) => formatWhen(iso, account.preferences);
   return (
     <Panel
@@ -32,6 +29,7 @@ export function ApiKeys() {
         !naming &&
         !secret && (
           <TextButton className="text-ink" onClick={() => setNaming(true)}>
+            <Key />
             New key
           </TextButton>
         )
@@ -54,7 +52,6 @@ export function ApiKeys() {
           Copy this key now. It is not shown again.
         </SecretOnce>
       )}
-      <output className="block font-medium empty:hidden">{revoked && `${revoked} no longer works`}</output>
       {(error || !keys) && (
         <Waiting what="your keys" error={error} onRetry={reload} lead>
           <RowsBlank rows={2} />
@@ -72,12 +69,9 @@ export function ApiKeys() {
                 danger
                 label={`Revoke ${name}`}
                 title={`Revoke ${name || 'this key'}?`}
-                body="Whatever uses this key stops working at once. This cannot be undone."
-                onConfirm={async () => {
-                  await revokeApiKey(id);
-                  setRevoked(name || 'The key');
-                  await reload();
-                }}
+                body="Whatever uses this key stops working within a few seconds. This cannot be undone."
+                says={keyRevoked(name ?? '')}
+                onConfirm={() => revokeApiKey(id).then(reload)}
               >
                 Revoke
               </ConfirmButton>
@@ -90,13 +84,13 @@ export function ApiKeys() {
 }
 
 function NewKey({ onCreated, onCancel, onFailed }: { onCreated(key: string): void; onCancel(): void; onFailed(): unknown }) {
-  const { busy, error, run } = useAction(explain);
+  const { busy, error, run } = useAction();
   const [missing, setMissing] = useState(false);
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get('name')).trim();
     setMissing(!name);
-    if (name && !(await run(async () => onCreated((await createApiKey(name)).key)))) void onFailed();
+    if (name && !(await run(async () => onCreated((await createApiKey(name)).key), keyMade(name)))) void onFailed();
   };
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="mb-6 grid max-w-md gap-4">

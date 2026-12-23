@@ -1,17 +1,21 @@
 'use client';
 import { MIN_PASSWORD_LENGTH } from '@kataar/shared';
 import { Field } from '@/common/components/field';
+import { Key, Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { PASSKEY_ADDED } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
+import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { deviceName } from '@/modules/settings/helpers/device-name';
+import { deviceLoggedOut, OTHERS_LOGGED_OUT, passkeyRemoved, PASSWORD_CHANGED, passwordLinkSent } from '@/modules/settings/helpers/says';
 import { addPasskey, changePassword, deletePasskey, endOtherSessions, endSession, fetchPasskeys, fetchSessions, mailPasswordLink } from '@/modules/settings/services/settings-api';
 
 export function SecurityPage() {
@@ -31,7 +35,7 @@ function Password({ onChanged }: { onChanged(): Promise<void> }) {
     return (
       <Panel title="Password">
         <p className="pt-3 text-mute">You sign in without one. To add a password, open the link we email you.</p>
-        <SettingsForm button="Email me a link" done="Sent" onSave={() => mailPasswordLink(account.user.email)}>
+        <SettingsForm button="Email me a link" says={passwordLinkSent(account.user.email)} onSave={() => mailPasswordLink(account.user.email)}>
           {null}
         </SettingsForm>
       </Panel>
@@ -41,7 +45,7 @@ function Password({ onChanged }: { onChanged(): Promise<void> }) {
     <Panel title="Password">
       <SettingsForm
         button="Change password"
-        done="Changed. Your other devices are signed out."
+        says={PASSWORD_CHANGED}
         clear
         onSave={(values) => changePassword(String(values.get('current')), String(values.get('new'))).then(onChanged)}
       >
@@ -58,17 +62,18 @@ function Passkeys() {
   const { account } = useAccount();
   const { data: passkeys, error: loadError, reload } = useLoaded(fetchPasskeys);
   const { busy, error, run } = useAction(explainAuth);
-  const change = (action: () => Promise<unknown>) => void run(action).then(reload);
+  const change = (action: () => Promise<unknown>, says: Says) => void run(action, says).then(reload);
   return (
     <Panel
       title="Passkeys"
       aside={
-        <TextButton disabled={busy} className="text-ink" onClick={() => change(() => addPasskey(deviceName(navigator.userAgent)))}>
+        <TextButton disabled={busy} className="text-ink" onClick={() => change(() => addPasskey(deviceName(navigator.userAgent)), PASSKEY_ADDED)}>
+          <Key />
           Add a passkey
         </TextButton>
       }
     >
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice tone="failed">{error}</Notice>}
       {(loadError || !passkeys) && (
         <Waiting what="your passkeys" error={loadError} onRetry={reload} lead>
           <RowsBlank rows={2} />
@@ -84,11 +89,13 @@ function Passkeys() {
             action={
               <ConfirmButton
                 danger
+                icon={<Trash />}
                 disabled={busy}
                 label={`Remove ${name || 'passkey'}`}
                 title={`Remove ${name || 'this passkey'}?`}
-                body="You can no longer sign in with it. A code by email still works."
+                body="You can no longer sign in with it. A code by email still works. Delete it on your device too, or it is still offered there."
                 explain={explainAuth}
+                says={passkeyRemoved(name ?? '')}
                 onConfirm={() => deletePasskey(id).then(reload)}
               >
                 Remove
@@ -104,20 +111,20 @@ function Passkeys() {
 function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof useLoaded<Awaited<ReturnType<typeof fetchSessions>>>>) {
   const { account } = useAccount();
   const { busy, error, run } = useAction(explainAuth);
-  const change = (action: () => Promise<unknown>) => void run(action).then(reload);
+  const change = (action: () => Promise<unknown>, says: Says) => void run(action, says).then(reload);
   return (
     <Panel
       title="Signed in on"
       aside={
         sessions &&
         sessions.length > 1 && (
-          <TextButton disabled={busy} className="text-ink" onClick={() => change(endOtherSessions)}>
+          <TextButton disabled={busy} className="text-ink" onClick={() => change(endOtherSessions, OTHERS_LOGGED_OUT)}>
             Log out the others
           </TextButton>
         )
       }
     >
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice tone="failed">{error}</Notice>}
       {(loadError || !sessions) && (
         <Waiting what="your devices" error={loadError} onRetry={reload}>
           <RowsBlank rows={2} />
@@ -131,7 +138,7 @@ function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof
             detail={current ? 'This device' : `Last seen ${formatWhen(updatedAt, account.preferences)}`}
             action={
               !current && (
-                <TextButton disabled={busy} aria-label={`Log out ${deviceName(userAgent)}`} onClick={() => change(() => endSession(token))}>
+                <TextButton disabled={busy} aria-label={`Log out ${deviceName(userAgent)}`} onClick={() => change(() => endSession(token), deviceLoggedOut(deviceName(userAgent)))}>
                   Log out
                 </TextButton>
               )

@@ -1,0 +1,142 @@
+import { formatMoney } from '@/common/helpers/format';
+import type { Says } from '@/common/helpers/operation';
+import { type Message, toast, undo } from '@/common/helpers/toast';
+import { isUnanswered, messageOf } from '@/common/services/api';
+import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/event-form';
+
+// What a toast says after each operation on events, venues and maps, and what the page says when no answer came
+
+/** For what may be saved twice. The page says so, and the toast does not say otherwise. */
+const unsureIfSaved = (what: string) => ({ words: `We could not tell if it was saved: ${what}`, reason: 'We could not tell whether it was saved. Press Save again: that is safe.' });
+
+const unsureIfWorked = (name: string) => {
+  const words = `We could not tell if it worked: ${name}`;
+  return { words, spoken: `${words}. Press the button again. That is safe.`, reason: 'We could not tell whether it worked. Press the button again: that is safe.' };
+};
+
+export function draftSaved(name: string): Says {
+  const { words } = unsureIfSaved(name);
+  return {
+    done: { words: `Saved as a draft: ${name}`, spoken: `Saved as a draft: ${name}. Buyers cannot see it.` },
+    failed: `Not saved: ${name}`,
+    unsure: {
+      words,
+      spoken: `${words}. Look under Drafts before you try again.`,
+      way: { words: 'Open Drafts', go: '/dashboard/shows?when=draft' },
+      reason: 'We could not tell whether it was saved. Look under Drafts before you try again.',
+    },
+  };
+}
+
+export function changesSaved(name: string): Says {
+  const { words } = unsureIfSaved(name);
+  return {
+    done: `Changes saved: ${name}`,
+    failed: `Not saved: ${name}`,
+    // If it was saved, saving again is refused, because the event is no longer as it was opened
+    unsure: { words, spoken: `${words}. Look again before you repeat it.`, reason: 'We could not tell whether it was saved. Look at the event again before you repeat it.' },
+  };
+}
+
+/** `opens` is when sales open by themselves, unless buyers can buy at once. */
+export const onSale = (name: string, opens: string | null): Says => ({
+  done:
+    opens === null
+      ? { words: `On sale: ${name}`, spoken: `${name} is on sale. Buyers can see it and buy now.`, mark: 'joy', sound: 'stamp' }
+      : { words: `Buyers can see it: ${name}`, spoken: `Buyers can see ${name}. Sales open by themselves on ${opens}.`, mark: 'joy', sound: 'stamp' },
+  failed: `Not on sale yet: ${name}`,
+  unsure: unsureIfWorked(name),
+});
+
+export const openingChanged = (name: string, opens: string): Says => ({
+  done: { words: `Sales open ${opens}`, spoken: `Saved. Sales for ${name} open on ${opens}.` },
+  failed: { words: `Not saved: when sales open for ${name}`, spoken: `The new opening of ${name} was not saved.` },
+  unsure: unsureIfSaved(`when sales open for ${name}`),
+});
+
+export const salesOpened = (name: string): Says => ({
+  done: { words: `Sales are open: ${name}`, mark: 'joy', sound: 'stamp' },
+  failed: `Sales are not open yet: ${name}`,
+  unsure: unsureIfWorked(name),
+});
+
+export const salesClosed = (name: string): Says => ({
+  done: { words: `Sales closed: ${name}`, spoken: `Sales for ${name} are closed. Buyers who are paying can still finish.`, mark: 'sales' },
+  failed: { words: `Sales are still open: ${name}`, mark: 'alert' },
+  unsure: unsureIfWorked(name),
+});
+
+export const salesReopened = (name: string): Says => ({
+  done: `Sales are open again: ${name}`,
+  failed: `Sales are still closed: ${name}`,
+  unsure: unsureIfWorked(name),
+});
+
+export const descriptionSaved = (name: string): Says => ({
+  done: `Description saved: ${name}`,
+  failed: { words: `Not saved: the description of ${name}`, spoken: `The description of ${name} was not saved.` },
+  unsure: unsureIfSaved(`the description of ${name}`),
+});
+
+export function venueSaved(name: string): Says {
+  const { words } = unsureIfSaved(name);
+  return {
+    done: `Venue saved: ${name}`,
+    failed: `Venue not saved: ${name}`,
+    // A second one would be a second venue
+    unsure: { words, spoken: `${words}. Look again before you repeat it.`, reason: 'We could not tell whether the venue was saved. Look under Venues in another tab before you save it again.' },
+  };
+}
+
+export const mapSaved = (venue: string): Says => ({
+  done: 'Map saved. Buyers see it within five minutes.',
+  failed: { words: `Not saved: the map of ${venue}`, spoken: `The map of ${venue} was not saved.` },
+  unsure: unsureIfSaved(`the map of ${venue}`),
+});
+
+/** `putBack` saves the map that was there. */
+export const mapTakenAway = ({ id, name }: { id: string; name: string }, putBack: () => Promise<unknown>): Says => ({
+  done: {
+    words: 'Map taken away. Buyers choose from a list.',
+    spoken: 'The map is taken away. Buyers choose from a list of sections. "Put it back" is at the top of the page.',
+    mark: 'farewell',
+    way: undo({
+      // The editor has an "Undo" of its own, for the drawing
+      words: 'Put it back',
+      meanwhile: 'Putting it back',
+      run: () => putBack().then(() => ({ words: 'The map is back. Buyers see it within five minutes.' })),
+      refused: (error) => ({
+        words: isUnanswered(error) ? 'We could not tell whether it was undone.' : `Not undone. ${messageOf(error)}`,
+        way: { words: 'Open the map', go: `/dashboard/shows/venues/${id}` },
+      }),
+    }),
+  },
+  failed: `The map is still there: ${name}`,
+  unsure: unsureIfWorked(name),
+});
+
+const WHERE_UNDO_IS = 'Undo is at the top of the page.';
+
+/** For what only a form knows. It goes back in the same moment, so there is nothing to wait for and nothing that can fail. */
+const backAtOnce = (putBack: () => void, { words, ...rest }: Message): Message['way'] => ({
+  words: 'Undo',
+  go: () => {
+    putBack();
+    toast(words, rest);
+  },
+});
+
+export function sectionRemoved(typedName: string, number: number, putBack: () => void): Message {
+  const name = typedName.trim();
+  const words = `Removed: ${name || `section ${number}`}`;
+  return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: 'It is back', spoken: `${name || `Section ${number}`} is back` }) };
+}
+
+/** `price` as it was typed, so it may be none. */
+export function samePrice(price: string, sections: number, putBack: () => void): Message {
+  const minor = priceToMinor(price);
+  const way = backAtOnce(putBack, { words: 'The prices are as they were' });
+  if (minor === null) return { words: `Same price for all ${sections} sections`, spoken: `Every section has the same price now. ${WHERE_UNDO_IS}`, way };
+  const amount = formatMoney(minor, CURRENCY);
+  return { words: `${amount} for all ${sections} sections`, spoken: `Every section now costs ${amount}. ${WHERE_UNDO_IS}`, way };
+}

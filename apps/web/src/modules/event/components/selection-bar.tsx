@@ -1,4 +1,5 @@
 import { Button } from '@/common/components/button';
+import { Ticket } from '@/common/components/icons';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import type { EventScreenProps } from '@/modules/event/types';
@@ -38,6 +39,7 @@ export function SelectionBar({ selection, busy, onHold, room, now, onLook }: Pro
           {count > 0 && <p className="display figures shrink-0 text-[2rem]">{formatPrice(totalMinor, currency)}</p>}
         </div>
         <Button tone="rani" busy={busy} disabled={count === 0} onClick={onHold} className={BUTTON}>
+          <Ticket />
           {count === 0 ? 'Hold tickets' : `Hold ${plural(count, 'ticket')}`}
         </Button>
       </div>

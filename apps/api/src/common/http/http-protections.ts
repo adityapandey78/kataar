@@ -54,7 +54,7 @@ export function registerHttpProtections(fastify: FastifyInstance, env: Env, valk
       return reply
         .code(429)
         .header('retry-after', String(retryAfter))
-        .send({ statusCode: 429, code: 'rate_limited', message: 'Too many requests came from your network. Wait a minute, then try again.' });
+        .send({ statusCode: 429, code: 'rate_limited', message: 'Too many requests came from your network. Others who share it count too. Wait a minute, then try again.' });
     } catch (error) {
       // Fail open: a Valkey hiccup must not take the whole API down.
       logger.warn(`Rate limit check skipped: ${describeError(error)}`);

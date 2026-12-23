@@ -1,3 +1,4 @@
+import type { Told } from '@/common/components/notice';
 import type { PlacedSection } from '@/common/helpers/seat-geometry';
 import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types/event';
 
@@ -85,9 +86,9 @@ export interface EventScreenProps {
   quantities: Record<string, number>;
   selection: { lines: TicketLine[]; count: number; totalMinor: number; currency: string };
   busy: boolean;
-  error: string | null;
-  /** A hold the buyer already has for this event; they must pay for it or release it before choosing again. */
-  activeHoldHref: string | null;
+  error: Told | null;
+  /** A hold the buyer already has for this event. They pay for it, or it runs out, before they choose again. */
+  activeHold: { href: string; until: string } | null;
   /** They tried to choose again all the same, so it is said at the seats, where they are looking. */
   holdRefused: boolean;
   onRetryMap(): unknown;
