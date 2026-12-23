@@ -359,14 +359,45 @@ describe('checkout (e2e)', () => {
         expect((await driver.settled(checkout.id, (current) => current.status === 'refunded')).status).toBe('refunded');
       });
 
+      it('is offered when the bank sends back a refund that was paid, and every account ends at zero', async () => {
+        const { checkout, paymentId } = await driver.soldCheckout('stripe');
+        await driver.refund(checkout.id);
+        const refundId = (await driver.settled(checkout.id, (current) => current.status === 'refunded')).refunds[0]!.id;
+        const comesBack = fake.stripeRefundComesBack(fake.refundsOf(paymentId)[0]!.id, testApp.clock.now());
+        await driver.deliver(comesBack);
+        await driver.deliver(comesBack);
+
+        expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'refunding', refunds: [{ status: 'failed' }] });
+        expect((await ledgerFor(checkout.id, refundId)).refunds_payable).toBe(-checkout.amountMinor);
+
+        await retry(refundId);
+        await driver.settled(checkout.id, (current) => current.status === 'refunded');
+        expect((await entriesFor(refundId)).toSorted()).toEqual(['refund', 'refund', 'refund_returned', 'sale_reversal']);
+        expect(Object.values(await ledgerFor(checkout.id, refundId)).every((balance) => balance === 0)).toBe(true);
+      });
+
+      it('stays owed when old news arrives after the money came back twice', async () => {
+        const { checkout, paymentId } = await driver.soldCheckout('stripe');
+        await driver.refund(checkout.id);
+        const refundId = (await driver.settled(checkout.id, (current) => current.status === 'refunded')).refunds[0]!.id;
+        await driver.deliver(fake.stripeRefundComesBack(fake.refundsOf(paymentId)[0]!.id, testApp.clock.now()));
+        await retry(refundId);
+        await driver.settled(checkout.id, (current) => current.status === 'refunded');
+        await driver.deliver(fake.stripeRefundComesBack(fake.refundsOf(paymentId)[1]!.id, testApp.clock.now()));
+
+        await testApp.app.get(RefundsService).settle(organizer.orgId, { refundId, attempt: 1 }, 'succeeded', fake.refundsOf(paymentId)[0]!.id);
+        expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'refunding', refunds: [{ status: 'failed' }] });
+        expect((await ledgerFor(checkout.id, refundId)).refunds_payable).toBe(-checkout.amountMinor);
+      });
+
       it('is written down with who asked, and is not for another organization', async () => {
         const { refundId } = await refusedRefund();
         expect((await retry(refundId, await createOrganizer(testApp, 'stranger'))).statusCode).toBe(404);
         expect((await (await inviteMember(testApp, organizer)).request('POST', `/v1/refunds/${refundId}/retry`)).statusCode).toBe(403);
         await retry(refundId);
 
-        const audit = (await organizer.api('GET', '/v1/audit-events?limit=200')).json<{ data: { action: string; targetId: string }[] }>();
-        expect(audit.data.filter((entry) => entry.targetId === refundId).map((entry) => entry.action)).toEqual(['refund.retried']);
+        const audit = (await organizer.owner.request('GET', '/v1/audit-events?limit=100')).json<{ data: { action: string; target: { id: string } | null }[] }>();
+        expect(audit.data.filter((entry) => entry.target?.id === refundId).map((entry) => entry.action)).toEqual(['refund.retried']);
       });
     });
 
@@ -375,8 +406,8 @@ describe('checkout (e2e)', () => {
 
       await driver.refund(checkout.id);
 
-      const audit = (await organizer.api('GET', '/v1/audit-events?limit=200')).json<{ data: { action: string; targetId: string }[] }>();
-      expect(audit.data.filter((entry) => entry.targetId === checkout.bookingId).map((entry) => entry.action)).toContain('booking.refunded');
+      const audit = (await organizer.owner.request('GET', '/v1/audit-events?limit=100')).json<{ data: { action: string; target: { id: string } | null }[] }>();
+      expect(audit.data.filter((entry) => entry.target?.id === checkout.bookingId).map((entry) => entry.action)).toContain('booking.refunded');
     });
 
     it('refuses to refund a checkout that was never paid', async () => {

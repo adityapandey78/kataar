@@ -13,7 +13,7 @@ pnpm dev
 ```
 
 `pnpm dev` creates `.env` from `.env.example` if it is missing, starts the local stack, runs migrations and starts, in
-watch mode, the API on http://localhost:4100, the worker (outbox relay and booking emails) and the storefront on
+watch mode, the API on http://localhost:4100, the worker (outbox relay, booking emails and organizers' webhooks) and the storefront on
 http://localhost:3100. An organizer's store is at `http://localhost:3100/<organization slug>`.
 
 | Service | Local address |
@@ -32,11 +32,13 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 |---|---|
 | `apps/api/src/modules/<area>` | One business area of the API: `controllers`, `services`, `domain` rules, `dto` |
 | `apps/api/src/common` | What every API module shares: database, errors, audit log, mail, constants |
-| `apps/api/src/worker` | The second process: outbox relay and booking emails |
+| `apps/api/src/worker` | The second process: outbox relay, booking emails and organizers' webhooks |
+| `apps/api/src/openapi` | The public API, described |
 | `apps/web/src/modules/<area>` | One area of the storefront: `pages`, `components`, `helpers`, `hooks`, `services` |
 | `apps/web/src/common` | What storefront modules share, in the same folders |
 | `apps/web/src/app` | Routes only |
 | `packages/shared` | What the API and storefront must agree on: statuses, response types, formats |
+| `packages/sdk` | The TypeScript client for organizers' own software |
 | `scripts` | The rules for imports, tables and documents that `pnpm lint` checks |
 | `CLAUDE.md`, `.claude` | Working rules, reviewers and automatic checks for Claude Code |
 
@@ -81,7 +83,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/discover` | public | Events on sale in every store: search, category, city, dates, price, sort, and whether places are left |
 | `GET /v1/me` | session or API key | The caller and their organization |
 | `GET/POST /v1/api-keys`, `DELETE /v1/api-keys/:id` | session (`api_key.manage`) | Org API keys (`Authorization: Bearer kt_...`) |
-| `GET /v1/audit-events` | session or API key (`audit.read`) | The org's audit trail |
+| `GET /v1/audit-events` | session (`audit.read`) | Who did what in the organization |
 | `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id` | session or API key (`catalog.write` to create) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map |
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
@@ -97,6 +99,11 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `POST /v1/store/:store/holds/:id/claim` | signed-in buyer | Take free tickets without a payment |
 | `POST /v1/store/:store/holds/:id/checkout`, `GET /v1/store/:store/checkouts/:id` | signed-in buyer | Pay for your hold |
 | `GET /v1/store/:store/tickets`, `GET /v1/store/:store/tickets/:id/codes` | signed-in buyer | Your tickets, and the next five minutes of entry codes for one |
+| `GET /v1/reports/sales`, `GET /v1/reports/orders.csv` | session or API key (`order.read`) | Sales by day and event for up to a year, and every order of that time as a file |
+| `GET /v1/payouts` | session or API key (`payout.read`) | What was paid to the organizer's bank, and what comes next |
+| `POST /v1/payout-account`, `PUT /v1/payout-account/bank` | session (`payout_account.manage`) | Where the money goes |
+| `GET/POST /v1/webhooks`, `GET/PATCH/DELETE /v1/webhooks/:id`, and under it `/test`, `/deliveries`, `/deliveries/:id/resend` | session (`webhook.manage`) | Addresses that hear about bookings, and every message sent to them |
+| `GET /v1/openapi.json` | public | What an API key can do, in OpenAPI 3.1. The page at `/docs` and `packages/sdk` are made from it |
 | `POST /v1/webhooks/:provider` | provider signature | Razorpay and Stripe webhooks: settle payments into bookings and ledger entries, refund payments that cannot become bookings |
 
 A name in brackets is a permission; `packages/shared/src/constants/access.ts` says which roles have it.

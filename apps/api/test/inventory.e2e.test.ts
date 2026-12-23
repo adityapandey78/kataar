@@ -208,8 +208,8 @@ describe('inventory: availability, holds, confirm, release (e2e)', () => {
       const hold = (await placeHold(event.event.id, { seatIds: await seatIds(event, 1) })).json<Hold>();
       const booking = (await organizer.api('POST', `/v1/holds/${hold.id}/confirm`)).json<{ id: string }>();
 
-      const audit = (await organizer.api('GET', '/v1/audit-events?limit=200')).json<{ data: { action: string; targetId: string }[] }>();
-      expect(audit.data.filter((entry) => entry.targetId === booking.id).map((entry) => entry.action)).toEqual(['booking.created']);
+      const audit = (await organizer.owner.request('GET', '/v1/audit-events?limit=100')).json<{ data: { action: string; target: { id: string } | null }[] }>();
+      expect(audit.data.filter((entry) => entry.target?.id === booking.id).map((entry) => entry.action)).toEqual(['booking.created']);
     });
   });
 

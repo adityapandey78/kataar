@@ -1,3 +1,5 @@
+import type { AuditAction, AuditTargetType } from '@kataar/shared';
+
 export type AuditActor =
   | { type: 'user'; id: string }
   | { type: 'api_key'; id: string }
@@ -5,7 +7,7 @@ export type AuditActor =
 
 export interface AuditEventInput {
   actor: AuditActor;
-  action: string;
-  target?: { type: string; id: string };
+  action: AuditAction;
+  target?: { type: AuditTargetType; id: string };
   metadata?: Record<string, unknown>;
 }

@@ -1,0 +1,77 @@
+import { Readable } from 'node:stream';
+import { Injectable } from '@nestjs/common';
+import { and, gte, lt } from 'drizzle-orm';
+import { REPORT_TIMEZONE } from '@kataar/shared';
+import { auditActorFor } from '@/common/audit/audit-actor.js';
+import { AuditService } from '@/common/audit/audit.service.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Principal } from '@/common/types/principal.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
+import { CSV_START, csvLine, harmless, inMajorUnits, sheetTime } from '@/modules/sales/domain/csv.js';
+import { periodOf } from '@/modules/sales/domain/period.js';
+import type { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
+import { type FoundOrder, orderRows, placedAt } from '@/modules/sales/services/orders.service.js';
+import { receiptsByCheckout } from '@/modules/sales/services/receipts.js';
+
+const PAGE = 1_000;
+const COLUMNS = ['Order', 'Sold at (India)', 'Status', 'Event', 'Event starts', 'Buyer', 'Email', 'Tickets', 'Currency', 'Total', 'Refunded', 'Fee', 'GST on fee', 'Yours', 'Payment company', 'Payment id'];
+const NO_MONEY = { refundedMinor: 0, feeMinor: 0, gstMinor: 0, yoursMinor: 0 };
+
+/** Orders as a file for a spreadsheet, with the buyers' names and addresses, so every download is written down. */
+@Injectable()
+export class OrdersFileService {
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** The first orders are read before the file starts, so that what is wrong can still be answered with an error. */
+  async open(principal: Principal, { from, to, eventId }: ReportQueryDto): Promise<Readable> {
+    assertCan(principal, 'order.read');
+    const { orgId } = principal;
+    const { start, end } = periodOf({ from, to });
+    // ponytail: every page sorts the whole period again and adds up the whole ledger, so 20,000 orders take some seconds.
+    // Make the file in a workflow and mail a link when an organizer has more.
+    const read = (before?: string) =>
+      this.tenantDb.forReport(orgId, async (tx) => {
+        const orders = await orderRows(tx, { eventId, before, where: and(gte(placedAt, start.toISOString()), lt(placedAt, end.toISOString())), limit: PAGE });
+        const receipts = await receiptsByCheckout(tx, orders.flatMap(({ checkoutId }) => checkoutId ?? []));
+        return { last: orders.length < PAGE ? undefined : orders.at(-1)?.id, lines: orders.map((order) => lineOf(order, receipts.get(order.checkoutId ?? '') ?? NO_MONEY)).join('') };
+      });
+    const first = await read();
+    await this.audit.recordForOrg(orgId, {
+      actor: auditActorFor(principal),
+      action: 'orders.downloaded',
+      ...(eventId !== undefined && { target: { type: 'event', id: eventId } }),
+      metadata: { from, to },
+    });
+    return Readable.from(pages());
+
+    async function* pages() {
+      yield CSV_START + csvLine(COLUMNS) + first.lines;
+      for (let { last } = first; last !== undefined; ) {
+        const next = await read(last);
+        yield next.lines;
+        ({ last } = next);
+      }
+    }
+  }
+}
+
+function lineOf(order: FoundOrder, { refundedMinor, feeMinor, gstMinor, yoursMinor }: typeof NO_MONEY): string {
+  const { reference, createdAt, status, event, buyer, tickets, currency, provider, providerPaymentId } = order;
+  return csvLine([
+    reference,
+    sheetTime(createdAt, REPORT_TIMEZONE),
+    status,
+    harmless(event.name),
+    sheetTime(event.startsAt, event.timezone),
+    harmless(buyer?.name ?? ''),
+    harmless(buyer?.email ?? ''),
+    tickets,
+    currency,
+    ...[order.totalMinor, refundedMinor, feeMinor, gstMinor, yoursMinor].map((minor) => inMajorUnits(minor, currency)),
+    provider ?? '',
+    providerPaymentId ?? '',
+  ]);
+}

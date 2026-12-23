@@ -26,7 +26,7 @@ describe('row-level security (tenant isolation)', () => {
   // One connection, so every query below reuses it: proves the org setting never outlives its transaction.
   const pool = new Pool({ connectionString: inject('databaseUrl'), max: 1 });
   const db: Db = drizzle(pool, { schema });
-  const tenantDb = new TenantDb(db, db);
+  const tenantDb = new TenantDb(db, db, db);
   let orgA: string;
   let orgB: string;
 
@@ -46,6 +46,17 @@ describe('row-level security (tenant isolation)', () => {
     expect(seenByB.map((e) => e.orgId)).toEqual([orgB]);
   });
 
+  it('covers every table that names an organization, except those of ids alone that find or serve every organization', async () => {
+    const open = await ownerQuery<{ table: string }>(
+      `select relname as table from pg_class
+       join pg_attribute on attrelid = pg_class.oid and attname = 'org_id' and not attisdropped
+       where relkind in ('r', 'p') and relnamespace = 'public'::regnamespace
+         and not (relrowsecurity and exists (select 1 from pg_policy where polrelid = pg_class.oid))
+       order by relname`,
+    );
+    expect(open.map(({ table }) => table)).toEqual(['outbox_events', 'payment_routes', 'webhook_queue']);
+  });
+
   it('refuses to write a row for another org', async () => {
     await expect(
       tenantDb.withTenant(orgA, (tx) => tx.insert(auditEvents).values(event(orgB, 'smuggled'))),
@@ -55,6 +66,12 @@ describe('row-level security (tenant isolation)', () => {
   it('shows nothing when no org is set, including on a connection that served a tenant before', async () => {
     expect(await db.select().from(auditEvents)).toEqual([]);
     expect(await db.select().from(idempotencyKeys)).toEqual([]);
+  });
+
+  it('keeps reports to their own organization, and to reading', async () => {
+    const seen = await tenantDb.forReport(orgA, (tx) => tx.select().from(auditEvents));
+    expect(new Set(seen.map((e) => e.orgId))).toEqual(new Set([orgA]));
+    await expect(tenantDb.forReport(orgA, (tx) => tx.insert(auditEvents).values(event(orgA, 'x')))).rejects.toMatchObject({ cause: { code: '25006' } });
   });
 
   it('only updates the current org rows', async () => {

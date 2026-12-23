@@ -32,6 +32,7 @@ const api = spawn(process.execPath, ['dist/main.js'], {
     VALKEY_URL: stores.valkeyUrl,
     BETTER_AUTH_SECRET: 'browser-tests-only-0123456789abcdef',
     TICKET_SIGNING_KEY: 'a2F0YWFyLWxvY2FsLWRldi10aWNrZXQta2V5LTAwMDE',
+    WEBHOOK_SIGNING_KEY: 'a2F0YWFyLWxvY2FsLWRldi13ZWJob29rLWtleS0wMDE',
     SMTP_URL: `smtp://${mailpit.getHost()}:${mailpit.getMappedPort(1025)}`,
     MAIL_FROM: 'Kataar <test@kataar.local>',
     RAZORPAY_API_URL: fake.url,

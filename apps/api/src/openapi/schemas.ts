@@ -1,0 +1,296 @@
+import {
+  CHECKOUT_STATUSES, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, type EventAvailability, type EventSetup, HOLD_STATUSES,
+  MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type OrderList, type OrderRow, ORDER_STATUSES,
+  type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
+  REFUND_REASONS, REFUND_STATUSES, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, type VenueList,
+  WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
+} from '@kataar/shared';
+import { ChangeDescriptionDto, ChangeEventDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { CreateVenueDto, MAP_EDGE, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
+import type { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
+import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
+import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
+import type { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
+import { type GeneralAdmissionLineDto, PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
+import { OrdersQueryDto, ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
+import { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
+import { about, anything, atLeast, between, byKey, day, decimal, decimalBetween, id, list, long, moment, money, name, object, oneOf, optional, orNull, type Schema, short, text, time, whole, yesNo } from '@/openapi/schema.js';
+
+type Answer<C, K extends keyof C> = C[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
+
+const currency = about(text, 'ISO 4217, such as INR.');
+const timezone = about(text, 'IANA, such as Asia/Kolkata.');
+const nextCursor = about(orNull(id), 'Send it back as `cursor` for the next page. Null on the last one.');
+const page = { limit: optional(between(1, 100)), cursor: optional(id) };
+const provider = oneOf(PAYMENT_PROVIDER_NAMES);
+const category = oneOf(EVENT_CATEGORIES);
+const kind = oneOf(SECTION_KINDS);
+const standing = list(object<GeneralAdmissionLineDto>({ sectionId: id, quantity: atLeast(1) }), { maxItems: 20 });
+const show = object<{ id: string; name: string; startsAt: Date; timezone: string }>({ id, name: text, startsAt: time, timezone });
+
+// Requests
+
+export const eventsQuery = { dto: ShowsQueryDto, schema: object<ShowsQueryDto>({ ...page, when: optional(oneOf(SHOW_LISTS)) }) };
+export const ordersQuery = {
+  dto: OrdersQueryDto,
+  schema: object<OrdersQueryDto>({
+    ...page,
+    eventId: optional(id),
+    status: optional(oneOf(ORDER_STATUSES)),
+    refundRefused: optional(about(oneOf(['true', 'false']), 'Only orders whose money the payment provider would not send back.')),
+    q: optional(about(long(2, 254), "Part of the buyer's email address, or the order's reference.")),
+  }),
+};
+export const reportQuery = {
+  dto: ReportQueryDto,
+  schema: object<ReportQueryDto>({ from: about(day, 'A day in India, included.'), to: about(day, 'A day in India, included. At most a year after `from`.'), eventId: optional(id) }),
+};
+
+const onMap = decimalBetween(-MAP_EDGE, MAP_EDGE);
+const size = decimalBetween(1, MAP_EDGE);
+const placementRequest = object<PlacementDto>({ x: onMap, y: onMap, rotation: decimalBetween(-360, 360), curveRadius: optional(size), width: optional(size), depth: optional(size) });
+const stageRequest = object<StageDto>({ label: short(40), shape: oneOf(['rectangle', 'ellipse']), x: onMap, y: onMap, width: size, depth: size });
+export const newVenue = {
+  dto: CreateVenueDto,
+  schema: name(
+    'NewVenue',
+    object<CreateVenueDto>({
+      name: short(MAX_VENUE_NAME),
+      city: optional(short(MAX_CITY)),
+      timezone,
+      sections: list(
+        object<SectionDto>({
+          name: short(MAX_SECTION_NAME),
+          kind,
+          rows: optional(about(list(object<RowDto>({ label: short(8), seats: whole }), { maxItems: 500 }), 'For a reserved section, front row first.')),
+          capacity: optional(about(whole, 'For a standing section.')),
+          placement: optional(placementRequest),
+        }),
+        { maxItems: 100 },
+      ),
+      stage: optional(stageRequest),
+    }),
+  ),
+};
+const version = about(short(64), 'The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now.');
+const eventFields = {
+  venueId: id,
+  name: short(MAX_EVENT_NAME),
+  description: optional(short(MAX_EVENT_DESCRIPTION)),
+  category: optional(category),
+  startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
+  holdTtlSeconds: optional(about(whole, 'How long a buyer has to pay.')),
+  maxTicketsPerHold: optional(whole),
+  ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }) }), { maxItems: MAX_TICKET_TYPES }),
+};
+export const newEvent = { dto: CreateEventDto, schema: name('NewEvent', object<CreateEventDto>(eventFields)) };
+export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', object<ChangeEventDto>({ ...eventFields, version: optional(version) })) };
+export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
+export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
+export const newHold = {
+  dto: PlaceHoldDto,
+  schema: name('NewHold', object<PlaceHoldDto>({ seatIds: optional(list(id, { maxItems: 50 })), generalAdmission: optional(standing) })),
+};
+export const newCheckout = { dto: StartCheckoutDto, schema: object<StartCheckoutDto>({ provider }) };
+
+// Answers
+
+const placement = object<Placement>({ x: decimal, y: decimal, rotation: decimal, curveRadius: optional(decimal), width: optional(decimal), depth: optional(decimal) });
+const stage = object<Stage>({ label: text, shape: oneOf(['rectangle', 'ellipse']), x: decimal, y: decimal, width: decimal, depth: decimal });
+export const venue: Schema<Answer<VenuesController, 'get'>> = name(
+  'Venue',
+  object<Answer<VenuesController, 'get'>>({
+    id,
+    name: text,
+    city: orNull(text),
+    timezone,
+    capacity: whole,
+    stage: orNull(stage),
+    createdAt: time,
+    sections: list(object<Answer<VenuesController, 'get'>['sections'][number]>({ id, name: text, kind, capacity: whole, placement: orNull(placement) })),
+  }),
+);
+export const venues = object<VenueList>({
+  venues: list(
+    object<VenueList['venues'][number]>({
+      id,
+      name: text,
+      city: orNull(text),
+      timezone,
+      capacity: whole,
+      sections: list(object<VenueList['venues'][number]['sections'][number]>({ id, name: text, kind, capacity: whole })),
+    }),
+  ),
+});
+
+export const event = name(
+  'Event',
+  object<EventSetup>({
+    id,
+    venueId: id,
+    name: text,
+    description: orNull(text),
+    category,
+    startsAt: time,
+    status: oneOf(EVENT_STATUSES),
+    holdTtlSeconds: whole,
+    maxTicketsPerHold: whole,
+    publishedAt: orNull(time),
+    createdAt: time,
+    version: about(text, 'Differs after every change.'),
+    ticketTypes: list(object<EventSetup['ticketTypes'][number]>({ id, name: text, priceMinor: money, currency, sectionIds: list(id) })),
+  }),
+);
+
+const places: { [K in keyof Places]: Schema<number> } = { capacity: whole, sold: whole, held: whole, available: whole };
+const eventRow = name(
+  'EventRow',
+  object<ShowRow>({
+    ...places,
+    id,
+    name: text,
+    startsAt: time,
+    status: oneOf(EVENT_STATUSES),
+    publishedAt: orNull(time),
+    venue: object<ShowRow['venue']>({ name: text, timezone }),
+    soldLastHour: whole,
+    sales: orNull(object<NonNullable<ShowRow['sales']>>({ grossMinor: money, currency })),
+  }),
+);
+export const events = object<ShowList>({ now: time, shows: list(eventRow), nextCursor });
+
+const receiptFields: { [K in keyof Receipt]: Schema<Receipt[K]> } = { currency, salesMinor: money, refundedMinor: money, feeMinor: money, gstMinor: money, yoursMinor: money };
+const receipt = name('Receipt', about(object<Receipt>(receiptFields), 'sales - refunded - fee - gst = yours, always.'));
+export const eventSales = object<ShowSales>({
+  now: time,
+  show: eventRow,
+  description: orNull(text),
+  holdTtlSeconds: whole,
+  maxTicketsPerHold: whole,
+  sections: list(object<SectionSales>({ ...places, id, name: text, kind, ticketType: text, priceMinor: money, currency })),
+  money: orNull(receipt),
+});
+
+export const availability = object<EventAvailability>({
+  eventId: id,
+  sections: list(object<EventAvailability['sections'][number]>({ sectionId: id, kind, capacity: whole, available: whole })),
+});
+type Seats = Answer<EventInventoryController, 'seats'>;
+export const seats = object<Seats>({ seats: list(object<Seats['seats'][number]>({ seatId: id, rowLabel: text, seatNumber: whole, available: yesNo })) });
+
+type Hold = Answer<EventInventoryController, 'placeHold'>;
+export const hold: Schema<Hold> = name(
+  'Hold',
+  object<Hold>({ id, eventId: id, status: oneOf(HOLD_STATUSES), totalMinor: money, currency, seatIds: list(id), generalAdmission: list(object<Hold['generalAdmission'][number]>({ sectionId: id, quantity: whole })), expiresAt: time }),
+);
+type Booking = Answer<HoldsController, 'confirm'>;
+export const booking: Schema<Booking> = name(
+  'Booking',
+  object<Booking>({ id, holdId: id, eventId: id, totalMinor: money, currency, createdAt: time, seatIds: list(id), generalAdmission: list(object<Booking['generalAdmission'][number]>({ sectionId: id, quantity: whole })) }),
+);
+
+export const checkout = name(
+  'Checkout',
+  object<CheckoutView>({
+    id,
+    holdId: id,
+    provider,
+    status: oneOf([...CHECKOUT_STATUSES, 'expired']),
+    amountMinor: money,
+    currency,
+    clientParams: about(orNull(byKey(text)), "What the payment provider's own checkout needs to open."),
+    bookingId: orNull(id),
+    failureReason: orNull(text),
+    createdAt: time,
+    expiresAt: time,
+    refunds: list(object<CheckoutView['refunds'][number]>({ id, reason: oneOf(REFUND_REASONS), status: oneOf(REFUND_STATUSES), amountMinor: money })),
+  }),
+);
+
+const orderFields: { [K in keyof OrderRow]: Schema<OrderRow[K]> } = {
+  id,
+  reference: about(text, 'What people read out to each other.'),
+  status: oneOf(ORDER_STATUSES),
+  refundRefused: about(yesNo, 'The payment provider would not send the money back, so it is still owed.'),
+  createdAt: time,
+  event: show,
+  buyer: about(orNull(object<NonNullable<OrderRow['buyer']>>({ name: text, email: text })), 'Null when you placed it yourself.'),
+  tickets: whole,
+  totalMinor: money,
+  currency,
+  provider: orNull(provider),
+};
+export const orders = object<OrderList>({ orders: list(name('OrderRow', object<OrderRow>(orderFields))), nextCursor });
+export const order = name(
+  'Order',
+  object<OrderView>({
+    ...orderFields,
+    venue: text,
+    checkoutId: orNull(id),
+    lines: list(
+      object<OrderView['lines'][number]>({ id, section: text, seat: orNull(object<{ row: string; number: number }>({ row: text, number: whole })), ticketType: text, priceMinor: money, cancelled: yesNo }),
+    ),
+    payment: orNull(object<NonNullable<OrderView['payment']>>({ provider, providerPaymentId: orNull(text), feeMinor: money, gstMinor: money, yoursMinor: money })),
+    refunds: list(
+      object<OrderView['refunds'][number]>({ id, reason: oneOf(REFUND_REASONS), status: oneOf(REFUND_STATUSES), amountMinor: money, currency, providerRefundId: orNull(text), createdAt: time, updatedAt: time }),
+    ),
+  }),
+);
+
+export const balance = object<MoneyView>({
+  totals: list(object<MoneyView['totals'][number]>({ ...receiptFields, owedToBuyersMinor: money, outsideMinor: money })),
+  shows: list(object<MoneyView['shows'][number]>({ ...receiptFields, event: show })),
+});
+export const salesReport = name(
+  'SalesReport',
+  object<SalesReport>({
+    everSold: yesNo,
+    tickets: whole,
+    refundedTickets: whole,
+    totals: list(object<SalesReport['totals'][number]>({ ...receiptFields, outsideMinor: money })),
+    days: list(object<SalesDay>({ day, currency, tickets: whole, salesMinor: money, refundedMinor: money })),
+    shows: list(object<SalesReport['shows'][number]>({ ...receiptFields, tickets: whole, event: show })),
+  }),
+);
+export const payouts = name(
+  'Payouts',
+  object<PayoutsView>({
+    now: time,
+    account: orNull(object<PayoutAccount>({ status: oneOf(PAYOUT_ACCOUNT_STATUSES), holderName: text, accountLast4: text, changedAt: time })),
+    upcoming: list(object<PayoutsView['upcoming'][number]>({ event: show, amountMinor: money, payableAt: time })),
+    payouts: list(
+      object<Payout>({
+        id,
+        status: oneOf(PAYOUT_STATUSES),
+        amountMinor: money,
+        currency,
+        bankReference: orNull(text),
+        createdAt: time,
+        paidAt: orNull(time),
+        events: list(object<Payout['events'][number]>({ id, name: text, amountMinor: money })),
+      }),
+    ),
+    elsewhere: list(object<PayoutsView['elsewhere'][number]>({ currency, amountMinor: money })),
+  }),
+);
+export const webhookMessage = name(
+  'WebhookMessage',
+  object<WebhookMessage>({
+    id: about(id, 'The same for every try, so it tells a repeat from something new.'),
+    type: oneOf(WEBHOOK_MESSAGE_TYPES),
+    createdAt: time,
+    data: object<WebhookMessage['data']>({ bookingId: id, orderId: id, eventId: id, ticketCount: whole, totalMinor: money, currency }),
+  }),
+);
+
+/** What every refusal looks like. */
+export const problem = name(
+  'Problem',
+  object<{ statusCode: number; code?: string; message: string | string[]; details?: Record<string, unknown> }>({
+    statusCode: whole,
+    code: optional(about(text, 'Stable, to decide by. Only broken business rules have one, such as `hold.sold_out`.')),
+    message: { json: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } },
+    details: optional(byKey(anything)),
+  }),
+);

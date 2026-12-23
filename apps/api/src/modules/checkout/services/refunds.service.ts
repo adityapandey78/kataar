@@ -10,10 +10,11 @@ import { checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
+import { untilDone } from '@/common/workflows/until-done.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { type RefundAttempt, refundRef, settles } from '@/modules/checkout/domain/refund-attempts.js';
+import { type RefundAttempt, refundChange, refundRef } from '@/modules/checkout/domain/refund-attempts.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
-import { paymentToRefundPostings, refundPaidPostings, saleReversalPostings } from '@/modules/ledger/domain/postings.js';
+import { paymentToRefundPostings, refundPaidPostings, refundReturnedPostings, saleReversalPostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
 import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
@@ -29,9 +30,6 @@ export interface RefundOrder {
   /** Which time it is sent to the provider. Optional, because workflows saved before retries existed do not have it. */
   attempt?: number;
 }
-
-/** Wait between rounds of retries while a provider or the database is down. */
-const RETRY_ROUND_MS = 15 * 60 * 1000;
 
 const workflowIdOf = ({ provider, providerPaymentId, attempt = 1 }: RefundOrder) => `refund:${provider}:${refundRef(providerPaymentId, attempt)}`;
 
@@ -160,33 +158,41 @@ export class RefundsService {
   settle(orgId: string, { refundId, attempt }: RefundAttempt, outcome: 'succeeded' | 'failed', providerRefundId: string | null): Promise<void> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [refund] = await tx
-        .select({ status: refunds.status, attempt: refunds.attempt, checkoutId: refunds.checkoutId, providerPaymentId: refunds.providerPaymentId, amountMinor: refunds.amountMinor, currency: refunds.currency })
+        .select({ status: refunds.status, attempt: refunds.attempt, paidAttempt: refunds.paidAttempt, checkoutId: refunds.checkoutId, providerPaymentId: refunds.providerPaymentId, amountMinor: refunds.amountMinor, currency: refunds.currency })
         .from(refunds)
         .where(eq(refunds.id, refundId))
         .for('update');
-      if (!refund || !settles(refund, { outcome, attempt })) return;
+      const change = refund && refundChange(refund, { outcome, attempt });
+      if (!refund || !change) return;
 
-      await tx
-        .update(refunds)
-        .set({ status: outcome, providerRefundId, updatedAt: this.clock.now() })
-        .where(eq(refunds.id, refundId));
-      switch (outcome) {
-        case 'succeeded':
-          await postEntry(tx, { orgId, kind: 'refund', referenceId: refundId, currency: refund.currency, postings: refundPaidPostings(refund.amountMinor) });
-          // Only the payment that closed the checkout moves it on; a duplicate payment's refund leaves it as it is.
-          await tx
-            .update(checkouts)
-            .set({ status: 'refunded', updatedAt: this.clock.now() })
-            .where(
-              and(eq(checkouts.id, refund.checkoutId), eq(checkouts.status, 'refunding'), eq(checkouts.providerPaymentId, refund.providerPaymentId)),
-            );
-          return;
-        case 'failed':
+      const { amountMinor, currency } = refund;
+      const entry = { orgId, referenceId: refundId, attempt, currency };
+      const write = (paidAttempt = refund.paidAttempt) => tx.update(refunds).set({ status: outcome, paidAttempt, providerRefundId, updatedAt: this.clock.now() }).where(eq(refunds.id, refundId));
+      switch (change) {
+        case 'paid':
+          // Counted before: an old report of an attempt whose money has since come back
+          if (!(await postEntry(tx, { ...entry, kind: 'refund', postings: refundPaidPostings(amountMinor) }))) return;
+          await write(attempt);
+          return this.moveCheckout(tx, refund, 'refunding', 'refunded');
+        case 'returned':
+          await write();
+          await postEntry(tx, { ...entry, kind: 'refund_returned', postings: refundReturnedPostings(amountMinor) });
+          return this.moveCheckout(tx, refund, 'refunded', 'refunding');
+        case 'refused':
           // ponytail: a refused refund stays owed in the ledger (refunds_payable) and shows on its order, where someone
           // can try it again; alert on it once there is alerting (Phase 6).
+          await write();
           return;
       }
     });
+  }
+
+  /** Only the payment that closed the checkout moves it; a duplicate payment's refund leaves it as it is. */
+  private async moveCheckout(tx: Tx, refund: { checkoutId: string; providerPaymentId: string }, from: CheckoutStatus, to: CheckoutStatus): Promise<void> {
+    await tx
+      .update(checkouts)
+      .set({ status: to, updatedAt: this.clock.now() })
+      .where(and(eq(checkouts.id, refund.checkoutId), eq(checkouts.status, from), eq(checkouts.providerPaymentId, refund.providerPaymentId)));
   }
 
   /**
@@ -235,25 +241,12 @@ export class RefundsService {
       .where(and(eq(checkouts.id, checkoutId), inArray(checkouts.status, from)));
   }
 
+  /** A refund owed is never dropped: one that ended in an error would stay "on its way" for good. */
   private async refund(order: RefundOrder): Promise<void> {
-    const refundId = await this.untilDone('record', () => this.tenantDb.withTenant(order.orgId, (tx) => this.record(tx, order)));
+    const refundId = await untilDone('record', () => this.tenantDb.withTenant(order.orgId, (tx) => this.record(tx, order)));
     const attempt = { refundId, attempt: order.attempt ?? 1 };
-    const answer = await this.untilDone('send', () => this.send(order, attempt));
-    await this.untilDone('apply', () => this.apply(order.orgId, attempt, answer));
-  }
-
-  /**
-   * A refund owed is never dropped: a few quick retries (about 15 s), then a durable wait and another round, until the
-   * step works. One that ended in an error would stay "on its way" for good, because its workflow id is used up.
-   */
-  private async untilDone<T>(name: string, step: () => Promise<T>): Promise<T> {
-    for (;;) {
-      try {
-        return await DBOS.runStep(step, { name, retriesAllowed: true, maxAttempts: 5, intervalSeconds: 1, backoffRate: 2 });
-      } catch {
-        await DBOS.sleep(RETRY_ROUND_MS);
-      }
-    }
+    const answer = await untilDone('send', () => this.send(order, attempt));
+    await untilDone('apply', () => this.apply(order.orgId, attempt, answer));
   }
 
   /** Asks the provider to refund. Errors worth retrying are thrown, so the step retries them with backoff. */

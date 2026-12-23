@@ -16,7 +16,7 @@ export class ApiError extends Error {
 }
 
 /** Calls the API as whoever is signed in. */
-export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: object): Promise<T> {
+export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
   const response = await fetch(apiUrl + path, {
     method,
     credentials: 'include',

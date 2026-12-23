@@ -20,15 +20,25 @@ export function readRefundRef(ref: string | null): RefundAttempt | null {
   return refundId === undefined ? null : { refundId, attempt: Number(attempt) };
 }
 
+interface RefundState {
+  status: RefundStatus;
+  attempt: number;
+  /** The attempt last reported as paid, also after that money came back. */
+  paidAttempt: number | null;
+}
+
 /**
- * Whether a provider's report changes the refund. A refusal counts only for the attempt under way: webhooks arrive late
- * and more than once. Money that did arrive counts from any attempt.
+ * What a provider's report does to the refund, or null for old news: webhooks arrive late and more than once.
+ * Money that arrived counts from any attempt, once. A refusal counts only for the attempt under way. A failure of the
+ * attempt that was paid means the buyer's bank sent the money back.
  */
-export function settles(refund: { status: RefundStatus; attempt: number }, report: { outcome: 'succeeded' | 'failed'; attempt: number }): boolean {
+export function refundChange(refund: RefundState, report: { outcome: 'succeeded' | 'failed'; attempt: number }): 'paid' | 'refused' | 'returned' | null {
+  const ofPaidAttempt = report.attempt === refund.paidAttempt;
   switch (report.outcome) {
     case 'succeeded':
-      return refund.status !== 'succeeded';
+      return refund.status === 'succeeded' || ofPaidAttempt ? null : 'paid';
     case 'failed':
-      return refund.status === 'pending' && refund.attempt === report.attempt;
+      if (refund.status === 'succeeded') return ofPaidAttempt ? 'returned' : null;
+      return refund.status === 'pending' && refund.attempt === report.attempt ? 'refused' : null;
   }
 }

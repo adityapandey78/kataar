@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { AUDIT_ACTIONS, AUDIT_KINDS } from '@kataar/shared';
+import { activityPath, readActivity } from '@/modules/settings/helpers/activity-filters';
+import { dayHeading, whatWasDone, whoDid } from '@/modules/settings/helpers/activity-words';
+import type { Entry } from '@/modules/settings/services/activity-api';
+
+const ID = '0197b7a2-0000-7000-8000-00009f2c41ab';
+const entry = (action: string, part: Partial<Entry> = {}): Entry => ({ id: ID, createdAt: '2027-01-10T04:00:00.000Z', action, actor: { type: 'user', id: 'u1', name: 'Meera' }, target: null, metadata: {}, ...part });
+const text = (of: Entry) =>
+  whatWasDone(of)
+    .map((part) => (typeof part === 'string' ? part : part.name))
+    .join('');
+const target = (type: string, name: string | null, orderId: string | null = null) => ({ type, id: ID, name, orderId });
+
+describe('the activity in words', () => {
+  it.each([
+    [entry('event.published', { target: target('event', 'Monsoon') }), 'put Monsoon on sale'],
+    [entry('event.published', { target: target('event', null) }), 'put event 9F2C41AB on sale'],
+    [entry('booking.refunded', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { amountMinor: 250_000, currency: 'INR' } }), 'refunded ₹2,500 on order 1A2B3C4D'],
+    [entry('member.role_updated', { target: target('member', 'Ravi'), metadata: { userId: 'u2', from: 'support', to: 'event_manager' } }), 'changed Ravi from Support to Event manager'],
+    [entry('member.removed', { target: target('member', 'Meera'), metadata: { userId: 'u1' } }), 'left the team'],
+    [entry('member.removed', { target: target('member', 'Ravi'), metadata: { userId: 'u2' } }), 'removed Ravi'],
+    [entry('booking.created', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { totalMinor: 0 } }), 'gave out free tickets, order 1A2B3C4D'],
+    [entry('orders.downloaded', { metadata: { from: '2027-01-01', to: '2027-01-31' } }), 'downloaded the orders from Fri, 1 Jan to Sun, 31 Jan'],
+    [entry('something.new'), 'something.new'],
+  ])('%#: %s', (of, said) => {
+    expect(text(of)).toBe(said);
+  });
+
+  it('has a sentence for every action there is', () => {
+    for (const action of Object.values(AUDIT_ACTIONS).flat()) expect(text(entry(action))).not.toBe(action);
+  });
+
+  it('leads to what has a page', () => {
+    expect(whatWasDone(entry('booking.refunded', { target: target('booking', '1A2B3C4D', 'h1') }))[1]).toMatchObject({ href: '/dashboard/orders/h1' });
+  });
+
+  it('names who did it', () => {
+    expect(whoDid(entry('x', { actor: { type: 'api_key', id: 'k', name: 'Till' } }))).toBe('API key Till');
+    expect(whoDid(entry('x', { actor: { type: 'system', id: null, name: null } }))).toBe('Kataar');
+    expect(whoDid(entry('x', { actor: { type: 'user', id: ID, name: null } }))).toBe('person 9F2C41AB');
+  });
+
+  it('names the days in the reader\'s own timezone', () => {
+    const now = Date.parse('2027-01-10T20:00:00Z');
+    expect(dayHeading('2027-01-10T04:00:00Z', 'UTC', now)).toBe('Today');
+    expect(dayHeading('2027-01-10T04:00:00Z', 'Asia/Kolkata', now)).toBe('Yesterday');
+    expect(dayHeading('2026-12-31T04:00:00Z', 'UTC', now)).toBe('Thu, 31 Dec 2026');
+  });
+
+  it('keeps its filters in the address', () => {
+    for (const address of ['', 'actor=u1', 'actor=u1&kind=all', ...AUDIT_KINDS.map((kind) => `kind=${kind}`)]) {
+      expect(activityPath(readActivity(new URLSearchParams(address)))).toBe(`/dashboard/settings/activity${address && `?${address}`}`);
+    }
+    expect(readActivity(new URLSearchParams('kind=gossip')).kind).toBe('not_sales');
+  });
+});

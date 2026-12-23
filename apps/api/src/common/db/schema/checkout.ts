@@ -60,6 +60,8 @@ export const refunds = pgTable(
     currency: text('currency').notNull(),
     // Counts up each time someone tries a refused refund again.
     attempt: integer('attempt').notNull().default(1),
+    // The attempt the provider last reported as paid. Kept when that money comes back, to know its old news again.
+    paidAttempt: integer('paid_attempt'),
     providerRefundId: text('provider_refund_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

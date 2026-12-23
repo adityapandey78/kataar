@@ -190,11 +190,33 @@ async function fill(db: Database, fake: FakePaymentProviders, pay: Pay, keepPend
 export async function freshen(db: Database, pay: Pay): Promise<void> {
   await Promise.all([MEERA.signIn(), ASHA.signIn()]);
   await MEERA.call('/v1/auth/organization/invite-member', { email: 'support@rang-bhavan.test', role: 'support', resend: true });
+  await addWebhook(db);
   // Load tests leave their shows on sale, and buyers would find them between the real ones
   await db.query(`update events set status = 'closed' where status = 'on_sale' and org_id in (select id from organization where slug ~ '^(load|viewers)-[0-9]+$')`);
   await db.query('update events set hold_ttl_seconds = 3600 where id = $1', [await eventNamed('Garba on the Pier')]);
   // Refused while the one from an earlier start is still running
   await new Room(STORE.slug, await eventNamed('Garba on the Pier'), pay).hold(ASHA, 2).catch(() => null);
+}
+
+/** An address that nothing answers at, with a message in every state. What sells from now on joins them, and waits. */
+async function addWebhook(db: Database): Promise<void> {
+  const { data } = await MEERA.call<{ data: unknown[] }>('/v1/webhooks');
+  if (data.length > 0) return;
+  const { id } = await MEERA.call<{ id: string }>('/v1/webhooks', { url: 'https://tills.rang-bhavan.test/kataar', events: ['booking.confirmed', 'booking.cancelled'] });
+  const past = [
+    { state: 'failed', tries: 13, status: 503, ago: '4 days' },
+    { state: 'delivered', tries: 1, status: 200, ago: '2 days' },
+    { state: 'delivered', tries: 2, status: 204, ago: '3 hours' },
+  ];
+  for (const { state, tries, status, ago } of past) {
+    const sent = await MEERA.call<{ id: string }>(`/v1/webhooks/${id}/test`, {});
+    await db.query('delete from webhook_queue where delivery_id = $1', [sent.id]);
+    await db.query(
+      `update webhook_deliveries set state = $2, tries = $3, response_status = $4, created_at = now() - $5::interval, tried_at = now() - $5::interval where id = $1`,
+      [sent.id, state, tries, status, ago],
+    );
+  }
+  await MEERA.call(`/v1/webhooks/${id}/test`, {});
 }
 
 export async function eventNamed(name: string): Promise<string> {

@@ -1,47 +1,107 @@
-import { eq, sql } from 'drizzle-orm';
-import type { Receipt } from '@kataar/shared';
+import { and, eq, gt, gte, inArray, isNull, lt, type SQL, sql } from 'drizzle-orm';
+import { type Receipt, REPORT_TIMEZONE } from '@kataar/shared';
 import type { JournalEntryKind, LedgerAccount } from '@/common/constants/ledger.js';
 import type { Tx } from '@/common/db/db.js';
-import { checkouts, holds, journalEntries, ledgerLines, refunds } from '@/common/db/schema/index.js';
+import { bookings, checkouts, events, holds, journalEntries, ledgerLines, refunds, venues } from '@/common/db/schema/index.js';
+import type { Period } from '@/modules/sales/domain/period.js';
+
+/** A moment's day in the sales report. */
+export const reportDay = (moment: typeof journalEntries.createdAt | typeof bookings.createdAt) => sql<string>`(${moment} at time zone ${sql.raw(`'${REPORT_TIMEZONE}'`)})::date::text`;
+
+/** A booking the organizer confirmed without a payment through Kataar. */
+export const soldOutside: SQL = and(
+  isNull(bookings.cancelledAt),
+  gt(bookings.totalMinor, 0),
+  sql`not exists (select 1 from ${checkouts} where ${checkouts.holdId} = ${bookings.holdId} and ${checkouts.status} <> 'failed')`,
+)!;
+
+/** Every ledger line that belongs to an order, with whose it is. */
+const orderLedger = (tx: Tx) =>
+  tx
+    .select({
+      checkoutId: sql<string>`${checkouts.id}`.as('order_checkout_id'),
+      eventId: holds.eventId,
+      currency: journalEntries.currency,
+      createdAt: journalEntries.createdAt,
+      day: reportDay(journalEntries.createdAt).as('day'),
+      kind: journalEntries.kind,
+      account: ledgerLines.account,
+      amountMinor: ledgerLines.amountMinor,
+    })
+    .from(journalEntries)
+    .innerJoin(ledgerLines, eq(ledgerLines.entryId, journalEntries.id))
+    // A sale is recorded against its checkout, everything else against a refund of one
+    .leftJoin(refunds, eq(refunds.id, journalEntries.referenceId))
+    .innerJoin(checkouts, sql`${checkouts.id} = coalesce(${refunds.checkoutId}, ${journalEntries.referenceId})`)
+    .innerJoin(holds, eq(holds.id, checkouts.holdId))
+    .as('order_ledger');
+
+type Lines = Pick<ReturnType<typeof orderLedger>, 'account' | 'amountMinor' | 'kind'>;
 
 /** Credits are negative in the ledger; what is owed or earned reads better positive. */
-const credited = (account: LedgerAccount) => sql<number>`-coalesce(sum(${ledgerLines.amountMinor}) filter (where ${ledgerLines.account} = ${account}), 0)`.mapWith(Number);
-const moved = (kind: JournalEntryKind, account: LedgerAccount) =>
-  sql<number>`abs(coalesce(sum(${ledgerLines.amountMinor}) filter (where ${journalEntries.kind} = ${kind} and ${ledgerLines.account} = ${account}), 0))`.mapWith(Number);
+const credited = ({ account, amountMinor }: Pick<Lines, 'account' | 'amountMinor'> | typeof ledgerLines, wanted: LedgerAccount) =>
+  sql<number>`-coalesce(sum(${amountMinor}) filter (where ${account} = ${wanted}), 0)`.mapWith(Number);
+const moved = ({ kind, account, amountMinor }: Lines, wanted: JournalEntryKind, by: LedgerAccount) =>
+  sql<number>`abs(coalesce(sum(${amountMinor}) filter (where ${kind} = ${wanted} and ${account} = ${by}), 0))`.mapWith(Number);
+
+const receiptOf = (lines: Lines) => ({
+  salesMinor: moved(lines, 'sale', 'gateway_clearing'),
+  refundedMinor: moved(lines, 'sale_reversal', 'refunds_payable'),
+  feeMinor: credited(lines, 'platform_fee_revenue'),
+  gstMinor: credited(lines, 'gst_payable'),
+  yoursMinor: credited(lines, 'organizer_payable'),
+});
 
 /** What each show brought in, one row per currency, from the ledger. */
 // ponytail: reads every ledger line of the organization, also for one show: 177 ms at 17,600 orders, and an open show
 // page asks every 15 seconds. Keep running balances per show when an organizer grows past that.
 export function receiptsByShow(tx: Tx, eventId?: string): Promise<(Receipt & { eventId: string; owedToBuyersMinor: number })[]> {
-  return (
-    tx
-      .select({
-        eventId: holds.eventId,
-        currency: journalEntries.currency,
-        salesMinor: moved('sale', 'gateway_clearing'),
-        refundedMinor: moved('sale_reversal', 'refunds_payable'),
-        feeMinor: credited('platform_fee_revenue'),
-        gstMinor: credited('gst_payable'),
-        yoursMinor: credited('organizer_payable'),
-        owedToBuyersMinor: credited('refunds_payable'),
-      })
-      .from(journalEntries)
-      .innerJoin(ledgerLines, eq(ledgerLines.entryId, journalEntries.id))
-      // A sale is recorded against its checkout, everything else against a refund of one
-      .leftJoin(refunds, eq(refunds.id, journalEntries.referenceId))
-      .innerJoin(checkouts, sql`${checkouts.id} = coalesce(${refunds.checkoutId}, ${journalEntries.referenceId})`)
-      .innerJoin(holds, eq(holds.id, checkouts.holdId))
-      .where(eventId === undefined ? undefined : eq(holds.eventId, eventId))
-      .groupBy(holds.eventId, journalEntries.currency)
-  );
+  const lines = orderLedger(tx);
+  return tx
+    .select({ eventId: lines.eventId, currency: lines.currency, ...receiptOf(lines), owedToBuyersMinor: credited(lines, 'refunds_payable') })
+    .from(lines)
+    .where(eventId === undefined ? undefined : eq(lines.eventId, eventId))
+    .groupBy(lines.eventId, lines.currency);
+}
+
+/** The same for each day of a period. */
+export function receiptsByDay(tx: Tx, { start, end }: Period, eventId?: string): Promise<(Receipt & { day: string; eventId: string })[]> {
+  const lines = orderLedger(tx);
+  return tx
+    .select({ day: lines.day, eventId: lines.eventId, currency: lines.currency, ...receiptOf(lines) })
+    .from(lines)
+    .where(and(gte(lines.createdAt, start), lt(lines.createdAt, end), eventId === undefined ? undefined : eq(lines.eventId, eventId)))
+    .groupBy(lines.day, lines.eventId, lines.currency);
+}
+
+/** What some orders brought in so far, by checkout. */
+export async function receiptsByCheckout(tx: Tx, checkoutIds: string[]): Promise<Map<string, Receipt>> {
+  if (checkoutIds.length === 0) return new Map();
+  const lines = orderLedger(tx);
+  const rows = await tx
+    .select({ checkoutId: lines.checkoutId, currency: lines.currency, ...receiptOf(lines) })
+    .from(lines)
+    .where(inArray(lines.checkoutId, checkoutIds))
+    .groupBy(lines.checkoutId, lines.currency);
+  return new Map(rows.map(({ checkoutId, ...receipt }) => [checkoutId, receipt]));
 }
 
 /** One checkout's share for Kataar, the state and the organizer. All zero when it never became a sale. */
 export async function saleSplit(tx: Tx, checkoutId: string): Promise<{ feeMinor: number; gstMinor: number; yoursMinor: number }> {
   const [split] = await tx
-    .select({ feeMinor: credited('platform_fee_revenue'), gstMinor: credited('gst_payable'), yoursMinor: credited('organizer_payable') })
+    .select({ feeMinor: credited(ledgerLines, 'platform_fee_revenue'), gstMinor: credited(ledgerLines, 'gst_payable'), yoursMinor: credited(ledgerLines, 'organizer_payable') })
     .from(journalEntries)
     .innerJoin(ledgerLines, eq(ledgerLines.entryId, journalEntries.id))
     .where(sql`${journalEntries.kind} = 'sale' and ${journalEntries.referenceId} = ${checkoutId}`);
   return split!;
+}
+
+/** What a receipt says about its show. */
+export async function showsOf(tx: Tx, eventIds: string[]) {
+  const rows = await tx
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt, timezone: venues.timezone })
+    .from(events)
+    .innerJoin(venues, eq(venues.id, events.venueId))
+    .where(inArray(events.id, eventIds));
+  return new Map(rows.map((show) => [show.id, show]));
 }

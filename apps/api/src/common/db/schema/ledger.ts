@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, foreignKey, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { JOURNAL_ENTRY_KINDS, LEDGER_ACCOUNTS } from '@/common/constants/ledger.js';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
@@ -15,14 +15,16 @@ export const journalEntries = pgTable(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     orgId: tenantOrgId('restrict'),
     kind: journalEntryKind('kind').notNull(),
-    // The checkout or refund this entry records.
+    // The checkout, refund or payout this entry records.
     referenceId: uuid('reference_id').notNull(),
+    // A refund can be paid, come back and be paid again: each time is its own entry.
+    attempt: integer('attempt').notNull().default(1),
     currency: text('currency').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    // A checkout or refund is posted once, however often the workflow step that posts it is retried.
-    unique('journal_entries_reference_unique').on(table.orgId, table.kind, table.referenceId),
+    // Each of them is posted once, however often the workflow step that posts it is retried.
+    unique('journal_entries_reference_unique').on(table.orgId, table.kind, table.referenceId, table.attempt),
     unique('journal_entries_org_id_unique').on(table.orgId, table.id),
     tenantIsolation(table.orgId),
   ],

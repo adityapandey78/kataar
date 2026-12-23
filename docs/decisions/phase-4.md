@@ -1,6 +1,6 @@
 # Phase 4 decisions: organizer web app
 
-Started 2026-12-23. **In progress.** Part 1 of 3, accounts and access.
+Started 2026-12-23. **In progress.** Parts 1 and 3 are built. Of part 2, the visual map editor is left.
 
 Phases 4 and 5 swapped places on 2026-12-23. Records written before then call the waiting room Phase 4 and the
 organizer app Phase 5.
@@ -14,7 +14,9 @@ organizer app Phase 5.
 | | One first page with two ways in, Explore with search and filters, creating events and changing drafts in the browser | Built |
 | | Closing and reopening sales, no online sales after the start, a new description, retrying a refused refund | Built |
 | | Venues with a visual map editor | Not started |
-| 3. Business tools | Reports, payouts, API keys, webhooks, audit log | Not started |
+| 3. Business tools | Payouts, and refunds the buyer's bank sends back | Built |
+| | Sales report, API keys, webhooks, activity | Built |
+| | Public API docs at `/docs`, and a TypeScript SDK | Built. The SDK is not published yet |
 
 **Left out of part 1, on purpose:**
 
@@ -55,11 +57,13 @@ person's role up again, so a changed role or a removal counts from the next requ
 | `sale.operate`: hold and sell for a buyer | yes | yes | yes | | | |
 | `order.read`: any buyer's orders | yes | yes | yes | yes | yes | |
 | `order.refund` | yes | yes | | yes | yes | |
-| `team.manage`, `api_key.manage`, `audit.read`, `organization.update` | yes | yes | | | | |
+| `team.manage`, `api_key.manage`, `webhook.manage`, `audit.read`, `organization.update` | yes | yes | | | | |
 | Make or remove an owner | yes | | | | | |
+| `payout.read` | yes | yes | | yes | | |
+| `payout_account.manage`: where the money goes | yes | | | | | |
 
-API keys have everything except `team.manage`, `api_key.manage` and `organization.update`. Buyers have none of it.
-Payouts and scanning get their permissions with their features (part 3 and Phase 6).
+API keys have everything except `team.manage`, `api_key.manage`, `webhook.manage`, `audit.read`, `organization.update` and `payout_account.manage`. Buyers have none of it.
+Scanning gets its permission with its feature (Phase 6).
 
 **Routes added**
 
@@ -249,6 +253,93 @@ Payouts and scanning get their permissions with their features (part 3 and Phase
   payment, and a provider refuses to give back more than was paid.
 - **Limit:** a refund someone made by hand at the provider cannot be marked as paid here yet.
 
+### D26. Organizers are paid through Razorpay, two days after each event starts
+- **Problem:** the ledger says what we owe organizers, and nothing pays it.
+- **Decision:** every morning at 10 (India), each organization with a checked bank account gets one transfer for all its events
+  that started at least two days ago. What is due comes from the ledger: the organizer's share of each event, less what
+  earlier payouts covered. A refund given after a payout makes its event negative, and the next payout is that much smaller.
+- **Why after the event:** when an event falls through, the buyers' money is still with us.
+- **Why Razorpay only:** India is not in the list of regions where Stripe lets a platform collect payments and pay sellers later.
+  Money taken through Stripe is shown apart.
+- **Paying once:** the payout, its lines and its ledger entry are one transaction behind a lock on the account. A workflow named
+  after the payout sends it. Each try first looks for a transfer that carries the payout's id, then asks with that id as
+  Razorpay's idempotency key: Razorpay does not document how long it remembers a key. Only a clear refusal ends a payout.
+  An answer that is lost, late or unreadable is asked for again, because the money may have moved.
+- **Refused:** the ledger entry is reversed and the money is due again, so the next morning makes a new payout.
+- **Reached the bank:** asked once a day, because Razorpay documents no webhook for it. The bank's reference (UTR) is kept.
+- **Revisit when:** a second provider pays organizers (then it gets an interface), or one organization's ledger is slow to add up.
+
+### D27. Bank details pass through, and only an owner can change them
+- **Decision:** PAN and account number go to Razorpay and are never written down: not in a table, the audit log, an
+  idempotency record or a log line. We keep the holder's name and the last 4 digits. A test searches every table for them.
+- **Against a stolen login:** only owners may change the account, API keys may not, every owner gets a mail before the change is
+  sent, and nothing is paid out for 24 hours. That holds back a payout that was already written down too, because a
+  transfer goes to whichever bank account Razorpay has when it is made.
+- **Why not a page of Razorpay's:** its documents describe none that a platform can send organizers to.
+
+### D28. A refund can come back
+- **Problem:** a buyer's bank can return a refund days after the provider reported it as paid.
+- **Decision:** the refund remembers which attempt was paid. A failure of that attempt posts a `refund_returned` entry, and
+  the order is "Refund refused" again, with its button. Old news of that attempt then changes nothing.
+- **Ledger:** entries are unique per kind, reference and attempt, so the same refund can be paid, come back and be paid again.
+
+### D29. The sales report counts days in India
+- **Problem:** "yesterday" differs by timezone, and one organizer can have venues in several.
+- **Decision:** a day is a day in India, for every store. A sale counts on the day it was made and a refund on the day it was
+  given, so a finished day never changes. Figures come from the ledger, as on the Money page, so the two always agree.
+- **Limits by design:** at most a year at once. The CSV is streamed in pages, so a large one does not fill the memory, and
+  every download is written in the activity because it holds buyers' addresses.
+
+### D30. The activity shows names, and leaves sales out
+- **Problem:** the audit log held ids, and one flash sale writes ten thousand lines between two role changes.
+- **Decision:** names are looked up when the log is read, so a renamed event shows its present name. What will be gone (a
+  revoked key) has its name written down. Sales are hidden until someone asks for them.
+- **One list of actions** in `packages/shared` types what may be recorded, sorts it into kinds, and makes the screen fail the
+  typecheck when an action has no sentence.
+
+### D31. Webhooks: Kafka decides what to send, a table in Postgres decides when
+- **Flow:** outbox, then Kafka, then `WebhookFanOut` writes one delivery per address, then `WebhookSender` sends it.
+- **Why not send from the Kafka consumer:** one address that hangs would hold up every other organizer's messages, and
+  Kafka has no "again in five hours". A queue table has both: rows are taken by making them due a minute later, so two
+  workers never take the same one, and a crash only delays it.
+- **Fairness:** each worker has 400 messages on their way at most, about 60 of one organization and 20 to one address. At most 20 tests
+  and repeats wait for one address.
+- **Retries:** after 5 seconds, then four times longer each time up to 12 hours, with some randomness, until three days have passed.
+  What failed for good stays listed and can be sent again, which is our dead letter queue.
+- **The queue table has no row-level security,** like the outbox: the worker reads it for every organization, and it holds ids only.
+- **At least once:** a message can arrive twice and out of order. Its id stays the same, also for "Send again".
+- **An address that is off** gets nothing later: what happened before it was turned on is compared by time and left out.
+
+### D32. Signing secrets are computed, not stored
+- **Decision:** each secret is an HMAC of the address's id under `WEBHOOK_SIGNING_KEY`. A copy of the database holds none.
+  It has a key of its own, so that changing the login secret after an incident does not break every organizer's check.
+- **Format:** Standard Webhooks, which has ready-made checks in most languages.
+- **Price:** one secret cannot be replaced without removing its address, and changing the address keeps it. The form says so. That needs a number per address, and comes when someone asks.
+
+### D33. Calling addresses that strangers choose
+- **Risk:** an address could lead into our own network, such as a cloud's metadata service.
+- **Decision:** https only, never a private or special range, and no redirects. The check is made on the resolved address at the
+  connection itself, so a name that changes in between does not get past. Names are resolved without the process's few
+  lookup threads, so a name server that hangs holds up nobody else. The address stays out of traces, since it may hold a token. An answer is cut off at 64 KB and 10 seconds.
+- **A message holds ids and amounts**, nothing about the buyer. Software that needs more asks the API with its key.
+
+### D34. The API description is checked by the compiler
+- **Problem:** a description written by hand drifts, and one generated from decorators says nothing about answers.
+- **Decision:** `apps/api/src/openapi` describes each route with schemas that carry their TypeScript type. The answer must be
+  exactly what the controller returns, or the typecheck fails. Address, method and status are read from the controller. A
+  test fails for a route that is neither described nor listed as private.
+- **Not checked:** limits such as the longest name are typed twice, here and in the request class.
+- **From it:** `GET /v1/openapi.json`, the page at `/docs`, and `packages/sdk`. No new dependency.
+- **The SDK** gives every change an idempotency key and tries again by itself, so a lost answer does not sell twice.
+
+### D35. Reports have database connections of their own
+- **Problem:** a year of orders takes seconds to read, and twenty downloads at once would leave sales without a connection.
+- **Decision:** reports read through `TenantDb.forReport`: four connections, read only, 20 seconds a query. When all are taken for
+  ten seconds the answer is 503. One organization can keep others' reports waiting, but never a sale.
+
+### D36. API keys cannot read the activity
+- **Reason:** it names the team, with addresses. A key at a till that leaks should not give those away.
+
 ## 5. How it is proven
 
 | Promise | Proof |
@@ -264,6 +355,15 @@ Payouts and scanning get their permissions with their features (part 3 and Phase
 | The public read sees no draft, buyer or sale, and cannot write | `apps/api/test/rls.test.ts` |
 | Only a draft can be changed, by its own organization, completely or not at all | `apps/api/test/catalog.e2e.test.ts` |
 | Closed or started events sell nothing online, and open payments still finish | `apps/api/test/store.e2e.test.ts` |
+| A payout is sent once: two runs at once, a crash, a lost answer, a forgotten key | `apps/api/test/payouts.e2e.test.ts`, `apps/api/test/razorpay-route.test.ts` |
+| A refund the bank sends back is owed again, and all accounts end at zero | `apps/api/test/checkout.e2e.test.ts` |
+| A day's figures are the same on the report, the CSV and the Money page | `apps/api/test/sales.e2e.test.ts` |
+| The activity names who, what and whom, only within one organization | The same file |
+| Webhooks arrive signed, are tried again, given up, and sent again by hand | `apps/api/test/worker.test.ts` |
+| Nothing connects to a private address, also not through a public name | `apps/api/src/worker/services/__test__/webhook-transport.spec.ts` |
+| Our signature is the one other libraries check | `apps/api/src/common/webhooks/__test__/signature.spec.ts`, `packages/sdk/src/__test__/sdk.spec.ts`: the published example |
+| The API description is complete, and the SDK is made from it | `apps/api/src/openapi/__test__/openapi.spec.ts`, `packages/sdk/src/__test__/sdk.spec.ts` |
+| No table holds a PAN or account number | `apps/api/test/payouts.e2e.test.ts` |
 | A refused refund is sent once per retry, and an old refusal cannot stop a new one | `apps/api/test/checkout.e2e.test.ts` |
 | A reset link works once and ends every session | `apps/api/test/account.e2e.test.ts` |
 | Mail cannot be used to flood or to find accounts | The same file |
@@ -284,8 +384,25 @@ Payouts and scanning get their permissions with their features (part 3 and Phase
 - Anyone can open a store and be listed on Explore, under any name, also one that looks like another organizer's.
 - Explore's city list names the 100 cities with the most events; the search finds the others.
 - Explore compares prices as numbers, which is right while every store sells in one currency.
-- A refund that Stripe first reports as paid and days later as failed (the buyer's bank sent it back) is not noticed: the
-  order stays "Refunded". Taking it back needs a ledger entry per attempt, which comes with payouts.
+- Payouts have only met a fake Razorpay. Before launch: Route has to be switched on for our account by Razorpay, its
+  eligibility rules checked, and one real transfer made in test mode.
+- Transfers come out of our Razorpay balance, and Razorpay normally settles that to our own bank after a few days. Before
+  launch, settle with them how the money for tickets sold weeks ahead stays available, or payouts will be refused.
+- A payout that Razorpay has but has not settled may follow a bank change. Ask Razorpay.
+- When Razorpay takes a new bank account and its answer is lost, the page shows the old last 4 digits until it is sent again.
+- A wrong PAN or legal name cannot be corrected in Kataar, only the bank account. It takes the Razorpay dashboard.
+- If Razorpay creates an account and our answer or write is lost, sending the same details again finds it. Sending different
+  ones is refused, and needs the dashboard.
+- A transfer someone reverses in the Razorpay dashboard is not noticed.
+- An event that did not take place is still paid out two days after its start, unless its orders were refunded by then.
+- Refunds after a payout come out of the next one. An organizer who never sells again leaves Kataar with that loss.
+- An organizer's money taken through Stripe is shown, but has no way out yet.
 - A refund on its way whose last webhook is lost stays "Going back": reconciliation asks the provider about payments only.
 - A refused refund that was then paid by hand outside Kataar stays "owed" in the ledger: nothing can mark it as paid.
+- Many webhook addresses that hang at the same time can still delay the others. More workers help; pausing such an address is the real fix.
+- Webhook deliveries are kept forever. Delete those older than a month once the table is large.
+- Every API key may do everything a key can. Keys for one purpose come when an organizer hands one to somebody else.
+- The SDK is private. Publishing it needs the final product name, an npm account, and a build to JavaScript with type declarations.
+- An idempotency key is remembered for 24 hours. The same sale sent again after that is a new sale.
+- The target of 99.9% of webhooks within 5 seconds is not measured yet: the development machine was too busy for a fair number.
 - A person in several organizations starts each session in the one they joined first.

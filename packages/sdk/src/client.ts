@@ -1,0 +1,137 @@
+export interface KataarOptions {
+  /** Made under Settings, Developers. Keep it on a server: whoever has it can sell and refund for you. */
+  apiKey: string;
+  /** Where the API is, such as https://api.example.com. */
+  baseUrl: string;
+  /** How often a request that got no answer, or an answer that says to come back, is sent again. */
+  maxRetries?: number;
+  timeoutMs?: number;
+  /** Another way to send requests, for tests and proxies. */
+  fetch?: typeof fetch;
+}
+
+export interface RequestOptions {
+  /**
+   * Your own name for a change, such as your order number: sent twice, also from another process, it happens once. Left
+   * out, every call gets its own, which covers only the retries made here. Kataar remembers it for 24 hours.
+   */
+  idempotencyKey?: string;
+  signal?: AbortSignal;
+}
+
+interface Sent extends RequestOptions {
+  body?: object;
+  query?: object;
+}
+
+/** The API refused, or could not be reached (`status` 0). */
+export class KataarError extends Error {
+  readonly status: number;
+  /** Stable, to decide by, such as `hold.sold_out`. Null when no business rule was broken. */
+  readonly code: string | null;
+  readonly details: Record<string, unknown>;
+
+  constructor(message: string, { status, code, details, cause }: { status: number; code?: string | undefined; details?: Record<string, unknown> | undefined; cause?: unknown }) {
+    super(message, { cause });
+    this.name = 'KataarError';
+    this.status = status;
+    this.code = code ?? null;
+    this.details = details ?? {};
+  }
+}
+
+const FIRST_WAIT_MS = 500;
+const COME_BACK = new Set([429, 500, 502, 503, 504]);
+/** Lost a race against another change, or met its own first try, still being worked on. Asked again, it gets its answer. */
+const ASK_AGAIN = new Set(['busy.retry', 'idempotency.in_progress']);
+
+export class Client {
+  readonly #options: Required<KataarOptions>;
+
+  constructor({ apiKey, baseUrl, maxRetries = 2, timeoutMs = 30_000, fetch = globalThis.fetch }: KataarOptions) {
+    const { protocol, hostname, pathname } = new URL(baseUrl);
+    if (protocol !== 'https:' && hostname !== 'localhost') throw new TypeError('baseUrl must start with https://, or the key could be read on its way');
+    if (pathname !== '/') throw new TypeError('baseUrl is the address of the API without a path');
+    this.#options = { apiKey, baseUrl, maxRetries, timeoutMs, fetch };
+  }
+
+  async request<T>(method: string, path: string, { body, query, idempotencyKey, signal }: Sent): Promise<T> {
+    const { apiKey, baseUrl, maxRetries, timeoutMs, fetch: send } = this.#options;
+    const url = new URL(path, baseUrl);
+    for (const [name, value] of Object.entries(query ?? {})) if (value !== undefined) url.searchParams.set(name, String(value));
+    const headers: Record<string, string> = { authorization: `Bearer ${apiKey}` };
+    if (body) headers['content-type'] = 'application/json';
+    // The same key on every try, so a lost answer does not sell twice
+    if (method !== 'GET') headers['idempotency-key'] = idempotencyKey ?? crypto.randomUUID();
+
+    for (let tries = 0; ; tries++) {
+      signal?.throwIfAborted();
+      const wait = FIRST_WAIT_MS * 2 ** tries * (1 + Math.random());
+      const timeout = AbortSignal.timeout(timeoutMs);
+      let response: Response;
+      let text: string;
+      try {
+        response = await send(url, { method, headers, body: body ? JSON.stringify(body) : null, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+        text = await response.text();
+      } catch (cause) {
+        signal?.throwIfAborted();
+        if (tries >= maxRetries) throw new KataarError('Kataar could not be reached', { status: 0, cause });
+        await pause(wait, signal);
+        continue;
+      }
+      if (response.ok) return (response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text || undefined) as T;
+
+      const problem = read(text);
+      if (tries >= maxRetries || !(COME_BACK.has(response.status) || ASK_AGAIN.has(problem.code ?? ''))) {
+        throw new KataarError([problem.message ?? `Kataar answered ${response.status}`].flat().join('; '), { status: response.status, ...problem });
+      }
+      const askedToWait = Number(response.headers.get('retry-after')) * 1000;
+      await pause(askedToWait || wait, signal);
+    }
+  }
+}
+
+/** An id as one part of an address. `..` would lead to another route. */
+export function part(id: string): string {
+  if (/^\.{0,2}$/.test(id)) throw new TypeError(`"${id}" is not an id`);
+  return encodeURIComponent(id);
+}
+
+interface Said {
+  message?: string | string[];
+  code?: string;
+  details?: Record<string, unknown>;
+}
+
+/** What a refusal says. A proxy in between may answer with something that is not ours. */
+function read(text: string): Said {
+  try {
+    const { message, code, details } = JSON.parse(text) as Said;
+    return { ...(message && { message }), ...(code && { code }), ...(details && { details }) };
+  } catch {
+    return {};
+  }
+}
+
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal?.reason as Error);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', stop, { once: true });
+  });
+
+/** Every page of a list: `for await (const { orders } of pages((cursor) => kataar.orders.list({ cursor })))`. */
+export async function* pages<Page extends { nextCursor: string | null }>(fetchPage: (cursor: string | undefined) => Promise<Page>): AsyncGenerator<Page> {
+  let cursor: string | undefined;
+  do {
+    const page = await fetchPage(cursor);
+    yield page;
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+}

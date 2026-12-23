@@ -1,0 +1,29 @@
+import { MIN_PAYOUT_MINOR, PAYOUT_COOLING_HOURS, PAYOUT_DELAY_DAYS, type PayoutAccountStatus } from '@kataar/shared';
+
+const HOUR_MS = 60 * 60 * 1000;
+const DELAY_MS = PAYOUT_DELAY_DAYS * 24 * HOUR_MS;
+
+export interface EventShare {
+  eventId: string;
+  amountMinor: number;
+}
+
+export const payableAt = (startsAt: Date): Date => new Date(startsAt.getTime() + DELAY_MS);
+
+/** Events that started at or before this moment are due. */
+export const dueCutoff = (now: Date): Date => new Date(now.getTime() - DELAY_MS);
+
+/** New bank details: nothing may leave yet, not even a payout that was written down before they changed. */
+export const isCooling = ({ changedAt }: { changedAt: Date }, now: Date): boolean => now.getTime() - changedAt.getTime() < PAYOUT_COOLING_HOURS * HOUR_MS;
+
+export const canReceive = (account: { status: PayoutAccountStatus; changedAt: Date }, now: Date): boolean => account.status === 'active' && !isCooling(account, now);
+
+/**
+ * What to pay for the events that are due. An event refunded after its payout owes money back, which the others make up
+ * for. Null when too little is left: it waits for the next event.
+ */
+export function payoutFor(shares: EventShare[]): { amountMinor: number; lines: EventShare[] } | null {
+  const lines = shares.filter(({ amountMinor }) => amountMinor !== 0);
+  const amountMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
+  return amountMinor < MIN_PAYOUT_MINOR ? null : { amountMinor, lines };
+}

@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   type CallHandler,
-  ConflictException,
   type ExecutionContext,
   HttpException,
   Injectable,
@@ -12,6 +11,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { FastifyReply } from 'fastify';
 import { type Observable, catchError, mergeMap, of } from 'rxjs';
+import { ConflictError } from '@/common/errors/domain-error.js';
 import type { AuthedRequest, Principal } from '@/common/types/principal.js';
 import { IDEMPOTENCY_EXEMPT } from '@/common/idempotency/idempotency-exempt.decorator.js';
 import { IdempotencyService } from '@/common/idempotency/idempotency.service.js';
@@ -56,7 +56,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
       case 'mismatch':
         throw new UnprocessableEntityException('Idempotency-Key was already used with a different request');
       case 'in_progress':
-        throw new ConflictException('A request with this Idempotency-Key is still in progress');
+        throw new ConflictError('idempotency.in_progress', 'A request with this Idempotency-Key is still in progress');
       case 'claimed':
         break;
     }

@@ -1,5 +1,6 @@
 import { fromNodeHeaders } from 'better-auth/node';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
+import type { ApiKeyList, NewApiKey } from '@kataar/shared';
 import { IdempotencyExempt } from '@/common/idempotency/idempotency-exempt.decorator.js';
 import type { AuthedRequest, Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -14,12 +15,12 @@ export class ApiKeysController {
 
   @Post()
   @IdempotencyExempt()
-  create(@CurrentPrincipal() principal: Principal, @Body() body: CreateApiKeyDto) {
+  create(@CurrentPrincipal() principal: Principal, @Body() body: CreateApiKeyDto): Promise<NewApiKey> {
     return this.apiKeys.create(principal, body.name);
   }
 
   @Get()
-  async list(@CurrentPrincipal() principal: Principal) {
+  async list(@CurrentPrincipal() principal: Principal): Promise<ApiKeyList> {
     return { data: await this.apiKeys.list(principal) };
   }
 

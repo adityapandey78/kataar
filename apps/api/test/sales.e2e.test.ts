@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Json, MoneyView, MyTickets, OrderList, OrderView, Receipt, ShowList, ShowSales } from '@kataar/shared';
+import type { AuditLog, Json, MoneyView, MyTickets, OrderList, OrderView, Receipt, SalesReport, ShowList, ShowSales } from '@kataar/shared';
 import { type Checkout, type CheckoutDriver, eventually, HOLD_TTL_SECONDS, openTestStore, orderRefOf, type TestStore } from '@test/checkout-driver.js';
 import { eventFor, publishedEvent, type PublishedEvent, smallTheatre, standingClub, type VenueResponse } from '@test/fixtures.js';
 import { type Client, createOrganizer, inviteMember, type Organizer, ownerQuery, seedOrganizations, signUp, type TestApp, uniqueEmail } from '@test/support.js';
@@ -15,6 +15,13 @@ const read = async <T>(who: Client | Organizer, url: string): Promise<Json<T>> =
 
 const adds = ({ salesMinor, refundedMinor, feeMinor, gstMinor, yoursMinor }: Receipt | Json<Receipt>) => salesMinor - refundedMinor - feeMinor - gstMinor === yoursMinor;
 const names = (list: Json<ShowList>) => list.shows.map(({ name }) => name);
+
+/** Moves an order, and what the ledger says of it, to another moment. */
+const happenedAt = async (holdId: string, sold: string, refunded?: string) => {
+  await ownerQuery('update bookings set created_at = $2 where hold_id = $1', [holdId, sold]);
+  await ownerQuery("update journal_entries set created_at = $2 where kind = 'sale' and reference_id in (select id from checkouts where hold_id = $1)", [holdId, sold]);
+  if (refunded) await ownerQuery('update journal_entries set created_at = $2 where reference_id in (select r.id from refunds r join checkouts c on c.id = r.checkout_id where c.hold_id = $1)', [holdId, refunded]);
+};
 
 describe('what an organizer and a buyer read (e2e)', () => {
   let t: TestApp;
@@ -249,6 +256,134 @@ describe('what an organizer and a buyer read (e2e)', () => {
     ]);
     expect(shows.map(({ event }) => event.id)).toEqual([paid.event.id]);
     expect([...totals, ...shows].every(adds)).toBe(true);
+  });
+
+  describe('the sales report', () => {
+    it('counts a sale on its day in India and a refund on the day it was given, and gives the orders as a file', async () => {
+      const seller = await createOrganizer(t, 'report');
+      const report = (query: string, who: Client | Organizer = seller) => read<SalesReport>(who, `/v1/reports/sales?${query}`);
+      const january = 'from=2027-01-01&to=2027-01-31';
+      expect(await report(january)).toEqual({ everSold: false, tickets: 0, refundedTickets: 0, totals: [], days: [], shows: [] });
+
+      const [big, small] = [await publishedEvent(seller.api, smallTheatre, { name: 'Big, loud' }), await publishedEvent(seller.api, smallTheatre)];
+      const formula = await signUp(t, uniqueEmail('formula'), '=HYPERLINK("http://x")');
+      const givenBack = await buy(formula, big, { standing: 1, seller });
+      const kept = await buy(await signUp(t, uniqueEmail('kept'), 'Kept'), big, { seller });
+      const other = await buy(await signUp(t, uniqueEmail('other'), 'Other'), small, { seller });
+      expect((await seller.api('POST', `/v1/checkouts/${givenBack.checkout.id}/refund`)).statusCode).toBeLessThan(300);
+      // Half past one at night on the 11th in India
+      await happenedAt(givenBack.holdId, '2027-01-10T20:00:00Z', '2027-02-03T10:00:00Z');
+      await happenedAt(kept.holdId, '2027-01-12T10:00:00Z');
+      await happenedAt(other.holdId, '2027-01-12T11:00:00Z');
+
+      // Sold at the door: on the report, but not money Kataar took
+      const door = (await seller.api('POST', `/v1/events/${small.event.id}/holds`, { seatIds: [], generalAdmission: [{ sectionId: small.venue.sections[1]!.id, quantity: 1 }] })).json<{ id: string }>();
+      expect((await seller.api('POST', `/v1/holds/${door.id}/confirm`)).statusCode).toBe(200);
+      await ownerQuery(`update bookings set created_at = '2027-01-12T12:00:00Z' where hold_id = $1`, [door.id]);
+
+      const first = await report(january);
+      const [pair, three] = [2 * 250_000, 2 * 250_000 + 99_900];
+      expect(first).toMatchObject({ everSold: true, tickets: 8, refundedTickets: 3, totals: [{ currency: 'INR', salesMinor: three + 2 * pair, refundedMinor: 0, outsideMinor: 99_900 }] });
+      expect(first.days).toEqual([
+        { day: '2027-01-11', currency: 'INR', tickets: 3, salesMinor: three, refundedMinor: 0 },
+        { day: '2027-01-12', currency: 'INR', tickets: 5, salesMinor: 2 * pair, refundedMinor: 0 },
+      ]);
+      expect(first.shows.map(({ event, tickets }) => [event.id, tickets])).toEqual([[big.event.id, 5], [small.event.id, 3]]);
+
+      const second = await report('from=2027-02-01&to=2027-02-28');
+      expect(second).toMatchObject({ tickets: 0, refundedTickets: 0, days: [{ day: '2027-02-03', tickets: 0, salesMinor: 0, refundedMinor: three }] });
+      const money = await read<MoneyView>(seller, '/v1/money');
+      expect(first.totals[0]!.yoursMinor + second.totals[0]!.yoursMinor).toBe(money.totals[0]!.yoursMinor);
+      expect([...first.totals, ...second.totals, ...first.shows, ...second.shows].every(adds)).toBe(true);
+      expect(await report(`${january}&eventId=${small.event.id}`)).toMatchObject({ tickets: 3, shows: [{ tickets: 3 }] });
+      expect(await report('from=2026-01-01&to=2026-01-31')).toMatchObject({ everSold: true, tickets: 0, days: [] });
+
+      const file = await seller.owner.request('GET', `/v1/reports/orders.csv?${january}&eventId=${big.event.id}`);
+      expect(file.headers).toMatchObject({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="orders-2027-01-01-to-2027-01-31.csv"' });
+      const [head, ...lines] = file.body.trimEnd().split('\r\n');
+      expect(head).toMatch(/^\uFEFFOrder,Sold at/);
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toContain(',2027-01-12 15:30,sold,"Big, loud",');
+      expect(lines[0]).toContain(',2,INR,5000.00,0.00,100.00,18.00,4882.00,razorpay,pay_');
+      expect(lines[1]).toContain(`"'=HYPERLINK(""http://x"")"`);
+      expect(lines[1]).toContain(',3,INR,5999.00,5999.00,0.00,0.00,0.00,razorpay,');
+      const audit = await read<{ data: { action: string; metadata: object }[] }>(seller.owner, '/v1/audit-events?limit=5');
+      expect(audit.data[0]).toMatchObject({ action: 'orders.downloaded', metadata: { from: '2027-01-01', to: '2027-01-31' } });
+    });
+
+    it('is not for gate staff or strangers, and wants real days', async () => {
+      const gate = await inviteMember(t, organizer, 'gate_staff');
+      const days = 'from=2027-01-01&to=2027-01-31';
+      for (const path of ['sales', 'orders.csv']) {
+        expect((await gate.request('GET', `/v1/reports/${path}?${days}`)).statusCode).toBe(403);
+        expect((await organizer.api('GET', `/v1/reports/${path}?from=2027-02-31&to=2027-03-01`)).json()).toMatchObject({ code: 'report.period_invalid' });
+        expect((await organizer.api('GET', `/v1/reports/${path}?from=yesterday&to=2027-03-01`)).statusCode).toBe(400);
+      }
+      const stranger = await createOrganizer(t, 'curious');
+      const sold = await publishedEvent(organizer.api, smallTheatre);
+      await buy(await signUp(t, uniqueEmail('watched'), 'Watched'), sold);
+      const everything = `from=2026-06-01&to=2027-05-31&eventId=${sold.event.id}`;
+      expect(await read<SalesReport>(stranger, `/v1/reports/sales?${everything}`)).toMatchObject({ everSold: false, tickets: 0, shows: [] });
+      const linesFor = async (who: Organizer) => (await who.owner.request('GET', `/v1/reports/orders.csv?${everything}`)).body.trimEnd().split('\r\n').length;
+      expect([await linesFor(organizer), await linesFor(stranger)]).toEqual([2, 1]);
+    });
+
+    it('writes orders beyond the first page into the file', async () => {
+      const seller = await createOrganizer(t, 'pages');
+      const { event, venue } = await publishedEvent(seller.api, smallTheatre);
+      const { id } = (await seller.api('POST', `/v1/events/${event.id}/holds`, { seatIds: [], generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 1 }] })).json<{ id: string }>();
+      await seller.api('POST', `/v1/holds/${id}/confirm`);
+      await ownerQuery(
+        `with ids as materialized (select uuidv7() as hold, uuidv7() as booking from generate_series(1, 1000)),
+              copies as (insert into holds select (jsonb_populate_record(holds, jsonb_build_object('id', ids.hold))).* from holds, ids where holds.id = $1)
+         insert into bookings select (jsonb_populate_record(bookings, jsonb_build_object('id', ids.booking, 'hold_id', ids.hold))).* from bookings, ids where bookings.hold_id = $1`,
+        [id],
+      );
+      const file = await seller.owner.request('GET', '/v1/reports/orders.csv?from=2026-06-01&to=2027-05-31');
+      expect(file.body.trimEnd().split('\r\n')).toHaveLength(1 + 1_001);
+    });
+  });
+
+  describe('the activity', () => {
+    it('says who did what to what by name, page by page, without the sales unless asked', async () => {
+      const seller = await createOrganizer(t, 'activity');
+      const admin = await inviteMember(t, seller, 'admin');
+      const onSale = await publishedEvent(seller.api, smallTheatre, { name: 'Named show' });
+      const { holdId, checkout } = await buy(await signUp(t, uniqueEmail('named'), 'Asha'), onSale, { seller });
+      expect((await admin.request('POST', `/v1/checkouts/${checkout.id}/refund`)).statusCode).toBeLessThan(300);
+
+      const list = (query: string, who: Client | Organizer = admin) => read<AuditLog>('owner' in who ? who.owner : who, `/v1/audit-events?${query}`);
+      const [refund] = (await list('kind=refunds')).data;
+      expect(refund).toMatchObject({ action: 'booking.refunded', actor: { type: 'user', name: 'The admin' }, target: { name: holdId.slice(-8).toUpperCase(), orderId: holdId } });
+      expect((await list('kind=sales')).data).toMatchObject([{ action: 'booking.created', target: { orderId: holdId } }]);
+      expect((await list('kind=events')).data[0]).toMatchObject({ action: 'event.published', actor: { type: 'api_key', name: expect.any(String) }, target: { name: 'Named show' } });
+      expect((await list('kind=team')).data.find(({ action }) => action === 'member.added')).toMatchObject({ target: { name: 'The admin' } });
+
+      const everything = await list('limit=100');
+      const quiet = await list('limit=100&kind=not_sales');
+      expect(everything.data.length - quiet.data.length).toBe(1);
+      expect(new Set((await list(`actor=${refund!.actor.id}`)).data.map(({ actor }) => actor.name))).toEqual(new Set(['The admin']));
+
+      const paged: string[] = [];
+      for (let cursor: string | null = ''; cursor !== null; ) {
+        const page: Json<AuditLog> = await list(`limit=2${cursor && `&cursor=${cursor}`}`);
+        paged.push(...page.data.map(({ id }) => id));
+        cursor = page.nextCursor;
+      }
+      expect(paged).toEqual(everything.data.map(({ id }) => id));
+
+      const stranger = await createOrganizer(t, 'nosy');
+      expect((await list(`actor=${refund!.actor.id}`, stranger)).data).toEqual([]);
+      expect((await seller.owner.request('GET', '/v1/audit-events?kind=gossip')).statusCode).toBe(400);
+    });
+
+    it('still names an API key that was revoked', async () => {
+      const seller = await createOrganizer(t, 'revoker');
+      const key = (await seller.owner.request('POST', '/v1/api-keys', { body: { name: 'Box office till' } })).json<{ id: string }>();
+      expect((await seller.owner.request('DELETE', `/v1/api-keys/${key.id}`)).statusCode).toBe(204);
+      const { data } = await read<AuditLog>(seller.owner, '/v1/audit-events?kind=developers&limit=2');
+      expect(data.map(({ action, target }) => [action, target?.name])).toEqual([['api_key.revoked', 'Box office till'], ['api_key.created', 'Box office till']]);
+    });
   });
 
   describe('a buyer\'s own tickets', () => {

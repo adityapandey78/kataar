@@ -82,7 +82,7 @@ function CalendarDrop({ children, onOpen, placeholder = 'Choose a date', ...rest
         if (event.newState === 'open') onOpen?.();
         drop.onBeforeToggle(event);
       }}
-      onShown={() => popup.current?.querySelector<HTMLElement>('[data-day][tabindex="0"]')?.focus()}
+      onShown={() => popup.current?.querySelector<HTMLElement>('[data-day][tabindex="0"]')?.focus({ preventScroll: true })}
       id={id}
       placeholder={placeholder}
       popup={popup}
@@ -109,7 +109,7 @@ function Calendar({ min, max, range, open = false, onPick }: CalendarProps) {
   // Pressing the arrows above the days must leave the keyboard on them
   const byKey = useRef(true);
   useEffect(() => {
-    if (byKey.current) days.current?.querySelector<HTMLElement>(`[data-day='${cursor}']`)?.focus();
+    if (byKey.current) days.current?.querySelector<HTMLElement>(`[data-day='${cursor}']`)?.focus({ preventScroll: true });
   }, [cursor]);
 
   const turn = (months: number) => {

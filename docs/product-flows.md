@@ -1,7 +1,8 @@
 # Product flows: buyer side and organizer side
 
 Written 2026-12-23, revised the same day after the first person used it. For the people building the screens and the API.
-**P0** is built now, **P1** is next. Both are listed in section 8. Everything before section 8 is P0.
+**P0** is built now, **P1** is next. Both are listed in section 8. Everything before section 8 is P0, except 3.8 to 3.12 and what
+belongs to them: the business tools, part 3 of Phase 4.
 
 ## 0. Rules for every screen
 
@@ -10,7 +11,8 @@ Written 2026-12-23, revised the same day after the first person used it. For the
 - **Dark first.** The organizer app defaults to dark. Light and "follow device" stay in Preferences.
 - **Pink:** for buyers, "yours" or "act". In the organizer app, only a seat being bought right now. Organizer buttons stay ink on paper.
 - **Amber** (`alert`) is for "few left", "needs you" and form errors.
-- **The house line** is the one chart: the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
+- **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. No others. The house line is
+  the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
   beside it as text. A house with more places than strokes is drawn in proportion.
 - **Words:** the interface says **event** on both sides, because it now covers workshops and matches too. Change "show" to "event" (the noun
   only) wherever a screen still says it. Addresses stay as they are: `/dashboard/shows`.
@@ -52,6 +54,10 @@ On one event the label is singular: Festival, Workshop, Talk.
 | `/dashboard/*` | organizer | The app | exists |
 | `/dashboard/shows/new` | organizer | Create event | new |
 | `/dashboard/shows/<id>/edit` | organizer | Change a draft | new |
+| `/dashboard/money/payouts`, `/dashboard/money/payouts/account` | organizer | Payouts, and where they go | new, 3.8 |
+| `/dashboard/money/report` | organizer | Sales report | new, 3.9 |
+| `/dashboard/settings/developers`, `/dashboard/settings/developers/webhooks/<id>` | organizer | API keys and webhooks | new, 3.10, 3.11 |
+| `/dashboard/settings/activity` | organizer | Who did what | new, 3.12 |
 
 No store can take these addresses (`packages/shared/src/helpers/store-slug.ts`). Reserved for later as well: `buyers`, `categories`, `checkout`, `cities`, `create`, `discover`, `orders`, `organizer`, `shows`, `venues`.
 
@@ -269,9 +275,14 @@ Refund words:
 /dashboard/shows/<eventId>/edit Change draft  new, section 3.7
 /dashboard/orders               Orders        exists
 /dashboard/orders/<orderId>     One order     exists
-/dashboard/money                Money         exists
+/dashboard/money                Money         exists, first tab of three
+/dashboard/money/payouts        Payouts       new, section 3.8, second tab
+/dashboard/money/payouts/account  Set up payouts  new, section 3.8
+/dashboard/money/report         Sales report  new, section 3.9, third tab
 /dashboard/team                 Team          exists
 /dashboard/settings/*           Settings      exists, in the account menu
+/dashboard/settings/developers  Developers    new, sections 3.10 and 3.11, fifth tab
+/dashboard/settings/activity    Activity      new, section 3.12, sixth tab
 ```
 
 **Header, on every page of the app:** organization name (to `/dashboard`), Today, Events, Orders, Money, Team, then **"+ Create event"** as a raised button,
@@ -280,23 +291,29 @@ on the Create event page itself.
 **Phone:** line 1 is the name, "+ Create" (read out as "Create event") and the account button. Line 2 is the five words, scrolling sideways if it must.
 **Account menu:** name, email, role, "Switch to {other organization}", Settings, Add an organization, "Switch to buying" to `/`, Log out to `/`. "My tickets" goes.
 
+**No sixth word in the header.** Payouts and the report answer questions about money, so Money gets tabs: "Earned", "Payouts" (`payout.read`), "Sales report". API keys, webhooks and the
+activity are looked at rarely, so they are tabs of Settings after "Organization": "Developers" (`api_key.manage` or `webhook.manage`) and "Activity" (`audit.read`). A tab the person may not open is left
+out, and one tab alone is not drawn. On a phone the tabs scroll sideways, as line 2 of the header does.
+
 | Role | Sees | Create event |
 |---|---|---|
-| Owner, admin | Everything | yes |
-| Event manager | All but Team. No refund button | yes |
-| Finance, support | All but Team. Can refund, cannot publish | no |
+| Owner | Everything | yes |
+| Admin | Everything, but only an owner sets up payouts or changes the bank account | yes |
+| Event manager | All but Team, Payouts, Developers and Activity. No refund button | yes |
+| Finance | As event manager, and Payouts to read. Can refund, cannot publish | no |
+| Support | As event manager. Can refund, cannot publish | no |
 | Gate staff | Today and Events, with places but no money, orders or buyers | no |
 
 ### 3.1 Today (`/dashboard`)
 
 **Question:** is a sale running, what needs me, how is each event doing? **Permission:** any member; blocks as marked.
 **Data:** `GET /v1/events?when=upcoming`, `GET /v1/events?when=draft`, `GET /v1/orders?limit=5`, `GET /v1/orders?refundRefused=true&limit=5`,
-`GET /v1/money`, `GET /v1/team`. Asked again every 15 s while the page is visible.
+`GET /v1/money`, `GET /v1/team`, `GET /v1/payouts`. Asked again every 15 s while the page is visible.
 
 | Order | Block | Exact content | Permission |
 |---|---|---|---|
 | 1 | Selling now | Up to 3 events, most `soldLastHour` first: poster strip, name, house line, "{sold} of {capacity} sold", "{held} being paid for", "{soldLastHour} in the last hour". The whole band opens the event | any |
-| 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`) | as marked |
+| 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`). Payouts (`payout_account.manage`): "Razorpay will not pay your bank account yet", Check details; or, once money is due without an account, "{amount} is ready to be paid out", Set up payouts | as marked |
 | 3 | Next events | 5 rows, soonest first: poster chip, name, date and venue, house line, "{sold} of {capacity}", state label. Link "All events" | any |
 | 4 | Latest orders | 5 rows: buyer, event, tickets, total, status, time. Link "All orders" | `order.read` |
 | 5 | Yours after fees | `yoursMinor` per currency, large. "From {n} events". Link "See how it adds up" | `order.read` |
@@ -407,7 +424,7 @@ Refunds are always for the whole order. After it: "Going back to the buyer", tic
 2. Two lines below it, each only when above 0: "On its way back to buyers {owedToBuyersMinor}" and "Sold outside Kataar's payments {outsideMinor}, not counted above".
 3. By event: poster chip, name, date, sold, refunded, fee with GST, yours. Opens the event.
 
-**Primary action:** none. No payout date or button: payouts do not exist yet, and the page does not hint at one.
+**Primary action:** none. Under the receipt, with `payout.read`: "See when it is paid", to Payouts. "Yours" is everything earned, paid out or not, so this page never calls it a balance to come.
 **Empty:** "No money yet. The first paid ticket starts this receipt." **Phone:** receipt, extra lines, then events with only "yours" and the date.
 
 ### 3.7 Create event (`/dashboard/shows/new`)
@@ -503,6 +520,256 @@ A venue already saved stays saved.
 "Save changes". It needs `PUT /v1/events/:id` (section 4). An event on sale cannot be changed: the address shows "This event is on sale, so it can no longer
 be changed here." and a link to it.
 
+### 3.8 Payouts (`/dashboard/money/payouts`)
+
+**Question:** how much is still to be paid to me, when can it leave, and what was sent? **Permission:** `payout.read`; setting up and changing the bank
+`payout_account.manage`, which only an owner has. **Data:** `GET /v1/payouts`. Amounts are in rupees. The 2 days and 24 hours below come from
+`packages/shared/src/constants/payouts.ts`, never typed into a screen.
+
+| Order | Block | Exact content |
+|---|---|---|
+| 1 | Needs you | One `Notice`, only when the table of account states below has one |
+| 2 | Not paid out yet | The sum of `upcoming`, set with `Amount`. Under it one sentence, from the table below |
+| 3 | Coming up | A row per event, soonest `payableAt` first: name, "Can leave from {date}", amount. Opens the event. Before `payableAt` the amount reads "{amount} so far" |
+| 4 | Payouts | A row per payout, newest first, the last 50: amount, "{n} events", status words. Pressing it opens the slip in place |
+| 5 | Not part of automatic payouts | Only when `elsewhere` has something. One amount per currency, then the text below |
+| 6 | Bank account | "{holderName}, account ending {accountLast4}", its state, and "Change bank account" for an owner |
+
+**The rule, once, under block 3:** "Money for an event can leave 2 days after it starts. Everything that is due goes in one transfer a day. Refunds given after
+that are taken from the next payout. Less than ₹100 waits for the next event."
+
+The sentence under the large number, first match wins:
+
+| When | Text |
+|---|---|
+| Sum below 0 | "Refunds came after these events were paid out. Your next sales cover this first." The number keeps its minus |
+| No account, something is due | "{due amount} is ready, but there is no bank account to send it to." |
+| No account | "Add a bank account before the first event is due." |
+| `checking` | "Payouts start once Razorpay has checked your details." |
+| `needs_attention` | "Nothing can leave until your bank details are put right." |
+| Within 24 hours of `changedAt` | "The bank details are new, so nothing leaves before {changedAt + 24 h}." |
+| Something is due, below ₹100 | "{due amount} waits until at least ₹100 is due." |
+| Something is due | "{due amount} goes with the next payout. They are made every morning." |
+| Otherwise | "Nothing is due yet. The first of it can leave from {earliest payableAt}." |
+
+"Due" is the sum of rows whose `payableAt` has passed, negative ones included, and is named only when above 0. If it is not, go on to the next line.
+
+**Account states:** `Notice` at the top, and the words in block 6. "Payouts" stays readable in all of them.
+
+| `account` | Notice, for an owner | Notice, for others | Block 6 |
+|---|---|---|---|
+| `null` | "Tell us where to send your money." Button "Set up payouts" | "There is no bank account yet. Only an owner can add one." | Left out |
+| `checking` | None | None | "Razorpay is checking these details. We ask once a day, and cannot say how long it takes." |
+| `active` | None | None | "Ready for payouts" |
+| `needs_attention` | Amber: "Razorpay will not pay this account yet. Check the bank details and send them again." Button "Check details" | Amber: "Razorpay will not pay this account yet. An owner has to check the bank details." | "Needs correct details" |
+
+**Payout states.** We say what we know: when it was sent, and what Razorpay reported. Never "arrives by".
+
+| `status` | In the row | In the slip |
+|---|---|---|
+| `pending` | Being prepared | "It is being handed to Razorpay." |
+| `sent` | On its way | "Razorpay has it and is paying your bank. We ask once a day whether it got there, so your bank may show it first." |
+| `paid` | Paid on {paidAt} | "Reported as paid on {paidAt}. If you cannot find it, give your bank this reference." Then `bankReference` with "Copy". Without one: only the first sentence |
+| `failed` | Did not go through, in amber | "Razorpay did not accept it, so it never left. The money is back in your balance, and goes with the next payout." On all but the newest payout: "Razorpay did not accept it, so it never left. The money went back to your balance." |
+
+**The slip** is the receipt paper: "Payout", the date it was made, a line per event with its amount (a negative one ends with "refunds after its payout"), dashed line, the
+total set large, then the text above.
+
+**Block 5 text:** "This is yours, but it was taken through Stripe or in another currency. Automatic payouts cover only rupees taken through Razorpay."
+
+**Primary action:** "Set up payouts" when there is no account, "Check details" when it needs attention, otherwise none. There is no "Pay me now": the API has none.
+
+| State | What is shown |
+|---|---|
+| Loading | Title, tabs, and the line of strokes |
+| Error | The message and "Try again". What is on screen stays |
+| Nothing sold, no payouts | "No money to pay out yet. It gathers here from the first paid ticket." The notice for a missing account stays, so setting up can come first |
+| No payouts yet | Block 4: "No payout yet. The first one appears here when it is made." |
+| Refused | "Your role cannot see payouts" |
+
+**Phone:** 1 to 6 in one column; row amount on the right of line 1, state on line 2. **Wide:** 1 across, 2, 3, 5 left; 4, 6 right.
+
+**Set up payouts** (`/dashboard/money/payouts/account`), one page, no steps. **Question:** where should the money go? **Permission:** `payout_account.manage`; anyone else:
+"Your role cannot set up payouts", with "Only an owner can." instead of the usual line. **Data:** `POST /v1/payout-account`.
+
+Above the form: "Razorpay pays you, so it needs to know who you are. **We pass your PAN and account number on to Razorpay and do not keep them.** We keep the account holder's name
+and the last 4 digits."
+
+| Group | Field | Control | Rule | Message |
+|---|---|---|---|---|
+| Who you are | Business type | select, "Choose one" | needed | Choose the type of business. |
+| | Legal name | text, hint "Exactly as on the PAN card." | needed | Type the name on the PAN card. |
+| | PAN | text, shown in capitals | 5 letters, 4 digits, 1 letter | A PAN looks like ABCDE1234F. |
+| Your bank | Account holder | text, hint "As the bank has it." | needed | Type the name the account is under. |
+| | Account number | text, spaces ignored | `ACCOUNT_NUMBER_PATTERN` | An account number has 5 to 20 digits or letters. |
+| | Account number again | text | the same | The two account numbers are different. |
+| | IFSC | text, shown in capitals, hint "On your cheque book, or in your bank's app." | 4 letters, a zero, 6 letters or digits | An IFSC looks like HDFC0001234. |
+
+- Button "Send to Razorpay". Beside it "Not now", to Payouts. Under it: "Every owner gets an email about this, and no payout leaves for 24 hours."
+- PAN and account number never go in the address, in the browser's storage, in a log or in an error report. The fields switch off autofill, and are emptied once sent.
+- **Done:** Payouts, with "Sent. Razorpay is checking your details." **Refused:** the message above the button or under its field, and nothing typed is lost.
+- **Connection lost:** "We could not tell whether it was sent. Look at Payouts before you try again." No automatic second try.
+- **An account exists,** in any state: the address shows only "Your bank" with "The account ending {accountLast4} stays in use until you save.", and
+  "Change bank account", which asks with the modal of section 7 and sends `PUT /v1/payout-account/bank`. Done: "Changed. No payout leaves before {changedAt + 24 h}."
+  With `needs_attention` it adds: "If your bank details are right, the trouble is with your PAN or legal name. Those cannot be changed here yet."
+
+### 3.9 Sales report (`/dashboard/money/report`)
+
+**Question:** how did we do in this period, on which days, and which events did it? **Permission:** `order.read`. **Data:** `GET /v1/reports/sales`, `GET /v1/events` for the filter.
+
+| Order | Block | Exact content |
+|---|---|---|
+| 1 | Filters | Period and Event, both kept in the address (`period=`, or `from=&to=`; `eventId=`) |
+| 2 | Tickets sold | The number, large. "{from} to {to}, days in India." Below it, when above 0: "{n} of them refunded since", "{amount} sold outside Kataar's payments, not in the receipt" |
+| 3 | Day by day | A stroke per day (`DayStrokes`, section 7). Above it the chosen day: "Sat, 10 Jan: 42 tickets, ₹37,800 sold, ₹1,800 refunded". The best day is chosen at first |
+| 4 | Receipt | The receipt of 3.6 for the period, one per currency |
+| 5 | By event | The rows of 3.6 with "{n} tickets" added, most tickets first. Left out when one event is chosen |
+| 6 | Every day | Folded: a table of day, tickets, sold, refunded. Days without either are left out |
+
+- **Period:** Last 7 days, Last 30 days (default), This month, Last month, Choose dates (two presses, 366 days at most). Up to 92 days there is a stroke per day, above that one
+  per week: "Week from 5 Jan: ...".
+- **A sale counts on the day it was made, a refund on the day it was given.** So a finished period never changes. A sentence under block 4 says so.
+- Tickets include free and box office ones. Money is only what came through Kataar, so that it agrees with the Money page.
+
+**Primary action:** "Download orders", under block 2, quiet and not raised. It gives a CSV of the orders in the chosen period and event. The button is busy until the file is there, then "Downloaded".
+Hint: "Has your buyers' names and email addresses. Share it with care."
+Columns: Order, Sold at, Status, Event, Event starts, Buyer, Email, Tickets, Currency, Total, Refunded, Fee, GST on fee, Yours, Payment company, Payment id. Amounts are plain numbers with decimals.
+
+| State | What is shown |
+|---|---|
+| Loading | First time: strokes. After a filter: the old figures stay, dimmed, "Looking" is announced |
+| Nothing in the period | "Nothing sold in these days." and "Look at the last 30 days". Blocks 3 to 6 and the download are left out |
+| Only refunds in the period | Blocks 2 to 6 as usual, with 0 tickets |
+| Nothing ever sold | "No sales yet. The first ticket starts this report." |
+| Error | The message and "Try again". Filters stay as set |
+| Download failed | Beside its button: "The file could not be made. Try again." The report stays |
+| Refused | "Your role cannot see sales" |
+
+**Phone:** 1 (two buttons side by side, opening sheets), 2, 3, 4, 5, 6. **Wide:** 2, 3, 5, 6 left; 4 right.
+
+### 3.10 API keys (`/dashboard/settings/developers`, first panel)
+
+**Question:** which programs can act for us, and are they still used? **Permission:** `api_key.manage`. **Data:** `GET`, `POST /v1/api-keys`, `DELETE /v1/api-keys/:id`.
+
+1. Panel "API keys", with "New key" at its end. Under the title: "A key lets your own software sell, refund and read orders. Keep it out of websites and apps."
+2. "New key" opens one field in place: "Name", hint "What will use it, for example Box office till." Button "Create key", and "Cancel".
+3. After creating, the field gives way to the new key (`SecretOnce`, section 7): "Copy this key now. It is not shown again."
+4. Rows, newest first: name, "{start}... Created {createdAt}. Last used {lastRequest}." or "Never used.", and "Revoke", which asks with the modal of section 7.
+
+| State | What is shown |
+|---|---|
+| Loading, error | The panel says "Loading", or the message and "Try again" |
+| Empty | "No keys yet. You need one only to connect your own software." |
+| Name missing | "Give the key a name." |
+| Creating failed | The message under the field; the name stays |
+| Lost connection while creating | "We could not tell whether a key was made. If a new one is in the list, revoke it: its secret is gone." The list loads again |
+| Revoked | The row goes, "{name} no longer works" is said above the list |
+
+**Primary action:** "Create key", only while the field is open. **Phone:** "Revoke" on its own line under the details.
+
+### 3.11 Webhooks (same page, second panel, and `/dashboard/settings/developers/webhooks/<id>`)
+
+**Question:** does our software hear about each sale, and if not, why? **Permission:** `webhook.manage`. **Data:** the webhook routes of section 4.
+On the Developers page:
+
+1. Panel "Webhooks", with "Add an address" at its end. Under the title: "We tell your software the moment something is booked or cancelled. If it does not answer, we keep trying for 3 days."
+2. Rows: the address without `https://`, then the events and how it is doing: "Booking confirmed, booking cancelled. Last one delivered {when}." or, in amber, "Last one failed {when}.", or
+   "Nothing sent yet.", or "Off". The whole row opens its page.
+3. **Empty:** "No addresses yet. Add one to hear about bookings as they happen."
+
+"Add an address" opens in place:
+
+| Field | Control | Rule | Message |
+|---|---|---|---|
+| Address | text, "https://" as placeholder | https, and reachable from the internet | Use a full address that starts with https://. / The API's message, when it refuses the address |
+| Tell it about | two checkboxes: "A booking is confirmed", "A booking is cancelled" | at least one, both set at first | Choose at least one. |
+
+Button "Add address". Then the signing secret (`SecretOnce`): "Copy this signing secret now. It is not shown again. With it your software can check that a message is really from Kataar."
+"I have saved it" leads to the page of the address.
+
+**One address:**
+
+| Order | Block | Exact content |
+|---|---|---|
+| 1 | Heading | The address, "On" or "Off", and "Turn off" (asks, section 7) or "Turn on" |
+| 2 | Try it | "Send a test". Hint: "Sends a made-up booking, marked as a test." |
+| 3 | Deliveries | Newest first, 50 at a time, "Show more". Tabs: All, Failed (`?state=failed`) |
+| 4 | Settings | Address, events, "Save". Then "Remove this address" (asks) |
+
+A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, and "Send again" at its end.
+
+| `state` | Text | "Send again" |
+|---|---|---|
+| `waiting`, 0 tries | "Waiting to be sent" | no |
+| `waiting`, 1 or more | "Trying again. {n} tries so far, the last answer was {status}." | no |
+| `delivered` | "Delivered, answer {status}", and "after {n} tries" above 1 | yes |
+| `failed` | Amber: "Gave up after {n} tries. The last answer was {status}." | yes |
+
+- No `responseStatus`: "there was no answer" in place of "the last answer was {status}".
+- "Send again" makes a new row at the top and does not ask. Under the list, once: "Your software may get the same booking twice, so it should check the id."
+- While something at the top is waiting and the page is visible, ask again every 3 s for the first 30 s after a test or "Send again", then every 15 s.
+
+| State | What is shown |
+|---|---|
+| No deliveries | "Nothing sent yet. Send a test to see whether it works." |
+| No failed ones | "Nothing failed." |
+| Off | "Off. Bookings made now are not sent, and are not sent later either." "Send a test" and "Send again" are disabled |
+| Test delivered | The row says it. No celebration: the answer code is the news |
+| Loading, error | As in 3.10. A failed action says so beside its button |
+| Unknown address | "We could not find this webhook address." Link to Developers |
+
+**Primary action:** "Send a test" while nothing was delivered yet, after that none. **Phone:** 1, 2, 3, 4; a delivery has event and time on line 1, state on line 2, "Send again" on line 3.
+**Refused, both panels:** "Your role cannot see developer settings".
+
+### 3.12 Activity (`/dashboard/settings/activity`)
+
+**Question:** who did this, and when? **Permission:** `audit.read`. **Data:** `GET /v1/audit-events`.
+
+1. Two filters in the address: Person ("Everyone", then people, API keys and "Kataar") and Kind (below).
+2. Entries under a heading per day in the person's timezone: "Today", "Yesterday", "Sat, 10 Jan 2027". An entry is one sentence with the names in bold, and the time at its end. What it was done to is
+   a link when it has a page (event, order, team, developers).
+3. "Show older" while `nextCursor` is set. New entries do not push in by themselves; reloading shows them.
+
+**Primary action:** none. Nothing here can be changed or removed, and the page says so once, at the end: "Entries cannot be changed or deleted, not even by an owner."
+
+**Kind starts at "Everything except sales".** Every ticket sale writes an entry, and one flash sale would bury a changed role under ten thousand rows.
+
+| Kind | `action` | Sentence, after the name of who did it |
+|---|---|---|
+| Events | `event.created`, `event.updated` | created {event}, changed the draft of {event} |
+| | `event.published` | put {event} on sale |
+| | `event.sales_closed`, `event.sales_reopened` | closed sales for {event}, reopened sales for {event} |
+| | `event.description_changed` | changed the description of {event} |
+| | `venue.created` | added the venue {venue}, {capacity} places |
+| Refunds | `booking.refunded` | refunded {amount} on order {reference} |
+| | `refund.retried` | tried the refund of {amount} on order {reference} again |
+| Team | `invitation.created`, `invitation.cancelled` | invited {email} as {role}, cancelled the invitation for {email} |
+| | `member.added` | joined as {role}, or added {name} as {role} when someone else did it |
+| | `member.role_updated` | changed {name} from {role} to {role} |
+| | `member.removed` | removed {name}, or left the team when it was themselves |
+| Organization | `organization.created`, `organization.updated` | opened the store, renamed the organization to {name} |
+| Payouts | `payout.created`, `payout.failed` | made a payout of {amount}, could not send a payout of {amount} |
+| | `payout_account.created`, `payout_account.change_requested`, `payout_account.changed` | set up payouts to the account ending {last4}, asked to change the bank account to the one ending {last4}, changed the bank account to the one ending {last4} |
+| Developers | `api_key.created`, `api_key.revoked` | made the API key {name}, revoked the API key {name} |
+| | `webhook.created`, `webhook.updated`, `webhook.removed` | added, changed or removed the webhook address {host} |
+| | `webhook.turned_on`, `webhook.turned_off` | turned the webhook address {host} on or off |
+| Downloads | `orders.downloaded` | downloaded the orders from {from} to {to} |
+| Sales | `booking.created` | sold {amount}, order {reference}, or gave out free tickets, order {reference} |
+
+- Who: a person's name, or their email without one; "API key {name}"; "Kataar" for `system`. Someone who left keeps their name. What no longer has a name shows its kind and the last 8
+  characters of its id: "event 9F2C41AB".
+- An action this version does not know shows its own name in plain type, never an empty row.
+
+| State | What is shown |
+|---|---|
+| Loading | Strokes. After a filter the old entries stay, dimmed |
+| Nothing matches | "Nothing like that yet." and "Clear filters" |
+| Empty | Cannot happen: opening the store is the first entry |
+| Error | The message and "Try again". For "Show older" beside its button, and the entries stay |
+| Refused | "Your role cannot see the activity" |
+
+**Phone:** filters as two buttons, then sentence, with the time under it. **Wide:** the time stands in a narrow column on the right.
+
 ## 4. API
 
 **Discover, venues and creating** (types in `packages/shared/src/contracts/discover.ts` and `catalog.ts`):
@@ -522,6 +789,23 @@ be changed here." and a link to it.
 
 **Later:** `DELETE /v1/events/:id` for drafts, `category` and `city` on `ShowRow`, `city` on `TicketView`, a request key that makes `POST /v1/events` safe to repeat, an event kept off
 Discover.
+
+**Business tools (3.8 to 3.12).** Permissions first: `payout.read` for owner, admin and finance, `payout_account.manage` for owner only (so `admin` can no longer be the whole list), `webhook.manage` for owner
+and admin. API keys get none of the three that manage something. Dates in the report are days in India, `YYYY-MM-DD`, both included.
+
+| Route | Permission | Answers |
+|---|---|---|
+| `GET /v1/payouts` | `payout.read` | `account`, `upcoming`, `payouts`, `elsewhere` |
+| `POST /v1/payout-account`, `PUT /v1/payout-account/bank` | `payout_account.manage`, people only | Nothing (204), so the page loads `GET /v1/payouts` again. A second `POST` answers 409 `payout_account.exists` |
+| `GET /v1/reports/sales?from&to&eventId` | `order.read` | Per currency a `Receipt` with `outsideMinor`; `tickets` and `refundedTickets`; per day `tickets`, `salesMinor`, `refundedMinor`; per event the same with a `Receipt` |
+| `GET /v1/reports/orders.csv?from&to&eventId` | `order.read`, writes `orders.downloaded` | The file. Text that starts with `=`, `+`, `-` or `@` is made harmless, because buyers choose their own names |
+| `GET`, `POST /v1/api-keys`, `DELETE /v1/api-keys/:id` | `api_key.manage` | exist |
+| `GET`, `POST /v1/webhooks`, `GET`, `PATCH`, `DELETE /v1/webhooks/:id` | `webhook.manage` | id, url, events, enabled, `lastDelivery`; the secret only from `POST` |
+| `GET /v1/webhooks/:id/deliveries?state&cursor` | `webhook.manage` | id, event, createdAt, state, `responseStatus`, tries; `nextCursor` |
+| `POST /v1/webhooks/:id/test`, `POST /v1/webhooks/:id/deliveries/:deliveryId/resend` | `webhook.manage` | The new delivery |
+| `GET /v1/audit-events?actor&kind&cursor` | `audit.read` | who did what to what, by name; `nextCursor` |
+
+**For the developer:** once payouts take money out of `organizer_payable`, `yoursMinor` may no longer be its plain balance. Leave payout entries out of it, or the receipt stops adding up.
 
 **The organizer and wallet reads.** Six reads. Types go in `packages/shared/src/contracts`, dates are `Date`. Money is an integer in minor units, always with `currency`.
 Every tenant query runs in `withTenant`. "Not yours" answers 404. Lists take `limit` (default 50, 1 to 100) and `cursor`, and answer `nextCursor: string | null`.
@@ -650,6 +934,13 @@ The UI agent decides how they move. Each must work with reduced motion and be an
 | Explore | A card's poster becomes the event page's poster | It is the same object, and Back returns to the same place in the list |
 | Create event | The poster takes the name and category as they are typed | The first sign that this is a real event |
 | Create event | Numbered seats draw as small rows of dots while the numbers are typed | A wrong number of rows is seen before it is saved |
+| Payouts | A payout opens into its paper slip in place, one at a time | It is the proof an accountant asks for |
+| Payouts | A changed state is announced and changes in place | "On its way" to "Paid" is the news of the page |
+| Set up payouts | PAN and IFSC turn to capitals as typed; the second account number is checked on leaving it | A wrong digit sends money to a stranger |
+| Sales report | Dragging, pointing or arrow keys along the strokes choose the day named above them | Exact figures without a tooltip under the finger |
+| API keys, webhooks | The secret stays until "I have saved it" is pressed | Shown once must not mean gone by accident |
+| Webhooks | A test's row appears as waiting at once, then takes its answer | The person is waiting for exactly this |
+| Activity | "Show older" adds below and keeps the place; a day's heading is not repeated | People read it like a diary |
 
 ## 6. Demo data
 
@@ -727,6 +1018,9 @@ going back, one refused refund, one late payment. Create the oldest first, becau
 - **The crowd:** while the demo runs, a buyer holds 1 to 4 seats at Midnight Qawwali about every 20 seconds. Most pay, some run out. It stops at 80% sold.
   This gives moving strokes without faking a number.
 
+**For the business tools:** Rang Bhavan has an active account ending 4821, Monsoon Jazz paid out with a reference, one older payout that failed and the one that followed it, one API key never
+used, and one webhook address with delivered, waiting and failed rows. Harbour Nights has no account, so its page shows the start.
+
 ## 7. Controls and questions
 
 Three shared components in `apps/web/src/common/components`, used by both sides. No new dependency.
@@ -738,7 +1032,16 @@ Three shared components in `apps/web/src/common/components`, used by both sides.
 - **Time picker:** a list every 15 minutes, 7:30 pm or 19:30 as in Preferences, scrolled to 7:00 pm at first. Any minute can be typed.
 - **Modal:** a real `<dialog>` opened as modal. Title, one or two sentences, two buttons. Focus starts on cancel; Escape, the backdrop and cancel all mean no. After
   confirming it stays open and busy until the answer, and shows an error inside. Focus returns to what opened it, or to the page if that is gone. On a phone it is a
-  sheet from below. It replaces `ConfirmButton`, which is deleted. Never two at once, and never for something that can be undone.
+  sheet from below. `ConfirmButton` is the button that opens it. Never two at once, and never for something that can be undone.
+
+**Added for the business tools.** Everything else there is `Panel`, `Rows`, `Row`, `Field`, `Select`, `Tabs`, `Notice`, `ConfirmButton`, `CopyButton`, `MoreButton`, `Waiting` and `Amount`.
+
+- **PaperSlip:** the paper of `ReceiptPaper` with its lines, total and note passed in. `ReceiptPaper` has its four lines built in, and a payout has one per event. `ReceiptPaper` then uses it, so
+  there is still one paper.
+- **DayStrokes:** a stroke per day or week, as tall as its tickets, the chosen one in ink and the rest quiet. `HouseLine` counts places in one house and has only three heights. A native
+  range input lies over the strokes, so finger, mouse, arrow keys and screen reader all work, and it speaks the day's sentence. A day without sales keeps a dot, so gaps show.
+- **SecretOnce:** the secret in full, wrapped and selectable, "Copy", and "I have saved it", which puts it away. Used by API keys and webhooks. `CopyButton` alone does not say that this is the only
+  chance. The secret is never put in the address or in storage.
 
 **Selects and pickers**
 
@@ -755,6 +1058,11 @@ Three shared components in `apps/web/src/common/components`, used by both sides.
 | Orders | Event | select with search | Every event (default) |
 | Team, member | Role of {name} | select, then "Change role" | their role |
 | Team, invite | Role | select, each with its one-line summary | Event manager |
+| Set up payouts | Business type | select | none chosen. The list is what the API accepts |
+| Sales report | Period | select, then date range | Last 30 days |
+| Sales report | Event | select with search | Every event (default) |
+| Activity | Person | select with search | Everyone (default) |
+| Activity | Kind | select | Everything except sales (default), Everything, then the kinds of 3.12 |
 | Preferences | Theme, Clock | select | saved value |
 | Preferences | Timezone | select with search | Same as this device (default) |
 
@@ -772,8 +1080,12 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 | Settings, organization: Leave | Leave {organization}? | You lose access at once. Only its owner or an admin can invite you back. | Leave (danger) | Stay |
 | Settings, security: Remove passkey | Remove {passkey name}? | You can no longer sign in with it. A code by email still works. | Remove (danger) | Keep |
 | Checkout: Let these tickets go | Let these tickets go? | They go back on sale at once, and someone else may take them. | Let them go (danger) | Keep them |
+| Payouts: Change bank account | Send payouts to the account ending {last 4 typed}? | It replaces the account ending {accountLast4}. No payout leaves for 24 hours, and every owner gets an email. | Change account | Keep the old one |
+| API keys: Revoke | Revoke {name}? | Whatever uses this key stops working at once. This cannot be undone. | Revoke (danger) | Keep |
+| Webhooks: Turn off | Turn off {host}? | Bookings made while it is off are not sent, and not sent later either. | Turn off (danger) | Keep it on |
+| Webhooks: Remove | Remove {host}? | Nothing more is sent to it, and its deliveries are no longer listed. This cannot be undone. | Remove (danger) | Keep |
 
-No question for: signing out, clearing filters, changing a role, removing an empty section, ending another session.
+No question for: sending a test or a delivery again, turning a webhook on, signing out, clearing filters, changing a role, removing an empty section, ending another session.
 
 ## 8. What is now, what is next
 
@@ -787,6 +1099,8 @@ No question for: signing out, clearing filters, changing a role, removing an emp
 
 **P0 that nobody asked for,** because the flow breaks without it: changing a draft (a typo would otherwise be permanent), "Few left" and "Sold out" in Explore, the "Yours"
 row in Explore, "Back to Explore" with its filters, "Change" links on Review.
+
+**Business tools,** part 3 of Phase 4, in this order: Payouts (3.8), Sales report (3.9), Developers (3.10, 3.11), Activity (3.12).
 
 **P1, next**
 
@@ -810,6 +1124,9 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 | Organizer | Who gave a refund, on the order page, from the audit log |
 | Organizer | Cancel free and box office orders, and refund every order of a cancelled event |
 | Organizer | Box office: sell or give tickets from the event page |
-| Organizer | Download orders and money as CSV |
-| Organizer | Audit log screen for `audit.read` |
-| Organizer | Payouts, with their own permission for Money |
+| Organizer | Correct the PAN, legal name or business type of a payout account |
+| Organizer | Automatic payouts for money taken through Stripe or in another currency |
+| Organizer | Download payouts as CSV, and a payout slip as PDF |
+| Organizer | A new signing secret for a webhook address without removing it |
+| Organizer | API keys that may do only some things, or end on a date |
+| Organizer | Download the activity |

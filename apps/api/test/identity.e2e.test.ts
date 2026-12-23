@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Client, createOrganizer, createTestApp, inviteMember, signUp, type TestApp, uniqueEmail } from '@test/support.js';
 
 interface AuditEvent {
-  orgId: string;
+  target: { id: string } | null;
   action: string;
 }
 
@@ -49,7 +49,7 @@ describe('identity, organizations and API keys (e2e)', () => {
     expect(listed.json<{ data: { id: string }[] }>().data.map((k) => k.id)).toEqual([id]);
     expect(listed.body).not.toContain(key);
 
-    const audit = (await withKey(key, '/v1/audit-events')).json<{ data: AuditEvent[] }>().data;
+    const audit = (await owner.request('GET', '/v1/audit-events')).json<{ data: AuditEvent[] }>().data;
     expect(audit.map((e) => e.action)).toEqual(
       expect.arrayContaining(['organization.created', 'member.added', 'api_key.created']),
     );
@@ -67,9 +67,10 @@ describe('identity, organizations and API keys (e2e)', () => {
     const orgB = await createOrg(ownerB, 'Org B');
     const keyB = await createKey(ownerB);
 
-    const seenByB = (await withKey(keyB.key, '/v1/audit-events')).json<{ data: AuditEvent[] }>().data;
+    const seenByB = (await ownerB.request('GET', '/v1/audit-events')).json<{ data: AuditEvent[] }>().data;
     expect(seenByB.length).toBeGreaterThan(0);
-    expect(seenByB.every((e) => e.orgId === orgB)).toBe(true);
+    const seen = seenByB.map(({ target }) => target?.id);
+    expect([seen.includes(orgB), seen.includes(orgA)]).toEqual([true, false]);
 
     const keysSeenByB = (await ownerB.request('GET', '/v1/api-keys')).json<{ data: { id: string }[] }>().data;
     expect(keysSeenByB.map((k) => k.id)).toEqual([keyB.id]);

@@ -48,4 +48,11 @@ describe('HTTP protections (e2e)', () => {
       expect(res.statusCode).toBe(404);
     }
   });
+
+  it("limits organizers' own webhook routes, which only share their address with the payment ones", async () => {
+    const remoteAddress = clientAddress();
+    const ask = () => testApp.http.inject({ method: 'POST', url: '/v1/webhooks/0197b7a2-0000-7000-8000-000000000000/test', remoteAddress });
+    for (let i = 0; i < 3; i++) expect((await ask()).statusCode).toBe(401);
+    expect((await ask()).statusCode).toBe(429);
+  });
 });

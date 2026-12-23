@@ -1,6 +1,6 @@
 import { DISCOVER_SORTS, EVENT_CATEGORIES, MAX_SEARCH } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
-import { addDays, type DayRange, rangeInWords, todayIn, weekday } from '@/common/helpers/calendar';
+import { addDays, type DayRange, rangeInWords, readRange, todayIn, weekday } from '@/common/helpers/calendar';
 import { type Filters, NAMED_DAYS, type NamedDays, type Price, PRICES, type Results } from '@/modules/explore/types';
 
 const PAGE_SIZE = 24;
@@ -28,15 +28,6 @@ export function parseFilters(address: Address): Filters {
 }
 
 const known = <T extends string>(list: readonly T[], value: string): T | null => list.find((item) => item === value) ?? null;
-
-const readRange = (from: string, to: string): DayRange | null => (isDay(from) && isDay(to) && from <= to ? { from, to } : null);
-
-/** 31 February has the right shape, but comes back as another day. The years at both ends of the calendar have no day before or after. */
-function isDay(text: string): boolean {
-  if (!/^\d{4}-\d\d-\d\d$/.test(text)) return false;
-  if (text < '2000' || text >= '2100') return false;
-  return !Number.isNaN(Date.parse(`${text}T00:00:00Z`)) && addDays(text, 0) === text;
-}
 
 /** The address of a set of filters. Defaults are left out. */
 export function exploreHref({ q, category, city, when, price, sort }: Filters): string {

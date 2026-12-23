@@ -1,0 +1,96 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useCallback, useState } from 'react';
+import { Panel } from '@/common/components/panel';
+import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
+import { Notice } from '@/common/components/notice';
+import { Waiting } from '@/common/components/waiting';
+import { useAccount } from '@/common/hooks/use-account';
+import { useAction } from '@/common/hooks/use-action';
+import { useLoaded } from '@/common/hooks/use-loaded';
+import { orNull } from '@/common/services/api';
+import { Deliveries } from '@/modules/settings/components/deliveries';
+import { Refused } from '@/modules/settings/components/refused';
+import { WebhookForm } from '@/modules/settings/components/webhook-form';
+import { withoutScheme } from '@/modules/settings/helpers/webhook-words';
+import { fetchWebhook, removeWebhook, updateWebhook, type Webhook } from '@/modules/settings/services/webhooks-api';
+
+const DEVELOPERS = '/dashboard/settings/developers';
+
+export function WebhookPage({ id }: { id: string }) {
+  return useAccount().can('webhook.manage') ? <OneWebhook id={id} /> : <Refused to="developer settings" />;
+}
+
+function OneWebhook({ id }: { id: string }) {
+  const { data: loaded, error, reload } = useLoaded(useCallback(() => orNull(fetchWebhook(id)), [id]));
+  const [changed, setChanged] = useState<Webhook | null>(null);
+  if (loaded === null) {
+    return (
+      <section>
+        <h2 className="text-2xl font-bold">We could not find this webhook address.</h2>
+        <ActionLink href={DEVELOPERS}>Developers</ActionLink>
+      </section>
+    );
+  }
+  if (!loaded) return <Waiting error={error} onRetry={reload} />;
+  const webhook = changed ?? loaded;
+  return (
+    <>
+      <Heading webhook={webhook} onChanged={setChanged} />
+      <Deliveries key={String(webhook.enabled)} webhook={webhook} />
+      <Panel title="Settings">
+        <WebhookForm
+          button="Save"
+          done="Saved"
+          hint="The signing secret stays the same. If somebody else has it, remove this address and add a new one instead."
+          values={webhook}
+          onSave={async (values) => setChanged(await updateWebhook(id, values))}
+        />
+        <Remove webhook={webhook} />
+      </Panel>
+    </>
+  );
+}
+
+function Heading({ webhook: { id, url, enabled }, onChanged }: { webhook: Webhook; onChanged(webhook: Webhook): void }) {
+  const { busy, error, run } = useAction();
+  const turn = async (on: boolean) => onChanged(await updateWebhook(id, { enabled: on }));
+  return (
+    <section>
+      <ActionLink href={DEVELOPERS}>Developers</ActionLink>
+      <h2 className="mt-2 text-2xl font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">{withoutScheme(url)}</h2>
+      <div className="flex items-center gap-5">
+        <output className="font-medium">{enabled ? 'On' : 'Off'}</output>
+        {enabled ? (
+          <ConfirmButton danger title={`Turn off ${new URL(url).host}?`} body="Bookings made while it is off are not sent, and not sent later either." keep="Keep it on" onConfirm={() => turn(false)}>
+            Turn off
+          </ConfirmButton>
+        ) : (
+          <TextButton disabled={busy} onClick={() => void run(() => turn(true))}>
+            Turn on
+          </TextButton>
+        )}
+      </div>
+      {!enabled && <p className="text-mute">Bookings made now are not sent, and are not sent later either.</p>}
+      {error && <Notice error>{error}</Notice>}
+    </section>
+  );
+}
+
+function Remove({ webhook: { id, url } }: { webhook: Webhook }) {
+  const router = useRouter();
+  return (
+    <ConfirmButton
+      danger
+      title={`Remove ${new URL(url).host}?`}
+      body="Nothing more is sent to it, and its deliveries are no longer listed. This cannot be undone."
+      confirmLabel="Remove"
+      onConfirm={async () => {
+        await removeWebhook(id);
+        router.push(DEVELOPERS);
+      }}
+    >
+      Remove this address
+    </ConfirmButton>
+  );
+}

@@ -1,0 +1,820 @@
+// Made by scripts/generate.ts from openapi.json. Change the API, not this file.
+
+import { Client, type KataarOptions, part, type RequestOptions } from './client.ts';
+
+export interface Booking {
+  id: string;
+  holdId: string;
+  eventId: string;
+  /** In the currency's smallest unit, such as paise. */
+  totalMinor: number;
+  /** ISO 4217, such as INR. */
+  currency: string;
+  createdAt: string;
+  seatIds: string[];
+  generalAdmission: {
+    sectionId: string;
+    quantity: number;
+  }[];
+}
+
+export interface ChangedEvent {
+  venueId: string;
+  name: string;
+  description?: string;
+  category?: 'music' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'festival' | 'workshop' | 'talk' | 'other';
+  /** With its offset, such as 2027-01-10T19:30:00+05:30. */
+  startsAt: string;
+  /** How long a buyer has to pay. */
+  holdTtlSeconds?: number;
+  maxTicketsPerHold?: number;
+  ticketTypes: {
+    name: string;
+    /** In the currency's smallest unit, such as paise. */
+    priceMinor: number;
+    /** ISO 4217, such as INR. */
+    currency: string;
+    sectionIds: string[];
+  }[];
+  /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
+  version?: string;
+}
+
+export interface Checkout {
+  id: string;
+  holdId: string;
+  provider: 'razorpay' | 'stripe';
+  status: 'opening' | 'awaiting_payment' | 'completed' | 'refunding' | 'refunded' | 'failed' | 'expired';
+  /** In the currency's smallest unit, such as paise. */
+  amountMinor: number;
+  /** ISO 4217, such as INR. */
+  currency: string;
+  /** What the payment provider's own checkout needs to open. */
+  clientParams: Record<string, string> | null;
+  bookingId: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  expiresAt: string;
+  refunds: {
+    id: string;
+    reason: 'late_payment' | 'duplicate_payment' | 'organizer_request';
+    status: 'pending' | 'succeeded' | 'failed';
+    /** In the currency's smallest unit, such as paise. */
+    amountMinor: number;
+  }[];
+}
+
+export interface Event {
+  id: string;
+  venueId: string;
+  name: string;
+  description: string | null;
+  category: 'music' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'festival' | 'workshop' | 'talk' | 'other';
+  startsAt: string;
+  status: 'draft' | 'on_sale' | 'closed';
+  holdTtlSeconds: number;
+  maxTicketsPerHold: number;
+  publishedAt: string | null;
+  createdAt: string;
+  /** Differs after every change. */
+  version: string;
+  ticketTypes: {
+    id: string;
+    name: string;
+    /** In the currency's smallest unit, such as paise. */
+    priceMinor: number;
+    /** ISO 4217, such as INR. */
+    currency: string;
+    sectionIds: string[];
+  }[];
+}
+
+export interface EventRow {
+  capacity: number;
+  sold: number;
+  held: number;
+  available: number;
+  id: string;
+  name: string;
+  startsAt: string;
+  status: 'draft' | 'on_sale' | 'closed';
+  publishedAt: string | null;
+  venue: {
+    name: string;
+    /** IANA, such as Asia/Kolkata. */
+    timezone: string;
+  };
+  soldLastHour: number;
+  sales: {
+    /** In the currency's smallest unit, such as paise. */
+    grossMinor: number;
+    /** ISO 4217, such as INR. */
+    currency: string;
+  } | null;
+}
+
+export interface Hold {
+  id: string;
+  eventId: string;
+  status: 'active' | 'confirmed' | 'released' | 'expired';
+  /** In the currency's smallest unit, such as paise. */
+  totalMinor: number;
+  /** ISO 4217, such as INR. */
+  currency: string;
+  seatIds: string[];
+  generalAdmission: {
+    sectionId: string;
+    quantity: number;
+  }[];
+  expiresAt: string;
+}
+
+export interface NewEvent {
+  venueId: string;
+  name: string;
+  description?: string;
+  category?: 'music' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'festival' | 'workshop' | 'talk' | 'other';
+  /** With its offset, such as 2027-01-10T19:30:00+05:30. */
+  startsAt: string;
+  /** How long a buyer has to pay. */
+  holdTtlSeconds?: number;
+  maxTicketsPerHold?: number;
+  ticketTypes: {
+    name: string;
+    /** In the currency's smallest unit, such as paise. */
+    priceMinor: number;
+    /** ISO 4217, such as INR. */
+    currency: string;
+    sectionIds: string[];
+  }[];
+}
+
+export interface NewHold {
+  seatIds?: string[];
+  generalAdmission?: {
+    sectionId: string;
+    quantity: number;
+  }[];
+}
+
+export interface NewVenue {
+  name: string;
+  city?: string;
+  /** IANA, such as Asia/Kolkata. */
+  timezone: string;
+  sections: {
+    name: string;
+    kind: 'reserved' | 'general_admission';
+    /** For a reserved section, front row first. */
+    rows?: {
+      label: string;
+      seats: number;
+    }[];
+    /** For a standing section. */
+    capacity?: number;
+    placement?: {
+      x: number;
+      y: number;
+      rotation: number;
+      curveRadius?: number;
+      width?: number;
+      depth?: number;
+    };
+  }[];
+  stage?: {
+    label: string;
+    shape: 'rectangle' | 'ellipse';
+    x: number;
+    y: number;
+    width: number;
+    depth: number;
+  };
+}
+
+export interface Order {
+  id: string;
+  /** What people read out to each other. */
+  reference: string;
+  status: 'sold' | 'refunding' | 'refunded';
+  /** The payment provider would not send the money back, so it is still owed. */
+  refundRefused: boolean;
+  createdAt: string;
+  event: {
+    id: string;
+    name: string;
+    startsAt: string;
+    /** IANA, such as Asia/Kolkata. */
+    timezone: string;
+  };
+  /** Null when you placed it yourself. */
+  buyer: {
+    name: string;
+    email: string;
+  } | null;
+  tickets: number;
+  /** In the currency's smallest unit, such as paise. */
+  totalMinor: number;
+  /** ISO 4217, such as INR. */
+  currency: string;
+  provider: 'razorpay' | 'stripe' | null;
+  venue: string;
+  checkoutId: string | null;
+  lines: {
+    id: string;
+    section: string;
+    seat: {
+      row: string;
+      number: number;
+    } | null;
+    ticketType: string;
+    /** In the currency's smallest unit, such as paise. */
+    priceMinor: number;
+    cancelled: boolean;
+  }[];
+  payment: {
+    provider: 'razorpay' | 'stripe';
+    providerPaymentId: string | null;
+    /** In the currency's smallest unit, such as paise. */
+    feeMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    gstMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    yoursMinor: number;
+  } | null;
+  refunds: {
+    id: string;
+    reason: 'late_payment' | 'duplicate_payment' | 'organizer_request';
+    status: 'pending' | 'succeeded' | 'failed';
+    /** In the currency's smallest unit, such as paise. */
+    amountMinor: number;
+    /** ISO 4217, such as INR. */
+    currency: string;
+    providerRefundId: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }[];
+}
+
+export interface OrderRow {
+  id: string;
+  /** What people read out to each other. */
+  reference: string;
+  status: 'sold' | 'refunding' | 'refunded';
+  /** The payment provider would not send the money back, so it is still owed. */
+  refundRefused: boolean;
+  createdAt: string;
+  event: {
+    id: string;
+    name: string;
+    startsAt: string;
+    /** IANA, such as Asia/Kolkata. */
+    timezone: string;
+  };
+  /** Null when you placed it yourself. */
+  buyer: {
+    name: string;
+    email: string;
+  } | null;
+  tickets: number;
+  /** In the currency's smallest unit, such as paise. */
+  totalMinor: number;
+  /** ISO 4217, such as INR. */
+  currency: string;
+  provider: 'razorpay' | 'stripe' | null;
+}
+
+export interface Payouts {
+  now: string;
+  account: {
+    status: 'checking' | 'active' | 'needs_attention';
+    holderName: string;
+    accountLast4: string;
+    changedAt: string;
+  } | null;
+  upcoming: {
+    event: {
+      id: string;
+      name: string;
+      startsAt: string;
+      /** IANA, such as Asia/Kolkata. */
+      timezone: string;
+    };
+    /** In the currency's smallest unit, such as paise. */
+    amountMinor: number;
+    payableAt: string;
+  }[];
+  payouts: {
+    id: string;
+    status: 'pending' | 'sent' | 'paid' | 'failed';
+    /** In the currency's smallest unit, such as paise. */
+    amountMinor: number;
+    /** ISO 4217, such as INR. */
+    currency: string;
+    bankReference: string | null;
+    createdAt: string;
+    paidAt: string | null;
+    events: {
+      id: string;
+      name: string;
+      /** In the currency's smallest unit, such as paise. */
+      amountMinor: number;
+    }[];
+  }[];
+  elsewhere: {
+    /** ISO 4217, such as INR. */
+    currency: string;
+    /** In the currency's smallest unit, such as paise. */
+    amountMinor: number;
+  }[];
+}
+
+export interface Problem {
+  statusCode: number;
+  /** Stable, to decide by. Only broken business rules have one, such as `hold.sold_out`. */
+  code?: string;
+  message: string | string[];
+  details?: Record<string, unknown>;
+}
+
+/** sales - refunded - fee - gst = yours, always. */
+export interface Receipt {
+  /** ISO 4217, such as INR. */
+  currency: string;
+  /** In the currency's smallest unit, such as paise. */
+  salesMinor: number;
+  /** In the currency's smallest unit, such as paise. */
+  refundedMinor: number;
+  /** In the currency's smallest unit, such as paise. */
+  feeMinor: number;
+  /** In the currency's smallest unit, such as paise. */
+  gstMinor: number;
+  /** In the currency's smallest unit, such as paise. */
+  yoursMinor: number;
+}
+
+export interface SalesReport {
+  everSold: boolean;
+  tickets: number;
+  refundedTickets: number;
+  totals: {
+    /** ISO 4217, such as INR. */
+    currency: string;
+    /** In the currency's smallest unit, such as paise. */
+    salesMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    refundedMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    feeMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    gstMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    yoursMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    outsideMinor: number;
+  }[];
+  days: {
+    day: string;
+    /** ISO 4217, such as INR. */
+    currency: string;
+    tickets: number;
+    /** In the currency's smallest unit, such as paise. */
+    salesMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    refundedMinor: number;
+  }[];
+  shows: {
+    /** ISO 4217, such as INR. */
+    currency: string;
+    /** In the currency's smallest unit, such as paise. */
+    salesMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    refundedMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    feeMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    gstMinor: number;
+    /** In the currency's smallest unit, such as paise. */
+    yoursMinor: number;
+    tickets: number;
+    event: {
+      id: string;
+      name: string;
+      startsAt: string;
+      /** IANA, such as Asia/Kolkata. */
+      timezone: string;
+    };
+  }[];
+}
+
+export interface Venue {
+  id: string;
+  name: string;
+  city: string | null;
+  /** IANA, such as Asia/Kolkata. */
+  timezone: string;
+  capacity: number;
+  stage: {
+    label: string;
+    shape: 'rectangle' | 'ellipse';
+    x: number;
+    y: number;
+    width: number;
+    depth: number;
+  } | null;
+  createdAt: string;
+  sections: {
+    id: string;
+    name: string;
+    kind: 'reserved' | 'general_admission';
+    capacity: number;
+    placement: {
+      x: number;
+      y: number;
+      rotation: number;
+      curveRadius?: number;
+      width?: number;
+      depth?: number;
+    } | null;
+  }[];
+}
+
+export interface WebhookMessage {
+  /** The same for every try, so it tells a repeat from something new. */
+  id: string;
+  type: 'booking.confirmed' | 'booking.cancelled' | 'test';
+  createdAt: string;
+  data: {
+    bookingId: string;
+    orderId: string;
+    eventId: string;
+    ticketCount: number;
+    /** In the currency's smallest unit, such as paise. */
+    totalMinor: number;
+    /** ISO 4217, such as INR. */
+    currency: string;
+  };
+}
+
+class Venues {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /** List your venues. */
+  list(options?: RequestOptions): Promise<{
+    venues: {
+      id: string;
+      name: string;
+      city: string | null;
+      /** IANA, such as Asia/Kolkata. */
+      timezone: string;
+      capacity: number;
+      sections: {
+        id: string;
+        name: string;
+        kind: 'reserved' | 'general_admission';
+        capacity: number;
+      }[];
+    }[];
+  }> {
+    return this.#client.request('GET', `/v1/venues`, { ...options });
+  }
+
+  /** Add a venue with its seats. */
+  create(body: NewVenue, options?: RequestOptions): Promise<Venue> {
+    return this.#client.request('POST', `/v1/venues`, { body, ...options });
+  }
+
+  /** Read one venue. */
+  get(id: string, options?: RequestOptions): Promise<Venue> {
+    return this.#client.request('GET', `/v1/venues/${part(id)}`, { ...options });
+  }
+}
+
+class Events {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /** List your events and how they sell. */
+  list(query: {
+    limit?: number;
+    cursor?: string;
+    when?: 'upcoming' | 'draft' | 'over';
+  } = {}, options?: RequestOptions): Promise<{
+    now: string;
+    shows: EventRow[];
+    /** Send it back as `cursor` for the next page. Null on the last one. */
+    nextCursor: string | null;
+  }> {
+    return this.#client.request('GET', `/v1/events`, { query, ...options });
+  }
+
+  /** Create a draft event. */
+  create(body: NewEvent, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events`, { body, ...options });
+  }
+
+  /** Read one event as it is set up. */
+  get(id: string, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('GET', `/v1/events/${part(id)}`, { ...options });
+  }
+
+  /** Replace a draft. */
+  change(id: string, body: ChangedEvent, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}`, { body, ...options });
+  }
+
+  /**
+   * Put a draft on sale.
+   * From then on its seats and prices are fixed.
+   */
+  publish(id: string, body: {
+    /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
+    version?: string;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/publish`, { body, ...options });
+  }
+
+  /** Stop selling. */
+  close(id: string, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/close`, { ...options });
+  }
+
+  /** Sell again. */
+  reopen(id: string, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/reopen`, { ...options });
+  }
+
+  /** Change the description, also while on sale. */
+  describe(id: string, body: {
+    description: string | null;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/description`, { body, ...options });
+  }
+
+  /** How one event sells, section by section. */
+  sales(id: string, options?: RequestOptions): Promise<{
+    now: string;
+    show: EventRow;
+    description: string | null;
+    holdTtlSeconds: number;
+    maxTicketsPerHold: number;
+    sections: {
+      capacity: number;
+      sold: number;
+      held: number;
+      available: number;
+      id: string;
+      name: string;
+      kind: 'reserved' | 'general_admission';
+      ticketType: string;
+      /** In the currency's smallest unit, such as paise. */
+      priceMinor: number;
+      /** ISO 4217, such as INR. */
+      currency: string;
+    }[];
+    money: Receipt | null;
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/sales`, { ...options });
+  }
+
+  /** Places left in each section. */
+  availability(eventId: string, options?: RequestOptions): Promise<{
+    eventId: string;
+    sections: {
+      sectionId: string;
+      kind: 'reserved' | 'general_admission';
+      capacity: number;
+      available: number;
+    }[];
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(eventId)}/availability`, { ...options });
+  }
+
+  /** Every seat of a section and whether it is free. */
+  seats(eventId: string, query: {
+    sectionId: string;
+  }, options?: RequestOptions): Promise<{
+    seats: {
+      seatId: string;
+      rowLabel: string;
+      seatNumber: number;
+      available: boolean;
+    }[];
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(eventId)}/seats`, { query, ...options });
+  }
+}
+
+class Holds {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /**
+   * Hold seats or places for a buyer.
+   * All of them or none. They are free again when the hold expires.
+   */
+  place(eventId: string, body: NewHold, options?: RequestOptions): Promise<Hold> {
+    return this.#client.request('POST', `/v1/events/${part(eventId)}/holds`, { body, ...options });
+  }
+
+  /**
+   * Sell a hold outside of Kataar.
+   * For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead.
+   */
+  confirm(id: string, options?: RequestOptions): Promise<Booking> {
+    return this.#client.request('POST', `/v1/holds/${part(id)}/confirm`, { ...options });
+  }
+
+  /** Give a hold back. */
+  release(id: string, options?: RequestOptions): Promise<void> {
+    return this.#client.request('DELETE', `/v1/holds/${part(id)}`, { ...options });
+  }
+}
+
+class Checkouts {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /**
+   * Take payment for a hold.
+   * Answers 201 with a new checkout, or 200 with the one this hold already has.
+   */
+  start(holdId: string, body: {
+    provider: 'razorpay' | 'stripe';
+  }, options?: RequestOptions): Promise<Checkout> {
+    return this.#client.request('POST', `/v1/holds/${part(holdId)}/checkout`, { body, ...options });
+  }
+
+  /** Read one checkout. */
+  get(id: string, options?: RequestOptions): Promise<Checkout> {
+    return this.#client.request('GET', `/v1/checkouts/${part(id)}`, { ...options });
+  }
+
+  /**
+   * Refund a whole order.
+   * The tickets stop working at once. The money arrives when the payment provider pays it out.
+   */
+  refund(id: string, options?: RequestOptions): Promise<Checkout> {
+    return this.#client.request('POST', `/v1/checkouts/${part(id)}/refund`, { ...options });
+  }
+}
+
+class Refunds {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /** Try a refused refund again. */
+  retry(id: string, options?: RequestOptions): Promise<Checkout> {
+    return this.#client.request('POST', `/v1/refunds/${part(id)}/retry`, { ...options });
+  }
+}
+
+class Orders {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /** List orders, newest first. */
+  list(query: {
+    limit?: number;
+    cursor?: string;
+    eventId?: string;
+    status?: 'sold' | 'refunding' | 'refunded';
+    /** Only orders whose money the payment provider would not send back. */
+    refundRefused?: 'true' | 'false';
+    /** Part of the buyer's email address, or the order's reference. */
+    q?: string;
+  } = {}, options?: RequestOptions): Promise<{
+    orders: OrderRow[];
+    /** Send it back as `cursor` for the next page. Null on the last one. */
+    nextCursor: string | null;
+  }> {
+    return this.#client.request('GET', `/v1/orders`, { query, ...options });
+  }
+
+  /** Read one order with its buyer and tickets. */
+  get(id: string, options?: RequestOptions): Promise<Order> {
+    return this.#client.request('GET', `/v1/orders/${part(id)}`, { ...options });
+  }
+}
+
+class Money {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /** What you earned, in all and per event. */
+  earned(options?: RequestOptions): Promise<{
+    totals: {
+      /** ISO 4217, such as INR. */
+      currency: string;
+      /** In the currency's smallest unit, such as paise. */
+      salesMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      refundedMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      feeMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      gstMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      yoursMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      owedToBuyersMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      outsideMinor: number;
+    }[];
+    shows: {
+      /** ISO 4217, such as INR. */
+      currency: string;
+      /** In the currency's smallest unit, such as paise. */
+      salesMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      refundedMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      feeMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      gstMinor: number;
+      /** In the currency's smallest unit, such as paise. */
+      yoursMinor: number;
+      event: {
+        id: string;
+        name: string;
+        startsAt: string;
+        /** IANA, such as Asia/Kolkata. */
+        timezone: string;
+      };
+    }[];
+  }> {
+    return this.#client.request('GET', `/v1/money`, { ...options });
+  }
+
+  /** What was paid to your bank, and what comes next. */
+  payouts(options?: RequestOptions): Promise<Payouts> {
+    return this.#client.request('GET', `/v1/payouts`, { ...options });
+  }
+}
+
+class Reports {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /** Sales by day and by event. */
+  sales(query: {
+    /** A day in India, included. */
+    from: string;
+    /** A day in India, included. At most a year after `from`. */
+    to: string;
+    eventId?: string;
+  }, options?: RequestOptions): Promise<SalesReport> {
+    return this.#client.request('GET', `/v1/reports/sales`, { query, ...options });
+  }
+
+  /** Every order of a period as CSV. */
+  ordersFile(query: {
+    /** A day in India, included. */
+    from: string;
+    /** A day in India, included. At most a year after `from`. */
+    to: string;
+    eventId?: string;
+  }, options?: RequestOptions): Promise<string> {
+    return this.#client.request('GET', `/v1/reports/orders.csv`, { query, ...options });
+  }
+}
+
+/** Your organization's side of Kataar. */
+export class Kataar {
+  readonly venues: Venues;
+  readonly events: Events;
+  readonly holds: Holds;
+  readonly checkouts: Checkouts;
+  readonly refunds: Refunds;
+  readonly orders: Orders;
+  readonly money: Money;
+  readonly reports: Reports;
+
+  constructor(options: KataarOptions) {
+    const client = new Client(options);
+    this.venues = new Venues(client);
+    this.events = new Events(client);
+    this.holds = new Holds(client);
+    this.checkouts = new Checkouts(client);
+    this.refunds = new Refunds(client);
+    this.orders = new Orders(client);
+    this.money = new Money(client);
+    this.reports = new Reports(client);
+  }
+}

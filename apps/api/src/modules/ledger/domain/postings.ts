@@ -75,6 +75,24 @@ export function refundPaidPostings(totalMinor: number): Posting[] {
   ];
 }
 
+/** The buyer's bank sent a refund back: the gateway holds the money again, and it is owed to the buyer again. */
+export function refundReturnedPostings(totalMinor: number): Posting[] {
+  return paymentToRefundPostings(totalMinor);
+}
+
+/** An organizer's share leaves for their bank account: we owe them less, and the gateway holds that much less. */
+export function payoutPostings(amountMinor: number): Posting[] {
+  return [
+    { account: 'organizer_payable', amountMinor },
+    { account: 'gateway_clearing', amountMinor: -amountMinor },
+  ];
+}
+
+/** A payout did not leave: undoes `payoutPostings`. */
+export function payoutReturnedPostings(amountMinor: number): Posting[] {
+  return payoutPostings(amountMinor).map(({ account, amountMinor: minor }) => ({ account, amountMinor: -minor }));
+}
+
 /** Throws unless the entry has at least two non-zero integer lines that sum to zero. A failure here is a bug. */
 export function assertBalanced(postings: Posting[]): void {
   if (postings.length < 2) throw new Error('A journal entry needs at least two lines');

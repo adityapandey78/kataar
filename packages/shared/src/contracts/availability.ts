@@ -1,3 +1,11 @@
+import type { SectionKind } from '../constants/event.ts';
+
+/** Places left as counts, for organizers. */
+export interface EventAvailability {
+  eventId: string;
+  sections: { sectionId: string; kind: SectionKind; capacity: number; available: number }[];
+}
+
 export interface AvailabilityDelta {
   /** Seat indexes. */
   taken: number[];

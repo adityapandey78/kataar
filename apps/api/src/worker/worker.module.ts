@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Module, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { Admin } from '@platformatic/kafka';
+import { ClockModule } from '@/common/clock/clock.js';
 import { DbModule } from '@/common/db/db.module.js';
 import { BOOKING_EVENTS_TOPIC } from '@/common/events/domain-events.js';
 import { MailModule } from '@/common/mail/mail.module.js';
@@ -8,6 +9,9 @@ import { ENV, type Env } from '@/config/env.js';
 import { retryUntilDone } from '@/worker/helpers/until-stopped.js';
 import { BookingEmails } from '@/worker/services/booking-emails.js';
 import { OutboxRelay } from '@/worker/services/outbox-relay.js';
+import { WebhookFanOut } from '@/worker/services/webhook-fan-out.js';
+import { WebhookSender } from '@/worker/services/webhook-sender.js';
+import { WebhookTransport } from '@/worker/services/webhook-transport.js';
 
 /** Starts the relay and the consumers, and lets each finish what it is doing on shutdown. */
 @Injectable()
@@ -20,6 +24,8 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
     @Inject(ENV) private readonly env: Env,
     private readonly relay: OutboxRelay,
     private readonly emails: BookingEmails,
+    private readonly webhookFanOut: WebhookFanOut,
+    private readonly webhookSender: WebhookSender,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -33,7 +39,7 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
 
   private async run(signal: AbortSignal): Promise<void> {
     await retryUntilDone(signal, this.logger, () => this.createTopic());
-    await Promise.all([this.relay.run(signal), this.emails.run(signal)]);
+    await Promise.all([this.relay, this.emails, this.webhookFanOut, this.webhookSender].map((part) => part.run(signal)));
   }
 
   // ponytail: one replica, for the single local broker; production creates the topic with its infrastructure (Phase 8).
@@ -52,5 +58,5 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
   }
 }
 
-@Module({ imports: [ConfigModule, DbModule, MailModule], providers: [OutboxRelay, BookingEmails, WorkerRuntime] })
+@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule], providers: [OutboxRelay, BookingEmails, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
 export class WorkerModule {}

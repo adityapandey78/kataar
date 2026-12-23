@@ -1,5 +1,6 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
+import type { ApiKeyView, NewApiKey } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { apikey } from '@/common/db/schema/index.js';
@@ -20,7 +21,7 @@ export class ApiKeysService {
   ) {}
 
   /** Returns the full secret exactly once; only its hash is stored. */
-  async create(principal: Principal, name: string) {
+  async create(principal: Principal, name: string): Promise<NewApiKey> {
     const user = this.assertKeyManager(principal);
     const created = await this.auth.api.createApiKey({
       body: { name, organizationId: user.orgId, userId: user.userId },
@@ -34,7 +35,7 @@ export class ApiKeysService {
     return { id: created.id, name: created.name, key: created.key, start: created.start, createdAt: created.createdAt };
   }
 
-  list(principal: Principal) {
+  list(principal: Principal): Promise<ApiKeyView[]> {
     assertCan(principal, 'api_key.manage');
     return this.db
       .select({
@@ -53,7 +54,7 @@ export class ApiKeysService {
   async revoke(principal: Principal, keyId: string, headers: Headers): Promise<void> {
     const user = this.assertKeyManager(principal);
     const [key] = await this.db
-      .select({ id: apikey.id })
+      .select({ name: apikey.name })
       .from(apikey)
       .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.orgId)))
       .limit(1);
@@ -65,6 +66,7 @@ export class ApiKeysService {
       actor: { type: 'user', id: user.userId },
       action: 'api_key.revoked',
       target: { type: 'api_key', id: keyId },
+      metadata: { name: key.name },
     });
   }
 

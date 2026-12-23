@@ -1,7 +1,8 @@
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import { ConflictError } from '@/common/errors/domain-error.js';
-import { DB, PUBLIC_DB, type Db, type Tx } from '@/common/db/db.js';
+import { DB, PUBLIC_DB, REPORT_DB, type Db, type Tx } from '@/common/db/db.js';
 
 /** Postgres codes for "this transaction lost a race and was rolled back": deadlock, serialization failure, lock timeout. */
 const LOST_RACE_CODES = new Set(['40P01', '40001', '55P03']);
@@ -21,11 +22,18 @@ function someCause(error: unknown, fits: (cause: Error) => boolean): boolean {
   return false;
 }
 
+const inTenant = <T>(db: Db, orgId: string, fn: (tx: Tx) => Promise<T>, config?: PgTransactionConfig): Promise<T> =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
+    return fn(tx);
+  }, config);
+
 @Injectable()
 export class TenantDb {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(PUBLIC_DB) private readonly publicDb: Db,
+    @Inject(REPORT_DB) private readonly reportDb: Db,
   ) {}
 
   /**
@@ -35,12 +43,19 @@ export class TenantDb {
    */
   async withTenant<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     try {
-      return await this.db.transaction(async (tx) => {
-        await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
-        return fn(tx);
-      });
+      return await inTenant(this.db, orgId, fn);
     } catch (error) {
       if (isLostRace(error)) throw new ConflictError('busy.retry', 'Too many requests changed the same data at once; retry');
+      throw error;
+    }
+  }
+
+  /** `withTenant` for reading a lot: read-only and over connections of its own, so reports never keep a sale waiting. */
+  async forReport<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await inTenant(this.reportDb, orgId, fn, { accessMode: 'read only' });
+    } catch (error) {
+      if (isCrowded(error)) throw new ServiceUnavailableException('Too many reports are being made at once; try again in a moment');
       throw error;
     }
   }

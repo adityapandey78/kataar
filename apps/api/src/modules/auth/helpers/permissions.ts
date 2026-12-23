@@ -2,8 +2,8 @@ import { ForbiddenException } from '@nestjs/common';
 import { can, type Permission } from '@kataar/shared';
 import type { Principal } from '@/common/types/principal.js';
 
-/** Who has access is decided by people: a leaked API key must not be able to make itself permanent. */
-const NOT_FOR_API_KEYS: ReadonlySet<Permission> = new Set(['organization.update', 'team.manage', 'api_key.manage']);
+/** For people: a leaked API key must not be able to make itself permanent, send the money elsewhere, or read who is on the team. */
+const NOT_FOR_API_KEYS: ReadonlySet<Permission> = new Set(['organization.update', 'team.manage', 'api_key.manage', 'webhook.manage', 'audit.read', 'payout_account.manage']);
 
 /** Refuses a caller who may not do this for their organization. Which role may do what is in `@kataar/shared`. */
 export function assertCan(principal: Principal, permission: Permission): void {

@@ -1,0 +1,24 @@
+/** Everything that is written down about an organization, by the kind of thing it is. */
+export const AUDIT_ACTIONS = {
+  events: ['event.created', 'event.updated', 'event.published', 'event.sales_closed', 'event.sales_reopened', 'event.description_changed', 'venue.created'],
+  refunds: ['booking.refunded', 'refund.retried'],
+  team: ['invitation.created', 'invitation.cancelled', 'member.added', 'member.role_updated', 'member.removed'],
+  organization: ['organization.created', 'organization.updated'],
+  payouts: ['payout.created', 'payout.failed', 'payout_account.created', 'payout_account.change_requested', 'payout_account.changed'],
+  developers: ['api_key.created', 'api_key.revoked', 'webhook.created', 'webhook.updated', 'webhook.removed', 'webhook.turned_on', 'webhook.turned_off'],
+  downloads: ['orders.downloaded'],
+  sales: ['booking.created'],
+} as const;
+export type AuditKind = keyof typeof AUDIT_ACTIONS;
+export type AuditAction = (typeof AUDIT_ACTIONS)[AuditKind][number];
+export const AUDIT_KINDS = Object.keys(AUDIT_ACTIONS) as AuditKind[];
+
+/** One flash sale writes ten thousand sales, and a changed role should not drown in them. */
+export const NOT_SALES = 'not_sales';
+export type AuditFilter = AuditKind | typeof NOT_SALES;
+
+export const AUDIT_ACTOR_TYPES = ['user', 'api_key', 'system'] as const;
+export type AuditActorType = (typeof AUDIT_ACTOR_TYPES)[number];
+
+export const AUDIT_TARGET_TYPES = ['event', 'venue', 'booking', 'refund', 'invitation', 'member', 'organization', 'payout', 'payout_account', 'api_key', 'webhook'] as const;
+export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];

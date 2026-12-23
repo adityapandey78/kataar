@@ -15,7 +15,7 @@ export class RowDto {
   seats!: number;
 }
 
-const MAP_EDGE = 5_000;
+export const MAP_EDGE = 5_000;
 
 class MapPointDto {
   @IsNumber()

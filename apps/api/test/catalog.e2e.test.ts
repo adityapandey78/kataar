@@ -27,9 +27,9 @@ describe('catalog: venues and events (e2e)', () => {
     return event.id;
   };
   const actionsFor = async (id: string) =>
-    (await organizer.api('GET', '/v1/audit-events?limit=200'))
-      .json<{ data: { action: string; targetId: string }[] }>()
-      .data.filter((entry) => entry.targetId === id)
+    (await organizer.owner.request('GET', '/v1/audit-events?limit=100'))
+      .json<{ data: { action: string; target: { id: string } | null }[] }>()
+      .data.filter((entry) => entry.target?.id === id)
       .map(({ action }) => action);
 
   describe('venues', () => {
