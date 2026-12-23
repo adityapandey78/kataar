@@ -12,7 +12,7 @@ import { useRefresh } from '@/common/hooks/use-refresh';
 import { orNull } from '@/common/services/api';
 import { fetchOrder } from '@/common/services/sales';
 import { OrderScreen } from '@/modules/orders/components/order-screen';
-import { refundOrder } from '@/modules/orders/services/orders-api';
+import { refundOrder, retryRefund } from '@/modules/orders/services/orders-api';
 
 /** A refund settles within seconds or within days; the first is worth watching for. */
 const SETTLING_MS = 5_000;
@@ -24,7 +24,7 @@ export function OrderPage({ orderId }: { orderId: string }) {
 function OneOrder({ orderId }: { orderId: string }) {
   const { can } = useAccount();
   const { data: order, error: loadError, reload } = useLoaded(useCallback(() => orNull(fetchOrder(orderId)), [orderId]));
-  useRefresh(reload, { every: SETTLING_MS, running: order?.status === 'refunding' && !order.refundRefused });
+  useRefresh(reload, { every: SETTLING_MS, running: order?.refunds.some(({ status }) => status === 'pending') ?? false });
 
   if (order === null) {
     return (
@@ -38,21 +38,17 @@ function OneOrder({ orderId }: { orderId: string }) {
   if (!order) return <PageStatus error={loadError} />;
 
   const { checkoutId } = order;
-  const refund = async () => {
-    if (!checkoutId) return;
-    try {
-      await refundOrder(checkoutId);
-    } finally {
-      // Refused or lost on the way back, the order itself knows what happened
-      await reload();
-    }
-  };
+  // Refused or lost on the way back, the order itself knows what happened
+  const refund = () => (checkoutId ? refundOrder(checkoutId).finally(reload) : Promise.resolve());
+  const retry = () => Promise.all(order.refunds.filter(({ status }) => status === 'failed').map(({ id }) => retryRefund(id))).finally(reload);
   return (
     <OrderScreen
       order={order}
       mayRefund={can('order.refund') && order.status === 'sold' && checkoutId !== null}
+      mayRetry={can('order.refund') && order.refundRefused}
       outdated={loadError && <LoadError onRetry={reload}>{loadError}</LoadError>}
       onRefund={refund}
+      onRetry={retry}
     />
   );
 }

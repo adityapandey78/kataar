@@ -70,6 +70,7 @@ export class StoreService {
     );
   }
 
+  /** To a buyer, sales are closed once the event has started: nothing can be held after that. */
   event(orgId: string, eventId: string): Promise<EventDetails> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [event] = await tx
@@ -103,7 +104,7 @@ export class StoreService {
         .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
         .where(eq(eventSections.eventId, eventId))
         .orderBy(asc(venueSections.id));
-      return { ...event, sections };
+      return { ...event, status: event.startsAt > this.clock.now() ? event.status : 'closed', sections };
     });
   }
 }

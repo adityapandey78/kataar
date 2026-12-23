@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, pickSeat, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
 
 const PASSWORD = 'browser-test-password';
 
@@ -307,7 +307,7 @@ test('Back asks before it throws away an event, and one that could not go on sal
 test('a sale shows up backstage, and a refund undoes it', async ({ page, browser }) => {
   const show = await showOnSale();
   const theirs = await (await browser.newContext()).newPage();
-  await fakeRazorpay(theirs);
+  const razorpay = await fakeRazorpay(theirs);
   await theirs.goto(show.path);
   await theirs.getByRole('link', { name: 'Sign in to choose' }).click();
   const buyer = await signInWithCode(theirs);
@@ -335,6 +335,8 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   await order.click();
   await expect(page.getByRole('heading', { level: 1, name: buyer })).toBeVisible();
   await expect(page.getByText('Row B, seat 4')).toBeVisible();
+  // The buyer has no name, only a long address
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Refund ₹2,500' }).click();
   const question = page.getByRole('alertdialog', { name: 'Refund ₹2,500?' });
@@ -355,8 +357,52 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   await expect(page.getByRole('main')).toBeFocused();
   await expect(page.getByRole('button', { name: 'Refund ₹2,500' })).toHaveCount(0);
 
+  await razorpay.refundIs('failed');
+  const again = page.getByRole('button', { name: 'Try the refund again' });
+  await expect(page.getByText('is still owed to the buyer')).toBeVisible();
+  await again.click();
+  await expect(again).toHaveCount(0);
   await theirs.goto('/tickets');
   await expect(theirs.getByRole('heading', { name: 'Money coming back' })).toBeVisible();
+  await razorpay.refundIs('processed');
+  await expect(page.getByText('Refunded', { exact: true })).toBeVisible();
+});
+
+test('sales are closed and reopened, and the words about an event on sale put better', async ({ page, browser }) => {
+  const show = await showOnSale();
+  const theirs = await (await browser.newContext()).newPage();
+  await theirs.goto(show.path);
+  await theirs.getByRole('link', { name: 'Sign in to choose' }).click();
+  await signInWithCode(theirs);
+  await expect(theirs.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
+
+  await page.goto(`/login?next=/dashboard/shows/${show.eventId}`);
+  await page.getByRole('textbox', { name: 'Email' }).fill(show.email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, show.email);
+  await page.getByRole('button', { name: 'Close sales' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Close sales' }).click();
+  await expect(page.getByText('Sales closed', { exact: true })).toBeVisible();
+
+  // The buyer's page was open all along
+  await pickSeat(theirs, 'B', 4);
+  await expect(theirs.getByText('Sales have closed')).toBeVisible();
+
+  const change = page.getByRole('button', { name: 'Change what buyers read about this event' });
+  await change.click();
+  const about = page.getByRole('textbox', { name: 'About, optional' });
+  await expect(about).toBeFocused();
+  await about.fill('Two hours, no interval.');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Two hours, no interval.')).toBeVisible();
+  await expect(change).toBeFocused();
+
+  await page.getByRole('button', { name: 'Reopen sales' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reopen sales' }).click();
+  await expect(page.getByRole('button', { name: 'Close sales' })).toBeVisible();
+  await theirs.reload();
+  await expect(theirs.getByText('Two hours, no interval.')).toBeVisible();
+  await expect(theirs.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
 });
 
 test('a filter that has not been answered yet cannot be continued', async ({ page }) => {

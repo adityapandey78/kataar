@@ -174,6 +174,13 @@ export class FakePaymentProviders {
     // Test control, for load tests that drive the fake over HTTP: the buyer pays; answers the webhook to deliver.
     const buyerPays = /^\/test\/razorpay\/orders\/([^/]+)\/pay$/.exec(path);
     if (method === 'POST' && buyerPays) return reply(response, 200, this.razorpayPays(buyerPays[1] ?? ''));
+    // The newest refund of this order arrives or is refused; an error until there is one on its way.
+    const refundSettles = /^\/test\/razorpay\/orders\/([^/]+)\/refund\/(processed|failed)$/.exec(path);
+    if (method === 'POST' && refundSettles) {
+      const [, orderId, outcome] = refundSettles;
+      const waiting = [...this.refunds.values()].findLast((refund) => refund.status === 'pending' && this.payments.get(refund.paymentId)?.orderRef === orderId);
+      return reply(response, 200, this.razorpayRefundSettles(waiting?.id ?? 'refund yet', outcome as 'processed' | 'failed'));
+    }
     if (method === 'GET' && path === '/v1/payments') return this.razorpayListPayments(request, response, url.searchParams);
     if (method === 'GET' && path === '/v1/events') return this.stripeListSucceededEvents(request, response, url.searchParams);
     return reply(response, 404, { error: { description: `No fake for ${method} ${path}` } });
@@ -313,7 +320,7 @@ export class FakePaymentProviders {
   }
 
   private refundedSoFar(paymentId: string): number {
-    return this.refundsOf(paymentId).reduce((sum, refund) => sum + refund.amount, 0);
+    return this.refundsOf(paymentId).reduce((sum, refund) => sum + (refund.status === 'failed' ? 0 : refund.amount), 0);
   }
 
   /** Unique across fakes and runs, as the providers' own ids are: test files share one database. */

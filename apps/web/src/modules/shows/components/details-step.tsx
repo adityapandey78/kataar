@@ -1,11 +1,11 @@
-import { MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME } from '@kataar/shared';
-import { type EventCategory, EVENT_CATEGORIES, type HourCycle } from '@kataar/shared';
+import { type EventCategory, EVENT_CATEGORIES, type HourCycle, MAX_EVENT_NAME } from '@kataar/shared';
 import { DatePicker } from '@/common/components/date-picker';
-import { Field, TextArea } from '@/common/components/field';
+import { Field } from '@/common/components/field';
 import { Select } from '@/common/components/select';
 import { TimePicker } from '@/common/components/time-picker';
 import { CATEGORIES } from '@/common/constants/categories';
 import { addMonths, todayIn } from '@/common/helpers/calendar';
+import { AboutField } from '@/modules/shows/components/about-field';
 import type { EventForm } from '@/modules/shows/helpers/event-form';
 import type { StepProps } from '@/modules/shows/types';
 
@@ -34,22 +34,7 @@ export function DetailsStep({ form, errors, change, leaveField, hourCycle }: Ste
         </div>
         <p className="mt-1.5 text-[0.9375rem] text-mute">In the venue&apos;s local time.</p>
       </div>
-      <TextArea
-        label="About, optional"
-        rows={5}
-        value={form.about}
-        error={errors.about}
-        hint={
-          <span className="flex justify-between gap-4">
-            <span>Plain text. What happens, who it is for, how long it lasts.</span>
-            <span className="figures shrink-0">
-              {form.about.length} / {MAX_EVENT_DESCRIPTION}
-            </span>
-          </span>
-        }
-        onChange={(event) => change({ about: event.target.value })}
-        onBlur={() => leaveField('about')}
-      />
+      <AboutField value={form.about} error={errors.about} onChange={(about) => change({ about })} onBlur={() => leaveField('about')} />
     </>
   );
 }

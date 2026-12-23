@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertStartsInFuture, nextStatusOnPublish, validateEventSettings, validateTicketTypes, type TicketTypeSpec } from '@/modules/catalog/domain/event-rules.js';
+import { assertPublished, assertStartsInFuture, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -74,6 +74,16 @@ describe('nextStatusOnPublish', () => {
 
   it.each(['on_sale', 'closed'] as const)('refuses to publish an event that is %s', (status) => {
     expect(errorCode(() => nextStatusOnPublish(status))).toBe('event.not_draft');
+  });
+});
+
+describe('assertPublished', () => {
+  it.each(['on_sale', 'closed'] as const)('lets sales be closed or reopened while the event is %s', (status) => {
+    expect(() => assertPublished(status)).not.toThrow();
+  });
+
+  it('refuses a draft, which has no sales', () => {
+    expect(errorCode(() => assertPublished('draft'))).toBe('event.not_published');
   });
 });
 

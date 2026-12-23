@@ -85,6 +85,11 @@ export function nextStatusOnPublish(status: EventStatus): EventStatus {
   return 'on_sale';
 }
 
+/** Only what has been published has sales to close or open again. */
+export function assertPublished(status: EventStatus): void {
+  if (status === 'draft') throw new ConflictError('event.not_published', 'This event is still a draft, so it has no sales yet');
+}
+
 /** Someone may have bought at the date and prices of an event that has been on sale. */
 export function assertCanChange(status: EventStatus): void {
   if (status !== 'draft') throw new ConflictError('event.not_draft', `Only a draft event can be changed (it is ${status})`);

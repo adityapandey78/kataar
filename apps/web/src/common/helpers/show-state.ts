@@ -2,7 +2,7 @@ import { FEW_LEFT, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
 import { formatCount } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';
 
-export type ShowState = 'draft' | 'over' | 'closed' | 'sold_out' | 'all_taken' | 'nearly_gone' | 'on_sale';
+export type ShowState = 'draft' | 'over' | 'started' | 'closed' | 'sold_out' | 'all_taken' | 'nearly_gone' | 'on_sale';
 
 const OVER_AFTER_MS = SHOW_OVER_AFTER_HOURS * 3_600_000;
 
@@ -14,6 +14,7 @@ type Told = Pick<Show, 'status' | 'startsAt' | 'capacity' | 'held' | 'available'
 export function showState({ status, startsAt, capacity, held, available }: Told, now: string): ShowState {
   if (status === 'draft') return 'draft';
   if (isOver(startsAt, Date.parse(now))) return 'over';
+  if (Date.parse(now) >= Date.parse(startsAt)) return 'started';
   if (status === 'closed') return 'closed';
   if (available === 0) return held > 0 ? 'all_taken' : 'sold_out';
   return available <= capacity * FEW_LEFT ? 'nearly_gone' : 'on_sale';
@@ -25,6 +26,8 @@ export function stateLabel(state: ShowState, { held, available }: Pick<Show, 'he
       return 'Draft';
     case 'over':
       return 'Over';
+    case 'started':
+      return 'Started';
     case 'closed':
       return 'Sales closed';
     case 'sold_out':

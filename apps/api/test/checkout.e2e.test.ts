@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ReconciliationService } from '@/modules/checkout/services/reconciliation.service.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
@@ -40,6 +40,16 @@ describe('checkout (e2e)', () => {
 
   let driver: CheckoutDriver;
   const reconcile = () => testApp.app.get(ReconciliationService).runNow();
+
+  /** A sale whose refund the provider refused. */
+  const refusedRefund = async (provider: 'stripe' | 'razorpay' = 'stripe') => {
+    const sold = await driver.soldCheckout(provider);
+    fake.failNext(400);
+    await driver.refund(sold.checkout.id);
+    const refused = await driver.settled(sold.checkout.id, (current) => current.refunds[0]?.status === 'failed');
+    return { ...sold, refundId: refused.refunds[0]?.id ?? '' };
+  };
+  const retry = (refundId: string, by = organizer) => by.api('POST', `/v1/refunds/${refundId}/retry`);
 
   // --- opening a payment ---
 
@@ -295,6 +305,71 @@ describe('checkout (e2e)', () => {
       expect((await ledgerFor(checkout.id, refused.refunds[0]?.id ?? '')).refunds_payable).toBe(-checkout.amountMinor);
     });
 
+    describe('trying a refused refund again', () => {
+      it.each(['stripe', 'razorpay'] as const)('%s: sends the money once, however often it is asked', async (provider) => {
+        const { checkout, paymentId, refundId } = await refusedRefund(provider);
+
+        const answers = await Promise.all([retry(refundId), retry(refundId), retry(refundId)]);
+        expect(answers.map((res) => res.statusCode)).toEqual([202, 202, 202]);
+        const [sent] = await eventually(() => fake.refundsOf(paymentId), (found) => found.length > 0);
+        if (provider === 'razorpay') await driver.deliver(fake.razorpayRefundSettles(sent!.id));
+        const done = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+        expect(done).toMatchObject({ status: 'refunded', refunds: [{ id: refundId, status: 'succeeded' }] });
+        expect(fake.refundsOf(paymentId)).toHaveLength(1);
+        expect(await entriesFor(refundId)).toEqual(['sale_reversal', 'refund']);
+        expect((await ledgerFor(checkout.id, refundId)).refunds_payable ?? 0).toBe(0);
+        expect((await retry(refundId)).statusCode).toBe(202);
+        expect(fake.refundsOf(paymentId)).toHaveLength(1);
+      });
+
+      it('is not stopped by the first refusal arriving again', async () => {
+        const { checkout, paymentId } = await driver.soldCheckout('razorpay');
+        await driver.refund(checkout.id);
+        const [first] = await eventually(() => fake.refundsOf(paymentId), (found) => found.length > 0);
+        const refusal = fake.razorpayRefundSettles(first!.id, 'failed');
+        await driver.deliver(refusal);
+        const refundId = (await driver.settled(checkout.id, (current) => current.refunds[0]?.status === 'failed')).refunds[0]!.id;
+
+        await retry(refundId);
+        await driver.deliver(refusal);
+        const sent = await eventually(() => fake.refundsOf(paymentId), (found) => found.length === 2);
+        expect((await driver.getCheckout(checkout.id)).refunds).toMatchObject([{ status: 'pending' }]);
+        await driver.deliver(fake.razorpayRefundSettles(sent[1]!.id));
+
+        expect((await driver.settled(checkout.id, (current) => current.status === 'refunded')).status).toBe('refunded');
+      });
+
+      it('is offered even if the database failed while the refusal was written down', async () => {
+        const settle = vi.spyOn(testApp.app.get(RefundsService), 'settle').mockRejectedValueOnce(new Error('connection lost'));
+        const { refundId } = await refusedRefund();
+        expect(settle).toHaveBeenCalledTimes(2);
+        settle.mockRestore();
+        expect(refundId).not.toBe('');
+      });
+
+      it('stays owed when it is refused once more, and can be tried again', async () => {
+        const { checkout, refundId } = await refusedRefund();
+        fake.failNext(400);
+        await retry(refundId);
+        await eventually(async () => (await ownerQuery<{ attempt: number; status: string }>('select attempt, status from refunds where id = $1', [refundId]))[0], (row) => row?.attempt === 2 && row.status === 'failed');
+        expect((await ledgerFor(checkout.id, refundId)).refunds_payable).toBe(-checkout.amountMinor);
+
+        await retry(refundId);
+        expect((await driver.settled(checkout.id, (current) => current.status === 'refunded')).status).toBe('refunded');
+      });
+
+      it('is written down with who asked, and is not for another organization', async () => {
+        const { refundId } = await refusedRefund();
+        expect((await retry(refundId, await createOrganizer(testApp, 'stranger'))).statusCode).toBe(404);
+        expect((await (await inviteMember(testApp, organizer)).request('POST', `/v1/refunds/${refundId}/retry`)).statusCode).toBe(403);
+        await retry(refundId);
+
+        const audit = (await organizer.api('GET', '/v1/audit-events?limit=200')).json<{ data: { action: string; targetId: string }[] }>();
+        expect(audit.data.filter((entry) => entry.targetId === refundId).map((entry) => entry.action)).toEqual(['refund.retried']);
+      });
+    });
+
     it('records who refunded the booking in the audit trail', async () => {
       const { checkout } = await driver.soldCheckout('stripe');
 
@@ -379,6 +454,15 @@ describe('checkout (e2e)', () => {
       const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
 
       expect(refunded.refunds).toMatchObject([{ reason: 'organizer_request', status: 'succeeded' }]);
+    });
+
+    it('starts a second try that a crash left unstarted', async () => {
+      const { checkout, refundId } = await refusedRefund();
+      await ownerQuery("update refunds set status = 'pending', attempt = 2, created_at = now() - interval '16 minutes' where id = $1", [refundId]);
+
+      await reconcile();
+
+      expect((await driver.settled(checkout.id, (current) => current.status === 'refunded')).status).toBe('refunded');
     });
 
     it('runs every day', async () => {

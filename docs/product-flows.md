@@ -26,7 +26,8 @@ Written 2026-12-23, revised the same day after the first person used it. For the
 |---|---|---|
 | Draft | `status = draft` | Draft |
 | Over | `startsAt` + 12 h has passed | Over |
-| Closed | `status = closed` (no code sets this yet) | Sales closed |
+| Started | `startsAt` has passed: buyers can no longer buy online | Started |
+| Closed | `status = closed` | Sales closed |
 | Sold out | `available = 0` and `held = 0` | Sold out |
 | All taken | `available = 0` and `held > 0` | All taken, 6 being paid for |
 | Nearly gone | `available` is at most 10% of `capacity` | 5 left |
@@ -336,13 +337,15 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
-| 6 | Rules | "Up to {maxTicketsPerHold} tickets each. Seats are held for {holdTtlSeconds / 60} minutes." | any |
+| 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
+| 7 | Rules | "Up to {maxTicketsPerHold} tickets each. Seats are held for {holdTtlSeconds / 60} minutes." | any |
 
 **Live:** follow the store's existing seat stream (`useLiveAvailability`) as a bell only. On a message, ask for `/sales` again, at most once every
 3 s. Also ask every 15 s, because a held seat that becomes sold sends no message. The hook moves to `common`.
 
 **Primary action:** a draft has "Put on sale" (`catalog.write`, existing `POST /v1/events/:id/publish`), asking with the modal of section 7,
 and "Change" beside it, to `/edit`. Every other state has none.
+Until the event is over, the heading has "Close sales" or "Reopen sales" (`catalog.write`), which asks first.
 
 | State | What changes |
 |---|---|
@@ -352,7 +355,7 @@ and "Change" beside it, to `/edit`. Every other state has none.
 | Over | No live mark and no refresh. Block 2 says "{sold} of {capacity} sold". No attendance: nothing scans tickets yet |
 | Unknown address | "We could not find this event." Link to Events |
 
-**Phone:** 1, 2, 3, 4, 5, 6. **Wide:** 2, 3, 4 left; 5, 6 right.
+**Phone:** 1, 2, 3, 6, 4, 5, 7. **Wide:** 2, 3, 6, 4 left; 5, 7 right.
 
 ### 3.4 Orders (`/dashboard/orders`)
 
@@ -389,7 +392,7 @@ Refunds are always for the whole order. After it: "Going back to the buyer", tic
 |---|---|
 | Free or box office | No button. Box office: "Paid outside Kataar, so give it back where it was paid." |
 | Going back | "On its way. Banks usually take 5 to 7 working days." |
-| Refund refused | Amber: "{provider} refused this refund. {amount} is still owed to the buyer, and is counted under Money." No retry button: the API has none |
+| Refund refused | Amber: "{provider} refused this refund. {amount} is still owed to the buyer, and is counted under Money." With `order.refund`: "Try the refund again" (`POST /v1/refunds/:id/retry`), which does not ask first, since the refund was already decided |
 | Paid too late | No tickets. "The payment arrived after the seats were let go, so nothing was sold and the money goes back." |
 | `checkout.not_refundable`, or a lost connection | The API's message, then load the order again |
 
@@ -799,12 +802,11 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 | Both | Opening time for a sale, then the ready check |
 | Organizer | Delete a draft, and copy an event to a new date |
 | Organizer | Keep an unfinished event on this device |
-| Organizer | Stop and reopen sales (nothing can set `closed` today), and refuse sales once an event is over |
-| Organizer | Change the text of an event on sale, and its date with a message to every buyer |
+| Organizer | Change the name of an event on sale, and its date with a message to every buyer |
 | Organizer | Keep an event off Explore, sold by link only |
 | Organizer | Own poster image |
 | Organizer | Seat map editor, rows of different lengths, timezone, a page to manage venues |
-| Organizer | Try a refused refund again, or mark it as paid by hand |
+| Organizer | Mark a refused refund as paid by hand |
 | Organizer | Who gave a refund, on the order page, from the audit log |
 | Organizer | Cancel free and box office orders, and refund every order of a cancelled event |
 | Organizer | Box office: sell or give tickets from the event page |

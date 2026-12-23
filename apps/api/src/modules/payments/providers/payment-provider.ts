@@ -18,8 +18,8 @@ export interface ProviderPayment {
 }
 
 export interface RefundRequest {
-  /** Kataar's refund id: retrying with the same id never refunds twice. */
-  refundId: string;
+  /** Names this refund at the provider: asking again under the same name never refunds twice. */
+  refundRef: string;
   providerPaymentId: string;
   amountMinor: number;
 }
@@ -36,7 +36,7 @@ export type PaymentEvent =
       kind: 'refund_succeeded' | 'refund_failed';
       providerPaymentId: string;
       providerRefundId: string;
-      /** Kataar's refund id, or null for a refund made outside Kataar (the provider's dashboard). */
+      /** The `refundRef` it was asked for under, or null for a refund made outside Kataar (the provider's dashboard). */
       refundRef: string | null;
     };
 

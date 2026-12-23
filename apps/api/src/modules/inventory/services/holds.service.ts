@@ -8,7 +8,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
-import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import { holdTotal } from '@/modules/inventory/domain/pricing.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
@@ -127,7 +127,10 @@ export class HoldsService {
     const { seatIndexes, ...placed } = await this.tenantDb.withTenant(orgId, async (tx) => {
       const event = await findEventOnSale(tx, eventId);
       const request = normalizeHoldRequest(input, event);
-      if (buyerId !== null) await assertNoActiveHold(tx, eventId, buyerId);
+      if (buyerId !== null) {
+        assertNotStarted(event.startsAt, now);
+        await assertNoActiveHold(tx, eventId, buyerId);
+      }
 
       // 1. Check everything the buyer asked for is free, and price it.
       const seats = await lockFreeSeats(tx, eventId, request.seatIds, now);
@@ -209,7 +212,7 @@ export class HoldsService {
 
 async function findEventOnSale(tx: Tx, eventId: string) {
   const [event] = await tx
-    .select({ status: events.status, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold })
+    .select({ status: events.status, startsAt: events.startsAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold })
     .from(events)
     .where(eq(events.id, eventId));
   if (!event) throw new NotFoundException('Event not found');

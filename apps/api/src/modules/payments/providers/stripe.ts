@@ -51,10 +51,10 @@ export class StripeProvider implements PaymentProvider {
     const created = readResponse(
       'stripe',
       refund,
-      await this.call('/v1/refunds', `refund_${request.refundId}`, {
+      await this.call('/v1/refunds', `refund_${request.refundRef}`, {
         payment_intent: request.providerPaymentId,
         amount: String(request.amountMinor),
-        'metadata[kataar_refund_id]': request.refundId,
+        'metadata[kataar_refund_id]': request.refundRef,
       }),
     );
     switch (created.status) {

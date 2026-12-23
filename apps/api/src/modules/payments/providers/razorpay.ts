@@ -11,7 +11,7 @@ export interface RazorpayConfig {
 
 // Razorpay sends `notes` as an empty array when there are none.
 const notes = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).optional();
-const ourRefundId = (refundNotes: z.infer<typeof notes>) =>
+const ourRefundRef = (refundNotes: z.infer<typeof notes>) =>
   refundNotes && !Array.isArray(refundNotes) && typeof refundNotes.kataar_refund_id === 'string' ? refundNotes.kataar_refund_id : null;
 
 const order = z.object({ id: z.string() });
@@ -64,7 +64,7 @@ export class RazorpayProvider implements PaymentProvider {
     // No idempotency key for refunds either, so look for this refund before creating it: a retry finds the first.
     const paymentPath = `/v1/payments/${encodeURIComponent(request.providerPaymentId)}`;
     const existing = readResponse('razorpay', refundList, await this.call('GET', `${paymentPath}/refunds?count=100`)).items.find(
-      (item) => ourRefundId(item.notes) === request.refundId,
+      (item) => ourRefundRef(item.notes) === request.refundRef,
     );
     const result =
       existing ??
@@ -74,8 +74,8 @@ export class RazorpayProvider implements PaymentProvider {
         await this.call('POST', `${paymentPath}/refund`, {
           amount: request.amountMinor,
           speed: 'normal',
-          receipt: request.refundId,
-          notes: { kataar_refund_id: request.refundId },
+          receipt: request.refundRef,
+          notes: { kataar_refund_id: request.refundRef },
         }),
       );
 
@@ -139,7 +139,7 @@ export class RazorpayProvider implements PaymentProvider {
           kind: event === 'refund.processed' ? 'refund_succeeded' : 'refund_failed',
           providerPaymentId: refundEntity.payment_id,
           providerRefundId: refundEntity.id,
-          refundRef: ourRefundId(refundEntity.notes),
+          refundRef: ourRefundRef(refundEntity.notes),
         };
       default:
         return null;

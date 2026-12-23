@@ -43,14 +43,14 @@ export class ShowsService {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
       const [show] = await withSales(tx, found, now, seesMoney);
       if (!show) throw new NotFoundException('Event not found');
-      const [rules] = await tx.select({ holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold }).from(events).where(eq(events.id, eventId));
+      const [setup] = await tx.select({ description: events.description, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold }).from(events).where(eq(events.id, eventId));
       const sections = await sectionSales(tx, eventId, now);
       const [receipt] = seesMoney ? await receiptsByShow(tx, eventId) : [];
       return {
         now,
         // Counted once, so the show's numbers are always the sum of its sections
         show: { ...show, ...addUp(sections) },
-        ...rules!,
+        ...setup!,
         sections,
         money: receipt && receipt.salesMinor > 0 ? withoutKeys(receipt) : null,
       };

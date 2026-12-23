@@ -11,6 +11,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
+import { type RefundAttempt, refundRef, settles } from '@/modules/checkout/domain/refund-attempts.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { paymentToRefundPostings, refundPaidPostings, saleReversalPostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
@@ -25,19 +26,21 @@ export interface RefundOrder {
   amountMinor: number;
   currency: string;
   reason: RefundReason;
+  /** Which time it is sent to the provider. Optional, because workflows saved before retries existed do not have it. */
+  attempt?: number;
 }
 
-/** Wait between rounds of retries while a provider is down. */
+/** Wait between rounds of retries while a provider or the database is down. */
 const RETRY_ROUND_MS = 15 * 60 * 1000;
 
-const workflowIdOf = (order: RefundOrder) => `refund:${order.provider}:${order.providerPaymentId}`;
+const workflowIdOf = ({ provider, providerPaymentId, attempt = 1 }: RefundOrder) => `refund:${provider}:${refundRef(providerPaymentId, attempt)}`;
 
-/** What the provider said to a refund request. A refusal is an answer, not an error: retrying will not change it. */
+/** What the provider said to a refund request. A refusal is an answer, not an error: only a person tries again. */
 type ProviderAnswer = { outcome: 'succeeded' | 'pending'; providerRefundId: string } | { outcome: 'failed'; providerRefundId: null };
 
 /**
  * Returns one payment to its buyer, as a durable workflow: it survives a crash or restart at any point and carries on
- * from its last finished step. Its id comes from the payment, so asking for the same refund again starts nothing new.
+ * from its last finished step. Its id comes from the payment and the attempt, so asking for the same one again starts nothing new.
  */
 @Injectable()
 export class RefundsService {
@@ -108,20 +111,60 @@ export class RefundsService {
     if (refundOrder) await this.start(refundOrder);
   }
 
-  /** Starts the refund of a payment, or does nothing if it has already started. */
+  /**
+   * Sends a refund the provider refused once more, and returns its checkout. One that is on its way or has arrived stays
+   * as it is, so asking twice sends it once.
+   */
+  async retry(principal: Principal, refundId: string): Promise<string> {
+    assertCan(principal, 'order.refund');
+    const { orgId } = principal;
+    const { status, ...refund } = await this.tenantDb.withTenant(orgId, async (tx) => {
+      const [found] = await tx
+        .select({
+          status: refunds.status,
+          checkoutId: refunds.checkoutId,
+          provider: checkouts.provider,
+          providerPaymentId: refunds.providerPaymentId,
+          amountMinor: refunds.amountMinor,
+          currency: refunds.currency,
+          reason: refunds.reason,
+          attempt: refunds.attempt,
+        })
+        .from(refunds)
+        .innerJoin(checkouts, eq(checkouts.id, refunds.checkoutId))
+        .where(eq(refunds.id, refundId))
+        .for('update', { of: refunds });
+      if (!found) throw new NotFoundException('Refund not found');
+      if (found.status !== 'failed') return found;
+      const attempt = found.attempt + 1;
+      await tx.update(refunds).set({ status: 'pending', attempt, providerRefundId: null, updatedAt: this.clock.now() }).where(eq(refunds.id, refundId));
+      await this.audit.record(tx, orgId, {
+        actor: auditActorFor(principal),
+        action: 'refund.retried',
+        target: { type: 'refund', id: refundId },
+        metadata: { checkoutId: found.checkoutId, attempt, amountMinor: found.amountMinor, currency: found.currency },
+      });
+      return { ...found, status: 'pending' as const, attempt };
+    });
+    // Also when it was pending already: whoever asked first may have crashed before starting it.
+    if (status === 'pending') await this.start({ orgId, ...refund });
+    return refund.checkoutId;
+  }
+
+  /** Starts this attempt at a payment's refund, or does nothing if it has already started. */
   async start(order: RefundOrder): Promise<void> {
     await DBOS.startWorkflow(this.workflow, { workflowID: workflowIdOf(order) })(order);
   }
 
-  /** Records the outcome the provider reported for a refund. Repeated or late reports change nothing. */
-  settle(orgId: string, refundId: string, outcome: 'succeeded' | 'failed', providerRefundId: string | null): Promise<void> {
+  /** Records the outcome the provider reported for a refund. Repeated or outdated reports change nothing. */
+  settle(orgId: string, { refundId, attempt }: RefundAttempt, outcome: 'succeeded' | 'failed', providerRefundId: string | null): Promise<void> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [refund] = await tx
-        .select({ status: refunds.status, checkoutId: refunds.checkoutId, providerPaymentId: refunds.providerPaymentId, amountMinor: refunds.amountMinor, currency: refunds.currency })
+        .select({ status: refunds.status, attempt: refunds.attempt, checkoutId: refunds.checkoutId, providerPaymentId: refunds.providerPaymentId, amountMinor: refunds.amountMinor, currency: refunds.currency })
         .from(refunds)
         .where(eq(refunds.id, refundId))
         .for('update');
-      if (refund?.status !== 'pending') return;
+      if (!refund || !settles(refund, { outcome, attempt })) return;
 
       await tx
         .update(refunds)
@@ -139,8 +182,8 @@ export class RefundsService {
             );
           return;
         case 'failed':
-          // ponytail: a refused refund stays owed in the ledger (refunds_payable) and shows on its checkout; alert on
-          // it once there is alerting (Phase 6).
+          // ponytail: a refused refund stays owed in the ledger (refunds_payable) and shows on its order, where someone
+          // can try it again; alert on it once there is alerting (Phase 6).
           return;
       }
     });
@@ -193,19 +236,20 @@ export class RefundsService {
   }
 
   private async refund(order: RefundOrder): Promise<void> {
-    const refundId = await DBOS.runStep(() => this.tenantDb.withTenant(order.orgId, (tx) => this.record(tx, order)), { name: 'record' });
-    const answer = await this.sendUntilAnswered(order, refundId);
-    await DBOS.runStep(() => this.apply(order.orgId, refundId, answer), { name: 'apply' });
+    const refundId = await this.untilDone('record', () => this.tenantDb.withTenant(order.orgId, (tx) => this.record(tx, order)));
+    const attempt = { refundId, attempt: order.attempt ?? 1 };
+    const answer = await this.untilDone('send', () => this.send(order, attempt));
+    await this.untilDone('apply', () => this.apply(order.orgId, attempt, answer));
   }
 
   /**
    * A refund owed is never dropped: a few quick retries (about 15 s), then a durable wait and another round, until the
-   * provider answers. A failed step's error is replayed on recovery, so retrying must happen here, not by resuming.
+   * step works. One that ended in an error would stay "on its way" for good, because its workflow id is used up.
    */
-  private async sendUntilAnswered(order: RefundOrder, refundId: string): Promise<ProviderAnswer> {
+  private async untilDone<T>(name: string, step: () => Promise<T>): Promise<T> {
     for (;;) {
       try {
-        return await DBOS.runStep(() => this.send(order, refundId), { name: 'send', retriesAllowed: true, maxAttempts: 5, intervalSeconds: 1, backoffRate: 2 });
+        return await DBOS.runStep(step, { name, retriesAllowed: true, maxAttempts: 5, intervalSeconds: 1, backoffRate: 2 });
       } catch {
         await DBOS.sleep(RETRY_ROUND_MS);
       }
@@ -213,11 +257,11 @@ export class RefundsService {
   }
 
   /** Asks the provider to refund. Errors worth retrying are thrown, so the step retries them with backoff. */
-  private async send(order: RefundOrder, refundId: string): Promise<ProviderAnswer> {
+  private async send(order: RefundOrder, { refundId, attempt }: RefundAttempt): Promise<ProviderAnswer> {
     const provider = this.providers.find(order.provider);
     if (!provider) throw new Error(`Payments through ${order.provider} are not configured`);
     try {
-      const refund = await provider.refund({ refundId, providerPaymentId: order.providerPaymentId, amountMinor: order.amountMinor });
+      const refund = await provider.refund({ refundRef: refundRef(refundId, attempt), providerPaymentId: order.providerPaymentId, amountMinor: order.amountMinor });
       return { outcome: refund.status, providerRefundId: refund.providerRefundId };
     } catch (error) {
       if (error instanceof PaymentProviderError && !error.retryable) return { outcome: 'failed', providerRefundId: null };
@@ -225,15 +269,18 @@ export class RefundsService {
     }
   }
 
-  private async apply(orgId: string, refundId: string, answer: ProviderAnswer): Promise<void> {
+  private async apply(orgId: string, attempt: RefundAttempt, answer: ProviderAnswer): Promise<void> {
     switch (answer.outcome) {
       case 'succeeded':
       case 'failed':
-        return this.settle(orgId, refundId, answer.outcome, answer.providerRefundId);
+        return this.settle(orgId, attempt, answer.outcome, answer.providerRefundId);
       case 'pending':
         // The provider reports the outcome later, by webhook.
         await this.tenantDb.withTenant(orgId, (tx) =>
-          tx.update(refunds).set({ providerRefundId: answer.providerRefundId, updatedAt: this.clock.now() }).where(eq(refunds.id, refundId)),
+          tx
+            .update(refunds)
+            .set({ providerRefundId: answer.providerRefundId, updatedAt: this.clock.now() })
+            .where(and(eq(refunds.id, attempt.refundId), eq(refunds.attempt, attempt.attempt))),
         );
         return;
     }

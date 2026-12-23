@@ -27,6 +27,8 @@ export interface EventForm {
   holdSeconds: number;
 }
 
+export const aboutProblem = (words: string): string | null => (words.trim().length > MAX_EVENT_DESCRIPTION ? `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.` : null);
+
 export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, holdSeconds: 480 };
 
 /** What is wrong, by field. */
@@ -90,7 +92,8 @@ function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors
   const start = startOf(form, venue);
   if (!form.time) errors.time = 'Choose a start time.';
   else if (start !== null && start <= now) errors.time = 'That time has passed. Choose a later one.';
-  if (form.about.trim().length > MAX_EVENT_DESCRIPTION) errors.about = `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.`;
+  const tooLong = aboutProblem(form.about);
+  if (tooLong) errors.about = tooLong;
   return errors;
 }
 

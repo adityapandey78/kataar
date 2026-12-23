@@ -140,12 +140,17 @@ export async function buySeat(page: Page, row: string, number: number): Promise<
  * Stands in for Razorpay's hosted script: opening the window pays the order at the fake provider and delivers its
  * signed webhook to the API, as Razorpay would. `closeFirst` makes the buyer close the first window without paying.
  */
-export async function fakeRazorpay(page: Page, { closeFirst = false } = {}): Promise<void> {
+export async function fakeRazorpay(page: Page, { closeFirst = false } = {}) {
   const http = await request.newContext();
-  await page.exposeFunction('payAtFakeRazorpay', async (orderId: string) => {
-    const delivery = await post<{ body: string; headers: Record<string, string> }>(http, `${FAKE_URL}/test/razorpay/orders/${orderId}/pay`);
+  let paid = '';
+  const deliver = async (path: string) => {
+    const delivery = await post<{ body: string; headers: Record<string, string> }>(http, `${FAKE_URL}/test/razorpay/orders/${paid}/${path}`);
     const answer = await http.post(`${API_URL}/v1/webhooks/razorpay`, { data: Buffer.from(delivery.body), headers: delivery.headers });
     expect(answer.ok()).toBe(true);
+  };
+  await page.exposeFunction('payAtFakeRazorpay', async (orderId: string) => {
+    paid = orderId;
+    await deliver('pay');
   });
   await page.route('https://checkout.razorpay.com/v1/checkout.js', (route) =>
     route.fulfill({
@@ -162,4 +167,8 @@ export async function fakeRazorpay(page: Page, { closeFirst = false } = {}): Pro
         };`,
     }),
   );
+  return {
+    /** What became of the newest refund of the order paid last, once Kataar has asked for it. */
+    refundIs: (outcome: 'processed' | 'failed') => expect(() => deliver(`refund/${outcome}`)).toPass({ timeout: 10_000 }),
+  };
 }

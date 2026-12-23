@@ -15,7 +15,19 @@ export function isSeatFree(seat: { status: SeatStatus; holdExpiresAt: Date | nul
 }
 
 export function assertEventOnSale(status: EventStatus): void {
-  if (status !== 'on_sale') throw new ConflictError('hold.event_not_on_sale', `Tickets are not on sale (event is ${status})`);
+  switch (status) {
+    case 'on_sale':
+      return;
+    case 'draft':
+      throw new ConflictError('hold.event_not_on_sale', 'Tickets for this event are not on sale yet');
+    case 'closed':
+      throw new ConflictError('hold.event_not_on_sale', 'Sales for this event are closed');
+  }
+}
+
+/** Buyers buy online until the event starts. The organizer can go on selling at the door. */
+export function assertNotStarted(startsAt: Date, now: Date): void {
+  if (now.getTime() >= startsAt.getTime()) throw new ConflictError('hold.event_started', 'This event has started, so its tickets are no longer sold here');
 }
 
 export function assertConfirmable(hold: { status: HoldStatus; expiresAt: Date }, now: Date): void {

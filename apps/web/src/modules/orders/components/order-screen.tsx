@@ -1,5 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
+import { Button } from '@/common/components/button';
 import { CopyButton } from '@/common/components/copy-button';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
@@ -10,17 +11,21 @@ import { formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import { buyerName, orderStatus, PROVIDERS, REFUND_REASON_NAMES, REFUND_STATUS_NAMES } from '@/common/helpers/order-words';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
+import { useAction } from '@/common/hooks/use-action';
 import type { OrderDetails } from '@/common/services/sales';
 
 interface Props {
   order: OrderDetails;
   mayRefund: boolean;
+  mayRetry: boolean;
   /** Shown when the order could not be read again. */
   outdated: ReactNode;
-  onRefund(): Promise<void>;
+  onRefund(): Promise<unknown>;
+  /** Sends what was refused once more. */
+  onRetry(): Promise<unknown>;
 }
 
-export function OrderScreen({ order, mayRefund, outdated, onRefund }: Props) {
+export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, onRetry }: Props) {
   const { account } = useAccount();
   const { event, buyer, lines, totalMinor, currency, refunds } = order;
   const total = formatPrice(totalMinor, currency);
@@ -30,7 +35,7 @@ export function OrderScreen({ order, mayRefund, outdated, onRefund }: Props) {
       <ActionLink href="/dashboard/orders" className="-mt-4 mb-4">
         All orders
       </ActionLink>
-      <div className="grid items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="contents lg:block">
           <header>
             <h1 className="display text-[clamp(2.75rem,12.5vw,4.25rem)] break-words lg:text-[6rem]">{buyerName(buyer)}</h1>
@@ -50,6 +55,7 @@ export function OrderScreen({ order, mayRefund, outdated, onRefund }: Props) {
             <div className="mt-6 grid gap-5">
               {outdated}
               <Standing order={order} />
+              {mayRetry && <Retry onRetry={onRetry} />}
               {mayRefund && (
                 <div>
                   <ConfirmButton
@@ -121,6 +127,18 @@ function Standing({ order }: { order: OrderDetails }) {
     case 'refunded':
       return tooLate;
   }
+}
+
+function Retry({ onRetry }: Pick<Props, 'onRetry'>) {
+  const { busy, error, run } = useAction();
+  return (
+    <div className="grid justify-items-start gap-3">
+      <Button busy={busy} onClick={() => void run(onRetry)}>
+        Try the refund again
+      </Button>
+      {error && <Notice error>{error}</Notice>}
+    </div>
+  );
 }
 
 const Sentence = ({ children }: { children: ReactNode }) => <p className="max-w-xl text-lg leading-snug">{children}</p>;
