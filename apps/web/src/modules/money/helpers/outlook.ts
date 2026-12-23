@@ -1,20 +1,17 @@
 import { MIN_PAYOUT_MINOR, PAYOUT_COOLING_HOURS, PAYOUT_CURRENCY } from '@kataar/shared';
-import { formatDay, formatDayTime, formatMoney } from '@/common/helpers/format';
+import { formatDayTime, formatMoney } from '@/common/helpers/format';
+import { PAYOUT_ZONE, payoutDay } from '@/common/helpers/payout-day';
 import type { Account, Payouts } from '@/modules/money/services/payouts-api';
 
-/** Payouts are made by the clock in India. */
-const ZONE = 'Asia/Kolkata';
 const HOUR_MS = 3_600_000;
 
 const rupees = (minor: number) => formatMoney(minor, PAYOUT_CURRENCY);
 const total = (rows: { amountMinor: number }[]) => rows.reduce((sum, { amountMinor }) => sum + amountMinor, 0);
 
-export const payoutDay = (iso: string) => formatDay(iso, ZONE);
-
 /** When a payout may go to bank details given at `changedAt`. */
 export const coolingEnds = ({ changedAt }: Account) => new Date(new Date(changedAt).getTime() + PAYOUT_COOLING_HOURS * HOUR_MS);
 export const isCooling = (account: Account, now: string) => coolingEnds(account) > new Date(now);
-export const coolingEndsText = (account: Account) => formatDayTime(coolingEnds(account).toISOString(), ZONE);
+export const coolingEndsText = (account: Account) => formatDayTime(coolingEnds(account).toISOString(), PAYOUT_ZONE);
 
 /** What is not paid out yet, and the one thing worth knowing about it. */
 export function outlook({ now, account, upcoming }: Pick<Payouts, 'now' | 'account' | 'upcoming'>): { amountMinor: number; text: string } {

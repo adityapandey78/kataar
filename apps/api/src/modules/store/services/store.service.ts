@@ -6,6 +6,7 @@ import { DB, type Db } from '@/common/db/db.js';
 import { openingAhead } from '@/common/db/opening.js';
 import { events, eventSections, organization, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** How many upcoming events a store page lists. */
 const LISTED_EVENTS = 100;
@@ -26,6 +27,7 @@ export class StoreService {
     @Inject(DB) private readonly db: Db,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
+    private readonly placesLeft: PlacesLeftService,
   ) {}
 
   async find(slug: string): Promise<Store> {
@@ -48,9 +50,9 @@ export class StoreService {
   }
 
   // ponytail: the next 100 events, no paging; add a cursor when an organizer lists more than that at once.
-  upcomingEvents(orgId: string): Promise<ListedEvent[]> {
+  async upcomingEvents(orgId: string): Promise<ListedEvent[]> {
     const now = this.clock.now();
-    return this.tenantDb.withTenant(orgId, (tx) =>
+    const upcoming = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({
           id: events.id,
@@ -62,6 +64,8 @@ export class StoreService {
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           // One currency per event, so its smallest is simply its currency
           cheapest: { priceMinor: min(ticketTypes.priceMinor).mapWith(Number), currency: sql<string>`min(${ticketTypes.currency})` },
+          // Every section of the venue is on sale, so the venue's capacity is the event's
+          capacity: venues.capacity,
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
@@ -71,6 +75,8 @@ export class StoreService {
         .orderBy(asc(events.startsAt), asc(events.id))
         .limit(LISTED_EVENTS),
     );
+    const left = await this.placesLeft.of(upcoming.map(({ id, capacity }) => ({ id, orgId, capacity })));
+    return upcoming.map(({ capacity: _capacity, ...event }) => ({ ...event, left: left.get(event.id)! }));
   }
 
   /** To a buyer, sales are closed once the event has started: nothing can be held after that. */
@@ -95,7 +101,7 @@ export class StoreService {
         .where(and(eq(events.id, eventId), isPublished));
       if (!event) throw new NotFoundException('Event not found');
 
-      const sections = await tx
+      const rows = await tx
         .select({
           id: venueSections.id,
           name: venueSections.name,
@@ -104,13 +110,20 @@ export class StoreService {
           ticketType: ticketTypes.name,
           priceMinor: ticketTypes.priceMinor,
           currency: ticketTypes.currency,
+          placement: venueSections.placement,
         })
         .from(eventSections)
         .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
         .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
         .where(eq(eventSections.eventId, eventId))
         .orderBy(asc(venueSections.id));
-      return { ...event, status: event.startsAt > now ? event.status : 'closed', sections, now };
+      return {
+        ...event,
+        status: event.startsAt > now ? event.status : 'closed',
+        hasMap: rows.some(({ placement }) => placement !== null),
+        sections: rows.map(({ placement: _placement, ...section }) => section),
+        now,
+      };
     });
   }
 }

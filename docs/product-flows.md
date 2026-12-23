@@ -17,7 +17,7 @@ belongs to them: the business tools, part 3 of Phase 4.
   where the map can be moved, and "not allowed" on a seat that is taken.
 - **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. No others. The house line is
   the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
-  beside it as text. A house with more places than strokes is drawn in proportion.
+  beside it as text. A house with more places than strokes is drawn in proportion. In the organizer app it stands up once, when it arrives.
 - **The line picture** (2.4.2) is made of the same strokes, for buyers who wait. It is no chart: each stroke is a person ahead of them.
 - **Words:** the interface says **event** on both sides, because it now covers workshops and matches too. Change "show" to "event" (the noun
   only) wherever a screen still says it. Addresses stay as they are: `/dashboard/shows`.
@@ -26,6 +26,21 @@ belongs to them: the business tools, part 3 of Phase 4.
 - **Times:** event times, and when sales open, in the venue's timezone (`formatDayTime`), everything else in the person's (`formatWhen`).
 - **An event is over** 12 hours after it starts (`SHOW_OVER_AFTER_HOURS` in `packages/shared`). We store no end time, and people still need
   their ticket after the start.
+- **While something loads,** its place is there from the start and nothing below it moves when it arrives. Words are quiet bars, as long as the words will
+  be. A poster is a blank sheet with crop marks and a strip of the posters' inks; a ticket is one with nothing on it. Headings, labels and filters that are known are never drawn as bars.
+  Never an invented name, picture, price or code, and no button that does nothing. An event's own poster and light are known from its address, so they are never blank.
+  - All blank parts glow together: one slow light crosses the page every 2.6 seconds, with a rest in between.
+  - **Where nothing is known yet,** not even the layout, our loader stands alone in the middle of the page or of the box that waits: a window in the shape of a ticket, with our poster patterns
+    passing behind it. One on a screen, and never blank parts after it. After 2 seconds it says "Getting {what}".
+  - Nothing shows for the first 400 ms, counted from the press, so a fast answer does not flash. After 8 seconds the page's main part says "Still getting {what}. This is taking longer than it
+    should." After 20 seconds it becomes an error with "Try again". With reduced motion everything stands still. A change (buying, saving) is never given up by us, because nobody would know whether it happened.
+- **A pressed link answers at once.** A poster stays lit while the others go dark, a tab takes its line, a button stays down, any other link fades. After 300 ms the inks of the next sheet hang from
+  the top edge of the window until the page is there. Filters on the same page answer in place instead.
+- **When something did not load,** that part says "{What} did not load. {Why}" with "Try again", and the rest of the page goes on. The button says "Trying again" while it does, and the page tries by
+  itself once the connection is back. Not being able to ask who somebody is never counts as signed out: they stay where they are.
+- **When there is nothing,** the title says so, one sentence says what puts something here, and at most one button leads there. A line of 40 strokes shows why at a glance: all low for nothing yet,
+  a gap in the middle for nothing that matches, all tall for nothing left to do, tall behind a rope for not yours to see. On the first visit to My tickets and in a store without events a blank ticket
+  or a blank poster stands there instead.
 - **Permissions:** hide what a person may not do. A page opened by its address says which permission is missing. The API still refuses.
 
 **Event state**, one helper, first match wins:
@@ -118,7 +133,7 @@ The old landing page, moved whole except for these changes. **Question:** why se
 | Order | Block | Change |
 |---|---|---|
 | 1 | Header | "Kataar" to `/`, "Log in" to `/login`, "Open your store" to `/signup`. "My tickets" goes. Signed in with an organization: only "Open {organization}" to `/dashboard` |
-| 2 | Opening, with "Name your show" | Label becomes "Name your event". Main button "Open your store" to `/signup`, second "See a sale" to `#sale`. The demo store button goes |
+| 2 | Opening, with "Name your show" | Label becomes "Name your event". What is typed waits in this tab, and is the name in the first "Create event" form opened after signing up. Main button "Open your store" to `/signup`, second "See a sale" to `#sale`. The demo store button goes |
 | 3 | Doors | Removed. They are the first page now |
 | 4 | Sale, ticket, room | Same |
 | 5 | Closing | "Open your store" only |
@@ -212,9 +227,9 @@ never an error.
 
 | State | What is shown |
 |---|---|
-| Loading | First time: rendered already. After a filter: old results stay, dimmed, the count says "Looking". Never fake cards |
-| Nothing matches | "Nothing matches that." Then the set filters as chips with a cross each, and "Clear filters". When a city is set as well as something else: "Look in every city" |
-| No events at all | "Nothing on sale yet. New events appear here as soon as they are announced." |
+| Loading | On opening: heading, search and filters stand there at once, and eight blank sheets where the posters will be. Categories can be pressed; the search and the lists only when the events are there, because the page that brings them would lose what was typed. After a filter: old results stay, dimmed, the count says "Looking", and no blank sheets |
+| Nothing matches | "Nothing matches that", "One of these is too picky. Tap it to take it away." With a single filter only the second sentence. Then the set filters as chips with a cross each, and "Clear filters". When a city is set as well as something else: "Look in every city" |
+| No events at all | "Nothing on sale right now", "An empty stage. New events show up here as organizers add them." |
 | Error | The message and "Try again" where the results were. Filters stay as set |
 | Block 4 fails | Left out without a word |
 | "Show more" fails | Message beside the button, results stay |
@@ -227,13 +242,23 @@ and open as sheets from below. Sort moves to the count line. Search and the filt
 `/<store>/events/<id>` stays as it is, with these additions:
 
 - Above the title: "Back to Explore", to the last Explore address with its filters (kept in `sessionStorage`), shown once Explore was opened in this
-  tab.
+  tab. It goes back in the browser's history where it can, so the list opens at the same place, with every page that was opened.
 - Under the title: category, then "{venue}, {city}".
 - After date and venue: "About", with `description`, line breaks kept, plain text only, folded after 6 lines with "Read more". No description, no heading.
 - Last line of the page: "Sold by {store}. See everything they sell", to `/<store>`.
+- **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". Not once the event is over. More can be bought as usual.
+- **They are holding tickets for it:** in the same place, "You are already holding tickets for this event. Pay for them, or let them go, before you choose again.", with "Finish paying". It goes away by
+  itself when their time runs out. Nothing is asked for those who are signed out.
+- **"Sign in to choose"** leads back to the seats, not to the top of the page.
+- **Somebody else takes a seat they had chosen:** "Seat C12 has been taken. Choose another." More than two are counted instead of named.
+- **"Find a free seat"** marks the seat it found, for a finger and a mouse as well as for the keyboard.
+- **The map** opens with the whole venue in view. A tap where nobody sits goes to the nearest seats.
+- **Sold out:** "Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh."
 - After buying, the confirmed checkout page offers "Show ticket" first, "Back to Explore" second.
 
-The store page `/<store>` gains nothing but the header, city and category on its cards, and when sales open (2.3).
+The store page `/<store>` gains the header, city and category on its cards, when sales open, and what is sold out (2.3). It leads with the first event that still has tickets. When every event is sold
+out it leads with the first one, in grey, and its button says "Sold out, see the event" and is not pink. A store without events says "Nothing on sale right now", "When {store} adds an event, it shows up
+here.", with "See what else is on" to `/explore`.
 
 **When there is something to wait for,** one block stands between date and venue and the rest: the **moment**. It always has the same parts in the same places, so nothing
 below it moves when a new moment comes:
@@ -290,6 +315,7 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 | `inside` | It is your turn | 9:58, pink in the last minute | to choose | The poster fills it | One order, of up to {maxTicketsPerHold} tickets. Once they are held, you get separate time to pay. | In the bar, see below |
 | `inside`, all taken | same | same | same | The poster in grey | Every place is taken right now. When someone does not pay, their places come back here by themselves. | None |
 | `over` | Thank you for waiting | Your turn is over | Want more tickets? Join again | You walk out of the line | A turn ends after 10 minutes, or once you have bought. If you join again, you start at the end of the line. What you bought is in My tickets. | Join again |
+| `over`, with tickets | You have your tickets | You are going | Want more tickets? Join again | The poster fills it | Stalls B4, B5. If you join again, you start at the end of the line. | Show ticket, Join again |
 | `sold_out` | Every ticket is taken right now | Sold out | You stay number 48,210 | The line as long as it was, the poster in grey | Tickets come back when someone does not pay. The line then moves on, and this page moves with it. | None |
 
 - **Signed out:** the button is "Sign in to join" and leads back here. Before the opening the words end with "Sign in to join: it is one place for each account."
@@ -303,6 +329,36 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 - **When the turn ends** an open seat sheet closes and what was chosen is let go. Nothing had been held.
 - **Screen readers** hear each step once ("You are number 48,210 in line"), the turn and its last minute at once, and never the counting.
 
+#### 2.4.3 While the event page loads
+
+- **Pressed in a list:** the event's poster and light stand there at once, with bars for name, category, date and venue. What comes below them differs from event to event, so it is not guessed.
+- **An event that does not exist answers 200 with `noindex`,** not 404, because the page has started by the time we know. Accepted: a poster at once is worth more, and search engines leave the page out
+  either way. An unknown store still answers 404.
+- **The map** has its place from the first moment (`hasMap`), so the list of sections below it never moves. If it does not come, the box says "The map did not load. You can still choose from the list."
+  with "Try again". "Pick seats" opens the sheet at once, with the loader in it until the seats are there.
+- **Places left** are a bar until the number is known. When live updates do not arrive, the line goes away instead of promising a number.
+- **Until we know who somebody is,** and when we cannot find out, the page is as for someone signed in. Holding seats asks then. The header keeps the place of "Sign in" free and shows it only once it is
+  certain.
+
+#### 2.4.4 The checkout (`/<store>/checkout/<holdId>`)
+
+| State | What is shown |
+|---|---|
+| Loading | The loader alone. No ticket, clock or button: nobody should think one is broken |
+| Kataar does not answer, before the order is known | "We cannot reach Kataar right now. This page keeps trying." |
+| Kataar does not answer, while tickets are held | "No connection right now. This page keeps trying. Your tickets stay held until your time runs out." It says so after the second lost answer, and asks again every 3 to 6 seconds |
+| No such order | The API's message, and "See what this store has on" |
+| Tickets are held | Clock, ticket, and a card with "2 tickets", the seats by name on a phone (it covers the ticket there), the total, "Pay ₹5,000" and "Let these tickets go" |
+| Paying has started | Instead of "Let these tickets go", which the API now refuses: "You have started to pay, so these tickets stay held until the time runs out. If you do not finish, they go back on sale by themselves." |
+| Razorpay's window was closed | "The payment window is closed, and no payment has reached us. If money left your account, wait here and do not pay again." It can be opened again |
+| Paid | "You are in", at the top of the screen wherever they were, with "Show ticket" and "Back to Explore" |
+| Paid too late | "Refund on its way", "Refund sent" once it is, or "Refund not sent yet" when the provider refused it: "You are still owed this money." |
+| The organizer refunded it | "This order was refunded". "Its tickets no longer work. The refund is under My tickets." Button "My tickets" |
+| Razorpay's window did not open | "The payment window did not open. Nothing was charged. Check your connection and try again." The order can be paid again |
+| Razorpay says it was paid, and its signed message has not reached us | "Confirming your payment", "Razorpay says you have paid, and we are waiting for its confirmation. Do not pay again. This page changes by itself." No button |
+| The same after 30 seconds | "Still waiting for Razorpay. You can close this page. If the payment came in time, your tickets are in My tickets and in your email. If it came too late, you get all of it back." |
+| Any page broke | "This page did not load", "Something went wrong on our side. Tickets you have bought are safe. If you are holding tickets, their clock keeps running, so try again now." |
+
 ### 2.5 My tickets (`/tickets`)
 
 **Question:** what do I have, and what is next? **Permission:** signed in, own data only. **Data:** `GET /v1/account/tickets`.
@@ -313,7 +369,7 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 | 2 | Next up | The soonest event not over, as the large printed ticket: poster, name, date, time, venue, store name, "{n} tickets". Button "Show code" opens its first valid ticket. Other tickets of that event follow as stubs | There is one |
 | 3 | Also coming | One group per event, soonest first: name, date, venue, store name, then the existing stubs | More than one event |
 | 4 | Money coming back | Event, store, amount, reason in words, status in words, date asked | A refund exists that is not `succeeded`, or succeeded in the last 30 days |
-| 5 | More from {store} | Up to 4 posters with name, date and "From ₹900". Existing `GET /v1/store/:slug`, for at most 3 stores the person has tickets from. Events they already have are left out | Any left |
+| 5 | More from {store} | Up to 4 posters with name, date and "From ₹900". Existing `GET /v1/store/:slug`, for at most 3 stores the person has tickets from. Events they already have, and sold-out ones, are left out | Any left |
 | 6 | Been and gone | Folded. Groups as in block 3, newest first, in grey. Cancelled tickets keep their stamp | Any past event |
 
 An event whose tickets are all cancelled goes to block 6, never to "Next up". The passkey offer stays under block 2.
@@ -334,10 +390,14 @@ Refund words:
 
 | State | What is shown |
 |---|---|
-| Signed out | On to `/sign-in?next=/tickets` |
-| Loading | Heading and the line of strokes. No fake tickets |
-| Error | The message and "Try again". Tickets already on screen stay |
-| Empty | "No tickets yet". "When you buy one, it lands here." Button "Explore events", to `/explore` |
+| Signed out | On to `/sign-in?next=/tickets`. Only when that is certain: without a connection the page stays and says so |
+| Loading | Bars where the next event will stand, and one blank ticket. Nothing on it could be taken for a real one |
+| Error | "My tickets", the message and "Try again". Tickets already on screen stay |
+| Never bought | "No tickets yet". "Nothing in your pocket so far. When you buy a ticket, it lands here with its entry code." Button "Explore events", to `/explore`. Beside it a blank ticket with the name "You" |
+| Only past events | "Nothing coming up". "What you had before is further down. Ready for the next one?" Button "Explore events" |
+| `/<store>/tickets`, nothing from there | "No tickets from this store yet". "When you buy one, it lands here with its entry code." Button "See what this store has on" |
+| `/<store>/tickets/<id>`, not theirs | "This ticket is not in your account". "It may be under another email address. You are signed in as {email}." Button "All your tickets" |
+| `/<store>/tickets/<id>`, the event is over (12 hours after its start, by the server's clock) | The ticket in grey with "Over", and no code. "This one is over. We hope it was a good one." |
 | Block 5 fails | The block is left out. Tickets matter more |
 
 **Phone order:** 1, 2, 3, 4, 5, 6 in one column. On a wide screen, 2 is on the left and 1 and 4 are beside it.
@@ -369,6 +429,9 @@ Refund words:
 then the account button. Orders and Money need `order.read`, Team needs `team.manage`, Create event needs `catalog.write`. The button is left out
 on the Create event page itself.
 **Phone:** line 1 is the name, "+ Create" (read out as "Create event") and the account button. Line 2 is the five words, scrolling sideways if it must.
+**Before we know who somebody is** the header stands there in bars, the page's title in words, since the address tells it, and the loader under it. If we cannot find out, both stay, with "Your dashboard did not load. {Why}",
+"Try again" and "Log out". **A wrong address under `/dashboard`** keeps the header: "We could not find this page", with "Back to today". So does a page that breaks: "This page did not load".
+**An event, order, venue or webhook that is not there:** "We could not find this {event}", "It may belong to another organization of yours, or the link is not complete.", and the link to its list.
 **Account menu:** name, email, role, "Switch to {other organization}", Settings, Add an organization, "Switch to buying" to `/`, Log out to `/`. "My tickets" goes.
 
 **No sixth word in the header.** Payouts and the report answer questions about money, so Money gets tabs: "Earned", "Payouts" (`payout.read`), "Sales report". API keys, webhooks and the
@@ -392,10 +455,10 @@ out, and one tab alone is not drawn. On a phone the tabs scroll sideways, as lin
 
 | Order | Block | Exact content | Permission |
 |---|---|---|---|
-| 1 | Selling now | Up to 3 events, most `soldLastHour` first: poster strip, name, house line, "{sold} of {capacity} sold", "{held} being paid for", "{soldLastHour} in the last hour". The whole band opens the event | any |
+| 1 | Selling now | Up to 3 events, most `soldLastHour` first: poster strip, "Selling now" (or the state's label once it can no longer be bought, such as "Sold out"), name, house line, "{sold} of {capacity} sold", "{held} being paid for", "{soldLastHour} in the last hour". The whole band opens the event | any |
 | 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`). Payouts (`payout_account.manage`): "Razorpay will not pay your bank account yet", Check details; or, once money is due without an account, "{amount} is ready to be paid out", Set up payouts | as marked |
 | 3 | Next events | 5 rows, soonest first: poster chip, name, date and venue, house line, "{sold} of {capacity}", state label. Link "All events" | any |
-| 4 | Latest orders | 5 rows: buyer, event, tickets, total, status, time. Link "All orders" | `order.read` |
+| 4 | Latest orders | 5 rows: buyer, event, tickets, total, status, time. Link "All orders". While the first sale is the only one: "Your first ticket is out. Somebody is coming." | `order.read` |
 | 5 | Yours after fees | `yoursMinor` per currency, large. "From {n} events". Link "See how it adds up" | `order.read` |
 | 6 | Your store | As today: address, Open store, Copy link | any |
 
@@ -407,8 +470,10 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 |---|---|
 | Nothing selling | Block 1 is left out, not empty |
 | Nothing needs you | Block 2 is left out |
-| No events at all | "No events yet." With `catalog.write`: "Create the first one and it can be on sale in a few minutes.", button "Create event", link "Invite your team" for `team.manage`. Others: "They appear here once your team creates one." |
-| One request fails | Only its block shows the message and "Try again" |
+| Loading | The place of block 1, in bars. If nothing turns out to be selling, "Today" takes it. The blocks below come together, once it is known whether something needs you, because that stands above them |
+| No events at all | "No events yet" beside a blank poster, and an empty house line with "These are places. They stand up as you sell them." With `catalog.write`: "A name, a date, a venue and a price: then the first one can go on sale.", button "Create event", link "Invite your team" for `team.manage`. Others: "They show up here once your team creates one." Blocks 3, 4 and 5 are left out |
+| Nothing coming up, no orders yet, no money yet | Their blocks say so: "Nothing coming up" with "Create event" for `catalog.write`, "No orders yet", "No money yet" |
+| Some requests fail | Their blocks are left out. One message at the top names them all, "Your latest orders and your money did not load. {Why}", with one "Try again" |
 
 ### 3.2 Events (`/dashboard/shows`)
 
@@ -419,7 +484,8 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 3. "Show more" when `nextCursor` is set.
 
 **Primary action:** "+ Create event" in the header. The line about the Kataar API at the end of the page goes.
-**Empty:** Coming up "Nothing coming up.", with "Create event" for `catalog.write`. Drafts "No drafts." Over "Events move here the day after they happen."
+**Empty:** Coming up "Nothing coming up", "Events that are on sale stand here until they are over.", with "Create event" for `catalog.write`. Drafts "No drafts", "An event you save without putting it on sale
+waits here." Over "Nothing is over yet", "Events move here 12 hours after they start."
 **Phone:** name and state on line 1, date on line 2, house line and counts on line 3.
 
 ### 3.3 One event (`/dashboard/shows/<eventId>`)
@@ -449,11 +515,14 @@ Until the event is over, the heading has "Close sales" or "Reopen sales" (`catal
 | State | What changes |
 |---|---|
 | Draft | Block 2 says "{capacity} places, not on sale yet". Blocks 4 and 5 are left out |
-| Nothing sold | "On sale since {when sales opened}. No tickets sold yet." |
+| Loading | Its own poster and light, known from the address. The rest in bars |
+| Did not load | The poster stays, with the message, "Try again" and "All events" |
+| Nothing sold | "On sale since {when sales opened}, and no tickets sold yet. Share the link so people can find it." |
+| First ticket sold | Above the orders: "The first ticket is out." |
 | Opens later | The label. Block 2a stands under the house. "On sale since" is left out |
-| Sold out or all taken | The label, and the line is full. Block 3 stays |
-| Over | No live mark and no refresh. Block 2 says "{sold} of {capacity} sold". No attendance: nothing scans tickets yet |
-| Unknown address | "We could not find this event." Link to Events |
+| Sold out | The label, the line is full, and "All {capacity} places have an owner." Block 3 stays |
+| All taken | The label, and the line is full |
+| Over | No live mark and no refresh. Block 2 says "{sold} of {capacity} sold". No attendance: nothing scans tickets yet. While its payout is still ahead, with `payout.read`: "The money can leave from {day}." |
 
 **Phone:** 1, 2, 2a, 2b, 3, 6, 4, 5, 7. **Wide:** 2, 2a, 2b, 3, 6, 4 left; 5, 7 right.
 
@@ -470,7 +539,7 @@ office can sell."
 
 | When | Large | Line | Under it |
 |---|---|---|---|
-| Nobody yet | None | None | "Nobody has joined yet. Buyers can join from now on, and all get a random place when sales open." After the opening only the first sentence |
+| Nobody yet | None | None | "Nobody has joined yet", "Buyers can join from now on, and all get a random place when sales open." After the opening only the first part |
 | Before the opening | `joined`, "in the draw" | All tall | "They all get a random place when sales open. Whoever joins later stands behind them." |
 | During the sale | `waiting`, "waiting" | Tall for waiting, pink for choosing, short for those who have been in | "{choosing} choosing now" in pink, "{letIn} let in", "{joined} joined in all". Then "People are let in as fast as places can be held, and never more than there are places left." |
 
@@ -484,12 +553,14 @@ An **order** is a hold that was sold, or that took money. Its id is the hold's i
 simply ran out are not orders.
 
 1. Search: "Email or order number". Sent after a pause in typing, kept in the address.
-2. Filters: event (from Events), and status: All, Sold, Going back, Refunded, Refund refused.
+2. Filters: event (from Events), and status: All, Sold, Refund on its way, Refunded, Refund refused.
 3. Rows: buyer name and email, event name, "{n} tickets", total or "Free", status, time. Link on the whole row.
 4. "Show more".
 
 A buyer without a name shows only the email. No buyer: "Box office".
-**Primary action:** none raised. **Empty:** "No orders yet. They appear here the moment a ticket is sold." No match: "Nothing for '{q}'." and "Clear".
+**Primary action:** none raised. **While it looks again** after a search or a filter, the old rows stay, dimmed.
+**Empty:** "No orders yet", "The first one shows up here when a ticket is sold.", with "Copy your store link". A search: "Nothing for '{q}'", "An order number works here too.", "Clear search". Refund refused: "No refused
+refunds", "Nothing here needs you." Refund on its way: "No refunds on their way". Another status, or an event: "No orders like that", "Try another event or status." These three have "Show all orders".
 **Phone:** buyer and total on line 1, event and tickets on line 2, status and time on line 3.
 
 ### 3.5 One order (`/dashboard/orders/<orderId>`)
@@ -498,19 +569,20 @@ A buyer without a name shows only the email. No buyer: "Box office".
 
 | Order | Block | Exact content |
 |---|---|---|
-| 1 | Heading | Order {reference}, status, buyer name and email with "Copy", time |
-| 2 | Tickets | Blank ticket object of the event, then a line per ticket: section, row and seat or "Standing", ticket type, price, "Cancelled" |
+| 1 | Heading | The buyer's name, or "Order {reference}" for a buyer without one, or "Box office". Never an email in display type. Below it the email with "Copy", the order's reference and the time. Then the total, large, and the status |
+| 2 | Tickets | Blank ticket object of the event, then a line per ticket: section, row and seat or "No fixed seat", ticket type, price, "Cancelled" |
 | 3 | Payment | Total, provider, provider payment id with "Copy". Then fee, GST on the fee, yours. "Free tickets, no payment" or "Sold outside Kataar's payments" when `payment` is null |
 | 4 | Refunds | Per refund: amount, reason, status, asked at, last change, provider refund id |
 
 **Primary action:** "Refund {total}" when `status = sold`, `checkoutId` is set and the person has `order.refund`. It uses the existing
 `POST /v1/checkouts/:id/refund` and asks with the modal of section 7.
-Refunds are always for the whole order. After it: "Going back to the buyer", tickets stamped, button gone. Ask again every 5 s until the refund settles.
+Refunds are always for the whole order. After it: "On its way back to the buyer", tickets stamped, button gone. Ask again every 5 s until the refund settles.
 
 | State | What is shown |
 |---|---|
 | Free or box office | No button. Box office: "Paid outside Kataar, so give it back where it was paid." |
-| Going back | "On its way. Banks usually take 5 to 7 working days." |
+| Loading | "All orders", bars, and a blank ticket |
+| Refund on its way | "On its way back to the buyer. Banks usually take 5 to 7 working days." |
 | Refund refused | Amber: "{provider} refused this refund. {amount} is still owed to the buyer, and is counted under Money." With `order.refund`: "Try the refund again" (`POST /v1/refunds/:id/retry`), which does not ask first, since the refund was already decided |
 | Paid too late | No tickets. "The payment arrived after the seats were let go, so nothing was sold and the money goes back." |
 | `checkout.not_refundable`, or a lost connection | The API's message, then load the order again |
@@ -527,7 +599,7 @@ Refunds are always for the whole order. After it: "Going back to the buyer", tic
 3. By event: poster chip, name, date, sold, refunded, fee with GST, yours. Opens the event.
 
 **Primary action:** none. Under the receipt, with `payout.read`: "See when it is paid", to Payouts. "Yours" is everything earned, paid out or not, so this page never calls it a balance to come.
-**Empty:** "No money yet. The first paid ticket starts this receipt." **Phone:** receipt, extra lines, then events with only "yours" and the date.
+**Empty:** "No money yet", "From the first paid ticket, this page shows what buyers paid, Kataar's fee and what is yours.", beside the receipt with ₹0 on every line. **Loading:** the receipt with its words, and bars for the amounts. **Phone:** receipt, extra lines, then events with only "yours" and the date.
 
 ### 3.7 Create event (`/dashboard/shows/new`)
 
@@ -537,7 +609,7 @@ create events". **Data:** `GET /v1/venues`, `POST /v1/venues`, `POST /v1/events`
 Four steps on one address, with the step as `?step=venue`, so the browser's Back goes one step back. A step whose earlier steps are not complete opens
 the first incomplete one. Every page has: the step names as progress ("1 Details, 2 Venue, 3 Tickets, 4 Review", finished ones can be pressed), the step, and "Back" and
 "Continue". On a wide screen the poster of the event stands beside the form and takes the name as it is typed. Its drawing follows the name until the event is
-saved, so a line under it says "The final artwork is drawn when you save." **Phone order:** progress, form, buttons fixed at the bottom. No poster until Review.
+saved, so a line under it says "The final artwork is drawn when you save." **Phone order:** progress, form, buttons fixed at the bottom. No poster until Review, which has the same line under it.
 
 "Continue" is always usable. Pressing it with something missing shows every message under its field, and moves to the first one. Messages appear on
 leaving a field or on Continue, and disappear as soon as the field is right.
@@ -694,10 +766,10 @@ total set large, then the text above.
 
 | State | What is shown |
 |---|---|
-| Loading | Title, tabs, and the line of strokes |
+| Loading | Title, tabs, the headings of blocks 2 and 4, and bars |
 | Error | The message and "Try again". What is on screen stays |
-| Nothing sold, no payouts | "No money to pay out yet. It gathers here from the first paid ticket." The notice for a missing account stays, so setting up can come first |
-| No payouts yet | Block 4: "No payout yet. The first one appears here when it is made." |
+| Nothing sold, no payouts | "Nothing to pay out yet", "It adds up here from the first paid ticket." The notice for a missing account stays, so setting up can come first |
+| No payouts yet | Block 4: "No payouts yet". The rule under block 3 says when |
 | Refused | "Your role cannot see payouts" |
 
 **Phone:** 1 to 6 in one column; row amount on the right of line 1, state on line 2. **Wide:** 1 across, 2, 3, 5 left; 4, 6 right.
@@ -750,10 +822,10 @@ Columns: Order, Sold at, Status, Event, Event starts, Buyer, Email, Tickets, Cur
 
 | State | What is shown |
 |---|---|
-| Loading | First time: strokes. After a filter: the old figures stay, dimmed, "Looking" is announced |
-| Nothing in the period | "Nothing sold in these days." and "Look at the last 30 days". Blocks 3 to 6 and the download are left out |
+| Loading | First time: bars. After a filter: the old figures stay, dimmed, "Looking" is announced |
+| Nothing in the period | "Nothing sold in these days" and "Look at the last 30 days", or, for those 30 days, "Choose a longer period to see older sales." Blocks 3 to 6 and the download are left out |
 | Only refunds in the period | Blocks 2 to 6 as usual, with 0 tickets |
-| Nothing ever sold | "No sales yet. The first ticket starts this report." |
+| Nothing ever sold | "No sales yet", "This report starts with the first ticket sold." |
 | Error | The message and "Try again". Filters stay as set |
 | Download failed | Beside its button: "The file could not be made. Try again." The report stays |
 | Refused | "Your role cannot see sales" |
@@ -771,8 +843,8 @@ Columns: Order, Sold at, Status, Event, Event starts, Buyer, Email, Tickets, Cur
 
 | State | What is shown |
 |---|---|
-| Loading, error | The panel says "Loading", or the message and "Try again" |
-| Empty | "No keys yet. You need one only to connect your own software." |
+| Loading, error | Two rows of bars in the panel, or "Your keys did not load. {Why}" with "Try again" |
+| Empty | "No keys yet", "You only need one to connect your own software." |
 | Name missing | "Give the key a name." |
 | Creating failed | The message under the field; the name stays |
 | Lost connection while creating | "We could not tell whether a key was made. If a new one is in the list, revoke it: its secret is gone." The list loads again |
@@ -788,7 +860,7 @@ On the Developers page:
 1. Panel "Webhooks", with "Add an address" at its end. Under the title: "We tell your software the moment something is booked or cancelled. If it does not answer, we keep trying for 3 days."
 2. Rows: the address without `https://`, then the events and how it is doing: "Booking confirmed, booking cancelled. Last one delivered {when}." or, in amber, "Last one failed {when}.", or
    "Nothing sent yet.", or "Off". The whole row opens its page.
-3. **Empty:** "No addresses yet. Add one to hear about bookings as they happen."
+3. **Empty:** "No addresses yet", "Add one, and we tell your software about every order and refund."
 
 "Add an address" opens in place:
 
@@ -824,12 +896,12 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 
 | State | What is shown |
 |---|---|
-| No deliveries | "Nothing sent yet. Send a test to see whether it works." |
-| No failed ones | "Nothing failed." |
+| No deliveries | "Nothing sent yet", "Send a test to see if your software answers.", also under Failed |
+| No failed ones | "Nothing failed", "What we sent has arrived, or is still being tried." |
 | Off | "Off. Bookings made now are not sent, and are not sent later either." "Send a test" and "Send again" are disabled |
 | Test delivered | The row says it. No celebration: the answer code is the news |
 | Loading, error | As in 3.10. A failed action says so beside its button |
-| Unknown address | "We could not find this webhook address." Link to Developers |
+| Unknown address | "We could not find this webhook". Link to Developers |
 
 **Primary action:** "Send a test" while nothing was delivered yet, after that none. **Phone:** 1, 2, 3, 4; a delivery has event and time on line 1, state on line 2, "Send again" on line 3.
 **Refused, both panels:** "Your role cannot see developer settings".
@@ -877,8 +949,8 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 
 | State | What is shown |
 |---|---|
-| Loading | Strokes. After a filter the old entries stay, dimmed |
-| Nothing matches | "Nothing like that yet." and "Clear filters" |
+| Loading | Bars. After a filter the old entries stay, dimmed |
+| Nothing matches | "Nothing like that so far", "Try another person or another kind." and "Clear filters" |
 | Empty | Cannot happen: opening the store is the first entry |
 | Error | The message and "Try again". For "Show older" beside its button, and the entries stay |
 | Refused | "Your role cannot see the activity" |
@@ -890,8 +962,10 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 Reached by the link "Venues" on Events. Everyone in the organization sees it; adding and drawing need `catalog.write`.
 
 - **List:** newest first, each with city, places, and "With a map" or "No map yet". At its end "Draw the map" or "Open".
+- **Empty:** "No venues yet", "Add a place once, with its sections and seats, and use it for every event there." Without `catalog.write`: "They show up here once your team adds one."
 - **Add a venue** (`/venues/new`): the form of 3.7. Saving it opens the venue's own page.
 - **One venue** (`/venues/<id>`): the map editor, then its sections. Without `catalog.write` the map can only be looked at.
+  Without a map they read "No map yet", "Buyers choose from a list of sections until there is one." The map's frame stands there while it loads.
 
 **The editor**
 - A venue without a map starts with a stage and its sections in rows, ready to save. "Arrange in rows" does the same later.
@@ -917,8 +991,9 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 
 **Added for these screens** (both exist):
 
-1. **`left: 'many' | 'few' | 'none'` on each event of `GET /v1/discover`.** `none` when nothing is free, `few` at 10% of capacity or less, the same rule as "Nearly gone".
+1. **`left: 'many' | 'few' | 'none'` on each event of `GET /v1/discover` and `GET /v1/store/:slug`.** `none` when nothing is free, `few` at 10% of capacity or less, the same rule as "Nearly gone".
    A word and not a number, so it can be up to 30 seconds old and says nothing about an organizer's sales. Without it the list sends people to sold-out events.
+   `GET /v1/store/:slug/events/:id` answers `hasMap`, so that the page can keep the map's place from the start.
 2. **`PUT /v1/events/:id`, for drafts only,** `catalog.write`, same body and rules as `POST /v1/events`, replacing ticket types as well. Not a draft: 409 `event.not_draft`. It locks the
    row, as publishing does, refuses a `version` that is no longer the current one, and writes `event.updated` to the audit log.
 
@@ -1231,6 +1306,7 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 | Settings, organization: Leave | Leave {organization}? | You lose access at once. Only its owner or an admin can invite you back. | Leave (danger) | Stay |
 | Settings, security: Remove passkey | Remove {passkey name}? | You can no longer sign in with it. A code by email still works. | Remove (danger) | Keep |
 | Checkout: Let these tickets go | Let these tickets go? | They go back on sale at once, and someone else may take them. | Let them go (danger) | Keep them |
+| Invitation: Decline | Decline this invitation? | You do not join {organization}. To join later, you need a new invitation. | Decline (danger) | Keep it |
 | Payouts: Change bank account | Send payouts to the account ending {last 4 typed}? | It replaces the account ending {accountLast4}. No payout leaves for 24 hours, and every owner gets an email. | Change account | Keep the old one |
 | API keys: Revoke | Revoke {name}? | Whatever uses this key stops working at once. This cannot be undone. | Revoke (danger) | Keep |
 | Webhooks: Turn off | Turn off {host}? | Bookings made while it is off are not sent, and not sent later either. | Turn off (danger) | Keep it on |

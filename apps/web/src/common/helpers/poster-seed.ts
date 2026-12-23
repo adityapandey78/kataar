@@ -7,7 +7,7 @@ export interface Palette {
 }
 
 /** Flat print inks. Every pair used for type (paper on dark, dark on paper) passes AA. */
-const PALETTES: Palette[] = [
+const PALETTES = [
   { ground: '#e5371f', a: '#ffb321', b: '#3a0d2e', paper: '#fbe6c8', dark: '#200812' },
   { ground: '#2440e0', a: '#ff6b3d', b: '#f7bfd2', paper: '#ece7d8', dark: '#0a0e2e' },
   { ground: '#f8b617', a: '#dd3219', b: '#26206b', paper: '#fff0c9', dark: '#1a1030' },
@@ -15,7 +15,11 @@ const PALETTES: Palette[] = [
   { ground: '#f4b8c6', a: '#cb1733', b: '#1d5a50', paper: '#ffece8', dark: '#2b0813' },
   { ground: '#5c1537', a: '#ff5b3a', b: '#f5c451', paper: '#f8e0d5', dark: '#1e0612' },
   { ground: '#0f7f8c', a: '#ffd23f', b: '#ef476f', paper: '#e6f0e4', dark: '#04262b' },
-];
+] as const satisfies Palette[];
+
+const [, blue, , , , maroon, teal] = PALETTES;
+/** Some of the inks as a printer tries them on the edge of a sheet, before the poster is on it. */
+export const INK_STRIP = [blue.ground, blue.a, maroon.b, teal.ground, maroon.ground, maroon.paper];
 
 /** FNV-1a: stable across server and browser. */
 function hash(text: string): number {

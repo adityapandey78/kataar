@@ -24,6 +24,8 @@ export function authMessage({ code, message }: { code?: string | null; message?:
       return 'This link has expired or was already used. Ask for a new one.';
     case 'INVITATION_NOT_FOUND':
       return 'This invitation has expired, was cancelled or was already answered. Ask whoever invited you for a new one.';
+    case 'ID_NOT_VALID':
+      return 'Part of this link is missing. Open it again from the email.';
     case 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION':
       return 'This invitation was sent to another email address. Sign in with that one.';
     default:

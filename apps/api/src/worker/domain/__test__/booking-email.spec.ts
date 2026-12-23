@@ -30,10 +30,17 @@ describe('bookingEmail', () => {
     }
   });
 
+  it('does not speak of paying when the tickets were free', () => {
+    const { text } = bookingEmail('booking.confirmed', { ...booking, totalMinor: 0 });
+
+    expect(text).toMatch(/^Free$/m);
+    expect(text).not.toMatch(/paid|₹/i);
+  });
+
   it('says a cancelled booking is refunded, and does not link to tickets that no longer work', () => {
     const { subject, text } = bookingEmail('booking.cancelled', booking);
 
-    expect(subject).toBe('Your booking for Opening Night was cancelled');
+    expect(subject).toBe('Your order for Opening Night is being refunded');
     expect(text).toContain('₹5,998.00');
     expect(text).not.toContain(booking.ticketsUrl);
   });

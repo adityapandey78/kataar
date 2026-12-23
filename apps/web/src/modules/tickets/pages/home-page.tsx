@@ -1,8 +1,8 @@
 'use client';
 import type { CSSProperties } from 'react';
 import { ButtonLink } from '@/common/components/button';
-import { Queue } from '@/common/components/queue';
-import { LoadError } from '@/common/components/waiting';
+import { Empty } from '@/common/components/empty';
+import { Waiting } from '@/common/components/waiting';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { useServerTime } from '@/common/hooks/use-server-time';
@@ -13,7 +13,9 @@ import { HeldSeats } from '@/modules/tickets/components/held-seats';
 import { MoneyBack } from '@/modules/tickets/components/money-back';
 import { MoreFrom } from '@/modules/tickets/components/more-from';
 import { NextUp } from '@/modules/tickets/components/next-up';
+import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
+import { TicketsBlank } from '@/modules/tickets/components/tickets-blank';
 import { howSoon, sortShows } from '@/common/helpers/my-shows';
 import { stillMatters } from '@/modules/tickets/helpers/refund-words';
 
@@ -21,17 +23,17 @@ const MOST_STORES = 3;
 
 /** Everything one person has bought, whichever store sold it. */
 export function HomePage() {
-  const signedIn = useSignedIn(null) !== null;
-  const { data, error, reload } = useMyTickets(signedIn);
+  const me = useSignedIn(null);
+  const { data, error, reload } = useMyTickets(me.viewer !== null);
   if (!data) {
+    const problem = me.error ?? error;
     return (
       <Frame>
-        <h1 className="display text-[clamp(3.75rem,10vw,9rem)]">My tickets</h1>
-        <output className="mt-8 block max-w-md">
-          <Queue total={40} left={0} className="mb-8 text-mute" />
-          {!error && <span className="sr-only">Loading</span>}
-        </output>
-        {error && <LoadError onRetry={reload}>{error}</LoadError>}
+        {/* Only with an error: once there is a next event, the page is about that */}
+        <h1 className={problem ? 'display mb-8 text-[clamp(3.75rem,10vw,9rem)]' : 'sr-only'}>My tickets</h1>
+        <Waiting what="your tickets" error={problem} onRetry={me.error ? me.refresh : reload} lead>
+          <TicketsBlank />
+        </Waiting>
       </Frame>
     );
   }
@@ -48,7 +50,7 @@ function Home({ mine: { holds, tickets, refunds }, offset }: { mine: MyTickets; 
 
   return (
     <Frame glowOf={next?.event.id}>
-      <h1 className={next || holds.length > 0 ? 'sr-only' : 'display text-[clamp(3.75rem,10vw,9rem)]'}>{tickets.length === 0 && holds.length === 0 ? 'No tickets yet' : 'My tickets'}</h1>
+      {(next || holds.length > 0) && <h1 className="sr-only">My tickets</h1>}
       <div className="grid gap-16 lg:gap-24">
         {holds.length > 0 && (
           <div className="grid gap-9">
@@ -58,7 +60,7 @@ function Home({ mine: { holds, tickets, refunds }, offset }: { mine: MyTickets; 
           </div>
         )}
         {next && <NextUp show={next} soon={howSoon(next.event.startsAt, now, next.event.timezone)} />}
-        {!next && holds.length === 0 && <Nothing />}
+        {!next && holds.length === 0 && <Nothing before={gone.length > 0} />}
         <PasskeyOffer />
         {later.length > 0 && (
           <section>
@@ -92,15 +94,23 @@ function Home({ mine: { holds, tickets, refunds }, offset }: { mine: MyTickets; 
   );
 }
 
-function Nothing() {
+function Nothing({ before }: { before: boolean }) {
+  const explore = (
+    <ButtonLink href="/explore" tone="rani">
+      Explore events
+    </ButtonLink>
+  );
+  if (before) {
+    return (
+      <Empty as="h1" line="none" title="Nothing coming up" action={explore}>
+        What you had before is further down. Ready for the next one?
+      </Empty>
+    );
+  }
   return (
-    <div className="max-w-lg">
-      <Queue total={40} left={0} className="mb-8 text-mute" />
-      <p className="mb-8 text-lg text-mute">When you buy one, it lands here.</p>
-      <ButtonLink href="/explore" tone="rani">
-        Explore events
-      </ButtonLink>
-    </div>
+    <NoTickets title="No tickets yet" action={explore}>
+      Nothing in your pocket so far. When you buy a ticket, it lands here with its entry code.
+    </NoTickets>
   );
 }
 

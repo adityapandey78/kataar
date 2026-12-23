@@ -3,8 +3,8 @@ import { type SubmitEvent, useEffect, useState } from 'react';
 import { MAX_ORGANIZATION_NAME, MAX_PERSON_NAME, storeSlugProblem, suggestStoreSlug } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
-import { PageStatus } from '@/common/components/page-status';
 import { TextLink } from '@/common/components/text-link';
+import { Waiting } from '@/common/components/waiting';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
@@ -13,9 +13,12 @@ import { fetchAccount, rename } from '@/common/services/account';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { createOrganization } from '@/modules/auth/services/auth-api';
 
+const TITLE = 'Name your store';
+const PROGRESS = 0.85;
+
 /** Creates an organization: the last step of signing up, and how someone adds a second one. */
 export function WelcomePage() {
-  const { data: account, error: accountError } = useLoaded(fetchAccount);
+  const { data: account, error: accountError, reload } = useLoaded(fetchAccount);
   const { busy, error, run } = useAction(explainAuth);
   const [name, setName] = useState('');
   // Follows the name until someone types an address of their own.
@@ -26,7 +29,13 @@ export function WelcomePage() {
   useEffect(() => {
     if (signedOut) window.location.replace(loginPath('/dashboard'));
   }, [signedOut]);
-  if (!account) return <PageStatus error={accountError} />;
+  if (!account) {
+    return (
+      <Entrance title={accountError && TITLE} progress={PROGRESS}>
+        <Waiting what="your account" error={accountError} onRetry={reload} />
+      </Entrance>
+    );
+  }
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,7 +47,7 @@ export function WelcomePage() {
   };
   const first = account.organizations.length === 0;
   return (
-    <Entrance title="Name your store" progress={0.85} error={error} footer={first ? <ForBuyers /> : <TextLink href="/dashboard">Back</TextLink>}>
+    <Entrance title={TITLE} progress={PROGRESS} error={error} footer={first ? <ForBuyers /> : <TextLink href="/dashboard">Back</TextLink>}>
       <form onSubmit={submit} className="grid gap-5">
         {/* Someone who logged in with a code before signing up has not told us yet */}
         {!account.user.name && <Field label="Your name" name="person" required pattern=".*\S.*" maxLength={MAX_PERSON_NAME} autoComplete="name" />}

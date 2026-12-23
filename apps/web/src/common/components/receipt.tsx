@@ -1,6 +1,7 @@
 'use client';
 import { type ReactNode, useState } from 'react';
 import { Amount } from '@/common/components/amount';
+import { Strokes } from '@/common/components/strokes';
 import { formatMoney } from '@/common/helpers/format';
 import type { Receipt } from '@/common/services/sales';
 
@@ -15,7 +16,8 @@ const YOURS = 'What is left of your ticket sales, and belongs to you.';
 interface SlipLine {
   key: string;
   name: ReactNode;
-  minor: number;
+  /** Left out while it is on its way. */
+  minor?: number;
   /** Said below the total when someone points at the line, or moves the keyboard to it. */
   about?: string;
 }
@@ -54,7 +56,7 @@ export function PaperSlip({ title, lines, total, currency, children }: SlipProps
                 <>
                   <span className="min-w-0 break-words">{line.name}</span>
                   <span aria-hidden className="receipt-dots grow" />
-                  <span className="font-bold">{formatMoney(line.minor, currency)}</span>
+                  <span className="font-bold">{line.minor === undefined ? <Strokes w="6ch" /> : formatMoney(line.minor, currency)}</span>
                 </>,
               )}
             </li>
@@ -66,7 +68,13 @@ export function PaperSlip({ title, lines, total, currency, children }: SlipProps
               <>
                 <span className="block font-bold">{total.name}</span>
                 <span className="mt-1.5 block">
-                  <Amount minor={total.minor} currency={currency} max={4.5} />
+                  {total.minor === undefined ? (
+                    <span className="display block text-[4.5rem]">
+                      <Strokes w="3em" />
+                    </span>
+                  ) : (
+                    <Amount minor={total.minor} currency={currency} max={4.5} />
+                  )}
                 </span>
               </>,
             )}
@@ -84,3 +92,8 @@ export function ReceiptPaper({ receipt, title }: { receipt: Receipt; title: stri
   const lines = LINES.map(({ sign, ...line }) => ({ ...line, minor: receipt[line.key] === 0 ? 0 : sign * receipt[line.key] }));
   return <PaperSlip title={title} lines={lines} total={{ key: 'yoursMinor', name: 'Yours', minor: receipt.yoursMinor, about: YOURS }} currency={receipt.currency} />;
 }
+
+/** The slip before the amounts are printed on it. */
+export const BlankReceipt = ({ title }: { title: string }) => (
+  <PaperSlip title={title} lines={LINES.map(({ key, name }) => ({ key, name, about: '' }))} total={{ key: 'yoursMinor', name: 'Yours', about: YOURS }} currency="" />
+);

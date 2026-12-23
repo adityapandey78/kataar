@@ -3,6 +3,7 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
+import { Waiting } from '@/common/components/waiting';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import type { EventScreenProps, OpenSection } from '@/modules/event/types';
@@ -10,7 +11,7 @@ import { SeatGrid } from '@/modules/event/components/seat-grid';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
 
 export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }) {
-  const { event, map, openSection, availability, selection, busy, error, live, onOpenSection, onToggleSeat } = props;
+  const { event, mapError, onRetryMap, openSection, availability, selection, busy, error, live, onOpenSection, onToggleSeat } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const section = event.sections.find((candidate) => candidate.id === openSection.id);
   const left = availability[openSection.id]?.left ?? null;
@@ -27,7 +28,7 @@ export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }
       ref={dialog}
       aria-labelledby="sheet-title"
       // The same colour as on the map
-      style={map ? ({ '--seat': priceColours(event.sections)[section.id], '--seat-ink': '#1a1420' } as CSSProperties) : undefined}
+      style={event.hasMap ? ({ '--seat': priceColours(event.sections)[section.id], '--seat-ink': '#1a1420' } as CSSProperties) : undefined}
       onCancel={(cancel) => {
         cancel.preventDefault();
         onOpenSection(null);
@@ -50,7 +51,13 @@ export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }
         </Button>
       </header>
       {/* A new section is a new grid: scroll position and focus start over */}
-      <SeatGrid key={openSection.id} section={openSection} name={section.name} full={full} onToggle={onToggleSeat} />
+      {openSection.rows ? (
+        <SeatGrid key={openSection.id} rows={openSection.rows} section={openSection} name={section.name} full={full} onToggle={onToggleSeat} />
+      ) : (
+        <div className="relative min-h-0 grow border-t border-line bg-[#0d0b0f] px-5 py-6 lg:px-10">
+          <Waiting what="the seats" error={mapError} onRetry={onRetryMap} box="dark" />
+        </div>
+      )}
       <footer className="px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:px-10 lg:pb-7">
         {error && (
           <div className="mb-3 px-2">

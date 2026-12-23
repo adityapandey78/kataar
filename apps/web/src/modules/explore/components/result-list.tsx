@@ -10,6 +10,8 @@ import type { Results } from '@/modules/explore/types';
 // or a reload starts at the top; keep them by address if people ask for more.
 let opened: { query: string; after: string | null; pages: Results[] } = { query: '', after: null, pages: [] };
 
+export const RESULT_GRID = 'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12';
+
 /** One question's answer. Mount it anew for another question. */
 export function ResultList({ query, first }: { query: string; first: Results }) {
   const [more, setMore] = useState(() => (opened.query === query && opened.after === first.nextCursor ? opened.pages : []));
@@ -27,10 +29,10 @@ export function ResultList({ query, first }: { query: string; first: Results }) 
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+      <ul className={RESULT_GRID}>
         {events.map((event) => (
           <li key={event.id} className="min-w-0">
-            <ShowCard slug={event.store.slug} event={event} storeName={event.store.name} left={event.left} />
+            <ShowCard slug={event.store.slug} event={event} storeName={event.store.name} />
           </li>
         ))}
       </ul>

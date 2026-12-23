@@ -36,7 +36,7 @@ export async function lockFreeSeats(tx: Tx, eventId: string, seatIds: string[], 
 
   const taken = [...lockedByOthers, ...lockedSeats.filter((seat) => !isSeatFree(seat, now)).map((seat) => seat.seatId)];
   if (taken.length > 0) {
-    throw new ConflictError('hold.seats_unavailable', 'Some seats are no longer available', { seatIds: taken.toSorted() });
+    throw new ConflictError('hold.seats_unavailable', 'Someone just took a seat you picked. Choose another.', { seatIds: taken.toSorted() });
   }
   return lockedSeats;
 }
@@ -110,7 +110,7 @@ export async function takeAcrossBuckets(tx: Tx, eventId: string, line: GeneralAd
     .orderBy(gaBuckets.id)
     .for('update');
   const allocation = allocateAcrossBuckets(buckets, line.quantity);
-  if (!allocation) throw new ConflictError('hold.sold_out', 'Not enough places left in this section', { sectionId: line.sectionId });
+  if (!allocation) throw new ConflictError('hold.sold_out', 'There are not that many places left here. Choose fewer, or another section.', { sectionId: line.sectionId });
 
   for (const part of allocation) {
     await tx.update(gaBuckets).set({ held: sql`${gaBuckets.held} + ${part.quantity}` }).where(eq(gaBuckets.id, part.bucketId));

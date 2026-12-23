@@ -17,6 +17,14 @@ const allows = (principal: Principal, permission: Permission): boolean => {
     return false;
   }
 };
+const refusal = (principal: Principal, permission: Permission): unknown => {
+  try {
+    assertCan(principal, permission);
+  } catch (error) {
+    return (error as ForbiddenException).getResponse();
+  }
+  throw new Error(`Not refused: ${permission}`);
+};
 const allowedTo = (principal: Principal) => PERMISSIONS.filter((permission) => allows(principal, permission));
 
 describe('assertCan', () => {
@@ -30,6 +38,11 @@ describe('assertCan', () => {
 
   it('never lets a buyer act for the organization', () => {
     expect(allowedTo(buyer)).toEqual([]);
+  });
+
+  it('tells a person who can help, and a program which permission is missing', () => {
+    expect(refusal(user('support'), 'catalog.write')).toMatchObject({ message: expect.stringContaining('Your role'), details: { permission: 'catalog.write' } });
+    expect(refusal(apiKey, 'team.manage')).toMatchObject({ message: expect.stringContaining('API key'), details: { permission: 'team.manage' } });
   });
 });
 

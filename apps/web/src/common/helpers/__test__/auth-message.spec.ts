@@ -5,6 +5,7 @@ import { authMessage, explainAuth } from '@/common/helpers/auth-message';
 describe('sign-in messages', () => {
   it('explains refusals in our words', () => {
     expect(authMessage({ code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' })).toBe('That email and password do not match. Try again, or use a code.');
+    expect(authMessage({ code: 'ID_NOT_VALID', message: 'invitationId must be a UUID' })).toMatch(/Part of this link is missing/);
     expect(explainAuth(new ApiError(400, 'INVALID_TOKEN', 'Invalid token'))).toMatch(/link has expired/);
   });
 

@@ -121,7 +121,18 @@ export const lookAway = (page: Page, away: boolean) =>
   }, away ? 'hidden' : 'visible');
 
 /** What this browser has kept of whoever is signed in. */
-export const keptKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('kataar:')));
+export const keptKeys = (page: Page) => page.evaluate(() => [localStorage, sessionStorage].flatMap((kept) => Object.keys(kept)).filter((key) => key.startsWith('kataar:')));
+
+/** Keeps every answer from these addresses back until the returned function is called. */
+export async function holdBack(page: Page, url: string | RegExp): Promise<() => void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(url, async (route) => {
+    await promise;
+    // Not `continue`: a test may also change this answer
+    await route.fallback();
+  });
+  return resolve;
+}
 
 /** Signs in on the page the browser is on, with the code from the email. */
 export async function signInWithCode(page: Page, email = uniqueEmail('buyer')): Promise<string> {
@@ -129,6 +140,25 @@ export async function signInWithCode(page: Page, email = uniqueEmail('buyer')): 
   await page.keyboard.press('Enter');
   await typeMailedCode(page, email);
   return email;
+}
+
+/** From the store to one of its events, signing in on the way. */
+export async function openEventSignedIn(page: Page, show: Show): Promise<void> {
+  await page.goto(`/${show.slug}`);
+  await page.getByRole('link', { name: new RegExp(show.name) }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in to choose' }).click();
+  await signInWithCode(page);
+  // Not a glob: the sign-in page's own address ends with this path too
+  await page.waitForURL(({ pathname }) => pathname === show.path);
+}
+
+/** On the page where a new organizer or team member starts an account. */
+export async function signUp(page: Page, email: string, name: string): Promise<void> {
+  await page.getByRole('textbox', { name: 'Your name' }).fill(name);
+  await page.getByRole('textbox', { name: 'Work email' }).fill(email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, email);
 }
 
 /** On the page that asks for the code just mailed to `email`. */
@@ -155,6 +185,16 @@ export async function choose(page: Page, list: string, option: string): Promise<
   await page.getByRole('option', { name: new RegExp(`^${option}`) }).click();
 }
 
+/** Somebody else takes these seats of the Stalls, counted from A1 on. The organizer can hold seats at once only one time. */
+export async function takeSeats({ organizer, slug, eventId }: Show, from: number, to: number): Promise<void> {
+  const event = `/v1/store/${slug}/events/${eventId}`;
+  const { sections } = (await (await organizer.get(event)).json()) as { sections: { id: string; name: string }[] };
+  const stalls = sections.find(({ name }) => name === 'Stalls')!;
+  const { seatIds } = (await (await organizer.get(`${event}/sections/${stalls.id}/seats`)).json()) as { seatIds: string[] };
+  const hold = await organizer.post(`/v1/events/${eventId}/holds`, { data: { seatIds: seatIds.slice(from, to), generalAdmission: [] } });
+  expect(hold.ok()).toBe(true);
+}
+
 export async function pickSeat(page: Page, row: string, number: number): Promise<void> {
   await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
   await page.getByRole('gridcell', { name: new RegExp(`^Row ${row}, seat ${number}\\b`) }).click();
@@ -176,8 +216,9 @@ export async function buySeat(page: Page, row: string, number: number): Promise<
 /**
  * Stands in for Razorpay's hosted script: opening the window pays the order at the fake provider and delivers its
  * signed webhook to the API, as Razorpay would. `closeFirst` makes the buyer close the first window without paying.
+ * With `confirms: 'later'` the window says that it was paid, and the webhook waits for `confirm`.
  */
-export async function fakeRazorpay(page: Page, { closeFirst = false } = {}) {
+export async function fakeRazorpay(page: Page, { closeFirst = false, confirms = 'at once' }: { closeFirst?: boolean; confirms?: 'at once' | 'later' } = {}) {
   const http = await request.newContext();
   let paid = '';
   const deliver = async (path: string) => {
@@ -187,7 +228,7 @@ export async function fakeRazorpay(page: Page, { closeFirst = false } = {}) {
   };
   await page.exposeFunction('payAtFakeRazorpay', async (orderId: string) => {
     paid = orderId;
-    await deliver('pay');
+    if (confirms === 'at once') await deliver('pay');
   });
   await page.route('https://checkout.razorpay.com/v1/checkout.js', (route) =>
     route.fulfill({
@@ -205,6 +246,7 @@ export async function fakeRazorpay(page: Page, { closeFirst = false } = {}) {
     }),
   );
   return {
+    confirm: () => deliver('pay'),
     /** What became of the newest refund of the order paid last, once Kataar has asked for it. */
     refundIs: (outcome: 'processed' | 'failed') => expect(() => deliver(`refund/${outcome}`)).toPass({ timeout: 10_000 }),
   };

@@ -1,5 +1,6 @@
 'use client';
 import { type CSSProperties, useState } from 'react';
+import { Strokes } from '@/common/components/strokes';
 import { bestOf, type Stroke } from '@/modules/money/helpers/strokes';
 import '@/modules/money/money.css';
 
@@ -36,3 +37,19 @@ export function DayStrokes({ strokes }: { strokes: Stroke[] }) {
     </div>
   );
 }
+
+/** A month of days with nothing in them yet. */
+export const DayStrokesBlank = () => (
+  <div>
+    <p className="min-h-[3em] text-lg font-semibold sm:min-h-0">
+      <Strokes w="26ch" />
+    </p>
+    <div className="day-strokes">
+      {Array.from({ length: 30 }, (_, day) => (
+        <span key={day} data-none>
+          <i />
+        </span>
+      ))}
+    </div>
+  </div>
+);

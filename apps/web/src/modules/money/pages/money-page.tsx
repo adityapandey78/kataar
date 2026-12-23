@@ -1,17 +1,23 @@
 'use client';
+import { PAYOUT_CURRENCY } from '@kataar/shared';
 import { useAccount } from '@/common/hooks/use-account';
+import { Empty } from '@/common/components/empty';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Panel } from '@/common/components/panel';
-import { ReceiptPaper } from '@/common/components/receipt';
+import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { formatMoney } from '@/common/helpers/format';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchMoney, type Money } from '@/common/services/sales';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
-import { ShowMoney } from '@/modules/money/components/show-money';
+import { ShowMoney, ShowMoneyBlank } from '@/modules/money/components/show-money';
+
+const COLUMNS = 'grid items-start gap-x-16 gap-y-14 lg:grid-cols-[25rem_minmax(0,1fr)]';
+/** What a receipt looks like before the first sale. */
+const NOTHING = { currency: PAYOUT_CURRENCY, salesMinor: 0, refundedMinor: 0, feeMinor: 0, gstMinor: 0, yoursMinor: 0 };
 
 export function MoneyPage() {
   return useAccount().can('order.read') ? <Ledger /> : <NoAccess to="money" />;
@@ -24,10 +30,23 @@ function Ledger() {
     <Page showId={data?.shows[0]?.event.id}>
       <PageTitle>Money</PageTitle>
       <MoneyTabs />
-      {(error || !data) && <Waiting error={error} onRetry={reload} />}
-      {data?.totals.length === 0 && <p className="border-t border-line pt-6 text-xl">No money yet. The first paid ticket starts this receipt.</p>}
+      {(error || !data) && (
+        <Waiting what="your money" error={error} onRetry={reload} lead>
+          <div className={COLUMNS}>
+            <BlankReceipt title={active.name} />
+            <Panel title="By event">
+              <ShowMoneyBlank rows={4} />
+            </Panel>
+          </div>
+        </Waiting>
+      )}
+      {data?.totals.length === 0 && (
+        <Empty title="No money yet" size="part" picture={<ReceiptPaper receipt={NOTHING} title={active.name} />}>
+          From the first paid ticket, this page shows what buyers paid, Kataar&apos;s fee and what is yours.
+        </Empty>
+      )}
       {data && data.totals.length > 0 && (
-        <div className="grid items-start gap-x-16 gap-y-14 lg:grid-cols-[25rem_minmax(0,1fr)]">
+        <div className={COLUMNS}>
           <div className="grid gap-10">
             {data.totals.map((total) => (
               <div key={total.currency}>

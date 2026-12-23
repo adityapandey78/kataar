@@ -11,7 +11,7 @@ export class SessionGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-    if (!session) throw new UnauthorizedException();
+    if (!session) throw new UnauthorizedException('You are not signed in. Sign in to go on.');
     const { id: userId, name, email } = session.user;
     req.signedIn = { userId, name, email, activeOrgId: session.session.activeOrganizationId ?? null };
     return true;

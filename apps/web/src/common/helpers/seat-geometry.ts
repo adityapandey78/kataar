@@ -99,6 +99,19 @@ export function boxAround(points: Point[]): Box {
   return box;
 }
 
+/** The point itself where there are seats or places, and otherwise about the nearest one that has them. */
+export function nearestSeats(sections: PlacedSection[], point: Point): Point {
+  const near = sections.map(({ placement, rows }) => {
+    const { along, depth } = placeOf(placement, point);
+    const deep = Math.min(Math.max(0, depth), rows.length > 0 ? (rows.length - 1) * ROW_PITCH : (placement.depth ?? 0));
+    const row = rows[Math.round(deep / ROW_PITCH)];
+    const reach = row ? (row.seats - 1) / 2 : (placement.width ?? 0) / 2;
+    return pointIn(placement, Math.min(reach, Math.max(-reach, along)), deep);
+  });
+  const farFrom = ({ x, y }: Point) => Math.hypot(x - point.x, y - point.y);
+  return near.toSorted((a, b) => farFrom(a) - farFrom(b))[0] ?? point;
+}
+
 /** What is under a point: a section, and the seat in it when there is one. Solved, not searched, so 50,000 seats cost nothing. */
 export function hit(sections: PlacedSection[], point: Point): { section: PlacedSection; seat: { index: number; row: string; number: number } | null } | null {
   for (const section of sections) {

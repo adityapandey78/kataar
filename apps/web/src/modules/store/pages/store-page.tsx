@@ -1,25 +1,25 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { ButtonLink } from '@/common/components/button';
+import { Empty } from '@/common/components/empty';
 import { Headline } from '@/common/components/headline';
-import { Poster } from '@/common/components/poster';
-import { Queue } from '@/common/components/queue';
+import { BlankPoster, Poster } from '@/common/components/poster';
 import { ShowCard } from '@/common/components/show-card';
-import { eventDate, formatDateTime, formatPrice } from '@/common/helpers/format';
+import { eventDate } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
+import { invitation, shelvesOf } from '@/modules/store/helpers/shelves';
 import type { Store } from '@/modules/store/types';
 
 export function StorePage({ store }: { store: Store }) {
-  const onSale = store.events.filter((event) => event.status === 'on_sale');
-  const closed = store.events.filter((event) => event.status === 'closed');
-  const [lead, ...rest] = onSale;
+  const { lead, more, closed } = shelvesOf(store.events);
 
   return (
     <div className="ambient" style={{ '--glow': lead ? paletteFor(lead.id).ground : '#3a3340', '--glow-x': '70%' } as CSSProperties}>
       <div className="mx-auto max-w-[84rem] px-5 pt-22 lg:px-10 lg:pt-28">
         <h1 className="sr-only">{store.name}</h1>
         {lead ? <Lead slug={store.slug} event={lead} /> : <NothingOnSale storeName={store.name} />}
-        <Shelf title="More on sale" slug={store.slug} events={rest} />
+        <Shelf title="More on sale" slug={store.slug} events={more} />
         <Shelf title="Sales closed" slug={store.slug} events={closed} />
       </div>
     </div>
@@ -28,9 +28,11 @@ export function StorePage({ store }: { store: Store }) {
 
 function Lead({ slug, event }: { slug: string; event: ListedEvent }) {
   const { weekday, day, month, time } = eventDate(event.startsAt, event.venue.timezone);
+  const soldOut = event.left === 'none';
+  const tone = soldOut ? undefined : 'rani';
   return (
     <Link href={`/${slug}/events/${event.id}`} className="poster-link group grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_29rem] lg:gap-14">
-      <Poster seed={event.id} name={event.name} className="aspect-[4/5] w-full lg:order-2" />
+      <Poster seed={event.id} name={event.name} className={`aspect-[4/5] w-full lg:order-2 ${soldOut ? 'opacity-55 grayscale' : ''}`} />
       <div className="lg:pb-2">
         <Headline as="h2" className="max-lg:sr-only">
           {event.name}
@@ -48,21 +50,16 @@ function Lead({ slug, event }: { slug: string; event: ListedEvent }) {
               <span className="text-mute">{event.venue.name}</span>
             </span>
           </p>
-          <span className="btn max-lg:hidden" data-tone="rani">
+          <span className="btn max-lg:hidden" data-tone={tone}>
             {invitation(event)}
           </span>
         </div>
-        <span className="btn mt-5 w-full lg:hidden" data-tone="rani">
+        <span className="btn mt-5 w-full lg:hidden" data-tone={tone}>
           {invitation(event)}
         </span>
       </div>
     </Link>
   );
-}
-
-function invitation({ cheapest, salesOpenAt, venue }: ListedEvent): string {
-  if (salesOpenAt) return `Sales open ${formatDateTime(salesOpenAt, venue.timezone)}`;
-  return cheapest.priceMinor === 0 ? 'Get free tickets' : `Tickets from ${formatPrice(cheapest.priceMinor, cheapest.currency)}`;
 }
 
 function Shelf({ title, slug, events }: { title: string; slug: string; events: ListedEvent[] }) {
@@ -83,12 +80,10 @@ function Shelf({ title, slug, events }: { title: string; slug: string; events: L
   );
 }
 
-function NothingOnSale({ storeName }: { storeName: string }) {
-  return (
-    <div className="py-20 lg:py-36">
-      <Queue total={40} left={0} className="mb-8 max-w-lg text-mute" />
-      <p className="display max-w-4xl text-[clamp(3rem,9vw,8rem)]">No queue yet</p>
-      <p className="mt-6 max-w-md text-lg text-mute">{storeName} has nothing on sale right now. New events will show up here.</p>
-    </div>
-  );
-}
+const NothingOnSale = ({ storeName }: { storeName: string }) => (
+  <div className="pt-10 lg:pt-16">
+    <Empty title="Nothing on sale right now" size="page" action={<ButtonLink href="/explore">See what else is on</ButtonLink>} picture={<BlankPoster className="aspect-[4/5]" />}>
+      When {storeName} adds an event, it shows up here.
+    </Empty>
+  </div>
+);

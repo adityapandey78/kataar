@@ -14,7 +14,7 @@ export function SignInScreen(props: SignInScreenProps) {
     <div className="ambient" style={{ '--glow': '#7a1240', '--glow-x': '20%' } as CSSProperties}>
       <div className="mx-auto grid max-w-[84rem] gap-12 px-5 pt-28 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-end lg:gap-20 lg:px-10 lg:pt-[22vh]">
         <div>
-          <h1 className="display text-[clamp(3.75rem,11vw,10rem)]">{step === 'email' ? 'Step into line' : 'Check your email'}</h1>
+          <h1 className="display text-[clamp(3.75rem,11vw,10rem)]">{step === 'email' ? 'Sign in' : 'Check your email'}</h1>
           {/* The line gets shorter as you go */}
           <Queue total={32} left={step === 'email' ? 32 : 12} className="mt-8 max-w-xl lg:mt-12 lg:h-7" />
         </div>

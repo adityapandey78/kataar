@@ -58,7 +58,7 @@ const Sections = ({ sections }: { sections: SectionSales[] }) => (
   <ul className="mt-3 grid gap-4">
     {sections.map((section) => (
       <li key={section.id}>
-        <Line name={section.kind === 'general_admission' ? `${section.name}, standing` : section.name} places={section} />
+        <Line name={section.kind === 'general_admission' ? `${section.name}, no fixed seats` : section.name} places={section} />
       </li>
     ))}
   </ul>

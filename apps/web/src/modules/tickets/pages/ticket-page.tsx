@@ -1,10 +1,14 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { PageStatus } from '@/common/components/page-status';
+import { ButtonLink } from '@/common/components/button';
+import { Empty } from '@/common/components/empty';
+import { Waiting } from '@/common/components/waiting';
 import { qrPath } from '@/common/helpers/qr';
+import { isOver } from '@/common/helpers/show-state';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
 import { messageOf } from '@/common/services/api';
-import { TicketScreen } from '@/modules/tickets/components/ticket-screen';
+import { BlankTicketScreen, TicketScreen } from '@/modules/tickets/components/ticket-screen';
+import { TicketsFrame } from '@/modules/tickets/components/tickets-screen';
 import { REFRESH_MS } from '@/modules/tickets/constants';
 import { useWallet } from '@/modules/tickets/hooks/use-wallet';
 import { getTicketCodes } from '@/modules/tickets/services/tickets-api';
@@ -14,10 +18,12 @@ export function TicketPage({ storeSlug, ticketId }: { storeSlug: string; ticketI
   const wallet = useWallet(storeSlug);
   const ticket = wallet.tickets?.find(({ id }) => id === ticketId);
   const [codes, setCodes] = useState<TicketCode[]>([]);
-  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [clockOffsetMs, setClockOffsetMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const now = useServerTime(clockOffsetMs);
-  const valid = ticket?.status === 'valid';
+  const now = useServerTime(clockOffsetMs ?? 0);
+  // A device whose clock is wrong must not take away a ticket that is good tonight
+  const over = ticket !== undefined && clockOffsetMs !== null && isOver(ticket.event.startsAt, now);
+  const valid = ticket?.status === 'valid' && !over;
 
   useEffect(() => {
     if (!valid) return;
@@ -43,11 +49,32 @@ export function TicketPage({ storeSlug, ticketId }: { storeSlug: string; ticketI
   const shown = codes.find(({ validUntil }) => Date.parse(validUntil) > now);
   const qr = useMemo(() => (shown ? qrPath(shown.code) : null), [shown]);
 
-  if (!ticket) return <PageStatus error={wallet.error ?? (wallet.tickets ? 'This ticket is not in your account.' : null)} />;
+  if (!ticket) {
+    return (
+      <TicketsFrame>
+        {wallet.tickets ? (
+          <Empty
+            as="h1"
+            size="part"
+            line="rope"
+            title="This ticket is not in your account"
+            action={<ButtonLink href="/tickets">All your tickets</ButtonLink>}
+          >
+            It may be under another email address. You are signed in as <strong className="break-words text-ink">{wallet.email}</strong>.
+          </Empty>
+        ) : (
+          <Waiting what="your ticket" error={wallet.error} onRetry={wallet.reload} lead>
+            <BlankTicketScreen />
+          </Waiting>
+        )}
+      </TicketsFrame>
+    );
+  }
   return (
     <TicketScreen
       storeSlug={storeSlug}
       ticket={ticket}
+      over={over}
       qr={qr}
       changesIn={shown ? secondsUntil(shown.validUntil, now) : 0}
       // With a working code on screen, a failed refresh is not worth worrying someone at the gate.

@@ -31,5 +31,11 @@ export function LiveMark({ slug, eventId, onRing }: { slug: string; eventId: str
     [],
   );
 
-  return <Connection live={live} />;
+  if (live !== null) return <Connection live={live} />;
+  // Its place, or the links after it would jump once the first news is there
+  return (
+    <span className="invisible">
+      <Connection live />
+    </span>
+  );
 }

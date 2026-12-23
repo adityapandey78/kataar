@@ -88,13 +88,13 @@ export class PayoutAccountsService {
 
   private async ask<T>(question: (route: RazorpayRoute) => Promise<T>): Promise<T> {
     const { route } = this.providers;
-    if (!route) throw new DomainError('payouts.unavailable', 'Payouts are not available here yet');
+    if (!route) throw new DomainError('payouts.unavailable', 'Payouts are not switched on yet. Your money is counted, and stays yours.');
     try {
       return await question(route);
     } catch (error) {
       if (!(error instanceof PaymentProviderError)) throw error;
-      if (error.status === undefined || error.retryable) throw new UpstreamError('payouts.provider_unavailable', 'Razorpay is not answering; try again');
-      throw new DomainError('payout_account.refused', `Razorpay did not accept these details: ${error.reason ?? 'it gave no reason'}`);
+      if (error.status === undefined || error.retryable) throw new UpstreamError('payouts.provider_unavailable', 'Razorpay is not answering right now. Try again in a moment.');
+      throw new DomainError('payout_account.refused', `Razorpay did not accept these details: ${(error.reason ?? 'it gave no reason').replace(/\.$/, '')}. Check them and send them again.`);
     }
   }
 

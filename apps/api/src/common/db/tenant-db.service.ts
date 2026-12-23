@@ -1,7 +1,7 @@
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
-import { ConflictError } from '@/common/errors/domain-error.js';
+import { ConflictError, UnavailableError } from '@/common/errors/domain-error.js';
 import { DB, PUBLIC_DB, REPORT_DB, type Db, type Tx } from '@/common/db/db.js';
 
 /** Postgres codes for "this transaction lost a race and was rolled back": deadlock, serialization failure, lock timeout. */
@@ -45,7 +45,7 @@ export class TenantDb {
     try {
       return await inTenant(this.db, orgId, fn);
     } catch (error) {
-      if (isLostRace(error)) throw new ConflictError('busy.retry', 'Too many requests changed the same data at once; retry');
+      if (isLostRace(error)) throw new ConflictError('busy.retry', 'Something else changed this at the same moment. Try again.');
       throw error;
     }
   }
@@ -55,7 +55,7 @@ export class TenantDb {
     try {
       return await inTenant(this.reportDb, orgId, fn, { accessMode: 'read only' });
     } catch (error) {
-      if (isCrowded(error)) throw new ServiceUnavailableException('Too many reports are being made at once; try again in a moment');
+      if (isCrowded(error)) throw new UnavailableError('busy.reports', 'Too many reports are being made at once. Try again in a moment.');
       throw error;
     }
   }
@@ -82,7 +82,7 @@ export class TenantDb {
         { accessMode: 'read only' },
       );
     } catch (error) {
-      if (isCrowded(error)) throw new ServiceUnavailableException('Too many people are looking at once; try again in a moment');
+      if (isCrowded(error)) throw new UnavailableError('busy.too_many', 'Kataar is very busy right now. Try again in a few seconds.');
       throw error;
     }
   }

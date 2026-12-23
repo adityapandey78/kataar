@@ -6,6 +6,7 @@ const nextOf = (path: string) => new URLSearchParams(path.split('?')[1]).get('ne
 describe('pathWithin', () => {
   it('returns to a page of the same store', () => {
     expect(pathWithin(['/indie-nights'], nextOf(signInPath('indie-nights', '/indie-nights/events/1?x=2')))).toBe('/indie-nights/events/1?x=2');
+    expect(pathWithin(['/indie-nights'], nextOf(signInPath('indie-nights', '/indie-nights/events/1#sections')))).toBe('/indie-nights/events/1#sections');
   });
 
   it('returns a buyer without a store to their tickets or to Explore with its filters, and nowhere else', () => {

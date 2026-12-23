@@ -2,7 +2,10 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { NOT_SALES } from '@kataar/shared';
+import { Empty } from '@/common/components/empty';
+import { NoAccessHere } from '@/common/components/no-access';
 import { MoreButton } from '@/common/components/more-button';
+import { RowsBlank } from '@/common/components/panel';
 import { Select } from '@/common/components/select';
 import { TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
@@ -11,7 +14,6 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { usePages } from '@/common/hooks/use-pages';
-import { Refused } from '@/modules/settings/components/refused';
 import { type ActivityFilters, activityPath, KIND_OPTIONS, readActivity } from '@/modules/settings/helpers/activity-filters';
 import { dayHeading, type Named, whatWasDone, whoDid } from '@/modules/settings/helpers/activity-words';
 import { type Entry, fetchActivity, fetchActors } from '@/modules/settings/services/activity-api';
@@ -20,7 +22,7 @@ const EVERYONE = { value: '', label: 'Everyone' };
 const go = (filters: ActivityFilters) => window.history.replaceState(null, '', activityPath(filters));
 
 export function ActivityPage() {
-  return useAccount().can('audit.read') ? <Diary /> : <Refused to="the activity" />;
+  return useAccount().can('audit.read') ? <Diary /> : <NoAccessHere to="the activity" />;
 }
 
 function Diary() {
@@ -39,13 +41,16 @@ function Diary() {
         <Select look="pill" label="Person" searchable value={actor ?? ''} options={[EVERYONE, ...(actors ?? [])]} placeholder="One person" onChange={(value) => go({ actor: value || null, kind })} />
         <Select look="pill" label="Kind" searchable={false} value={kind} options={KIND_OPTIONS} onChange={(value) => go({ actor, kind: value as ActivityFilters['kind'] })} />
       </fieldset>
-      {(error || pages.length === 0) && <Waiting error={error} onRetry={reload} />}
+      {(error || pages.length === 0) && (
+        <Waiting what="the activity" error={error} onRetry={reload} lead>
+          <RowsBlank rows={6} />
+        </Waiting>
+      )}
       <div aria-busy={outdated || undefined} className={`grid gap-10 transition-opacity ${outdated ? 'opacity-40' : ''}`}>
         {pages.length > 0 && entries.length === 0 && (
-          <div className="border-t border-line pt-6">
-            <p className="text-xl">Nothing like that yet.</p>
-            <TextButton onClick={() => go({ actor: null, kind: NOT_SALES })}>Clear filters</TextButton>
-          </div>
+          <Empty line="gap" title="Nothing like that so far" action={<TextButton onClick={() => go({ actor: null, kind: NOT_SALES })}>Clear filters</TextButton>}>
+            Try another person or another kind.
+          </Empty>
         )}
         {days.map(([day, group]) => (
           <section key={day}>

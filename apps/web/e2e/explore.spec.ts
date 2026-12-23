@@ -45,6 +45,22 @@ test('anyone finds an event by place, kind, price and name, and comes back to th
   await page.waitForURL(`**${song.path}`);
 });
 
+test('an event leads back to the same place in the list', async ({ page }) => {
+  const city = `Town ${randomUUID().slice(0, 8)}`;
+  const { path } = await showOnSale({ name: 'Raga at Dawn', city });
+  await page.setViewportSize({ width: 412, height: 500 });
+  await page.goto(`/explore?${new URLSearchParams({ city })}`);
+  const event = page.getByRole('main').getByRole('listitem').getByRole('link', { name: /Raga at Dawn/ });
+  await event.evaluate((link) => link.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(100);
+  await event.click();
+  await page.waitForURL(`**${path}`);
+  await page.getByRole('link', { name: 'Back to Explore' }).click();
+  await expect(event).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(before, -1);
+});
+
 test('dates can be picked in any order and cleared again, and the keyboard stays with them', async ({ page }) => {
   await page.goto('/explore');
   await choose(page, 'When', 'Choose dates');
@@ -65,6 +81,8 @@ test('dates can be picked in any order and cleared again, and the keyboard stays
 
 test('opening a list or a calendar leaves the page where it is', async ({ page }) => {
   await page.goto('/explore');
+  // Before that a click does nothing yet, and a bare mouse does not wait
+  await expect(page.getByText('Loading events')).toHaveCount(0);
   await page.addStyleTag({ content: 'main { padding-bottom: 200vh }' });
   const scrolled = () => page.evaluate(() => scrollY);
   const open = async (control: Locator) => {

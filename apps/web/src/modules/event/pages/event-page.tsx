@@ -6,12 +6,14 @@ import { placeSections } from '@/common/helpers/seat-geometry';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { ApiError, messageOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
-import type { EventDetails, SeatMap } from '@/common/types/event';
+import type { EventDetails } from '@/common/types/event';
 import { EventScreen } from '@/modules/event/components/event-screen';
-import { countFree } from '@/common/helpers/availability';
-import { EMPTY_SELECTION, findSeat, setQuantity, summarize, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
-import { useLastExplore } from '@/common/hooks/use-last-explore';
+import { EMPTY_SELECTION, findSeat, setQuantity, summarize, takenInWords, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
+import { useLoaded } from '@/common/hooks/use-loaded';
+import { useMyTickets } from '@/common/hooks/use-my-tickets';
+import { mineAt } from '@/modules/event/helpers/mine';
+import { placesLeft } from '@/modules/event/helpers/places-left';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
@@ -22,33 +24,52 @@ const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.ev
 /** Their turn in the waiting room does not count any more, or there was no waiting room when this page was opened. */
 const TURN_OVER: ReadonlySet<string> = new Set(['hold.not_admitted', 'hold.admission_used']);
 const anySeat = () => true;
+/** After a hold has run out, for the API to say so too. */
+const A_MOMENT_MS = 1_000;
 
 export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: string; storeName: string; event: EventDetails }) {
   const router = useRouter();
-  const { viewer, loading } = useViewer();
-  const exploreHref = useLastExplore();
-  const [seatMap, setSeatMap] = useState<SeatMap | null>(null);
+  const { viewer, signedOut } = useViewer();
+  const { data: seatMap = null, error: mapError, reload: reloadMap } = useLoaded(useCallback(() => getSeatMap(storeSlug, loaded.id), [storeSlug, loaded.id]));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
+  /** What the API said when they turned out to hold tickets already, for example from another tab. */
+  const [refusal, setRefusal] = useState<string | null>(null);
 
   const { event, lookAgain, close } = useEvent(storeSlug, loaded);
-  const signInHref = signInPath(storeSlug, `/${storeSlug}/events/${event.id}`);
-  const askToSignIn = useCallback(() => router.push(signInHref), [router, signInHref]);
+  const here = `/${storeSlug}/events/${event.id}`;
+  const askToSignIn = useCallback(() => router.push(signInPath(storeSlug, here)), [router, storeSlug, here]);
   const selling = event.status !== 'closed';
-  const waitingRoom = useRoom(storeSlug, event, { running: selling && event.waitingRoom, viewer, asked: !loading, onClosed: close, lookAgain, onSignedOut: askToSignIn, onError: setError });
+  const waitingRoom = useRoom(storeSlug, event, { running: selling && event.waitingRoom, viewer, asked: viewer !== null || signedOut, onClosed: close, lookAgain, onSignedOut: askToSignIn, onError: setError });
   const opening = useOpening(event, { running: selling && !event.waitingRoom, lookAgain });
   const room = event.waitingRoom ? waitingRoom.room : null;
+  const step = room?.step.name;
+  // A crowd that waits must not be a crowd at the API, so only those who had their turn ask it anything
+  const waitsOutside = room !== null && step !== 'inside' && step !== 'over';
+  // An extra: when it does not load, nobody is told
+  const { data: own, error: ownError, reload: askMine } = useMyTickets(viewer !== null && !waitsOutside);
+  const mine = own ? mineAt(event.id, own.mine) : null;
+  const holdEnds = mine?.hold?.expiresAt;
+  const offset = own?.offset ?? 0;
+  useEffect(() => {
+    if (!holdEnds) return;
+    const look = () => {
+      setRefusal(null);
+      void askMine();
+    };
+    const timer = setTimeout(look, Date.parse(holdEnds) - Date.now() - offset + A_MOMENT_MS);
+    return () => clearTimeout(timer);
+  }, [holdEnds, offset, askMine]);
+
   const { opensAt, now } = event.waitingRoom ? waitingRoom : opening;
-  const mayChoose = opensAt === null && (room === null || room.step.name === 'inside');
-  // A crowd that waits must not be a crowd at the API, so only those inside follow the seats
+  const mayChoose = opensAt === null && (room === null || step === 'inside');
   const follows = room === null || mayChoose;
   const { availability: latest, live } = useLiveAvailability(storeSlug, event.id, follows);
   const availability = follows ? latest : null;
 
-  const isCalled = room?.step.name === 'called';
+  const isCalled = step === 'called';
   useEffect(() => {
     if (!isCalled) return;
     const { title } = document;
@@ -58,22 +79,11 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
     };
   }, [isCalled, event.name]);
 
-  useEffect(() => {
-    let current = true;
-    getSeatMap(storeSlug, event.id).then(
-      (map) => current && setSeatMap(map),
-      (failure: unknown) => current && setError(messageOf(failure)),
-    );
-    return () => {
-      current = false;
-    };
-  }, [storeSlug, event.id]);
-
   // While a hold is being placed the buyer's own seats turn up as taken, which must not empty their selection.
   const stillFree = availability && !busy ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index)) : null;
   if (stillFree) {
     setSelection(stillFree);
-    setError('Someone just took a seat you picked. Choose another.');
+    setError(takenInWords(selection, stillFree, seatMap));
   }
   if (!mayChoose && !busy && (selection !== EMPTY_SELECTION || openSectionId !== null)) {
     setSelection(EMPTY_SELECTION);
@@ -83,14 +93,12 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   const left = useMemo(
     () =>
       Object.fromEntries(
-        event.sections.map(({ id, kind }) => {
-          if (!availability) return [id, { left: null }];
-          if (kind === 'general_admission') return [id, { left: availability.places[id] ?? null }];
-          const rows = seatMap?.sections.find((section) => section.id === id)?.rows;
-          return [id, { left: rows ? countFree(availability.seats, rows) : null }];
+        event.sections.map((section) => {
+          const rows = seatMap?.sections.find(({ id }) => id === section.id)?.rows;
+          return [section.id, placesLeft(section, { availability, rows, mapFailed: mapError !== null, live })];
         }),
       ),
-    [availability, seatMap, event.sections],
+    [availability, seatMap, mapError, live, event.sections],
   );
 
   const seatIsFree = useCallback((index: number) => availability !== null && isFreeAt(availability.seats, index), [availability]);
@@ -100,8 +108,8 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   const isSelected = useCallback((index: number) => picked.has(index), [picked]);
   const placed = useMemo(() => seatMap && placeSections(seatMap), [seatMap]);
 
-  const openRows = seatMap?.sections.find((section) => section.id === openSectionId)?.rows;
-  const openSection = openSectionId && openRows ? { id: openSectionId, rows: openRows, isFree, isSelected } : null;
+  const openRows = seatMap?.sections.find((section) => section.id === openSectionId)?.rows ?? null;
+  const openSection = openSectionId ? { id: openSectionId, rows: openRows, isFree, isSelected } : null;
 
   const seatIdsOf = async (indexes: number[]): Promise<string[]> => {
     const sectionIds = new Set(indexes.flatMap((index) => (seatMap && findSeat(seatMap, index))?.sectionId ?? []));
@@ -112,6 +120,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   const hold = async () => {
     setBusy(true);
     setError(null);
+    setRefusal(null);
     try {
       const generalAdmission = Object.entries(selection.quantities)
         .filter(([, quantity]) => quantity > 0)
@@ -128,8 +137,9 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
       // The event as it is now says so itself
       if (CHANGED.has(code) || TURN_OVER.has(code)) return lookAgain();
       const { holdId } = failure instanceof ApiError ? failure.details : {};
-      if (typeof holdId === 'string') setActiveHoldId(holdId);
-      else setError(messageOf(failure));
+      if (typeof holdId !== 'string') return setError(messageOf(failure));
+      setRefusal(messageOf(failure));
+      void askMine();
     }
   };
 
@@ -138,26 +148,36 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
     setSelection(next);
   };
 
+  const going = mine?.tickets[0] ? { lines: mine.tickets, href: `/${storeSlug}/tickets/${mine.tickets[0].id}` } : null;
+  const holdId = mine?.hold?.id ?? null;
+  // The venue's map may be newer than this copy of its seats
+  const shown = seatMap && !placed ? { ...event, hasMap: false } : event;
   return (
     <EventScreen
       storeSlug={storeSlug}
       storeName={storeName}
-      exploreHref={exploreHref}
-      event={event}
-      viewer={viewer}
-      signInHref={signInHref}
+      event={shown}
+      signedOut={signedOut}
+      // Whoever was about to choose comes back to the seats
+      signInHref={signInPath(storeSlug, opensAt === null && room === null ? `${here}#sections` : here)}
       opensAt={opensAt}
       now={now}
-      room={room}
+      // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
+      room={room && step === 'over' && viewer && !own && !ownError ? { ...room, step: { name: 'asking' } } : room}
+      going={going}
       live={live}
       availability={left}
       map={seatMap && placed && { sections: placed, stage: seatMap.stage, isFree, isSelected }}
+      mapError={mapError}
+      onRetryMap={reloadMap}
       openSection={openSection}
       quantities={selection.quantities}
       selection={summarize(selection, event, seatMap)}
       busy={busy}
-      error={error}
-      activeHoldHref={activeHoldId && `/${storeSlug}/checkout/${activeHoldId}`}
+      // Said at once, and by the way to those tickets as soon as that is known
+      error={error ?? (holdId ? null : refusal)}
+      activeHoldHref={holdId && `/${storeSlug}/checkout/${holdId}`}
+      holdRefused={refusal !== null}
       onOpenSection={setOpenSectionId}
       onToggleSeat={(index) => change(toggleSeat(selection, index, event.maxTicketsPerHold))}
       onQuantity={(sectionId, quantity) => change(setQuantity(selection, sectionId, quantity, event.maxTicketsPerHold))}

@@ -11,7 +11,7 @@ export function orderStatus({ status, refundRefused }: Pick<Order, 'status' | 'r
     case 'sold':
       return 'Sold';
     case 'refunding':
-      return 'Going back';
+      return 'Refund on its way';
     case 'refunded':
       return 'Refunded';
   }
@@ -28,6 +28,12 @@ export const REFUND_STATUS_NAMES: Readonly<Record<RefundStatus, string>> = {
   succeeded: 'Sent back',
   failed: 'Refused',
 };
+
+/** Worth a word while there is one order and no other. Null when there are more, or when it is being given back. */
+export function firstSale([only, another]: Pick<Order, 'status' | 'refundRefused' | 'tickets'>[]): string | null {
+  if (!only || another || only.status !== 'sold' || only.refundRefused) return null;
+  return only.tickets === 1 ? 'first ticket is out' : 'first tickets are out';
+}
 
 /** Who an order belongs to. Someone who has only signed in with a code has no name. */
 export const buyerName = (buyer: Order['buyer']): string => buyer?.name || buyer?.email || 'Box office';

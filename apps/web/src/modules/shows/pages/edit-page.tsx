@@ -1,15 +1,20 @@
 'use client';
-import { useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { type ReactNode, useCallback } from 'react';
+import { Empty } from '@/common/components/empty';
+import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
-import { PageStatus } from '@/common/components/page-status';
-import { PageTitle } from '@/common/components/page-title';
+import { FieldsBlank } from '@/common/components/panel';
+import { Strokes } from '@/common/components/strokes';
 import { ActionLink } from '@/common/components/text-button';
+import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { orNull } from '@/common/services/api';
-import { CURRENCY, fromSetup } from '@/modules/shows/helpers/event-form';
-import { EventWizard } from '@/modules/shows/pages/event-wizard';
+import { StepsBar } from '@/modules/shows/components/steps-bar';
+import { CURRENCY, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
+import { EventWizard, HEADINGS, WizardPage } from '@/modules/shows/pages/event-wizard';
 import { fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
 
 export function EditPage({ eventId }: { eventId: string }) {
@@ -17,19 +22,29 @@ export function EditPage({ eventId }: { eventId: string }) {
 }
 
 function Edit({ eventId }: { eventId: string }) {
-  const { data, error } = useLoaded(
+  const { data, error, reload } = useLoaded(
     useCallback(async () => {
       const [setup, venues] = await Promise.all([orNull(fetchSetup(eventId)), fetchVenues()]);
       return { setup, venues };
     }, [eventId]),
   );
-  if (!data) return <PageStatus error={error} />;
+  if (!data) {
+    return (
+      <Blank eventId={eventId} title={error ? 'Change event' : <BlankTitle />}>
+        <Waiting what="this event" error={error} onRetry={reload} lead>
+          <FieldsBlank fields={3} />
+        </Waiting>
+      </Blank>
+    );
+  }
   const { setup, venues } = data;
   if (!setup) {
     return (
-      <Refused title="Nothing here" href="/dashboard/shows" link="All events">
-        We could not find this event.
-      </Refused>
+      <Page>
+        <Missing what="event" href="/dashboard/shows">
+          All events
+        </Missing>
+      </Page>
     );
   }
   if (setup.status !== 'draft') {
@@ -50,13 +65,35 @@ function Edit({ eventId }: { eventId: string }) {
   return <Draft key={eventId} title={`Change ${setup.name}`} {...{ draft: setup, venues, initial }} />;
 }
 
+const BlankTitle = () => (
+  <>
+    Change <Strokes w="9ch" />
+  </>
+);
+
+/** Its poster and its steps are known from the address. */
+function Blank({ eventId, title, children }: { eventId: string; title: ReactNode; children: ReactNode }) {
+  const asked = useSearchParams().get('step');
+  const step = STEPS.find((name) => name === asked) ?? 'details';
+  return (
+    <WizardPage
+      title={title}
+      seed={eventId}
+      bar={<StepsBar step={step} last="details" onStep={() => undefined} />}
+      heading={HEADINGS[step]}
+    >
+      {children}
+    </WizardPage>
+  );
+}
+
 /** Everything is there before the form opens, so the venues cannot fail on their own. */
 const Draft = (props: Pick<Parameters<typeof EventWizard>[0], 'title' | 'draft' | 'venues' | 'initial'>) => <EventWizard {...props} venuesError={null} onRetryVenues={() => undefined} />;
 
 const Refused = ({ title, children, href, link }: { title: string; children: string; href: string; link: string }) => (
   <Page>
-    <PageTitle>{title}</PageTitle>
-    <p className="mb-4 text-lg">{children}</p>
-    <ActionLink href={href}>{link}</ActionLink>
+    <Empty as="h1" size="part" title={title} action={<ActionLink href={href}>{link}</ActionLink>}>
+      {children}
+    </Empty>
   </Page>
 );

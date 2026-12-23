@@ -1,3 +1,5 @@
+import { formatCount } from '@/common/helpers/format';
+import { seatName } from '@/common/helpers/seat-words';
 import { standingLines } from '@/common/helpers/standing-lines';
 import type { EventDetails, SeatMap, SeatMapRow, TicketLine } from '@/common/types/event';
 
@@ -31,6 +33,15 @@ export function setQuantity(selection: Selection, sectionId: string, quantity: n
 export function withoutTakenSeats(selection: Selection, isFree: (index: number) => boolean): Selection | null {
   const seats = new Set([...selection.seats].filter(isFree));
   return seats.size === selection.seats.size ? null : { ...selection, seats };
+}
+
+/** Which seats the buyer has lost. Named, so that a second loss does not look like the first. */
+export function takenInWords(before: Selection, after: Selection, seatMap: SeatMap | null): string {
+  const lost = [...before.seats].filter((index) => !after.seats.has(index)).toSorted((a, b) => a - b);
+  const names = lost.flatMap((index) => (seatMap && findSeat(seatMap, index)) ?? []).map(seatName);
+  if (names.length === 1) return `Seat ${names[0]} has been taken. Choose another.`;
+  if (names.length === 2) return `Seats ${names.join(' and ')} have been taken. Choose others.`;
+  return `${formatCount(lost.length)} of your seats have been taken. Choose others.`;
 }
 
 export function findSeat(seatMap: SeatMap, index: number): { sectionId: string; row: string; number: number } | null {

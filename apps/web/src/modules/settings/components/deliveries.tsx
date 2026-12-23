@@ -2,9 +2,10 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/common/components/button';
+import { Empty } from '@/common/components/empty';
 import { MoreButton } from '@/common/components/more-button';
 import { Notice } from '@/common/components/notice';
-import { Panel, Row, Rows } from '@/common/components/panel';
+import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { Tabs } from '@/common/components/tabs';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
@@ -60,8 +61,12 @@ export function Deliveries({ webhook: { id, enabled, lastDelivery } }: { webhook
           ]}
         />
         <div className="mt-5">
-          {(error || pages.length === 0) && <Waiting error={error} onRetry={reload} />}
-          {pages.length > 0 && deliveries.length === 0 && <p className="text-mute">{failedOnly ? 'Nothing failed.' : 'Nothing sent yet. Send a test to see whether it works.'}</p>}
+          {(error || pages.length === 0) && (
+            <Waiting what="the deliveries" error={error} onRetry={reload} lead>
+              <RowsBlank rows={5} />
+            </Waiting>
+          )}
+          {pages.length > 0 && deliveries.length === 0 && <Nothing failedOnly={failedOnly && lastDelivery !== null} />}
           <Rows>
             {deliveries.map((delivery) => (
               <Line key={delivery.id} delivery={delivery} enabled={enabled} onAgain={() => send(() => sendAgain(id, delivery.id))} />
@@ -74,6 +79,17 @@ export function Deliveries({ webhook: { id, enabled, lastDelivery } }: { webhook
     </>
   );
 }
+
+const Nothing = ({ failedOnly }: { failedOnly: boolean }) =>
+  failedOnly ? (
+    <Empty line="full" title="Nothing failed">
+      What we sent has arrived, or is still being tried.
+    </Empty>
+  ) : (
+    <Empty line="none" title="Nothing sent yet">
+      Send a test to see if your software answers.
+    </Empty>
+  );
 
 function Line({ delivery, enabled, onAgain }: { delivery: Delivery; enabled: boolean; onAgain(): Promise<void> }) {
   const { account } = useAccount();

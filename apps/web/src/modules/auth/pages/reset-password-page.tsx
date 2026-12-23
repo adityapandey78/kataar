@@ -22,8 +22,8 @@ export function ResetPasswordPage() {
 
   if (done) {
     return (
-      <Entrance title="All set" progress={1}>
-        <p className="mb-6 text-lg leading-snug">Your password is changed and every device is signed out.</p>
+      <Entrance title="Your password is changed" progress={1}>
+        <p className="mb-6 text-lg leading-snug">Every device is signed out. Log in with the new one.</p>
         <ButtonLink href="/login" tone="rani" className="w-full">
           Log in
         </ButtonLink>

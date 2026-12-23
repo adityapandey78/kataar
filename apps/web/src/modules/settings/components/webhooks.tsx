@@ -3,10 +3,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { type Json, type NewWebhook, WEBHOOK_EVENTS, WEBHOOK_RETRY_DAYS } from '@kataar/shared';
-import { Panel, Rows } from '@/common/components/panel';
+import { NothingYet, Panel, Rows, RowsBlank } from '@/common/components/panel';
 import { SecretOnce } from '@/common/components/secret-once';
 import { TextButton } from '@/common/components/text-button';
-import { LoadError } from '@/common/components/waiting';
+import { Waiting } from '@/common/components/waiting';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
@@ -53,9 +53,12 @@ export function Webhooks() {
           Copy this signing secret now. It is not shown again. With it your software can check that a message is really from Kataar.
         </SecretOnce>
       )}
-      {error && <LoadError onRetry={reload}>{error}</LoadError>}
-      {!webhooks && !error && <p className="py-3 text-mute">Loading</p>}
-      {webhooks?.length === 0 && !adding && <p className="border-t border-line pt-4 text-mute">No addresses yet. Add one to hear about bookings as they happen.</p>}
+      {(error || !webhooks) && (
+        <Waiting what="your addresses" error={error} onRetry={reload}>
+          <RowsBlank rows={2} />
+        </Waiting>
+      )}
+      {webhooks?.length === 0 && !adding && <NothingYet title="No addresses yet">Add one, and we tell your software about every order and refund.</NothingYet>}
       <Rows>
         {webhooks?.map((webhook) => (
           <Address key={webhook.id} webhook={webhook} />

@@ -7,6 +7,9 @@ import { type Box, centreOf, placeSection, type Point, pointIn } from '@/common/
 import { boxOf, type DrawnSection, type MapDrawing, moved, rowsPath, STAGE, stageName, turned, turnToward } from '@/modules/shows/helpers/venue-map';
 import '@/modules/shows/venue-map.css';
 
+/** The map's frame, which stands there before the map does. */
+export const MAP_BOX = 'relative aspect-square overflow-hidden rounded-xl bg-[#0d0b0f] shadow-[inset_0_0_0_1px_var(--color-line)] lg:aspect-auto lg:h-[min(72svh,44rem)]';
+
 const MARGIN = 28;
 /** Room to move things before the map has to be drawn smaller. */
 const AIR = 0.12;
@@ -137,7 +140,7 @@ export function MapCanvas({ sections, drawing, settled, editing }: Props) {
   const inLine = stage && chosen !== STAGE && drawing !== settled && middleOfChosen && Math.abs(middleOfChosen.x - stage.x) < 0.01;
   const names = [...sections.flatMap((section) => nameOf(section, drawing.placements[section.id])), ...(stage ? [{ id: STAGE, name: stageName(stage), at: stage, width: stage.width }] : [])];
   return (
-    <div ref={host} className="relative aspect-square overflow-hidden rounded-xl bg-[#0d0b0f] shadow-[inset_0_0_0_1px_var(--color-line)] lg:aspect-auto lg:h-[min(72svh,44rem)]">
+    <div ref={host} className={MAP_BOX}>
       {view && camera && (
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- its role depends on whether it can be edited
         <svg

@@ -32,22 +32,25 @@ function loadScript(): Promise<void> {
 }
 
 /**
- * Opens Razorpay's payment window. Resolves `paid` when Razorpay says so, or `closed`. Neither is proof: the tickets
- * come from Razorpay's signed webhook to the API, which the checkout page waits for.
+ * Opens Razorpay's payment window. Resolves `paid` when Razorpay says so, `closed`, or `unopened` when there was no window to pay in.
+ * None is proof: the tickets come from Razorpay's signed webhook to the API, which the checkout page waits for.
  */
-export async function payWithRazorpay(payment: { keyId: string; orderId: string; storeName: string; description: string; email: string }): Promise<'paid' | 'closed'> {
-  await loadScript();
-  const { Razorpay } = window;
-  if (!Razorpay) throw new Error('Razorpay could not be loaded');
-  return new Promise((resolve) => {
-    new Razorpay({
-      key: payment.keyId,
-      order_id: payment.orderId,
-      name: payment.storeName,
-      description: payment.description,
-      prefill: { email: payment.email },
-      handler: () => resolve('paid'),
-      modal: { ondismiss: () => resolve('closed') },
-    }).open();
-  });
+export async function payWithRazorpay(payment: { keyId: string; orderId: string; storeName: string; description: string; email: string }): Promise<'paid' | 'closed' | 'unopened'> {
+  try {
+    await loadScript();
+    return await new Promise((resolve) => {
+      new window.Razorpay!({
+        key: payment.keyId,
+        order_id: payment.orderId,
+        name: payment.storeName,
+        description: payment.description,
+        prefill: { email: payment.email },
+        handler: () => resolve('paid'),
+        modal: { ondismiss: () => resolve('closed') },
+      }).open();
+    });
+  } catch {
+    // A blocked or broken script, most likely. Kataar itself has answered, so it is not to blame
+    return 'unopened';
+  }
 }

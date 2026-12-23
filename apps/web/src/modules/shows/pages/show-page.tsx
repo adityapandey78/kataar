@@ -1,19 +1,22 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { PAYOUT_CURRENCY } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
 import { Notice } from '@/common/components/notice';
-import { OrderRows } from '@/common/components/order-rows';
+import { Missing } from '@/common/components/missing';
+import { NoOrdersYet, OrderRows, OrderRowsBlank } from '@/common/components/order-rows';
 import { Page } from '@/common/components/page';
-import { PageStatus } from '@/common/components/page-status';
-import { PageTitle } from '@/common/components/page-title';
-import { Panel } from '@/common/components/panel';
+import { Panel, RowsBlank } from '@/common/components/panel';
 import { ReceiptPaper } from '@/common/components/receipt';
-import { ShowHero } from '@/common/components/show-hero';
+import { ShowHero, ShowHeroBlank, Stage, StagePoster } from '@/common/components/show-hero';
 import { ShowLabel } from '@/common/components/show-label';
+import { Strokes } from '@/common/components/strokes';
 import { ActionLink, ConfirmButton } from '@/common/components/text-button';
-import { LoadError, Waiting } from '@/common/components/waiting';
+import { Loading, LoadError, Waiting } from '@/common/components/waiting';
 import { formatCount, formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
+import { firstSale } from '@/common/helpers/order-words';
+import { leavesFrom, payoutDay } from '@/common/helpers/payout-day';
 import { showState } from '@/common/helpers/show-state';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
@@ -39,7 +42,7 @@ const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesO
 const ROOM_MS = 3_000;
 
 export function ShowPage({ eventId }: { eventId: string }) {
-  const { account, active, can } = useAccount();
+  const { active, can } = useAccount();
   const mayReadOrders = can('order.read');
   const { data: sales, error, reload } = useLoaded(useCallback(() => orNull(fetchSales(eventId)), [eventId]));
   const orders = useLoaded(useCallback(() => (mayReadOrders ? fetchOrders({ eventId, limit: 10 }) : Promise.resolve(null)), [mayReadOrders, eventId]));
@@ -57,13 +60,13 @@ export function ShowPage({ eventId }: { eventId: string }) {
   if (sales === null) {
     return (
       <Page>
-        <PageTitle>Nothing here</PageTitle>
-        <p className="mb-4 text-lg">We could not find this event.</p>
-        <ActionLink href="/dashboard/shows">All events</ActionLink>
+        <Missing what="event" href="/dashboard/shows">
+          All events
+        </Missing>
       </Page>
     );
   }
-  if (!sales) return <PageStatus error={error} />;
+  if (!sales) return <Page showId={eventId}>{error ? <DidNotLoad {...{ eventId, error, reload }} /> : <Blank eventId={eventId} />}</Page>;
 
   const { show } = sales;
   const draft = state === 'draft';
@@ -106,7 +109,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
               }}
             /> : undefined}
       />
-      {selling && state !== 'started' && state !== 'closed' && state !== 'opens_later' && show.sold === 0 && show.publishedAt && <p className="mt-5 text-lg">On sale since {formatWhen(onSaleSince(show.publishedAt, show.salesOpenAt), account.preferences)}. No tickets sold yet.</p>}
+      <Said sales={sales} />
       <div className="mt-16 grid items-start gap-x-16 gap-y-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-14">
           {selling && <AtTheDoor sales={sales} onChanged={reload} />}
@@ -125,6 +128,59 @@ export function ShowPage({ eventId }: { eventId: string }) {
       </div>
     </Page>
   );
+}
+
+function Blank({ eventId }: { eventId: string }) {
+  return (
+    <Loading what="this event" lead>
+      <ShowHeroBlank showId={eventId} />
+      <div className="mt-16 lg:mt-20">
+        <Panel title="By section">
+          <RowsBlank rows={3} />
+        </Panel>
+      </div>
+    </Loading>
+  );
+}
+
+const DidNotLoad = ({ eventId, error, reload }: { eventId: string; error: string; reload(): unknown }) => (
+  <Stage poster={<StagePoster showId={eventId} />}>
+    <div>
+      <Waiting what="this event" error={error} onRetry={reload} />
+      <ActionLink href="/dashboard/shows" className="mt-4">
+        All events
+      </ActionLink>
+    </div>
+  </Stage>
+);
+
+/** One sentence under the house, for the moments when its numbers alone do not say it. */
+function Said({ sales: { show, now, money } }: { sales: Sales }) {
+  const { account, can } = useAccount();
+  const sentence = sentenceFor();
+  return sentence && <p className="mt-5 text-lg">{sentence}</p>;
+
+  function sentenceFor(): string | null {
+    switch (showState(show, now)) {
+      case 'sold_out':
+        return `All ${formatCount(show.capacity)} places have an owner.`;
+      case 'on_sale':
+      case 'nearly_gone':
+      case 'all_taken':
+        if (show.sold > 0 || !show.publishedAt) return null;
+        return `On sale since ${formatWhen(onSaleSince(show.publishedAt, show.salesOpenAt), account.preferences)}, and no tickets sold yet. Share the link so people can find it.`;
+      case 'over': {
+        const leaves = leavesFrom(show.startsAt);
+        const paidOut = money?.currency === PAYOUT_CURRENCY && money.yoursMinor > 0;
+        return paidOut && can('payout.read') && leaves > now ? `The money can leave from ${payoutDay(leaves)}.` : null;
+      }
+      case 'draft':
+      case 'started':
+      case 'closed':
+      case 'opens_later':
+        return null;
+    }
+  }
 }
 
 function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: ReactNode; action: ReactNode }) {
@@ -183,7 +239,11 @@ function Room({ eventId, opensAt, now }: { eventId: string; opensAt: string | nu
   if (figures) return <RoomPanel figures={figures} opensAt={opensAt} now={now} />;
   return (
     <Panel title="Waiting room">
-      <Waiting error={error} onRetry={reload} />
+      <Waiting what="the waiting room" error={error} onRetry={reload}>
+        <p className="border-t border-line pt-5 text-lg">
+          <Strokes w="60%" />
+        </p>
+      </Waiting>
     </Panel>
   );
 }
@@ -237,10 +297,16 @@ const OUTCOMES: Readonly<Record<Exclude<News['kind'], 'not_on_sale'>, string>> =
 };
 
 function TheOrders({ eventId, data, error, reload }: { eventId: string } & ReturnType<typeof useLoaded<Orders | null>>) {
+  const first = data && firstSale(data.orders);
   return (
     <Panel title="Orders" aside={<ActionLink href={`/dashboard/orders?eventId=${eventId}`}>All orders for this event</ActionLink>}>
-      {(error || !data) && <Waiting error={error} onRetry={reload} />}
-      {data?.orders.length === 0 && <p className="border-t border-line pt-5 text-lg text-mute">No orders yet. They appear here the moment a ticket is sold.</p>}
+      {(error || !data) && (
+        <Waiting what="the orders" error={error} onRetry={reload}>
+          <OrderRowsBlank ofOneShow rows={3} />
+        </Waiting>
+      )}
+      {first && <p className="mb-4 text-lg">The {first}.</p>}
+      {data?.orders.length === 0 && <NoOrdersYet />}
       {data && data.orders.length > 0 && <OrderRows ofOneShow orders={data.orders} />}
     </Panel>
   );

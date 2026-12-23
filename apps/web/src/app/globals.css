@@ -126,7 +126,7 @@
     padding: 0 1rem;
     font-size: 0.9375rem;
   }
-  .btn:active:not(:disabled, [aria-disabled="true"]) {
+  .btn:is(:active, [data-going]):not(:disabled, [aria-disabled="true"]) {
     transform: translateY(4px);
     box-shadow:
       inset 0 1px 0 var(--edge),
@@ -194,6 +194,218 @@
       0 0 0 1px rgb(255 255 255 / 0.1),
       0 30px 60px -20px var(--shade, rgb(0 0 0 / 0.8));
   }
+
+  /* Stock that has not been printed: crop marks in the corners, and the inks tried on the edge */
+  .unprinted {
+    --in: 1rem;
+    --mark: 0.625rem;
+    --shade: #0000;
+    background: var(--color-raised);
+  }
+  .unprinted:not([data-bare])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(var(--color-faint) 0 0) 0 var(--in) / 100% 1px,
+      linear-gradient(var(--color-faint) 0 0) 0 calc(100% - var(--in)) / 100% 1px,
+      linear-gradient(var(--color-faint) 0 0) var(--in) 0 / 1px 100%,
+      linear-gradient(var(--color-faint) 0 0) calc(100% - var(--in)) 0 / 1px 100%;
+    background-repeat: no-repeat;
+    mask:
+      linear-gradient(90deg, #000 var(--mark), #0000 0 calc(100% - var(--mark)), #000 0),
+      linear-gradient(#000 var(--mark), #0000 0 calc(100% - var(--mark)), #000 0);
+  }
+  .unprinted:not([data-bare])::after {
+    content: "";
+    position: absolute;
+    bottom: calc(var(--in) - 0.4375rem);
+    left: 50%;
+    width: 5.25rem;
+    height: 0.875rem;
+    translate: -50% 0;
+    background: var(--strip);
+  }
+  .ticket .unprinted {
+    background: color-mix(in oklab, var(--stock), white 6%);
+  }
+
+  /* Words on their way: a quiet bar as tall as the small letters, on the line the words will stand on */
+  .strokes {
+    display: inline-block;
+    width: var(--w, 100%);
+    max-width: 100%;
+    height: 0.5em;
+    border-radius: 3px;
+    vertical-align: baseline;
+    background: color-mix(in oklab, currentColor 20%, transparent);
+  }
+  /* One slow light crosses all that is blank, in step through one-light.ts. Only the opacity changes. */
+  .strokes,
+  .unprinted {
+    animation: light 2600ms ease-in-out infinite both;
+  }
+  /* Nothing is on its way there: a blank ticket or poster is the picture of an empty place */
+  .still :is(.strokes, .unprinted) {
+    animation: none;
+  }
+  /* A fast answer shows nothing at all, and the time since the press on the link counts. The space is kept from the start. */
+  .blank {
+    animation: fade 160ms ease calc(400ms - var(--waited, 0ms)) both;
+  }
+
+  /* A pressed link, until the next page stands. The house lights go down on the posters beside the one that was chosen. */
+  a[data-going]:not(.btn, .poster-link, .stub-link, .shell-place, .tabs a) {
+    opacity: 0.6;
+  }
+  .poster-link {
+    transition: opacity 200ms ease;
+  }
+  main:has(.poster-link[data-going]) .poster-link:not([data-going]) {
+    opacity: 0.4;
+  }
+  /* And if that takes a while, the inks for the next sheet, on the edge where a press has them. Always there, whatever was pressed. */
+  .going {
+    position: fixed;
+    z-index: 60;
+    top: 0;
+    left: 50%;
+    display: flex;
+    gap: 0.1875rem;
+    margin-left: -3.375rem;
+    padding: calc(0.1875rem + env(safe-area-inset-top)) 0.375rem 0.3125rem;
+    border-radius: 0 0 0.375rem 0.375rem;
+    background: #030204;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+    pointer-events: none;
+    animation: hang 200ms var(--ease-out) both;
+  }
+  .going > i {
+    width: 0.8125rem;
+    height: 0.375rem;
+    border-radius: 1px;
+    animation: ink 1500ms ease-in-out infinite both;
+  }
+
+  /* The one loader: a window in the shape of a ticket, and the next shows passing behind it. Only transforms move, so it goes on while the page is busy. */
+  .loader {
+    --notch: 0.5rem;
+    position: relative;
+    display: block;
+    width: 7.5rem;
+    aspect-ratio: 5 / 3;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    mask:
+      radial-gradient(circle var(--notch) at 0 50%, #0000 96%, #000) 0 0 / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 50%, #0000 96%, #000) 100% 0 / 51% 100% no-repeat;
+    animation: fade 160ms ease calc(400ms - var(--waited, 0ms)) both;
+  }
+  /* Its edge, for where a picture is as dark as the page */
+  .loader::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  }
+  @media (min-width: 64rem) {
+    .loader {
+      --notch: 0.625rem;
+      width: 10rem;
+    }
+  }
+  .loader-box .loader {
+    --notch: 0.4375rem;
+    width: 6rem;
+  }
+  /* 700 ms a show: a rest, and one short step. The gap parts one poster from the next while they pass. */
+  .loader-reel {
+    display: flex;
+    gap: 0.25rem;
+    height: 100%;
+    animation: next-show 4900ms var(--ease-in-out) calc(400ms - var(--waited, 0ms)) infinite;
+  }
+  .loader-reel[data-shows="1"] {
+    animation: same-show 1400ms var(--ease-in-out) 400ms infinite;
+  }
+  .loader-reel[data-shows="2"] {
+    animation: two-shows 2800ms var(--ease-in-out) 400ms infinite;
+  }
+  .loader .poster {
+    flex: none;
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .loader .grain::after {
+    content: none;
+  }
+  .loader[data-unpaid] .loader-reel {
+    filter: grayscale(1) brightness(0.8);
+  }
+  .loader[data-code] .loader-reel {
+    filter: grayscale(1) contrast(4);
+  }
+  .loader[data-code]::after {
+    box-shadow: inset 0 0 0 2px #000;
+  }
+
+  /* The middle of the drawing is the middle of the place, and the words hang under it without moving it */
+  .loader-place {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+  }
+  .loader-box {
+    position: absolute;
+    inset: 0;
+  }
+  /* On a page: 45% of the way from the bar, or from the title where there is one, to the lower edge of the window */
+  .loader-page .loader-place {
+    position: fixed;
+    top: calc(4.5rem * 0.55 + 45svh);
+    top: calc(anchor(--title bottom, anchor(--bar bottom, 4.5rem)) * 0.55 + 45svh);
+  }
+  :has(> main .loader-page) > header {
+    anchor-name: --bar;
+  }
+  main:has(.loader-page) h1:not(.sr-only) {
+    anchor-name: --title;
+  }
+  /* It was there before this page was: the page comes whole, and not in pieces around it */
+  main:has(.loader-page[data-goes-on]) > * {
+    visibility: hidden;
+  }
+  main:has(.loader-page[data-goes-on]) :is(h1, .loader-place) {
+    visibility: visible;
+  }
+  .loader-words {
+    position: absolute;
+    top: calc(100% + 1rem);
+    left: 50%;
+    width: max-content;
+    max-width: min(20rem, 80vw);
+    translate: -50% 0;
+    text-align: center;
+    text-wrap: balance;
+    line-height: 1.35;
+    color: var(--color-mute);
+    transition: opacity 160ms ease;
+  }
+  .loader-box .loader-words {
+    top: calc(100% + 0.75rem);
+    max-width: 16rem;
+  }
+  .loader-box:has([data-code]) .loader-words {
+    font-weight: 600;
+    color: inherit;
+  }
+  .loader-words[data-quiet] {
+    opacity: 0;
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .poster-link .poster {
       transition: transform 260ms var(--ease-out);
@@ -202,7 +414,7 @@
       transform: translateY(-6px) rotate(-0.6deg);
     }
   }
-  .poster-link:active .poster {
+  .poster-link:is(:active, [data-going]) .poster {
     transform: scale(0.98);
   }
 
@@ -328,8 +540,12 @@
     padding-block: 0.125rem;
     border-bottom: 3px solid transparent;
   }
-  .shell-place[aria-current] > span {
+  .shell-place:is([aria-current], [data-going]) > span {
     border-color: currentColor;
+  }
+  /* The one that was pressed has its new state at once */
+  nav:has([data-going]) .shell-place[aria-current] > span {
+    border-color: #0000;
   }
   @media (hover: hover) and (pointer: fine) {
     .shell-place:hover > span {
@@ -495,6 +711,87 @@
     transform: rotate(-9deg) scale(1.5);
   }
 }
+/* Up, down, and a rest */
+@keyframes light {
+  0%,
+  78%,
+  100% {
+    opacity: 0.5;
+  }
+  36% {
+    opacity: 1;
+  }
+}
+@keyframes ink {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  24% {
+    opacity: 1;
+  }
+}
+@keyframes hang {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes next-show {
+  0%,
+  8.57% {
+    transform: none;
+  }
+  14.29%,
+  22.86% {
+    transform: translateX(calc(-100% - 0.25rem));
+  }
+  28.57%,
+  37.14% {
+    transform: translateX(calc(-200% - 0.5rem));
+  }
+  42.86%,
+  51.43% {
+    transform: translateX(calc(-300% - 0.75rem));
+  }
+  57.14%,
+  65.71% {
+    transform: translateX(calc(-400% - 1rem));
+  }
+  71.43%,
+  80% {
+    transform: translateX(calc(-500% - 1.25rem));
+  }
+  85.71%,
+  94.29% {
+    transform: translateX(calc(-600% - 1.5rem));
+  }
+  100% {
+    transform: translateX(calc(-700% - 1.75rem));
+  }
+}
+@keyframes two-shows {
+  0%,
+  30% {
+    transform: none;
+  }
+  50%,
+  80% {
+    transform: translateX(calc(-100% - 0.25rem));
+  }
+  100% {
+    transform: translateX(calc(-200% - 0.5rem));
+  }
+}
+@keyframes same-show {
+  0%,
+  80% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(calc(-100% - 0.25rem));
+  }
+}
 @keyframes fade {
   from {
     opacity: 0;
@@ -520,6 +817,25 @@
   .sheen::after {
     display: none;
   }
+  /* It stands still, so the words say from the start what it means */
+  .loader,
+  .blank {
+    animation-duration: 1ms;
+  }
+  .loader-reel {
+    animation: none !important;
+  }
+  .strokes,
+  .unprinted,
+  .going > i {
+    animation: none;
+  }
+  .going {
+    animation: fade 1ms both;
+  }
+  .loader-words {
+    opacity: 1 !important;
+  }
   .tilt,
   .poster-link .poster {
     transform: none !important;
@@ -531,7 +847,7 @@
     filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 14px 18px var(--shade, rgb(0 0 0 / 0.5)));
     transition: transform 220ms var(--ease-out);
   }
-  .stub-link:active {
+  .stub-link:is(:active, [data-going]) {
     transform: scale(0.985);
   }
   @media (hover: hover) and (pointer: fine) {

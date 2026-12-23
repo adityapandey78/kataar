@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import type { PlacesLeft } from '@kataar/shared';
-import { Poster } from '@/common/components/poster';
+import { BlankPoster, Poster } from '@/common/components/poster';
+import { Strokes } from '@/common/components/strokes';
 import { CATEGORIES } from '@/common/constants/categories';
 import { formatDateTime, formatDayTime, formatFrom } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
@@ -11,14 +11,12 @@ interface Props {
   event: ListedEvent;
   /** Where events of several stores stand together. */
   storeName?: string;
-  /** Unknown where the list does not say. */
-  left?: PlacesLeft;
 }
 
 /** An event as a store or Explore sells it: its poster, when, where and from what price. */
-export function ShowCard({ slug, event, storeName, left }: Props) {
+export function ShowCard({ slug, event, storeName }: Props) {
   const { timezone, name, city } = event.venue;
-  const grey = event.status === 'closed' || left === 'none';
+  const grey = event.status === 'closed' || event.left === 'none';
   const { dark, paper } = paletteFor(event.id);
   return (
     <Link href={`/${slug}/events/${event.id}`} className="poster-link block">
@@ -32,19 +30,40 @@ export function ShowCard({ slug, event, storeName, left }: Props) {
         <br />
         {city ? `${name}, ${city}` : name}
       </p>
-      {event.status === 'on_sale' && <Price event={event} left={left} />}
+      {event.status === 'on_sale' && <Price {...event} />}
       {storeName && <p className="mt-1 text-[0.9375rem] leading-snug text-faint">by {storeName}</p>}
     </Link>
   );
 }
 
-function Price({ event, left }: Pick<Props, 'event' | 'left'>) {
+function Price({ cheapest, left, salesOpenAt, venue }: ListedEvent) {
   if (left === 'none') return <p className="mt-2 font-bold text-mute">Sold out</p>;
   return (
     <p className="figures mt-2 flex flex-wrap gap-x-3 font-bold">
-      {formatFrom(event.cheapest)}
-      {event.salesOpenAt && <span>Opens {formatDateTime(event.salesOpenAt, event.venue.timezone)}</span>}
-      {left === 'few' && !event.salesOpenAt && <span className="text-alert">Few left</span>}
+      {formatFrom(cheapest)}
+      {salesOpenAt && <span>Opens {formatDateTime(salesOpenAt, venue.timezone)}</span>}
+      {left === 'few' && !salesOpenAt && <span className="text-alert">Few left</span>}
     </p>
   );
 }
+
+/** The same card before its event is known. Each line has the height it will have. */
+export const BlankShowCard = ({ title, venue }: { title: string; venue: string }) => (
+  <>
+    <BlankPoster className="aspect-[4/5]" />
+    <p className="label mt-3.5 inline-block pt-1 pb-0.5">
+      <Strokes w="6ch" />
+    </p>
+    <p className="mt-2 leading-tight font-bold lg:text-lg">
+      <Strokes w={title} />
+    </p>
+    <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
+      <Strokes w="18ch" />
+      <br />
+      <Strokes w={venue} />
+    </p>
+    <p className="mt-2 font-bold">
+      <Strokes w="8ch" />
+    </p>
+  </>
+);

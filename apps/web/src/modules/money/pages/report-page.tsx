@@ -3,12 +3,14 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { REPORT_TIMEZONE } from '@kataar/shared';
 import { DaysFilter } from '@/common/components/days-filter';
+import { Empty } from '@/common/components/empty';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { Panel } from '@/common/components/panel';
-import { ReceiptPaper } from '@/common/components/receipt';
+import { Panel, RowsBlank } from '@/common/components/panel';
+import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
 import { Select } from '@/common/components/select';
+import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { rangeInWords, todayIn } from '@/common/helpers/calendar';
@@ -17,7 +19,7 @@ import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchSoldShows } from '@/common/services/sales';
-import { DayStrokes } from '@/modules/money/components/day-strokes';
+import { DayStrokes, DayStrokesBlank } from '@/modules/money/components/day-strokes';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { ShowMoney } from '@/modules/money/components/show-money';
 import { daysOf, PERIODS, readReport, type ReportFilters, reportPath } from '@/modules/money/helpers/period';
@@ -60,7 +62,11 @@ function SalesPeriod() {
         />
       </fieldset>
       <output className="sr-only">{data && looking && 'Looking'}</output>
-      {(error || !data) && <Waiting error={error} onRetry={reload} />}
+      {(error || !data) && (
+        <Waiting what="your report" error={error} onRetry={reload} lead>
+          <Blank />
+        </Waiting>
+      )}
       {data && (
         <div aria-busy={looking || undefined} className={`transition-opacity ${looking || error ? 'opacity-40' : ''}`}>
           <Answer key={Object.values(data.question).join()} {...data} period={period} />
@@ -70,26 +76,60 @@ function SalesPeriod() {
   );
 }
 
+const COLUMNS = 'grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_25rem]';
+const NUMBER = 'display text-[6rem] !leading-none';
+
+function Blank() {
+  const { active } = useAccount();
+  return (
+    <div className={COLUMNS}>
+      <div className="grid min-w-0 gap-14">
+        <Panel title="Tickets sold">
+          <p className={NUMBER}>
+            <Strokes w="1.6em" />
+          </p>
+          <p className="mt-4 text-lg">
+            <Strokes w="30ch" />
+          </p>
+        </Panel>
+        <Panel title="Day by day">
+          <DayStrokesBlank />
+        </Panel>
+      </div>
+      <BlankReceipt title={active.name} />
+      <Panel title="By event">
+        <RowsBlank rows={2} />
+      </Panel>
+    </div>
+  );
+}
+
 function Answer({ question, report, period }: { question: Question; report: Report; period: ReportFilters['period'] }) {
   const { active } = useAccount();
   const { days, tickets, refundedTickets, totals, shows } = report;
-  if (!report.everSold) return <p className="border-t border-line pt-6 text-xl">No sales yet. The first ticket starts this report.</p>;
+  if (!report.everSold) {
+    return (
+      <Empty line="none" title="No sales yet">
+        This report starts with the first ticket sold.
+      </Empty>
+    );
+  }
   if (days.length === 0) {
     const usual = PERIODS[0].value;
+    const elsewhere = period !== usual && <TextButton onClick={() => go({ period: usual, eventId: question.eventId })}>Look at the last 30 days</TextButton>;
     return (
-      <div className="border-t border-line pt-6">
-        <p className="text-xl">Nothing sold in these days.</p>
-        {period !== usual && <TextButton onClick={() => go({ period: usual, eventId: question.eventId })}>Look at the last 30 days</TextButton>}
-      </div>
+      <Empty line="gap" title="Nothing sold in these days" action={elsewhere}>
+        {period === usual && 'Choose a longer period to see older sales.'}
+      </Empty>
     );
   }
   const outside = totals.filter(({ outsideMinor }) => outsideMinor > 0);
   const receipts = totals.filter(({ salesMinor, refundedMinor }) => salesMinor > 0 || refundedMinor > 0);
   return (
-    <div className="grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_25rem]">
+    <div className={COLUMNS}>
       <div className="grid min-w-0 gap-14">
         <Panel title="Tickets sold">
-          <p className="display figures text-[6rem] !leading-none">{formatCount(tickets)}</p>
+          <p className={`figures ${NUMBER}`}>{formatCount(tickets)}</p>
           <p className="mt-4 text-lg">{rangeInWords(question)}, days in India.</p>
           {refundedTickets > 0 && <p className="text-mute">{formatCount(refundedTickets)} of them refunded since</p>}
           {outside.map(({ currency, outsideMinor }) => (

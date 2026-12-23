@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { Button } from '@/common/components/button';
 import { Cross } from '@/common/components/cross';
-import { Queue } from '@/common/components/queue';
+import { Empty } from '@/common/components/empty';
 import { setFilters } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
 
@@ -9,15 +10,20 @@ export function NothingFound({ filters, onChange, onClear }: { filters: Filters;
   const set = setFilters(filters);
   if (set.length === 0) {
     return (
-      <Empty title="Nothing on sale yet">
-        <p className="text-lg text-mute">New events appear here as soon as they are announced.</p>
-      </Empty>
+      <Place>
+        <Empty title="Nothing on sale right now" line="none" size="part">
+          An empty stage. New events show up here as organizers add them.
+        </Empty>
+      </Place>
     );
   }
   const elsewhere = filters.city !== null && set.length > 1;
   return (
-    <Empty title="Nothing matches that">
-      <ul aria-label="Filters that are set" className="flex flex-wrap gap-2">
+    <Place>
+      <Empty title="Nothing matches that" line="gap" size="part">
+        {set.length > 1 ? 'One of these is too picky. Tap it to take it away.' : 'Tap it to take it away.'}
+      </Empty>
+      <ul aria-label="Filters that are set" className="mt-5 flex flex-wrap gap-2">
         {set.map(({ key, name, without }) => (
           <li key={key} className="max-w-full">
             <button type="button" aria-label={`Remove ${name}`} className="explore-chip max-w-full gap-2.5" onClick={() => onChange(without)}>
@@ -31,16 +37,8 @@ export function NothingFound({ filters, onChange, onClear }: { filters: Filters;
         {elsewhere && <Button onClick={() => onChange({ ...filters, city: null })}>Look in every city</Button>}
         <Button onClick={onClear}>Clear filters</Button>
       </div>
-    </Empty>
+    </Place>
   );
 }
 
-function Empty({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="pt-6 pb-10 lg:pt-10">
-      <Queue total={40} left={0} className="mb-7 max-w-md text-mute" />
-      <h2 className="display mb-7 text-[clamp(2.75rem,12vw,4rem)] lg:text-[5rem]">{title}</h2>
-      {children}
-    </section>
-  );
-}
+const Place = ({ children }: { children: ReactNode }) => <div className="pt-6 pb-10 lg:pt-10">{children}</div>;

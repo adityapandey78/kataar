@@ -18,18 +18,31 @@ export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking)
   const when = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeStyle: 'short', timeZone: booking.timezone }).format(booking.startsAt);
   const total = formatMoney(booking.totalMinor, booking.currency);
   const what = `${booking.event}\n${when}\n${booking.venue}\n\n${ticketLines(booking.tickets).join('\n')}`;
+  const from = `${booking.organizer}, through Kataar`;
   switch (type) {
     case 'booking.confirmed':
       return {
         to: booking.to,
         subject: `Your tickets for ${booking.event}`,
-        text: `You're going!\n\n${what}\n\nPaid: ${total}\n\nYour tickets: ${booking.ticketsUrl}\nThe entry code changes every 30 seconds, so open the page at the gate; a screenshot will not work.\n\n${booking.organizer}, through Kataar`,
+        text: [
+          "You're going!",
+          what,
+          booking.totalMinor === 0 ? 'Free' : `Paid: ${total}`,
+          `Your tickets: ${booking.ticketsUrl}`,
+          'Open that page at the gate. The code on it changes every 30 seconds, so a screenshot will not work.\nIf the signal is weak there, open the page a few minutes before you go in.',
+          from,
+        ].join('\n\n'),
       };
     case 'booking.cancelled':
       return {
         to: booking.to,
-        subject: `Your booking for ${booking.event} was cancelled`,
-        text: `This booking was cancelled and its tickets no longer work.\n\n${what}\n\n${total} is on its way back to the payment method you used. Banks usually take 5 to 7 working days.\n\n${booking.organizer}, through Kataar`,
+        subject: `Your order for ${booking.event} is being refunded`,
+        text: [
+          `${booking.organizer} has refunded this order, so its tickets no longer work.`,
+          what,
+          `${total} is on its way back to where you paid from. Banks usually take 5 to 7 working days.\nYou do not need to do anything.`,
+          from,
+        ].join('\n\n'),
       };
   }
 }

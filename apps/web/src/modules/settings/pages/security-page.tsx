@@ -2,8 +2,9 @@
 import { MIN_PASSWORD_LENGTH } from '@kataar/shared';
 import { Field } from '@/common/components/field';
 import { Notice } from '@/common/components/notice';
-import { Panel, Row, Rows } from '@/common/components/panel';
+import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
+import { Waiting } from '@/common/components/waiting';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
@@ -23,8 +24,6 @@ export function SecurityPage() {
     </>
   );
 }
-
-const Waiting = () => <p className="py-3 text-mute">Loading</p>;
 
 function Password({ onChanged }: { onChanged(): Promise<void> }) {
   const { account } = useAccount();
@@ -60,7 +59,6 @@ function Passkeys() {
   const { data: passkeys, error: loadError, reload } = useLoaded(fetchPasskeys);
   const { busy, error, run } = useAction(explainAuth);
   const change = (action: () => Promise<unknown>) => void run(action).then(reload);
-  const refusal = error ?? loadError;
   return (
     <Panel
       title="Passkeys"
@@ -70,9 +68,13 @@ function Passkeys() {
         </TextButton>
       }
     >
-      {refusal && <Notice error>{refusal}</Notice>}
-      {!passkeys && !refusal && <Waiting />}
-      {passkeys?.length === 0 && <p className="py-3 text-mute">Log in with your face, finger or screen lock. Nobody can steal it with a fake page.</p>}
+      {error && <Notice error>{error}</Notice>}
+      {(loadError || !passkeys) && (
+        <Waiting what="your passkeys" error={loadError} onRetry={reload} lead>
+          <RowsBlank rows={2} />
+        </Waiting>
+      )}
+      {passkeys?.length === 0 && <NothingYet title="No passkeys yet">With one you log in with your face, finger or screen lock. A fake page cannot steal it.</NothingYet>}
       <Rows>
         {passkeys?.map(({ id, name, createdAt }) => (
           <Row
@@ -103,7 +105,6 @@ function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof
   const { account } = useAccount();
   const { busy, error, run } = useAction(explainAuth);
   const change = (action: () => Promise<unknown>) => void run(action).then(reload);
-  const refusal = error ?? loadError;
   return (
     <Panel
       title="Signed in on"
@@ -116,8 +117,12 @@ function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof
         )
       }
     >
-      {refusal && <Notice error>{refusal}</Notice>}
-      {!sessions && !refusal && <Waiting />}
+      {error && <Notice error>{error}</Notice>}
+      {(loadError || !sessions) && (
+        <Waiting what="your devices" error={loadError} onRetry={reload}>
+          <RowsBlank rows={2} />
+        </Waiting>
+      )}
       <Rows>
         {sessions?.map(({ token, userAgent, updatedAt, current }) => (
           <Row

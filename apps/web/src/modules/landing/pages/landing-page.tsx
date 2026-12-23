@@ -60,7 +60,7 @@ export function LandingPage() {
 
         <section className="land-ground overflow-hidden pt-16 lg:pt-24">
           <div className={`${WIDE} flex flex-wrap items-end justify-between gap-x-16 gap-y-8`}>
-            <h2 className="display max-w-[14ch] text-[clamp(2.75rem,12vw,4rem)] lg:text-[clamp(4rem,6vw,6.25rem)]">Kataar is Hindi for queue. Give yours a seat.</h2>
+            <h2 className="display max-w-[14ch] text-[clamp(2.75rem,12vw,4rem)] lg:text-[clamp(4rem,6vw,6.25rem)]">Kataar is Hindi for a line of people. Give yours a seat.</h2>
             <div className="flex flex-wrap gap-3.5 max-sm:w-full lg:pb-3">
               <OpenStore className="btn land-dark max-sm:grow" />
             </div>

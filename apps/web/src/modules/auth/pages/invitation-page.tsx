@@ -1,36 +1,40 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
-import { PageStatus } from '@/common/components/page-status';
+import { ConfirmButton } from '@/common/components/text-button';
+import { Waiting } from '@/common/components/waiting';
 import { ROLES } from '@/common/constants/roles';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchAccount, signOut } from '@/common/services/account';
-import { ApiError } from '@/common/services/api';
+import { isRefusal } from '@/common/services/api';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { explainAuth } from '@/common/helpers/auth-message';
-import { acceptInvitation, fetchInvitation, type Invitation, rejectInvitation } from '@/modules/auth/services/auth-api';
+import { acceptInvitation, fetchInvitation, rejectInvitation } from '@/modules/auth/services/auth-api';
+
+const FOR_SOMEBODY_ELSE = 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION';
+
+/** Some answers are final: it is for somebody else, or over. What only failed to load is asked for again. */
+const invitationOrRefusal = (invitationId: string) =>
+  fetchInvitation(invitationId).then(
+    (invitation) => ({ invitation }),
+    (failure: unknown) => {
+      if (isRefusal(failure)) return { refusal: explainAuth(failure), misdirected: failure.code === FOR_SOMEBODY_ELSE };
+      throw failure;
+    },
+  );
 
 export function InvitationPage({ invitationId }: { invitationId: string }) {
-  const { data: account, error: accountError } = useLoaded(fetchAccount);
+  const { data: account, error: accountError, reload: reloadAccount } = useLoaded(fetchAccount);
   const { busy, error, run } = useAction(explainAuth);
-  const [invitation, setInvitation] = useState<Invitation | null>(null);
-  const [refusal, setRefusal] = useState<{ message: string; final: boolean } | null>(null);
   const [declined, setDeclined] = useState(false);
   const signedIn = Boolean(account);
-
-  useEffect(() => {
-    if (!signedIn) return;
-    let current = true;
-    fetchInvitation(invitationId).then(
-      (found) => current && setInvitation(found),
-      (failure: unknown) => current && setRefusal({ message: explainAuth(failure), final: failure instanceof ApiError }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [signedIn, invitationId]);
+  const {
+    data: found,
+    error: invitationError,
+    reload: reloadInvitation,
+  } = useLoaded(useCallback(async () => (signedIn ? invitationOrRefusal(invitationId) : undefined), [signedIn, invitationId]));
 
   if (account === null) {
     const here = `/invitations/${invitationId}`;
@@ -46,27 +50,35 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
       </Entrance>
     );
   }
-  if (refusal && !refusal.final) return <PageStatus error={refusal.message} />;
-  if (refusal) {
+  if (!found) {
     return (
-      <Entrance title="Not this one" error={error ?? refusal.message}>
-        <p className="mb-6 text-lg leading-snug">
+      <Entrance title={invitationError || accountError ? 'Your invitation' : null}>
+        {account ? <Waiting what="your invitation" error={invitationError} onRetry={reloadInvitation} /> : <Waiting what="your account" error={accountError} onRetry={reloadAccount} />}
+      </Entrance>
+    );
+  }
+  if ('refusal' in found) {
+    return (
+      <Entrance title={found.misdirected ? 'This invitation is for someone else' : 'This invitation no longer works'} error={error ?? found.refusal}>
+        <p className="text-lg leading-snug">
           You are signed in as <strong className="break-words">{account?.user.email}</strong>.
         </p>
-        <Button busy={busy} onClick={() => void run(signOut).then((out) => out && window.location.reload())}>
-          Use another account
-        </Button>
+        {found.misdirected && (
+          <Button className="mt-6" busy={busy} onClick={() => void run(signOut).then((out) => out && window.location.reload())}>
+            Use another account
+          </Button>
+        )}
       </Entrance>
     );
   }
+  const { invitation } = found;
   if (declined) {
     return (
-      <Entrance title="Declined" progress={1}>
-        <p className="text-lg leading-snug">You did not join {invitation?.organizationName}. You can close this page.</p>
+      <Entrance title="You said no" progress={1}>
+        <p className="text-lg leading-snug">You did not join {invitation.organizationName}. You can close this page.</p>
       </Entrance>
     );
   }
-  if (!invitation) return <PageStatus error={accountError} />;
 
   const role = ROLES[invitation.role];
   return (
@@ -79,9 +91,17 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
         <Button tone="rani" busy={busy} onClick={() => void run(() => acceptInvitation(invitationId)).then((joined) => joined && window.location.assign('/dashboard'))}>
           Join
         </Button>
-        <Button size="small" disabled={busy} onClick={() => void run(() => rejectInvitation(invitationId)).then(setDeclined)}>
+        <ConfirmButton
+          title="Decline this invitation?"
+          body={`You do not join ${invitation.organizationName}. To join later, you need a new invitation.`}
+          keep="Keep it"
+          danger
+          disabled={busy}
+          explain={explainAuth}
+          onConfirm={() => rejectInvitation(invitationId).then(() => setDeclined(true))}
+        >
           Decline
-        </Button>
+        </ConfirmButton>
       </div>
     </Entrance>
   );

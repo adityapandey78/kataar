@@ -1,37 +1,70 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { TICKET_CODE_SECONDS } from '@kataar/shared';
-import { Headline } from '@/common/components/headline';
+import { BlankHeadline, Headline } from '@/common/components/headline';
 import { Queue } from '@/common/components/queue';
-import { EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
+import { Strokes } from '@/common/components/strokes';
+import { BlankTicket, EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
+import { Loading } from '@/common/components/waiting';
 import { paletteFor } from '@/common/helpers/poster-seed';
+import { BlankPlace } from '@/modules/tickets/components/tickets-blank';
 import type { TicketScreenProps } from '@/modules/tickets/types';
 
-export function TicketScreen({ storeSlug, ticket, qr, changesIn, error }: TicketScreenProps) {
+const COLUMNS = 'grid gap-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-24';
+
+export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: TicketScreenProps) {
   const cancelled = ticket.status === 'cancelled';
+  const used = cancelled || over;
   return (
-    <div className="ambient" style={{ '--glow': cancelled ? '#3a3340' : paletteFor(ticket.event.id).ground, '--glow-x': '72%' } as CSSProperties}>
-      <div className="mx-auto grid max-w-[84rem] gap-10 px-5 pt-19 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-24 lg:px-10 lg:pt-24">
+    <div className="ambient" style={{ '--glow': used ? '#3a3340' : paletteFor(ticket.event.id).ground, '--glow-x': '72%' } as CSSProperties}>
+      <div className={`mx-auto max-w-[84rem] px-5 pt-19 lg:px-10 lg:pt-24 ${COLUMNS}`}>
         <div className="max-lg:order-last lg:pt-10">
           <Headline className="max-lg:sr-only">{ticket.event.name}</Headline>
           <p className="max-w-md text-lg leading-snug text-mute lg:mt-10 lg:text-xl">
-            {cancelled ? 'This ticket was cancelled and will not open the gate.' : 'Open this page at the gate. The code changes every 30 seconds, so screenshots will not work.'}
+            {wordsFor(cancelled, over)}
           </p>
           <Link href={`/${storeSlug}/tickets`} className="btn mt-7 max-lg:w-full" data-size="small">
             All tickets
           </Link>
         </div>
         <Tilt className="rise mx-auto w-full max-w-[25rem]">
-          <TicketObject event={ticket.event} stock={cancelled ? 'void' : 'printed'}>
+          <TicketObject event={ticket.event} stock={used ? 'void' : 'printed'}>
             <Place ticket={ticket} />
-            {cancelled ? <Cancelled /> : <Code qr={qr} changesIn={changesIn} error={error} />}
+            {used ? <Stamp>{cancelled ? 'Cancelled' : 'Over'}</Stamp> : <Code qr={qr} changesIn={changesIn} error={error} />}
           </TicketObject>
         </Tilt>
       </div>
     </div>
   );
 }
+
+function wordsFor(cancelled: boolean, over: boolean): string {
+  if (cancelled) return 'This ticket was cancelled and will not open the gate.';
+  if (over) return 'This one is over. We hope it was a good one.';
+  return 'Open this page at the gate. The code changes every 30 seconds, so screenshots will not work.';
+}
+
+/** Nothing on it could be taken for a code, not even from afar. */
+export const BlankTicketScreen = () => (
+  // One ticket hangs higher than the lists of them, whose frame this stands in
+  <div className={`-mt-9 lg:-mt-12 ${COLUMNS}`}>
+    <div className="max-lg:hidden lg:pt-10">
+      <BlankHeadline />
+      <p className="max-w-md text-xl leading-snug text-mute lg:mt-10">
+        <Strokes w="92%" />
+        <br />
+        <Strokes w="70%" />
+      </p>
+    </div>
+    <div className="mx-auto w-full max-w-[25rem]">
+      <BlankTicket>
+        <BlankPlace />
+        <div className="mt-4 aspect-square rounded bg-white/5" />
+      </BlankTicket>
+    </div>
+  </div>
+);
 
 function Place({ ticket }: Pick<TicketScreenProps, 'ticket'>) {
   const { seat, section, ticketType } = ticket;
@@ -56,15 +89,8 @@ function Code({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesI
   }
   return (
     <>
-      <div className="mt-4 grid aspect-square place-items-center rounded bg-white text-black">
-        {qr ? (
-          <EntryCode qr={qr} label="Entry code" className="size-full" />
-        ) : (
-          <output className="flex items-center gap-3 font-semibold">
-            <span aria-hidden className="spinner" />
-            Getting your code
-          </output>
-        )}
+      <div className="relative mt-4 aspect-square rounded bg-white text-black">
+        {qr ? <EntryCode qr={qr} label="Entry code" className="size-full" /> : <Loading what="your code" box="code" />}
       </div>
       {qr && (
         <div className="mt-4">
@@ -76,10 +102,10 @@ function Code({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesI
   );
 }
 
-function Cancelled() {
+function Stamp({ children }: { children: string }) {
   return (
     <div className="grid h-64 place-items-center">
-      <p className="stamp display px-5 pt-3 pb-4 text-5xl">Cancelled</p>
+      <p className="stamp display px-5 pt-3 pb-4 text-5xl">{children}</p>
     </div>
   );
 }

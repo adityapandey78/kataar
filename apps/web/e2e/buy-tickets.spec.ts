@@ -1,16 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { GATE_URL } from '@e2e/addresses';
-import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openSales, pickSeat, queueOf, roomOf, type Show, showOnSale, signInWithCode } from '@e2e/support';
-
-/** From the store page, through sign-in, to the event with the buyer signed in. */
-async function openEventSignedIn(page: Page, show: Show): Promise<void> {
-  await page.goto(`/${show.slug}`);
-  await page.getByRole('link', { name: new RegExp(show.name) }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
-  await page.getByRole('link', { name: 'Sign in to choose' }).click();
-  await signInWithCode(page);
-  await page.waitForURL(`**${show.path}`);
-}
+import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
 
 test('a buyer goes from browsing to a ticket with a changing QR code', async ({ page }) => {
   const show = await showOnSale();
@@ -25,7 +15,10 @@ test('a buyer goes from browsing to a ticket with a changing QR code', async ({ 
   await pay.click();
 
   await page.getByRole('link', { name: 'Show ticket' }).click();
-  await expect(page.getByText(/Row B, seat 4/).first()).toBeVisible();
+  await page.waitForURL(`/${show.slug}/tickets/*`);
+  for (const [what, value] of [['Row', 'B'], ['Seat', '4']] as const) {
+    await expect(page.locator('.ticket dl > div').filter({ has: page.getByText(what, { exact: true }) }).getByRole('definition')).toHaveText(value);
+  }
   const qr = page.getByRole('img', { name: 'Entry code' });
   await expect(qr).toBeVisible();
   const first = await qr.innerHTML();
@@ -82,14 +75,83 @@ test('everyone watching sees a seat go, and a second hold leads back to the firs
   await expect(watcher.getByText('Only 20 left')).toBeVisible();
 
   await openEventSignedIn(page, show);
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(show.path);
+  await expect(secondTab.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
+  await page.bringToFront();
   await holdSeat(page, 'A', 7);
   await expect(watcher.getByText('Only 19 left')).toBeVisible();
   await watcher.close();
 
+  // A tab that was open before knows nothing of that hold
+  await secondTab.bringToFront();
+  await pickSeat(secondTab, 'A', 8);
+  await expect(secondTab.getByRole('link', { name: 'Finish paying' })).toBeInViewport();
+  await secondTab.getByRole('link', { name: 'Finish paying' }).click();
+  await secondTab.waitForURL('**/checkout/**');
+});
+
+test('the event page says which tickets somebody is holding or has, and asks nothing for those who are signed out', async ({ page }) => {
+  const show = await showOnSale();
+  await fakeRazorpay(page);
+  let asked = 0;
+  page.on('request', (request) => request.url().endsWith('/v1/account/tickets') && asked++);
   await page.goto(show.path);
-  await pickSeat(page, 'A', 8);
+  await expect(page.getByText('Only 20 left')).toBeVisible();
+  expect(asked).toBe(0);
+
+  await openEventSignedIn(page, show);
+  // Back where they were about to choose, and not at the top
+  await expect(page.getByRole('heading', { name: 'Choose your place' })).toBeInViewport();
+  await holdSeat(page, 'B', 2);
+  await page.goto(show.path);
+  await expect(page.getByText(/^You are already holding tickets for this event/)).toBeVisible();
   await page.getByRole('link', { name: 'Finish paying' }).click();
-  await page.waitForURL('**/checkout/**');
+  await page.getByRole('button', { name: /^Pay / }).click();
+  await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
+
+  await page.goto(show.path);
+  await expect(page.getByText('You are going')).toBeVisible();
+  await expect(page.getByText('1 ticket, Stalls B2')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Finish paying' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
+  await page.getByRole('link', { name: 'Show ticket' }).click();
+  await expect(page.getByRole('img', { name: 'Entry code' })).toBeVisible();
+});
+
+test('a hold made in another tab stops a second one, until its time runs out', async ({ page, context }) => {
+  const show = await showOnSale();
+  await page.clock.install();
+  await openEventSignedIn(page, show);
+  await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(show.path);
+  await holdSeat(other, 'A', 1);
+
+  await pickSeat(page, 'A', 2);
+  await expect(page.getByText(/^You are already holding tickets for this event/)).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Finish paying' })).toBeVisible();
+  // Let go, which this tab only learns once the time is up
+  await other.getByRole('button', { name: /^Let / }).click();
+  await other.getByRole('alertdialog').getByRole('button', { name: /^Let / }).click();
+  await other.waitForURL(({ pathname }) => pathname === show.path);
+  await page.clock.fastForward(60 * 60_000);
+  await expect(page.getByText(/^You are already holding tickets/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toBeEnabled();
+});
+
+test('a found seat is marked, and a seat that somebody else takes is named', async ({ page }) => {
+  const show = await showOnSale();
+  await openEventSignedIn(page, show);
+  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await page.getByRole('button', { name: 'Find a free seat' }).click();
+  const found = page.getByRole('gridcell', { name: /^Row A, seat \d+\b/ }).and(page.locator(':focus-visible'));
+  await expect(found).toHaveCount(1);
+
+  for (const seat of [1, 2, 3]) await page.getByRole('gridcell', { name: new RegExp(`^Row A, seat ${seat}\\b`) }).click();
+  await takeSeats(show, 0, 1);
+  await expect(page.getByText('Seat A1 has been taken. Choose another.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hold 2 tickets' })).toBeVisible();
 });
 
 const OPENS_LATER = '2030-01-10T06:30:00.000Z';
@@ -126,7 +188,7 @@ test('a buyer waits in the queue, is called, buys, and has had their turn', asyn
   // Nothing may depend on the clock of the buyer's device, which is an hour ahead
   await page.clock.install({ time: Date.now() + 3_600_000 });
   const followed: string[] = [];
-  page.on('request', (request) => request.url().endsWith('/live') && followed.push(request.url()));
+  page.on('request', (request) => /\/(live|account\/tickets)$/.test(request.url()) && followed.push(request.url()));
   await joinRoom(page, show);
   expect(await queueOf(show)).toEqual({ joined: 1, waiting: 1, letIn: 0, choosing: 0 });
 
@@ -135,13 +197,13 @@ test('a buyer waits in the queue, is called, buys, and has had their turn', asyn
   await expect.poll(async () => (await roomOf(show)).called).toBe(1);
   await saysInTime(page, 'Your wait is over');
   await expect(page).toHaveTitle(`Your turn: ${show.name}`);
-  // The seats are for those inside, and the time to choose starts when the buyer looks
+  // The API is for those inside, and the time to choose starts when the buyer looks
   expect(followed).toEqual([]);
   expect(await queueOf(show)).toEqual({ joined: 1, waiting: 0, letIn: 0, choosing: 0 });
   await lookAway(page, false);
   await says(page, 'It is your turn');
   await expect(page).not.toHaveTitle(/^Your turn/);
-  await expect.poll(() => followed.length).toBe(1);
+  await expect.poll(() => followed.map((url) => url.split('/').at(-1)).toSorted()).toEqual(['live', 'tickets']);
   expect(await queueOf(show)).toEqual({ joined: 1, waiting: 0, letIn: 1, choosing: 1 });
 
   await page.reload();
@@ -149,7 +211,8 @@ test('a buyer waits in the queue, is called, buys, and has had their turn', asyn
   await buySeat(page, 'B', 4);
 
   await page.goto(show.path);
-  await says(page, 'Thank you for waiting');
+  await says(page, 'You have your tickets');
+  await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
   await page.getByRole('button', { name: 'Join again' }).click();
   await says(page, 'It is your turn');
 });
@@ -157,8 +220,10 @@ test('a buyer waits in the queue, is called, buys, and has had their turn', asyn
 test('those who wait hear at once that sales have closed, and signing out leaves nothing on the device', async ({ page }) => {
   const show = await showOnSale({ waitingRoom: true, salesOpenAt: OPENS_LATER });
   await page.clock.install();
+  await page.goto('/explore?category=talks');
+  await expect.poll(() => keptKeys(page)).toEqual(['kataar:explore']);
   await joinRoom(page, show);
-  await expect.poll(() => keptKeys(page)).toEqual([`kataar:place:${show.eventId}`]);
+  await expect.poll(() => keptKeys(page)).toEqual([`kataar:place:${show.eventId}`, 'kataar:explore']);
 
   // A whole crowd finds out in the same moment, and may not all ask our web server or the API
   const asked: string[] = [];
@@ -238,10 +303,10 @@ test('signing in waits for a slow session answer, and a signed-in buyer never se
   });
   await page.goto(`/${show.slug}/tickets`);
   await signInWithCode(page);
-  await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'No tickets from this store yet' })).toBeVisible();
 
   await page.goto(`/${show.slug}/sign-in?next=/${show.slug}/tickets`);
-  await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'No tickets from this store yet' })).toBeVisible();
 });
 
 test('all of a buyer\'s tickets are in one place, with the next show first', async ({ page }) => {
@@ -256,4 +321,13 @@ test('all of a buyer\'s tickets are in one place, with the next show first', asy
   await next.getByRole('link', { name: 'Show code', exact: true }).click();
   await page.waitForURL(`**/${show.slug}/tickets/*`);
   await expect(page.getByRole('img', { name: 'Entry code' })).toBeVisible();
+
+  // Two days after the event, by the server's clock
+  await page.route('**/tickets/*/codes', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), now: '2030-01-17T00:00:00.000Z' } });
+  });
+  await page.reload();
+  await expect(page.getByText('This one is over. We hope it was a good one.')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Entry code' })).toHaveCount(0);
 });

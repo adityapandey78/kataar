@@ -3,7 +3,7 @@ import { LandingPage } from '@/modules/landing/pages/landing-page';
 
 export const metadata: Metadata = {
   title: { absolute: 'Kataar for organizers: sell out the big night' },
-  description: 'Kataar sells tickets for events people queue for. Buyers pick the exact seat, and no seat is ever sold twice.',
+  description: 'Kataar sells tickets for events that fill up fast. Buyers pick their own seat where there are seats, and no place is ever sold twice.',
 };
 
 export default function Page() {

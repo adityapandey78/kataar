@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
-import { EMPTY_SELECTION, setQuantity, summarize, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { EMPTY_SELECTION, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
 const section = { capacity: 10, ticketType: 'Entry', currency: 'INR' };
 const event: EventDetails = {
@@ -13,6 +13,7 @@ const event: EventDetails = {
   salesOpenAt: null,
   now: '2027-01-01T00:00:00.000Z',
   waitingRoom: false,
+  hasMap: true,
   maxTicketsPerHold: 3,
   venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' },
   sections: [
@@ -25,6 +26,8 @@ const seatMap: SeatMap = {
   stage: null,
   sections: [{ id: 'stalls', placement: null, rows: [{ label: 'A', firstIndex: 0, seats: 5 }, { label: 'B', firstIndex: 5, seats: 5 }] }],
 };
+
+const seats = (...indexes: number[]) => ({ ...EMPTY_SELECTION, seats: new Set(indexes) });
 
 describe('selection', () => {
   it('adds and removes a seat', () => {
@@ -45,6 +48,13 @@ describe('selection', () => {
     const picked = toggleSeat(toggleSeat(EMPTY_SELECTION, 1, 3), 2, 3);
     expect([...(withoutTakenSeats(picked, (index) => index !== 1)?.seats ?? [])]).toEqual([2]);
     expect(withoutTakenSeats(picked, () => true)).toBeNull();
+  });
+
+  it('names the seats that somebody else took, as the buy bar does', () => {
+    const picked = seats(1, 2, 6);
+    expect(takenInWords(picked, seats(1, 2), seatMap)).toBe('Seat B2 has been taken. Choose another.');
+    expect(takenInWords(picked, seats(2), seatMap)).toBe('Seats A2 and B2 have been taken. Choose others.');
+    expect(takenInWords(picked, seats(), seatMap)).toBe('3 of your seats have been taken. Choose others.');
   });
 
   it('names and prices what is picked', () => {

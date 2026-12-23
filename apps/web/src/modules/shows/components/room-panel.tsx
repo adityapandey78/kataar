@@ -1,7 +1,7 @@
 import type { RoomFigures } from '@kataar/shared';
 import { Digits } from '@/common/components/digits';
 import { HouseLine } from '@/common/components/house-line';
-import { Panel } from '@/common/components/panel';
+import { NothingYet, Panel } from '@/common/components/panel';
 import { formatCount } from '@/common/helpers/format';
 
 interface Props {
@@ -19,7 +19,7 @@ export function RoomPanel({ figures, opensAt, now }: Props) {
   if (joined === 0) {
     return (
       <Panel title="Waiting room">
-        <p className="border-t border-line pt-5 text-lg text-mute">{open ? 'Nobody has joined yet.' : 'Nobody has joined yet. Buyers can join from now on, and all get a random place when sales open.'}</p>
+        <NothingYet title="Nobody has joined yet">{!open && 'Buyers can join from now on, and all get a random place when sales open.'}</NothingYet>
       </Panel>
     );
   }

@@ -1,16 +1,9 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
-import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, moveFingers, pickSeat, popupOpened, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, moveFingers, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
-
-async function signUp(page: Page, email: string, name: string) {
-  await page.getByRole('textbox', { name: 'Your name' }).fill(name);
-  await page.getByRole('textbox', { name: 'Work email' }).fill(email);
-  await page.getByRole('button', { name: 'Email me a code' }).click();
-  await typeMailedCode(page, email);
-}
 
 async function logIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
@@ -84,7 +77,10 @@ async function inviteAndJoin(page: Page, browser: Browser, role: string, name: s
 test('a new organizer signs up, names the store and lands on a dashboard', async ({ page }) => {
   const { slug } = await openStore(page);
   await expect(page.getByRole('link', { name: 'The Back Room' })).toBeVisible();
-  await expect(page.getByText(/^No events yet/)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'No events yet' })).toBeVisible();
+  await expect(page.getByText('They stand up as you sell them.', { exact: false })).toBeVisible();
+  // Panels with nothing to say yet stay away
+  await expect(page.getByRole('heading', { name: 'Latest orders' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Open store' }).click();
   await expect(page).toHaveURL(`/${slug}`);
 });
@@ -92,7 +88,7 @@ test('a new organizer signs up, names the store and lands on a dashboard', async
 test('an invited person joins, and sees only what their role allows', async ({ page, browser }) => {
   await openStore(page);
   const gate = await inviteAndJoin(page, browser, 'Gate staff', 'Farah Khan');
-  await expect(gate.getByText(/^No events yet/)).toBeVisible();
+  await expect(gate.getByRole('heading', { level: 1, name: 'No events yet' })).toBeVisible();
   await expect(gate.getByRole('link', { name: 'Team', exact: true })).toHaveCount(0);
   await gate.goto('/dashboard/team');
   await expect(gate.getByText('Your role cannot see the team')).toBeVisible();
@@ -252,6 +248,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await page.getByRole('textbox', { name: 'Price' }).fill('499.50');
   await goOn.click();
   await expect(page.getByText('₹19,980 if every ticket sells')).toBeVisible();
+  await expect(page.getByText('The final artwork is drawn when you save.').filter({ visible: true })).toHaveCount(1);
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByText('Saved as a draft. Buyers cannot see it.')).toBeVisible();
 
@@ -435,7 +432,7 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   // The box says what is searched for, also when that changes without typing
   const box = page.getByRole('searchbox', { name: 'Email or order number' });
   await box.fill('nobody@example.test');
-  await expect(page.getByText("Nothing for 'nobody@example.test'.")).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Nothing for 'nobody@example.test'" })).toBeVisible();
   await page.getByRole('link', { name: 'Orders', exact: true }).click();
   await expect(box).toHaveValue('');
   await expect(order).toBeVisible();
@@ -443,10 +440,12 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   await page.goto(`/dashboard/shows/${show.eventId}`);
   await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
   await expect(page.getByText('1 of 20 sold, 19 free')).toBeVisible();
+  await expect(page.getByText('The first ticket is out.')).toBeVisible();
   await order.click();
-  await expect(page.getByRole('heading', { level: 1, name: buyer })).toBeVisible();
+  // The buyer gave no name, and an address in type this large would break in the middle
+  await expect(page.getByRole('heading', { level: 1, name: /^Order \w{8}$/ })).toBeVisible();
+  await expect(page.getByText(buyer, { exact: true })).toBeVisible();
   await expect(page.getByText('Row B, seat 4')).toBeVisible();
-  // The buyer has no name, only a long address
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Refund ₹2,500' }).click();
@@ -545,7 +544,7 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await expect(question).toContainText(/buy from 10 \w+, 12:00 pm/);
   await question.getByRole('button', { name: 'Put on sale' }).click();
   await expect(page.getByText('Buyers can see it now. Sales open by themselves.')).toBeVisible();
-  await expect(page.getByText('Nobody has joined yet.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Nobody has joined yet')).toBeVisible();
 
   const opening = page.getByRole('heading', { name: 'Opening' });
   await page.getByRole('button', { name: 'Change when sales open' }).click();
@@ -638,7 +637,7 @@ test('an owner says where the money goes, and sees what is still to come', async
   await expect(page.getByText('Downloaded')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('report.png'), fullPage: true });
   await choose(page, 'Period', 'Last month');
-  await expect(page.getByText('Nothing sold in these days.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing sold in these days' })).toBeVisible();
   await expect(page).toHaveURL(/period=last-month/);
 });
 
@@ -671,7 +670,7 @@ test('an owner makes a key for their software, takes it back, and finds both in 
   await expect(page.getByRole('listitem').filter({ hasText: 'revoked the API key Box office till' })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('activity.png'), fullPage: true });
   await choose(page, 'Kind', 'Refunds');
-  await expect(page.getByText('Nothing like that yet.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing like that so far' })).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByText('opened the store')).toBeVisible();
 });
@@ -701,5 +700,5 @@ test('an owner adds an address for their software, tries it, turns it off and re
   await expect(page.getByText('Not sent, because the address was turned off.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove this address' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
-  await expect(page.getByText('No addresses yet.')).toBeVisible();
+  await expect(page.getByText('No addresses yet')).toBeVisible();
 });

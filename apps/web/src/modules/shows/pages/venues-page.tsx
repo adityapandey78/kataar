@@ -1,8 +1,9 @@
 'use client';
 import { ButtonLink } from '@/common/components/button';
+import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { Row, Rows } from '@/common/components/panel';
+import { Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { plural } from '@/common/helpers/format';
@@ -24,10 +25,18 @@ export function VenuesPage() {
         </ButtonLink>
       )}
       {!venues || error ? (
-        <Waiting error={error} onRetry={reload} />
+        <Waiting what="your venues" error={error} onRetry={reload} lead>
+          <RowsBlank rows={4} />
+        </Waiting>
       ) : (
         <>
-          {venues.length === 0 && <p className="border-t border-line py-10 text-xl">No venues yet.</p>}
+          {venues.length === 0 && (
+            <div className="border-t border-line pt-10">
+              <Empty title="No venues yet" line="none">
+                {mayChange ? 'Add a place once, with its sections and seats, and use it for every event there.' : 'They show up here once your team adds one.'}
+              </Empty>
+            </div>
+          )}
           <Rows>
             {venues.map(({ id, name, city, capacity, hasMap }) => {
               const toDraw = mayChange && !hasMap;

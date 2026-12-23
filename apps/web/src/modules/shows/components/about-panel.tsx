@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '@/common/components/button';
-import { Panel } from '@/common/components/panel';
+import { NothingYet, Panel } from '@/common/components/panel';
 import { TextButton } from '@/common/components/text-button';
 import { useAction } from '@/common/hooks/use-action';
 import { AboutField } from '@/modules/shows/components/about-field';
@@ -34,7 +34,7 @@ export function AboutPanel({ text, mayChange, onSave }: Props) {
           )
         }
       >
-        <p className={`border-t border-line pt-4 break-words whitespace-pre-line ${text ? '' : 'text-mute'}`}>{text ?? 'Buyers read nothing about this event yet.'}</p>
+        {text ? <p className="border-t border-line pt-4 break-words whitespace-pre-line">{text}</p> : <NothingYet title="No description yet">{mayChange && 'A few lines help people decide.'}</NothingYet>}
       </Panel>
     );
   }

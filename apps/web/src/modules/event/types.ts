@@ -1,18 +1,20 @@
 import type { PlacedSection } from '@/common/helpers/seat-geometry';
 import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types/event';
-import type { Viewer } from '@/common/types/viewer';
 
 // The contract between how the event page looks (components) and what it does (pages/event-page.tsx, which owns data,
 // session and network). A component keeps only visual state, such as an open sheet.
 
 export interface SectionAvailability {
-  /** Seats or places left; null until live data arrives. */
+  /** Seats or places left; null while that is not known. */
   left: number | null;
+  /** The number is on its way. Not so when live updates or the seat map do not come for now. */
+  coming: boolean;
 }
 
 export interface OpenSection {
   id: string;
-  rows: SeatMapRow[];
+  /** Null until the seat map is here. */
+  rows: SeatMapRow[] | null;
   /** By seat index. */
   isFree(index: number): boolean;
   isSelected(index: number): boolean;
@@ -58,10 +60,9 @@ export interface BuyerRoom {
 export interface EventScreenProps {
   storeSlug: string;
   storeName: string;
-  /** Back to where the event was found; null for someone who came another way. */
-  exploreHref: string | null;
   event: EventDetails;
-  viewer: Viewer;
+  /** For certain. Until it is known, and when it cannot be found out, the page is as for someone signed in: holding seats asks then. */
+  signedOut: boolean;
   signInHref: string;
   /** When sales open; null once they have. */
   opensAt: string | null;
@@ -69,11 +70,15 @@ export interface EventScreenProps {
   now: number;
   /** Null for an event without a waiting room. */
   room: BuyerRoom | null;
+  /** Tickets they already have for it. */
+  going: { lines: TicketLine[]; href: string } | null;
   /** Whether live updates are arriving right now; null while the first ones are on their way. */
   live: boolean | null;
   availability: Record<string, SectionAvailability>;
-  /** Null while loading, and for a venue whose sections have no positions. */
+  /** Null while loading, and for a venue without a map. `event.hasMap` tells which. */
   map: VenueMapData | null;
+  /** Why the seat map did not come. */
+  mapError: string | null;
   /** The reserved section whose seats are showing. */
   openSection: OpenSection | null;
   /** Places chosen per general admission section. */
@@ -83,6 +88,9 @@ export interface EventScreenProps {
   error: string | null;
   /** A hold the buyer already has for this event; they must pay for it or release it before choosing again. */
   activeHoldHref: string | null;
+  /** They tried to choose again all the same, so it is said at the seats, where they are looking. */
+  holdRefused: boolean;
+  onRetryMap(): unknown;
   onOpenSection(sectionId: string | null): void;
   onToggleSeat(index: number): void;
   onQuantity(sectionId: string, quantity: number): void;

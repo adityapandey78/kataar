@@ -120,7 +120,7 @@ export class CheckoutService {
       payment = await provider.createPayment({ checkoutId, amountMinor: checkout.totalMinor, currency: checkout.currency });
     } catch (error) {
       if (!(error instanceof PaymentProviderError)) throw error;
-      if (error.retryable) throw new UpstreamError('payments.provider_unavailable', `${provider.name} is not answering; try again`);
+      if (error.retryable) throw new UpstreamError('payments.provider_unavailable', 'The payment company is not answering right now. Nothing was charged. Your tickets stay held until your time runs out, so try again in a moment.');
       await this.tenantDb.withTenant(orgId, async (tx) => {
         await tx
           .update(checkouts)
@@ -129,7 +129,7 @@ export class CheckoutService {
         // Frees the hold for another try or a direct sale.
         await this.holdsService.setCheckout(tx, checkout.holdId, null);
       });
-      throw new UpstreamError('payments.provider_refused', `${provider.name} refused to open this payment`);
+      throw new UpstreamError('payments.provider_refused', 'The payment company could not open this payment. Nothing was charged. Try once more.');
     }
 
     // Requests racing for the same hold may each open a payment (Razorpay orders have no idempotency key). The first

@@ -46,12 +46,12 @@ export function assertNotStarted(startsAt: Date, now: Date): void {
 export function assertConfirmable(hold: { status: HoldStatus; expiresAt: Date }, now: Date): void {
   switch (hold.status) {
     case 'active':
-      if (now.getTime() >= hold.expiresAt.getTime()) throw new ConflictError('hold.expired', 'This hold has expired');
+      if (now.getTime() >= hold.expiresAt.getTime()) throw new ConflictError('hold.expired', 'Time ran out, and these tickets went back on sale.');
       return;
     case 'confirmed':
     case 'released':
     case 'expired':
-      throw new ConflictError('hold.not_active', `This hold is ${hold.status}`);
+      throw new ConflictError('hold.not_active', 'These tickets are no longer held.');
   }
 }
 
@@ -71,7 +71,7 @@ export function releaseAction(status: HoldStatus): ReleaseAction {
     case 'expired':
       return 'nothing';
     case 'confirmed':
-      throw new ConflictError('hold.already_confirmed', 'This hold is confirmed; its tickets are sold');
+      throw new ConflictError('hold.already_confirmed', 'These tickets are already sold, so they cannot be let go.');
   }
 }
 
@@ -82,6 +82,9 @@ export function releaseAction(status: HoldStatus): ReleaseAction {
 export function assertNoOpenPayment(hold: { checkoutId: string | null; expiresAt: Date }, now: Date, actingCheckoutId: string | null): void {
   if (hold.checkoutId === null || hold.checkoutId === actingCheckoutId) return;
   if (now.getTime() < hold.expiresAt.getTime()) {
-    throw new ConflictError('hold.checkout_in_progress', 'A payment is open for this hold; wait for it to complete or expire');
+    throw new ConflictError(
+      'hold.checkout_in_progress',
+      'Payment for these tickets has started, so they cannot be let go or sold another way yet. If it is not finished, they go back on sale by themselves when the time runs out.',
+    );
   }
 }

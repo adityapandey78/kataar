@@ -1,6 +1,6 @@
 import { Button } from '@/common/components/button';
 import { formatPrice, plural } from '@/common/helpers/format';
-import type { TicketLine } from '@/common/types/event';
+import { linesInWords } from '@/common/helpers/seat-words';
 import type { EventScreenProps } from '@/modules/event/types';
 import { TurnTime } from '@/modules/event/components/turn-time';
 
@@ -33,7 +33,7 @@ export function SelectionBar({ selection, busy, onHold, room, now, onLook }: Pro
         <div className="flex min-w-0 grow items-end justify-between gap-4 px-1 lg:px-0">
           <div className="min-w-0">
             <p className="font-bold">{count === 0 ? 'No seats chosen' : plural(count, 'ticket')}</p>
-            <p className="truncate text-[0.9375rem] text-mute">{count === 0 ? 'Tap a free seat to choose it' : summary(lines)}</p>
+            <p className="truncate text-[0.9375rem] text-mute">{count === 0 ? 'Tap a free seat to choose it' : linesInWords(lines)}</p>
           </div>
           {count > 0 && <p className="display figures shrink-0 text-[2rem]">{formatPrice(totalMinor, currency)}</p>}
         </div>
@@ -43,18 +43,4 @@ export function SelectionBar({ selection, busy, onHold, room, now, onLook }: Pro
       </div>
     </div>
   );
-}
-
-/** "C12", but "3-16" when the row is a number too. */
-const seatName = ({ row, number }: { row: string; number: number }) => (/\d$/.test(row) ? `${row}-${number}` : `${row}${number}`);
-
-/** "Lower Stand C12, C13 and Floor x 2" */
-function summary(lines: TicketLine[]): string {
-  const bySection = Map.groupBy(lines, (line) => line.section);
-  return [...bySection]
-    .map(([section, group]) => {
-      const seats = group.flatMap(({ seat }) => (seat ? [seatName(seat)] : []));
-      return seats.length > 0 ? `${section} ${seats.join(', ')}` : `${section} x ${group.length}`;
-    })
-    .join(' and ');
 }
