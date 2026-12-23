@@ -96,6 +96,7 @@ describe('what the API is sent', () => {
       startsAt: '2027-01-10T14:00:00.000Z',
       holdTtlSeconds: 480,
       maxTicketsPerHold: 10,
+      waitingRoom: false,
       ticketTypes: [
         { name: 'Floor', priceMinor: 180_000, currency: 'INR', sectionIds: ['a'] },
         { name: 'Sides', priceMinor: 90_050, currency: 'INR', sectionIds: ['b', 'c'] },
@@ -104,8 +105,10 @@ describe('what the API is sent', () => {
   });
 
   it('comes back as the same form, and is sent unchanged again', () => {
-    const body = toBody({ ...form, about: 'Two halves' }, venue);
-    const setup = { ...body, id: 'e', description: 'Two halves', status: 'draft' as const, publishedAt: null, createdAt: '', version: 'v1', ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })) };
+    // The form does not show the last two yet, and must not take away what was set through the API
+    const body = toBody({ ...form, about: 'Two halves', salesOpenAt: '2027-01-01T06:30:00.000Z', waitingRoom: true }, venue);
+    expect(body).toMatchObject({ salesOpenAt: '2027-01-01T06:30:00.000Z', waitingRoom: true });
+    const setup = { ...body, salesOpenAt: '2027-01-01T06:30:00.000Z', id: 'e', description: 'Two halves', status: 'draft' as const, publishedAt: null, createdAt: '', version: 'v1', ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })) };
     expect(toBody(fromSetup(setup, venue), venue)).toEqual(body);
   });
 });

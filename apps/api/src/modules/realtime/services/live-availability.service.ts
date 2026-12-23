@@ -3,7 +3,7 @@ import type { Redis } from 'ioredis';
 import type { AvailabilityState, LiveMessages } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
-import { HoldsService, RECLAIM_BATCH } from '@/modules/inventory/services/holds.service.js';
+import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
 import { deltaBetween, packSeats } from '@/modules/realtime/domain/availability-delta.js';
@@ -17,7 +17,6 @@ const HEARTBEAT_TICKS = 30;
 const WRITES_PER_TURN = 500;
 /** A viewer this far behind is dropped; it reconnects and starts from a snapshot. */
 const MAX_BUFFERED_BYTES = 256 * 1024;
-const MAX_RECLAIM_BATCHES = 20;
 
 /** The part of a response stream this needs (Node's ServerResponse). */
 export interface ViewerStream {
@@ -149,10 +148,7 @@ export class LiveAvailability implements BeforeApplicationShutdown {
 
   private async rebuild(orgId: string, eventId: string): Promise<void> {
     await this.liveSeats.rebuild(eventId, async () => packSeats(await this.inventory.freeSeats(orgId, eventId)));
-    // Without this, places in lapsed holds would look sold, and nobody would try to buy them.
-    for (let batch = 0; batch < MAX_RECLAIM_BATCHES; batch++) {
-      if ((await this.holds.reclaimExpiredHolds(orgId, eventId)) < RECLAIM_BATCH) return;
-    }
+    await this.holds.reclaimAllExpiredHolds(orgId, eventId);
   }
 
   private async send(channel: Channel, chunk: Buffer): Promise<void> {

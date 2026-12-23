@@ -28,6 +28,10 @@ export interface ChangedEvent {
   /** How long a buyer has to pay. */
   holdTtlSeconds?: number;
   maxTicketsPerHold?: number;
+  /** When buyers can start to buy online. Left out: when the event is published. */
+  salesOpenAt?: string;
+  /** Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event. */
+  waitingRoom?: boolean;
   ticketTypes: {
     name: string;
     /** In the currency's smallest unit, such as paise. */
@@ -96,6 +100,8 @@ export interface Event {
   status: 'draft' | 'on_sale' | 'closed';
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  salesOpenAt: string | null;
+  waitingRoom: boolean;
   publishedAt: string | null;
   createdAt: string;
   /** Differs after every change. */
@@ -161,6 +167,10 @@ export interface NewEvent {
   /** How long a buyer has to pay. */
   holdTtlSeconds?: number;
   maxTicketsPerHold?: number;
+  /** When buyers can start to buy online. Left out: when the event is published. */
+  salesOpenAt?: string;
+  /** Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event. */
+  waitingRoom?: boolean;
   ticketTypes: {
     name: string;
     /** In the currency's smallest unit, such as paise. */

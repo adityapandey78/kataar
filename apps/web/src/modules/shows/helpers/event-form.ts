@@ -25,11 +25,14 @@ export interface EventForm {
   tickets: Record<string, { name: string; price: string }>;
   maxTickets: number;
   holdSeconds: number;
+  // Set through the API only, until this form shows them. Kept here so that saving does not take them away
+  salesOpenAt: string | null;
+  waitingRoom: boolean;
 }
 
 export const aboutProblem = (words: string): string | null => (words.trim().length > MAX_EVENT_DESCRIPTION ? `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.` : null);
 
-export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, holdSeconds: 480 };
+export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, holdSeconds: 480, salesOpenAt: null, waitingRoom: false };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -144,6 +147,8 @@ export interface EventBody {
   startsAt: string;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  salesOpenAt?: string;
+  waitingRoom: boolean;
   ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
 }
 
@@ -158,6 +163,8 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     startsAt: new Date(startOf(form, venue)!).toISOString(),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
+    ...(form.salesOpenAt && { salesOpenAt: form.salesOpenAt }),
+    waitingRoom: form.waitingRoom,
     ticketTypes: ticketTypes(form, venue).map(({ name, priceMinor, sections }) => ({ name, priceMinor, currency: CURRENCY, sectionIds: sections.map(({ id }) => id) })),
   };
 }
@@ -175,5 +182,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     tickets: Object.fromEntries(types.flatMap(({ name, priceMinor, sectionIds }) => sectionIds.map((id) => [id, { name, price: minorToPrice(priceMinor) }]))),
     maxTickets: setup.maxTicketsPerHold,
     holdSeconds: setup.holdTtlSeconds,
+    salesOpenAt: setup.salesOpenAt,
+    waitingRoom: setup.waitingRoom,
   };
 }

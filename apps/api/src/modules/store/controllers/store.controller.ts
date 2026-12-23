@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import type { StoreHome } from '@kataar/shared';
+import { ADMISSION_HEADER, type StoreHome } from '@kataar/shared';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Buyer } from '@/common/types/principal.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import { CheckoutService } from '@/modules/checkout/services/checkout.service.js';
@@ -23,7 +24,7 @@ export class StoreController {
   }
 
   @Get('events/:eventId')
-  async event(@Param('store') slug: string, @Param('eventId', ParseUUIDPipe) eventId: string) {
+  async event(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string) {
     const { orgId } = await this.stores.find(slug);
     return this.stores.event(orgId, eventId);
   }
@@ -41,24 +42,29 @@ export class BuyerController {
   ) {}
 
   @Post('events/:eventId/holds')
-  placeHold(@CurrentBuyer() buyer: Buyer, @Param('eventId', ParseUUIDPipe) eventId: string, @Body() body: PlaceHoldDto) {
-    return this.holds.place(buyer, eventId, body);
+  placeHold(
+    @CurrentBuyer() buyer: Buyer,
+    @Param('eventId', UuidPipe) eventId: string,
+    @Body() body: PlaceHoldDto,
+    @Headers(ADMISSION_HEADER) admission?: string,
+  ) {
+    return this.holds.place(buyer, eventId, body, admission);
   }
 
   @Get('holds/:id')
-  hold(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+  hold(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string) {
     return this.holds.get(buyer, id);
   }
 
   @Delete('holds/:id')
   @HttpCode(204)
-  releaseHold(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  releaseHold(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string): Promise<void> {
     return this.holds.release(buyer, id);
   }
 
   /** For free tickets; anything with a price goes through a checkout. */
   @Post('holds/:id/claim')
-  claimFree(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+  claimFree(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string) {
     return this.bookings.claimFree(buyer, id);
   }
 
@@ -66,7 +72,7 @@ export class BuyerController {
   @Post('holds/:id/checkout')
   async startCheckout(
     @CurrentBuyer() buyer: Buyer,
-    @Param('id', ParseUUIDPipe) holdId: string,
+    @Param('id', UuidPipe) holdId: string,
     @Body() body: StartCheckoutDto,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
@@ -76,7 +82,7 @@ export class BuyerController {
   }
 
   @Get('checkouts/:id')
-  getCheckout(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+  getCheckout(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string) {
     return this.checkout.get(buyer.orgId, id, buyer.userId);
   }
 
@@ -87,7 +93,7 @@ export class BuyerController {
 
   @Get('tickets/:id/codes')
   @Header('cache-control', 'no-store')
-  ticketCodes(@CurrentBuyer() buyer: Buyer, @Param('id', ParseUUIDPipe) id: string) {
+  ticketCodes(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string) {
     return this.tickets.codes(buyer.orgId, buyer.userId, id);
   }
 }

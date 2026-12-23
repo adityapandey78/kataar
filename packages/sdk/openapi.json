@@ -1831,6 +1831,15 @@
           "maxTicketsPerHold": {
             "type": "integer"
           },
+          "salesOpenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When buyers can start to buy online. Left out: when the event is published."
+          },
+          "waitingRoom": {
+            "type": "boolean",
+            "description": "Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event."
+          },
           "ticketTypes": {
             "type": "array",
             "items": {
@@ -2184,6 +2193,20 @@
           "maxTicketsPerHold": {
             "type": "integer"
           },
+          "salesOpenAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waitingRoom": {
+            "type": "boolean"
+          },
           "publishedAt": {
             "anyOf": [
               {
@@ -2251,6 +2274,8 @@
           "status",
           "holdTtlSeconds",
           "maxTicketsPerHold",
+          "salesOpenAt",
+          "waitingRoom",
           "publishedAt",
           "createdAt",
           "version",
@@ -2473,6 +2498,15 @@
           },
           "maxTicketsPerHold": {
             "type": "integer"
+          },
+          "salesOpenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When buyers can start to buy online. Left out: when the event is published."
+          },
+          "waitingRoom": {
+            "type": "boolean",
+            "description": "Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event."
           },
           "ticketTypes": {
             "type": "array",

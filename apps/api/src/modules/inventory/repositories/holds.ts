@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gte } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
 import { holds } from '@/common/db/schema/index.js';
 
@@ -9,6 +9,15 @@ export async function findActiveHold(tx: Tx, eventId: string, buyerId: string) {
     .from(holds)
     .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId), eq(holds.status, 'active')));
   return active ?? null;
+}
+
+export async function hasBoughtSince(tx: Tx, eventId: string, buyerId: string, since: Date): Promise<boolean> {
+  const [bought] = await tx
+    .select({ id: holds.id })
+    .from(holds)
+    .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId), eq(holds.status, 'confirmed'), gte(holds.createdAt, since)))
+    .limit(1);
+  return bought !== undefined;
 }
 
 /** Another buyer's hold does not match, so it is "not found" rather than "forbidden": ids reveal nothing. */

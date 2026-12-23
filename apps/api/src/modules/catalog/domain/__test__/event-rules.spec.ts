@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertPublished, assertStartsInFuture, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -84,6 +84,18 @@ describe('assertPublished', () => {
 
   it('refuses a draft, which has no sales', () => {
     expect(errorCode(() => assertPublished('draft'))).toBe('event.not_published');
+  });
+});
+
+describe('assertSalesOpenBeforeStart', () => {
+  const startsAt = new Date('2027-03-01T19:00:00Z');
+
+  it.each([null, new Date('2027-03-01T18:59:59Z')])('accepts sales that open at %s', (salesOpenAt) => {
+    expect(() => assertSalesOpenBeforeStart(salesOpenAt, startsAt)).not.toThrow();
+  });
+
+  it('refuses sales that would open when the event starts, or later', () => {
+    expect(errorCode(() => assertSalesOpenBeforeStart(startsAt, startsAt))).toBe('event.sales_open_after_start');
   });
 });
 

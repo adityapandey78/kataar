@@ -13,13 +13,14 @@ pnpm dev
 ```
 
 `pnpm dev` creates `.env` from `.env.example` if it is missing, starts the local stack, runs migrations and starts, in
-watch mode, the API on http://localhost:4100, the worker (outbox relay, booking emails and organizers' webhooks) and the storefront on
+watch mode, the API on http://localhost:4100, the worker (outbox relay, booking emails and organizers' webhooks), the gate (waiting rooms) and the storefront on
 http://localhost:3100. An organizer's store is at `http://localhost:3100/<organization slug>`.
 
 | Service | Local address |
 |---|---|
 | Storefront | http://localhost:3100 |
 | API | http://localhost:4100 (`/healthz`, `/readyz`) |
+| Gate | http://localhost:4200 (`/healthz`, `/readyz`) |
 | Postgres 19 | localhost:5442 (app role `kataar_app`, owner role `kataar_owner`) |
 | Valkey 9 | localhost:6400 |
 | Kafka 4 | localhost:9192 (only the worker connects) |
@@ -34,6 +35,7 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 | `apps/api/src/common` | What every API module shares: database, errors, audit log, mail, constants |
 | `apps/api/src/worker` | The second process: outbox relay, booking emails and organizers' webhooks |
 | `apps/api/src/openapi` | The public API, described |
+| `apps/gate` | The waiting room for a sale, a service of its own |
 | `apps/web/src/modules/<area>` | One area of the storefront: `pages`, `components`, `helpers`, `hooks`, `services` |
 | `apps/web/src/common` | What storefront modules share, in the same folders |
 | `apps/web/src/app` | Routes only |
@@ -49,7 +51,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Stack up, migrate, then API, worker and storefront in watch mode |
+| `pnpm dev` | Stack up, migrate, then API, worker, gate and storefront in watch mode |
 | `pnpm demo` | `pnpm dev` plus two filled stores, a test payment window, and buyers who keep buying. http://localhost:3100 logs you in as a buyer or an organizer. The first start takes a minute or two longer. Stop `pnpm dev` first |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
@@ -93,7 +95,8 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/checkouts/:id` | session or API key (`order.read`) | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
 | `POST /v1/checkouts/:id/refund` | session or API key (`order.refund`) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
 | `GET /v1/store/:store`, `GET /v1/store/:store/events/:id` | public | An organizer's store (by slug): upcoming events, and one event with sections and prices |
-| `POST /v1/store/:store/events/:id/holds`, `GET/DELETE /v1/store/:store/holds/:id` | signed-in buyer | Hold tickets (one live hold per event), read or release your own hold |
+| `POST /v1/store/:store/events/:id/holds`, `GET/DELETE /v1/store/:store/holds/:id` | signed-in buyer | Hold tickets (one live hold per event), read or release your own hold. For an event with a waiting room, with the gate's admission in `x-kataar-admission` |
+| `POST /v1/store/:store/events/:id/room-pass` | signed-in buyer | What the gate wants to see before it lets a buyer join the event's waiting room |
 | `GET /v1/store/:store/events/:id/live` | public | Seat availability as server-sent events: a snapshot, then changes twice a second |
 | `GET /v1/store/:store/events/:id/seatmap`, `GET /v1/store/:store/events/:id/sections/:id/seats` | public | The seat map, and one section's seat ids |
 | `POST /v1/store/:store/holds/:id/claim` | signed-in buyer | Take free tickets without a payment |
@@ -105,6 +108,14 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET/POST /v1/webhooks`, `GET/PATCH/DELETE /v1/webhooks/:id`, and under it `/test`, `/deliveries`, `/deliveries/:id/resend` | session (`webhook.manage`) | Addresses that hear about bookings, and every message sent to them |
 | `GET /v1/openapi.json` | public | What an API key can do, in OpenAPI 3.1. The page at `/docs` and `packages/sdk` are made from it |
 | `POST /v1/webhooks/:provider` | provider signature | Razorpay and Stripe webhooks: settle payments into bookings and ledger entries, refund payments that cannot become bookings |
+
+The gate has three more, on its own address:
+
+| Route | Auth | Purpose |
+|---|---|---|
+| `POST /rooms/:eventId/places` | a pass | The buyer's number in the queue, the same one however often it is asked for |
+| `GET /rooms/:eventId` | public | How far the queue is. The same answer for everyone, so a CDN can keep it for a second |
+| `POST /rooms/:eventId/admissions` | a place | The admission to hold seats with, once the number is called |
 
 A name in brackets is a permission; `packages/shared/src/constants/access.ts` says which roles have it.
 

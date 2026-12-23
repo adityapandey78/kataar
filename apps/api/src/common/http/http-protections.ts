@@ -40,8 +40,8 @@ export function registerHttpProtections(fastify: FastifyInstance, env: Env, valk
   if (limit === 0) return;
   const logger = new Logger('RateLimit');
 
-  // ponytail: one fixed 60 s window per client address. Per-API-key and sliding limits belong to the edge
-  // Gate. Behind a load balancer, set Fastify's trustProxy so request.ip is the real client. Pages
+  // ponytail: one fixed 60 s window per client address. Per-API-key and sliding limits come with Shield
+  // (PLAN.md, phase 5). Behind a load balancer, set Fastify's trustProxy so request.ip is the real client. Pages
   // rendered by the web server all count as its one address: before launch it has to pass on the visitor's, with proof.
   fastify.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?', 1)[0] ?? '';

@@ -86,6 +86,8 @@ const eventFields = {
   startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
   holdTtlSeconds: optional(about(whole, 'How long a buyer has to pay.')),
   maxTicketsPerHold: optional(whole),
+  salesOpenAt: optional(about(moment, 'When buyers can start to buy online. Left out: when the event is published.')),
+  waitingRoom: optional(about(yesNo, 'Buyers queue for their turn instead of all choosing seats at once. Our store pages do not show the queue yet, so they cannot sell such an event.')),
   ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }) }), { maxItems: MAX_TICKET_TYPES }),
 };
 export const newEvent = { dto: CreateEventDto, schema: name('NewEvent', object<CreateEventDto>(eventFields)) };
@@ -150,6 +152,8 @@ export const event = name(
     status: oneOf(EVENT_STATUSES),
     holdTtlSeconds: whole,
     maxTicketsPerHold: whole,
+    salesOpenAt: orNull(time),
+    waitingRoom: yesNo,
     publishedAt: orNull(time),
     createdAt: time,
     version: about(text, 'Differs after every change.'),

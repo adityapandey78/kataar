@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
@@ -20,7 +21,7 @@ export class CheckoutController {
   @Post('holds/:holdId/checkout')
   async start(
     @CurrentPrincipal() principal: Principal,
-    @Param('holdId', ParseUUIDPipe) holdId: string,
+    @Param('holdId', UuidPipe) holdId: string,
     @Body() body: StartCheckoutDto,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
@@ -32,7 +33,7 @@ export class CheckoutController {
   /** 202: the booking is cancelled now; the money reaches the buyer when the provider pays the refund out. */
   @Post('checkouts/:id/refund')
   @HttpCode(202)
-  async refund(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+  async refund(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     await this.refunds.refundBooking(principal, id);
     return this.checkout.get(principal.orgId, id);
   }
@@ -40,12 +41,12 @@ export class CheckoutController {
   /** 202: a refund the provider refused is sent to it once more. */
   @Post('refunds/:id/retry')
   @HttpCode(202)
-  async retryRefund(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+  async retryRefund(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.checkout.get(principal.orgId, await this.refunds.retry(principal, id));
   }
 
   @Get('checkouts/:id')
-  get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+  get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     assertCan(principal, 'order.read');
     return this.checkout.get(principal.orgId, id);
   }

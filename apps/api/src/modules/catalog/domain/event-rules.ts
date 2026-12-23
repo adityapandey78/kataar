@@ -102,6 +102,11 @@ export function assertUnchanged(version: string, seen: string | undefined): void
   }
 }
 
+/** Buyers cannot buy online once the event starts, so sales that open later would never open. */
+export function assertSalesOpenBeforeStart(salesOpenAt: Date | null, startsAt: Date): void {
+  if (salesOpenAt && salesOpenAt.getTime() >= startsAt.getTime()) throw new DomainError('event.sales_open_after_start', 'Sales must open before the event starts');
+}
+
 export function assertStartsInFuture(startsAt: Date, now: Date): void {
   if (startsAt.getTime() <= now.getTime()) throw new DomainError('event.starts_in_past', 'An event must start in the future');
 }

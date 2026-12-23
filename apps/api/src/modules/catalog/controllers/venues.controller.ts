@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import type { VenueDetails, VenueList } from '@kataar/shared';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
@@ -23,12 +24,12 @@ export class VenuesController {
   }
 
   @Get(':id')
-  get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string): Promise<VenueDetails> {
+  get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<VenueDetails> {
     return this.venues.get(principal.orgId, id);
   }
 
   @Put(':id/map')
-  changeMap(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: ChangeMapDto): Promise<VenueDetails> {
+  changeMap(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeMapDto): Promise<VenueDetails> {
     return this.venues.changeMap(principal, id, body);
   }
 }

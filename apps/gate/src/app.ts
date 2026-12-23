@@ -1,0 +1,83 @@
+import cors from '@fastify/cors';
+import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
+import { z } from 'zod';
+import { type NoteKey, readNote, type RoomAdmission, type RoomPlace, signNote } from '@kataar/shared';
+import type { Rooms } from './rooms.ts';
+
+const roomPath = z.object({ eventId: z.uuid().toLowerCase() });
+const text = z.string().min(1).max(1024);
+const joining = z.object({ pass: text });
+const entering = z.object({ place: text });
+
+interface Options {
+  rooms: Rooms;
+  key: NoteKey;
+  webUrl: string;
+  now(): number;
+  isReady(): Promise<boolean>;
+  logger?: boolean;
+}
+
+export async function buildApp({ rooms, key, webUrl, now, isReady, logger = false }: Options): Promise<FastifyInstance> {
+  // Signed notes are the largest thing anyone has to send. A line in the log for each question of a crowd would be the crowd again
+  const app = Fastify({ logger, bodyLimit: 4096, disableRequestLogging: true });
+  await app.register(cors, { origin: [webUrl], methods: ['GET', 'POST'] });
+  app.addHook('onSend', async (_request, reply) => {
+    reply.headers({ 'content-security-policy': "default-src 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+  });
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof z.ZodError) return refuse(reply, 400, 'room.invalid_request', 'This request is not one the waiting room knows');
+    const status = (error as { statusCode?: number }).statusCode ?? 500;
+    if (status < 500) return refuse(reply, status, 'room.invalid_request', 'This request is not one the waiting room knows');
+    request.log.error(error);
+    return refuse(reply.header('retry-after', '5'), 503, 'room.unavailable', 'The waiting room does not answer now. Your place is kept; try again');
+  });
+
+  app.get('/healthz', () => ({ status: 'ok' }));
+  app.get('/readyz', async (_request, reply) => ((await isReady()) ? { status: 'ok' } : refuse(reply, 503, 'room.unavailable', 'Valkey does not answer')));
+
+  app.get('/rooms/:eventId', async (request, reply) => {
+    const room = await rooms.view(roomPath.parse(request.params).eventId);
+    if (!room) return refuse(reply, 404, 'room.not_found', 'This event has no waiting room');
+    return reply.header('cache-control', 'public, max-age=1').send(room);
+  });
+
+  app.post('/rooms/:eventId/places', async (request, reply) => {
+    const { eventId } = roomPath.parse(request.params);
+    const pass = await readNote(key, 'pass', joining.parse(request.body).pass, new Date(now()));
+    if (pass?.eventId !== eventId) return refuse(reply, 401, 'room.pass_refused', 'Sign in again to join the queue');
+    const joined = await rooms.join(eventId, pass.buyerId);
+    if (!joined) return refuse(reply, 409, 'room.closed', 'Sales for this event are closed');
+    const { number, isNew, until } = joined;
+    const place: RoomPlace = { place: await signNote(key, { purpose: 'place', eventId, buyerId: pass.buyerId, number, until }), number };
+    return reply.code(isNew ? 201 : 200).send(place);
+  });
+
+  app.post('/rooms/:eventId/admissions', async (request, reply) => {
+    const { eventId } = roomPath.parse(request.params);
+    const place = await readNote(key, 'place', entering.parse(request.body).place, new Date(now()));
+    if (place?.eventId !== eventId || place.number === null) return refuse(reply, 401, 'room.place_refused', 'Join the queue again');
+    const answer = await rooms.admit(eventId, place.buyerId, place.number);
+    if ('until' in answer) {
+      const { until } = answer;
+      const admission: RoomAdmission = { admission: await signNote(key, { purpose: 'admission', eventId, buyerId: place.buyerId, number: null, until }), expiresAt: new Date(until) };
+      return reply.header('cache-control', 'no-store').send(admission);
+    }
+    switch (answer.refused) {
+      case 'not_called':
+        return refuse(reply, 409, 'room.not_called', 'It is not your turn yet');
+      case 'closed':
+        return refuse(reply, 409, 'room.closed', 'Sales for this event are closed');
+      case 'used':
+        return refuse(reply, 410, 'room.place_used', 'Your time to choose is over. Join the queue again');
+      case 'full':
+        return refuse(reply.header('retry-after', '5'), 503, 'room.full', 'It is your turn, and in a moment there is room for you');
+    }
+  });
+
+  return app;
+}
+
+/** The same shape as the API's errors. Never kept by a cache: what is refused now may be right in a second. */
+const refuse = (reply: FastifyReply, statusCode: number, code: string, message: string) =>
+  reply.code(statusCode).header('cache-control', 'no-store').send({ statusCode, code, message });

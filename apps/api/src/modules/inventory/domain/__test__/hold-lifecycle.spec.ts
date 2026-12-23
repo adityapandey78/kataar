@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_STATUSES, type HoldStatus } from '@kataar/shared';
 import { errorCode, outcomeOf } from '@test/unit/domain-error.js';
-import { assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, assertSalesOpen, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
 
 const now = new Date('2027-01-10T10:00:00.000Z');
 const secondsFromNow = (seconds: number) => new Date(now.getTime() + seconds * 1000);
@@ -39,6 +39,22 @@ describe('assertNotStarted', () => {
   it('sells online until the moment the event starts', () => {
     expect(() => assertNotStarted(secondsFromNow(1), now)).not.toThrow();
     expect(errorCode(() => assertNotStarted(now, now))).toBe('hold.event_started');
+  });
+});
+
+describe('assertSalesOpen', () => {
+  it('sells from the moment sales open, or at once without one', () => {
+    expect(errorCode(() => assertSalesOpen(secondsFromNow(1), now))).toBe('hold.sales_not_open');
+    expect(() => assertSalesOpen(now, now)).not.toThrow();
+    expect(() => assertSalesOpen(null, now)).not.toThrow();
+  });
+});
+
+describe('assertAdmitted', () => {
+  it('asks buyers of an event with a waiting room, and only those, to be let in first', () => {
+    expect(errorCode(() => assertAdmitted({ waitingRoom: true }, null))).toBe('hold.not_admitted');
+    expect(() => assertAdmitted({ waitingRoom: true }, now)).not.toThrow();
+    expect(() => assertAdmitted({ waitingRoom: false }, null)).not.toThrow();
   });
 });
 

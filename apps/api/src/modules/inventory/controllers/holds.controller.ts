@@ -1,4 +1,5 @@
-import { Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Controller, Delete, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
@@ -15,13 +16,13 @@ export class HoldsController {
 
   @Post(':id/confirm')
   @HttpCode(200)
-  confirm(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+  confirm(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.bookings.confirm(principal, id);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  release(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  release(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<void> {
     return this.holds.release(principal, id);
   }
 }

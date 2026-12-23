@@ -82,8 +82,8 @@ Numbers every phase designs for. "Proven in" is where the load test lives; until
   cell, and a hot on-sale can get a dedicated inventory shard, so one launch cannot starve everyone else.
 - **Shard by event.** Every inventory table is keyed by `event_id` from day one, so moving an event to its own shard
   is configuration, not a rewrite.
-- **The edge absorbs the crowd.** Millions wait at the edge Gate; the origin only sees admitted buyers, at the rate the
-  inventory engine can actually serve.
+- **The Gate absorbs the crowd.** Millions wait on one cached answer; the API gives each of them one pass, and only admitted
+  buyers get to its holds, at the rate the inventory engine can actually serve.
 - **Reads never hit the primary on the hot path.** Seat maps and counts come from Valkey bitsets and edge-cached SSE,
   never one Postgres query per viewer.
 - **Nothing slow on the hot path.** Email, webhooks, tickets and reports go through the outbox to Kafka.
@@ -170,12 +170,14 @@ into its own service only when load data says so.
 
 ### 3.2 Gate (waiting room)
 
+Design and reasons: `docs/decisions/phase-5.md`.
+
 - Everyone who arrives before on-sale gets a **random** position at on-sale time (no advantage to bots that arrive
   first). After that, first-in-first-out.
 - Admission rate follows the inventory engine's live hold throughput (backpressure, not a fixed number).
-- Admission = short-lived signed token (Ed25519) bound to the buyer's passkey identity and device; verified at the
-  edge (Cloudflare Worker) before any request reaches the API.
-- Queue position streamed over SSE. Queue state in Valkey sorted sets.
+- Admission = short-lived signed note (HMAC) for one signed-in buyer and one event; the API checks it on every online hold.
+- One public answer per event says how far the queue is, and a CDN can keep it for a second. Each browser works out its own
+  position from it, so a waiting person costs nothing. Queue state in Valkey: two counters and a shuffle that is computed.
 
 ### 3.3 Realtime seat map
 
@@ -201,7 +203,7 @@ no-ops. Details and reasons: `docs/decisions/phase-2.md` (D20 to D36).
 |---|---|---|
 | `apps/api` | NestJS HTTP API (all modules) | Containers |
 | worker (`apps/api`, `dist/worker.js`) | Outbox relay, Kafka consumers, later sweepers | Containers |
-| `apps/gate` | Waiting room + admission-token check | Cloudflare Workers (edge) |
+| `apps/gate` | Waiting room | Containers; the edge (Cloudflare Workers) is a later option |
 | `apps/web` | Storefront, checkout, organizer dashboard, scanner PWA | Next.js 16 |
 
 **Inside each app:** one folder per business area under `src/modules`, shared code in `src/common`; see
@@ -215,7 +217,7 @@ build step, so there is no build order to manage.
 **Data stores:** Postgres 19 (source of truth), Valkey (queue, bitsets, rate limits, pub/sub), Kafka 4.2 (domain
 events), object storage (seat map assets, ticket PDFs).
 
-**On-sale request path:** buyer → edge Gate (queue, token) → API (hold, checkout) → Postgres → outbox → Kafka →
+**On-sale request path:** buyer → API (pass) → Gate (queue, admission) → API (hold, checkout) → Postgres → outbox → Kafka →
 workers (email, webhooks) → SSE updates back to every buyer viewing the seat map.
 
 ---
@@ -234,7 +236,7 @@ workers (email, webhooks) → SSE updates back to every buyer viewing the seat m
 | Workflows | DBOS Transact (Postgres-backed durable execution) | Durable checkout, refunds and payouts without running Temporal |
 | Cache/queue | Valkey 9.2 | Open-source Redis successor |
 | Events | Kafka 4.2 (KRaft, share groups GA) | You know it; share groups give queue semantics for email and webhooks |
-| Edge | Cloudflare Workers + Turnstile | Queue at the edge, bot challenge without CAPTCHAs |
+| Edge | CDN + Turnstile | The queue's one public answer from a cache, bot challenge without CAPTCHAs |
 | Auth | Better Auth (passkeys, organizations, API keys) | Passkeys are phishing-proof and make mass fake accounts expensive |
 | Payments | Razorpay (UPI, India) + Stripe (international) | Two real providers, so the adapter interface earns its keep |
 | Frontend | Next.js 16, React 19.2 + React Compiler, Tailwind v4, shadcn/ui | SSR storefront for SEO, one app for all web surfaces |
@@ -283,7 +285,7 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 - **DoD met:** `pnpm dev` brings everything up from a fresh clone; RLS tests prove org A cannot read or write org B's
   rows; 17 integration and e2e tests green against real containers; traces visible in Grafana Tempo.
 - **Moved out of Phase 0:** buyer passkeys to Phase 3 (they need the storefront UI to verify); the worker app and
-  Kafka arrive with their first job; per-key API rate limits move to the Gate/edge (phase 5).
+  Kafka arrive with their first job; per-key API rate limits move to Shield (phase 5).
 
 ### Phase 1: Inventory engine
 - catalog basics (venue, sections, seats, events, ticket types) via API.
@@ -337,7 +339,7 @@ the waiting room would protect. Three pull requests:
 - **Status:** part 1 built. Part 3 is built; the SDK is not published yet. Part 2 is built: events, venues with their map editor, orders, refunds, money, the buyer's home, and Explore. Screens: `docs/product-flows.md`. Decisions: `docs/decisions/phase-4.md`.
 
 ### Phase 5: Gate and Shield
-- Edge waiting room with randomized pre-queue, adaptive admission, signed admission tokens.
+- Waiting room with randomized pre-queue, adaptive admission, signed admissions. The queue itself is built (2026-12-23); its screens are next.
 - Shield: Turnstile, passkey-bound caps, velocity rules, risk score; REA-driven bot research → rules.
 - Red-team bot fleet attacks staging during load tests.
 - **DoD:** 1M simulated queue entrants locally with flat origin load and 250k concurrently active buyers;
@@ -384,7 +386,7 @@ the waiting room would protect. Three pull requests:
 
 Ports already taken on this machine (SparrowCRM and Whoscout stacks): 80, 5555, 6385, 6390, 6391, 8000, 8086, 8123,
 9000, 9090, 9092, 9100, 9101, 1026, 8026. Kataar uses its own Compose project name and its own Kafka, on free
-ports: API 4100, web 3100, Postgres 5442, Valkey 6400, Mailpit 8030 (SMTP 1030), Grafana 3300, OTLP 4317/4318,
+ports: API 4100, web 3100, gate 4200, Postgres 5442, Valkey 6400, Mailpit 8030 (SMTP 1030), Grafana 3300, OTLP 4317/4318,
 Kafka 9192 (when added).
 
 ---

@@ -11,7 +11,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertCanChange, assertPublished, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertCanChange, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 import type { ChangeEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
@@ -109,11 +109,13 @@ export class EventsService {
     });
   }
 
-  private checked({ venueId, name, description, category = 'other', startsAt, holdTtlSeconds, maxTicketsPerHold }: CreateEventDto) {
+  private checked({ venueId, name, description, category = 'other', startsAt, salesOpenAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold }: CreateEventDto) {
     const start = new Date(startsAt);
+    const opening = salesOpenAt === undefined ? null : new Date(salesOpenAt);
     assertStartsInFuture(start, this.clock.now());
+    assertSalesOpenBeforeStart(opening, start);
     // Null and not undefined, so that a change can take it away
-    return { venueId, name, description: description ?? null, category, startsAt: start, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold }) };
+    return { venueId, name, description: description ?? null, category, startsAt: start, salesOpenAt: opening, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold }) };
   }
 
   private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string) {
@@ -154,6 +156,8 @@ async function findEvent(tx: Tx, eventId: string): Promise<EventSetup> {
       status: events.status,
       holdTtlSeconds: events.holdTtlSeconds,
       maxTicketsPerHold: events.maxTicketsPerHold,
+      salesOpenAt: events.salesOpenAt,
+      waitingRoom: events.waitingRoom,
       publishedAt: events.publishedAt,
       createdAt: events.createdAt,
     })

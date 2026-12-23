@@ -1,6 +1,6 @@
 # Code structure
 
-Two apps, each split by business area, and one package for what they must agree on. `pnpm lint` checks the rules below,
+Two apps split by business area, a small service for the waiting room, and one package for what they must agree on. `pnpm lint` checks the rules below,
 so CI refuses a change that breaks them.
 
 ## API (`apps/api/src`)
@@ -13,7 +13,7 @@ common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ validation/ webhooks/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, payouts, realtime, sales, store, tickets, webhooks
+modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, payouts, realtime, rooms, sales, store, tickets, webhooks
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
@@ -42,11 +42,26 @@ modules/<area>/        landing, explore, store, event, checkout, tickets, auth, 
   constants.ts types.ts
 ```
 
+## Gate (`apps/gate/src`)
+
+```
+main.ts                the entry point
+app.ts                 HTTP: checks the signed notes, answers
+rooms.ts               one waiting room: numbers, the draw, who is called and let in
+calling.ts             how many are called next, as a plain function
+scripts.ts             what has to happen in one piece in Valkey
+keys.ts                where the gate keeps a room there
+```
+
+The waiting room beside the API. It has no database and no framework above Fastify, runs without a build, and meets the API only
+in Valkey (`packages/shared/src/helpers/room-keys.ts`) and in the signed notes a buyer carries between them. In the API, `rooms` hands out
+the passes and tells the gate about the event, and `inventory` checks the admissions.
+
 ## Shared (`packages/shared/src`)
 
 ```
 constants/             closed lists and numbers both sides use (statuses, providers, code length)
-contracts/             what the API answers
+contracts/             what the API and the gate answer, and what they tell each other
 helpers/               formats both sides compute (one bit per seat)
 ```
 
@@ -68,6 +83,7 @@ pnpm --filter @kataar/sdk generate
 ```mermaid
 flowchart LR
   realtime --> store & inventory
+  rooms --> store & inventory
   store --> checkout & inventory & tickets & auth
   checkout --> inventory & ledger & payments & auth
   catalog --> inventory & auth
@@ -100,6 +116,7 @@ flowchart LR
 | any `domain/` | itself, Node, `@kataar/shared`, and `common`'s constants, types and domain errors |
 | `worker` | `common`, `config` |
 | `openapi` | everything of the API but `worker`; only `app.module.ts` imports it |
+| `apps/gate` | itself, packages and `@kataar/shared` |
 | `packages/shared`, `packages/sdk` | itself only |
 | storefront `modules/<area>` | `common` only; what two modules need moves to `common` |
 

@@ -22,6 +22,8 @@ const envSchema = z
     TICKET_SIGNING_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
     /** Every webhook signing secret is made from it: 32 random bytes in base64url. Changing it breaks them all. */
     WEBHOOK_SIGNING_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    /** The same as the gate's: they sign notes for each other with it. */
+    GATE_SECRET: z.string().min(32),
     SMTP_URL: z.url(),
     MAIL_FROM: z.string().min(3),
     /** Requests per minute from one client address; 0 turns the limit off (load tests). */

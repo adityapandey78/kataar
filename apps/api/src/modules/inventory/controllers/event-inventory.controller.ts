@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
@@ -15,21 +16,21 @@ export class EventInventoryController {
   ) {}
 
   @Get('availability')
-  availability(@CurrentPrincipal() principal: Principal, @Param('eventId', ParseUUIDPipe) eventId: string) {
+  availability(@CurrentPrincipal() principal: Principal, @Param('eventId', UuidPipe) eventId: string) {
     return this.inventory.availability(principal.orgId, eventId);
   }
 
   @Get('seats')
   seats(
     @CurrentPrincipal() principal: Principal,
-    @Param('eventId', ParseUUIDPipe) eventId: string,
-    @Query('sectionId', ParseUUIDPipe) sectionId: string,
+    @Param('eventId', UuidPipe) eventId: string,
+    @Query('sectionId', UuidPipe) sectionId: string,
   ) {
     return this.inventory.seats(principal.orgId, eventId, sectionId);
   }
 
   @Post('holds')
-  placeHold(@CurrentPrincipal() principal: Principal, @Param('eventId', ParseUUIDPipe) eventId: string, @Body() body: PlaceHoldDto) {
+  placeHold(@CurrentPrincipal() principal: Principal, @Param('eventId', UuidPipe) eventId: string, @Body() body: PlaceHoldDto) {
     return this.holds.place(principal, eventId, body);
   }
 }
