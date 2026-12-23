@@ -4,6 +4,7 @@ import { Button, ButtonLink } from '@/common/components/button';
 import { ConfirmButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { ROLES } from '@/common/constants/roles';
+import { SIGNED_OUT } from '@/common/helpers/account-says';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
@@ -11,6 +12,7 @@ import { fetchAccount, signOut } from '@/common/services/account';
 import { isRefusal } from '@/common/services/api';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { explainAuth } from '@/common/helpers/auth-message';
+import { declined as declinedSays, joined as joinedSays } from '@/modules/auth/helpers/says';
 import { acceptInvitation, fetchInvitation, rejectInvitation } from '@/modules/auth/services/auth-api';
 
 const FOR_SOMEBODY_ELSE = 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION';
@@ -64,7 +66,7 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
           You are signed in as <strong className="break-words">{account?.user.email}</strong>.
         </p>
         {found.misdirected && (
-          <Button className="mt-6" busy={busy} onClick={() => void run(signOut).then((out) => out && window.location.reload())}>
+          <Button className="mt-6" busy={busy} onClick={() => void run(signOut, SIGNED_OUT).then((out) => out && window.location.reload())}>
             Use another account
           </Button>
         )}
@@ -88,7 +90,7 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
       </p>
       <p className="mt-2 mb-6 text-mute">{role.summary}</p>
       <div className="grid gap-4">
-        <Button tone="rani" busy={busy} onClick={() => void run(() => acceptInvitation(invitationId)).then((joined) => joined && window.location.assign('/dashboard'))}>
+        <Button tone="rani" busy={busy} onClick={() => void run(() => acceptInvitation(invitationId), joinedSays(invitation.organizationName, role.name)).then((joined) => joined && window.location.assign('/dashboard'))}>
           Join
         </Button>
         <ConfirmButton
@@ -98,6 +100,7 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
           danger
           disabled={busy}
           explain={explainAuth}
+          says={declinedSays(invitation.organizationName)}
           onConfirm={() => rejectInvitation(invitationId).then(() => setDeclined(true))}
         >
           Decline

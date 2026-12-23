@@ -68,7 +68,7 @@ function explained(payout: OnePayout, newest: boolean): ReactNode {
               If you cannot find it, give your bank this reference.
               <span className="mt-2 flex flex-wrap items-center gap-x-4">
                 <span className="figures font-bold break-all">{payout.bankReference}</span>
-                <CopyButton value={payout.bankReference} label="Copy the bank reference" />
+                <CopyButton value={payout.bankReference} label="Copy bank reference" />
               </span>
             </>
           )}

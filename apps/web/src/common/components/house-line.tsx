@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { Help } from '@/common/components/help';
 import { houseStrokes } from '@/common/helpers/house';
 import { formatCount } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';
@@ -26,22 +28,25 @@ function strokeState(place: number, sold: number, held: number): 'sold' | 'held'
 }
 
 /** The line's numbers. Each stands next to the stroke it counts, so the text is also the key to the drawing. */
-export function HouseCounts({ show, soldLastHour }: { show: Counted; soldLastHour: number }) {
+export function HouseCounts({ show, soldLastHour, explained = false }: { show: Counted; soldLastHour: number; /** Once on a page is enough. */ explained?: boolean }) {
   return (
     <ul className="figures flex flex-wrap gap-x-7 gap-y-1">
       <Count state="free">{`${formatCount(show.available)} free`}</Count>
       <Count state="sold">{`${formatCount(soldLastHour)} in the last hour`}</Count>
       {/* Its place is kept while nobody pays, or the page would jump with every buyer */}
-      <Count state="held" unseen={show.held === 0}>{`${formatCount(show.held)} being paid for`}</Count>
+      <Count state="held" unseen={show.held === 0} help={explained && <Help about="being paid for">Somebody has picked these places and has a few minutes to pay. If they do not, the places go back on sale.</Help>}>
+        {`${formatCount(show.held)} being paid for`}
+      </Count>
     </ul>
   );
 }
 
-const Count = ({ state, unseen = false, children }: { state: 'sold' | 'held' | 'free'; unseen?: boolean; children: string }) => (
+const Count = ({ state, unseen = false, help, children }: { state: 'sold' | 'held' | 'free'; unseen?: boolean; help?: ReactNode; children: string }) => (
   <li className={`flex items-end gap-2.5 font-semibold ${unseen ? 'invisible' : ''}`}>
     <svg aria-hidden viewBox="0 0 3 20" className="house-line house-key mb-[0.28em] h-[0.95em] w-[0.24em]" preserveAspectRatio="none">
       <rect width="3" height="20" data-state={state} />
     </svg>
-    {children}
+    <span>{children}</span>
+    {help}
   </li>
 );

@@ -281,11 +281,11 @@ test.describe('at the checkout', () => {
     // What is on the screen stays there
     await expect(async () => {
       await page.clock.fastForward(15_000);
-      await expect(page.getByText(/^No connection right now\./)).toBeVisible({ timeout: 500 });
+      await expect(page.getByText('No connection right now')).toBeVisible({ timeout: 500 });
     }).toPass();
     await expect(page.getByRole('button', { name: /^Pay / })).toBeVisible();
     await page.reload();
-    await says(page, 'We cannot reach Kataar right now. This page keeps trying.');
+    await says(page, 'We cannot reach Kataar right now');
     await page.unroute(HOLD);
     await expect(page.getByRole('button', { name: /^Pay / })).toBeVisible();
   });
@@ -297,7 +297,8 @@ test.describe('at the checkout', () => {
     const script = 'https://checkout.razorpay.com/v1/checkout.js';
     await page.route(script, (route) => route.abort());
     await page.getByRole('button', { name: /^Pay / }).click();
-    await says(page, 'The payment window did not open. Nothing was charged. Check your connection and try again.');
+    await says(page, 'The payment window did not open');
+    await says(page, /^Nothing was charged, and your tickets are still held\./);
     await page.unroute(script);
     await fakeRazorpay(page);
     await page.getByRole('button', { name: /^Pay / }).click();
@@ -330,7 +331,7 @@ test.describe('at the checkout', () => {
     await expect(page.getByText(/^(Stalls B7|Row B, seat 7)$/).filter({ visible: true }).first()).toBeInViewport({ ratio: 1 });
 
     await page.getByRole('button', { name: /^Pay / }).click(); // closes Razorpay's window without paying
-    await says(page, 'The payment window is closed, and no payment has reached us. If money left your account, wait here and do not pay again.');
+    await says(page, /^The payment window is closed\. If money left your account, wait here and do not pay again\./);
     await says(page, /You have started to pay, so these tickets stay held until the time runs out/);
     await expect(page.getByRole('button', { name: 'Let these tickets go' })).toHaveCount(0);
     await page.reload();
@@ -344,6 +345,35 @@ test.describe('at the checkout', () => {
     const news = page.getByRole('heading', { level: 1, name: 'You are in' });
     await expect(news).toBeInViewport({ ratio: 1 });
     await expect(news).toBeFocused();
+  });
+
+  test('somebody who was signed out in another tab can sign in again and go on paying', async ({ page }) => {
+    const show = await showOnSale();
+    await openEventSignedIn(page, show);
+    await holdSeat(page, 'B', 1);
+    await expect(page.locator('.toast')).toContainText(/^1 ticket held for you until /);
+    await expect(page.getByRole('button', { name: /^Pay / })).toBeVisible();
+    const cookies = await page.context().cookies();
+    await page.context().clearCookies();
+    await page.getByRole('button', { name: /^Pay / }).click();
+    await says(page, 'You have been signed out');
+    await expect(page.locator('.toast')).toContainText('The payment did not open. Nothing was charged.');
+    const way = page.getByRole('main').getByRole('link', { name: 'Sign in' });
+    await expect(way).toHaveAttribute('href', `/${show.slug}/sign-in?next=${encodeURIComponent(new URL(page.url()).pathname)}`);
+    // As the sign-in page leaves it. Signing in itself has its own tests
+    await page.context().addCookies(cookies);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^Pay / })).toBeVisible();
+  });
+
+  test('letting tickets go is said on the page it leads to', async ({ page }) => {
+    const show = await showOnSale();
+    await openEventSignedIn(page, show);
+    await holdSeat(page, 'B', 3);
+    await page.getByRole('button', { name: 'Let these tickets go' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Let them go' }).click();
+    await page.waitForURL(({ pathname }) => pathname === show.path);
+    await expect(page.locator('.toast')).toContainText('You let 1 ticket go. It is back on sale.');
   });
 
   test('an order that the organizer refunded does not say that its tickets are ready', async ({ page }) => {

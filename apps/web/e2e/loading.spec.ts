@@ -97,5 +97,6 @@ test('a ticket does not move when its details arrive', async ({ page }) => {
   const before = (await ticket.boundingBox())!.y;
   release();
   await expect(page.getByText(show.name).first()).toBeVisible();
-  await expect.poll(async () => Math.abs((await ticket.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
+  // The blank ticket is taken out before the real one is measured
+  await expect.poll(async () => Math.abs(((await ticket.boundingBox())?.y ?? Infinity) - before)).toBeLessThanOrEqual(2);
 });

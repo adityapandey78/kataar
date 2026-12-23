@@ -68,6 +68,10 @@ export interface TicketRow {
 export const ticketRows = ({ tickets }: EventForm, venue: Venue): TicketRow[] =>
   venue.sections.map((section) => ({ section, name: tickets[section.id]?.name ?? section.name, price: tickets[section.id]?.price ?? '' }));
 
+/** Takes "this price for all" back. A price typed since then stays, and so does every name. */
+export const pricesBack = (now: EventForm['tickets'], before: EventForm['tickets'], forAll: string): EventForm['tickets'] =>
+  Object.fromEntries(Object.entries(now).map(([id, ticket]) => [id, ticket.price === forAll ? { ...ticket, price: before[id]?.price ?? '' } : ticket]));
+
 const keyOf = (name: string) => name.trim().toLowerCase();
 
 export interface TicketType {

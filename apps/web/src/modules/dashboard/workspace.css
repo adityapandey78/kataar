@@ -1,6 +1,8 @@
 /* The organizer app wears the store's colours. Each name gets a light value as well, for those who choose it, so every shared component fits both. */
 @layer components {
-  .workspace {
+  /* The slips lie outside these pages, and wear their colours */
+  .workspace,
+  html:has(.workspace) .toasts {
     color-scheme: dark;
     --color-canvas: light-dark(#f1eee9, #0a090b);
     --color-raised: light-dark(#ffffff, #161418);
@@ -14,18 +16,22 @@
     --field: light-dark(#ffffff, #050406);
     --field-edge: inset 0 0 0 1px light-dark(#857d87, #6d6673);
     --shade: light-dark(rgb(40 25 30 / 0.28), rgb(0 0 0 / 0.65));
+  }
+  .workspace {
     display: flex;
     flex-direction: column;
     background: var(--color-canvas);
     color: var(--color-ink);
     font-size: 1rem;
   }
-  .workspace[data-theme="light"] {
+  .workspace[data-theme="light"],
+  html:has(.workspace[data-theme="light"]) .toasts {
     color-scheme: light;
     /* Less of a poster's own light shows on a light page */
     --spill: 24%;
   }
-  .workspace[data-theme="system"] {
+  .workspace[data-theme="system"],
+  html:has(.workspace[data-theme="system"]) .toasts {
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: light) {
@@ -74,29 +80,6 @@
     color: var(--color-faint);
   }
 
-  .workspace-menu {
-    position: fixed;
-    inset: 4.5rem 1.25rem auto auto;
-    margin: 0;
-    width: 19rem;
-    max-width: calc(100vw - 2.5rem);
-    padding: 1.25rem;
-    border-radius: 0.5rem;
-    background: var(--color-lifted);
-    color: var(--color-ink);
-    box-shadow:
-      0 0 0 1px var(--color-line),
-      0 30px 60px var(--shade);
-    transform-origin: top right;
-    transition:
-      transform 160ms var(--ease-out),
-      opacity 160ms var(--ease-out);
-    @starting-style {
-      opacity: 0;
-      transform: scale(0.97);
-    }
-  }
-
   /* The house stands up once when it arrives */
   @media (prefers-reduced-motion: no-preference) {
     .workspace .house-line:not(.house-key) rect {
@@ -120,6 +103,7 @@
     flex: none;
     min-width: 1.5rem;
     align-items: center;
+    gap: 0.5rem;
     min-height: 2.75rem;
     box-shadow: inset 0 -3px 0 transparent;
   }
@@ -132,6 +116,27 @@
   }
   .tabs a:focus-visible {
     outline-offset: -2px;
+  }
+
+  /* On a phone the icon stands over its word, so that all places fit */
+  @media (max-width: 63.99rem) {
+    .places .tabs {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 0;
+      max-width: 28rem;
+    }
+    .places .tabs > * {
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.3125rem;
+      min-height: 3.75rem;
+      font-size: 0.875rem;
+    }
+    .places .tabs a:not([aria-current]) {
+      color: var(--color-mute);
+    }
   }
 
   /* Each step is a stroke of the queue, filled once it is reached */

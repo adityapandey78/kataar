@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
+import { Trash } from '@/common/components/icons';
 import { Missing } from '@/common/components/missing';
 import { NoAccessHere } from '@/common/components/no-access';
 import { Panel, RowsBlank } from '@/common/components/panel';
@@ -14,7 +15,8 @@ import { useLoaded } from '@/common/hooks/use-loaded';
 import { orNull } from '@/common/services/api';
 import { Deliveries } from '@/modules/settings/components/deliveries';
 import { WebhookForm } from '@/modules/settings/components/webhook-form';
-import { withoutScheme } from '@/modules/settings/helpers/webhook-words';
+import { addressRemoved, saved, turnedOff, turnedOn } from '@/modules/settings/helpers/says';
+import { hostOf, withoutScheme } from '@/modules/settings/helpers/webhook-words';
 import { fetchWebhook, removeWebhook, updateWebhook, type Webhook } from '@/modules/settings/services/webhooks-api';
 
 const DEVELOPERS = '/dashboard/settings/developers';
@@ -56,7 +58,7 @@ function OneWebhook({ id }: { id: string }) {
       <Panel title="Settings">
         <WebhookForm
           button="Save"
-          done="Saved"
+          says={saved}
           hint="The signing secret stays the same. If somebody else has it, remove this address and add a new one instead."
           values={webhook}
           onSave={async (values) => setChanged(await updateWebhook(id, values))}
@@ -77,17 +79,17 @@ function Heading({ webhook: { id, url, enabled }, onChanged }: { webhook: Webhoo
       <div className="flex items-center gap-5">
         <output className="font-medium">{enabled ? 'On' : 'Off'}</output>
         {enabled ? (
-          <ConfirmButton danger title={`Turn off ${new URL(url).host}?`} body="Bookings made while it is off are not sent, and not sent later either." keep="Keep it on" onConfirm={() => turn(false)}>
+          <ConfirmButton danger title={`Turn off ${hostOf(url)}?`} body="Bookings made while it is off are not sent, and not sent later either." keep="Keep it on" says={turnedOff(hostOf(url))} onConfirm={() => turn(false)}>
             Turn off
           </ConfirmButton>
         ) : (
-          <TextButton disabled={busy} onClick={() => void run(() => turn(true))}>
+          <TextButton disabled={busy} onClick={() => void run(() => turn(true), turnedOn(hostOf(url)))}>
             Turn on
           </TextButton>
         )}
       </div>
       {!enabled && <p className="text-mute">Bookings made now are not sent, and are not sent later either.</p>}
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice tone="failed">{error}</Notice>}
     </section>
   );
 }
@@ -97,9 +99,11 @@ function Remove({ webhook: { id, url } }: { webhook: Webhook }) {
   return (
     <ConfirmButton
       danger
-      title={`Remove ${new URL(url).host}?`}
+      icon={<Trash />}
+      title={`Remove ${hostOf(url)}?`}
       body="Nothing more is sent to it, and its deliveries are no longer listed. This cannot be undone."
       confirmLabel="Remove"
+      says={addressRemoved(hostOf(url))}
       onConfirm={async () => {
         await removeWebhook(id);
         router.push(DEVELOPERS);

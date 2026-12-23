@@ -1,5 +1,5 @@
 'use client';
-import { type SubmitEvent, useEffect, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { MAX_ORGANIZATION_NAME, MAX_PERSON_NAME, storeSlugProblem, suggestStoreSlug } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
@@ -11,6 +11,7 @@ import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchAccount, rename } from '@/common/services/account';
 import { Entrance } from '@/modules/auth/components/entrance';
+import { storeOpened } from '@/modules/auth/helpers/says';
 import { createOrganization } from '@/modules/auth/services/auth-api';
 
 const TITLE = 'Name your store';
@@ -24,6 +25,8 @@ export function WelcomePage() {
   // Follows the name until someone types an address of their own.
   const [chosenSlug, setChosenSlug] = useState<string | null>(null);
   const slug = chosenSlug ?? suggestStoreSlug(name);
+  const slugField = useRef<HTMLInputElement>(null);
+  const [slugMissing, setSlugMissing] = useState(false);
 
   const signedOut = account === null;
   useEffect(() => {
@@ -39,11 +42,14 @@ export function WelcomePage() {
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Not every name gives one: an address has Latin letters only
+    setSlugMissing(!slug);
+    if (!slug) return slugField.current?.focus();
     const person = new FormData(event.currentTarget).get('person');
     void run(async () => {
       if (person) await rename(String(person).trim());
       await createOrganization(name.trim(), slug);
-    }).then((created) => created && window.location.assign('/dashboard'));
+    }, storeOpened(name.trim())).then((created) => created && window.location.assign('/dashboard'));
   };
   const first = account.organizations.length === 0;
   return (
@@ -53,18 +59,19 @@ export function WelcomePage() {
         {!account.user.name && <Field label="Your name" name="person" required pattern=".*\S.*" maxLength={MAX_PERSON_NAME} autoComplete="name" />}
         <Field label="Organization name" name="name" required pattern=".*\S.*" maxLength={MAX_ORGANIZATION_NAME} value={name} onChange={(event) => setName(event.target.value)} autoComplete="organization" hint="Buyers see this on your store and their tickets." />
         <Field
+          ref={slugField}
           label="Store address"
           name="slug"
-          required
+          aria-required
           value={slug}
           onChange={(event) => setChosenSlug(event.target.value.toLowerCase())}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
           hint={`${window.location.host}/${slug || '...'} You cannot change it later.`}
-          error={slug === '' ? null : SLUG_PROBLEMS[storeSlugProblem(slug) ?? 'none']}
+          error={slugProblem(slug, slugMissing)}
         />
-        <Button type="submit" tone="rani" busy={busy} disabled={storeSlugProblem(slug) !== null}>
+        <Button type="submit" tone="rani" busy={busy} disabled={slugProblem(slug, false) !== null}>
           Open the store
         </Button>
       </form>
@@ -84,3 +91,9 @@ const SLUG_PROBLEMS = {
   invalid: 'Use 3 to 40 letters, digits and dashes.',
   reserved: 'We keep that word for Kataar. Try another.',
 } as const;
+
+/** An empty field is no mistake until somebody goes on without it. */
+function slugProblem(slug: string, missed: boolean): string | null {
+  if (slug) return SLUG_PROBLEMS[storeSlugProblem(slug) ?? 'none'];
+  return missed ? 'Type an address for your store.' : null;
+}

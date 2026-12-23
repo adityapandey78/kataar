@@ -1,4 +1,5 @@
 import { Button, ButtonLink } from '@/common/components/button';
+import { Clock } from '@/common/components/icons';
 import { formatDayTime } from '@/common/helpers/format';
 import type { EventScreenProps } from '@/modules/event/types';
 import { BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
@@ -19,6 +20,7 @@ function momentOf({ event, opensAt, now, signedOut, signInHref, soldOut, choosin
   if (opensAt !== null) {
     return {
       title: `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
+      icon: <Clock className="size-6" />,
       figure: <Countdown to={opensAt} now={now} />,
       under: 'to go',
       scene: 'crowd',

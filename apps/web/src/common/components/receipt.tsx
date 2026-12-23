@@ -12,6 +12,9 @@ const LINES = [
   { key: 'gstMinor', name: 'GST on the fee', sign: -1, about: "The tax on Kataar's fee, which we pass on to the government." },
 ] as const;
 const YOURS = 'What is left of your ticket sales, and belongs to you.';
+const aboutLine = (wanted: (typeof LINES)[number]['key']) => LINES.find(({ key }) => key === wanted)!.about;
+/** The same words, for a page that has no receipt. */
+export const ABOUT_MONEY = { fee: aboutLine('feeMinor'), gst: aboutLine('gstMinor') };
 
 interface SlipLine {
   key: string;

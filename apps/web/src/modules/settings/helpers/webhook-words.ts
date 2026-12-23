@@ -14,6 +14,8 @@ interface Said {
 }
 
 export const withoutScheme = (url: string): string => url.replace(/^https:\/\//, '');
+/** Enough to tell one address from another, where a whole one is too long. */
+export const hostOf = (url: string): string => new URL(url).host;
 
 export function howItIsDoing({ enabled, lastDelivery }: Webhook, when: (iso: string) => string): Said {
   if (!enabled) return { text: 'Off', alert: false };

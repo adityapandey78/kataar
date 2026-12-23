@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/common/components/button';
-import { Cross } from '@/common/components/cross';
 import { Empty } from '@/common/components/empty';
+import { Cross } from '@/common/components/icons';
 import { setFilters } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
 
@@ -26,9 +26,9 @@ export function NothingFound({ filters, onChange, onClear }: { filters: Filters;
       <ul aria-label="Filters that are set" className="mt-5 flex flex-wrap gap-2">
         {set.map(({ key, name, without }) => (
           <li key={key} className="max-w-full">
-            <button type="button" aria-label={`Remove ${name}`} className="explore-chip max-w-full gap-2.5" onClick={() => onChange(without)}>
+            <button type="button" aria-label={`Remove ${name}`} data-name="" className="explore-chip max-w-full gap-2.5" onClick={() => onChange(without)}>
               <span className="truncate">{name}</span>
-              <Cross />
+              <Cross className="size-4" />
             </button>
           </li>
         ))}

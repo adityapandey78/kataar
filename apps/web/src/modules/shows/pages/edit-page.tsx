@@ -50,14 +50,14 @@ function Edit({ eventId }: { eventId: string }) {
   if (setup.status !== 'draft') {
     return (
       <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
-        This event is on sale, so it can no longer be changed here.
+        Its date, venue and prices can no longer be changed, because it has been put on sale. You can still change the description, and the opening until sales open.
       </Refused>
     );
   }
   if (setup.ticketTypes.some(({ currency }) => currency !== CURRENCY)) {
     return (
       <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
-        This event is not priced in rupees, so it can only be changed through the Kataar API for now.
+        Its prices are not in rupees, and this form only knows rupees. For now it can only be changed through the Kataar API. Nothing has changed.
       </Refused>
     );
   }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Edit } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
 import { CATEGORIES } from '@/common/constants/categories';
@@ -96,6 +97,7 @@ function Part({ title, step, onChange, children }: { title: string; step: Step; 
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-semibold text-mute">{title}</h3>
         <TextButton aria-label={`Change ${title.toLowerCase()}`} onClick={() => onChange(step)}>
+          <Edit />
           Change
         </TextButton>
       </div>

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { Digits } from '@/common/components/digits';
+import { Back, Ticket, Trash } from '@/common/components/icons';
 import { Loader } from '@/common/components/loader';
-import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { placeOf, TicketObject } from '@/common/components/ticket';
 import { formatCountdown, formatMoney, plural } from '@/common/helpers/format';
@@ -13,8 +13,10 @@ import { useAfter } from '@/common/hooks/use-after';
 import { backToExplore } from '@/common/hooks/use-last-explore';
 import type { TicketLine } from '@/common/types/event';
 import { CheckoutFrame, DIM } from '@/modules/checkout/components/checkout-frame';
+import { ProblemNotice } from '@/modules/checkout/components/problem-notice';
 import { LONG_CONFIRMATION_MS, URGENT } from '@/modules/checkout/constants';
 import { refundWords } from '@/modules/checkout/helpers/refund-words';
+import { OFFLINE } from '@/modules/checkout/helpers/says';
 import type { CheckoutScreenProps } from '@/modules/checkout/types';
 
 export function CheckoutScreen(props: CheckoutScreenProps) {
@@ -74,9 +76,11 @@ function Status(props: CheckoutScreenProps) {
         <Outcome title={lines.length === 1 ? 'You are in' : `All ${lines.length} are yours`} body={`${plural(lines.length, 'ticket')} for ${event.name}. The entry code is in My tickets, ready for the gate.`}>
           <div className="flex flex-wrap gap-3.5">
             <ButtonLink href={props.ticketHref} tone="rani" className="max-sm:w-full">
+              <Ticket />
               Show ticket
             </ButtonLink>
             <ButtonLink href={props.exploreHref} onClick={backToExplore} className="max-sm:w-full">
+              <Back />
               Back to Explore
             </ButtonLink>
           </div>
@@ -92,8 +96,8 @@ function Status(props: CheckoutScreenProps) {
       );
     case 'refunding':
       return (
-        <Outcome {...refundWords(props.refund)}>
-          <ButtonLink href={`/${storeSlug}/events/${event.id}`}>Back to the event</ButtonLink>
+        <Outcome {...refundWords(props.refund, props.storeName)}>
+          <ButtonLink href="/tickets">My tickets</ButtonLink>
         </Outcome>
       );
     case 'cancelled':
@@ -122,16 +126,15 @@ function Confirming({ eventId }: { eventId: string }) {
   );
 }
 
-const OFFLINE = 'No connection right now. This page keeps trying. Your tickets stay held until your time runs out.';
-
-function Pay({ lines, totalMinor, currency, secondsLeft, state, started, error, unreachable, release, onPay, onRelease }: CheckoutScreenProps) {
+function Pay({ storeSlug, inTurns, lines, totalMinor, currency, secondsLeft, state, started, problem, unreachable, release, onPay, onRelease }: CheckoutScreenProps) {
   const [asking, setAsking] = useState(false);
   const urgent = secondsLeft <= URGENT;
   const paying = state === 'paying';
   const free = totalMinor === 0;
-  const problem = error ?? (unreachable ? OFFLINE : null);
+  const said = problem ?? (unreachable ? OFFLINE : null);
   return (
-    <div className="contents lg:block">
+    // Nothing may lie over the payment window
+    <div data-quiet={(paying && !free) || undefined} className="contents lg:block">
       <section aria-label="Time left" className={urgent ? 'text-rani' : ''}>
         <h1 className="text-xl font-bold tracking-[-0.01em] text-ink lg:text-2xl">{urgent ? 'Last minute to pay' : 'Held for you'}</h1>
         <p role="timer" className="display mt-1 text-[clamp(8rem,38vw,17rem)] !leading-[0.86]">
@@ -146,9 +149,9 @@ function Pay({ lines, totalMinor, currency, secondsLeft, state, started, error, 
       </section>
 
       <div className="z-20 max-lg:sticky max-lg:bottom-4 max-lg:order-last max-lg:rounded-xl max-lg:bg-lifted max-lg:p-4 max-lg:shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_0_0_1px_var(--color-line),0_30px_60px_rgb(0_0_0/.8)] lg:mt-14 lg:max-w-xl">
-        {problem && (
+        {said && (
           <div className="mb-4">
-            <Notice error>{problem}</Notice>
+            <ProblemNotice storeSlug={storeSlug} problem={said} />
           </div>
         )}
         <div className="flex items-baseline justify-between gap-4 px-1 lg:border-t lg:border-line lg:px-0 lg:pt-6">
@@ -163,7 +166,8 @@ function Pay({ lines, totalMinor, currency, secondsLeft, state, started, error, 
           {payLabel(paying, free, formatMoney(totalMinor, currency))}
         </Button>
         {!paying && !started && (
-          <button type="button" onClick={() => setAsking(true)} className="mt-3 -mb-2 min-h-11 w-full font-semibold text-mute hover:text-ink">
+          <button type="button" onClick={() => setAsking(true)} className="mt-3 -mb-2 flex min-h-11 w-full items-center justify-center gap-2 font-semibold text-mute hover:text-ink">
+            <Trash />
             Let these tickets go
           </button>
         )}
@@ -172,7 +176,7 @@ function Pay({ lines, totalMinor, currency, secondsLeft, state, started, error, 
           open={asking && !paying}
           danger
           title="Let these tickets go?"
-          body="They go back on sale at once, and someone else may take them."
+          body={`They go back on sale at once, and someone else may take them.${inTurns ? ' If your turn is over by then, you start at the end of the line again.' : ''}`}
           confirmLabel="Let them go"
           cancelLabel="Keep them"
           busy={release.busy}

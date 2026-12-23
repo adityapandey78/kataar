@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import { Digits } from '@/common/components/digits';
-import { Notice } from '@/common/components/notice';
+import { Notice, type Told } from '@/common/components/notice';
 import { formatCountdown } from '@/common/helpers/format';
 import { fitType } from '@/common/helpers/poster-seed';
 import { secondsUntil } from '@/common/hooks/use-server-time';
@@ -8,6 +8,7 @@ import { LinePicture, type Scene } from '@/modules/event/components/line-picture
 
 export interface MomentProps {
   title: string;
+  icon?: ReactNode;
   figure: ReactNode;
   /** What the figure counts. */
   under: ReactNode;
@@ -28,10 +29,11 @@ export interface MomentProps {
  * The part of an event's page that waits: for the opening, or for one's turn. Always the same parts in the same places,
  * so that nothing below it moves when a new moment comes.
  */
-export function Moment({ seed, ref, title, figure, under, scene, ahead, joined, soldOut, words, news = '', call = '', action, error }: MomentProps & { seed: string; error: string | null; ref?: Ref<HTMLHeadingElement> }) {
+export function Moment({ seed, ref, title, icon, figure, under, scene, ahead, joined, soldOut, words, news = '', call = '', action, error }: MomentProps & { seed: string; error: Told | null; ref?: Ref<HTMLHeadingElement> }) {
   return (
     <section aria-labelledby="moment" className="mt-9 lg:mt-14">
-      <h2 ref={ref} id="moment" tabIndex={-1} className="figures text-xl leading-tight font-bold tracking-[-0.01em] outline-none lg:text-2xl">
+      <h2 ref={ref} id="moment" tabIndex={-1} className="figures flex items-center gap-3 text-xl leading-tight font-bold tracking-[-0.01em] outline-none lg:text-2xl">
+        {icon}
         {title}
       </h2>
       <div className="@container">
@@ -42,7 +44,7 @@ export function Moment({ seed, ref, title, figure, under, scene, ahead, joined, 
       <p className="mt-3 min-h-[4.35em] max-w-[38rem] leading-snug text-mute lg:text-lg">{words}</p>
       {error && (
         <div className="mt-4">
-          <Notice error>{error}</Notice>
+          <Notice tone="failed" {...error} />
         </div>
       )}
       {action && <div className="z-20 mt-4 max-lg:sticky max-lg:bottom-4">{action}</div>}

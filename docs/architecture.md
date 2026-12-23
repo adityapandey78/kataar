@@ -42,6 +42,12 @@ modules/<area>/        landing, explore, store, event, checkout, tickets, auth, 
   constants.ts types.ts
 ```
 
+What the site says after an operation is a function in the module's `helpers/says.ts`, given to `useAction` or `ConfirmButton`. A page never makes a toast's
+words itself. `common/helpers/operation.ts` decides between done, refused and "we could not tell".
+
+Stories for Storybook (`*.stories.tsx`) stand beside the component they show. What shows several parts of the site at once, and code that
+only stories use, is in `apps/web/src/stories`, and nothing outside it imports from there. Its settings are in `apps/web/.storybook`.
+
 ## Gate (`apps/gate/src`)
 
 ```

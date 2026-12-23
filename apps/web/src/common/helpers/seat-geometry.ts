@@ -3,6 +3,9 @@ import type { Placement, SeatMap, SeatMapRow, Stage } from '@/common/types/event
 // Works out where every seat is from the few numbers an organizer gives per section, and which seat is under a point.
 // One unit is the width of a seat; y grows downward.
 
+/** A chair from the front, in a square of 20: the icon, and a picked seat on the venue map. */
+export const SEAT_DRAWING = { strokes: 'M2.5 8.75v5h15v-5M5 15v3.75M15 15v3.75', solid: 'M6.25 10V3.75a2.5 2.5 0 0 1 2.5-2.5h2.5a2.5 2.5 0 0 1 2.5 2.5V10z' };
+
 export interface Point {
   x: number;
   y: number;

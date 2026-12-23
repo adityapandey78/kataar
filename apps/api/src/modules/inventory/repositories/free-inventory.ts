@@ -48,7 +48,7 @@ async function assertSeatsBelongToEvent(tx: Tx, eventId: string, seatIds: string
     .where(and(eq(eventSeats.eventId, eventId), inArray(eventSeats.seatId, seatIds)));
   const knownIds = new Set(known.map((seat) => seat.seatId));
   const unknown = seatIds.filter((id) => !knownIds.has(id));
-  if (unknown.length > 0) throw new DomainError('hold.unknown_seat', 'Some seats are not part of this event', { seatIds: unknown });
+  if (unknown.length > 0) throw new DomainError('hold.unknown_seat', 'We do not know one of these seats. Nothing is held yet. Load the page again, then choose.', { seatIds: unknown });
 }
 
 /** The price of each general admission line. Throws `hold.unknown_section` for a section that is not general admission in this event. */

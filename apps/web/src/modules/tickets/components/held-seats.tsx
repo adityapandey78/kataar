@@ -1,6 +1,7 @@
 'use client';
 import { ButtonLink } from '@/common/components/button';
 import { Digits } from '@/common/components/digits';
+import { Rupee, Ticket } from '@/common/components/icons';
 import { Queue } from '@/common/components/queue';
 import { ActionLink } from '@/common/components/text-button';
 import { formatCountdown, formatPrice, plural } from '@/common/helpers/format';
@@ -39,6 +40,7 @@ export function HeldSeats({ hold: { id, store, event, tickets, totalMinor, curre
         <Queue total={STROKES} left={Math.ceil((STROKES * left) / allTime)} className={urgent ? 'text-rani' : ''} />
       </div>
       <ButtonLink href={`/${store.slug}/checkout/${id}`} tone="rani" className="max-lg:w-full">
+        {totalMinor === 0 ? <Ticket /> : <Rupee />}
         {totalMinor === 0 ? 'Get tickets' : 'Finish paying'}
       </ButtonLink>
       <p aria-live="assertive" className="sr-only">

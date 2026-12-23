@@ -4,7 +4,7 @@ import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Row, Rows, RowsBlank } from '@/common/components/panel';
-import { ActionLink } from '@/common/components/text-button';
+import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
@@ -17,7 +17,7 @@ export function VenuesPage() {
   const mayChange = can('catalog.write');
   return (
     <Page>
-      <ActionLink href="/dashboard/shows">All events</ActionLink>
+      <BackLink href="/dashboard/shows">All events</BackLink>
       <PageTitle>Venues</PageTitle>
       {mayChange && (
         <ButtonLink href="/dashboard/shows/venues/new" className="mb-8">

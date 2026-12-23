@@ -1,12 +1,14 @@
 'use client';
 
-import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/common/components/button';
+import { Cross, Minus, Plus } from '@/common/components/icons';
 import { Loading, LoadError } from '@/common/components/waiting';
 import { between, type Camera, fit, keepInside, MAX_SCALE, toMap, type View, zoomAt } from '@/common/helpers/camera';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import { boxAround, cornersOf, hit, nearestSeats, type PlacedSection, type Point, stageBox } from '@/common/helpers/seat-geometry';
+import { play } from '@/common/helpers/sound';
 import type { EventSection } from '@/common/types/event';
 import { BUTTON_ZOOM, CLOSE_UP, MARGIN, MOVE_MS, NOTE_HEIGHT, NOTE_REACH, PICK_SCALE, TAP_SLOP } from '@/modules/event/constants';
 import type { VenueMapScene } from '@/modules/event/helpers/venue-map-scene';
@@ -54,7 +56,7 @@ export function VenueMap({ map, error, onRetry, sections, known, canChoose, whyN
   const scene = useRef<VenueMapScene>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [zoomed, setZoomed] = useState(false);
-  const [note, setNote] = useState<(Point & { text: string }) | null>(null);
+  const [note, setNote] = useState<(Point & { text: string; /** How far the edge of the map has pushed it aside. */ pushed: number }) | null>(null);
   const [pointed, setPointed] = useState<Target['does']>('nothing');
 
   const { stage = null, sections: placed = NO_SECTIONS, isFree, isSelected } = map ?? {};
@@ -196,7 +198,10 @@ export function VenueMap({ map, error, onRetry, sections, known, canChoose, whyN
   };
 
   /** Says something above a point, without leaving the map. */
-  const say = (at: Point, text: string) => setNote({ x: Math.min(view.current.width - NOTE_REACH, Math.max(NOTE_REACH, at.x)), y: Math.max(NOTE_HEIGHT, at.y), text });
+  const say = (at: Point, text: string) => {
+    const x = Math.min(view.current.width - NOTE_REACH, Math.max(NOTE_REACH, at.x));
+    setNote({ x, y: Math.max(NOTE_HEIGHT, at.y), text, pushed: at.x - x });
+  };
 
   const tap = (at: Point) => {
     const target = targetAt(at);
@@ -210,7 +215,10 @@ export function VenueMap({ map, error, onRetry, sections, known, canChoose, whyN
         return glideTo({ ...nearestSeats(placed, toMap(camera.current, view.current, at)), scale: Math.max(CLOSE_UP, camera.current.scale * BUTTON_ZOOM) });
       case 'pick':
         if (whyNot && target.free) return say(at, whyNot);
-        if (!target.mine && limit !== null) return say(at, `That is the limit of ${plural(limit, 'ticket')}`);
+        if (!target.mine && limit !== null) {
+          play('limit');
+          return say(at, `That is the limit of ${plural(limit, 'ticket')}`);
+        }
         onToggleSeat(target.index);
         return say(at, target.label);
       case 'explain':
@@ -286,8 +294,12 @@ export function VenueMap({ map, error, onRetry, sections, known, canChoose, whyN
           </div>
         )}
         {note && (
-          <p aria-hidden className="figures pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+1.6rem)] rounded-md bg-ink px-2.5 py-1 text-[0.9375rem] font-bold max-w-64 truncate text-canvas" style={{ left: note.x, top: note.y }}>
-            {note.text}
+          <p
+            aria-hidden
+            className="note-arrow figures pointer-events-none absolute z-10 max-w-64 -translate-x-1/2 -translate-y-[calc(100%+1.6rem)] rounded-md bg-ink px-2.5 py-1 text-[0.9375rem] font-bold text-canvas"
+            style={{ left: note.x, top: note.y, '--arrow': `clamp(13px, calc(50% + ${note.pushed}px), calc(100% - 13px))` } as CSSProperties}
+          >
+            <span className="block truncate">{note.text}</span>
           </p>
         )}
         <div className={`absolute right-3 bottom-4 flex gap-2 ${status === 'ready' ? '' : 'invisible'}`}>
@@ -296,11 +308,11 @@ export function VenueMap({ map, error, onRetry, sections, known, canChoose, whyN
               Whole venue
             </Button>
           )}
-          <Button size="small" className="w-11 !px-0 text-xl" aria-label="Zoom out" disabled={!zoomed} onClick={() => zoomBy(1 / BUTTON_ZOOM)}>
-            −
+          <Button size="small" className="w-11 !px-0" aria-label="Zoom out" data-name="" disabled={!zoomed} onClick={() => zoomBy(1 / BUTTON_ZOOM)}>
+            <Minus />
           </Button>
-          <Button size="small" className="w-11 !px-0 text-xl" aria-label="Zoom in" onClick={() => zoomBy(BUTTON_ZOOM)}>
-            +
+          <Button size="small" className="w-11 !px-0" aria-label="Zoom in" data-name="" onClick={() => zoomBy(BUTTON_ZOOM)}>
+            <Plus />
           </Button>
         </div>
       </div>
@@ -324,7 +336,7 @@ function Legend({ sections, known }: { sections: EventSection[]; known: boolean 
         ))}
       {known && (
         <li className="flex items-center gap-2">
-          <span aria-hidden>×</span>
+          <Cross className="size-3.5" />
           Taken
         </li>
       )}

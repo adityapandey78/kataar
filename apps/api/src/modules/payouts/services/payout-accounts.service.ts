@@ -16,7 +16,7 @@ import { PaymentProviderError } from '@/modules/payments/providers/payment-provi
 import type { BankAccount, NewLinkedAccount, RazorpayRoute } from '@/modules/payments/providers/razorpay-route.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 
-const taken = () => new ConflictError('payout_account.exists', 'This organization already has a payout account; change its bank details instead');
+const taken = () => new ConflictError('payout_account.exists', 'There is a bank account already. Open Payouts to change it.');
 
 /** Where an organization is paid. Full bank details and the PAN pass through to Razorpay, and are never stored or logged. */
 @Injectable()
@@ -52,7 +52,7 @@ export class PayoutAccountsService {
     assertCan(principal, 'payout_account.manage');
     const { orgId } = principal;
     const account = await this.tenantDb.withTenant(orgId, findAccount);
-    if (!account) throw new ConflictError('payout_account.missing', 'Set up a payout account first');
+    if (!account) throw new ConflictError('payout_account.missing', 'There is no bank account yet. Add one first.');
     // First stop paying, write down who asked and tell the owners: Razorpay can take the new account and its answer get lost.
     await this.tenantDb.withTenant(orgId, async (tx) => {
       await tx.update(payoutAccounts).set({ changedAt: this.clock.now() }).where(eq(payoutAccounts.orgId, orgId));
@@ -94,7 +94,8 @@ export class PayoutAccountsService {
     } catch (error) {
       if (!(error instanceof PaymentProviderError)) throw error;
       if (error.status === undefined || error.retryable) throw new UpstreamError('payouts.provider_unavailable', 'Razorpay is not answering right now. Try again in a moment.');
-      throw new DomainError('payout_account.refused', `Razorpay did not accept these details: ${(error.reason ?? 'it gave no reason').replace(/\.$/, '')}. Check them and send them again.`);
+      const reason = error.reason?.replace(/\.$/, '');
+      throw new DomainError('payout_account.refused', `Razorpay did not accept these details: ${reason ?? 'it gave no reason'}. Check them and send them again.`, { reason });
     }
   }
 

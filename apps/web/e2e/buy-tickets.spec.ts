@@ -105,7 +105,7 @@ test('the event page says which tickets somebody is holding or has, and asks not
   await expect(page.getByRole('heading', { name: 'Choose your place' })).toBeInViewport();
   await holdSeat(page, 'B', 2);
   await page.goto(show.path);
-  await expect(page.getByText(/^You are already holding tickets for this event/)).toBeVisible();
+  await expect(page.getByText('You already hold tickets here')).toBeVisible();
   await page.getByRole('link', { name: 'Finish paying' }).click();
   await page.getByRole('button', { name: /^Pay / }).click();
   await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
@@ -129,14 +129,14 @@ test('a hold made in another tab stops a second one, until its time runs out', a
   await holdSeat(other, 'A', 1);
 
   await pickSeat(page, 'A', 2);
-  await expect(page.getByText(/^You are already holding tickets for this event/)).toHaveCount(1);
+  await expect(page.getByText('You already hold tickets here')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Finish paying' })).toBeVisible();
   // Let go, which this tab only learns once the time is up
   await other.getByRole('button', { name: /^Let / }).click();
   await other.getByRole('alertdialog').getByRole('button', { name: /^Let / }).click();
   await other.waitForURL(({ pathname }) => pathname === show.path);
   await page.clock.fastForward(60 * 60_000);
-  await expect(page.getByText(/^You are already holding tickets/)).toHaveCount(0);
+  await expect(page.getByText('You already hold tickets here')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toBeEnabled();
 });
 
@@ -150,7 +150,8 @@ test('a found seat is marked, and a seat that somebody else takes is named', asy
 
   for (const seat of [1, 2, 3]) await page.getByRole('gridcell', { name: new RegExp(`^Row A, seat ${seat}\\b`) }).click();
   await takeSeats(show, 0, 1);
-  await expect(page.getByText('Seat A1 has been taken. Choose another.')).toBeVisible();
+  await expect(page.getByText('Seat A1 has been taken')).toBeVisible();
+  await expect(page.getByText(/^Your other 2 places are still picked\. Choose another one\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hold 2 tickets' })).toBeVisible();
 });
 
@@ -236,7 +237,8 @@ test('those who wait hear at once that sales have closed, and signing out leaves
   await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.waitForURL('/');
-  expect(await keptKeys(page)).toEqual([]);
+  // What the last page said is read once, and gone
+  await expect.poll(() => keptKeys(page)).toEqual([]);
 });
 
 test('a page that was open before sales start lets the buyer choose once they do', async ({ page }) => {

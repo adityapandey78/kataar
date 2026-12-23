@@ -6,13 +6,15 @@ import { Waiting } from '@/common/components/waiting';
 import { qrPath } from '@/common/helpers/qr';
 import { isOver } from '@/common/helpers/show-state';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
-import { messageOf } from '@/common/services/api';
+import { isUnanswered, messageOf } from '@/common/services/api';
 import { BlankTicketScreen, TicketScreen } from '@/modules/tickets/components/ticket-screen';
 import { TicketsFrame } from '@/modules/tickets/components/tickets-screen';
 import { REFRESH_MS } from '@/modules/tickets/constants';
 import { useWallet } from '@/modules/tickets/hooks/use-wallet';
 import { getTicketCodes } from '@/modules/tickets/services/tickets-api';
 import type { TicketCode } from '@/modules/tickets/types';
+
+const NO_SIGNAL = 'Your ticket is still valid, only its code did not load. Go where your phone has signal. This page tries again every minute.';
 
 export function TicketPage({ storeSlug, ticketId }: { storeSlug: string; ticketId: string }) {
   const wallet = useWallet(storeSlug);
@@ -36,7 +38,7 @@ export function TicketPage({ storeSlug, ticketId }: { storeSlug: string; ticketI
           setCodes(answer.codes);
           setError(null);
         },
-        (failure: unknown) => current && setError(messageOf(failure)),
+        (failure: unknown) => current && setError(isUnanswered(failure) ? NO_SIGNAL : messageOf(failure)),
       );
     void load();
     const timer = setInterval(() => void load(), REFRESH_MS);

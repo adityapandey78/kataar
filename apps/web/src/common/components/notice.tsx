@@ -1,10 +1,40 @@
 import type { ReactNode } from 'react';
+import { Figure, type Mark } from '@/common/components/moods';
+import '@/common/components/messages.css';
 
-/** Something the buyer must read. Errors are announced; plain notes are not. */
-export function Notice({ children, error = false }: { children: ReactNode; error?: boolean }) {
+/** What a page has to say, when it is found out elsewhere. */
+export interface Told {
+  title?: string;
+  text: string;
+  mark?: Mark;
+}
+
+interface Props {
+  /** `careful`: they should know this first. `failed`: it did not work, and is announced. */
+  tone?: 'calm' | 'careful' | 'failed';
+  /** A face only beside a title, and never for money. */
+  mark?: Mark;
+  /** What happened, in six words. Left out when one sentence says it all. */
+  title?: string;
+  /** What it means for them, what to do, and by when. `text` is for a `Told`, handed over whole. */
+  children?: ReactNode;
+  text?: string;
+  /** The one way out, when it is not the button beside the notice. */
+  action?: ReactNode;
+}
+
+/** A ticket printed on the page, with something the reader must know. */
+export function Notice({ tone = 'calm', mark = tone === 'calm' ? 'note' : 'alert', title, text, children = text, action }: Props) {
   return (
-    <div role={error ? 'alert' : undefined} className={`flex items-start gap-3 border-l-4 py-2 pl-4 ${error ? 'border-alert text-alert' : 'border-ink text-ink'}`}>
-      <div className="min-w-0 grow font-medium">{children}</div>
+    <div role={tone === 'failed' ? 'alert' : undefined} data-tone={tone} className="notice">
+      <span aria-hidden className="notice-stub">
+        <Figure of={mark} />
+      </span>
+      <div className="notice-words">
+        {title && <p className="notice-title">{title}</p>}
+        <div>{children}</div>
+      </div>
+      {action && <div className="notice-way">{action}</div>}
     </div>
   );
 }

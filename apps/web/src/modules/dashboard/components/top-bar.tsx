@@ -1,33 +1,39 @@
 'use client';
-import { closeDrop } from '@/common/components/drop';
+import { closeDrop, DropPopup } from '@/common/components/drop';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ButtonLink } from '@/common/components/button';
+import { Calendar, Leave, People, Plus, Poster, Receipt, Rupee, Settings, Swap } from '@/common/components/icons';
+import { SoundSwitch } from '@/common/components/sound-switch';
 import { Strokes } from '@/common/components/strokes';
 import { Tabs } from '@/common/components/tabs';
 import { ActionLink, TextButton } from '@/common/components/text-button';
 import { ROLES } from '@/common/constants/roles';
+import { LOGGED_OUT } from '@/common/helpers/account-says';
+import type { Says } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { signOut, switchOrganization } from '@/common/services/account';
+import { switched } from '@/modules/dashboard/helpers/says';
 
 const CREATE = '/dashboard/shows/new';
 const MENU_ID = 'account-menu';
+const ANCHOR = '--account';
+const MENU = { className: 'menu' };
 
 const BAR = 'relative z-10 mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-4 px-5 lg:gap-x-10 lg:px-10';
 const NAME = 'display flex h-18 min-w-0 flex-1 items-center text-lg sm:text-xl lg:max-w-72 lg:flex-none lg:text-2xl';
-const PLACES = 'max-lg:order-last max-lg:-mx-5 max-lg:w-[calc(100%+2.5rem)] lg:grow';
-const PLACES_SCROLL = 'max-lg:overflow-x-auto max-lg:px-5 [&_a]:text-[1.0625rem]';
+const PLACES = 'places max-lg:order-last max-lg:w-full lg:grow lg:text-[1.0625rem]';
 
 export function TopBar() {
   const { active, can } = useAccount();
   const pathname = usePathname();
   const pages = [
-    { href: '/dashboard', name: 'Today', shown: true },
-    { href: '/dashboard/shows', name: 'Events', shown: true },
-    { href: '/dashboard/orders', name: 'Orders', shown: can('order.read') },
-    { href: '/dashboard/money', name: 'Money', shown: can('order.read') },
-    { href: '/dashboard/team', name: 'Team', shown: can('team.manage') },
+    { href: '/dashboard', name: 'Today', icon: Calendar, shown: true },
+    { href: '/dashboard/shows', name: 'Events', icon: Poster, shown: true },
+    { href: '/dashboard/orders', name: 'Orders', icon: Receipt, shown: can('order.read') },
+    { href: '/dashboard/money', name: 'Money', icon: Rupee, shown: can('order.read') },
+    { href: '/dashboard/team', name: 'Team', icon: People, shown: can('team.manage') },
   ].filter(({ shown }) => shown);
   const isOpen = (href: string) => (href === '/dashboard' ? pathname === href : pathname.startsWith(href));
 
@@ -37,16 +43,15 @@ export function TopBar() {
         Skip to content
       </a>
       <Link href="/dashboard" className={NAME}>
-        <span className="truncate py-1">{active.name}</span>
+        <span data-cut="" className="truncate py-1">{active.name}</span>
       </Link>
       <div className={PLACES}>
-        <div className={PLACES_SCROLL}>
-          <Tabs label="Dashboard" tabs={pages.map(({ href, name }) => ({ href, name, current: isOpen(href) }))} />
-        </div>
+        <Tabs label="Dashboard" tabs={pages.map(({ href, name, icon }) => ({ href, name, icon, current: isOpen(href) }))} />
       </div>
       {can('catalog.write') && pathname !== CREATE && (
         <ButtonLink href={CREATE} size="small" aria-label="Create event" className="!px-3.5 lg:-mr-5">
-          <span aria-hidden>+ Create</span>
+          <Plus className="size-4" />
+          <span aria-hidden>Create</span>
           <span aria-hidden className="-ml-1.5 max-lg:hidden">
             event
           </span>
@@ -64,9 +69,9 @@ export const BlankTopBar = () => (
       <Strokes w="8em" />
     </span>
     <div className={PLACES}>
-      <div className={`tabs blank ${PLACES_SCROLL}`}>
+      <div className="tabs blank">
         {['4ch', '5ch', '5ch', '5ch', '4ch'].map((width, place) => (
-          <span key={place} className="flex min-h-11 items-center text-[1.0625rem]">
+          <span key={place} className="flex items-center lg:min-h-11">
             <Strokes w={width} />
           </span>
         ))}
@@ -81,14 +86,14 @@ function AccountMenu() {
   const { busy, error, run } = useAction();
   const others = account.organizations.filter(({ id }) => id !== active.id);
   // Full page loads: nothing of the previous person or organization may stay on screen.
-  const leaveTo = (path: string, action: () => Promise<unknown>) => void run(action).then((done) => done && window.location.assign(path));
+  const leaveTo = (path: string, action: () => Promise<unknown>, says: Says) => void run(action, says).then((done) => done && window.location.assign(path));
 
   return (
     <>
-      <button type="button" popoverTarget={MENU_ID} aria-label="Your account" className="btn w-11 !px-0" data-size="small" data-tone="quiet">
+      <button type="button" popoverTarget={MENU_ID} aria-label={`Your account, ${account.user.email}`} data-name={account.user.email} className="btn w-11 !px-0" data-size="small" data-tone="quiet" style={{ anchorName: ANCHOR }}>
         <span aria-hidden>{initials(account.user.name || account.user.email)}</span>
       </button>
-      <div id={MENU_ID} popover="auto" className="workspace-menu">
+      <DropPopup id={MENU_ID} anchor={ANCHOR} title="Your account" atEnd panel={MENU}>
         <p className="font-bold break-words">{account.user.name}</p>
         <p className="break-words text-mute">{account.user.email}</p>
         <p className="mt-1 text-mute">
@@ -102,29 +107,41 @@ function AccountMenu() {
         <ul className="mt-4 border-t border-line pt-2">
           {others.map(({ id, name }) => (
             <li key={id}>
-              <TextButton disabled={busy} className="text-left" onClick={() => leaveTo('/dashboard', () => switchOrganization(id))}>
+              <TextButton disabled={busy} className="gap-3 text-left" onClick={() => leaveTo('/dashboard', () => switchOrganization(id), switched(name, active.name))}>
+                <Swap />
                 Switch to {name}
               </TextButton>
             </li>
           ))}
           <li>
-            <ActionLink href="/dashboard/settings" onClick={(event) => closeDrop(event.currentTarget)}>
+            <ActionLink href="/dashboard/settings" className="gap-3" onClick={(event) => closeDrop(event.currentTarget)}>
+              <Settings />
               Settings
             </ActionLink>
           </li>
           <li>
-            <ActionLink href="/welcome">Add an organization</ActionLink>
+            <ActionLink href="/welcome" className="gap-3">
+              <Plus />
+              Add an organization
+            </ActionLink>
           </li>
           <li>
-            <ActionLink href="/">Switch to buying</ActionLink>
+            <ActionLink href="/" className="gap-3">
+              <Swap />
+              Switch to buying
+            </ActionLink>
           </li>
           <li>
-            <TextButton disabled={busy} onClick={() => leaveTo('/', signOut)}>
+            <SoundSwitch />
+          </li>
+          <li>
+            <TextButton disabled={busy} className="gap-3" onClick={() => leaveTo('/', signOut, LOGGED_OUT)}>
+              <Leave />
               Log out
             </TextButton>
           </li>
         </ul>
-      </div>
+      </DropPopup>
     </>
   );
 }

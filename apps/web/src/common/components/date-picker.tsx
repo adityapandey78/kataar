@@ -1,6 +1,7 @@
 'use client';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { closeDrop, Drop, type DropLabels, useDrop } from '@/common/components/drop';
+import { Next } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { addMonths, clampDay, dayAfterKey, dayInWords, type DayRange, isWithin, type Limits, monthInWords, rangeInWords, todayIn, weeksOf } from '@/common/helpers/calendar';
 
@@ -136,14 +137,14 @@ function Calendar({ min, max, range, open = false, onPick }: CalendarProps) {
   return (
     <>
       <div className="flex items-center justify-between">
-        <button type="button" className="calendar-turn" aria-label="Previous month" disabled={Boolean(min && month <= min.slice(0, 7))} onClick={() => turn(-1)}>
-          <Arrow className="rotate-180" />
+        <button type="button" className="calendar-turn" aria-label="Previous month" data-name="" disabled={Boolean(min && month <= min.slice(0, 7))} onClick={() => turn(-1)}>
+          <Next className="size-5 rotate-180" />
         </button>
         <h2 aria-live="polite" className="text-lg font-bold">
           {monthInWords(cursor)}
         </h2>
-        <button type="button" className="calendar-turn" aria-label="Next month" disabled={Boolean(max && month >= max.slice(0, 7))} onClick={() => turn(1)}>
-          <Arrow />
+        <button type="button" className="calendar-turn" aria-label="Next month" data-name="" disabled={Boolean(max && month >= max.slice(0, 7))} onClick={() => turn(1)}>
+          <Next />
         </button>
       </div>
       {/* A calendar's days are the ARIA pattern for a table one moves through by key */}
@@ -192,9 +193,3 @@ function Calendar({ min, max, range, open = false, onPick }: CalendarProps) {
     </>
   );
 }
-
-const Arrow = ({ className = '' }: { className?: string }) => (
-  <svg aria-hidden viewBox="0 0 20 20" className={`size-5 ${className}`} fill="none" stroke="currentColor" strokeWidth="2.5">
-    <path d="m7.5 4 6 6-6 6" />
-  </svg>
-);

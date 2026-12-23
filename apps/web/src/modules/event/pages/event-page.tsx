@@ -2,18 +2,22 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isFreeAt } from '@kataar/shared';
+import type { Told } from '@/common/components/notice';
+import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { placeSections } from '@/common/helpers/seat-geometry';
 import { signInPath } from '@/common/helpers/sign-in-path';
+import { play } from '@/common/helpers/sound';
 import { ApiError, messageOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
 import type { EventDetails } from '@/common/types/event';
 import { EventScreen } from '@/modules/event/components/event-screen';
-import { EMPTY_SELECTION, findSeat, setQuantity, summarize, takenInWords, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { EMPTY_SELECTION, findSeat, letGoInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { mineAt } from '@/modules/event/helpers/mine';
 import { placesLeft } from '@/modules/event/helpers/places-left';
+import { holdSays, whyNotHeld } from '@/modules/event/helpers/says';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
@@ -23,6 +27,8 @@ import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services
 const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.event_started', 'hold.sales_not_open']);
 /** Their turn in the waiting room does not count any more, or there was no waiting room when this page was opened. */
 const TURN_OVER: ReadonlySet<string> = new Set(['hold.not_admitted', 'hold.admission_used']);
+/** What the toast is about: a hold that worked takes the place of one that did not. */
+const HOLDING = {};
 const anySeat = () => true;
 /** After a hold has run out, for the API to say so too. */
 const A_MOMENT_MS = 1_000;
@@ -34,7 +40,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Told | null>(null);
   /** What the API said when they turned out to hold tickets already, for example from another tab. */
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -74,6 +80,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
     if (!isCalled) return;
     const { title } = document;
     document.title = `Your turn: ${event.name}`; // for someone who waits in another tab
+    play('bell');
     return () => {
       document.title = title;
     };
@@ -85,7 +92,9 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
     setSelection(stillFree);
     setError(takenInWords(selection, stillFree, seatMap));
   }
-  if (!mayChoose && !busy && (selection !== EMPTY_SELECTION || openSectionId !== null)) {
+  if ((!mayChoose || !selling) && !busy && (selection !== EMPTY_SELECTION || openSectionId !== null)) {
+    const lost = ticketCount(selection);
+    if (lost > 0) setError(letGoInWords(lost));
     setSelection(EMPTY_SELECTION);
     setOpenSectionId(null);
   }
@@ -126,7 +135,8 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         .filter(([, quantity]) => quantity > 0)
         .map(([sectionId, quantity]) => ({ sectionId, quantity }));
       const seatIds = await seatIdsOf([...selection.seats]);
-      const { id } = await placeHold(storeSlug, event.id, { seatIds, generalAdmission }, waitingRoom.admission);
+      const { id, expiresAt } = await placeHold(storeSlug, event.id, { seatIds, generalAdmission }, waitingRoom.admission);
+      announceDone(HOLDING, holdSays(event, ticketCount(selection)), expiresAt);
       router.push(`/${storeSlug}/checkout/${id}`); // stays busy until the page changes
     } catch (failure) {
       setBusy(false);
@@ -137,7 +147,10 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
       // The event as it is now says so itself
       if (CHANGED.has(code) || TURN_OVER.has(code)) return lookAgain();
       const { holdId } = failure instanceof ApiError ? failure.details : {};
-      if (typeof holdId !== 'string') return setError(messageOf(failure));
+      if (typeof holdId !== 'string') {
+        announceFailed(HOLDING, holdSays(event, 0), failure);
+        return setError(whyNotHeld(failure, event));
+      }
       setRefusal(messageOf(failure));
       void askMine();
     }
@@ -149,7 +162,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   };
 
   const going = mine?.tickets[0] ? { lines: mine.tickets, href: `/${storeSlug}/tickets/${mine.tickets[0].id}` } : null;
-  const holdId = mine?.hold?.id ?? null;
+  const held = mine?.hold ?? null;
   // The venue's map may be newer than this copy of its seats
   const shown = seatMap && !placed ? { ...event, hasMap: false } : event;
   return (
@@ -175,11 +188,14 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
       selection={summarize(selection, event, seatMap)}
       busy={busy}
       // Said at once, and by the way to those tickets as soon as that is known
-      error={error ?? (holdId ? null : refusal)}
-      activeHoldHref={holdId && `/${storeSlug}/checkout/${holdId}`}
+      error={error ?? (held || !refusal ? null : { text: refusal })}
+      activeHold={held && { href: `/${storeSlug}/checkout/${held.id}`, until: held.expiresAt }}
       holdRefused={refusal !== null}
       onOpenSection={setOpenSectionId}
-      onToggleSeat={(index) => change(toggleSeat(selection, index, event.maxTicketsPerHold))}
+      onToggleSeat={(index) => {
+        play(isSelected(index) ? 'drop' : 'seat');
+        change(toggleSeat(selection, index, event.maxTicketsPerHold));
+      }}
       onQuantity={(sectionId, quantity) => change(setQuantity(selection, sectionId, quantity, event.maxTicketsPerHold))}
       onHold={() => void hold()}
     />

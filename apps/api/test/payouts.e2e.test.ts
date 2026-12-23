@@ -220,7 +220,7 @@ describe('payouts (e2e)', () => {
     }
     store.fake.failNext(400);
     const refused = await setUp();
-    expect([refused.statusCode, refused.json<{ code: string }>().code]).toEqual([422, 'payout_account.refused']);
+    expect(refused.json()).toMatchObject({ statusCode: 422, code: 'payout_account.refused', details: { reason: expect.stringMatching(/[^.]$/) } });
     store.fake.failNext(503);
     expect((await setUp()).json()).toMatchObject({ code: 'payouts.provider_unavailable' });
     expect((await view()).account).toBeNull();

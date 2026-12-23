@@ -2,12 +2,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Json, positionOf, type RoomAdmission, type RoomView } from '@kataar/shared';
 import { useServerClock } from '@/common/hooks/use-server-time';
-import { ApiError, messageOf } from '@/common/services/api';
+import type { Told } from '@/common/components/notice';
+import { announceDone, announceFailed } from '@/common/helpers/operation';
+import { ApiError } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
 import type { Viewer } from '@/common/types/viewer';
 import { forgetPlace, keepPlace, type KeptPlace, keptPlace } from '@/modules/event/helpers/place-store';
 import { CROWD_MS } from '@/modules/event/hooks/use-event';
 import { askAgainIn, isGone, mayEnter, missesAfter, PACE_MS, peopleAMinute, placeIn, roomStep, type Sample, whenRefused } from '@/modules/event/helpers/room';
+import { joinSays, whyNotJoined } from '@/modules/event/helpers/says';
 import { getRoomPass } from '@/modules/event/services/event-api';
 import { enterRoom, getRoom, takePlace } from '@/modules/event/services/gate-api';
 import type { RoomStep } from '@/modules/event/types';
@@ -21,8 +24,12 @@ interface Options {
   /** Something is not as the event says: asks for it again. */
   lookAgain(withinMs?: number): void;
   onSignedOut(): void;
-  onError(message: string): void;
+  /** Null once it is no longer true. */
+  onError(problem: Told | null): void;
 }
+
+/** What the toast is about: joining again takes the place of having failed to. */
+const JOINING = {};
 
 const codeOf = (failure: unknown) => (failure instanceof ApiError ? failure.code : null);
 const statusOf = (failure: unknown) => (failure instanceof ApiError ? failure.status : null);
@@ -167,12 +174,14 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   const join = async () => {
     if (!email) return onSignedOut();
     setJoining(true);
+    onError(null);
     try {
       const taken = await takePlace(eventId, (await getRoomPass(storeSlug, eventId)).pass);
       samples.current = [];
       setTurnOver(false);
       setTurn(null);
       setPlace(taken);
+      announceDone(JOINING, joinSays, view?.state === 'open' || isOpen);
     } catch (failure) {
       switch (statusOf(failure)) {
         case 401:
@@ -181,7 +190,8 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
         case 409:
           lookAgain();
       }
-      onError(messageOf(failure)); // until the event says so itself
+      announceFailed(JOINING, joinSays, failure);
+      onError(whyNotJoined(failure)); // until the event says so itself
     } finally {
       setJoining(false);
     }

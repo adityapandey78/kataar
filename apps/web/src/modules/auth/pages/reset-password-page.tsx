@@ -7,6 +7,7 @@ import { TextLink } from '@/common/components/text-link';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { explainAuth } from '@/common/helpers/auth-message';
+import { PASSWORD_RESET } from '@/modules/auth/helpers/says';
 import { resetPassword } from '@/modules/auth/services/auth-api';
 
 export function ResetPasswordPage() {
@@ -17,7 +18,7 @@ export function ResetPasswordPage() {
     const password = String(new FormData(event.currentTarget).get('password'));
     // After the #, so that it never reached a server's log.
     const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
-    void run(() => resetPassword(token, password)).then(setDone);
+    void run(() => resetPassword(token, password), PASSWORD_RESET).then(setDone);
   };
 
   if (done) {

@@ -8,7 +8,7 @@ const NOT_FOR_API_KEYS: ReadonlySet<Permission> = new Set(['organization.update'
 /** Refuses a caller who may not do this for their organization. Which role may do what is in `@kataar/shared`. */
 export function assertCan(principal: Principal, permission: Permission): void {
   if (isAllowed(principal, permission)) return;
-  const message = principal.kind === 'api_key' ? 'An API key cannot do this. Someone on the team has to sign in and do it.' : 'Your role cannot do this. An owner can change that.';
+  const message = principal.kind === 'api_key' ? 'An API key cannot do this. Someone on the team has to sign in and do it.' : 'Your role cannot do this, so nothing was changed. An owner or admin can change your role.';
   throw new ForbiddenException({ statusCode: 403, message, details: { permission } });
 }
 

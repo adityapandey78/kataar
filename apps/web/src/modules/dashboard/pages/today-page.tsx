@@ -1,10 +1,11 @@
 'use client';
 import type { ReactNode } from 'react';
 import { Amount } from '@/common/components/amount';
-import { ButtonLink } from '@/common/components/button';
+import { CreateEvent } from '@/common/components/create-event';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
 import { HouseLine } from '@/common/components/house-line';
+import { Open } from '@/common/components/icons';
 import { NoOrdersYet, OrderRows, OrderRowsBlank } from '@/common/components/order-rows';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
@@ -173,7 +174,7 @@ function FirstEvent() {
         <p className="mt-4 max-w-xl text-lg text-mute">{mayCreate ? 'A name, a date, a venue and a price: then the first one can go on sale.' : 'They show up here once your team creates one.'}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
-        {mayCreate && <ButtonLink href="/dashboard/shows/new">Create event</ButtonLink>}
+        {mayCreate && <CreateEvent />}
         {can('team.manage') && <ActionLink href="/dashboard/team">Invite your team</ActionLink>}
       </div>
     </Stage>
@@ -185,7 +186,7 @@ function NextShows({ shows, now }: Shows) {
   return (
     <Panel title="Next events" aside={<ActionLink href="/dashboard/shows">All events</ActionLink>}>
       {shows.length === 0 && (
-        <NothingYet title="Nothing coming up" action={can('catalog.write') && <ButtonLink href="/dashboard/shows/new">Create event</ButtonLink>}>
+        <NothingYet title="Nothing coming up" action={can('catalog.write') && <CreateEvent />}>
           Every event is over or still a draft.
         </NothingYet>
       )}
@@ -243,8 +244,11 @@ function YourStore() {
     <Panel title="Your store">
       <p className="break-all text-mute">{address}</p>
       <div className="flex gap-6">
-        <ActionLink href={`/${active.slug}`}>Open store</ActionLink>
-        <CopyButton value={address} label="Copy the link of your store">
+        <ActionLink href={`/${active.slug}`}>
+          <Open />
+          Open store
+        </ActionLink>
+        <CopyButton value={address} label="Copy link: your store">
           Copy link
         </CopyButton>
       </div>

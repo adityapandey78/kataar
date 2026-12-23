@@ -49,7 +49,7 @@ function InTheMiddle({ what, box, waited, goesOn }: { what: string; box: Loading
       <div className="loader-place">
         <Loader code={box === 'code'} />
         {/* Read out as soon as the drawing is there, and seen a little later */}
-        <output className="loader-words" data-quiet={!talks || undefined}>
+        <output className="loader-words" data-unsaid={!talks || undefined}>
           {shown && (slow ? stillGetting(what) : `Getting ${what}`)}
         </output>
       </div>
@@ -101,13 +101,17 @@ export function LoadError({ children, onRetry }: { children: string; onRetry(): 
     return () => window.removeEventListener('online', listen);
   }, []);
   return (
-    <Notice error>
-      {children}{' '}
-      {/* Not switched off while it tries: that would take the keyboard away from it */}
-      <TextButton ref={passFocusOn} aria-disabled={busy} className="gap-2 text-ink" onClick={retry}>
-        {busy && <span aria-hidden className="spinner" />}
-        {busy ? 'Trying again' : 'Try again'}
-      </TextButton>
+    <Notice
+      tone="failed"
+      action={
+        // Not switched off while it tries: that would take the keyboard away from it
+        <TextButton ref={passFocusOn} aria-disabled={busy} className="gap-2 text-ink" onClick={retry}>
+          {busy && <span aria-hidden className="spinner" />}
+          {busy ? 'Trying again' : 'Try again'}
+        </TextButton>
+      }
+    >
+      {children}
     </Notice>
   );
 }

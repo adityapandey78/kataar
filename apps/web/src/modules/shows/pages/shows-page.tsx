@@ -2,8 +2,9 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 import { SHOW_LISTS, SHOW_OVER_AFTER_HOURS, type ShowListName } from '@kataar/shared';
-import { ButtonLink } from '@/common/components/button';
+import { CreateEvent } from '@/common/components/create-event';
 import { Empty } from '@/common/components/empty';
+import { Pin } from '@/common/components/icons';
 import { MoreButton } from '@/common/components/more-button';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
@@ -29,6 +30,7 @@ export function ShowsPage() {
     <Page>
       <PageTitle>Events</PageTitle>
       <ActionLink href="/dashboard/shows/venues" className="mb-4">
+        <Pin />
         Venues
       </ActionLink>
       <Tabs label="Which events" tabs={SHOW_LISTS.map((list) => ({ name: LISTS[list].name, href: list === 'upcoming' ? '/dashboard/shows' : `/dashboard/shows?when=${list}`, current: list === when }))} />
@@ -53,7 +55,7 @@ function ShowList({ when }: { when: ShowListName }) {
       )}
       {first && shows.length === 0 && (
         <div className="border-t border-line pt-10">
-          <Empty {...LISTS[when].empty} action={when === 'upcoming' && can('catalog.write') && <ButtonLink href="/dashboard/shows/new">Create event</ButtonLink>} />
+          <Empty {...LISTS[when].empty} action={when === 'upcoming' && can('catalog.write') && <CreateEvent />} />
         </div>
       )}
       {first && (

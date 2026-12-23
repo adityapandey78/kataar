@@ -1,22 +1,25 @@
 'use client';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
+import { Key, Mail } from '@/common/components/icons';
 import { TextLink } from '@/common/components/text-link';
+import { LOGGED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { fetchAccount, signInWithPassword } from '@/common/services/account';
-import { authClient, orThrow } from '@/common/services/auth-client';
 import { CodeEntrance } from '@/modules/auth/components/code-entrance';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { sendCode } from '@/modules/auth/services/auth-api';
+import { codeSent } from '@/modules/auth/helpers/says';
+import { sendCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
 
 export function LoginPage({ returnTo }: { returnTo: string }) {
   const { data: account } = useLoaded(fetchAccount);
   const { busy, error, run } = useAction(explainAuth);
   const [step, setStep] = useState<'password' | 'code'>('password');
   const [email, setEmail] = useState('');
+  const emailField = useRef<HTMLInputElement>(null);
 
   // A full page load, so nothing on the next page remembers being signed out.
   const enter = () => window.location.assign(returnTo);
@@ -30,7 +33,11 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get('password'));
-    void run(() => signInWithPassword(email, password)).then((worked) => worked && enter());
+    void run(() => signInWithPassword(email, password).then(() => email), LOGGED_IN).then((worked) => worked && enter());
+  };
+  const mailCode = () => {
+    if (!emailField.current!.reportValidity()) return;
+    void run(() => sendCode(email), codeSent(email)).then((sent) => sent && setStep('code'));
   };
   return (
     <Entrance
@@ -43,17 +50,31 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
       }
     >
       <form onSubmit={submit} className="grid gap-5">
-        <Field label="Email" name="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value.trim())} autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} />
+        <Field
+          ref={emailField}
+          label="Email"
+          name="email"
+          type="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value.trim())}
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
         <Field label="Password" name="password" type="password" required autoComplete="current-password" hint={<TextLink href="/forgot-password" className="inline-flex min-h-11 items-center">Forgot it, or never had one?</TextLink>} />
         <Button type="submit" tone="rani" busy={busy}>
           Log in
         </Button>
       </form>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <Button size="small" disabled={busy || !email.includes('@')} onClick={() => void run(() => sendCode(email)).then((sent) => sent && setStep('code'))}>
+        <Button size="small" disabled={busy} onClick={mailCode}>
+          <Mail />
           Email me a code
         </Button>
-        <Button size="small" disabled={busy} onClick={() => void run(() => orThrow(authClient.signIn.passkey())).then((worked) => worked && enter())}>
+        <Button size="small" disabled={busy} onClick={() => void run(signInWithPasskey, LOGGED_IN).then((worked) => worked && enter())}>
+          <Key />
           Use a passkey
         </Button>
       </div>

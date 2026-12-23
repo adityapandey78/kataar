@@ -4,15 +4,17 @@ import { type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState 
 import { flushSync } from 'react-dom';
 import { Button } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
+import { People } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Poster } from '@/common/components/poster';
 import { ActionLink } from '@/common/components/text-button';
 import { CATEGORIES } from '@/common/constants/categories';
-import { formatDateTime } from '@/common/helpers/format';
+import { formatDateTime, formatDayTime } from '@/common/helpers/format';
+import { announceDone, announceFailed, reasonFor } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { ApiError, messageOf } from '@/common/services/api';
+import { ApiError, isUnanswered, messageOf } from '@/common/services/api';
 import { DetailsStep } from '@/modules/shows/components/details-step';
 import { NewVenue } from '@/modules/shows/components/new-venue';
 import { ReviewStep } from '@/modules/shows/components/review-step';
@@ -22,6 +24,7 @@ import { VenueStep } from '@/modules/shows/components/venue-step';
 import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { type News, tell } from '@/modules/shows/helpers/news';
+import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { changeShow, createShow, createVenue, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
@@ -91,8 +94,10 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState(() => Date.now());
   const [asking, setAsking] = useState(false);
-  const [refusal, setRefusal] = useState<ReactNode>(null);
+  const [refusal, setRefusal] = useState<{ words: string; lookUnderDrafts: boolean } | null>(null);
   const saving = useAction();
+  // What its toasts are about: one that says it was not saved goes once it is, also under another name
+  const [about] = useState(() => ({}));
   const savingVenue = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -156,7 +161,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
       });
       body.current?.querySelector<HTMLElement>('input[name="venue"]:checked')?.focus();
       setLeft((fields) => new Set([...fields].filter((field) => field !== 'new-venue' && !field.startsWith('venue:'))));
-    });
+    }, venueSaved(venueForm.name.trim()));
   };
 
   const closeVenueForm = () => {
@@ -182,6 +187,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
     setRefusal(null);
     await saving.run(async () => {
       let saved = draft;
+      const says = isNew ? draftSaved(name) : changesSaved(name);
       try {
         const sent = toBody(form, venue);
         if (saved === null) saved = await createShow(sent);
@@ -193,15 +199,22 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
           setNow(startOf(form, venue)!);
           return leaveField('details');
         }
-        setRefusal(draft === null && !(error instanceof ApiError) ? <Unsure /> : messageOf(error));
+        announceFailed(about, says, error);
+        setRefusal({ words: reasonFor(error, says, messageOf), lookUnderDrafts: isNew && isUnanswered(error) });
         return;
       }
-      if (!publish) return finish(saved.id, { kind: draft === null ? 'draft' : 'changed' });
+      if (!publish) {
+        announceDone(about, says, saved);
+        return finish(saved.id, { kind: isNew ? 'draft' : 'changed' });
+      }
+      const sale = onSale(name, opening === null ? null : formatDayTime(new Date(opening).toISOString(), venue.timezone));
       try {
         await publishShow(saved.id, saved.version);
+        announceDone(about, sale, saved);
         finish(saved.id, { kind: 'on_sale' });
       } catch (error) {
-        finish(saved.id, { kind: 'not_on_sale', message: messageOf(error) });
+        announceFailed(about, sale, error);
+        finish(saved.id, { kind: 'not_on_sale', error });
       }
     });
   };
@@ -267,12 +280,24 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
               }
             />
           )}
-          {step === 'tickets' && venue && <TicketsStep form={form} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'tickets' && venue && <TicketsStep form={form} setForm={setForm} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
           {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} note={isNew && <ArtworkNote />} onChange={goTo} />}
         </div>
         {refusal && (
           <div className="mt-8">
-            <Notice error>{refusal}</Notice>
+            <Notice
+              tone="failed"
+              action={
+                // In another tab, so that what was typed stays here
+                refusal.lookUnderDrafts && (
+                  <ActionLink href="/dashboard/shows?when=draft" target="_blank" rel="noreferrer">
+                    Open Drafts
+                  </ActionLink>
+                )
+              }
+            >
+              {refusal.words}
+            </Notice>
           </div>
         )}
         <div className="step-buttons">
@@ -287,6 +312,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
                 {isNew ? 'Save as draft' : 'Save changes'}
               </Button>
               <Button disabled={saving.busy} onClick={() => setAsking(true)}>
+                <People />
                 Put on sale
               </Button>
             </>
@@ -332,16 +358,6 @@ const keepField = (event: MouseEvent) => {
 };
 
 const addressOf = (step: Step) => (step === 'details' ? window.location.pathname : `${window.location.pathname}?step=${step}`);
-
-const Unsure = () => (
-  <>
-    We could not tell whether it was saved. Look under{' '}
-    <a href="/dashboard/shows?when=draft" target="_blank" rel="noreferrer" className="font-bold underline underline-offset-3">
-      Drafts
-    </a>{' '}
-    before you try again.
-  </>
-);
 
 /** The value once it has stopped changing. */
 function useSettled(value: string): string {

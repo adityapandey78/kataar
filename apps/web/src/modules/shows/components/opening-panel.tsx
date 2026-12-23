@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { HourCycle } from '@kataar/shared';
 import { Button } from '@/common/components/button';
+import { Edit } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
@@ -9,14 +10,20 @@ import { formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
 import { useAction } from '@/common/hooks/use-action';
 import { type OpeningForm, OpeningTime, RoomSwitch } from '@/modules/shows/components/opening-fields';
 import { isEmpty, openingErrors, openingOf } from '@/modules/shows/helpers/event-form';
+import { roomOffNotice } from '@/modules/shows/helpers/notices';
+import { openingChanged, salesOpened } from '@/modules/shows/helpers/says';
 import { wallClock } from '@/modules/shows/helpers/venue-time';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
 interface Props {
+  /** The event's name. */
+  name: string;
   opensAt: string;
   startsAt: string;
   timezone: string;
   waitingRoom: boolean;
+  /** How many people the waiting room has, or null while that is not known. */
+  joined: number | null;
   now: number;
   mayChange: boolean;
   hourCycle: HourCycle;
@@ -25,7 +32,8 @@ interface Props {
 }
 
 /** When the sales of a published event open by themselves. Everything about it can be changed until they have. */
-export function OpeningPanel({ opensAt, startsAt, timezone, waitingRoom, now, mayChange, hourCycle, onSave }: Props) {
+export function OpeningPanel({ name, opensAt, startsAt, timezone, waitingRoom, joined, now, mayChange, hourCycle, onSave }: Props) {
+  const roomOffId = useId();
   // Null while nobody is changing it
   const [form, setForm] = useState<OpeningForm | null>(null);
   const { busy, error, run, clearError } = useAction();
@@ -43,6 +51,7 @@ export function OpeningPanel({ opensAt, startsAt, timezone, waitingRoom, now, ma
         aside={
           mayChange && (
             <TextButton ref={opener} aria-label="Change when sales open" onClick={start}>
+              <Edit />
               Change
             </TextButton>
           )
@@ -62,6 +71,7 @@ export function OpeningPanel({ opensAt, startsAt, timezone, waitingRoom, now, ma
                 confirmLabel="Open sales"
                 keep="Keep the time"
                 onConfirm={() => onSave({ salesOpenAt: null, waitingRoom })}
+                says={salesOpened(name)}
               >
                 Open sales now
               </ConfirmButton>
@@ -76,6 +86,7 @@ export function OpeningPanel({ opensAt, startsAt, timezone, waitingRoom, now, ma
     clearError();
     setForm(null);
   };
+  const roomOff = waitingRoom && !form.waitingRoom ? roomOffNotice(joined) : null;
   const errors = openingErrors(form, Date.parse(startsAt), timezone, now);
   return (
     <Panel title="Opening">
@@ -86,7 +97,8 @@ export function OpeningPanel({ opensAt, startsAt, timezone, waitingRoom, now, ma
           event.preventDefault();
           const opening = openingOf(form, timezone);
           if (opening === null || !isEmpty(errors)) return;
-          if (await run(() => onSave({ salesOpenAt: new Date(opening).toISOString(), waitingRoom: form.waitingRoom }))) stop();
+          const salesOpenAt = new Date(opening).toISOString();
+          if (await run(() => onSave({ salesOpenAt, waitingRoom: form.waitingRoom }), openingChanged(name, formatDayTime(salesOpenAt, timezone)))) stop();
         }}
       >
         <div>
@@ -94,10 +106,15 @@ export function OpeningPanel({ opensAt, startsAt, timezone, waitingRoom, now, ma
           <OpeningTime form={form} errors={errors} change={(part) => setForm({ ...form, ...part })} leaveField={() => {}} latest={wallClock(startsAt, timezone).date} hourCycle={hourCycle} />
         </div>
         <RoomSwitch on={form.waitingRoom} opensLater onChange={(on) => setForm({ ...form, waitingRoom: on })} />
-        {waitingRoom && !form.waitingRoom && <Notice>Whoever has joined already loses their place in the draw. Everyone can choose at the same time once sales open.</Notice>}
-        {error && <Notice error>{error}</Notice>}
+        {roomOff && (
+          // Read out with the button that does it, and not at once: the number changes every few seconds
+          <div id={roomOffId}>
+            <Notice {...roomOff} />
+          </div>
+        )}
+        {error && <Notice tone="failed">{error}</Notice>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Button type="submit" size="small" busy={busy} disabled={!isEmpty(errors)}>
+          <Button type="submit" size="small" busy={busy} disabled={!isEmpty(errors)} aria-describedby={roomOff ? roomOffId : undefined}>
             Save
           </Button>
           <TextButton disabled={busy} onClick={stop}>

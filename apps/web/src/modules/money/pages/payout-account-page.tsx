@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { PAYOUT_COOLING_HOURS } from '@kataar/shared';
-import { Button } from '@/common/components/button';
+import { Button, ButtonLink } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
@@ -14,14 +14,10 @@ import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
-import { ApiError } from '@/common/services/api';
 import { BankFields, WhoFields } from '@/modules/money/components/payee-fields';
 import { bankOf, bankProblems, EMPTY_BANK, EMPTY_PAYEE, payeeOf, payeeProblems, type Problems } from '@/modules/money/helpers/payee-form';
+import { changeSays, type NotTaken, PAYOUTS, setUpSays, whyNotChanged, whyNotSent } from '@/modules/money/helpers/says';
 import { type Account, changeBank, fetchPayouts, setUpPayouts } from '@/modules/money/services/payouts-api';
-
-const PAYOUTS = '/dashboard/money/payouts';
-/** Trying again by itself could set up a second account, so the person looks first. */
-const explain = (error: unknown) => (error instanceof ApiError ? error.message : 'We could not tell whether it was sent. Look at Payouts before you try again.');
 
 export function PayoutAccountPage() {
   return useAccount().can('payout_account.manage') ? <Setup /> : <NoAccess cannot="set up payouts" who="Only an owner can." />;
@@ -66,13 +62,13 @@ function useForm<T extends object>(empty: T, check: (form: T) => Problems<T>) {
 function NewPayee() {
   const router = useRouter();
   const { form, problems, change, ready } = useForm(EMPTY_PAYEE, payeeProblems);
-  const { busy, error, run } = useAction(explain);
+  const { busy, failure, run } = useAction();
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (ready(event.currentTarget) && (await run(() => setUpPayouts(payeeOf(form))))) router.replace(`${PAYOUTS}?saved=new`);
+    if (ready(event.currentTarget) && (await run(() => setUpPayouts(payeeOf(form)), setUpSays))) router.replace(`${PAYOUTS}?saved=new`);
   };
   return (
-    <Form onSubmit={submit} button="Send to Razorpay" {...{ busy, error }}>
+    <Form onSubmit={submit} button="Send to Razorpay" busy={busy} problem={failure === null ? null : whyNotSent(failure)}>
       <p className="text-lg">
         Razorpay pays you, so it needs to know who you are. <strong>We pass your PAN and account number on to Razorpay and do not keep them.</strong> We keep the account holder&apos;s name and the last 4 digits.
       </p>
@@ -93,10 +89,11 @@ function NewPayee() {
 function ChangeBank({ account: { accountLast4, status } }: { account: Account }) {
   const router = useRouter();
   const { form, problems, change, ready } = useForm(EMPTY_BANK, bankProblems);
-  const { busy, error, run, clearError } = useAction(explain);
+  const { busy, failure, run, clearError } = useAction();
   const [asking, setAsking] = useState(false);
   const save = async () => {
-    if (await run(() => changeBank(bankOf(form)))) router.replace(`${PAYOUTS}?saved=changed`);
+    if (await run(() => changeBank(bankOf(form)), changeSays(bankOf(form).accountNumber.slice(-4), accountLast4))) return router.replace(`${PAYOUTS}?saved=changed`);
+    setAsking(false); // what has to be corrected lies behind the question
   };
   return (
     <Form
@@ -107,10 +104,14 @@ function ChangeBank({ account: { accountLast4, status } }: { account: Account })
       }}
       button="Change bank account"
       busy={busy}
-      error={null}
+      problem={failure === null ? null : whyNotChanged(failure, accountLast4)}
     >
       <p className="text-lg">The account ending {accountLast4} stays in use until you save.</p>
-      {status === 'needs_attention' && <Notice>If your bank details are right, the trouble is with your PAN or legal name. Those cannot be changed here yet.</Notice>}
+      {status === 'needs_attention' && (
+        <Notice tone="careful" title="Are your bank details right already?">
+          Then the trouble is with your PAN or legal name. They cannot be changed here yet. Your money waits, and stays yours.
+        </Notice>
+      )}
       <div className="grid gap-5">
         <BankFields {...{ form, problems, change }} />
       </div>
@@ -121,7 +122,6 @@ function ChangeBank({ account: { accountLast4, status } }: { account: Account })
         confirmLabel="Change bank account"
         cancelLabel="Keep the old one"
         busy={busy}
-        error={error}
         onConfirm={() => void save()}
         onCancel={() => setAsking(false)}
       />
@@ -129,12 +129,16 @@ function ChangeBank({ account: { accountLast4, status } }: { account: Account })
   );
 }
 
-function Form({ onSubmit, button, busy, error, children }: { onSubmit(event: SubmitEvent<HTMLFormElement>): void; button: string; busy: boolean; error: string | null; children: ReactNode }) {
+function Form({ onSubmit, button, busy, problem, children }: { onSubmit(event: SubmitEvent<HTMLFormElement>): void; button: string; busy: boolean; problem: NotTaken | null; children: ReactNode }) {
   return (
     <form noValidate autoComplete="off" onSubmit={onSubmit} className="grid max-w-xl gap-10">
       {children}
       <div className="grid gap-4">
-        {error && <Notice error>{error}</Notice>}
+        {problem && (
+          <Notice tone="failed" title={problem.title} action={problem.look && <ButtonLink href={PAYOUTS}>Open Payouts</ButtonLink>}>
+            {problem.text}
+          </Notice>
+        )}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <Button type="submit" busy={busy}>
             {button}

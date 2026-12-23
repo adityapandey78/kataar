@@ -13,14 +13,14 @@ export function whyRefunded(reason: RefundReason, store: string): string {
   }
 }
 
-export function whereRefundIs(status: RefundStatus, on: string): string {
+export function whereRefundIs(status: RefundStatus, on: string, store: string): string {
   switch (status) {
     case 'pending':
-      return 'On its way. Banks usually take 5 to 7 working days. You do not need to pay again.';
+      return 'On its way. Banks usually take 5 to 7 working days. You do not have to do anything.';
     case 'succeeded':
-      return `Sent back on ${on}.`;
+      return `Sent back on ${on}. Banks usually take 5 to 7 working days to show it.`;
     case 'failed':
-      return 'The payment company could not send it yet. You are still owed this money.';
+      return `Not sent: the payment company refused it. You are still owed this money. Please ask ${store} to send it again.`;
   }
 }
 

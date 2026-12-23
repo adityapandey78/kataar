@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ADMISSION_MS } from '@kataar/shared';
 import { Button, ButtonLink } from '@/common/components/button';
+import { Clock, Ticket } from '@/common/components/icons';
 import { formatCount, formatCountdown, formatDayTime, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { secondsUntil } from '@/common/hooks/use-server-time';
@@ -140,6 +141,7 @@ function momentOf(props: Props): MomentProps {
           action: (
             <div className="flex flex-wrap gap-3.5">
               <ButtonLink href={going.href} tone="rani" className="max-lg:grow">
+                <Ticket />
                 Show ticket
               </ButtonLink>
               <Join {...props} tone="plain" className="max-lg:grow">
@@ -176,6 +178,7 @@ function momentOf(props: Props): MomentProps {
 function beforeOpening({ event, now, signedOut }: Props, opensAt: string): MomentProps {
   return {
     title: `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
+    icon: <Clock className="size-6" />,
     figure: <Countdown to={opensAt} now={now} />,
     under: 'left to join the draw',
     scene: 'crowd',

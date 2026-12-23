@@ -1,5 +1,6 @@
 'use client';
 import { DaysFilter } from '@/common/components/days-filter';
+import { Calendar, Pin, Rupee } from '@/common/components/icons';
 import { Select } from '@/common/components/select';
 import { type DayRange, todayIn } from '@/common/helpers/calendar';
 import { SortSelect } from '@/modules/explore/components/sort-select';
@@ -24,15 +25,16 @@ export function FilterRow({ filters, cities, onChange }: Props) {
   const cityOptions = [{ value: ANY, label: 'Every city' }, ...all.map((name) => ({ value: name, label: name }))];
   return (
     <fieldset aria-label="Filters" className="explore-filters">
-      <Select look="pill" label="City" value={known || city || ANY} options={cityOptions} onChange={(value) => onChange({ ...filters, city: value || null })} />
+      <Select look="pill" icon={<Pin className="size-4" />} label="City" value={known || city || ANY} options={cityOptions} onChange={(value) => onChange({ ...filters, city: value || null })} />
       <DaysFilter
+        icon={<Calendar className="size-4" />}
         label="When"
         min={todayIn()}
         options={WHEN_OPTIONS}
         value={filters.when ?? ANY}
         onChange={(when) => onChange({ ...filters, when: (when || null) as NamedDays | DayRange | null })}
       />
-      <Select look="pill" label="Price" value={price ?? ANY} options={PRICE_OPTIONS} onChange={(value) => onChange({ ...filters, price: (value || null) as Price | null })} />
+      <Select look="pill" icon={<Rupee className="size-4" />} label="Price" value={price ?? ANY} options={PRICE_OPTIONS} onChange={(value) => onChange({ ...filters, price: (value || null) as Price | null })} />
       <div className="ml-auto max-lg:hidden">
         <SortSelect value={sort} onChange={(next) => onChange({ ...filters, sort: next })} />
       </div>

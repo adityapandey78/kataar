@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ButtonLink } from '@/common/components/button';
 import { Headline } from '@/common/components/headline';
+import { Code } from '@/common/components/icons';
 import { placeOf, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
 import { plural } from '@/common/helpers/format';
@@ -26,6 +27,7 @@ export function NextUp({ show: { store, event, tickets }, soon }: { show: MyShow
         </div>
         <div className="max-lg:order-last lg:mt-9">
           <ButtonLink href={href} tone="rani" className="max-lg:w-full">
+            <Code />
             Show code
           </ButtonLink>
           {others.length > 0 && (

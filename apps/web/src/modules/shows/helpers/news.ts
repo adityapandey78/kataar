@@ -1,5 +1,5 @@
 /** What saving an event led to, said on the event's own page. */
-export type News = { kind: 'draft' | 'changed' | 'on_sale' } | { kind: 'not_on_sale'; message: string };
+export type News = { kind: 'draft' | 'changed' | 'on_sale' } | { kind: 'not_on_sale'; error: unknown };
 
 // Kept here and not in the address, where a link could put any words into the page
 let latest: { eventId: string; news: News } | null = null;

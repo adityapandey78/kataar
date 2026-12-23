@@ -45,8 +45,8 @@ describe('checkoutState', () => {
 
 describe('refundWords', () => {
   it('says where the money is, and only promises what has happened', () => {
-    expect(refundWords('pending').title).toBe('Refund on its way');
-    expect(refundWords('succeeded').title).toBe('Refund sent');
-    expect(refundWords('failed').body).toContain('You are still owed this money');
+    expect(refundWords('pending', 'Rang Bhavan').title).toBe('Refund on its way');
+    expect(refundWords('succeeded', 'Rang Bhavan').title).toBe('Refund sent');
+    expect(refundWords('failed', 'Rang Bhavan').body).toContain('You are still owed all of the money. Please ask Rang Bhavan');
   });
 });

@@ -1,25 +1,28 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { standingLines } from '@/common/helpers/standing-lines';
+import { toastFailed, withdraw } from '@/common/helpers/toast';
 import { useAction } from '@/common/hooks/use-action';
 import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
-import { isRefusal, messageOf } from '@/common/services/api';
+import { isRefusal, NoAnswer } from '@/common/services/api';
 import type { MyTicket } from '@/common/services/my-tickets';
 import type { EventDetails } from '@/common/types/event';
 import { CheckoutLoading } from '@/modules/checkout/components/checkout-loading';
 import { CheckoutScreen } from '@/modules/checkout/components/checkout-screen';
 import { IDLE_POLL_MS, MISSES_TO_TELL, RETRY_MS, SETTLING_POLL_MS } from '@/modules/checkout/constants';
 import { checkoutState, isSettling, mayStillChange } from '@/modules/checkout/helpers/checkout-state';
+import { boughtSays, LEFT_WINDOW, LEFT_WORDS, letGoSays, paySays, type Problem, whyNoOrder, whyNotPaid } from '@/modules/checkout/helpers/says';
 import { claimHold, getCheckout, getHeldEvent, getHold, releaseHold, startCheckout } from '@/modules/checkout/services/checkout-api';
 import { payWithRazorpay } from '@/modules/checkout/services/razorpay';
 import type { Checkout, Hold, PaymentWindow } from '@/modules/checkout/types';
 
-const NO_WINDOW = 'The payment window did not open. Nothing was charged. Check your connection and try again.';
-const LEFT_WINDOW = 'The payment window is closed, and no payment has reached us. If money left your account, wait here and do not pay again.';
+/** What the failed toasts are about, so that a new try, or tickets that came after all, takes them back. */
+const BUYING = {};
 
 interface Order {
   hold: Hold;
@@ -34,12 +37,13 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   const [order, setOrder] = useState<Order | null>(null);
   const [payment, setPayment] = useState<PaymentWindow>('closed');
   const [unreachable, setUnreachable] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const letGo = useAction();
+  const [leaving, setLeaving] = useState(false);
   const loadedEvent = useRef<EventDetails>(null); // does not change during a checkout, so it is fetched once
   const now = useServerTime(order?.clockOffsetMs ?? 0);
 
-  const signedIn = viewer !== null;
+  const email = viewer?.email;
   const exploreHref = useLastExplore() ?? '/explore';
 
   const refresh = useCallback(async () => {
@@ -57,7 +61,7 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   const bought = useMyTickets(state === 'confirmed').data?.mine.tickets;
   const secondsLeft = order ? secondsUntil(order.hold.expiresAt, now) : 0;
   const settling = isSettling(state, secondsLeft);
-  const polling = signedIn && (state === null || mayStillChange(state));
+  const polling = email !== undefined && (state === null || mayStillChange(state));
   useEffect(() => {
     if (!polling) return;
     let timer: ReturnType<typeof setTimeout>;
@@ -74,7 +78,7 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       } catch (failure) {
         // A missing hold will not appear later
         if (isRefusal(failure)) {
-          setError(messageOf(failure));
+          setProblem(whyNoOrder(failure, email));
           return;
         }
         misses++;
@@ -88,25 +92,54 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       stopped = true;
       clearTimeout(timer);
     };
-  }, [polling, settling, refresh]);
+  }, [polling, email, settling, refresh]);
 
-  if (!order || !state || !viewer) return <CheckoutLoading storeSlug={storeSlug} refused={error} unknown={unknown} onAskWho={askWho} unreachable={unreachable} />;
+  const sawItOpen = useRef(false);
+  const count = order ? order.hold.seats.length + order.hold.generalAdmission.reduce((sum, { quantity }) => sum + quantity, 0) : 0;
+  const eventName = order?.event.name ?? '';
+  useEffect(() => {
+    switch (state) {
+      case null:
+        return;
+      case 'ready':
+      case 'paying':
+      case 'confirming':
+        sawItOpen.current = true;
+        return;
+      case 'confirmed':
+        withdraw(BUYING);
+        // Not for whoever opens the page of an order they have had for days
+        if (sawItOpen.current) announceDone(BUYING, boughtSays(eventName, count), undefined);
+        sawItOpen.current = false;
+        return;
+      case 'expired':
+      case 'refunding':
+      case 'cancelled':
+        // The largest words on the page say it, and "no payment has reached us" may be wrong by now
+        withdraw(BUYING);
+    }
+  }, [state, eventName, count]);
+
+  if (!order || !state || !viewer) return <CheckoutLoading storeSlug={storeSlug} refused={problem} unknown={unknown} onAskWho={askWho} unreachable={unreachable} />;
   const { hold, event } = order;
+  const free = hold.totalMinor === 0;
 
   const attempt = async (action: () => Promise<void>) => {
-    setError(null);
+    setProblem(null);
+    withdraw(BUYING);
     try {
       await action();
     } catch (failure) {
       setPayment('closed');
-      setError(messageOf(failure));
+      setProblem(whyNotPaid(failure, free));
+      announceFailed(BUYING, free ? boughtSays(event.name, count) : paySays, failure);
     }
   };
 
   const pay = () =>
     attempt(async () => {
       setPayment('open');
-      if (hold.totalMinor === 0) {
+      if (free) {
         await claimHold(storeSlug, holdId);
         return refresh();
       }
@@ -121,15 +154,17 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
         email: viewer.email,
       });
       setPayment(outcome === 'paid' ? 'paid' : 'closed');
-      if (outcome !== 'paid') setError(outcome === 'closed' ? LEFT_WINDOW : NO_WINDOW);
+      if (outcome === 'paid') return;
+      if (outcome !== 'closed') throw new NoAnswer(true);
+      setProblem(LEFT_WINDOW);
+      toastFailed(LEFT_WORDS, { mark: 'alert', about: BUYING });
     });
 
-  const release = () =>
-    void letGo.run(async () => {
-      await releaseHold(storeSlug, holdId);
-      router.push(`/${storeSlug}/events/${event.id}`);
-      await new Promise(() => undefined); // the question stays, busy, until the page changes
-    });
+  const release = async () => {
+    if (!(await letGo.run(() => releaseHold(storeSlug, holdId), letGoSays(event.name, count, event.status === 'on_sale')))) return;
+    setLeaving(true); // the question stays, busy, until the page changes
+    router.push(`/${storeSlug}/events/${event.id}`);
+  };
 
   // Until it is known which ticket is the new one, and if asking fails, all of this store's tickets are close enough
   const isNew = (ticket: MyTicket) => (order.checkout?.bookingId ? ticket.bookingId === order.checkout.bookingId : ticket.event.id === event.id) && ticket.status === 'valid';
@@ -139,7 +174,9 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   return (
     <CheckoutScreen
       storeSlug={storeSlug}
+      storeName={storeName}
       event={event}
+      inTurns={event.waitingRoom}
       lines={[
         ...hold.seats.map(({ section, row, number }) => ({ section, seat: { row, number } })),
         ...hold.generalAdmission.flatMap(({ sectionId, quantity }) => standingLines(nameOf(sectionId), quantity)),
@@ -150,13 +187,13 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       state={state}
       refund={order.checkout?.refunds.find(({ reason }) => reason === 'late_payment')?.status ?? 'pending'}
       started={hold.checkoutId !== null}
-      error={error}
+      problem={problem}
       unreachable={unreachable}
-      release={{ busy: letGo.busy, error: letGo.error }}
+      release={{ busy: letGo.busy || leaving, error: letGo.error }}
       ticketHref={`/${storeSlug}/tickets${ticket ? `/${ticket.id}` : ''}`}
       exploreHref={exploreHref}
       onPay={() => void pay()}
-      onRelease={release}
+      onRelease={() => void release()}
     />
   );
 }

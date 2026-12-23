@@ -3,8 +3,10 @@ import { MAX_ORGANIZATION_NAME } from '@kataar/shared';
 import { Field } from '@/common/components/field';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ConfirmButton } from '@/common/components/text-button';
+import { explainAuth } from '@/common/helpers/auth-message';
 import { useAccount } from '@/common/hooks/use-account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
+import { left, saved } from '@/modules/settings/helpers/says';
 import { leaveOrganization, renameOrganization } from '@/modules/settings/services/settings-api';
 
 export function OrganizationPage() {
@@ -13,7 +15,7 @@ export function OrganizationPage() {
     <>
       <Panel title="Organization">
         {can('organization.update') ? (
-          <SettingsForm button="Save" done="Saved" onSave={(values) => renameOrganization(active.id, String(values.get('name')).trim()).then(reload)}>
+          <SettingsForm button="Save" says={saved("the organization's name")} onSave={(values) => renameOrganization(active.id, String(values.get('name')).trim()).then(reload)}>
             <Field label="Name" name="name" required pattern=".*\S.*" maxLength={MAX_ORGANIZATION_NAME} defaultValue={active.name} autoComplete="off" hint="Buyers see this on your store and their tickets." />
             <Field label="Store address" value={`/${active.slug}`} readOnly hint="This cannot change, because buyers already have links to it." />
           </SettingsForm>
@@ -35,6 +37,8 @@ export function OrganizationPage() {
                 title={`Leave ${active.name}?`}
                 body="You lose access at once. Only its owner or an admin can invite you back."
                 keep="Stay"
+                explain={explainAuth}
+                says={left(active.name)}
                 onConfirm={() => leaveOrganization(active.id).then(() => window.location.assign('/dashboard'))}
               >
                 Leave

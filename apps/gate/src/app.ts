@@ -26,9 +26,9 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
     reply.headers({ 'content-security-policy': "default-src 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
   });
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof z.ZodError) return refuse(reply, 400, 'room.invalid_request', 'This request is not one the waiting room knows');
+    if (error instanceof z.ZodError) return refuse(reply, 400, 'room.invalid_request', UNREADABLE);
     const status = (error as { statusCode?: number }).statusCode ?? 500;
-    if (status < 500) return refuse(reply, status, 'room.invalid_request', 'This request is not one the waiting room knows');
+    if (status < 500) return refuse(reply, status, 'room.invalid_request', UNREADABLE);
     request.log.error(error);
     return unavailable(reply);
   });
@@ -48,7 +48,7 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
   app.post('/rooms/:eventId/places', async (request, reply) => {
     const { eventId } = roomPath.parse(request.params);
     const pass = await readNote(key, 'pass', joining.parse(request.body).pass, new Date(now()));
-    if (pass?.eventId !== eventId) return refuse(reply, 401, 'room.pass_refused', 'Sign in again to join the queue');
+    if (pass?.eventId !== eventId) return refuse(reply, 401, 'room.pass_refused', 'Sign in again to join the line.');
     const joined = await rooms.join(eventId, pass.buyerId);
     if (!joined) return refuse(reply, 409, 'room.closed', 'Sales for this event are closed');
     const { number, isNew, until } = joined;
@@ -59,7 +59,7 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
   app.post('/rooms/:eventId/admissions', async (request, reply) => {
     const { eventId } = roomPath.parse(request.params);
     const place = await readNote(key, 'place', entering.parse(request.body).place, new Date(now()));
-    if (place?.eventId !== eventId || place.number === null) return refuse(reply, 401, 'room.place_refused', 'Join the queue again');
+    if (place?.eventId !== eventId || place.number === null) return refuse(reply, 401, 'room.place_refused', 'Your place is not known here any more. Join the line again.');
     const answer = await rooms.admit(eventId, place.buyerId, place.number);
     if ('until' in answer) {
       const { until } = answer;
@@ -72,7 +72,7 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
       case 'closed':
         return refuse(reply, 409, 'room.closed', 'Sales for this event are closed');
       case 'used':
-        return refuse(reply, 410, 'room.place_used', 'Your time to choose is over. Join the queue again');
+        return refuse(reply, 410, 'room.place_used', 'Your turn is over. Join the line again to get a new one.');
       case 'full':
         return refuse(reply.header('retry-after', '5'), 503, 'room.full', 'It is your turn, and in a moment there is room for you');
     }
@@ -80,6 +80,9 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
 
   return app;
 }
+
+/** Only an old page, or somebody who tries things out, sends one. */
+const UNREADABLE = 'Something went wrong. Load the page again.';
 
 /** The same shape as the API's errors. Not kept by a cache unless the route says so: what is refused now may be right in a second. */
 function refuse(reply: FastifyReply, statusCode: number, code: string, message: string) {

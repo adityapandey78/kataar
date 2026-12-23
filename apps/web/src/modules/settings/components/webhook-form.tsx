@@ -4,16 +4,16 @@ import { MAX_WEBHOOK_URL, WEBHOOK_EVENTS, type WebhookEvent } from '@kataar/shar
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { Notice } from '@/common/components/notice';
+import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
-import { readWebhook, type WebhookErrors } from '@/modules/settings/helpers/webhook-words';
+import { hostOf, readWebhook, type WebhookErrors } from '@/modules/settings/helpers/webhook-words';
 import type { WebhookValues } from '@/modules/settings/services/webhooks-api';
 
 const EVENT_CHOICES: Readonly<Record<WebhookEvent, string>> = { 'booking.confirmed': 'A booking is confirmed', 'booking.cancelled': 'A booking is cancelled' };
 
 interface Props {
   button: string;
-  /** What to say once it worked. */
-  done?: string;
+  says(host: string): Says;
   values: WebhookValues;
   /** About the address. */
   hint?: string;
@@ -25,18 +25,17 @@ interface Props {
 }
 
 /** Where to send, and about what. */
-export function WebhookForm({ button, done, values, hint, focus = false, onSave, children }: Props) {
+export function WebhookForm({ button, says, values, hint, focus = false, onSave, children }: Props) {
   const { busy, error, run } = useAction();
   const [errors, setErrors] = useState<WebhookErrors>({});
-  const [saved, setSaved] = useState(false);
-  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const read = readWebhook(new FormData(event.currentTarget));
     setErrors(read.errors);
-    if (Object.keys(read.errors).length === 0) setSaved(await run(() => onSave(read.values)));
+    if (Object.keys(read.errors).length === 0) void run(() => onSave(read.values), says(hostOf(read.values.url)));
   };
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} onChange={() => setSaved(false)} className="mb-6 grid max-w-md gap-5">
+    <form noValidate onSubmit={submit} className="mb-6 grid max-w-md gap-5">
       <Field
         ref={(field) => {
           if (focus) field?.focus();
@@ -66,13 +65,12 @@ export function WebhookForm({ button, done, values, hint, focus = false, onSave,
           </p>
         )}
       </fieldset>
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice tone="failed">{error}</Notice>}
       <div className="flex items-center gap-6">
         <Button type="submit" size="small" busy={busy}>
           {button}
         </Button>
         {children}
-        <output>{saved && done}</output>
       </div>
     </form>
   );

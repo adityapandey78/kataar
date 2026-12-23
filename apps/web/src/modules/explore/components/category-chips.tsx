@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { EVENT_CATEGORIES } from '@kataar/shared';
+import { Whole } from '@/common/components/icons';
 import { CATEGORIES } from '@/common/constants/categories';
 import { exploreHref } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
@@ -11,6 +12,7 @@ export function CategoryChips({ filters, onChoose }: { filters: Filters; onChoos
       <ul className="flex w-max gap-2 lg:w-auto lg:flex-wrap">
         {[null, ...EVENT_CATEGORIES].map((category) => {
           const next = { ...filters, category };
+          const Icon = category ? CATEGORIES[category].Icon : Whole;
           return (
             <li key={category}>
               <Link
@@ -26,6 +28,7 @@ export function CategoryChips({ filters, onChoose }: { filters: Filters; onChoos
                   if (filters.category !== category) onChoose(next);
                 }}
               >
+                <Icon className="size-4" />
                 {category ? CATEGORIES[category].many : 'All'}
               </Link>
             </li>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, isRefusal, messageOf } from '@/common/services/api';
+import { api, ApiError, isRefusal, messageOf, NoAnswer } from '@/common/services/api';
 
 const answering = (status: number, body: object) => vi.stubGlobal('fetch', vi.fn(async () => Response.json(body, { status })));
 const sent = () => vi.mocked(fetch).mock.calls[0]![1]!;
@@ -25,6 +25,17 @@ describe('api', () => {
 
     answering(503, { statusCode: 503, code: 'busy.too_many', message: 'Kataar is very busy right now.' });
     expect(messageOf(await api('GET', '/v1/x').catch((error: unknown) => error))).toBe('Kataar is very busy right now.');
+  });
+
+  it('never says that a change was not made when nobody knows', async () => {
+    const asked = async (method: 'GET' | 'PUT') => messageOf(await api(method, '/v1/x').catch((error: unknown) => error));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    expect(await asked('GET')).toBe('We could not reach Kataar. Check your connection and try again.');
+    expect(await asked('PUT')).toMatch(/we cannot tell whether this was saved/);
+    expect(await api('PUT', '/v1/x').catch((error: unknown) => error)).toBeInstanceOf(NoAnswer);
+
+    answering(500, { statusCode: 500, message: 'Internal server error' });
+    expect(await asked('PUT')).toMatch(/we cannot tell whether this was saved/);
   });
 
   it('takes a refusal for an answer, but not an outage or too many requests, which are worth another try', () => {

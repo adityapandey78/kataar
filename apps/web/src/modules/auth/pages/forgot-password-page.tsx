@@ -2,10 +2,12 @@
 import { useState, type SubmitEvent } from 'react';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
+import { Mail } from '@/common/components/icons';
 import { TextLink } from '@/common/components/text-link';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { explainAuth } from '@/common/helpers/auth-message';
+import { resetLinkSent } from '@/modules/auth/helpers/says';
 import { requestPasswordReset } from '@/modules/auth/services/auth-api';
 
 export function ForgotPasswordPage() {
@@ -14,7 +16,7 @@ export function ForgotPasswordPage() {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const email = String(new FormData(event.currentTarget).get('email')).trim();
-    void run(() => requestPasswordReset(email)).then((sent) => sent && setSentTo(email));
+    void run(() => requestPasswordReset(email), resetLinkSent(email)).then((sent) => sent && setSentTo(email));
   };
   const back = <TextLink href="/login">Back to log in</TextLink>;
 
@@ -32,6 +34,7 @@ export function ForgotPasswordPage() {
       <form onSubmit={submit} className="grid gap-5">
         <Field label="Email" name="email" type="email" required autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} />
         <Button type="submit" tone="rani" busy={busy}>
+          <Mail />
           Email me a link
         </Button>
       </form>

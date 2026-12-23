@@ -2,8 +2,10 @@
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- rows are flex boxes that skip painting off screen, which table elements cannot be */
 
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Button } from '@/common/components/button';
+import { Cross, Seat } from '@/common/components/icons';
+import { play } from '@/common/helpers/sound';
 import type { SeatMapRow } from '@/common/types/event';
 import { move } from '@/modules/event/helpers/seat-keys';
 import type { OpenSection } from '@/modules/event/types';
@@ -39,7 +41,8 @@ export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
   };
 
   const toggle = (index: number) => {
-    if (isSelected(index) || (isFree(index) && !full)) onToggle(index);
+    if (isSelected(index) || (isFree(index) && !full)) return onToggle(index);
+    if (isFree(index)) play('limit');
   };
 
   const onClick = (event: MouseEvent<HTMLElement>) => {
@@ -71,9 +74,10 @@ export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3 border-b border-line px-5 pb-4 lg:px-10">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 pb-4 lg:px-10">
         <Legend />
         <Button size="small" onClick={showFreeSeat}>
+          <Seat />
           Find a free seat
         </Button>
       </div>
@@ -118,14 +122,14 @@ const Row = memo(function Row({ row, states, activeOffset }: { row: SeatMapRow; 
       </span>
       <span role="presentation" className="flex grow justify-center" style={{ paddingRight: LABEL_WIDTH }}>
         {Array.from(states, (state, offset) => (
-          <Seat key={offset} label={`Row ${row.label}, seat ${offset + 1}`} number={offset + 1} index={row.firstIndex + offset} state={state} active={offset === activeOffset} />
+          <Place key={offset} label={`Row ${row.label}, seat ${offset + 1}`} number={offset + 1} index={row.firstIndex + offset} state={state} active={offset === activeOffset} />
         ))}
       </span>
     </div>
   );
 });
 
-function Seat({ label, number, index, state, active }: { label: string; number: number; index: number; state: string; active: boolean }) {
+function Place({ label, number, index, state, active }: { label: string; number: number; index: number; state: string; active: boolean }) {
   return (
     <span role="gridcell" className="seat" data-seat={index} data-state={state} tabIndex={active ? 0 : -1} aria-label={state === 't' ? `${label}, taken` : label} aria-selected={state === 's'} aria-disabled={state === 't' || undefined}>
       <i>{markOf(state, number)}</i>
@@ -133,12 +137,13 @@ function Seat({ label, number, index, state, active }: { label: string; number: 
   );
 }
 
-function markOf(state: string, number: number) {
+/** Yours, taken, or free with its number. */
+function markOf(state: string, number: ReactNode) {
   switch (state) {
     case 's':
-      return '✓';
+      return <Seat />;
     case 't':
-      return '×';
+      return <Cross className="size-4" />;
     default:
       return number;
   }
@@ -149,14 +154,14 @@ function Legend() {
     <ul className="flex gap-3 text-[0.9375rem] text-mute [--pitch:1.75rem] lg:gap-6">
       {(
         [
-          ['f', '', 'Free'],
-          ['s', '✓', 'Yours'],
-          ['t', '×', 'Taken'],
+          ['f', 'Free'],
+          ['s', 'Yours'],
+          ['t', 'Taken'],
         ] as const
-      ).map(([state, mark, name]) => (
+      ).map(([state, name]) => (
         <li key={state} className="flex items-center gap-0.5">
           <span aria-hidden className="seat !cursor-default" data-state={state}>
-            <i className={state === 's' ? '!text-[0.8125rem]' : ''}>{mark}</i>
+            <i>{markOf(state, null)}</i>
           </span>
           {name}
         </li>

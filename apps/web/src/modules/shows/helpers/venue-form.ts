@@ -26,6 +26,16 @@ export interface VenueForm {
 export const newSection = (key: number, name = ''): SectionForm => ({ key, name, kind: 'general_admission', places: '', rows: '', seats: '' });
 export const EMPTY_VENUE: VenueForm = { name: '', city: '', sections: [newSection(0, 'Main floor')] };
 
+export const nextKey = (sections: SectionForm[]) => Math.max(...sections.map(({ key }) => key)) + 1;
+
+/** A removed section stands where it was again, among whatever was typed since. */
+export function putSectionBack(form: VenueForm, section: SectionForm, place: number): VenueForm {
+  const { sections } = form;
+  // One that was added since may have been given its key
+  const key = sections.some((other) => other.key === section.key) ? nextKey(sections) : section.key;
+  return { ...form, sections: sections.toSpliced(place, 0, { ...section, key }) };
+}
+
 /** A whole number from 1 to `max`, or null. */
 export function wholeNumber(typed: string, max: number): number | null {
   const text = typed.replaceAll(/[,\s]/g, '');

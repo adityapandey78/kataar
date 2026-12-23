@@ -1,5 +1,5 @@
 import type { Preferences } from '@kataar/shared';
-import { api, authPost } from '@/common/services/api';
+import { api, authPost, orNull } from '@/common/services/api';
 import { authClient, orThrow } from '@/common/services/auth-client';
 
 export const savePreferences = (preferences: Preferences) => api('PUT', '/v1/account/preferences', preferences);
@@ -13,7 +13,8 @@ export const mailPasswordLink = (email: string) => authPost('/request-password-r
 
 export const fetchPasskeys = async () => (await orThrow(authClient.passkey.listUserPasskeys())) ?? [];
 export const addPasskey = (name: string) => orThrow(authClient.passkey.addPasskey({ name }));
-export const deletePasskey = (id: string) => authPost('/passkey/delete-passkey', { id });
+/** Gone already, after an answer that was lost or by somebody else, is what they wanted. */
+export const deletePasskey = (id: string) => orNull(authPost('/passkey/delete-passkey', { id }));
 
 interface Session {
   token: string;

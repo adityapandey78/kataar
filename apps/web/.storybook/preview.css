@@ -1,0 +1,10 @@
+/* The site's own styles. Tailwind reads the stories as well, because they stand in `src`. */
+@import "../src/app/globals.css";
+@import "../src/modules/dashboard/workspace.css";
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_EVENT, errorsIn, type EventForm, fromSetup, ifAllSell, minorToPrice, openingErrors, priceToMinor, reachable, startOf, ticketTypes, toBody } from '@/modules/shows/helpers/event-form';
+import { EMPTY_EVENT, errorsIn, type EventForm, fromSetup, ifAllSell, minorToPrice, openingErrors, pricesBack, priceToMinor, reachable, startOf, ticketTypes, toBody } from '@/modules/shows/helpers/event-form';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 
 const section = (id: string, name: string, capacity: number) => ({ id, name, kind: 'general_admission' as const, capacity });
@@ -39,6 +39,20 @@ describe('prices', () => {
 
   it('are written back as they would be typed', () => {
     expect([0, 180_000, 1_999, 5].map(minorToPrice)).toEqual(['0', '1800', '19.99', '0.05']);
+  });
+});
+
+describe('one price for all, taken back', () => {
+  const before = { a: { name: 'Floor', price: '2500' }, b: { name: 'Sides', price: '900' } };
+  const forAll = { a: { name: 'Floor', price: '2500' }, b: { name: 'Sides', price: '2500' }, c: { name: 'Right', price: '2500' } };
+
+  it('gives every section the price it had, or none', () => {
+    expect(pricesBack(forAll, before, '2500')).toEqual({ ...before, c: { name: 'Right', price: '' } });
+  });
+
+  it('keeps every price and name typed since', () => {
+    const since = { a: { name: 'Floor', price: '3000' }, b: { name: 'Balcony', price: '2500' }, c: { name: 'Right', price: '1' } };
+    expect(pricesBack(since, before, '2500')).toEqual({ ...since, b: { name: 'Balcony', price: '900' } });
   });
 });
 

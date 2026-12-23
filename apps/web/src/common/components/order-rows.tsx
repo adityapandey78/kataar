@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { Alert, Info, Return, Ticket } from '@/common/components/icons';
 import { NothingYet } from '@/common/components/panel';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
@@ -9,7 +10,7 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import type { Order } from '@/common/services/sales';
 
-const LINE = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-0.5 py-3.5 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_6rem_8.75rem_10.5rem]';
+const LINE = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-0.5 py-3.5 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_6rem_10.25rem_10.5rem]';
 
 /** Orders as people look for them: by buyer. `ofOneShow` leaves out the name that every row would repeat. */
 export function OrderRows({ orders, ofOneShow = false }: { orders: Order[]; ofOneShow?: boolean }) {
@@ -33,7 +34,10 @@ export function OrderRows({ orders, ofOneShow = false }: { orders: Order[]; ofOn
                 </span>
               </span>
               <span className="figures text-right font-bold">{formatPrice(totalMinor, currency)}</span>
-              <span className={`max-md:order-4 ${statusLook(order)}`}>{orderStatus(order)}</span>
+              <span className={`flex items-center gap-2 max-md:order-4 ${statusLook(order)}`}>
+                <Status order={order} />
+                {orderStatus(order)}
+              </span>
               <span className="figures text-right text-mute max-md:order-5">{formatWhen(createdAt, account.preferences)}</span>
             </Link>
           </li>
@@ -93,6 +97,19 @@ export const OrderRowsBlank = ({ rows, ofOneShow = false }: { rows: number; ofOn
 );
 
 export const NoOrdersYet = () => <NothingYet title="No orders yet">The first one shows up here when a ticket is sold.</NothingYet>;
+
+function Status({ order: { status, refundRefused } }: { order: Order }) {
+  const look = 'size-4';
+  if (refundRefused) return <Alert className={look} />;
+  switch (status) {
+    case 'sold':
+      return <Ticket className={look} />;
+    case 'refunding':
+      return <Return className={look} />;
+    case 'refunded':
+      return <Info className={look} />;
+  }
+}
 
 function statusLook({ status, refundRefused }: Order): string {
   if (refundRefused) return 'font-bold text-alert';

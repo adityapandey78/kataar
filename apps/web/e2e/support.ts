@@ -168,6 +168,15 @@ export async function typeMailedCode(page: Page, email: string): Promise<void> {
   await codeField.fill(await freshCode(email));
 }
 
+/** Signs in as the organizer of a show and opens one of the dashboard's pages. */
+export async function openDashboard(page: Page, { email }: Pick<Show, 'email'>, path = '') {
+  await page.goto(`/login?next=/dashboard${path}`);
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, email);
+  await page.waitForURL(`/dashboard${path}`);
+}
+
 /**
  * Waits until a list or calendar stands still. While it slides in on a busy machine, Playwright takes it for unstable, scrolls the
  * page to try again, and then clicks where it was before the scroll. That closes it, and the test waits for ever.

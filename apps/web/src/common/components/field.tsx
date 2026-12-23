@@ -1,5 +1,7 @@
+'use client';
 import { type ComponentProps, type ReactNode, type Ref, useId } from 'react';
-import { Cross } from '@/common/components/cross';
+import { Cross, Info, Search } from '@/common/components/icons';
+import { useFieldProblem } from '@/common/hooks/use-field-problem';
 import '@/common/components/controls.css';
 
 interface Around {
@@ -8,9 +10,11 @@ interface Around {
   error?: string | null;
 }
 
-/** A labelled input. The hint and any error are read out with it. `before` stands inside it, like a currency sign. */
-export function Field({ label, hint, error, before, className = '', ...input }: ComponentProps<'input'> & Around & { before?: string }) {
+/** A labelled input. The hint and any error are read out with it. Without an `error` of the page's own it says what the browser finds wrong. `before` stands inside it, like a currency sign. */
+export function Field({ label, hint, error: said, before, className = '', ...input }: ComponentProps<'input'> & Around & { before?: string }) {
   const id = useId();
+  const { problem, ...checks } = useFieldProblem();
+  const error = said ?? problem;
   return (
     <Labelled {...{ id, label, hint, error }}>
       <span className="relative block">
@@ -19,38 +23,42 @@ export function Field({ label, hint, error, before, className = '', ...input }: 
             {before}
           </span>
         )}
-        <input id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-note` : undefined} {...input} className={`field ${before ? '!pl-9' : ''} ${className}`} />
+        <input id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-note` : undefined} {...checks} {...input} className={`field ${before ? '!pl-9' : ''} ${className}`} />
       </span>
     </Labelled>
   );
 }
 
-export function TextArea({ label, hint, error, className = '', ...area }: ComponentProps<'textarea'> & Around) {
+export function TextArea({ label, hint, error: said, className = '', ...area }: ComponentProps<'textarea'> & Around) {
   const id = useId();
+  const { problem, ...checks } = useFieldProblem();
+  const error = said ?? problem;
   return (
     <Labelled {...{ id, label, hint, error }}>
-      <textarea id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-note` : undefined} {...area} className={`field block resize-y !py-3 leading-snug ${className}`} />
+      <textarea id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-note` : undefined} {...checks} {...area} className={`field block resize-y !py-3 leading-snug ${className}`} />
     </Labelled>
   );
 }
 
-/** A search box with a cross of its own, which shows while there is something to clear. */
+/** A search box: a glass in front, and a cross of its own, which shows while there is something to clear. */
 export function SearchField({ label, hideLabel = false, ref, onClear, className = '', ...input }: ComponentProps<'input'> & { label: string; hideLabel?: boolean; ref?: Ref<HTMLInputElement>; onClear(): void }) {
   const id = useId();
   return (
     <Labelled {...{ id, label, hideLabel }}>
       <span className="search relative block">
-        <input ref={ref} id={id} type="search" placeholder=" " autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" {...input} className={`field !pr-12 ${className}`} />
+        <Search className="pointer-events-none absolute top-1/2 left-4 z-1 size-5 -translate-y-1/2 text-mute" />
+        <input ref={ref} id={id} type="search" placeholder=" " autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" {...input} className={`field !pr-12 !pl-12 ${className}`} />
         <button
           type="button"
           aria-label="Clear the search"
+          data-name=""
           className="search-clear"
           onClick={(event) => {
             event.currentTarget.parentElement?.querySelector('input')?.focus();
             onClear();
           }}
         >
-          <Cross />
+          <Cross className="size-4" />
         </button>
       </span>
     </Labelled>
@@ -64,11 +72,22 @@ function Labelled({ id, label, hideLabel, hint, error, children }: Around & { id
         {label}
       </label>
       {children}
-      {(error || hint) && (
-        <p id={`${id}-note`} className={`mt-1.5 text-[0.9375rem] leading-snug ${error ? 'font-medium text-alert' : 'text-mute'}`}>
-          {error ?? hint}
+      {(hint || typeof error === 'string') && <Beneath id={`${id}-note`} hint={hint} error={error} />}
+    </div>
+  );
+}
+
+/** What stands under a control: how to fill it in, or what is wrong with it. A way on, like "Forgot it?", stays there either way. */
+export function Beneath({ id, hint, error }: Omit<Around, 'label'> & { id: string }) {
+  return (
+    <div id={id} className="mt-1.5 min-h-[1lh] text-[0.9375rem] leading-snug text-mute">
+      {error && (
+        <p key={error} className="field-wrong flex gap-2 font-medium text-alert">
+          <Info className="mt-[0.15em] size-4" />
+          <span className="min-w-0">{error}</span>
         </p>
       )}
+      {(!error || typeof hint !== 'string') && hint}
     </div>
   );
 }
