@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { EVENT_STATUSES, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
-import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
+import { EVENT_CATEGORIES, EVENT_STATUSES, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
+import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Lists are ordered by id: uuidv7 ids sort in creation order.
 // Where a client sends an id (venue, section), the foreign key includes org_id, so a row can never point at another
@@ -13,12 +13,18 @@ export const venues = pgTable(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     name: text('name').notNull(),
+    city: text('city'),
     timezone: text('timezone').notNull(),
     capacity: integer('capacity').notNull(),
     stage: jsonb('stage').$type<Stage>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [unique('venues_org_id_unique').on(table.orgId, table.id), tenantIsolation(table.orgId)],
+  (table) => [
+    unique('venues_org_id_unique').on(table.orgId, table.id),
+    tenantIsolation(table.orgId),
+    // The inner table's own policy leaves only published events
+    publicReads(sql`exists (select 1 from events where events.venue_id = ${table.id})`),
+  ],
 );
 
 export const sectionKind = pgEnum('section_kind', SECTION_KINDS);
@@ -64,6 +70,8 @@ export const venueSeats = pgTable(
 
 export const eventStatus = pgEnum('event_status', EVENT_STATUSES);
 
+export const eventCategory = pgEnum('event_category', EVENT_CATEGORIES);
+
 export const events = pgTable(
   'events',
   {
@@ -71,6 +79,8 @@ export const events = pgTable(
     orgId: tenantOrgId(),
     venueId: uuid('venue_id').notNull(),
     name: text('name').notNull(),
+    description: text('description'),
+    category: eventCategory('category').notNull().default('other'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     status: eventStatus('status').notNull().default('draft'),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
@@ -80,6 +90,8 @@ export const events = pgTable(
   },
   (table) => [
     index('events_org_idx').on(table.orgId),
+    index('events_on_sale_idx').on(table.startsAt, table.id).where(sql`${table.status} = 'on_sale'`),
+    index('events_venue_idx').on(table.venueId),
     unique('events_org_id_unique').on(table.orgId, table.id),
     foreignKey({
       name: 'events_venue_same_org_fk',
@@ -89,6 +101,7 @@ export const events = pgTable(
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
     tenantIsolation(table.orgId),
+    publicReads(sql`${table.status} <> 'draft'`),
   ],
 );
 
@@ -109,6 +122,7 @@ export const ticketTypes = pgTable(
     check('ticket_types_price_non_negative', sql`${table.priceMinor} >= 0`),
     check('ticket_types_currency_iso', sql`${table.currency} ~ '^[A-Z]{3}$'`),
     tenantIsolation(table.orgId),
+    publicReads(sql`exists (select 1 from events where events.id = ${table.eventId})`),
   ],
 );
 

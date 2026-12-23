@@ -1,0 +1,382 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { buySeat, choose, fakeRazorpay, lastMailTo, linkIn, showOnSale, signInWithCode, typeMailedCode, uniqueEmail } from '@e2e/support';
+
+const PASSWORD = 'browser-test-password';
+
+async function signUp(page: Page, email: string, name: string) {
+  await page.getByRole('textbox', { name: 'Your name' }).fill(name);
+  await page.getByRole('textbox', { name: 'Work email' }).fill(email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, email);
+}
+
+async function logIn(page: Page, email: string, password = PASSWORD) {
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+}
+
+async function logOut(page: Page) {
+  await page.getByRole('button', { name: 'Your account' }).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page).toHaveURL('/');
+  await page.goto('/login');
+}
+
+/** Follows the link in the password mail that was just asked for. */
+async function choosePassword(page: Page, email: string, password: string) {
+  await expect.poll(() => lastMailTo(email)).toContain('/reset-password');
+  await page.goto(linkIn(await lastMailTo(email)));
+  await page.getByLabel('New password').fill(password);
+  await page.getByRole('button', { name: 'Save it' }).click();
+  await page.getByRole('link', { name: 'Log in' }).click();
+  await expect(page).toHaveURL('/login');
+}
+
+/** From someone who signs in with codes to someone who has a password, logged in with it. */
+async function addPassword(page: Page, email: string) {
+  await page.goto('/dashboard/settings/security');
+  await page.getByRole('button', { name: 'Email me a link' }).click();
+  await choosePassword(page, email, PASSWORD);
+  await logIn(page, email);
+  await expect(page).toHaveURL('/dashboard');
+}
+
+/** A new organizer, looking at their dashboard. */
+async function openStore(page: Page) {
+  const email = uniqueEmail('owner');
+  const slug = `the-back-room-${email.split(/[-@]/)[1]}`;
+  await page.goto('/signup');
+  await signUp(page, email, 'Asha Rao');
+  await expect(page).toHaveURL('/welcome');
+  await page.getByRole('textbox', { name: 'Organization name' }).fill('The Back Room');
+  await expect(page.getByRole('textbox', { name: 'Store address' })).toHaveValue('the-back-room');
+  await page.getByRole('textbox', { name: 'Store address' }).fill('dashboard');
+  await expect(page.getByRole('button', { name: 'Open the store' })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Store address' }).fill(slug);
+  await page.getByRole('button', { name: 'Open the store' }).click();
+  await expect(page).toHaveURL('/dashboard');
+  return { email, slug };
+}
+
+/** Someone the organizer invites, in a browser of their own. */
+async function inviteAndJoin(page: Page, browser: Browser, role: string, name: string) {
+  const email = uniqueEmail('member');
+  await page.getByRole('link', { name: 'Team', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await choose(page, 'Role', role);
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByRole('heading', { name: 'Invited' })).toBeVisible();
+
+  const theirs = await (await browser.newContext()).newPage();
+  await expect.poll(() => lastMailTo(email)).toContain('/invitations/');
+  await theirs.goto(linkIn(await lastMailTo(email)));
+  await theirs.getByRole('link', { name: 'Create an account' }).click();
+  await signUp(theirs, email, name);
+  await expect(theirs.getByText(role, { exact: true })).toBeVisible();
+  await theirs.getByRole('button', { name: 'Join' }).click();
+  await expect(theirs).toHaveURL('/dashboard');
+  return theirs;
+}
+
+test('a new organizer signs up, names the store and lands on a dashboard', async ({ page }) => {
+  const { slug } = await openStore(page);
+  await expect(page.getByRole('link', { name: 'The Back Room' })).toBeVisible();
+  await expect(page.getByText(/^No events yet/)).toBeVisible();
+  await page.getByRole('link', { name: 'Open store' }).click();
+  await expect(page).toHaveURL(`/${slug}`);
+});
+
+test('an invited person joins, and sees only what their role allows', async ({ page, browser }) => {
+  await openStore(page);
+  const gate = await inviteAndJoin(page, browser, 'Gate staff', 'Farah Khan');
+  await expect(gate.getByText(/^No events yet/)).toBeVisible();
+  await expect(gate.getByRole('link', { name: 'Team', exact: true })).toHaveCount(0);
+  await gate.goto('/dashboard/team');
+  await expect(gate.getByText('Your role cannot see the team')).toBeVisible();
+  await gate.goto('/dashboard/settings/organization');
+  await expect(gate.getByRole('textbox', { name: 'Name' })).toHaveCount(0);
+
+  // A change of role counts from the next page they open, and being removed ends it.
+  await page.reload();
+  await choose(page, 'Role of Farah Khan', 'Admin');
+  await page.getByRole('button', { name: 'Change the role of Farah Khan' }).click();
+  await expect(page.getByText('Farah Khan is now Admin')).toBeVisible();
+  await gate.goto('/dashboard/team');
+  await expect(gate.getByRole('button', { name: 'Send invitation' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove Farah Khan' }).click();
+  await page.getByRole('alertdialog', { name: 'Remove Farah Khan?' }).getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('Farah Khan was removed')).toBeVisible();
+  await gate.goto('/dashboard');
+  await expect(gate).toHaveURL('/welcome');
+});
+
+test('a password is added, forgotten and replaced, and the old one stops working', async ({ page }) => {
+  const { email } = await openStore(page);
+  await addPassword(page, email);
+  await logOut(page);
+  await page.getByRole('link', { name: 'Forgot it' }).click();
+  await expect(page).toHaveURL('/forgot-password');
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await page.getByRole('button', { name: 'Email me a link' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+  await choosePassword(page, email, 'another-long-password');
+  await logIn(page, email);
+  await expect(page.getByRole('alert').filter({ hasText: 'do not match' })).toBeVisible();
+  await logIn(page, email, 'another-long-password');
+  await expect(page).toHaveURL('/dashboard');
+});
+
+test('someone in two organizations switches between them', async ({ page }) => {
+  await openStore(page);
+  await page.getByRole('button', { name: 'Your account' }).click();
+  await page.getByRole('link', { name: 'Add an organization' }).click();
+  await page.getByRole('textbox', { name: 'Organization name' }).fill('Second Stage');
+  await page.getByRole('textbox', { name: 'Store address' }).fill(`second-${uniqueEmail('x').slice(2, 10)}`);
+  await page.getByRole('button', { name: 'Open the store' }).click();
+  await expect(page.getByRole('link', { name: 'Second Stage' })).toBeVisible();
+  await page.getByRole('button', { name: 'Your account' }).click();
+  await page.getByRole('button', { name: 'Switch to The Back Room' }).click();
+  await expect(page.getByRole('link', { name: 'The Back Room' })).toBeVisible();
+});
+
+test('settings change what they say they change', async ({ page }) => {
+  const { email } = await openStore(page);
+  await addPassword(page, email);
+  await page.getByRole('button', { name: 'Your account' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Asha R');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Preferences' }).click();
+  await choose(page, 'Theme', 'Dark');
+  await choose(page, 'Clock', '19:30');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('[data-theme]')).toHaveCSS('background-color', 'rgb(10, 9, 11)');
+  await expect(page.getByText(/It is .* \d\d:\d\d for you/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Security' }).click();
+  await expect(page.getByText('This device', { exact: true })).toBeVisible();
+  await page.getByLabel('Current password').fill('not-my-password');
+  await page.getByLabel('New password').fill('another-long-password');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByText('That is not your current password.')).toBeVisible();
+  await page.getByLabel('Current password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByText('Your other devices are signed out')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Organization' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('The Front Room');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('link', { name: 'The Front Room' })).toBeVisible();
+  await page.getByRole('button', { name: 'Your account' }).click();
+  await expect(page.getByText('Asha R', { exact: true })).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+});
+
+test('a passkey logs an organizer in', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await openStore(page);
+  await page.goto('/dashboard/settings/security');
+  await page.getByRole('button', { name: 'Add a passkey' }).click();
+  await expect(page.getByRole('button', { name: /^Remove/ })).toBeVisible();
+  await logOut(page);
+  await page.getByRole('button', { name: 'Use a passkey' }).click();
+  await expect(page).toHaveURL('/dashboard');
+});
+
+test('the dashboard lists events on sale, and is closed to strangers', async ({ page }) => {
+  const { email, name } = await showOnSale();
+  await page.goto('/dashboard/settings');
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, email);
+  await expect(page).toHaveURL('/dashboard/settings');
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
+});
+
+/** The first step of "Create event": what it is, and an evening of next month. */
+async function describeEvent(page: Page, name: string, day: number): Promise<void> {
+  await page.getByRole('textbox', { name: 'Event name' }).fill(name);
+  await choose(page, 'Category', 'Festival');
+  await page.getByRole('button', { name: /^Date/ }).click();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
+  await page.getByRole('combobox', { name: 'Start time' }).click();
+  await page.getByRole('option', { name: '7:30 pm' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+
+test('an organizer creates an event, changes the draft and puts it on sale for buyers to find', async ({ page, browser }) => {
+  await openStore(page);
+  const name = `Lamps ${uniqueEmail('x').slice(2, 10)}`;
+  await page.getByRole('link', { name: /create event/i }).first().click();
+  const goOn = page.getByRole('button', { name: 'Continue' });
+  await goOn.click();
+  await expect(page.getByText('Give the event a name.')).toBeVisible();
+  await describeEvent(page, name, 15);
+
+  // The first event of a store needs a venue as well
+  await page.getByRole('textbox', { name: 'Venue name' }).fill('Lamp Court');
+  await page.getByRole('combobox', { name: 'City' }).click();
+  await page.getByRole('combobox', { name: 'Search: City' }).fill('Hampi');
+  await page.getByRole('option', { name: /Hampi/ }).click();
+  await page.getByRole('textbox', { name: 'Places' }).fill('40');
+  await page.getByRole('button', { name: 'Save venue' }).click();
+  await expect(page.getByRole('radio', { name: /Lamp Court/ })).toBeChecked();
+  await goOn.click();
+  await page.getByRole('textbox', { name: 'Price' }).fill('499.50');
+  await goOn.click();
+  await expect(page.getByText('₹19,980 if every ticket sells')).toBeVisible();
+  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByText('Saved as a draft. Buyers cannot see it.')).toBeVisible();
+
+  // Leaving with something typed is asked about, and staying keeps it
+  await page.getByRole('link', { name: 'Change', exact: false }).first().click();
+  const field = page.getByRole('textbox', { name: 'Event name' });
+  await field.fill(`${name} again`);
+  await page.getByRole('link', { name: 'Cancel' }).click();
+  await page.getByRole('alertdialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Keep editing' }).click();
+  await expect(field).toHaveValue(`${name} again`);
+  for (let step = 0; step < 3; step++) await goOn.click();
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  await page.getByRole('alertdialog', { name: `Put ${name} again on sale?` }).getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByText('It is on sale.')).toBeVisible();
+
+  // For the next event there is a venue to choose, also after starting to add another
+  await page.goto('/dashboard/shows/new');
+  await describeEvent(page, 'Second night', 16);
+  await page.getByRole('button', { name: 'Add a new venue' }).click();
+  await page.getByRole('button', { name: 'Choose another instead' }).click();
+  await page.getByRole('radio', { name: /Lamp Court/ }).check();
+  await goOn.click();
+  await expect(page.getByRole('heading', { name: 'What does it cost?' })).toBeVisible();
+
+  const buyer = await (await browser.newContext()).newPage();
+  await buyer.goto(`/explore?${new URLSearchParams({ q: name })}`);
+  await buyer.getByRole('link', { name: new RegExp(`${name} again`) }).click();
+  await expect(buyer.getByRole('heading', { level: 1, name: `${name} again` })).toBeVisible();
+  await expect(buyer.getByText('₹499.50').first()).toBeVisible();
+});
+
+test('Back asks before it throws away an event, and one that could not go on sale is kept as a draft', async ({ page }) => {
+  await openStore(page);
+  await page.getByRole('link', { name: /create event/i }).first().click();
+  const field = page.getByRole('textbox', { name: 'Event name' });
+  await field.fill('Half a thought');
+  const question = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+  await page.goBack();
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(field).toHaveValue('Half a thought');
+  // Staying steps forward again, which takes the browser a moment
+  await page.waitForFunction(() => window.history.state?.inside === true);
+  await page.goBack();
+  await question.getByRole('button', { name: 'Leave' }).click();
+  await expect(page).toHaveURL('/dashboard');
+
+  await page.goto('/dashboard/shows/new');
+  await describeEvent(page, 'Lost Answer', 15);
+  await page.getByRole('textbox', { name: 'Venue name' }).fill('Lamp Court');
+  await page.getByRole('combobox', { name: 'City' }).click();
+  await page.getByRole('combobox', { name: 'Search: City' }).fill('Hampi');
+  await page.getByRole('option', { name: /Hampi/ }).click();
+  await page.getByRole('textbox', { name: 'Places' }).fill('40');
+  await page.getByRole('button', { name: 'Save venue' }).click();
+  await expect(page.getByRole('radio', { name: /Lamp Court/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('textbox', { name: 'Price' }).fill('0');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.route('**/publish', (route) => route.abort(), { times: 1 });
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  await page.getByRole('alertdialog', { name: 'Put Lost Answer on sale?' }).getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByText(/It is saved, but not on sale yet/)).toBeVisible();
+  await page.goto('/dashboard/shows?when=draft');
+  await expect(page.getByRole('link', { name: /Lost Answer/ })).toHaveCount(1);
+});
+
+test('a sale shows up backstage, and a refund undoes it', async ({ page, browser }) => {
+  const show = await showOnSale();
+  const theirs = await (await browser.newContext()).newPage();
+  await fakeRazorpay(theirs);
+  await theirs.goto(show.path);
+  await theirs.getByRole('link', { name: 'Sign in to choose' }).click();
+  const buyer = await signInWithCode(theirs);
+  await buySeat(theirs, 'B', 4);
+
+  await page.goto('/login?next=/dashboard/orders');
+  await page.getByRole('textbox', { name: 'Email' }).fill(show.email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, show.email);
+  await expect(page).toHaveURL('/dashboard/orders');
+  const order = page.getByRole('link', { name: new RegExp(buyer) });
+  await expect(order).toBeVisible();
+
+  // The box says what is searched for, also when that changes without typing
+  const box = page.getByRole('searchbox', { name: 'Email or order number' });
+  await box.fill('nobody@example.test');
+  await expect(page.getByText("Nothing for 'nobody@example.test'.")).toBeVisible();
+  await page.getByRole('link', { name: 'Orders', exact: true }).click();
+  await expect(box).toHaveValue('');
+  await expect(order).toBeVisible();
+
+  await page.goto(`/dashboard/shows/${show.eventId}`);
+  await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
+  await expect(page.getByText('1 of 20 sold, 19 free')).toBeVisible();
+  await order.click();
+  await expect(page.getByRole('heading', { level: 1, name: buyer })).toBeVisible();
+  await expect(page.getByText('Row B, seat 4')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Refund ₹2,500' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Refund ₹2,500?' });
+  // Until the order has been read again, it cannot be refunded a second time
+  const slow = Promise.withResolvers<void>();
+  await page.route(`**/v1/orders/*`, async (route) => {
+    await slow.promise;
+    await route.continue();
+  });
+  const asked = page.waitForResponse('**/v1/checkouts/*/refund');
+  await question.getByRole('button', { name: 'Refund ₹2,500' }).click();
+  expect((await asked).ok()).toBe(true);
+  for (const answer of ['Refund ₹2,500', 'Keep the order']) await expect(question.getByRole('button', { name: answer })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeVisible();
+  slow.resolve();
+  await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Refund ₹2,500' })).toHaveCount(0);
+
+  await theirs.goto('/tickets');
+  await expect(theirs.getByRole('heading', { name: 'Money coming back' })).toBeVisible();
+});
+
+test('a filter that has not been answered yet cannot be continued', async ({ page }) => {
+  const show = await showOnSale();
+  await page.goto('/login?next=/dashboard/orders');
+  await page.getByRole('textbox', { name: 'Email' }).fill(show.email);
+  const slow = Promise.withResolvers<void>();
+  // The real, empty list, made to look as if it goes on
+  await page.route('**/v1/orders?*', async (route) => {
+    if (route.request().url().includes('status=refunded')) await slow.promise;
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), nextCursor: 'more' } });
+  });
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await typeMailedCode(page, show.email);
+  const more = page.getByRole('button', { name: 'Show more' });
+  await expect(more).toBeVisible();
+
+  await page.getByRole('link', { name: 'Refunded' }).click();
+  await expect(more).toBeHidden();
+  slow.resolve();
+  await expect(more).toBeVisible();
+});

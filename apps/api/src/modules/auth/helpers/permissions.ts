@@ -1,30 +1,35 @@
 import { ForbiddenException } from '@nestjs/common';
+import { can, type Permission } from '@kataar/shared';
 import type { Principal } from '@/common/types/principal.js';
 
-/** Organization roles that may change settings, API keys, the catalog and inventory. */
-export const MANAGER_ROLES = new Set(['owner', 'admin']);
+/** Who has access is decided by people: a leaked API key must not be able to make itself permanent. */
+const NOT_FOR_API_KEYS: ReadonlySet<Permission> = new Set(['organization.update', 'team.manage', 'api_key.manage']);
 
-/** Venues, events and holds change only through owners, admins or the organization's own API keys. Members only read. */
-export function assertManager(principal: Principal): void {
-  switch (principal.kind) {
-    case 'api_key':
-      // ponytail: every org API key has full rights; add scoped keys (read-only, per-event) when an organizer
-      // needs to hand a key to a third party.
-      return;
-    case 'user':
-      if (MANAGER_ROLES.has(principal.role)) return;
-      throw new ForbiddenException('Only owners, admins and API keys can make this change');
-    case 'buyer':
-      throw new ForbiddenException('Buyers cannot act for the organization');
-  }
+/** Refuses a caller who may not do this for their organization. Which role may do what is in `@kataar/shared`. */
+export function assertCan(principal: Principal, permission: Permission): void {
+  if (!isAllowed(principal, permission)) throw new ForbiddenException(`You do not have the ${permission} permission in this organization`);
 }
 
 /**
- * Whose purchases this caller may act on: a buyer only their own (their user id), a manager every one (null).
- * Anyone else is refused.
+ * Whose purchases this caller may act on: a buyer only their own (their user id), staff with the permission every one
+ * (null). Anyone else is refused.
  */
-export function buyerScope(principal: Principal): string | null {
+export function buyerScope(principal: Principal, permission: Permission): string | null {
   if (principal.kind === 'buyer') return principal.userId;
-  assertManager(principal);
+  assertCan(principal, permission);
   return null;
+}
+
+/** For answers that leave something out instead of refusing. */
+export function isAllowed(principal: Principal, permission: Permission): boolean {
+  switch (principal.kind) {
+    case 'user':
+      return can(principal.role, permission);
+    case 'api_key':
+      // ponytail: every key may do all the rest; add scoped keys (read-only, per event) when an organizer needs to
+      // hand one to a third party.
+      return !NOT_FOR_API_KEYS.has(permission);
+    case 'buyer':
+      return false;
+  }
 }

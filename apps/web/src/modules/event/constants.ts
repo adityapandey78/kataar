@@ -1,6 +1,3 @@
-/** Before asking again for live availability; doubled at random, so viewers do not all return at once. */
-export const LIVE_RETRY_MS = 3_000;
-
 /** With a map to choose from, a list longer than this is folded away. */
 export const LONG_LIST = 12;
 

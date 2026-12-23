@@ -25,6 +25,7 @@ const api = spawn(process.execPath, ['dist/main.js'], {
   env: {
     ...process.env,
     NODE_ENV: 'test', // no sign-up limit: every test signs up an organizer from this one address
+    RATE_LIMIT_PER_MINUTE: '0', // likewise: dozens of buyers and organizers share it (http-protections has its own test)
     PORT: new URL(API_URL).port,
     WEB_URL,
     DATABASE_URL: stores.databaseUrl,

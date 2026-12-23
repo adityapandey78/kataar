@@ -1,5 +1,7 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
+import { ConfirmDialog } from '@/common/components/dialog';
+import { Digits } from '@/common/components/digits';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { placeOf, TicketObject } from '@/common/components/ticket';
@@ -65,9 +67,14 @@ function Status(props: CheckoutScreenProps) {
     case 'confirmed':
       return (
         <Outcome title={lines.length === 1 ? 'You are in' : `All ${lines.length} are yours`} body={`${plural(lines.length, 'ticket')} for ${event.name}. The entry code is in My tickets, ready for the gate.`}>
-          <ButtonLink href={`/${storeSlug}/tickets`} tone="rani">
-            See your tickets
-          </ButtonLink>
+          <div className="flex flex-wrap gap-3.5">
+            <ButtonLink href={props.ticketHref} tone="rani" className="max-sm:w-full">
+              Show ticket
+            </ButtonLink>
+            <ButtonLink href={props.exploreHref} className="max-sm:w-full">
+              Back to Explore
+            </ButtonLink>
+          </div>
         </Outcome>
       );
     case 'expired':
@@ -87,7 +94,8 @@ function Status(props: CheckoutScreenProps) {
   }
 }
 
-function Pay({ lines, totalMinor, currency, secondsLeft, state, error, onPay, onRelease }: CheckoutScreenProps) {
+function Pay({ lines, totalMinor, currency, secondsLeft, state, error, release, onPay, onRelease }: CheckoutScreenProps) {
+  const [asking, setAsking] = useState(false);
   const urgent = secondsLeft <= URGENT;
   const paying = state === 'paying';
   const free = totalMinor === 0;
@@ -97,7 +105,7 @@ function Pay({ lines, totalMinor, currency, secondsLeft, state, error, onPay, on
         <h1 className="text-xl font-bold tracking-[-0.01em] text-ink lg:text-2xl">{urgent ? 'Last minute to pay' : 'Held for you'}</h1>
         <p role="timer" className="display mt-1 text-[clamp(8rem,38vw,17rem)] !leading-[0.86]">
           <span key={urgent ? secondsLeft : 'calm'} className={`inline-block origin-left ${urgent ? 'urgent' : ''}`}>
-            <Digits text={formatCountdown(secondsLeft)} />
+            <Digits>{formatCountdown(secondsLeft)}</Digits>
           </span>
         </p>
         <Queue total={60} left={secondsLeft > 0 ? ((secondsLeft - 1) % 60) + 1 : 0} className="mt-5 lg:h-7" />
@@ -120,10 +128,22 @@ function Pay({ lines, totalMinor, currency, secondsLeft, state, error, onPay, on
           {payLabel(paying, free, formatMoney(totalMinor, currency))}
         </Button>
         {!paying && (
-          <button type="button" onClick={onRelease} className="mt-3 -mb-2 min-h-11 w-full font-semibold text-mute hover:text-ink">
+          <button type="button" onClick={() => setAsking(true)} className="mt-3 -mb-2 min-h-11 w-full font-semibold text-mute hover:text-ink">
             Let these tickets go
           </button>
         )}
+        <ConfirmDialog
+          open={asking && !paying}
+          danger
+          title="Let these tickets go?"
+          body="They go back on sale at once, and someone else may take them."
+          confirmLabel="Let them go"
+          cancelLabel="Keep them"
+          busy={release.busy}
+          error={release.error}
+          onConfirm={onRelease}
+          onCancel={() => setAsking(false)}
+        />
       </div>
     </div>
   );
@@ -140,20 +160,6 @@ function warning(secondsLeft: number): string {
   if (secondsLeft <= URGENT) return 'One minute left to pay';
   if (secondsLeft <= 180) return 'Three minutes left to pay';
   return '';
-}
-
-/** The display face has no fixed-width figures, so each digit gets its own cell and the clock does not shiver. */
-function Digits({ text }: { text: string }) {
-  return (
-    <>
-      <span className="sr-only">{text}</span>
-      {Array.from(text, (character, i) => (
-        <span key={i} aria-hidden className={`inline-block text-center ${character === ':' ? 'w-[0.29em]' : 'w-[0.53em]'} ${i === 0 ? '!text-left' : ''}`}>
-          {character}
-        </span>
-      ))}
-    </>
-  );
 }
 
 function Outcome({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {

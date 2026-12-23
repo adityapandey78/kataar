@@ -135,6 +135,7 @@ export interface TestStore {
   t: TestApp;
   organizer: Organizer;
   driver: CheckoutDriver;
+  fake: FakePaymentProviders;
   /** The store's route prefix. */
   store: string;
   close(): Promise<void>;
@@ -149,5 +150,5 @@ export async function openTestStore(name: string): Promise<TestStore> {
     await t.app.close();
     await fake.close();
   };
-  return { t, organizer, driver: new CheckoutDriver(t, organizer, fake), store: `/v1/store/${organizer.slug}`, close };
+  return { t, organizer, fake, driver: new CheckoutDriver(t, organizer, fake), store: `/v1/store/${organizer.slug}`, close };
 }

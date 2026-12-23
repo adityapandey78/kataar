@@ -4,7 +4,7 @@ import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import '@/app/globals.css';
 
-export const metadata: Metadata = { title: { default: 'Kataar', template: '%s | Kataar' }, description: 'Tickets for the shows everyone wants.' };
+export const metadata: Metadata = { title: { default: 'Kataar', template: '%s | Kataar' }, description: 'Tickets for the events everyone wants.' };
 export const viewport: Viewport = { themeColor: '#0a090b', colorScheme: 'dark', viewportFit: 'cover' };
 
 const display = Rozha_One({ weight: '400', subsets: ['latin', 'latin-ext', 'devanagari'], variable: '--font-rozha' });

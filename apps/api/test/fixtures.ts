@@ -70,13 +70,14 @@ export async function publishedEvent(
   api: Organizer['api'],
   venueBody: object = smallTheatre,
   eventOverrides: Record<string, unknown> = {},
+  floorPriceMinor = 99_900,
 ): Promise<PublishedEvent> {
   const venue = await api('POST', '/v1/venues', venueBody);
   if (venue.statusCode !== 201) throw new Error(`Venue failed: ${venue.body}`);
   const venueJson = venue.json<VenueResponse>();
   const ticketTypes = venueJson.sections.map((section) => ({
     name: section.name,
-    priceMinor: section.kind === 'reserved' ? 250_000 : 99_900,
+    priceMinor: section.kind === 'reserved' ? 250_000 : floorPriceMinor,
     currency: 'INR',
     sectionIds: [section.id],
   }));

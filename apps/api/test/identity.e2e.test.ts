@@ -1,12 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  Client,
-  createTestApp,
-  PASSWORD,
-  signUpVerified,
-  type TestApp,
-  uniqueEmail,
-} from '@test/support.js';
+import { type Client, createOrganizer, createTestApp, inviteMember, signUp, type TestApp, uniqueEmail } from '@test/support.js';
 
 interface AuditEvent {
   orgId: string;
@@ -39,7 +32,7 @@ describe('identity, organizations and API keys (e2e)', () => {
     t.http.inject({ method: 'GET', url, headers: { authorization: `Bearer ${key}` } });
 
   it('takes an organizer from sign-up to a working API key, with an audit trail', async () => {
-    const owner = await signUpVerified(t, uniqueEmail('owner'), 'Asha Rao');
+    const owner = await signUp(t, uniqueEmail('owner'), 'Asha Rao');
     const orgId = await createOrg(owner, 'Rang Concerts');
 
     const me = await owner.request('GET', '/v1/me');
@@ -66,11 +59,11 @@ describe('identity, organizations and API keys (e2e)', () => {
   });
 
   it('keeps organizations apart', async () => {
-    const ownerA = await signUpVerified(t, uniqueEmail('a'), 'Owner A');
+    const ownerA = await signUp(t, uniqueEmail('a'), 'Owner A');
     const orgA = await createOrg(ownerA, 'Org A');
     const keyA = await createKey(ownerA);
 
-    const ownerB = await signUpVerified(t, uniqueEmail('b'), 'Owner B');
+    const ownerB = await signUp(t, uniqueEmail('b'), 'Owner B');
     const orgB = await createOrg(ownerB, 'Org B');
     const keyB = await createKey(ownerB);
 
@@ -91,24 +84,15 @@ describe('identity, organizations and API keys (e2e)', () => {
   });
 
   it('lets only owners and admins manage API keys', async () => {
-    const owner = await signUpVerified(t, uniqueEmail('owner'), 'Owner');
-    await createOrg(owner, 'Team Org');
-    const memberEmail = uniqueEmail('member');
+    const organizer = await createOrganizer(t);
+    const support = await inviteMember(t, organizer, 'support');
+    expect((await support.request('POST', '/v1/api-keys', { body: { name: 'sneaky' } })).statusCode).toBe(403);
 
-    const invite = await owner.request('POST', '/v1/auth/organization/invite-member', {
-      body: { email: memberEmail, role: 'member' },
-    });
-    expect(invite.statusCode).toBe(200);
-    const invitationId = t.mail.linkSentTo(memberEmail).pathname.split('/').pop() ?? '';
+    const admin = await inviteMember(t, organizer, 'admin');
+    const { id } = await createKey(admin);
+    expect((await admin.request('DELETE', `/v1/api-keys/${id}`)).statusCode).toBe(204);
 
-    const member = await signUpVerified(t, memberEmail, 'Member');
-    const accepted = await member.request('POST', '/v1/auth/organization/accept-invitation', { body: { invitationId } });
-    expect(accepted.statusCode).toBe(200);
-
-    expect((await member.request('GET', '/v1/me')).json()).toMatchObject({ principal: { role: 'member' } });
-    expect((await member.request('POST', '/v1/api-keys', { body: { name: 'sneaky' } })).statusCode).toBe(403);
-
-    const { key } = await createKey(owner);
+    const { key } = await createKey(organizer.owner);
     const keyMakingKey = await t.http.inject({
       method: 'POST',
       url: '/v1/api-keys',
@@ -118,17 +102,11 @@ describe('identity, organizations and API keys (e2e)', () => {
     expect(keyMakingKey.statusCode).toBe(403);
   });
 
-  it('refuses unverified, unauthenticated and malformed requests', async () => {
-    const email = uniqueEmail('unverified');
-    const client = new Client(t.http);
-    await client.request('POST', '/v1/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Nope' } });
-    const signIn = await client.request('POST', '/v1/auth/sign-in/email', { body: { email, password: PASSWORD } });
-    expect(signIn.statusCode).toBe(403);
-
+  it('refuses unauthenticated and malformed requests', async () => {
     expect((await t.http.inject({ method: 'GET', url: '/v1/me' })).statusCode).toBe(401);
     expect((await withKey('kt_not-a-real-key', '/v1/me')).statusCode).toBe(401);
 
-    const owner = await signUpVerified(t, uniqueEmail('owner'), 'Owner');
+    const owner = await signUp(t, uniqueEmail('owner'), 'Owner');
     // Signed in but no organization yet.
     expect((await owner.request('GET', '/v1/me')).statusCode).toBe(403);
     await createOrg(owner, 'Validation Org');

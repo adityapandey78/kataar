@@ -1,0 +1,24 @@
+import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
+import type { ShowList, ShowSales } from '@kataar/shared';
+import type { Principal } from '@/common/types/principal.js';
+import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
+import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
+import { ShowsService } from '@/modules/sales/services/shows.service.js';
+
+/** The whole team may see how shows sell; only those who may see orders see the money. */
+@Controller('v1/events')
+@UseGuards(PrincipalGuard)
+export class ShowsController {
+  constructor(private readonly shows: ShowsService) {}
+
+  @Get()
+  list(@CurrentPrincipal() principal: Principal, @Query() query: ShowsQueryDto): Promise<ShowList> {
+    return this.shows.list(principal, query);
+  }
+
+  @Get(':id/sales')
+  sales(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string): Promise<ShowSales> {
+    return this.shows.sales(principal, id);
+  }
+}

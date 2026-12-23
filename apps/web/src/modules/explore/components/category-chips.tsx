@@ -1,0 +1,37 @@
+import Link from 'next/link';
+import { EVENT_CATEGORIES } from '@kataar/shared';
+import { CATEGORIES } from '@/common/constants/categories';
+import { exploreHref } from '@/modules/explore/helpers/filters';
+import type { Filters } from '@/modules/explore/types';
+
+/** Links, so that each category has an address a search engine and a new tab can open. */
+export function CategoryChips({ filters, onChoose }: { filters: Filters; onChoose(next: Filters): void }) {
+  return (
+    <nav aria-label="Categories" className="explore-chips">
+      <ul className="flex w-max gap-2 lg:w-auto lg:flex-wrap">
+        {[null, ...EVENT_CATEGORIES].map((category) => {
+          const next = { ...filters, category };
+          return (
+            <li key={category}>
+              <Link
+                href={exploreHref(next)}
+                prefetch={false}
+                aria-current={filters.category === category ? 'true' : undefined}
+                className="explore-chip"
+                onClick={(event) => {
+                  // A new tab or window is the browser's to open
+                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  event.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+                  if (filters.category !== category) onChoose(next);
+                }}
+              >
+                {category ? CATEGORIES[category].many : 'All'}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

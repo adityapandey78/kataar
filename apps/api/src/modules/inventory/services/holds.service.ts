@@ -38,7 +38,7 @@ export class HoldsService {
   /** When expired holds may be what is in the way, takes them back and tries once more. */
   async place(principal: Principal, eventId: string, input: PlaceHoldDto) {
     const { orgId } = principal;
-    const buyerId = buyerScope(principal);
+    const buyerId = buyerScope(principal, 'sale.operate');
     try {
       return await this.placeOnce(orgId, eventId, buyerId, input);
     } catch (error) {
@@ -105,7 +105,7 @@ export class HoldsService {
   }
 
   async release(principal: Principal, holdId: string): Promise<void> {
-    const buyerId = buyerScope(principal);
+    const buyerId = buyerScope(principal, 'sale.operate');
     const freed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const hold = await lockHold(tx, holdId, buyerId);
       switch (releaseAction(hold.status)) {

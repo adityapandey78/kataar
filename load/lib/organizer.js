@@ -1,6 +1,6 @@
-// Shared k6 setup: signs up a fresh organizer through the real API (email verification via Mailpit),
+// Shared k6 setup: signs up a fresh organizer through the real API (the emailed code is read from Mailpit),
 // creates an organization and an API key, builds the venue and puts an event on sale.
-import { fail } from 'k6';
+import { fail, sleep } from 'k6';
 import http from 'k6/http';
 
 export const API = __ENV.API_URL || 'http://host.docker.internal:4100';
@@ -21,19 +21,25 @@ export function authOnly(apiKey) {
   return { headers: { authorization: `Bearer ${apiKey}` } };
 }
 
+/** The API answers before the mail is sent, so this looks a few times. */
+function mailedCode(email) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const search = expectStatus(http.get(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`), 200, 'mail search');
+    const id = search.json('messages.0.ID');
+    if (id) return expectStatus(http.get(`${MAILPIT}/api/v1/message/${id}`), 200, 'mail read').json('Text').match(/\b\d{8}\b/)[0];
+    sleep(0.25);
+  }
+  return fail('No sign-in code arrived');
+}
+
 /** Returns an API key for a brand-new organization. */
 export function createOrganizer() {
   const email = `load-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
   const browser = { headers: { 'content-type': 'application/json', origin: WEB_ORIGIN } };
 
-  const signUp = http.post(`${API}/v1/auth/sign-up/email`, JSON.stringify({ email, password: 'load-test-password-123', name: 'Load Test' }), browser);
-  expectStatus(signUp, 200, 'sign-up');
-
-  const search = expectStatus(http.get(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`), 200, 'mail search');
-  const message = expectStatus(http.get(`${MAILPIT}/api/v1/message/${search.json('messages.0.ID')}`), 200, 'mail read');
-  // The mailed link names the API's public URL; reach the same path from inside this container.
-  const link = message.json('Text').match(/https?:\/\/\S+/)[0].replace(/^https?:\/\/[^/]+/, API);
-  expectStatus(http.get(link, { redirects: 0 }), 302, 'email verification');
+  const auth = (path, body) => http.post(`${API}/v1/auth/${path}`, JSON.stringify(body), browser);
+  expectStatus(auth('email-otp/send-verification-otp', { email, type: 'sign-in' }), 200, 'sign-in code');
+  expectStatus(auth('sign-in/email-otp', { email, otp: mailedCode(email) }), 200, 'sign-in');
 
   const org = http.post(`${API}/v1/auth/organization/create`, JSON.stringify({ name: 'Load Test Org', slug: `load-${Date.now()}` }), browser);
   expectStatus(org, 200, 'organization');

@@ -1,5 +1,8 @@
 export interface SignInScreenProps {
-  storeName: string;
+  /** Null for the sign-in of no store in particular. */
+  storeName: string | null;
+  /** For someone who does not want to yet; null in a store. */
+  lookAroundHref: string | null;
   /** `email`: ask for the address. `code`: an 8-digit code was sent to `email`. */
   step: 'email' | 'code';
   email: string;
@@ -14,3 +17,5 @@ export interface SignInScreenProps {
   onChangeEmail(): void;
   onPasskey(): void;
 }
+
+export type CodeStepProps = Pick<SignInScreenProps, 'email' | 'busy' | 'resendIn' | 'onCode' | 'onResend' | 'onChangeEmail'>;

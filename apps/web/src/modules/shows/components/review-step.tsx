@@ -1,0 +1,75 @@
+import type { ReactNode } from 'react';
+import { Poster } from '@/common/components/poster';
+import { TextButton } from '@/common/components/text-button';
+import { CATEGORIES } from '@/common/constants/categories';
+import { eventDate, formatMoney, formatPrice, plural } from '@/common/helpers/format';
+import { CURRENCY, type EventForm, ifAllSell, placesOf, startOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import type { Venue } from '@/modules/shows/services/shows-api';
+
+const SECTIONS_NAMED = 4;
+
+export function ReviewStep({ form, venue, seed, onChange }: { form: EventForm; venue: Venue; seed: string; onChange(step: Step): void }) {
+  const { weekday, day, month, year, time } = eventDate(new Date(startOf(form, venue)!).toISOString(), venue.timezone);
+  const types = ticketTypes(form, venue);
+  const worth = ifAllSell(types);
+  return (
+    <div className="grid gap-9">
+      <Poster seed={seed} name={form.name.trim()} className="aspect-[4/5] w-full max-w-72 lg:hidden" />
+      <Part title="Details" step="details" onChange={onChange}>
+        <p className="display text-[2.25rem] !leading-none break-words">{form.name.trim()}</p>
+        <p className="mt-3 text-lg">{form.category && CATEGORIES[form.category].one}</p>
+        <p className="figures text-lg">
+          {weekday}, {day} {month} {year}, {time}
+        </p>
+        {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
+      </Part>
+      <Part title="Venue" step="venue" onChange={onChange}>
+        <p className="text-lg font-bold break-words">{venue.name}</p>
+        {venue.city && <p className="text-mute">{venue.city}</p>}
+      </Part>
+      <Part title="Tickets" step="tickets" onChange={onChange}>
+        <ul className="divide-y divide-line border-b border-line">
+          {types.map(({ name, priceMinor, sections }) => (
+            <li key={name} className="flex items-baseline justify-between gap-5 py-3 first:pt-0">
+              <span className="min-w-0">
+                <span className="block text-[1.0625rem] font-bold break-words">{name}</span>
+                <span className="block break-words text-mute">
+                  {sectionWords(sections, name)}
+                  {plural(placesOf(sections), 'place')}
+                </span>
+              </span>
+              <span className="figures text-lg font-bold">{formatPrice(priceMinor, CURRENCY)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="figures mt-4 text-lg leading-snug">
+          <strong>{plural(venue.capacity, 'place')}.</strong> {worth > 0 ? `${formatMoney(worth, CURRENCY)} if every ticket sells, before Kataar's fee.` : 'All of them free.'}
+        </p>
+        <p className="mt-1 text-mute">
+          Up to {plural(form.maxTickets, 'ticket')} in one order, {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.
+        </p>
+      </Part>
+    </div>
+  );
+}
+
+/** Which sections a ticket is for, unless its name says so already. */
+function sectionWords(sections: Venue['sections'], name: string): string {
+  if (sections.length === 1 && sections[0]!.name === name) return '';
+  if (sections.length > SECTIONS_NAMED) return `${sections.length} sections, `;
+  return `${sections.map((section) => section.name).join(', ')}. `;
+}
+
+function Part({ title, step, onChange, children }: { title: string; step: Step; onChange(step: Step): void; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="border-t border-line pt-4">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="font-semibold text-mute">{title}</h3>
+        <TextButton aria-label={`Change ${title.toLowerCase()}`} onClick={() => onChange(step)}>
+          Change
+        </TextButton>
+      </div>
+      {children}
+    </section>
+  );
+}

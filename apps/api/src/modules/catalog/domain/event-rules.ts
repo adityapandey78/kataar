@@ -1,4 +1,4 @@
-import type { EventStatus } from '@kataar/shared';
+import { type EventStatus, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 export interface TicketTypeSpec {
@@ -15,7 +15,7 @@ export interface EventSettings {
 
 const DEFAULT_SETTINGS: EventSettings = { holdTtlSeconds: 480, maxTicketsPerHold: 10 };
 const HOLD_TTL = { min: 60, max: 3600 };
-const MAX_TICKETS = { min: 1, max: 50 };
+const MAX_TICKETS = { min: 1, max: MAX_TICKETS_PER_HOLD };
 
 /** Every section of the venue must be sold under exactly one ticket type, and all prices share one currency. */
 export function validateTicketTypes(venueSectionIds: string[], ticketTypes: TicketTypeSpec[]): void {
@@ -83,6 +83,18 @@ export function validateEventSettings(input: Partial<EventSettings>): EventSetti
 export function nextStatusOnPublish(status: EventStatus): EventStatus {
   if (status !== 'draft') throw new ConflictError('event.not_draft', `Only a draft event can be published (it is ${status})`);
   return 'on_sale';
+}
+
+/** Someone may have bought at the date and prices of an event that has been on sale. */
+export function assertCanChange(status: EventStatus): void {
+  if (status !== 'draft') throw new ConflictError('event.not_draft', `Only a draft event can be changed (it is ${status})`);
+}
+
+/** `seen` is the version someone acts on. Without one they accept whatever is there. */
+export function assertUnchanged(version: string, seen: string | undefined): void {
+  if (seen !== undefined && seen !== version) {
+    throw new ConflictError('event.changed', 'Someone changed this event after you opened it. Open it again to see it as it is now.');
+  }
 }
 
 export function assertStartsInFuture(startsAt: Date, now: Date): void {

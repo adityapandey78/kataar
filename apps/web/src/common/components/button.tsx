@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
-type Tone = 'rani' | 'plain';
+type Tone = 'rani' | 'plain' | 'quiet' | 'danger';
 interface Look {
   tone?: Tone;
   size?: 'small';

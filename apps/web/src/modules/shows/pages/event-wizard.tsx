@@ -1,0 +1,312 @@
+'use client';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Button } from '@/common/components/button';
+import { ConfirmDialog } from '@/common/components/dialog';
+import { Notice } from '@/common/components/notice';
+import { Page } from '@/common/components/page';
+import { Poster } from '@/common/components/poster';
+import { ActionLink } from '@/common/components/text-button';
+import { CATEGORIES } from '@/common/constants/categories';
+import { useAccount } from '@/common/hooks/use-account';
+import { useAction } from '@/common/hooks/use-action';
+import { ApiError, messageOf } from '@/common/services/api';
+import { DetailsStep } from '@/modules/shows/components/details-step';
+import { NewVenue } from '@/modules/shows/components/new-venue';
+import { ReviewStep } from '@/modules/shows/components/review-step';
+import { StepsBar } from '@/modules/shows/components/steps-bar';
+import { TicketsStep } from '@/modules/shows/components/tickets-step';
+import { VenueStep } from '@/modules/shows/components/venue-step';
+import { type Errors, errorsIn, type EventForm, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
+import { putOnSale } from '@/modules/shows/constants/put-on-sale';
+import { type News, tell } from '@/modules/shows/helpers/news';
+import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
+import { changeShow, createShow, createVenue, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
+
+const HEADINGS: Readonly<Record<Step, string>> = { details: 'What is it?', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
+/** A pause in typing this long, and the drawing follows the name. */
+const REDRAW_MS = 600;
+const NO_NAME = 'Your event';
+
+interface Props {
+  title: string;
+  initial: EventForm;
+  /** The draft that is changed, as it was opened; null for a new event. */
+  draft: Pick<Setup, 'id' | 'version'> | null;
+  venues: Venue[] | undefined;
+  venuesError: string | null;
+  onRetryVenues(): unknown;
+}
+
+const isEmpty = (errors: Errors) => Object.keys(errors).length === 0;
+const only = (errors: Errors, shown: (field: string) => boolean): Errors => Object.fromEntries(Object.entries(errors).filter(([field]) => shown(field)));
+
+export function EventWizard({ title, initial, draft, venues: loaded, venuesError, onRetryVenues }: Props) {
+  const router = useRouter();
+  const asked = useSearchParams().get('step');
+  const { account } = useAccount();
+  const [form, setForm] = useState(initial);
+  const [added, setAdded] = useState<Venue[]>([]);
+  const [venueForm, setVenueForm] = useState<VenueForm>(EMPTY_VENUE);
+  const [adding, setAdding] = useState(false);
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [now, setNow] = useState(() => Date.now());
+  const [asking, setAsking] = useState(false);
+  const [refusal, setRefusal] = useState<ReactNode>(null);
+  const saving = useAction();
+  const savingVenue = useAction();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  const venues = loaded || added.length > 0 ? [...added, ...(loaded ?? []).filter(({ id }) => !added.some((venue) => venue.id === id))] : undefined;
+  const venue = venues?.find(({ id }) => id === form.venueId) ?? null;
+  const step = reachable(asked, form, venue, now);
+  const last = reachable('review', form, venue, now);
+  const at = STEPS.indexOf(step);
+  const formOpen = adding || (!venue && (venues?.length === 0 || (venuesError !== null && !venues)));
+
+  const venueDirty = JSON.stringify(venueForm) !== JSON.stringify(EMPTY_VENUE);
+  const eventDirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const guard = useLeaveGuard(eventDirty || venueDirty);
+
+  // The address may ask for a step that cannot be shown yet. Left alone, it would jump there once it can.
+  useEffect(() => {
+    if (asked !== null && asked !== step) window.history.replaceState(window.history.state, '', addressOf(step));
+  }, [asked, step]);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    window.scrollTo({ top: 0 });
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  const change = (part: Partial<EventForm>) => setForm((current) => ({ ...current, ...part }));
+  const leaveField = (field: string) => setLeft((fields) => (fields.has(field) ? fields : new Set(fields).add(field)));
+  const errors = only(errorsIn(step, form, venue, now), (field) => left.has(step) || left.has(field));
+  const errorsOfVenue = only(venueErrors(venueForm), (field) => left.has('new-venue') || left.has(`venue:${field}`));
+
+  /** Says everything that is wrong, and goes to the first of it. */
+  const showErrors = (what: string) => {
+    flushSync(() => leaveField(what));
+    body.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-wrong]')?.focus();
+  };
+  const goTo = (next: Step) => {
+    // Back to where one came from is the browser's Back, so that Back never goes round in circles
+    if (window.history.state?.from === next) window.history.back();
+    else window.history.pushState({ inside: true, from: step }, '', addressOf(next));
+  };
+  const goOn = () => {
+    const moment = Date.now();
+    setNow(moment);
+    if (isEmpty(errorsIn(step, form, venue, moment))) return goTo(STEPS[at + 1]!);
+    if (step === 'venue' && formOpen) flushSync(() => leaveField('new-venue'));
+    showErrors(step);
+  };
+
+  const saveVenue = async () => {
+    if (!isEmpty(venueErrors(venueForm))) return showErrors('new-venue');
+    await savingVenue.run(async () => {
+      const saved = await createVenue(toVenueBody(venueForm));
+      // Drawn at once, so that the keyboard can move to the new venue in the list
+      flushSync(() => {
+        setAdded((others) => [saved, ...others]);
+        change({ venueId: saved.id });
+        setVenueForm(EMPTY_VENUE);
+        setAdding(false);
+      });
+      body.current?.querySelector<HTMLElement>('input[name="venue"]:checked')?.focus();
+      setLeft((fields) => new Set([...fields].filter((field) => field !== 'new-venue' && !field.startsWith('venue:'))));
+    });
+  };
+
+  const closeVenueForm = () => {
+    flushSync(() => setAdding(false));
+    body.current?.querySelector('input')?.focus();
+  };
+
+  const finish = (id: string, news: News) => {
+    tell(id, news);
+    guard.release();
+    router.replace(`/dashboard/shows/${id}`);
+  };
+  const save = async (publish: boolean) => {
+    if (!venue) return;
+    const moment = Date.now();
+    setNow(moment);
+    if (!isEmpty(errorsIn('details', form, venue, moment))) {
+      setAsking(false);
+      return leaveField('details');
+    }
+    setRefusal(null);
+    await saving.run(async () => {
+      let saved = draft;
+      try {
+        const sent = toBody(form, venue);
+        if (saved === null) saved = await createShow(sent);
+        else if (eventDirty) saved = await changeShow(saved, sent);
+      } catch (error) {
+        setAsking(false);
+        if (error instanceof ApiError && error.code === 'event.starts_in_past') {
+          // Its clock counts, not this one: by that clock the start is over, which leads back to the first step
+          setNow(startOf(form, venue)!);
+          return leaveField('details');
+        }
+        setRefusal(draft === null && !(error instanceof ApiError) ? <Unsure /> : messageOf(error));
+        return;
+      }
+      if (!publish) return finish(saved.id, { kind: draft === null ? 'draft' : 'changed' });
+      try {
+        await publishShow(saved.id, saved.version);
+        finish(saved.id, { kind: 'on_sale' });
+      } catch (error) {
+        finish(saved.id, { kind: 'not_on_sale', message: messageOf(error) });
+      }
+    });
+  };
+
+  const name = form.name.trim();
+  const seed = useSettled(name) || NO_NAME;
+  const posterSeed = draft?.id ?? seed;
+  return (
+    <Page showId={posterSeed}>
+      <div className="grid gap-x-20 lg:grid-cols-[minmax(0,42rem)_minmax(0,20rem)] lg:justify-between">
+        {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only keeps the keyboard where it is */}
+        <div className="min-w-0" onMouseDown={keepField}>
+          <div className="mb-4 flex items-center justify-between gap-6">
+            <h1 className="min-w-0 truncate text-lg font-bold">{title}</h1>
+            <ActionLink href="/dashboard/shows">Cancel</ActionLink>
+          </div>
+          <StepsBar step={step} last={last} onStep={goTo} />
+          <h2 ref={heading} tabIndex={-1} className="display mt-9 mb-8 text-[clamp(3rem,13vw,4rem)] outline-none lg:mt-12 lg:text-[5rem]">
+            {HEADINGS[step]}
+          </h2>
+          <div ref={body} className="grid gap-6">
+            {step === 'details' && <DetailsStep form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+            {step === 'venue' && (
+              <VenueStep
+                venues={venues}
+                loadError={venuesError}
+                onRetry={onRetryVenues}
+                chosen={form.venueId}
+                error={errors.venue && (formOpen ? 'Save this venue first.' : errors.venue)}
+                onChoose={(venueId) => {
+                  change({ venueId });
+                  setAdding(false);
+                }}
+                onAdd={() => {
+                  flushSync(() => {
+                    setAdding(true);
+                    change({ venueId: null });
+                  });
+                  body.current?.querySelector('input')?.focus();
+                }}
+                adding={
+                  formOpen ? (
+                    <NewVenue
+                      form={venueForm}
+                      errors={errorsOfVenue}
+                      ownCities={(venues ?? []).map(({ city }) => city)}
+                      busy={savingVenue.busy}
+                      error={savingVenue.error}
+                      onChange={setVenueForm}
+                      leaveField={(field) => leaveField(`venue:${field}`)}
+                      onSave={() => void saveVenue()}
+                      onCancel={venues && venues.length > 0 ? closeVenueForm : null}
+                    />
+                  ) : undefined
+                }
+              />
+            )}
+            {step === 'tickets' && venue && <TicketsStep form={form} venue={venue} errors={errors} change={change} leaveField={leaveField} />}
+            {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} onChange={goTo} />}
+          </div>
+          {refusal && (
+            <div className="mt-8">
+              <Notice error>{refusal}</Notice>
+            </div>
+          )}
+          <div className="step-buttons">
+            {at > 0 && (
+              <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
+                Back
+              </Button>
+            )}
+            {step === 'review' ? (
+              <>
+                <Button tone="quiet" className="ml-auto" busy={saving.busy && !asking} onClick={() => void save(false)}>
+                  {draft === null ? 'Save as draft' : 'Save changes'}
+                </Button>
+                <Button disabled={saving.busy} onClick={() => setAsking(true)}>
+                  Put on sale
+                </Button>
+              </>
+            ) : (
+              <Button className="ml-auto max-sm:grow" onClick={goOn}>
+                Continue
+              </Button>
+            )}
+          </div>
+        </div>
+        <aside aria-label="Its poster" className="max-lg:hidden">
+          <div className="sticky top-10">
+            <Poster seed={posterSeed} name={name || NO_NAME} className="aspect-[4/5] w-full" />
+            <p className="mt-5 min-h-6 font-bold">{form.category && CATEGORIES[form.category].one}</p>
+            {draft === null && <p className="mt-1 text-[0.9375rem] text-mute">The final artwork is drawn when you save.</p>}
+          </div>
+        </aside>
+      </div>
+      <ConfirmDialog
+        open={asking}
+        {...putOnSale(name)}
+        confirmLabel="Put on sale"
+        cancelLabel="Not yet"
+        busy={saving.busy}
+        onConfirm={() => void save(true)}
+        onCancel={() => setAsking(false)}
+      />
+      <ConfirmDialog
+        open={guard.asking}
+        danger
+        title="Leave without saving?"
+        body="What you typed for this event will be lost."
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        onConfirm={guard.leave}
+        onCancel={guard.stay}
+      />
+    </Page>
+  );
+}
+
+/**
+ * Pressing a button must not leave the field first: an error would appear under that field, move the button away from
+ * under the pointer, and the press would hit nothing.
+ */
+const keepField = (event: MouseEvent) => {
+  if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+};
+
+const addressOf = (step: Step) => (step === 'details' ? window.location.pathname : `${window.location.pathname}?step=${step}`);
+
+const Unsure = () => (
+  <>
+    We could not tell whether it was saved. Look under{' '}
+    <a href="/dashboard/shows?when=draft" target="_blank" rel="noreferrer" className="font-bold underline underline-offset-3">
+      Drafts
+    </a>{' '}
+    before you try again.
+  </>
+);
+
+/** The value once it has stopped changing. */
+function useSettled(value: string): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), REDRAW_MS);
+    return () => clearTimeout(timer);
+  }, [value]);
+  return settled;
+}

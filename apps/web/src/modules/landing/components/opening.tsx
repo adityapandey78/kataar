@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Poster } from '@/common/components/poster';
-import { useEvery, useVisible } from '@/modules/landing/hooks/use-visible';
+import { useEvery } from '@/common/hooks/use-every';
+import { useVisible } from '@/modules/landing/hooks/use-visible';
 import { FIRST_SHOW, useShow } from '@/modules/landing/components/show';
+import { OpenStore, organizationOf, useVisitor } from '@/modules/landing/components/visitor';
 
 const EXAMPLES = [FIRST_SHOW, 'Basement Techno', 'Kathak by Candlelight', 'Garba on the Pier', 'Open Mic Sunday'];
 const EXAMPLE_MS = 3_600;
@@ -12,8 +14,10 @@ const EXAMPLE_MS = 3_600;
 const SETTLE_MS = 420;
 const STACK = 4;
 
-export function Opening({ demoStore }: { demoStore: string | undefined }) {
+export function Opening() {
   const { name, seed, setName, setSeed } = useShow();
+  const visitor = useVisitor();
+  const organization = organizationOf(visitor);
   const [typed, setTyped] = useState<string | null>(null);
   const [stack, setStack] = useState([{ key: 0, seed }]);
   const [section, visible] = useVisible<HTMLElement>();
@@ -46,17 +50,24 @@ export function Opening({ demoStore }: { demoStore: string | undefined }) {
   return (
     <section ref={section} id="top" className="land-ground relative z-10 flex min-h-svh flex-col">
       <header className="mx-auto flex w-full max-w-[90rem] items-center justify-between gap-4 px-5 pt-5 lg:px-12 lg:pt-8">
-        <p className="flex items-baseline gap-2.5 text-[1.75rem] leading-none">
+        <Link href="/" aria-label="Kataar" className="flex min-h-11 items-center gap-2.5 text-[1.75rem] leading-none">
           <span className="display">Kataar</span>
-          <span lang="hi" aria-hidden className="font-display text-[1.5rem]">
+          <span lang="hi" aria-hidden className="font-display text-[1.5rem] max-sm:hidden">
             कतार
           </span>
-        </p>
-        {demoStore && (
-          <Link href={`/${demoStore}`} className="btn max-lg:hidden" data-size="small">
-            Open the demo store
-          </Link>
-        )}
+        </Link>
+        <nav aria-label="Your account" className="flex min-w-0 items-center gap-4 font-bold sm:gap-7 sm:text-lg [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-4">
+          {organization ? (
+            <Link href="/dashboard" className="min-w-0">
+              <span className="truncate">Open {organization.name}</span>
+            </Link>
+          ) : (
+            <>
+              {!visitor && <Link href="/login">Log in</Link>}
+              <OpenStore />
+            </>
+          )}
+        </nav>
       </header>
 
       <div className="mx-auto grid w-full max-w-[90rem] grow items-center gap-x-16 gap-y-8 px-5 pt-6 pb-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:px-12 lg:pt-4 lg:pb-14">
@@ -66,9 +77,9 @@ export function Opening({ demoStore }: { demoStore: string | undefined }) {
             the big night
           </h1>
           <div className="relative z-10 max-lg:order-last">
-            <p className="max-w-[34rem] text-xl leading-snug font-bold lg:mt-7 lg:text-2xl">Kataar sells tickets for shows people queue for. Buyers pick the exact seat, and no seat is ever sold twice.</p>
+            <p className="max-w-[34rem] text-xl leading-snug font-bold lg:mt-7 lg:text-2xl">Kataar sells tickets for events people queue for. Buyers pick the exact seat, and no seat is ever sold twice.</p>
             <label className="mt-6 block max-w-[34rem] lg:mt-9">
-              <span className="text-xl font-bold">Name your show</span>
+              <span className="text-xl font-bold">Name your event</span>
               <input
                 className="land-name mt-2"
                 maxLength={32}
@@ -86,14 +97,10 @@ export function Opening({ demoStore }: { demoStore: string | undefined }) {
               />
             </label>
             <div className="mt-7 flex flex-wrap gap-3.5">
-              <a href="#sale" className="btn land-dark max-sm:grow">
-                Put it on sale
+              <OpenStore className="btn land-dark max-sm:grow" />
+              <a href="#sale" className="btn max-sm:grow">
+                See a sale
               </a>
-              {demoStore && (
-                <Link href={`/${demoStore}`} className="btn max-sm:grow lg:hidden">
-                  Open the demo store
-                </Link>
-              )}
             </div>
           </div>
         </div>
@@ -106,7 +113,7 @@ export function Opening({ demoStore }: { demoStore: string | undefined }) {
               </div>
             ))}
           </div>
-          <figcaption className="sr-only">A poster for {name}, drawn in code. Every show on Kataar gets one of its own.</figcaption>
+          <figcaption className="sr-only">A poster for {name}, drawn in code. Every event on Kataar gets one of its own.</figcaption>
         </figure>
       </div>
     </section>

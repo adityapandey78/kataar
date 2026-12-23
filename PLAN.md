@@ -66,15 +66,15 @@ Numbers every phase designs for. "Proven in" is where the load test lives; until
 
 | Dimension | Design target | Reference point | Proven in |
 |---|---|---|---|
-| People queued for one on-sale | 15M, with flat origin load | BookMyShow's Coldplay Mumbai on-sale (Sep 2024): about 13M people tried for 3 shows; the site went down for about 20 min | Phase 4 (1M locally), Phase 8 (15M in staging) |
-| Active buyers past the queue | 250k concurrent | BookMyShow peak for Avengers: Endgame: 250k concurrent users | Phase 4 |
+| People queued for one on-sale | 15M, with flat origin load | BookMyShow's Coldplay Mumbai on-sale (Sep 2024): about 13M people tried for 3 shows; the site went down for about 20 min | Phase 5 (1M locally), Phase 8 (15M in staging) |
+| Active buyers past the queue | 250k concurrent | BookMyShow peak for Avengers: Endgame: 250k concurrent users | Phase 5 |
 | Inventory writes | 5k holds/s per hot event shard, hold p99 < 50 ms, zero oversell; more events scale out by sharding on `event_id` | | Phase 1 baseline, Phase 8 in staging |
 | Payments | 1k checkouts/s per region at peak, exactly-once money effect; design headroom to 10k | Razorpay states 10k TPS at under 100 ms | Phase 2 |
 | Live availability reads | 100k req/s from edge and cache; deltas reach viewers within 1 s | | Phase 3 |
 | Availability | 99.99% for the buy path during on-sales; 99.95% monthly for API and dashboard | Razorpay states 99.995% for its UPI switch | Phase 8 SLOs |
 | Recovery | RPO 1 min, RTO 15 min; restore drill every quarter | | Phase 8 |
-| Tenancy | 10k organizers; one organizer's on-sale never slows another's | | Phase 5 |
-| Organizer webhooks | 99.9% delivered within 5 s, retried for 3 days, replayable | | Phase 5 |
+| Tenancy | 10k organizers; one organizer's on-sale never slows another's | | Phase 4 |
+| Organizer webhooks | 99.9% delivered within 5 s, retried for 3 days, replayable | | Phase 4 |
 
 **What these numbers force into the design**
 
@@ -250,7 +250,7 @@ REA ([morluto/rea](https://github.com/morluto/rea), MIT) lets an agent inspect a
 sessions, and can turn a recorded session into a runnable agent environment (`rea environment-build` → AgentEnv
 bundle with an MCP server that answers from the capture). We use it for two modules:
 
-1. **Shield research (phase 4):** analyze scalper-bot tooling we are allowed to examine (open-source bots, bots we
+1. **Shield research (phase 5):** analyze scalper-bot tooling we are allowed to examine (open-source bots, bots we
    write ourselves as a red team) to extract detection signals: request cadence, header order, headless-browser
    markers, token reuse. Each signal becomes a Shield rule with a regression test.
 2. **Agent sandbox (phase 7):** record checkout sessions on **our own staging** and build AgentEnv bundles from them.
@@ -282,7 +282,7 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 - **DoD met:** `pnpm dev` brings everything up from a fresh clone; RLS tests prove org A cannot read or write org B's
   rows; 17 integration and e2e tests green against real containers; traces visible in Grafana Tempo.
 - **Moved out of Phase 0:** buyer passkeys to Phase 3 (they need the storefront UI to verify); the worker app and
-  Kafka arrive with their first job; per-key API rate limits move to the Gate/edge (phase 4).
+  Kafka arrive with their first job; per-key API rate limits move to the Gate/edge (phase 5).
 
 ### Phase 1: Inventory engine
 - catalog basics (venue, sections, seats, events, ticket types) via API.
@@ -316,25 +316,32 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 - Ticket issuance, wallet, rotating QR; outbox → Kafka → email.
 - **DoD:** Playwright e2e from browse to ticket; 50k-seat map at 60 fps on a mid-range laptop; availability delta
   reaches viewers within 1 s with 100k concurrent viewers on one event.
-- **Status: in progress (started 2026-12-22).** Built: buyer accounts and store API, tickets with rotating codes, outbox
+- **Status: built, merged 2026-12-22; one number open.** Built: buyer accounts and store API, tickets with rotating codes, outbox
   to Kafka to email, live availability (14,000 viewers per process within 701 ms; 100k is an estimate until staging,
   [results](docs/benchmarks/phase-3.md)), storefront from browse to ticket with passkeys, proven by Playwright on phone and
   desktop, and the PixiJS map (50,544 seats at 60 fps with the processor slowed 4 times). To do: 100k viewers on staging.
   Try it with `pnpm demo`. Both apps were then split into modules with checked import rules (`docs/architecture.md`).
   Decisions: `docs/decisions/phase-3.md`.
 
-### Phase 4: Gate and Shield
+### Phase 4: Organizer web app
+Moved ahead of Gate and Shield on 2026-12-23: until organizers can sign up and sell without the API, nobody can use what
+the waiting room would protect. Three pull requests:
+1. **Accounts and access:** sign-up, login, password reset, organizations, invitations, six roles with permissions defined
+   once in `packages/shared`, profile, security and preferences.
+2. **Running events:** dashboard home, venues with a visual seat-map editor, events, orders and refunds.
+3. **Business tools:** live war room, reports, payouts, API keys, outbound webhooks (signed, retried, DLQ, replay UI),
+   audit log, public API docs, TypeScript SDK. On-sale settings for the queue and caps come with Phase 5.
+- **DoD:** a new organizer signs up, builds a venue, runs an on-sale and receives a test payout without touching the
+  database by hand.
+- **Status:** part 1 built. Of part 2, everything is built but the visual seat-map editor: events, venues as lists of
+  sections, orders, refunds, money, the buyer's home, and Explore. Screens: `docs/product-flows.md`. Decisions: `docs/decisions/phase-4.md`.
+
+### Phase 5: Gate and Shield
 - Edge waiting room with randomized pre-queue, adaptive admission, signed admission tokens.
 - Shield: Turnstile, passkey-bound caps, velocity rules, risk score; REA-driven bot research → rules.
 - Red-team bot fleet attacks staging during load tests.
 - **DoD:** 1M simulated queue entrants locally with flat origin load and 250k concurrently active buyers;
   red-team bots get under a set share of tickets; fairness report generated per on-sale.
-
-### Phase 5: Organizer SaaS
-- Dashboard: events, seat-map editor, on-sale config (queue, caps, presale codes), live war room, reports.
-- Payouts, outbound webhooks (signed, retried, DLQ, replay UI), public API docs, TypeScript SDK.
-- **DoD:** a new organizer signs up, builds a venue, runs an on-sale and receives a test payout without touching the
-  database by hand.
 
 ### Phase 6: Entry and aftermarket
 - Scanner PWA (offline-first, syncs scans, flags duplicates).

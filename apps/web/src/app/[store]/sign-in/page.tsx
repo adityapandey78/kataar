@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { returnPath } from '@/common/helpers/sign-in-path';
+import { pathWithin, single } from '@/common/helpers/sign-in-path';
 import { SignInPage } from '@/modules/auth/pages/sign-in-page';
 import { fetchStore } from '@/modules/store/services/fetch-store';
 
@@ -13,5 +13,5 @@ interface Props {
 export default async function Page({ params, searchParams }: Props) {
   const { name, slug } = await fetchStore((await params).store);
   const { next } = await searchParams;
-  return <SignInPage storeName={name} returnTo={returnPath(slug, typeof next === 'string' ? next : null)} />;
+  return <SignInPage storeName={name} returnTo={pathWithin([`/${slug}`], single(next))} />;
 }

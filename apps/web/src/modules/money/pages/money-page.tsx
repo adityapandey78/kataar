@@ -1,0 +1,60 @@
+'use client';
+import { useAccount } from '@/common/hooks/use-account';
+import { NoAccess } from '@/common/components/no-access';
+import { Page } from '@/common/components/page';
+import { PageTitle } from '@/common/components/page-title';
+import { Panel } from '@/common/components/panel';
+import { ReceiptPaper } from '@/common/components/receipt';
+import { Waiting } from '@/common/components/waiting';
+import { formatMoney } from '@/common/helpers/format';
+import { useLoaded } from '@/common/hooks/use-loaded';
+import { fetchMoney, type Money } from '@/common/services/sales';
+import { ShowMoney } from '@/modules/money/components/show-money';
+
+export function MoneyPage() {
+  return useAccount().can('order.read') ? <Ledger /> : <NoAccess to="money" />;
+}
+
+function Ledger() {
+  const { active } = useAccount();
+  const { data, error, reload } = useLoaded(fetchMoney);
+  return (
+    <Page showId={data?.shows[0]?.event.id}>
+      <PageTitle>Money</PageTitle>
+      {(error || !data) && <Waiting error={error} onRetry={reload} />}
+      {data?.totals.length === 0 && <p className="border-t border-line pt-6 text-xl">No money yet. The first paid ticket starts this receipt.</p>}
+      {data && data.totals.length > 0 && (
+        <div className="grid items-start gap-x-16 gap-y-14 lg:grid-cols-[25rem_minmax(0,1fr)]">
+          <div className="grid gap-10">
+            {data.totals.map((total) => (
+              <div key={total.currency}>
+                <ReceiptPaper receipt={total} title={active.name} />
+                <Outside total={total} />
+              </div>
+            ))}
+          </div>
+          <Panel title="By event">
+            <ShowMoney shows={data.shows} />
+          </Panel>
+        </div>
+      )}
+    </Page>
+  );
+}
+
+function Outside({ total: { owedToBuyersMinor, outsideMinor, currency } }: { total: Money['totals'][number] }) {
+  return (
+    <div className="mt-7 grid gap-3 px-1">
+      {owedToBuyersMinor > 0 && (
+        <p>
+          <strong className="figures block text-lg">{formatMoney(owedToBuyersMinor, currency)}</strong> <span className="text-mute">On its way back to buyers</span>
+        </p>
+      )}
+      {outsideMinor > 0 && (
+        <p>
+          <strong className="figures block text-lg">{formatMoney(outsideMinor, currency)}</strong> <span className="text-mute">Sold outside Kataar&apos;s payments, not counted above</span>
+        </p>
+      )}
+    </div>
+  );
+}

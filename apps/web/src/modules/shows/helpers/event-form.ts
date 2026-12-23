@@ -1,0 +1,174 @@
+import { type EventCategory, MAX_EVENT_DESCRIPTION, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
+import { formatCount } from '@/common/helpers/format';
+import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
+import type { Setup, Venue } from '@/modules/shows/services/shows-api';
+
+export const STEPS = ['details', 'venue', 'tickets', 'review'] as const;
+export type Step = (typeof STEPS)[number];
+
+/** The one currency events are priced in here. */
+export const CURRENCY = 'INR';
+/** One rupee to five lakh, in paise. */
+const PRICE = { min: 100, max: 50_000_000 };
+const PRICE_RULE = 'Use ₹0, or a price from ₹1 to ₹5,00,000.';
+const HOME_ZONE = 'Asia/Kolkata';
+
+export interface EventForm {
+  name: string;
+  category: EventCategory | '';
+  date: string | null;
+  time: string | null;
+  about: string;
+  venueId: string | null;
+  free: boolean;
+  /** By section. A section nobody has touched yet is not in it. */
+  tickets: Record<string, { name: string; price: string }>;
+  maxTickets: number;
+  holdSeconds: number;
+}
+
+export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, holdSeconds: 480 };
+
+/** What is wrong, by field. */
+export type Errors = Record<string, string>;
+
+/** Rupees as typed, in paise; null when it is no price. Read from the text, because decimals of a float drift. */
+export function priceToMinor(typed: string): number | null {
+  const match = /^(\d{1,9})(?:\.(\d{0,2}))?$/.exec(typed.replaceAll(/[₹,\s]/g, ''));
+  if (!match) return null;
+  const [, rupees = '', paise = ''] = match;
+  const minor = Number(rupees + paise.padEnd(2, '0'));
+  return minor === 0 || (minor >= PRICE.min && minor <= PRICE.max) ? minor : null;
+}
+
+/** The other way round, as someone would type it. */
+export function minorToPrice(minor: number): string {
+  const digits = String(minor).padStart(3, '0');
+  const paise = digits.slice(-2);
+  return digits.slice(0, -2) + (paise === '00' ? '' : `.${paise}`);
+}
+
+export interface TicketRow {
+  section: Venue['sections'][number];
+  name: string;
+  price: string;
+}
+
+/** One row per section, named after it until someone names it otherwise. */
+export const ticketRows = ({ tickets }: EventForm, venue: Venue): TicketRow[] =>
+  venue.sections.map((section) => ({ section, name: tickets[section.id]?.name ?? section.name, price: tickets[section.id]?.price ?? '' }));
+
+const keyOf = (name: string) => name.trim().toLowerCase();
+
+export interface TicketType {
+  name: string;
+  priceMinor: number;
+  sections: Venue['sections'];
+}
+
+/** Sections with the same ticket name are one ticket. */
+export function ticketTypes(form: EventForm, venue: Venue): TicketType[] {
+  return [...Map.groupBy(ticketRows(form, venue), ({ name }) => keyOf(name)).values()].map((rows) => ({
+    name: rows[0]!.name.trim(),
+    priceMinor: form.free ? 0 : (priceToMinor(rows[0]!.price) ?? 0),
+    sections: rows.map(({ section }) => section),
+  }));
+}
+
+export const placesOf = (sections: { capacity: number }[]) => sections.reduce((sum, { capacity }) => sum + capacity, 0);
+
+export const ifAllSell = (types: TicketType[]) => types.reduce((sum, { priceMinor, sections }) => sum + priceMinor * placesOf(sections), 0);
+
+/** Null until a date and a time are chosen. */
+export const startOf = ({ date, time }: EventForm, venue: Venue | null): number | null => (date && time ? momentAt(date, time, venue?.timezone ?? HOME_ZONE) : null);
+
+function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors {
+  const errors: Errors = {};
+  if (!form.name.trim()) errors.name = 'Give the event a name.';
+  if (!form.category) errors.category = 'Choose a category, so buyers can find it.';
+  if (!form.date) errors.date = 'Choose a date.';
+  const start = startOf(form, venue);
+  if (!form.time) errors.time = 'Choose a start time.';
+  else if (start !== null && start <= now) errors.time = 'That time has passed. Choose a later one.';
+  if (form.about.trim().length > MAX_EVENT_DESCRIPTION) errors.about = `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.`;
+  return errors;
+}
+
+function ticketErrors(form: EventForm, venue: Venue | null): Errors {
+  const errors: Errors = {};
+  if (!venue) return errors;
+  const prices = new Map<string, number>();
+  for (const { section, name, price } of ticketRows(form, venue)) {
+    const key = keyOf(name);
+    if (!key || name.trim().length > MAX_TICKET_NAME) errors[`ticket:${section.id}`] = 'Name this ticket.';
+    if (form.free) continue;
+    const minor = priceToMinor(price);
+    if (!price.trim()) errors[`price:${section.id}`] = 'Type a price, or 0 for free.';
+    else if (minor === null) errors[`price:${section.id}`] = PRICE_RULE;
+    else if (key && (prices.get(key) ?? minor) !== minor) errors[`price:${section.id}`] = `"${name.trim()}" has two prices. Give them different names, or the same price.`;
+    else prices.set(key, minor);
+  }
+  if (ticketTypes(form, venue).length > MAX_TICKET_TYPES) errors.tickets = `Use at most ${MAX_TICKET_TYPES} different tickets. Give sections with one price the same ticket name.`;
+  return errors;
+}
+
+export function errorsIn(step: Step, form: EventForm, venue: Venue | null, now: number): Errors {
+  switch (step) {
+    case 'details':
+      return detailErrors(form, venue, now);
+    case 'venue':
+      return venue ? {} : { venue: 'Choose a venue, or add one.' };
+    case 'tickets':
+      return ticketErrors(form, venue);
+    case 'review':
+      return {};
+  }
+}
+
+/** The step asked for, or the first one before it that is not finished. */
+export function reachable(asked: string | null, form: EventForm, venue: Venue | null, now: number): Step {
+  const wanted = Math.max(STEPS.findIndex((step) => step === asked), 0);
+  return STEPS.slice(0, wanted).find((step) => Object.keys(errorsIn(step, form, venue, now)).length > 0) ?? STEPS[wanted]!;
+}
+
+export interface EventBody {
+  venueId: string;
+  name: string;
+  description?: string;
+  category: EventCategory;
+  startsAt: string;
+  holdTtlSeconds: number;
+  maxTicketsPerHold: number;
+  ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
+}
+
+/** What the API is sent. Only for a form without errors. */
+export function toBody(form: EventForm, venue: Venue): EventBody {
+  const description = form.about.trim();
+  return {
+    venueId: venue.id,
+    name: form.name.trim(),
+    ...(description && { description }),
+    category: form.category || 'other',
+    startsAt: new Date(startOf(form, venue)!).toISOString(),
+    holdTtlSeconds: form.holdSeconds,
+    maxTicketsPerHold: form.maxTickets,
+    ticketTypes: ticketTypes(form, venue).map(({ name, priceMinor, sections }) => ({ name, priceMinor, currency: CURRENCY, sectionIds: sections.map(({ id }) => id) })),
+  };
+}
+
+/** A saved draft, as if it had just been typed. */
+export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
+  const { ticketTypes: types } = setup;
+  return {
+    name: setup.name,
+    category: setup.category,
+    ...wallClock(setup.startsAt, venue?.timezone ?? HOME_ZONE),
+    about: setup.description ?? '',
+    venueId: setup.venueId,
+    free: types.every(({ priceMinor }) => priceMinor === 0),
+    tickets: Object.fromEntries(types.flatMap(({ name, priceMinor, sectionIds }) => sectionIds.map((id) => [id, { name, price: minorToPrice(priceMinor) }]))),
+    maxTickets: setup.maxTicketsPerHold,
+    holdSeconds: setup.holdTtlSeconds,
+  };
+}

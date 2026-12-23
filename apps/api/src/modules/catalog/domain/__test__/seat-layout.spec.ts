@@ -2,7 +2,8 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Stage } from '@kataar/shared';
 import { errorCode } from '@test/unit/domain-error.js';
-import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, planSeats, validateVenueLayout, type SectionSpec } from '@/modules/catalog/domain/seat-layout.js';
+import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY } from '@kataar/shared';
+import { planSeats, validateVenueLayout, type SectionSpec } from '@/modules/catalog/domain/seat-layout.js';
 
 const reserved = (name: string, rows: { label: string; seats: number }[]): SectionSpec => ({ name, kind: 'reserved', rows });
 const ga = (name: string, capacity: number): SectionSpec => ({ name, kind: 'general_admission', capacity });

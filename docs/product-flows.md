@@ -1,0 +1,813 @@
+# Product flows: buyer side and organizer side
+
+Written 2026-12-23, revised the same day after the first person used it. For the people building the screens and the API.
+**P0** is built now, **P1** is next. Both are listed in section 8. Everything before section 8 is P0.
+
+## 0. Rules for every screen
+
+- **Two sides, one house.** Buyers and organizers never share a page, a header or a menu. The first page `/` is the only place where both
+  are offered, and the only way across. Same type, posters, strokes and dark ground on both sides.
+- **Dark first.** The organizer app defaults to dark. Light and "follow device" stay in Preferences.
+- **Pink:** for buyers, "yours" or "act". In the organizer app, only a seat being bought right now. Organizer buttons stay ink on paper.
+- **Amber** (`alert`) is for "few left", "needs you" and form errors.
+- **The house line** is the one chart: the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
+  beside it as text. A house with more places than strokes is drawn in proportion.
+- **Words:** the interface says **event** on both sides, because it now covers workshops and matches too. Change "show" to "event" (the noun
+  only) wherever a screen still says it. Addresses stay as they are: `/dashboard/shows`.
+- **No browser controls.** Every select, date, time and question uses the components of section 7.
+- **Times:** event times in the venue's timezone (`formatDayTime`), everything else in the person's (`formatWhen`).
+- **An event is over** 12 hours after it starts (`SHOW_OVER_AFTER_HOURS` in `packages/shared`). We store no end time, and people still need
+  their ticket after the start.
+- **Permissions:** hide what a person may not do. A page opened by its address says which permission is missing. The API still refuses.
+
+**Event state**, one helper, first match wins:
+
+| State | Rule | Label |
+|---|---|---|
+| Draft | `status = draft` | Draft |
+| Over | `startsAt` + 12 h has passed | Over |
+| Closed | `status = closed` (no code sets this yet) | Sales closed |
+| Sold out | `available = 0` and `held = 0` | Sold out |
+| All taken | `available = 0` and `held > 0` | All taken, 6 being paid for |
+| Nearly gone | `available` is at most 10% of `capacity` | 5 left |
+| On sale | the rest | On sale |
+
+"Selling now" is extra to the state: the event is not over and `held > 0` or `soldLastHour > 0`.
+
+**Categories**, in this order everywhere (`EVENT_CATEGORIES`): Music, Comedy, Theatre, Dance, Sports, Festivals, Workshops, Talks, Other.
+On one event the label is singular: Festival, Workshop, Talk.
+
+**Addresses**
+
+| Address | Side | Page | |
+|---|---|---|---|
+| `/` | both | First page | rebuilt |
+| `/explore` | buyer | All events on sale | new |
+| `/tickets` | buyer | My tickets | exists |
+| `/sign-in` | buyer | Sign in | exists |
+| `/<store>`, `/<store>/events/<id>`, `/<store>/checkout/<holdId>`, `/<store>/tickets/<id>` | buyer | One organizer's store, and buying | exists, new header |
+| `/organizers` | organizer | What Kataar does for organizers | the old landing page, moved |
+| `/login`, `/signup`, `/welcome` | organizer | Log in, open a store | exists |
+| `/dashboard/*` | organizer | The app | exists |
+| `/dashboard/shows/new` | organizer | Create event | new |
+| `/dashboard/shows/<id>/edit` | organizer | Change a draft | new |
+
+No store can take these addresses (`packages/shared/src/helpers/store-slug.ts`). Reserved for later as well: `buyers`, `categories`, `checkout`, `cities`, `create`, `discover`, `orders`, `organizer`, `shows`, `venues`.
+
+## 1. First page (`/`)
+
+**Question:** are you here to buy, or to sell? **Permission:** none. One screen, no scrolling on a wide screen, and on a phone both
+choices are visible without scrolling at 390 x 844.
+
+| Order | Block | Exact content |
+|---|---|---|
+| 1 | Wordmark | Kataar. No navigation, no header links |
+| 2 | Heading | "What brings you here?" |
+| 3 | Buyer choice | "I want tickets". "Find something to go to, and keep every ticket in one place." One button |
+| 4 | Organizer choice | "I run events". "Create events, watch the seats sell, and look after your orders." One button |
+| 5 | Last line, small | "New to selling tickets? See what Kataar does for organizers", to `/organizers` |
+
+Nothing else: no "Name your show", no posters that look like events to click, no demo store button. The two choices have equal weight. The
+existing doors (`landing/components/doors.tsx`) may become this page.
+
+**Buttons**
+
+| Who is looking | Buyer button | Organizer button |
+|---|---|---|
+| Signed out, or the account request failed | "Continue as a buyer", to `/sign-in?next=/explore` | "Continue as an organizer", to `/login?next=/dashboard` |
+| Signed in, no organization | "Continue as {name, or email}", to `/explore` | "Start selling tickets", to `/organizers` |
+| Signed in, has an organization | "Continue as {name, or email}", to `/explore` | "Open {active organization}", to `/dashboard` |
+
+Signed in, one more line under block 5: "Signed in as {email}. Sign out". The page never forwards anyone by itself. It is drawn as signed out
+and changes in place when `GET /v1/account` answers, so `/sign-in` and `/login` must pass a signed-in person straight on to `next`.
+
+**In the demo** (only when `pnpm demo` sets the `NEXT_PUBLIC_DEMO_*` values) the one button of each choice is the demo entry, and the button of
+the table above becomes an underlined link below it. Signed out, that link reads "Use my own email".
+
+| | Button | Leads to | Small text under it |
+|---|---|---|---|
+| Buyer | Enter as Asha, demo buyer | `/explore` | Tickets, a refund and seats on hold are already there. |
+| Organizer | Enter as Meera, demo organizer | `/dashboard` | Owner of Rang Bhavan Presents, with events, orders and money. |
+
+- Pressing it signs in with the password and loads the target afresh, whoever was signed in before. If that person is already signed in, it
+  only opens the page and leaves out its link.
+- **Loading:** the pressed button shows it is working, the other is disabled. **Error:** the sign-in message under the pressed button, both usable
+  again. **Empty:** cannot happen.
+
+**Phone order:** as in the table. **Primary action:** the two buttons, both ink on paper, so that neither shouts louder.
+
+### 1.1 For organizers (`/organizers`)
+
+The old landing page, moved whole except for these changes. **Question:** why sell with Kataar? **Permission:** none.
+
+| Order | Block | Change |
+|---|---|---|
+| 1 | Header | "Kataar" to `/`, "Log in" to `/login`, "Open your store" to `/signup`. "My tickets" goes. Signed in with an organization: only "Open {organization}" to `/dashboard` |
+| 2 | Opening, with "Name your show" | Label becomes "Name your event". Main button "Open your store" to `/signup`, second "See a sale" to `#sale`. The demo store button goes |
+| 3 | Doors | Removed. They are the first page now |
+| 4 | Sale, ticket, room | Same |
+| 5 | Closing | "Open your store" only |
+
+Signed in without an organization, "Open your store" leads to `/welcome`. On `/welcome` the way out becomes "Not here to sell? Go back", to `/`.
+
+## 2. Buyer flow
+
+```
+/  ->  /sign-in  ->  /explore  ->  /<store>/events/<id>  ->  /<store>/checkout/<holdId>  ->  the ticket
+          |             ^   |              |                                                     |
+          |-- look around   |              |-- Back to Explore, with the same filters            |
+                            |-- /tickets  <------------------------------------------------------|
+```
+
+**Browsing needs no login: yes, open to all.** Organizers share links, search engines read them, and the API is public. The first page
+still leads through sign-in, because the seats a buyer holds need a name, and the account shows their own things. Someone who does not want to
+yet uses "Look around first". Login is asked again only at "Sign in to choose" on an event.
+
+**This replaces an older decision.** `docs/product-proposal.md`, section 6, rejected a list of all events. The user has decided otherwise. Every
+published event is listed; letting an organizer keep one off the list is P1.
+
+### 2.1 Header, on every buyer page, stores included
+
+| Place | Content |
+|---|---|
+| Left | On `/explore`, `/tickets`, `/sign-in`: "Kataar", to `/explore`. In a store: the store's name, to `/<store>` |
+| Right | "Explore", "My tickets" (always `/tickets`), then the account button, or "Sign in" when signed out |
+| Account menu | Email. Then "Sign out", which leads to `/` |
+| Phone | Same, with "Tickets" for "My tickets". A long store name is cut, the links never are |
+
+- The current page's word is marked. Signed out, "My tickets" leads to `/sign-in?next=/tickets`.
+- The "{organization}, backstage" link goes. Someone who also sells gets one line in the menu, "Switch to selling", to `/`. The organizer menu has
+  "Switch to buying", also to `/`. In the demo Asha has no organization, so she never sees it.
+- The store wallet `/<store>/tickets` keeps working for old links, but nothing leads there except its own tickets.
+- Footer in a store: "Ticketing by Kataar" now leads to `/explore`.
+
+### 2.2 Sign in (`/sign-in`)
+
+As it is, with: `next` accepts `/explore` (the default) and `/tickets`, and keeps the query. Under the form: "Look around first", to `next` when that is
+Explore, else `/explore`. Last line: "Your tickets are kept under this email address."
+
+### 2.3 Explore (`/explore`)
+
+**Question:** what can I go to? **Permission:** none. **Data:** `GET /v1/discover`; signed in also `GET /v1/account/tickets`. First page of results
+rendered on the server, so links and search engines work.
+
+| Order | Block | Exact content |
+|---|---|---|
+| 1 | Heading and search | "What's on", or "What's on in {city}". Search box: label "Search", placeholder "Event, venue, city or organizer" |
+| 2 | Categories | One row of chips: All, then the nine. One at a time |
+| 3 | Filters | City, When, Price, and Sort at the far end |
+| 4 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
+| 5 | Count | "{total} events", and "Clear filters" when any is set |
+| 6 | Results | Cards, 4 to a row on wide, 3 on medium, 2 on a phone. 24 at a time |
+| 7 | More | "Show more" while `nextCursor` is set |
+
+**Primary action:** opening an event. No pink button on the page except "Finish paying".
+
+**Filters and the address.** Every filter is in the address, so Back, reload and sharing work. Defaults are left out. Unknown values are ignored,
+never an error.
+
+| Filter | Choices | In the address | To the API |
+|---|---|---|---|
+| Search | free text, 80 characters at most | `q=` | `q` |
+| Category | All and nine | `category=music` | `category` |
+| City | "Every city", then `cities` from the answer. With search inside above 10 | `city=Jaipur` | `city` |
+| When | Any date, Today, Tomorrow, This weekend, Next 7 days, Choose dates | `when=today`, `tomorrow`, `weekend`, `week`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
+| Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500 | `price=free`, `500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
+| Sort | Soonest first, Lowest price first | `sort=price` | `sort` |
+
+- Days are days in India (`Asia/Kolkata`), whatever the device says. The weekend is Saturday and Sunday; on a Sunday it is what is left of today.
+- A filter applies at once. Typing waits 350 ms, or Enter. Typing replaces the history entry, a filter adds one.
+- "Place" is covered by City and by search, which matches venue names. A venue's name on an event page leads to `/explore?q={venue}`.
+- The cursor is not in the address. Changing any filter starts at the top.
+
+**Result card**, one link over the whole card, to `/<store>/events/<id>`:
+
+| Line | Content |
+|---|---|
+| Poster | The event's own, 4:5. Category in singular as a small label |
+| 1 | Name, at most 2 lines |
+| 2 | "Sat 10 Jan, 7:30 pm" |
+| 3 | "{venue}, {city}"; without a city only the venue |
+| 4 | "From ₹900", always with "From", or "Free" |
+| 5 | "by {store}", quiet |
+| State | `left = few`: "Few left" in amber. `left = none`: "Sold out" in place of the price, poster in grey. It stays in the list and still opens, because places come back |
+
+**States**
+
+| State | What is shown |
+|---|---|
+| Loading | First time: rendered already. After a filter: old results stay, dimmed, the count says "Looking". Never fake cards |
+| Nothing matches | "Nothing matches that." Then the set filters as chips with a cross each, and "Clear filters". When a city is set as well as something else: "Look in every city" |
+| No events at all | "Nothing on sale yet. New events appear here as soon as they are announced." |
+| Error | The message and "Try again" where the results were. Filters stay as set |
+| Block 4 fails | Left out without a word |
+| "Show more" fails | Message beside the button, results stay |
+
+**Phone order:** 1 to 7. The chips scroll sideways. City, When and Price stay as three buttons showing their value ("Jaipur", "This weekend"),
+and open as sheets from below. Sort moves to the count line. Search and the filter row stay at the top while scrolling.
+
+### 2.4 The event page and the way back
+
+`/<store>/events/<id>` stays as it is, with these additions:
+
+- Above the title: "Back to Explore", to the last Explore address with its filters (kept in `sessionStorage`), shown once Explore was opened in this
+  tab.
+- Under the title: category, then "{venue}, {city}".
+- After date and venue: "About", with `description`, line breaks kept, plain text only, folded after 6 lines with "Read more". No description, no heading.
+- Last line of the page: "Sold by {store}. See everything they sell", to `/<store>`.
+- After buying, the confirmed checkout page offers "Show ticket" first, "Back to Explore" second.
+
+The store page `/<store>` gains nothing but the header, and city and category on its cards.
+
+### 2.5 My tickets (`/tickets`)
+
+**Question:** what do I have, and what is next? **Permission:** signed in, own data only. **Data:** `GET /v1/account/tickets`.
+
+| Order | Block | Exact content | Shown when |
+|---|---|---|---|
+| 1 | Finish paying | Event name, store name, "{n} tickets, {total}", countdown to `expiresAt` with the strokes. Button "Finish paying" (pink); for a free hold "Get tickets" | A hold is active |
+| 2 | Next up | The soonest event not over, as the large printed ticket: poster, name, date, time, venue, store name, "{n} tickets". Button "Show code" opens its first valid ticket. Other tickets of that event follow as stubs | There is one |
+| 3 | Also coming | One group per event, soonest first: name, date, venue, store name, then the existing stubs | More than one event |
+| 4 | Money coming back | Event, store, amount, reason in words, status in words, date asked | A refund exists that is not `succeeded`, or succeeded in the last 30 days |
+| 5 | More from {store} | Up to 4 posters with name, date and "From ₹900". Existing `GET /v1/store/:slug`, for at most 3 stores the person has tickets from. Events they already have are left out | Any left |
+| 6 | Been and gone | Folded. Groups as in block 3, newest first, in grey. Cancelled tickets keep their stamp | Any past event |
+
+An event whose tickets are all cancelled goes to block 6, never to "Next up". The passkey offer stays under block 2.
+
+Refund words:
+
+| `reason` | Text |
+|---|---|
+| `late_payment` | Your payment arrived after the seats were let go. No ticket was sold, and all of it goes back. |
+| `duplicate_payment` | You were charged twice. The second payment goes back. |
+| `organizer_request` | {store} refunded this order. |
+
+| `status` | Text |
+|---|---|
+| `pending` | On its way. Banks usually take 5 to 7 working days. You do not need to pay again. |
+| `succeeded` | Sent back on {updatedAt}. |
+| `failed` | The payment company could not send it yet. You are still owed this money. |
+
+| State | What is shown |
+|---|---|
+| Signed out | On to `/sign-in?next=/tickets` |
+| Loading | Heading and the line of strokes. No fake tickets |
+| Error | The message and "Try again". Tickets already on screen stay |
+| Empty | "No tickets yet". "When you buy one, it lands here." Button "Explore events", to `/explore` |
+| Block 5 fails | The block is left out. Tickets matter more |
+
+**Phone order:** 1, 2, 3, 4, 5, 6 in one column. On a wide screen, 2 is on the left and 1 and 4 are beside it.
+
+## 3. Organizer flow
+
+```
+/dashboard                      Today         exists
+/dashboard/shows                Events        exists
+/dashboard/shows/new            Create event  new, section 3.7
+/dashboard/shows/<eventId>      One event     exists
+/dashboard/shows/<eventId>/edit Change draft  new, section 3.7
+/dashboard/orders               Orders        exists
+/dashboard/orders/<orderId>     One order     exists
+/dashboard/money                Money         exists
+/dashboard/team                 Team          exists
+/dashboard/settings/*           Settings      exists, in the account menu
+```
+
+**Header, on every page of the app:** organization name (to `/dashboard`), Today, Events, Orders, Money, Team, then **"+ Create event"** as a raised button,
+then the account button. Orders and Money need `order.read`, Team needs `team.manage`, Create event needs `catalog.write`. The button is left out
+on the Create event page itself.
+**Phone:** line 1 is the name, "+ Create" (read out as "Create event") and the account button. Line 2 is the five words, scrolling sideways if it must.
+**Account menu:** name, email, role, "Switch to {other organization}", Settings, Add an organization, "Switch to buying" to `/`, Log out to `/`. "My tickets" goes.
+
+| Role | Sees | Create event |
+|---|---|---|
+| Owner, admin | Everything | yes |
+| Event manager | All but Team. No refund button | yes |
+| Finance, support | All but Team. Can refund, cannot publish | no |
+| Gate staff | Today and Events, with places but no money, orders or buyers | no |
+
+### 3.1 Today (`/dashboard`)
+
+**Question:** is a sale running, what needs me, how is each event doing? **Permission:** any member; blocks as marked.
+**Data:** `GET /v1/events?when=upcoming`, `GET /v1/events?when=draft`, `GET /v1/orders?limit=5`, `GET /v1/orders?refundRefused=true&limit=5`,
+`GET /v1/money`, `GET /v1/team`. Asked again every 15 s while the page is visible.
+
+| Order | Block | Exact content | Permission |
+|---|---|---|---|
+| 1 | Selling now | Up to 3 events, most `soldLastHour` first: poster strip, name, house line, "{sold} of {capacity} sold", "{held} being paid for", "{soldLastHour} in the last hour". The whole band opens the event | any |
+| 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`) | as marked |
+| 3 | Next events | 5 rows, soonest first: poster chip, name, date and venue, house line, "{sold} of {capacity}", state label. Link "All events" | any |
+| 4 | Latest orders | 5 rows: buyer, event, tickets, total, status, time. Link "All orders" | `order.read` |
+| 5 | Yours after fees | `yoursMinor` per currency, large. "From {n} events". Link "See how it adds up" | `order.read` |
+| 6 | Your store | As today: address, Open store, Copy link | any |
+
+The "Your role" panel goes. The account menu already says it, and gate staff see their one-line summary under block 3.
+**Primary action:** none of its own; "+ Create event" is in the header. **Wide:** 1 across, then 2, 3, 4 left and 5, 6 right.
+**Phone:** 1, 2, 3, 4, 5, 6.
+
+| State | What is shown |
+|---|---|
+| Nothing selling | Block 1 is left out, not empty |
+| Nothing needs you | Block 2 is left out |
+| No events at all | "No events yet." With `catalog.write`: "Create the first one and it can be on sale in a few minutes.", button "Create event", link "Invite your team" for `team.manage`. Others: "They appear here once your team creates one." |
+| One request fails | Only its block shows the message and "Try again" |
+
+### 3.2 Events (`/dashboard/shows`)
+
+**Question:** how is every event doing? **Permission:** any member. **Data:** `GET /v1/events`.
+
+1. Three words as tabs, kept in the address: Coming up, Drafts, Over (`?when=`).
+2. Rows: poster chip, name, date and venue, house line, "{sold} of {capacity} sold", "{held} being paid for" when above 0, state label, and `grossMinor` with `order.read`.
+3. "Show more" when `nextCursor` is set.
+
+**Primary action:** "+ Create event" in the header. The line about the Kataar API at the end of the page goes.
+**Empty:** Coming up "Nothing coming up.", with "Create event" for `catalog.write`. Drafts "No drafts." Over "Events move here the day after they happen."
+**Phone:** name and state on line 1, date on line 2, house line and counts on line 3.
+
+### 3.3 One event (`/dashboard/shows/<eventId>`)
+
+**Question:** where is it selling, and to whom? **Permission:** any member; blocks as marked.
+**Data:** `GET /v1/events/:id/sales`, `GET /v1/orders?eventId=&limit=10`.
+
+| Order | Block | Exact content | Permission |
+|---|---|---|---|
+| 1 | Heading | Poster, name in display type, date, time, venue, state label. Links "Open its page" and "Copy link", not for a draft | any |
+| 2 | The house | Large `sold`, "of {capacity} sold", house line, "{held} being paid for", "{available} free", "{soldLastHour} in the last hour". "Live" or "Reconnecting" | any |
+| 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
+| 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
+| 5 | Money | The receipt of 3.6 for this event | `order.read` |
+| 6 | Rules | "Up to {maxTicketsPerHold} tickets each. Seats are held for {holdTtlSeconds / 60} minutes." | any |
+
+**Live:** follow the store's existing seat stream (`useLiveAvailability`) as a bell only. On a message, ask for `/sales` again, at most once every
+3 s. Also ask every 15 s, because a held seat that becomes sold sends no message. The hook moves to `common`.
+
+**Primary action:** a draft has "Put on sale" (`catalog.write`, existing `POST /v1/events/:id/publish`), asking with the modal of section 7,
+and "Change" beside it, to `/edit`. Every other state has none.
+
+| State | What changes |
+|---|---|
+| Draft | Block 2 says "{capacity} places, not on sale yet". Blocks 4 and 5 are left out |
+| Nothing sold | "On sale since {publishedAt}. No tickets sold yet." |
+| Sold out or all taken | The label, and the line is full. Block 3 stays |
+| Over | No live mark and no refresh. Block 2 says "{sold} of {capacity} sold". No attendance: nothing scans tickets yet |
+| Unknown address | "We could not find this event." Link to Events |
+
+**Phone:** 1, 2, 3, 4, 5, 6. **Wide:** 2, 3, 4 left; 5, 6 right.
+
+### 3.4 Orders (`/dashboard/orders`)
+
+**Question:** what happened to this person's order? **Permission:** `order.read`. **Data:** `GET /v1/orders`.
+
+An **order** is a hold that was sold, or that took money. Its id is the hold's id, because each hold has at most one booking. Holds that
+simply ran out are not orders.
+
+1. Search: "Email or order number". Sent after a pause in typing, kept in the address.
+2. Filters: event (from Events), and status: All, Sold, Going back, Refunded, Refund refused.
+3. Rows: buyer name and email, event name, "{n} tickets", total or "Free", status, time. Link on the whole row.
+4. "Show more".
+
+A buyer without a name shows only the email. No buyer: "Box office".
+**Primary action:** none raised. **Empty:** "No orders yet. They appear here the moment a ticket is sold." No match: "Nothing for '{q}'." and "Clear".
+**Phone:** buyer and total on line 1, event and tickets on line 2, status and time on line 3.
+
+### 3.5 One order (`/dashboard/orders/<orderId>`)
+
+**Question:** what did they buy, did they pay, can I give it back? **Permission:** `order.read`. **Data:** `GET /v1/orders/:id`.
+
+| Order | Block | Exact content |
+|---|---|---|
+| 1 | Heading | Order {reference}, status, buyer name and email with "Copy", time |
+| 2 | Tickets | Blank ticket object of the event, then a line per ticket: section, row and seat or "Standing", ticket type, price, "Cancelled" |
+| 3 | Payment | Total, provider, provider payment id with "Copy". Then fee, GST on the fee, yours. "Free tickets, no payment" or "Sold outside Kataar's payments" when `payment` is null |
+| 4 | Refunds | Per refund: amount, reason, status, asked at, last change, provider refund id |
+
+**Primary action:** "Refund {total}" when `status = sold`, `checkoutId` is set and the person has `order.refund`. It uses the existing
+`POST /v1/checkouts/:id/refund` and asks with the modal of section 7.
+Refunds are always for the whole order. After it: "Going back to the buyer", tickets stamped, button gone. Ask again every 5 s until the refund settles.
+
+| State | What is shown |
+|---|---|
+| Free or box office | No button. Box office: "Paid outside Kataar, so give it back where it was paid." |
+| Going back | "On its way. Banks usually take 5 to 7 working days." |
+| Refund refused | Amber: "{provider} refused this refund. {amount} is still owed to the buyer, and is counted under Money." No retry button: the API has none |
+| Paid too late | No tickets. "The payment arrived after the seats were let go, so nothing was sold and the money goes back." |
+| `checkout.not_refundable`, or a lost connection | The API's message, then load the order again |
+
+**Phone:** 1, primary action, 2, 3, 4.
+
+### 3.6 Money (`/dashboard/money`)
+
+**Question:** what is mine, and what was taken from it? **Permission:** `order.read`, since anyone with it can already add up the orders.
+**Data:** `GET /v1/money`. One receipt per currency, never added together.
+
+1. Receipt: Tickets sold `salesMinor`, Refunded `-refundedMinor`, Kataar's fee `-feeMinor`, GST on the fee `-gstMinor`, dashed line, **Yours** `yoursMinor`.
+2. Two lines below it, each only when above 0: "On its way back to buyers {owedToBuyersMinor}" and "Sold outside Kataar's payments {outsideMinor}, not counted above".
+3. By event: poster chip, name, date, sold, refunded, fee with GST, yours. Opens the event.
+
+**Primary action:** none. No payout date or button: payouts do not exist yet, and the page does not hint at one.
+**Empty:** "No money yet. The first paid ticket starts this receipt." **Phone:** receipt, extra lines, then events with only "yours" and the date.
+
+### 3.7 Create event (`/dashboard/shows/new`)
+
+**Question:** what are you putting on, where, and for how much? **Permission:** `catalog.write`; anyone else who opens it gets "Your role cannot
+create events". **Data:** `GET /v1/venues`, `POST /v1/venues`, `POST /v1/events`, `POST /v1/events/:id/publish`.
+
+Four steps on one address, with the step as `?step=venue`, so the browser's Back goes one step back. A step whose earlier steps are not complete opens
+the first incomplete one. Every page has: the step names as progress ("1 Details, 2 Venue, 3 Tickets, 4 Review", finished ones can be pressed), the step, and "Back" and
+"Continue". On a wide screen the poster of the event stands beside the form and takes the name as it is typed. Its drawing follows the name until the event is
+saved, so a line under it says "The final artwork is drawn when you save." **Phone order:** progress, form, buttons fixed at the bottom. No poster until Review.
+
+"Continue" is always usable. Pressing it with something missing shows every message under its field, and moves to the first one. Messages appear on
+leaving a field or on Continue, and disappear as soon as the field is right.
+
+**Step 1, Details.** Heading "What is it?"
+
+| Field | Control | Rule | Message |
+|---|---|---|---|
+| Event name | text, 160 | needed | Give the event a name. |
+| Category | select, no default, "Choose one" | needed | Choose a category, so buyers can find it. |
+| Date | date picker, from today to 2 years ahead | needed | Choose a date. |
+| Start time | time picker, steps of 15 minutes, any minute can be typed | needed, and in the future | Choose a start time. / That time has passed. Choose a later one. |
+| About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
+
+Under date and time: "In the venue's local time."
+
+**Step 2, Venue.** Heading "Where is it?"
+
+1. The organizer's venues as rows to choose one: name, city, "{capacity} places", its section names (first 3, then "and 4 more"). Above 6 venues, a search box.
+2. "+ Add a new venue" as the last row. With no venue yet, the form below is open from the start.
+3. Not chosen: "Choose a venue, or add one."
+
+New venue form:
+
+| Field | Control | Rule | Message |
+|---|---|---|---|
+| Venue name | text, 120 | needed | Give the venue a name. |
+| City | select with search over the 30 or so largest Indian cities plus those of own venues, and "Use '{typed}'" at the end | needed, 80 at most | Choose the city, so buyers nearby can find it. |
+| Sections | list, starts with one named "Main floor", "Add a section", 20 at most here | at least 1 | A venue needs at least one section. |
+| Section name | text, 80 | needed, no two alike | Name this section. / Two sections are called {name}. |
+| Kind | two choices side by side: "Standing or free seating", "Numbered seats" | default the first | none |
+| Places (first kind) | number | whole, 1 or more | How many people fit? Use a whole number, 1 or more. |
+| Rows, Seats in each row (second kind) | two numbers | rows 1 to 100, seats 1 to 200 | Use 1 to 100 rows. / Use 1 to 200 seats in a row. |
+
+- Under numbered seats, always: "Rows A to L, 12 seats each: 144 places". Rows are named A to Z, then AA, AB.
+- At the foot: "{total} places in all". Above 200,000: "A venue can hold at most 200,000 people."
+- One quiet line: "Buyers choose from a list of sections. Rows of different lengths and a drawn map need the Kataar API for now."
+- Button "Save venue" sends it, chooses it, and stays on the step. Before it: "Sections cannot be changed later, but you can add another venue."
+- The form sends no `placement`, no `stage`, and `Asia/Kolkata` as timezone. It does not ask for the timezone (P1).
+- If the API refuses, its message shows above the button and nothing typed is lost.
+
+**Step 3, Tickets.** Heading "What does it cost?"
+
+1. Switch "This event is free". On: prices become 0 and their fields go.
+2. One row per section: section name and places, **Ticket name** (filled in with the section's name), **Price** with ₹ in front.
+   Above 1 section, the first row has "Use this price for all".
+3. "Most tickets in one order": stepper, 1 to 50, starts at 10.
+4. "Time to pay": select of 5, 8, 10, 15, 30 minutes, starts at 8. Hint "Seats go back on sale after this."
+
+| Rule | Message |
+|---|---|
+| Ticket name, 1 to 80 characters | Name this ticket. |
+| Price needed | Type a price, or 0 for free. |
+| Up to 2 decimals, 0 or from ₹1 to ₹5,00,000 | Use ₹0, or a price from ₹1 to ₹5,00,000. |
+| Rows with the same ticket name are one ticket type, so they need the same price | "{name}" has two prices. Give them different names, or the same price. |
+| At most 50 ticket types | Use at most 50 different tickets. Give sections with one price the same ticket name. |
+
+The price typed is what the buyer pays. Say so once: "Buyers pay exactly this. Kataar's fee comes out of it, never on top."
+The rupee amount becomes paise by reading the text, never by multiplying a decimal.
+
+**Step 4, Review.** Heading "Ready?"
+
+1. The event as buyers will see it: poster, name, category, date, time, venue, city, about.
+2. Tickets: name, sections, places, price. Then "{places} places. {amount} if every ticket sells, before Kataar's fee."
+3. "Change" beside each part, back to its step.
+4. Two buttons: **"Put on sale"** (raised, asks with the modal of section 7) and "Save as draft".
+
+| What happens | What is shown |
+|---|---|
+| Save as draft | `/dashboard/shows/<id>` with "Saved as a draft. Buyers cannot see it." |
+| Put on sale | Creates, then publishes. `/dashboard/shows/<id>` with "It is on sale." and "Copy link" |
+| Created, but publishing failed | The event's page as a draft, with "It is saved, but not on sale yet: {message}" and its own "Put on sale" |
+| Refused by the API | Its message above the buttons, or under the field it is about. `event.starts_in_past` leads to step 1 |
+| Connection lost while creating | "We could not tell whether it was saved. Look under Drafts before you try again." with a link to Drafts. No automatic second try: it could create two |
+| Venues do not load | Message and "Try again" in step 2. Adding a new venue still works |
+
+**Leaving with unsaved changes:** anything typed and not yet saved asks with the modal of section 7, for links in the app, the browser's Back out of step 1,
+and "Cancel" (beside the progress, to Events). Closing or reloading the tab can only show the browser's own question (`beforeunload`): no site can replace it.
+A venue already saved stays saved.
+
+**Change a draft** (`/dashboard/shows/<id>/edit`) is the same four steps, filled in from `GET /v1/events/:id`, with the title "Change {name}" and the buttons "Put on sale" and
+"Save changes". It needs `PUT /v1/events/:id` (section 4). An event on sale cannot be changed: the address shows "This event is on sale, so it can no longer
+be changed here." and a link to it.
+
+## 4. API
+
+**Discover, venues and creating** (types in `packages/shared/src/contracts/discover.ts` and `catalog.ts`):
+
+| Route | Guard and permission | State |
+|---|---|---|
+| `GET /v1/discover` | public | exists. `q`, `category`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `total`, `cities`, `nextCursor` |
+| `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections |
+| `POST /v1/venues`, `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | as today | exist, with `city`, `category` and `description` |
+
+**Added for these screens** (both exist):
+
+1. **`left: 'many' | 'few' | 'none'` on each event of `GET /v1/discover`.** `none` when nothing is free, `few` at 10% of capacity or less, the same rule as "Nearly gone".
+   A word and not a number, so it can be up to 30 seconds old and says nothing about an organizer's sales. Without it the list sends people to sold-out events.
+2. **`PUT /v1/events/:id`, for drafts only,** `catalog.write`, same body and rules as `POST /v1/events`, replacing ticket types as well. Not a draft: 409 `event.not_draft`. It locks the
+   row, as publishing does, refuses a `version` that is no longer the current one, and writes `event.updated` to the audit log.
+
+**Later:** `DELETE /v1/events/:id` for drafts, `category` and `city` on `ShowRow`, `city` on `TicketView`, a request key that makes `POST /v1/events` safe to repeat, an event kept off
+Discover.
+
+**The organizer and wallet reads.** Six reads. Types go in `packages/shared/src/contracts`, dates are `Date`. Money is an integer in minor units, always with `currency`.
+Every tenant query runs in `withTenant`. "Not yours" answers 404. Lists take `limit` (default 50, 1 to 100) and `cursor`, and answer `nextCursor: string | null`.
+
+| # | Route | Guard and permission | Query |
+|---|---|---|---|
+| 1 | `GET /v1/events` | Principal, any member | `when`: `upcoming` (default, soonest first), `draft` (newest first), `over` (latest first); paging |
+| 2 | `GET /v1/events/:id/sales` | Principal, any member | none |
+| 3 | `GET /v1/orders` | Principal, `order.read` | `eventId`, `status`, `refundRefused=true`, `q` (2 to 254 characters); paging |
+| 4 | `GET /v1/orders/:id` | Principal, `order.read` | none |
+| 5 | `GET /v1/money` | Principal, `order.read` | none; newest 100 shows |
+| 6 | `GET /v1/account/tickets` | Session, own data | none; newest 200 tickets per store, 20 stores |
+
+```ts
+// 1
+interface ShowRow {
+  id: string; name: string; startsAt: Date; status: EventStatus; publishedAt: Date | null;
+  venue: { name: string; timezone: string };
+  capacity: number; sold: number; held: number; available: number; soldLastHour: number; // tickets
+  sales: { grossMinor: number; currency: string } | null; // null without order.read
+}
+interface ShowList { now: Date; shows: ShowRow[]; nextCursor: string | null }
+
+// 2
+interface ShowSales {
+  now: Date; show: ShowRow; holdTtlSeconds: number; maxTicketsPerHold: number;
+  sections: { id: string; name: string; kind: SectionKind; ticketType: string; priceMinor: number; currency: string;
+              capacity: number; sold: number; held: number; available: number }[];
+  money: Receipt | null; // null without order.read, and before the first paid sale
+}
+
+// 3
+type OrderStatus = 'sold' | 'refunding' | 'refunded';
+interface OrderRow {
+  id: string; reference: string; status: OrderStatus; refundRefused: boolean; createdAt: Date;
+  event: { id: string; name: string; startsAt: Date; timezone: string };
+  buyer: { name: string; email: string } | null; // null: placed by the organizer
+  tickets: number; totalMinor: number; currency: string; provider: PaymentProviderName | null;
+}
+interface OrderList { orders: OrderRow[]; nextCursor: string | null }
+
+// 4
+interface OrderView extends OrderRow {
+  venue: string; checkoutId: string | null;
+  lines: { id: string; section: string; seat: { row: string; number: number } | null; ticketType: string; priceMinor: number; cancelled: boolean }[];
+  payment: { provider: PaymentProviderName; providerPaymentId: string; feeMinor: number; gstMinor: number; yoursMinor: number } | null;
+  refunds: { id: string; reason: RefundReason; status: RefundStatus; amountMinor: number; currency: string;
+             providerRefundId: string | null; createdAt: Date; updatedAt: Date }[];
+}
+
+// 5
+interface Receipt { currency: string; salesMinor: number; refundedMinor: number; feeMinor: number; gstMinor: number; yoursMinor: number }
+interface MoneyView {
+  totals: (Receipt & { owedToBuyersMinor: number; outsideMinor: number })[];
+  shows: (Receipt & { event: { id: string; name: string; startsAt: Date; timezone: string } })[];
+}
+
+// 6
+interface StoreName { name: string; slug: string }
+interface MyTickets {
+  now: Date;
+  holds: { id: string; store: StoreName; event: TicketView['event']; tickets: number; totalMinor: number; currency: string; expiresAt: Date }[];
+  tickets: (TicketView & { store: StoreName })[];
+  refunds: { id: string; store: StoreName; event: TicketView['event']; reason: RefundReason; status: RefundStatus;
+             amountMinor: number; currency: string; createdAt: Date; updatedAt: Date }[];
+}
+```
+
+**Where each figure comes from**
+
+| Field | Source |
+|---|---|
+| `capacity` | Sum of `venue_sections.capacity` through `event_sections`. Works for drafts too |
+| `sold` | `bookings` with `cancelled_at` null, joined to `holds`: length of `seat_ids`, plus `hold_ga_items.quantity` |
+| `held` | The same count over `holds` with `status = active` and `expires_at` after now. Do not use `ga_buckets.held`: it includes holds that ran out |
+| `available` | `capacity - sold - held` |
+| `soldLastHour` | `sold`, for bookings created in the last hour |
+| `sales.grossMinor` | Sum of `bookings.total_minor`, not cancelled. Includes box office, so it can differ from Money |
+| `sections[]` | The same counts by section: `event_seats` for reserved, `ga_buckets.section_id` through `hold_ga_items` for standing |
+| Order set | `bookings`, plus `checkouts` in `refunding` or `refunded` with no `booking_id`. Newest hold id first |
+| `reference` | Last 8 characters of the hold id, in capitals |
+| Order `status` | `refunding` and `refunded` from `checkouts.status`, otherwise `sold` |
+| `refundRefused` | Any `refunds.status = failed` for the checkout |
+| Order `createdAt` | `bookings.created_at`, or `checkouts.created_at` when there is no booking |
+| Order `tickets`, `lines` | `tickets` of the booking, cancelled ones too, with `venue_sections`, `venue_seats`, `ticket_types`. None when nothing was sold |
+| `buyer` | `user` through `holds.buyer_id` |
+| `payment` | `checkouts`; fee, GST and yours from the `ledger_lines` of its `sale` entry. When there is no sale entry they are 0 |
+| `salesMinor` | `gateway_clearing` in `sale` entries. The entry's `reference_id` is the checkout |
+| `refundedMinor` | `refunds_payable` in `sale_reversal` entries. The `reference_id` is the refund |
+| `feeMinor`, `gstMinor`, `yoursMinor` | Balances of `platform_fee_revenue`, `gst_payable`, `organizer_payable`, sign turned |
+| `owedToBuyersMinor` | Balance of `refunds_payable`, late and duplicate payments included |
+| `outsideMinor` | `bookings` not cancelled, total above 0, without a checkout |
+
+**For the developer**
+- `salesMinor - refundedMinor - feeMinor - gstMinor = yoursMinor` must hold for every receipt. Test it.
+- Never count `event_seats` for a list: one demo ground has 50,544 seats. One event's page may.
+- `q` matches part of the email, or the reference when it is 8 hexadecimal characters. Escape `%` and `_`. Never log it.
+- Orders need indexes on `(org_id, hold_id)` in `bookings` and `checkouts`.
+- **Read 6 crosses organizations, which row-level security forbids today.** Do it in two steps. First, find the person's `org_id`s from `holds`
+  in a transaction that sets `app.user_id`, with one new select-only policy on `holds`: `buyer_id = app.user_id`. Every ticket owner has such a hold.
+  Then read each organization inside `withTenant`, filtered by the buyer. It needs an index on `holds (buyer_id)` where it is not null. That is one more
+  write per hold, so run the hold benchmark again. This touches tenant isolation: it needs its own security review and a test that no one else's rows appear.
+- Ticket codes, checkout, publish and refund use the routes that exist.
+
+## 5. Small interactions
+
+The UI agent decides how they move. Each must work with reduced motion and be announced to screen readers when it carries news.
+
+| Screen | Interaction | Why |
+|---|---|---|
+| First page | Each choice reacts as one large target | Two choices should be told apart at a glance |
+| First page | Demo buttons show they are working, and block a second press | Signing in takes a moment |
+| Tickets | Strokes shorten with the hold's time; under 1 minute it is said in words | The only thing on the page with a deadline |
+| Tickets | At zero the block says "These seats were let go" and links to the event | Nothing should vanish without a reason |
+| Tickets | A stub lifts, then becomes the ticket page's ticket | It is the same object |
+| Today, one event | A stroke changes only when a seat does: free, pink, tall | Movement means a real sale, never decoration |
+| Today, one event | Numbers change in place, without shifting the layout | They are read while they change |
+| One event | "Reconnecting" with the last figures kept | "Slow" and "broken" must look different |
+| One event | "Put on sale" asks in the modal, then the label turns to On sale | It cannot be undone |
+| Orders | New orders wait behind "3 new orders" once the list is scrolled or searched | Rows must not move under a finger |
+| One order | Refund asks in the modal, naming the amount, person and tickets | Money leaves, and it cannot be taken back |
+| One order | Tickets get the "Cancelled" stamp when the refund is accepted | Shows that the tickets stopped working at once |
+| Emails and ids | "Copy" turns into "Copied" | Support pastes these all day |
+| Money | Pointing at or focusing a line of the receipt explains it in one sentence | Nobody should have to ask what was taken |
+| Explore | A filter change keeps the old results, dimmed, until the new ones are there. The count is announced | The page must not jump or flash |
+| Explore | A card's poster becomes the event page's poster | It is the same object, and Back returns to the same place in the list |
+| Create event | The poster takes the name and category as they are typed | The first sign that this is a real event |
+| Create event | Numbered seats draw as small rows of dots while the numbers are typed | A wrong number of rows is seen before it is saved |
+
+## 6. Demo data
+
+Made by `pnpm demo` through the real API, so ledger, tickets and audit are true. Dates are relative to the day it runs. It must also work on a
+database an earlier demo filled: add what is missing by name, and never sell the same thing twice. **Today `seed.ts` stops as soon as Asha has a password, so
+the new stores and events, and the category and city of the old ones, need a step that also runs on a filled database.** Dates are set when an event is
+created and do not move at later starts.
+
+**People** (all `.test`, one shared demo password):
+
+| Person | Address | Has |
+|---|---|---|
+| Asha Nair, demo buyer | buyer@rang-bhavan.test | See below. No organization |
+| Meera Rao, demo organizer | organizer@rang-bhavan.test | Owner of Rang Bhavan Presents |
+| Dev Malhotra | events@rang-bhavan.test | Event manager |
+| Farah Khan | finance@rang-bhavan.test | Finance |
+| Joseph Pinto | gate@rang-bhavan.test | Gate staff |
+| nobody yet | support@rang-bhavan.test | Open invitation as support |
+| Kabir, Leela, Imran, Nisha, and one without a name | kabir@, leela@, imran@, nisha@, guest@buyers.test | The other orders |
+| Tara Bose | organizer@harbour-nights.test | Owner of Harbour Nights |
+| Ritu Sen | organizer@third-bell.test | Owner of Third Bell Company |
+| Arjun Hegde | organizer@slow-hands.test | Owner of Slow Hands Studio |
+
+**Events on sale: 25,** one more than a page, so "Show more" appears. Six cities, four stores, every category. All names are invented.
+"New" is not in `shows.ts` yet. Layout: S is one standing section, C is one block of numbered chairs, P is the playhouse with stalls and circle.
+
+| # | Event | Category | Venue, city | When | Price | State it proves |
+|---|---|---|---|---|---|---|
+| | **Rang Bhavan Presents** (`rang-bhavan`) | | | | | |
+| 1 | Midnight Qawwali | music | Rang Bhavan, Mumbai | 3 weeks | ₹900, ₹1,800 | Selling now |
+| 2 | Mumbai v Chennai | sports | Harbour Ground, Mumbai | 6 weeks | as today | A very large house |
+| 3 | Open Mic Sunday | comedy | The Back Room, Mumbai | 4 weeks | free | Free, numbered seats |
+| 4 | Ghazals in the Round | music | The Back Room, Mumbai | 2 weeks | ₹1,500 | Nearly gone, 55 of 60 |
+| 5 | Vinyl Night | music | Unit 9, Mumbai | 9 days | ₹600 | Sold out, 40 of 40 |
+| 6 | Kathak by Candlelight | dance | Rang Bhavan, Mumbai | 7 weeks | ₹900, ₹1,800 | Steady sales, refunds |
+| 7 | Basement Techno | music | Unit 9, Mumbai | 5 weeks | ₹1,499, ₹2,499 | On sale, nothing sold |
+| 8 | Garba on the Pier | dance | Pier Four, Mumbai | 8 weeks | ₹1,499, ₹2,499 | Asha's hold, 60 minutes |
+| | **Harbour Nights** (`harbour-nights`) | | | | | |
+| 9 | Sufi by the Sea | music | Lighthouse Steps, Goa | 18 days | ₹1,100 | Steady sales |
+| 10 | Late Ferry Disco | music | Ferry Shed, Goa | 33 days | ₹799 | Late night |
+| 11 | Lantern Tide (new) | festival | Long Jetty, Goa | 9 weeks | S ₹2,499, S ₹6,999 | Expensive, two standing sections |
+| 12 | Catch and Cook Morning (new) | workshop | Ferry Shed Kitchen, Goa | 12 days | S 20 places ₹2,800 | Nearly gone, 18 of 20 |
+| | **Third Bell Company** (`third-bell`, new) | | | | | |
+| 13 | The Last Tram Home (new) | theatre | Third Bell Playhouse, Kolkata | 16 days | P ₹350, ₹750 | Cheap, large choice |
+| 14 | Paper Moustache (new) | theatre | Third Bell Playhouse, Kolkata | tomorrow | P ₹499 | "Tomorrow" finds it |
+| 15 | The Clockmaker's Umbrella (new) | theatre | Banyan Hall, Delhi | 25 days | C 8 x 14 ₹1,250 | Steady sales |
+| 16 | Nobody Asked, Didi (new) | comedy | Banyan Hall, Delhi | next Saturday | C 8 x 14 ₹499 | "This weekend" finds it |
+| 17 | Maps of a Lost River (new) | talk | Reading Room Twelve, Kolkata | 11 days | S 80 places, free | Free, standing |
+| 18 | Monsoon Footwork (new) | dance | Banyan Hall, Delhi | 38 days | C 8 x 14 ₹800 | Nothing sold |
+| 19 | Winter Courtyard Weekend (new) | festival | Old Haveli Lawn, Delhi | 45 days | S 900 places ₹1,999 | Large standing |
+| | **Slow Hands Studio** (`slow-hands`, new) | | | | | |
+| 20 | Block Print in a Morning (new) | workshop | Indigo Yard, Jaipur | next Sunday, 10 am | S 24 places ₹1,800 | "This weekend" finds it |
+| 21 | Blue Pottery for Beginners (new) | workshop | Indigo Yard Kiln, Jaipur | 19 days | S 16 places ₹2,200 | Sold out, 16 of 16 |
+| 22 | Night Sky for City People (new) | talk | Tin Roof Loft, Bengaluru | 8 days | S 60 places ₹149 | Cheapest paid |
+| 23 | Lotus Lake Ten K (new) | sports | Lotus Lake Track, Bengaluru | 30 days, 6 am | S 1,500 places ₹999 | Early start |
+| 24 | Sitar Supper on the Terrace (new) | music | Marigold Terrace, Jaipur | 40 days | C 4 x 8 ₹12,500 | Most expensive |
+| 25 | The Great Book Swap (new) | other | Tin Roof Loft, Bengaluru | 22 days | S 60 places, free | Other |
+
+**Not on Explore,** both of Rang Bhavan: Monsoon Jazz (music, The Back Room, 3 weeks ago, about 70% sold, one refund) and Holi on the Roof (festival, Roof Garden,
+10 weeks, draft). A few orders for each new event without a state of its own are enough. Every new event has a description of 2 or 3 sentences; so do the old ones.
+"Mumbai v Chennai" names two cities and no team.
+
+**Asha has:** 2 seats for Midnight Qawwali, 1 free place at Open Mic Sunday, 1 ticket for Sufi by the Sea, 2 tickets for Monsoon Jazz, a refunded
+Kathak order (sent back), a refund still on its way, and an active hold for Garba placed at each start.
+
+**Orders in all for Rang Bhavan:** at least 60, so "Show more" appears. Among them: paid by each buyer above, free, box office (organizer hold, then confirm), refunded,
+going back, one refused refund, one late payment. Create the oldest first, because lists follow the id.
+
+**What the script must take care of**
+- The API refuses a show in the past and sets sale times itself. Create Monsoon Jazz in the future, then move its dates and its orders' dates in the local
+  database, with the migration role.
+- The fake Razorpay keeps payments in memory. After a restart it would refuse every refund of an older order. Put the stored payments back at each start.
+- It also leaves refunds pending. Settle new ones after about 8 seconds, except the one meant to stay on its way.
+- For the refused refund, leave one payment out of the fake before refunding it.
+- **The crowd:** while the demo runs, a buyer holds 1 to 4 seats at Midnight Qawwali about every 20 seconds. Most pay, some run out. It stops at 80% sold.
+  This gives moving strokes without faking a number.
+
+## 7. Controls and questions
+
+Three shared components in `apps/web/src/common/components`, used by both sides. No new dependency.
+
+- **Select:** a button showing the value, and a list in the house look. Arrow keys, Home, End, typing a letter, Enter, Escape. Above 10 choices it has a
+  search field. On a phone it opens as a sheet from below, rows at least 44 px.
+- **Date picker:** a month at a time, weeks from Monday, today marked, days out of range disabled. Arrow keys move by day, Page Up and Down by month. It says
+  the date in full: "Sat 10 January 2027". **Range:** the same, two presses, days between filled, "Clear" and "Done".
+- **Time picker:** a list every 15 minutes, 7:30 pm or 19:30 as in Preferences, scrolled to 7:00 pm at first. Any minute can be typed.
+- **Modal:** a real `<dialog>` opened as modal. Title, one or two sentences, two buttons. Focus starts on cancel; Escape, the backdrop and cancel all mean no. After
+  confirming it stays open and busy until the answer, and shows an error inside. Focus returns to what opened it, or to the page if that is gone. On a phone it is a
+  sheet from below. It replaces `ConfirmButton`, which is deleted. Never two at once, and never for something that can be undone.
+
+**Selects and pickers**
+
+| Where | Field | Control | Choices and default |
+|---|---|---|---|
+| Explore | City | select, search above 10 | Every city (default), then cities |
+| Explore | When | select, then date range | Any date (default), Today, Tomorrow, This weekend, Next 7 days, Choose dates |
+| Explore | Price | select | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
+| Explore | Sort | select | Soonest first (default), Lowest price first |
+| Create event | Category | select | none chosen |
+| Create event | Date, Start time | date picker, time picker | none chosen |
+| Create event, new venue | City | select with search, own text allowed | none chosen |
+| Create event | Time to pay | select | 8 minutes |
+| Orders | Event | select with search | Every event (default) |
+| Team, member | Role of {name} | select, then "Change role" | their role |
+| Team, invite | Role | select, each with its one-line summary | Event manager |
+| Preferences | Theme, Clock | select | saved value |
+| Preferences | Timezone | select with search | Same as this device (default) |
+
+Search fields keep their own clear cross, not the browser's. The seat sheet on the event page already is a `<dialog>` and stays.
+
+**Confirmation modals.** "Danger" means the confirm button is amber.
+
+| Where | Title | Body | Confirm | Cancel |
+|---|---|---|---|---|
+| Create event and draft page: Put on sale | Put {name} on sale? | Buyers can see it and buy at once. The date, venue and prices can no longer be changed. | Put on sale | Not yet |
+| Create event, change draft: leaving | Leave without saving? | What you typed for this event will be lost. | Leave (danger) | Keep editing |
+| One order: Refund | Refund {total}? | It goes back to {email, or "the buyer"}. {n} tickets stop working at once and the places go back on sale. This cannot be undone. | Refund {total} (danger) | Keep the order |
+| Team: Remove | Remove {name}? | They lose access to {organization} at once. You can invite them again. | Remove (danger) | Keep |
+| Team: Cancel invitation | Cancel this invitation? | The link sent to {email} stops working. | Cancel invitation (danger) | Keep it |
+| Settings, organization: Leave | Leave {organization}? | You lose access at once. Only its owner or an admin can invite you back. | Leave (danger) | Stay |
+| Settings, security: Remove passkey | Remove {passkey name}? | You can no longer sign in with it. A code by email still works. | Remove (danger) | Keep |
+| Checkout: Let these tickets go | Let these tickets go? | They go back on sale at once, and someone else may take them. | Let them go (danger) | Keep them |
+
+No question for: signing out, clearing filters, changing a role, removing an empty section, ending another session.
+
+## 8. What is now, what is next
+
+**P0, in this order.** The first two let everyone see the new shape.
+
+1. First page, `/organizers`, reserved addresses, separate headers and menus.
+2. Select, date, time and modal components, and every existing place in section 7.
+3. Explore with filters, the event page additions.
+4. Create event, venue form, the header button, changing a draft.
+5. Demo data of section 6.
+
+**P0 that nobody asked for,** because the flow breaks without it: changing a draft (a typo would otherwise be permanent), "Few left" and "Sold out" in Explore, the "Yours"
+row in Explore, "Back to Explore" with its filters, "Change" links on Review.
+
+**P1, next**
+
+| Side | Feature |
+|---|---|
+| Buyer | Choose seats before signing in, and sign in at "Hold" |
+| Buyer | Save an event with a heart, and a reminder before it |
+| Buyer | "Tell me if places come back" on a sold-out event |
+| Buyer | Venue pages, and a filter by venue |
+| Buyer | Add to calendar, and share an event |
+| Buyer | An order page, with late payments and refunds in one place |
+| Both | Door time, address with a map link, age limit and contact on an event |
+| Both | Opening time for a sale, then the ready check |
+| Organizer | Delete a draft, and copy an event to a new date |
+| Organizer | Keep an unfinished event on this device |
+| Organizer | Stop and reopen sales (nothing can set `closed` today), and refuse sales once an event is over |
+| Organizer | Change the text of an event on sale, and its date with a message to every buyer |
+| Organizer | Keep an event off Explore, sold by link only |
+| Organizer | Own poster image |
+| Organizer | Seat map editor, rows of different lengths, timezone, a page to manage venues |
+| Organizer | Try a refused refund again, or mark it as paid by hand |
+| Organizer | Who gave a refund, on the order page, from the audit log |
+| Organizer | Cancel free and box office orders, and refund every order of a cancelled event |
+| Organizer | Box office: sell or give tickets from the event page |
+| Organizer | Download orders and money as CSV |
+| Organizer | Audit log screen for `audit.read` |
+| Organizer | Payouts, with their own permission for Money |

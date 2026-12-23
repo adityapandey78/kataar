@@ -9,7 +9,7 @@ paths:
 - Modules import each other in one direction. When you add or remove a dependency, update the diagram in `docs/architecture.md`; lint compares them.
 - A module changes only its own tables. It may read others' in its queries. To change another's, call its service with your transaction (`tx`).
 - Take locks in the order the existing code does, and never wait on a seat another buyer is taking: fail fast.
-- A route that acts for a member checks the role (`assertManager`); one that acts for a buyer filters by that buyer. "Not yours" answers 404, like "does not exist".
+- A route that acts for a member checks a permission (`assertCan`; who has which is in `packages/shared/src/constants/access.ts`); one that acts for a buyer filters by that buyer. "Not yours" answers 404, like "does not exist".
 - Refusals are `DomainError`, `ConflictError` or `BadRequestError` with a stable `code` such as `hold.sold_out`. Clients depend on codes: never rename one.
 - Every input goes through a DTO with limits on length, count and range.
 - Changes to money, access or inventory write an audit event in the same transaction.

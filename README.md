@@ -48,7 +48,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Stack up, migrate, then API, worker and storefront in watch mode |
-| `pnpm demo` | `pnpm dev` plus a filled store at http://localhost:3100/rang-bhavan and a test payment window, to click through from browsing to a ticket. Stop `pnpm dev` first |
+| `pnpm demo` | `pnpm dev` plus two filled stores, a test payment window, and buyers who keep buying. http://localhost:3100 logs you in as a buyer or an organizer. The first start takes a minute or two longer. Stop `pnpm dev` first |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
 | `pnpm lint` | oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |
@@ -72,18 +72,24 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 
 | Route | Auth | Purpose |
 |---|---|---|
-| `/v1/auth/*` | public / session | Sign-up with email verification, sign-in, organizations, invitations |
+| `/v1/auth/*` | public / session | Sign-in with an emailed code (which creates the account), password or passkey; password reset, organizations, invitations, members. Only the routes in `open-routes.ts` exist |
+| `GET /v1/account`, `PUT /v1/account/preferences` | session | Who is signed in, their organizations and what they may do; how they want the app to look |
+| `GET /v1/account/tickets` | session | A person's tickets, held seats and refunds in every store |
+| `GET /v1/events`, `GET /v1/events/:id/sales` | session or API key | How shows sell, in all and by section. Money only with `order.read` |
+| `GET /v1/orders`, `GET /v1/orders/:id`, `GET /v1/money` | session or API key (`order.read`) | Orders with buyer, tickets and refunds; what was sold, taken and is owed |
+| `GET /v1/team` | session (`team.manage`) | Members and open invitations |
+| `GET /v1/discover` | public | Events on sale in every store: search, category, city, dates, price, sort, and whether places are left |
 | `GET /v1/me` | session or API key | The caller and their organization |
-| `GET/POST /v1/api-keys`, `DELETE /v1/api-keys/:id` | session (owner/admin to create or revoke) | Org API keys (`Authorization: Bearer kt_...`) |
-| `GET /v1/audit-events` | session or API key | The org's audit trail |
-| `POST /v1/venues`, `GET /v1/venues/:id` | session or API key (owner/admin to create) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map |
-| `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (owner/admin to create or publish) | Events at a venue with ticket types; publishing stocks the seats and puts the event on sale |
+| `GET/POST /v1/api-keys`, `DELETE /v1/api-keys/:id` | session (`api_key.manage`) | Org API keys (`Authorization: Bearer kt_...`) |
+| `GET /v1/audit-events` | session or API key (`audit.read`) | The org's audit trail |
+| `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id` | session or API key (`catalog.write` to create) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map |
+| `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
-| `POST /v1/events/:id/holds` | session or API key (owner/admin) | Hold seats and general admission places for the event's hold time, all or nothing |
-| `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (owner/admin) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), or release it; refused while a checkout's payment is open |
-| `POST /v1/holds/:id/checkout` | session or API key (owner/admin) | Open the buyer's payment at Razorpay or Stripe for the hold total; answers with what the provider's checkout script needs (201, or 200 with the checkout already open) |
-| `GET /v1/checkouts/:id` | session or API key | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
-| `POST /v1/checkouts/:id/refund` | session or API key (owner/admin) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
+| `POST /v1/events/:id/holds` | session or API key (`sale.operate`) | Hold seats and general admission places for the event's hold time, all or nothing |
+| `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (`sale.operate`) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), or release it; refused while a checkout's payment is open |
+| `POST /v1/holds/:id/checkout` | session or API key (`sale.operate`) | Open the buyer's payment at Razorpay or Stripe for the hold total; answers with what the provider's checkout script needs (201, or 200 with the checkout already open) |
+| `GET /v1/checkouts/:id` | session or API key (`order.read`) | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
+| `POST /v1/checkouts/:id/refund` | session or API key (`order.refund`) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
 | `GET /v1/store/:store`, `GET /v1/store/:store/events/:id` | public | An organizer's store (by slug): upcoming events, and one event with sections and prices |
 | `POST /v1/store/:store/events/:id/holds`, `GET/DELETE /v1/store/:store/holds/:id` | signed-in buyer | Hold tickets (one live hold per event), read or release your own hold |
 | `GET /v1/store/:store/events/:id/live` | public | Seat availability as server-sent events: a snapshot, then changes twice a second |
@@ -93,7 +99,9 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/store/:store/tickets`, `GET /v1/store/:store/tickets/:id/codes` | signed-in buyer | Your tickets, and the next five minutes of entry codes for one |
 | `POST /v1/webhooks/:provider` | provider signature | Razorpay and Stripe webhooks: settle payments into bookings and ledger entries, refund payments that cannot become bookings |
 
-Buyers sign in with an emailed code: `POST /v1/auth/email-otp/send-verification-otp` (`type: "sign-in"`), then
+A name in brackets is a permission; `packages/shared/src/constants/access.ts` says which roles have it.
+
+Everyone signs in with an emailed code first: `POST /v1/auth/email-otp/send-verification-otp` (`type: "sign-in"`), then
 `POST /v1/auth/sign-in/email-otp`. Once signed in they can add a passkey and skip the code next time.
 
 Payments are off until a provider has credentials: set the `RAZORPAY_*` or `STRIPE_*` test-mode keys in `.env`

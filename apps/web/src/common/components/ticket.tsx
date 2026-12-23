@@ -90,6 +90,9 @@ export function EntryCode({ qr: { path, size }, label, className }: { qr: { path
   );
 }
 
+/** The section and the kind of ticket, said once where an organizer gave both the same name. */
+export const sectionOf = ({ section, ticketType }: { section: string; ticketType: string }) => (section === ticketType ? section : `${section}, ${ticketType}`);
+
 export function placeOf(line: TicketLine): string {
   return line.seat ? `Row ${line.seat.row}, seat ${line.seat.number}` : 'Standing';
 }

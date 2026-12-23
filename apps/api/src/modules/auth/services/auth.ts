@@ -4,9 +4,9 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins/email-otp';
-import { organization } from 'better-auth/plugins/organization';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { SIGN_IN_CODE_LENGTH } from '@kataar/shared';
+import { MAX_PERSON_NAME, MIN_PASSWORD_LENGTH, SIGN_IN_CODE_LENGTH } from '@kataar/shared';
 import type { AuditEventInput } from '@/common/audit/audit.types.js';
 import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
 import type { Db } from '@/common/db/db.js';
@@ -14,6 +14,8 @@ import * as schema from '@/common/db/schema/index.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
 import type { Env } from '@/config/env.js';
 import { CLIENT_IP_HEADER } from '@/modules/auth/helpers/fastify-bridge.js';
+import { CHANGE_PASSWORD_PATH, LEAVE_PATH, MAILING_ROUTES, OPEN_ROUTES, SEND_CODE_PATH } from '@/modules/auth/helpers/open-routes.js';
+import { memberRemoved, organizationPlugin } from '@/modules/auth/services/organization-plugin.js';
 
 /** Injection token for the auth instance. */
 export const AUTH = Symbol('AUTH');
@@ -37,10 +39,8 @@ export function valkeyStorage(client: Redis): AuthDeps['storage'] {
   };
 }
 
-/** Buyers use one-time codes only to sign in; the plugin's other routes (password reset, email change) stay closed. */
-const SEND_CODE_PATH = '/email-otp/send-verification-otp';
-const CODE_ROUTES = new Set([SEND_CODE_PATH, '/sign-in/email-otp']);
-const CODE_LIMIT = { max: 5, windowSeconds: 600 };
+/** Mails of one kind to one address, whoever asks for them. For sign-in codes it is also what bounds guessing. */
+const MAIL_LIMIT = { max: 5, windowSeconds: 600 };
 
 export interface AuthDeps {
   env: Pick<Env, 'NODE_ENV' | 'API_URL' | 'WEB_URL' | 'BETTER_AUTH_SECRET'>;
@@ -51,6 +51,13 @@ export interface AuthDeps {
 }
 
 export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
+  const mailPasswordChanged = (email: string) =>
+    sendMail({
+      to: email,
+      subject: 'Your Kataar password was changed',
+      text: `Your password was just changed. If this was not you, choose a new one now: ${env.WEB_URL}/forgot-password`,
+    });
+
   return betterAuth({
     appName: 'Kataar',
     baseURL: env.API_URL,
@@ -63,67 +70,65 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
     session: { storeSessionInDatabase: true },
     // Sign-in and sign-up attempts are throttled per client; off in tests, which sign up many users from one address.
     rateLimit: { enabled: env.NODE_ENV !== 'test', storage: 'secondary-storage' },
-    advanced: { database: { generateId: 'uuid' }, ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
-    emailAndPassword: { enabled: true, requireEmailVerification: true, minPasswordLength: 12 },
-    emailVerification: {
-      sendOnSignUp: true,
-      autoSignInAfterVerification: true,
-      sendVerificationEmail: ({ user, url }) =>
-        sendMail({ to: user.email, subject: 'Verify your Kataar email', text: `Confirm your email address: ${url}` }),
+    advanced: {
+      database: { generateId: 'uuid' },
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      // Mail goes out after the answer, or waiting for it would show who has an account. The library logs failures.
+      backgroundTasks: { handler: () => undefined },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // ponytail: the organization they joined first; remember the last one used when people belong to several.
+          before: async (session) => {
+            const [first] = await db
+              .select({ id: schema.member.organizationId })
+              .from(schema.member)
+              .where(eq(schema.member.userId, session.userId))
+              .orderBy(asc(schema.member.createdAt))
+              .limit(1);
+            return { data: { ...session, activeOrganizationId: first?.id ?? null } };
+          },
+        },
+      },
+    },
+    emailAndPassword: {
+      enabled: true,
+      // An account starts with an emailed code; a password is added to it later, through a mailed link.
+      disableSignUp: true,
+      requireEmailVerification: true,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      revokeSessionsOnPasswordReset: true,
+      // The token follows a #, which browsers never send to a server, so it stays out of logs and Referer headers.
+      sendResetPassword: ({ user, token }) =>
+        sendMail({
+          to: user.email,
+          subject: 'Choose a new Kataar password',
+          text: `Choose a new password: ${env.WEB_URL}/reset-password#token=${token}\nThe link works once, for an hour. If you did not ask for it, ignore this email.`,
+        }),
+      onPasswordReset: ({ user }) => mailPasswordChanged(user.email),
     },
     plugins: [
-      organization({
-        sendInvitationEmail: ({ email, organization: org, inviter, id }) =>
-          sendMail({
-            to: email,
-            subject: `Join ${org.name} on Kataar`,
-            text: `${inviter.user.name} invited you to ${org.name}. Accept: ${env.WEB_URL}/invitations/${id}`,
-          }),
-        organizationHooks: {
-          afterCreateOrganization: ({ organization: org, user }) =>
-            audit(org.id, {
-              actor: { type: 'user', id: user.id },
-              action: 'organization.created',
-              target: { type: 'organization', id: org.id },
-            }),
-          afterAddMember: ({ member, organization: org }) =>
-            audit(org.id, {
-              actor: { type: 'system' },
-              action: 'member.added',
-              target: { type: 'member', id: member.id },
-              metadata: { userId: member.userId, role: member.role },
-            }),
-          afterRemoveMember: ({ member, organization: org }) =>
-            audit(org.id, {
-              actor: { type: 'system' },
-              action: 'member.removed',
-              target: { type: 'member', id: member.id },
-              metadata: { userId: member.userId },
-            }),
-          afterUpdateMemberRole: ({ member, previousRole, organization: org }) =>
-            audit(org.id, {
-              actor: { type: 'system' },
-              action: 'member.role_updated',
-              target: { type: 'member', id: member.id },
-              metadata: { from: previousRole, to: member.role },
-            }),
-          afterCreateInvitation: ({ invitation, inviter, organization: org }) =>
-            audit(org.id, {
-              actor: { type: 'user', id: inviter.id },
-              action: 'invitation.created',
-              target: { type: 'invitation', id: invitation.id },
-              metadata: { email: invitation.email, role: invitation.role },
-            }),
+      organizationPlugin({
+        webUrl: env.WEB_URL,
+        sendMail,
+        audit,
+        roleOf: async (userId, orgId) => {
+          const [found] = await db
+            .select({ role: schema.member.role })
+            .from(schema.member)
+            .where(and(eq(schema.member.userId, userId), eq(schema.member.organizationId, orgId)));
+          return found?.role;
         },
       }),
       emailOTP({
         // Organizers can sign in this way too, so the code must hold up as well as their password: 8 digits, 3 guesses
-        // per code and CODE_LIMIT codes make 1 chance in 46,000 for a whole day of guessing at one mailbox.
+        // per code and MAIL_LIMIT codes make 1 chance in 46,000 for a whole day of guessing at one mailbox.
         otpLength: SIGN_IN_CODE_LENGTH,
         expiresIn: 600,
         allowedAttempts: 3,
         storeOTP: 'hashed',
-        // Per client address. Generous, because a campus or mobile network shares one; CODE_LIMIT protects each mailbox.
+        // Per client address. Generous, because a campus or mobile network shares one; MAIL_LIMIT protects each mailbox.
         rateLimit: { window: 60, max: 60 },
         sendVerificationOTP: ({ email, otp }) =>
           sendMail({ to: email, subject: 'Your Kataar sign-in code', text: `Your sign-in code is ${otp}. It works once and expires in 10 minutes.` }),
@@ -138,21 +143,36 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
       apiKey({ references: 'organization', defaultPrefix: API_KEY_PREFIX, rateLimit: { enabled: false } }),
     ],
     hooks: {
-      // API keys are managed only through /v1/api-keys, which enforces org roles and writes the audit trail.
-      // Server-side calls (no HTTP request) still reach these endpoints.
+      // Server-side calls (no HTTP request) reach every endpoint.
       before: createAuthMiddleware(async (ctx) => {
         if (!ctx.request) return;
-        if (ctx.path.startsWith('/api-key/')) throw new APIError('NOT_FOUND');
-        if (ctx.path.includes('email-otp') && !CODE_ROUTES.has(ctx.path)) throw new APIError('NOT_FOUND');
-        if (ctx.path !== SEND_CODE_PATH) return;
+        if (!OPEN_ROUTES.has(ctx.path)) throw new APIError('NOT_FOUND');
 
-        const { email, type } = (ctx.body ?? {}) as { email?: unknown; type?: unknown };
-        if (type !== 'sign-in') throw new APIError('NOT_FOUND');
-        if (typeof email !== 'string') return; // refused by the route's own validation
-        // The library limits each client address; this limits each mailbox, whatever addresses the requests come from,
-        // which bounds both unwanted mail and guesses.
-        const sent = await storage.increment(`signin-code:${email.trim().toLowerCase()}`, CODE_LIMIT.windowSeconds);
-        if (sent > CODE_LIMIT.max) throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many codes sent to this address; try again in 10 minutes' });
+        const { email, name, type } = (ctx.body ?? {}) as { email?: unknown; name?: unknown; type?: unknown };
+        // One-time codes are only for signing in: they must not be able to replace a password or an address.
+        if (ctx.path === SEND_CODE_PATH && type !== 'sign-in') throw new APIError('NOT_FOUND');
+        if (typeof name === 'string' && name.length > MAX_PERSON_NAME) {
+          throw new APIError('BAD_REQUEST', { code: 'NAME_NOT_ALLOWED', message: `Use a name of up to ${MAX_PERSON_NAME} characters` });
+        }
+        if (!MAILING_ROUTES.has(ctx.path) || typeof email !== 'string') return; // the route's own validation refuses the rest
+        // The library limits each client address; this limits each mailbox, whatever addresses the requests come from.
+        const sent = await storage.increment(`mail:${ctx.path}:${email.trim().toLowerCase()}`, MAIL_LIMIT.windowSeconds);
+        if (sent > MAIL_LIMIT.max) throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many emails sent to this address; try again in 10 minutes' });
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const { returned, session } = ctx.context;
+        if (returned instanceof APIError) return;
+        switch (ctx.path) {
+          case CHANGE_PASSWORD_PATH:
+            if (session) await mailPasswordChanged(session.user.email);
+            break;
+          case LEAVE_PATH: {
+            // The library has a hook for being removed, but none for leaving. It answers with the membership that ended.
+            const { id, organizationId, userId } = returned as { id: string; organizationId: string; userId: string };
+            await audit(organizationId, memberRemoved({ type: 'user', id: userId }, id, userId));
+            break;
+          }
+        }
       }),
     },
   });

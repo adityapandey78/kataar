@@ -1,0 +1,61 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { choose, showOnSale } from '@e2e/support';
+
+test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
+  // Every other test puts events on sale too, so these two have a city of their own
+  const city = `Town ${randomUUID().slice(0, 8)}`;
+  const [song, play] = [await showOnSale({ name: 'Raga at Dawn', category: 'music', city }), await showOnSale({ name: 'Paper Crown', category: 'theatre', city, free: true })];
+  const events = page.getByRole('main').getByRole('listitem').getByRole('link', { name: /Raga at Dawn|Paper Crown/ });
+  const count = (words: string) => expect(page.getByText(words, { exact: true })).toBeVisible();
+
+  await page.goto('/explore');
+  // The list has a search box of its own once there are more than ten cities
+  await page.getByRole('combobox', { name: 'City' }).click();
+  const search = page.getByRole('combobox', { name: 'Search: City' });
+  if (await search.isVisible()) await search.fill(city);
+  await page.getByRole('option', { name: city }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `What's on in ${city}` })).toBeVisible();
+  await count('2 events');
+  await expect(events).toHaveCount(2);
+
+  await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Music' }).click();
+  await count('1 event');
+  await expect(events).toHaveText(/Raga at Dawn/);
+
+  await choose(page, 'Price', 'Free');
+  await expect(page.getByRole('heading', { name: 'Nothing matches that' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove Music' }).click();
+  await count('1 event');
+  await expect(events).toHaveText(/Paper Crown/);
+
+  // The address says it all: a reload or a friend sees the same
+  await page.reload();
+  await count('1 event');
+  await events.click();
+  await page.waitForURL(`**${play.path}`);
+  await page.getByRole('link', { name: 'Back to Explore' }).click();
+  await count('1 event');
+
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('searchbox', { name: 'Search' }).fill(`${city}`);
+  await count('2 events');
+  await events.filter({ hasText: song.name }).click();
+  await page.waitForURL(`**${song.path}`);
+});
+
+test('dates can be picked in any order and cleared again, and the keyboard stays with them', async ({ page }) => {
+  await page.goto('/explore');
+  await choose(page, 'When', 'Choose dates');
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('gridcell', { name: /\b20\b/ }).click();
+  await page.getByRole('gridcell', { name: /\b10\b/ }).click();
+  await expect(page).toHaveURL(/from=\d{4}-\d\d-10&to=\d{4}-\d\d-20/);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await page.getByRole('button', { name: /^Dates/ }).click();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(page).toHaveURL('/explore');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('combobox', { name: 'When' })).toBeFocused();
+});

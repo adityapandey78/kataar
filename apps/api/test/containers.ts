@@ -12,6 +12,8 @@ const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
 export async function startStores() {
   const [postgres, valkey] = await Promise.all([
     new PostgreSqlContainer('postgres:19-alpine')
+      // Every test file runs its own API with its own pools: together about 90 connections, and the default is 100
+      .withCommand(['postgres', '-c', 'fsync=off', '-c', 'max_connections=300'])
       .withCopyFilesToContainer([{ source: initSql, target: '/docker-entrypoint-initdb.d/01-roles.sql' }])
       .start(),
     new GenericContainer('valkey/valkey:9.2-alpine')

@@ -1,0 +1,15 @@
+// How long and how many. The API refuses more, and the forms say so before anything is sent.
+
+export const MAX_EVENT_NAME = 160;
+export const MAX_EVENT_DESCRIPTION = 2_000;
+export const MAX_TICKET_NAME = 80;
+export const MAX_TICKET_TYPES = 50;
+export const MAX_TICKETS_PER_HOLD = 50;
+
+export const MAX_VENUE_NAME = 120;
+export const MAX_CITY = 80;
+export const MAX_SECTION_NAME = 80;
+export const MAX_SEATS_PER_ROW = 200;
+export const MAX_VENUE_CAPACITY = 200_000;
+
+export const MAX_SEARCH = 80;

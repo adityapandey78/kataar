@@ -7,7 +7,8 @@ import { Queue } from '@/common/components/queue';
 import { EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
 import { qrPath } from '@/common/helpers/qr';
-import { useEvery, useVisible } from '@/modules/landing/hooks/use-visible';
+import { useEvery } from '@/common/hooks/use-every';
+import { useVisible } from '@/modules/landing/hooks/use-visible';
 import { useShow } from '@/modules/landing/components/show';
 
 export function LiveTicket() {

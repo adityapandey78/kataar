@@ -1,12 +1,20 @@
+import type { EventCategory } from '@kataar/shared';
 import { stadium, type Venue } from '../e2e/venues.ts';
 
 export interface DemoShow {
   name: string;
   venueName: string;
+  city: string;
+  category: EventCategory;
+  description: string;
   startsAt: string;
   venue: Venue;
   /** How many groups have already bought eight seats together. */
   groupsSold: number;
+  /** Tickets sold in the store, in orders of this many. */
+  orders?: { tickets: number; each: number };
+  /** Not put on sale. */
+  draft?: true;
 }
 
 const rowsOf = (count: number, seats: number, grow = 0) => Array.from({ length: count }, (_, i) => ({ label: String.fromCharCode(65 + i), seats: seats + i * grow }));
@@ -50,11 +58,157 @@ const backRoom: Venue = {
   sections: [{ name: 'Chairs', kind: 'reserved', priceMinor: 0, rows: rowsOf(6, 10), placement: { x: 0, y: 0, rotation: 0, curveRadius: 18 } }],
 };
 
+/** `rows` rows of `seats` chairs in front of a stage. */
+const smallRoom = (rows: number, seats: number, priceMinor: number): Venue => ({
+  stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -4, width: 8, depth: 3 },
+  sections: [{ name: 'Chairs', kind: 'reserved', priceMinor, rows: rowsOf(rows, seats), placement: { x: 0, y: 0, rotation: 0, curveRadius: 18 } }],
+});
+
+const standingRoom = (capacity: number, priceMinor: number): Venue => ({ sections: [{ name: 'Floor', kind: 'general_admission', priceMinor, capacity }] });
+
+/** The same house at other prices. */
+const priced = ({ sections, ...venue }: Venue, prices: Record<number, number>): Venue => ({ ...venue, sections: sections.map((section) => ({ ...section, priceMinor: prices[section.priceMinor]! })) });
+
+const lawn: Venue = {
+  sections: [
+    { name: 'Jetty', kind: 'general_admission', priceMinor: 249_900, capacity: 700 },
+    { name: 'Deck with dinner', kind: 'general_admission', priceMinor: 699_900, capacity: 80 },
+  ],
+};
+
+/** Days are counted in India, whatever this computer thinks. */
+const INDIA_MS = 5.5 * 3_600_000;
+
+/** An evening in India, this many days from today. */
+export function inDays(days: number, hour = 20): string {
+  const date = new Date(Date.now() + INDIA_MS + days * 86_400_000);
+  date.setUTCHours(hour - 6, 30, 0, 0);
+  return date.toISOString();
+}
+
+/** The next Saturday (6) or Sunday (7) that is not today. */
+export function nextWeekend(day: 6 | 7, hour: number): string {
+  const today = new Date(Date.now() + INDIA_MS).getUTCDay() || 7;
+  return inDays(((day - today + 6) % 7) + 1, hour);
+}
+
 export const SHOWS: DemoShow[] = [
-  { name: 'Midnight Qawwali', venueName: 'Rang Bhavan', startsAt: '2027-01-16T15:30:00.000Z', venue: playhouse, groupsSold: 24 },
-  { name: 'Mumbai v Chennai', venueName: 'Harbour Ground', startsAt: '2027-02-06T14:00:00.000Z', venue: stadium(), groupsSold: 60 },
-  { name: 'Open Mic Sunday', venueName: 'The Back Room', startsAt: '2027-01-24T13:30:00.000Z', venue: backRoom, groupsSold: 2 },
-  { name: 'Basement Techno', venueName: 'Unit 9', startsAt: '2027-01-30T17:30:00.000Z', venue: club, groupsSold: 0 },
-  { name: 'Kathak by Candlelight', venueName: 'Rang Bhavan', startsAt: '2027-02-13T13:30:00.000Z', venue: playhouse, groupsSold: 12 },
-  { name: 'Garba on the Pier', venueName: 'Pier Four', startsAt: '2027-02-20T13:00:00.000Z', venue: club, groupsSold: 0 },
+  // Created as a coming event, because nothing can be sold for a past one, and moved into the past afterwards
+  {
+    name: 'Monsoon Jazz', category: 'music', venueName: 'The Back Room', city: 'Mumbai', startsAt: inDays(3), venue: smallRoom(6, 10, 120_000), groupsSold: 0,
+    description: 'Two sets of small-band jazz while the rain does the percussion. Sixty chairs, no bad ones.',
+  },
+  {
+    name: 'Vinyl Night', category: 'music', venueName: 'Unit 9', city: 'Mumbai', startsAt: inDays(9, 21), venue: standingRoom(40, 60_000), groupsSold: 0,
+    description: 'Bring one record and hear it played loud, start to finish. The room votes for the last song. Doors close when the needle drops.',
+  },
+  {
+    name: 'Ghazals in the Round', category: 'music', venueName: 'The Back Room', city: 'Mumbai', startsAt: inDays(14), venue: smallRoom(6, 10, 150_000), groupsSold: 0,
+    description: 'One voice, a harmonium and a tabla, with the audience on every side. Requests are written on paper and passed forward.',
+  },
+  {
+    name: 'Kathak by Candlelight', category: 'dance', venueName: 'Rang Bhavan', city: 'Mumbai', startsAt: inDays(49, 19), venue: playhouse, groupsSold: 12,
+    description: 'Seven dancers, two hundred candles and live percussion. The second half is improvised with the musicians. About 90 minutes with an interval.',
+  },
+  {
+    name: 'Mumbai v Chennai', category: 'sports', venueName: 'Harbour Ground', city: 'Mumbai', startsAt: inDays(42), venue: stadium(), groupsSold: 60,
+    description: 'Twenty overs a side under lights. Gates open three hours before the first ball, and the upper tier gets the sea breeze.',
+  },
+  {
+    name: 'Open Mic Sunday', category: 'comedy', venueName: 'The Back Room', city: 'Mumbai', startsAt: inDays(28, 19), venue: backRoom, groupsSold: 2,
+    description: 'Twelve people try five new minutes each. Some of it works. Free to watch, but the chairs run out.',
+  },
+  {
+    name: 'Basement Techno', category: 'music', venueName: 'Unit 9', city: 'Mumbai', startsAt: inDays(35, 23), venue: club, groupsSold: 0,
+    description: 'Four hours in the dark with three residents and one guest. The balcony has seats and water. For people over 21.',
+  },
+  {
+    name: 'Garba on the Pier', category: 'dance', venueName: 'Pier Four', city: 'Mumbai', startsAt: inDays(56, 19), venue: club, groupsSold: 0,
+    description: 'Live dhol, a wooden floor over the water and a circle that never quite stops. Beginners get a lesson in the first half hour.',
+  },
+  {
+    name: 'Midnight Qawwali', category: 'music', venueName: 'Rang Bhavan', city: 'Mumbai', startsAt: inDays(21, 21), venue: playhouse, groupsSold: 24,
+    description: 'Nine singers and a night that ends when they do. The first half is seated, the second rarely stays that way.',
+  },
+  {
+    name: 'Holi on the Roof', category: 'festival', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(70, 16), venue: standingRoom(250, 99_900), groupsSold: 0, draft: true,
+    description: 'Dry colours, cold thandai and the whole skyline. Wear something you do not want back.',
+  },
+];
+
+export const HARBOUR_SHOWS: DemoShow[] = [
+  {
+    name: 'Sufi by the Sea', category: 'music', venueName: 'Lighthouse Steps', city: 'Goa', startsAt: inDays(18), venue: smallRoom(8, 14, 110_000), groupsSold: 3,
+    description: 'Songs at the foot of the old lighthouse, started at dusk and finished by torchlight. Bring a shawl.',
+  },
+  {
+    name: 'Late Ferry Disco', category: 'music', venueName: 'Ferry Shed', city: 'Goa', startsAt: inDays(33, 22), venue: standingRoom(180, 79_900), groupsSold: 0,
+    description: 'The last ferry leaves without you. Disco and boogie in a shed that still smells of rope, until two in the morning.',
+  },
+  {
+    name: 'Lantern Tide', category: 'festival', venueName: 'Long Jetty', city: 'Goa', startsAt: inDays(63, 17), venue: lawn, groupsSold: 0, orders: { tickets: 9, each: 3 },
+    description: 'A thousand paper lanterns, six bands and one long table by the water. The deck includes dinner. Runs from sunset to midnight.',
+  },
+  {
+    name: 'Catch and Cook Morning', category: 'workshop', venueName: 'Ferry Shed Kitchen', city: 'Goa', startsAt: inDays(12, 8), venue: standingRoom(20, 280_000), groupsSold: 0, orders: { tickets: 18, each: 3 },
+    description: 'Meet the boats, pick a fish, and cook it with someone who has done it for forty years. Lunch is what you made.',
+  },
+];
+
+export const THIRD_BELL_SHOWS: DemoShow[] = [
+  {
+    name: 'The Last Tram Home', category: 'theatre', venueName: 'Third Bell Playhouse', city: 'Kolkata', startsAt: inDays(16, 19), venue: priced(playhouse, { 180_000: 75_000, 90_000: 35_000 }), groupsSold: 0, orders: { tickets: 12, each: 3 },
+    description: 'Eleven strangers miss the last tram and have until morning to explain themselves. A new play in two acts, in English and Bangla.',
+  },
+  {
+    name: 'Paper Moustache', category: 'theatre', venueName: 'Third Bell Playhouse', city: 'Kolkata', startsAt: inDays(1, 19), venue: priced(playhouse, { 180_000: 49_900, 90_000: 49_900 }), groupsSold: 0, orders: { tickets: 16, each: 4 },
+    description: 'A small-town detective, a missing sweet shop and a very bad disguise. A comedy for anyone over eight, 80 minutes without an interval.',
+  },
+  {
+    name: 'The Clockmaker\'s Umbrella', category: 'theatre', venueName: 'Banyan Hall', city: 'Delhi', startsAt: inDays(25, 19), venue: smallRoom(8, 14, 125_000), groupsSold: 0, orders: { tickets: 24, each: 4 },
+    description: 'It has rained for nine years, and one man knows why. Told with four actors, shadow puppets and real water in the front row.',
+  },
+  {
+    name: 'Nobody Asked, Didi', category: 'comedy', venueName: 'Banyan Hall', city: 'Delhi', startsAt: nextWeekend(6, 20), venue: smallRoom(8, 14, 49_900), groupsSold: 0, orders: { tickets: 20, each: 4 },
+    description: 'An hour of stand-up about elder sisters, by one, tested on hers. In Hindi, mostly.',
+  },
+  {
+    name: 'Maps of a Lost River', category: 'talk', venueName: 'Reading Room Twelve', city: 'Kolkata', startsAt: inDays(11, 18), venue: standingRoom(80, 0), groupsSold: 0, orders: { tickets: 14, each: 2 },
+    description: 'Three hundred years of maps show a river that is no longer there. A cartographer walks us along it, with the originals on the table.',
+  },
+  {
+    name: 'Monsoon Footwork', category: 'dance', venueName: 'Banyan Hall', city: 'Delhi', startsAt: inDays(38, 18), venue: smallRoom(8, 14, 80_000), groupsSold: 0,
+    description: 'Contemporary dance on a wet floor, set to the sound of the dancers themselves. Forty-five minutes, then questions.',
+  },
+  {
+    name: 'Winter Courtyard Weekend', category: 'festival', venueName: 'Old Haveli Lawn', city: 'Delhi', startsAt: inDays(45, 12), venue: standingRoom(900, 199_900), groupsSold: 0, orders: { tickets: 15, each: 3 },
+    description: 'Two days of food stalls, folk bands and bonfires in an old courtyard. One ticket covers both days.',
+  },
+];
+
+export const SLOW_HANDS_SHOWS: DemoShow[] = [
+  {
+    name: 'Block Print in a Morning', category: 'workshop', venueName: 'Indigo Yard', city: 'Jaipur', startsAt: nextWeekend(7, 10), venue: standingRoom(24, 180_000), groupsSold: 0, orders: { tickets: 8, each: 2 },
+    description: 'Carve a small block, mix your own indigo and print two metres of cotton to take home. No experience needed.',
+  },
+  {
+    name: 'Blue Pottery for Beginners', category: 'workshop', venueName: 'Indigo Yard Kiln', city: 'Jaipur', startsAt: inDays(19, 11), venue: standingRoom(16, 220_000), groupsSold: 0, orders: { tickets: 16, each: 4 },
+    description: 'Shape, paint and glaze a bowl with a potter from the old city. We fire it and send it to you two weeks later.',
+  },
+  {
+    name: 'Night Sky for City People', category: 'talk', venueName: 'Tin Roof Loft', city: 'Bengaluru', startsAt: inDays(8, 20), venue: standingRoom(60, 14_900), groupsSold: 0, orders: { tickets: 10, each: 2 },
+    description: 'What you can still see between the buildings, and how to find it. We go up to the roof for the second half if the clouds allow.',
+  },
+  {
+    name: 'Lotus Lake Ten K', category: 'sports', venueName: 'Lotus Lake Track', city: 'Bengaluru', startsAt: inDays(30, 6), venue: standingRoom(1_500, 99_900), groupsSold: 0, orders: { tickets: 12, each: 3 },
+    description: 'Ten flat kilometres around the lake, started before the heat. Breakfast for everyone who finishes, however long it takes.',
+  },
+  {
+    name: 'Sitar Supper on the Terrace', category: 'music', venueName: 'Marigold Terrace', city: 'Jaipur', startsAt: inDays(40, 19), venue: smallRoom(4, 8, 1_250_000), groupsSold: 0, orders: { tickets: 6, each: 2 },
+    description: 'Thirty-two guests, five courses and one sitar, above the old city as the lights come on. Vegetarian menu.',
+  },
+  {
+    name: 'The Great Book Swap', category: 'other', venueName: 'Tin Roof Loft', city: 'Bengaluru', startsAt: inDays(22, 11), venue: standingRoom(60, 0), groupsSold: 0, orders: { tickets: 9, each: 3 },
+    description: 'Bring three books you loved and leave with three you have not read. Tea is on us.',
+  },
 ];

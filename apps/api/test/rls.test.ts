@@ -1,21 +1,32 @@
+import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import type { Db } from '@/common/db/db.js';
 import * as schema from '@/common/db/schema/index.js';
-import { auditEvents, idempotencyKeys, paymentRoutes } from '@/common/db/schema/index.js';
+import { auditEvents, events, holds, idempotencyKeys, paymentRoutes, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { seedOrganizations } from '@test/support.js';
+import { ownerQuery, seedOrganizations } from '@test/support.js';
 
 const event = (orgId: string, action: string) => ({ orgId, actorType: 'system' as const, action });
 const key = (orgId: string) => ({ orgId, key: 'same-key', requestHash: 'h', state: 'in_progress' as const });
+
+const insertShow = async (orgId: string, status: string) => {
+  const [venue] = await ownerQuery<{ id: string }>("insert into venues (org_id, name, timezone, capacity) values ($1, 'V', 'UTC', 1) returning id", [orgId]);
+  const [created] = await ownerQuery<{ id: string }>(
+    "insert into events (org_id, venue_id, name, starts_at, status, hold_ttl_seconds, max_tickets_per_hold) values ($1, $2, 'E', now(), $3, 60, 1) returning id",
+    [orgId, venue?.id, status],
+  );
+  await ownerQuery("insert into ticket_types (org_id, event_id, name, price_minor, currency) values ($1, $2, 'T', 0, 'INR')", [orgId, created?.id]);
+  return { venueId: venue?.id, eventId: created?.id };
+};
 
 describe('row-level security (tenant isolation)', () => {
   // One connection, so every query below reuses it: proves the org setting never outlives its transaction.
   const pool = new Pool({ connectionString: inject('databaseUrl'), max: 1 });
   const db: Db = drizzle(pool, { schema });
-  const tenantDb = new TenantDb(db);
+  const tenantDb = new TenantDb(db, db);
   let orgA: string;
   let orgB: string;
 
@@ -71,6 +82,65 @@ describe('row-level security (tenant isolation)', () => {
     ['delete', () => tenantDb.withTenant(orgA, (tx) => tx.delete(paymentRoutes))],
   ])('does not let the app role %s payment routes: where a payment belongs is written once', async (_action, attempt) => {
     await expect(attempt()).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  describe('a buyer looking for their own rows', () => {
+    let mine: string;
+
+    beforeAll(async () => {
+      const [buyer = '', someoneElse = ''] = [randomUUID(), randomUUID()];
+      mine = buyer;
+      for (const id of [buyer, someoneElse]) await ownerQuery('insert into "user" (id, name, email) values ($1, $2, $3)', [id, 'Buyer', `${id}@example.test`]);
+      for (const [orgId, buyerId] of [[orgA, buyer], [orgB, buyer], [orgB, someoneElse]]) {
+        const [venue] = await ownerQuery<{ id: string }>("insert into venues (org_id, name, timezone, capacity) values ($1, 'V', 'UTC', 1) returning id", [orgId]);
+        const [show] = await ownerQuery<{ id: string }>("insert into events (org_id, venue_id, name, starts_at, hold_ttl_seconds, max_tickets_per_hold) values ($1, $2, 'E', now(), 60, 1) returning id", [orgId, venue?.id]);
+        await ownerQuery("insert into holds (org_id, event_id, buyer_id, total_minor, currency, seat_ids, expires_at, created_at) values ($1, $2, $3, 0, 'INR', '{}', now(), now())", [orgId, show?.id, buyerId]);
+      }
+    });
+
+    it('sees their holds in every store and nobody else\'s', async () => {
+      const seen = await tenantDb.asBuyer(mine, (tx) => tx.select({ orgId: holds.orgId, buyerId: holds.buyerId }).from(holds));
+      expect(seen.map(({ orgId }) => orgId).toSorted()).toEqual([orgA, orgB].toSorted());
+      expect(seen.every(({ buyerId }) => buyerId === mine)).toBe(true);
+    });
+
+    it('sees no other table, and changes nothing', async () => {
+      expect(await tenantDb.asBuyer(mine, (tx) => tx.select().from(auditEvents))).toEqual([]);
+      expect(await tenantDb.asBuyer(mine, (tx) => tx.select().from(events))).toEqual([]);
+      expect(await tenantDb.asBuyer(mine, (tx) => tx.update(holds).set({ totalMinor: 1 }).returning())).toEqual([]);
+      expect(await tenantDb.asBuyer(mine, (tx) => tx.delete(holds).returning())).toEqual([]);
+    });
+
+    it('leaves nothing behind on the connection', async () => {
+      await tenantDb.asBuyer(mine, (tx) => tx.select().from(holds));
+      expect(await db.select().from(holds)).toEqual([]);
+    });
+  });
+
+  describe('anyone looking at what is on sale', () => {
+    it('sees published events of every store with venue and prices, and nothing of a draft', async () => {
+      const shown = [await insertShow(orgA, 'on_sale'), await insertShow(orgB, 'on_sale')];
+      const draft = await insertShow(orgA, 'draft');
+      const seen = await tenantDb.asPublic(async (tx) => ({
+        events: (await tx.select({ id: events.id }).from(events)).map(({ id }) => id),
+        venues: (await tx.select({ id: venues.id }).from(venues)).map(({ id }) => id),
+        prices: (await tx.select({ id: ticketTypes.eventId }).from(ticketTypes)).map(({ id }) => id),
+      }));
+
+      expect(seen.events).toEqual(expect.arrayContaining(shown.map(({ eventId }) => eventId)));
+      expect(seen.venues).toEqual(expect.arrayContaining(shown.map(({ venueId }) => venueId)));
+      expect(seen.prices).toEqual(expect.arrayContaining(shown.map(({ eventId }) => eventId)));
+      expect(seen.events).not.toContain(draft.eventId);
+      expect(seen.venues).not.toContain(draft.venueId);
+      expect(seen.prices).not.toContain(draft.eventId);
+    });
+
+    it('sees no buyer, sale or audit trail, and changes nothing', async () => {
+      expect(await tenantDb.asPublic((tx) => tx.select().from(auditEvents))).toEqual([]);
+      expect(await tenantDb.asPublic((tx) => tx.select().from(holds))).toEqual([]);
+      await expect(tenantDb.asPublic((tx) => tx.update(events).set({ name: 'tampered' }))).rejects.toMatchObject({ cause: { code: '25006' } });
+      expect(await db.select().from(events)).toEqual([]);
+    });
   });
 
   it('does not let the app role switch row-level security off', async () => {

@@ -22,6 +22,8 @@
 
 @layer base {
   html {
+    /* The meta tag colours the browser's own parts; light-dark() reads only this */
+    color-scheme: dark;
     scroll-padding-block: 5rem 9rem;
   }
   body {
@@ -79,7 +81,7 @@
     inset: -4rem 0 auto;
     height: min(60rem, 110vh);
     pointer-events: none;
-    background: radial-gradient(70% 60% at var(--glow-x, 50%) 0%, color-mix(in oklab, var(--glow) 52%, transparent), transparent 100%);
+    background: radial-gradient(70% 60% at var(--glow-x, 50%) 0%, color-mix(in oklab, var(--glow) var(--spill, 52%), transparent), transparent 100%);
   }
 
   /* Raised controls: a face on a lip. Pressing closes the gap. */
@@ -160,11 +162,9 @@
     min-height: 3.5rem;
     padding: 0 1rem;
     border-radius: 0.625rem;
-    background: #050406;
+    background-color: var(--field, #050406);
     font-size: 1.1875rem;
-    box-shadow:
-      inset 0 2px 6px rgb(0 0 0 / 0.9),
-      0 0 0 1px rgb(255 255 255 / 0.36);
+    box-shadow: var(--field-edge, inset 0 2px 6px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.36));
   }
   .field:focus-visible,
   .code:focus-within {
@@ -192,7 +192,7 @@
     border-radius: 0.25rem;
     box-shadow:
       0 0 0 1px rgb(255 255 255 / 0.1),
-      0 30px 60px -20px rgb(0 0 0 / 0.8);
+      0 30px 60px -20px var(--shade, rgb(0 0 0 / 0.8));
   }
   @media (hover: hover) and (pointer: fine) {
     .poster-link .poster {
@@ -208,7 +208,7 @@
 
   .ticket {
     --notch: 11px;
-    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 30px 40px rgb(0 0 0 / 0.65));
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 30px 40px var(--shade, rgb(0 0 0 / 0.65)));
   }
   .ticket-top,
   .ticket-stub {
@@ -259,12 +259,111 @@
     will-change: transform;
   }
 
+  /* The house line: a stroke moves only when a seat does */
+  .house-line rect {
+    fill: currentColor;
+    transform-box: fill-box;
+    transform-origin: bottom;
+    transition:
+      transform 320ms var(--ease-out),
+      fill 160ms ease,
+      opacity 160ms ease;
+  }
+  .house-line [data-state="held"] {
+    fill: var(--color-rani);
+    transform: scaleY(0.66);
+  }
+  .house-line [data-state="free"] {
+    opacity: 0.4;
+    transform: scaleY(0.3);
+  }
+
+  .house-key [data-state="free"] {
+    opacity: 0.75;
+  }
+
+  /* Printed on the same stock as the store's type, torn off along the bottom */
+  .receipt {
+    filter: drop-shadow(0 24px 32px var(--shade, rgb(0 0 0 / 0.65)));
+  }
+  .receipt-paper {
+    position: relative;
+    background: #f8f3ea;
+    color: #0a090b;
+    border-radius: 0.25rem 0.25rem 0 0;
+    mask:
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 7px) no-repeat,
+      radial-gradient(circle 4.5px at 50% calc(100% + 0.5px), #0000 96%, #000) 0 100% / 13px 8px round no-repeat;
+    mask-repeat: no-repeat, round no-repeat;
+  }
+  .receipt-paper ::selection {
+    color: #0a090b;
+  }
+  .receipt-dots {
+    height: 3px;
+    background: radial-gradient(circle, currentColor 1px, #0000 1.4px) 0 0 / 7px 3px round;
+    opacity: 0.55;
+  }
+  .receipt-line:focus-visible {
+    outline-color: #0a090b;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .receipt-line:hover {
+      background: rgb(10 9 11 / 0.06);
+      box-shadow:
+        -0.5rem 0 rgb(10 9 11 / 0.06),
+        0.5rem 0 rgb(10 9 11 / 0.06);
+    }
+  }
+
+  /* The word for the page one is on stands on a stroke */
+  .shell-place {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    font-weight: 600;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
+  }
+  .shell-place > span {
+    padding-block: 0.125rem;
+    border-bottom: 3px solid transparent;
+  }
+  .shell-place[aria-current] > span {
+    border-color: currentColor;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .shell-place:hover > span {
+      border-color: color-mix(in oklab, currentColor 45%, transparent);
+    }
+    .shell-place[aria-current]:hover > span {
+      border-color: currentColor;
+    }
+  }
+
+  .fold > summary {
+    list-style: none;
+  }
+  .fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .fold > summary .fold-mark::before {
+    content: "Show";
+  }
+  .fold[open] > summary .fold-mark::before {
+    content: "Hide";
+  }
+
   .stamp {
     border: 4px solid currentColor;
     outline: 1.5px solid currentColor;
     outline-offset: 3px;
     border-radius: 0.375rem;
     transform: rotate(-9deg);
+  }
+
+  /* Comes down on a ticket that has just stopped working */
+  .stamp-in {
+    animation: stamp 260ms var(--ease-out) both;
   }
 
   .rise {
@@ -390,6 +489,12 @@
     transform: scale(1.035);
   }
 }
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-9deg) scale(1.5);
+  }
+}
 @keyframes fade {
   from {
     opacity: 0;
@@ -404,6 +509,7 @@
     transition-duration: 1ms !important;
   }
   .rise,
+  .stamp-in,
   .print {
     animation: fade 200ms ease both;
   }
@@ -422,7 +528,7 @@
 
 @layer components {
   .stub-link {
-    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 14px 18px rgb(0 0 0 / 0.5));
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 14px 18px var(--shade, rgb(0 0 0 / 0.5)));
     transition: transform 220ms var(--ease-out);
   }
   .stub-link:active {

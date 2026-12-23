@@ -4,7 +4,7 @@ import { HOLD_STATUSES } from '@kataar/shared';
 import { SEAT_STATUSES } from '@/common/constants/inventory.js';
 import { user } from '@/common/db/schema/auth.js';
 import { events, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
-import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
+import { buyerReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Every inventory table carries event_id, so a hot event can later move to its own shard (PLAN.md section 2.1).
 
@@ -120,8 +120,11 @@ export const holds = pgTable(
     index('holds_event_idx').on(table.eventId),
     // One live hold per buyer and event, so one person cannot fence off seats with many holds.
     uniqueIndex('holds_buyer_active_unique').on(table.eventId, table.buyerId).where(sql`${table.status} = 'active' and ${table.buyerId} is not null`),
+    // Finds the stores someone has bought from.
+    index('holds_buyer_idx').on(table.buyerId).where(sql`${table.buyerId} is not null`),
     index('holds_active_expiry_idx').on(table.expiresAt).where(sql`${table.status} = 'active'`),
     tenantIsolation(table.orgId),
+    buyerReads(table.buyerId),
   ],
 );
 
@@ -164,6 +167,8 @@ export const bookings = pgTable(
   (table) => [
     unique('bookings_hold_unique').on(table.holdId),
     index('bookings_event_idx').on(table.eventId),
+    // An organizer's orders, newest first.
+    index('bookings_org_hold_idx').on(table.orgId, table.holdId),
     tenantIsolation(table.orgId),
   ],
 );

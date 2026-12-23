@@ -29,6 +29,9 @@ export interface VenueMapData {
 
 export interface EventScreenProps {
   storeSlug: string;
+  storeName: string;
+  /** Back to where the event was found; null for someone who came another way. */
+  exploreHref: string | null;
   event: EventDetails;
   viewer: Viewer;
   signInHref: string;

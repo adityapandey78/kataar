@@ -284,7 +284,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 ### D30. The landing page is a working example, not a list of features
 - **Decision:** a visitor names a show, sees its poster, races made-up buyers for a seat and holds the ticket. It reuses
   the store's poster, ticket and seat geometry, and runs in the browser without the API.
-- **Honesty:** made-up buyers are called made up, and nothing unbuilt is claimed. There is no organizer sign-up yet
+- **Honesty:** made-up buyers are called made up, and nothing unbuilt is claimed. There was no organizer sign-up in this phase (Phase 4 added it)
   (Phase 5), so the page links to a demo store when `NEXT_PUBLIC_DEMO_STORE` is set and offers no form that leads nowhere.
 
 ### D31. Structure by business area, with the import rules checked

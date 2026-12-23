@@ -1,0 +1,9 @@
+import type { Metadata } from 'next';
+import { ORGANIZER_HOMES, pathWithin, single } from '@/common/helpers/sign-in-path';
+import { LoginPage } from '@/modules/auth/pages/login-page';
+
+export const metadata: Metadata = { title: 'Log in' };
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  return <LoginPage returnTo={pathWithin(ORGANIZER_HOMES, single((await searchParams).next))} />;
+}

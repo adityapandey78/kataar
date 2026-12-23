@@ -3,9 +3,13 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageStatus } from '@/common/components/page-status';
 import { standingLines } from '@/common/helpers/standing-lines';
+import { useAction } from '@/common/hooks/use-action';
+import { useLastExplore } from '@/common/hooks/use-last-explore';
+import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
 import { ApiError, messageOf } from '@/common/services/api';
+import type { MyTicket } from '@/common/services/my-tickets';
 import type { EventDetails } from '@/common/types/event';
 import { CheckoutScreen } from '@/modules/checkout/components/checkout-screen';
 import { IDLE_POLL_MS, SETTLING_POLL_MS } from '@/modules/checkout/constants';
@@ -27,10 +31,12 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   const [order, setOrder] = useState<Order | null>(null);
   const [windowOpen, setWindowOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const letGo = useAction();
   const loadedEvent = useRef<EventDetails>(null); // does not change during a checkout, so it is fetched once
   const now = useServerTime(order?.clockOffsetMs ?? 0);
 
   const signedIn = viewer !== null;
+  const exploreHref = useLastExplore() ?? '/explore';
 
   const refresh = useCallback(async () => {
     const hold = await getHold(storeSlug, holdId);
@@ -44,6 +50,7 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   }, [storeSlug, holdId]);
 
   const state = order && checkoutState(order.hold, order.checkout, windowOpen);
+  const bought = useMyTickets(state === 'confirmed').data?.mine.tickets;
   const secondsLeft = order ? secondsUntil(order.hold.expiresAt, now) : 0;
   const settling = state === 'paying' || (state === 'ready' && secondsLeft === 0);
   const polling = signedIn && (state === null || mayStillChange(state));
@@ -102,10 +109,15 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
     });
 
   const release = () =>
-    attempt(async () => {
+    void letGo.run(async () => {
       await releaseHold(storeSlug, holdId);
       router.push(`/${storeSlug}/events/${event.id}`);
+      await new Promise(() => undefined); // the question stays, busy, until the page changes
     });
+
+  // Until it is known which ticket is the new one, and if asking fails, all of this store's tickets are close enough
+  const isNew = (ticket: MyTicket) => (order.checkout?.bookingId ? ticket.bookingId === order.checkout.bookingId : ticket.event.id === event.id) && ticket.status === 'valid';
+  const ticket = bought?.find(isNew);
 
   const nameOf = (sectionId: string) => event.sections.find((section) => section.id === sectionId)?.name ?? '';
   return (
@@ -121,8 +133,11 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       secondsLeft={secondsLeft}
       state={state}
       error={error}
+      release={{ busy: letGo.busy, error: letGo.error }}
+      ticketHref={`/${storeSlug}/tickets${ticket ? `/${ticket.id}` : ''}`}
+      exploreHref={exploreHref}
       onPay={() => void pay()}
-      onRelease={() => void release()}
+      onRelease={release}
     />
   );
 }

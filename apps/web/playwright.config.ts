@@ -7,7 +7,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
-  use: { baseURL: WEB_URL, channel: 'chrome', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  // Far from India, so that a test fails when a page shows the device's time instead of the venue's
+  use: { timezoneId: 'America/Los_Angeles', baseURL: WEB_URL, channel: 'chrome', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
     { name: 'phone', testIgnore: '*.speed.ts', use: { ...devices['Pixel 7'], channel: 'chrome' } },
     { name: 'desktop', testIgnore: '*.speed.ts', use: { viewport: { width: 1440, height: 900 } } },

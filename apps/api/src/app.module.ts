@@ -9,13 +9,16 @@ import { IdempotencyModule } from '@/common/idempotency/idempotency.module.js';
 import { MailModule } from '@/common/mail/mail.module.js';
 import { WorkflowsModule } from '@/common/workflows/workflows.module.js';
 import { ConfigModule } from '@/config/config.module.js';
+import { AccountModule } from '@/modules/account/account.module.js';
 import { AuditLogModule } from '@/modules/audit/audit-log.module.js';
 import { AuthModule } from '@/modules/auth/auth.module.js';
 import { CatalogModule } from '@/modules/catalog/catalog.module.js';
 import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
+import { DiscoverModule } from '@/modules/discover/discover.module.js';
 import { HealthModule } from '@/modules/health/health.module.js';
 import { PaymentsModule } from '@/modules/payments/payments.module.js';
 import { RealtimeModule } from '@/modules/realtime/realtime.module.js';
+import { SalesModule } from '@/modules/sales/sales.module.js';
 import { StoreModule } from '@/modules/store/store.module.js';
 
 @Module({
@@ -27,13 +30,16 @@ import { StoreModule } from '@/modules/store/store.module.js';
     MailModule,
     AuditModule,
     AuthModule,
+    AccountModule,
     AuditLogModule,
     IdempotencyModule,
     HealthModule,
     CatalogModule,
     PaymentsModule,
     CheckoutModule,
+    SalesModule,
     StoreModule,
+    DiscoverModule,
     RealtimeModule,
     WorkflowsModule,
   ],

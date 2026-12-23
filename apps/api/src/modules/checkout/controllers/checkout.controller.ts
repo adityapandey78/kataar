@@ -3,6 +3,7 @@ import type { FastifyReply } from 'fastify';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import { CheckoutService } from '@/modules/checkout/services/checkout.service.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
@@ -38,6 +39,7 @@ export class CheckoutController {
 
   @Get('checkouts/:id')
   get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    assertCan(principal, 'order.read');
     return this.checkout.get(principal.orgId, id);
   }
 }

@@ -1,0 +1,77 @@
+'use client';
+import { type SubmitEvent, useEffect, useState } from 'react';
+import { MAX_ORGANIZATION_NAME, MAX_PERSON_NAME, storeSlugProblem, suggestStoreSlug } from '@kataar/shared';
+import { Button } from '@/common/components/button';
+import { Field } from '@/common/components/field';
+import { PageStatus } from '@/common/components/page-status';
+import { TextLink } from '@/common/components/text-link';
+import { explainAuth } from '@/common/helpers/auth-message';
+import { loginPath } from '@/common/helpers/sign-in-path';
+import { useAction } from '@/common/hooks/use-action';
+import { useLoaded } from '@/common/hooks/use-loaded';
+import { fetchAccount, rename } from '@/common/services/account';
+import { Entrance } from '@/modules/auth/components/entrance';
+import { createOrganization } from '@/modules/auth/services/auth-api';
+
+/** Creates an organization: the last step of signing up, and how someone adds a second one. */
+export function WelcomePage() {
+  const { data: account, error: accountError } = useLoaded(fetchAccount);
+  const { busy, error, run } = useAction(explainAuth);
+  const [name, setName] = useState('');
+  // Follows the name until someone types an address of their own.
+  const [chosenSlug, setChosenSlug] = useState<string | null>(null);
+  const slug = chosenSlug ?? suggestStoreSlug(name);
+
+  const signedOut = account === null;
+  useEffect(() => {
+    if (signedOut) window.location.replace(loginPath('/dashboard'));
+  }, [signedOut]);
+  if (!account) return <PageStatus error={accountError} />;
+
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const person = new FormData(event.currentTarget).get('person');
+    void run(async () => {
+      if (person) await rename(String(person).trim());
+      await createOrganization(name.trim(), slug);
+    }).then((created) => created && window.location.assign('/dashboard'));
+  };
+  const first = account.organizations.length === 0;
+  return (
+    <Entrance title="Name your store" progress={0.85} error={error} footer={first ? <ForBuyers /> : <TextLink href="/dashboard">Back</TextLink>}>
+      <form onSubmit={submit} className="grid gap-5">
+        {/* Someone who logged in with a code before signing up has not told us yet */}
+        {!account.user.name && <Field label="Your name" name="person" required pattern=".*\S.*" maxLength={MAX_PERSON_NAME} autoComplete="name" />}
+        <Field label="Organization name" name="name" required pattern=".*\S.*" maxLength={MAX_ORGANIZATION_NAME} value={name} onChange={(event) => setName(event.target.value)} autoComplete="organization" hint="Buyers see this on your store and their tickets." />
+        <Field
+          label="Store address"
+          name="slug"
+          required
+          value={slug}
+          onChange={(event) => setChosenSlug(event.target.value.toLowerCase())}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          hint={`${window.location.host}/${slug || '...'} You cannot change it later.`}
+          error={slug === '' ? null : SLUG_PROBLEMS[storeSlugProblem(slug) ?? 'none']}
+        />
+        <Button type="submit" tone="rani" busy={busy} disabled={storeSlugProblem(slug) !== null}>
+          Open the store
+        </Button>
+      </form>
+    </Entrance>
+  );
+}
+
+/** A buyer who came in by the stage door is asked to name a store. This is the way out. */
+const ForBuyers = () => (
+  <>
+    Not here to sell? <TextLink href="/">Go back</TextLink>
+  </>
+);
+
+const SLUG_PROBLEMS = {
+  none: null,
+  invalid: 'Use 3 to 40 letters, digits and dashes.',
+  reserved: 'We keep that word for Kataar. Try another.',
+} as const;

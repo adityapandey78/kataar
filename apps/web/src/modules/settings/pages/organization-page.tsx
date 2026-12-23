@@ -1,0 +1,48 @@
+'use client';
+import { MAX_ORGANIZATION_NAME } from '@kataar/shared';
+import { Field } from '@/common/components/field';
+import { Panel, Row, Rows } from '@/common/components/panel';
+import { ConfirmButton } from '@/common/components/text-button';
+import { useAccount } from '@/common/hooks/use-account';
+import { SettingsForm } from '@/modules/settings/components/settings-form';
+import { leaveOrganization, renameOrganization } from '@/modules/settings/services/settings-api';
+
+export function OrganizationPage() {
+  const { active, can, reload } = useAccount();
+  return (
+    <>
+      <Panel title="Organization">
+        {can('organization.update') ? (
+          <SettingsForm button="Save" done="Saved" onSave={(values) => renameOrganization(active.id, String(values.get('name')).trim()).then(reload)}>
+            <Field label="Name" name="name" required pattern=".*\S.*" maxLength={MAX_ORGANIZATION_NAME} defaultValue={active.name} autoComplete="off" hint="Buyers see this on your store and their tickets." />
+            <Field label="Store address" value={`/${active.slug}`} readOnly hint="This cannot change, because buyers already have links to it." />
+          </SettingsForm>
+        ) : (
+          <Rows>
+            <Row title={active.name} detail={`/${active.slug}`} />
+          </Rows>
+        )}
+      </Panel>
+      <Panel title="Leave">
+        <Rows>
+          <Row
+            title={`Stop working with ${active.name}`}
+            detail="You lose access at once. Someone has to invite you to come back."
+            action={
+              <ConfirmButton
+                danger
+                label={`Leave ${active.name}`}
+                title={`Leave ${active.name}?`}
+                body="You lose access at once. Only its owner or an admin can invite you back."
+                keep="Stay"
+                onConfirm={() => leaveOrganization(active.id).then(() => window.location.assign('/dashboard'))}
+              >
+                Leave
+              </ConfirmButton>
+            }
+          />
+        </Rows>
+      </Panel>
+    </>
+  );
+}

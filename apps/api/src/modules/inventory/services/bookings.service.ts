@@ -10,7 +10,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import { recordEvent } from '@/common/events/record-event.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
-import { assertManager } from '@/modules/auth/helpers/permissions.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
 import { assertConfirmable, assertNoOpenPayment } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
@@ -31,7 +31,7 @@ export class BookingsService {
    * pass through Kataar is not in its ledger. A hold whose checkout is open waits for that payment instead.
    */
   confirm(principal: Principal, holdId: string) {
-    assertManager(principal);
+    assertCan(principal, 'sale.operate');
     return this.tenantDb.withTenant(principal.orgId, (tx) =>
       this.confirmInTransaction(tx, principal.orgId, holdId, auditActorFor(principal), null),
     );

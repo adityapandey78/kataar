@@ -10,6 +10,7 @@ import { ENV, type Env } from '@/config/env.js';
 import { ApiKeysController } from '@/modules/auth/controllers/api-keys.controller.js';
 import { MeController } from '@/modules/auth/controllers/me.controller.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
+import { SessionGuard } from '@/modules/auth/guards/session.guard.js';
 import { sendWebResponse, toWebRequest } from '@/modules/auth/helpers/fastify-bridge.js';
 import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
 import { ApiKeysService } from '@/modules/auth/services/api-keys.service.js';
@@ -32,10 +33,11 @@ import { AUTH, type Auth, createAuth, valkeyStorage } from '@/modules/auth/servi
         }),
     },
     PrincipalGuard,
+    SessionGuard,
     ApiKeyVerifier,
     ApiKeysService,
   ],
-  exports: [AUTH, PrincipalGuard, ApiKeyVerifier],
+  exports: [AUTH, PrincipalGuard, SessionGuard, ApiKeyVerifier],
 })
 export class AuthModule implements OnModuleInit {
   constructor(

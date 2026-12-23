@@ -1,0 +1,112 @@
+import type { RefundReason, RefundStatus } from '../constants/checkout.ts';
+import type { EventStatus, SectionKind } from '../constants/event.ts';
+import type { OrderStatus } from '../constants/order.ts';
+import type { PaymentProviderName } from '../constants/payments.ts';
+
+// What the organizer app shows about shows, orders and money. Amounts are in the currency's smallest unit.
+
+/** Places in tickets. `held` counts only holds that can still be paid for, so the three always add up to `capacity`. */
+export interface Places {
+  capacity: number;
+  sold: number;
+  held: number;
+  available: number;
+}
+
+export interface ShowRow extends Places {
+  id: string;
+  name: string;
+  startsAt: Date;
+  status: EventStatus;
+  publishedAt: Date | null;
+  venue: { name: string; timezone: string };
+  soldLastHour: number;
+  /** Every booking that still stands, box office included. Null for someone who may not see orders. */
+  sales: { grossMinor: number; currency: string } | null;
+}
+
+export interface ShowList {
+  now: Date;
+  shows: ShowRow[];
+  nextCursor: string | null;
+}
+
+export interface SectionSales extends Places {
+  id: string;
+  name: string;
+  kind: SectionKind;
+  ticketType: string;
+  priceMinor: number;
+  currency: string;
+}
+
+/** sales - refunded - fee - gst = yours, always. */
+export interface Receipt {
+  currency: string;
+  salesMinor: number;
+  refundedMinor: number;
+  feeMinor: number;
+  gstMinor: number;
+  yoursMinor: number;
+}
+
+export interface ShowSales {
+  now: Date;
+  show: ShowRow;
+  holdTtlSeconds: number;
+  maxTicketsPerHold: number;
+  sections: SectionSales[];
+  /** Null for someone who may not see orders, and before the first paid sale. */
+  money: Receipt | null;
+}
+
+export interface OrderRow {
+  /** The hold's id: a hold has at most one booking and one payment that counts. */
+  id: string;
+  /** What people read out to each other. */
+  reference: string;
+  status: OrderStatus;
+  /** The provider would not send the money back, so it is still owed. */
+  refundRefused: boolean;
+  createdAt: Date;
+  event: { id: string; name: string; startsAt: Date; timezone: string };
+  /** Null when the organizer placed it (box office, API). */
+  buyer: { name: string; email: string } | null;
+  tickets: number;
+  totalMinor: number;
+  currency: string;
+  provider: PaymentProviderName | null;
+}
+
+export interface OrderList {
+  orders: OrderRow[];
+  nextCursor: string | null;
+}
+
+export interface OrderView extends OrderRow {
+  venue: string;
+  checkoutId: string | null;
+  lines: { id: string; section: string; seat: { row: string; number: number } | null; ticketType: string; priceMinor: number; cancelled: boolean }[];
+  /** Null for free tickets and for those sold outside Kataar's payments. */
+  payment: { provider: PaymentProviderName; providerPaymentId: string | null; feeMinor: number; gstMinor: number; yoursMinor: number } | null;
+  refunds: {
+    id: string;
+    reason: RefundReason;
+    status: RefundStatus;
+    amountMinor: number;
+    currency: string;
+    providerRefundId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }[];
+}
+
+export interface MoneyView {
+  /** One per currency; never added together. */
+  totals: (Receipt & {
+    owedToBuyersMinor: number;
+    /** Bookings confirmed without a payment through Kataar. Not part of the receipt. */
+    outsideMinor: number;
+  })[];
+  shows: (Receipt & { event: { id: string; name: string; startsAt: Date; timezone: string } })[];
+}

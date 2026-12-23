@@ -20,7 +20,7 @@ export class ApiKeysController {
 
   @Get()
   async list(@CurrentPrincipal() principal: Principal) {
-    return { data: await this.apiKeys.list(principal.orgId) };
+    return { data: await this.apiKeys.list(principal) };
   }
 
   @Delete(':id')

@@ -1,7 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { fakeRazorpay, type Show, showOnSale, signInWithCode } from '@e2e/support';
-
-const seat = (page: Page, row: string, number: number) => page.getByRole('gridcell', { name: new RegExp(`^Row ${row}, seat ${number}\\b`) });
+import { buySeat, fakeRazorpay, holdSeat, pickSeat, type Show, showOnSale, signInWithCode } from '@e2e/support';
 
 /** From the store page, through sign-in, to the event with the buyer signed in. */
 async function openEventSignedIn(page: Page, show: Show): Promise<void> {
@@ -11,17 +9,6 @@ async function openEventSignedIn(page: Page, show: Show): Promise<void> {
   await page.getByRole('link', { name: 'Sign in to choose' }).click();
   await signInWithCode(page);
   await page.waitForURL(`**${show.path}`);
-}
-
-async function pickSeat(page: Page, row: string, number: number): Promise<void> {
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
-  await seat(page, row, number).click();
-  await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
-}
-
-async function holdSeat(page: Page, row: string, number: number): Promise<void> {
-  await pickSeat(page, row, number);
-  await page.waitForURL('**/checkout/**');
 }
 
 test('a buyer goes from browsing to a ticket with a changing QR code', async ({ page }) => {
@@ -36,8 +23,8 @@ test('a buyer goes from browsing to a ticket with a changing QR code', async ({ 
   await expect(pay).toBeEnabled();
   await pay.click();
 
-  await page.getByRole('link', { name: 'See your tickets' }).click();
-  await page.getByRole('link', { name: /Row B, seat 4/ }).click();
+  await page.getByRole('link', { name: 'Show ticket' }).click();
+  await expect(page.getByText(/Row B, seat 4/).first()).toBeVisible();
   const qr = page.getByRole('img', { name: 'Entry code' });
   await expect(qr).toBeVisible();
   const first = await qr.innerHTML();
@@ -59,15 +46,32 @@ test('a paid order is confirmed even if the API is briefly too busy to say so', 
     return route.fulfill({ status: 429, headers, json: { code: 'rate_limited', message: 'Too many requests; slow down' } });
   });
   await pay.click();
-  await expect(page.getByRole('link', { name: 'See your tickets' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
   expect(refused).toBeGreaterThan(1);
+});
+
+test('seats a buyer lets go of can be held again', async ({ page }) => {
+  const show = await showOnSale();
+  await openEventSignedIn(page, show);
+  await holdSeat(page, 'A', 2);
+  const letGo = page.getByRole('button', { name: 'Let these tickets go' });
+  await letGo.click();
+  const question = page.getByRole('alertdialog', { name: 'Let these tickets go?' });
+  await expect(question.getByRole('button', { name: 'Keep them' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(letGo).toBeFocused();
+  await letGo.click();
+  await question.getByRole('button', { name: 'Let them go' }).click();
+  await page.waitForURL(`**${show.path}`);
+  await holdSeat(page, 'A', 2);
 });
 
 test('free tickets need no payment', async ({ page }) => {
   await openEventSignedIn(page, await showOnSale({ free: true }));
   await holdSeat(page, 'A', 1);
   await page.getByRole('button', { name: 'Get tickets' }).click();
-  await expect(page.getByRole('link', { name: 'See your tickets' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
 });
 
 test('everyone watching sees a seat go, and a second hold leads back to the first', async ({ page, browser }) => {
@@ -127,4 +131,18 @@ test('signing in waits for a slow session answer, and a signed-in buyer never se
 
   await page.goto(`/${show.slug}/sign-in?next=/${show.slug}/tickets`);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
+});
+
+test('all of a buyer\'s tickets are in one place, with the next show first', async ({ page }) => {
+  const show = await showOnSale();
+  await fakeRazorpay(page);
+  await openEventSignedIn(page, show);
+  await buySeat(page, 'B', 5);
+
+  await page.goto('/tickets');
+  const next = page.getByRole('region', { name: 'Next up' });
+  await expect(next.getByText(show.name).first()).toBeVisible();
+  await next.getByRole('link', { name: 'Show code', exact: true }).click();
+  await page.waitForURL(`**/${show.slug}/tickets/*`);
+  await expect(page.getByRole('img', { name: 'Entry code' })).toBeVisible();
 });

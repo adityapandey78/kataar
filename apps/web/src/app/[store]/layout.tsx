@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { StoreShell } from '@/modules/store/components/store-shell';
+import { Shell } from '@/common/components/shell';
 import { fetchStore } from '@/modules/store/services/fetch-store';
 
 interface Props {
@@ -15,9 +15,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function StoreLayout({ children, params }: Props) {
   const { name, slug } = await fetchStore((await params).store);
-  return (
-    <StoreShell storeName={name} storeSlug={slug}>
-      {children}
-    </StoreShell>
-  );
+  return <Shell store={{ name, slug }}>{children}</Shell>;
 }

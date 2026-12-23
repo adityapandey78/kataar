@@ -1,0 +1,45 @@
+import { FEW_LEFT, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
+import { formatCount } from '@/common/helpers/format';
+import type { Show } from '@/common/services/sales';
+
+export type ShowState = 'draft' | 'over' | 'closed' | 'sold_out' | 'all_taken' | 'nearly_gone' | 'on_sale';
+
+const OVER_AFTER_MS = SHOW_OVER_AFTER_HOURS * 3_600_000;
+
+export const isOver = (startsAt: string, now: number) => now >= Date.parse(startsAt) + OVER_AFTER_MS;
+
+type Told = Pick<Show, 'status' | 'startsAt' | 'capacity' | 'held' | 'available'>;
+
+/** How a show is doing, in one word. The first rule that fits wins. */
+export function showState({ status, startsAt, capacity, held, available }: Told, now: string): ShowState {
+  if (status === 'draft') return 'draft';
+  if (isOver(startsAt, Date.parse(now))) return 'over';
+  if (status === 'closed') return 'closed';
+  if (available === 0) return held > 0 ? 'all_taken' : 'sold_out';
+  return available <= capacity * FEW_LEFT ? 'nearly_gone' : 'on_sale';
+}
+
+export function stateLabel(state: ShowState, { held, available }: Pick<Show, 'held' | 'available'>): string {
+  switch (state) {
+    case 'draft':
+      return 'Draft';
+    case 'over':
+      return 'Over';
+    case 'closed':
+      return 'Sales closed';
+    case 'sold_out':
+      return 'Sold out';
+    case 'all_taken':
+      return `All taken, ${formatCount(held)} being paid for`;
+    case 'nearly_gone':
+      return `${formatCount(available)} left`;
+    case 'on_sale':
+      return 'On sale';
+  }
+}
+
+/** Shows with a sale going on at this moment, the busiest first. */
+export const sellingNow = <T extends Told & Pick<Show, 'soldLastHour'>>(shows: T[], now: string): T[] =>
+  shows
+    .filter((show) => show.status !== 'draft' && !isOver(show.startsAt, Date.parse(now)) && (show.held > 0 || show.soldLastHour > 0))
+    .toSorted((a, b) => b.soldLastHour - a.soldLastHour || b.held - a.held);

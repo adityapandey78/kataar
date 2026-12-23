@@ -1,0 +1,40 @@
+'use client';
+import { useState, type SubmitEvent } from 'react';
+import { Button } from '@/common/components/button';
+import { Field } from '@/common/components/field';
+import { TextLink } from '@/common/components/text-link';
+import { useAction } from '@/common/hooks/use-action';
+import { Entrance } from '@/modules/auth/components/entrance';
+import { explainAuth } from '@/common/helpers/auth-message';
+import { requestPasswordReset } from '@/modules/auth/services/auth-api';
+
+export function ForgotPasswordPage() {
+  const { busy, error, run } = useAction(explainAuth);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email')).trim();
+    void run(() => requestPasswordReset(email)).then((sent) => sent && setSentTo(email));
+  };
+  const back = <TextLink href="/login">Back to log in</TextLink>;
+
+  if (sentTo) {
+    return (
+      <Entrance title="Check your email" progress={0.6} footer={back}>
+        <p className="text-lg leading-snug">
+          If <strong className="break-words">{sentTo}</strong> has an account, a link to choose a new password is on its way. It works once, for an hour.
+        </p>
+      </Entrance>
+    );
+  }
+  return (
+    <Entrance title="Forgot it? It happens" error={error} footer={back}>
+      <form onSubmit={submit} className="grid gap-5">
+        <Field label="Email" name="email" type="email" required autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} />
+        <Button type="submit" tone="rani" busy={busy}>
+          Email me a link
+        </Button>
+      </form>
+    </Entrance>
+  );
+}

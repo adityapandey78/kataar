@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { CHECKOUT_STATUSES, PAYMENT_PROVIDER_NAMES, REFUND_REASONS, REFUND_STATUSES } from '@kataar/shared';
 import { organization } from '@/common/db/schema/auth.js';
 import { bookings, holds } from '@/common/db/schema/inventory.js';
@@ -37,6 +37,8 @@ export const checkouts = pgTable(
   (table) => [
     // One live checkout per hold. A checkout whose payment could not be opened frees the hold for another try.
     uniqueIndex('checkouts_open_hold_unique').on(table.holdId).where(sql`${table.status} <> 'failed'`),
+    // The orders that took money and gave no booking, newest first.
+    index('checkouts_unsold_idx').on(table.orgId, table.holdId).where(sql`${table.bookingId} is null and ${table.status} in ('refunding', 'refunded')`),
     unique('checkouts_org_id_unique').on(table.orgId, table.id),
     check('checkouts_amount_positive', sql`${table.amountMinor} > 0`),
     check('checkouts_completed_has_booking', sql`${table.status} <> 'completed' or ${table.bookingId} is not null`),
