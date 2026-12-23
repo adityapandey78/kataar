@@ -4,12 +4,14 @@ import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { Poster } from '@/common/components/poster';
 import { ShowHero } from '@/common/components/show-hero';
 import { formatCount, formatDayTime } from '@/common/helpers/format';
+import { showState, stateLabel } from '@/common/helpers/show-state';
 import type { Show } from '@/common/services/sales';
 
 const hrefOf = ({ id }: Show) => `/dashboard/shows/${id}`;
 
 /** The busiest sale fills the top of the page, the way the lead show does in the store. */
-export function LeadSale({ show }: { show: Show }) {
+export function LeadSale({ show, now }: { show: Show; now: string }) {
+  const state = showState(show, now);
   return (
     <Link href={hrefOf(show)} className="poster-link block">
       <ShowHero
@@ -20,7 +22,7 @@ export function LeadSale({ show }: { show: Show }) {
               {show.name}
             </Headline>
             <p className="mt-4 text-lg leading-snug">
-              <strong>Selling now</strong>
+              <strong>{state === 'on_sale' ? 'Selling now' : stateLabel(state, show)}</strong>
               <span className="block text-mute">
                 {formatDayTime(show.startsAt, show.venue.timezone)}, {show.venue.name}
               </span>

@@ -4,12 +4,13 @@ import { useEffect, useRef } from 'react';
 import { ADMISSION_MS } from '@kataar/shared';
 import { Button, ButtonLink } from '@/common/components/button';
 import { formatCount, formatCountdown, formatDayTime, plural } from '@/common/helpers/format';
+import { linesInWords } from '@/common/helpers/seat-words';
 import { secondsUntil } from '@/common/hooks/use-server-time';
 import type { BuyerRoom, EventScreenProps } from '@/modules/event/types';
 import { BigDigits, BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
 import { LAST_MINUTE } from '@/modules/event/components/turn-time';
 
-type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'viewer' | 'signInHref' | 'error'> & { room: BuyerRoom; soldOut: boolean };
+type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'going' | 'error'> & { room: BuyerRoom; soldOut: boolean };
 
 const TURN = plural(ADMISSION_MS / 60_000, 'minute');
 const RECONNECTING = 'The waiting room does not answer at the moment. This page keeps trying by itself. If you have joined, your place is kept.';
@@ -30,7 +31,7 @@ export function WaitingRoom(props: Props) {
 }
 
 function momentOf(props: Props): MomentProps {
-  const { event, opensAt, now, room, soldOut } = props;
+  const { event, opensAt, now, room, going, soldOut } = props;
   const { step } = room;
   switch (step.name) {
     case 'asking':
@@ -127,6 +128,27 @@ function momentOf(props: Props): MomentProps {
       };
     }
     case 'over':
+      if (going) {
+        return {
+          title: 'You have your tickets',
+          figure: <BigWords>You are going</BigWords>,
+          under: 'Want more tickets? Join again',
+          scene: 'open',
+          joined: true,
+          words: `${linesInWords(going.lines)}. If you join again, you start at the end of the line.`,
+          news: 'You have your tickets',
+          action: (
+            <div className="flex flex-wrap gap-3.5">
+              <ButtonLink href={going.href} tone="rani" className="max-lg:grow">
+                Show ticket
+              </ButtonLink>
+              <Join {...props} tone="plain" className="max-lg:grow">
+                Join again
+              </Join>
+            </div>
+          ),
+        };
+      }
       return {
         title: 'Thank you for waiting',
         figure: <BigWords>Your turn is over</BigWords>,
@@ -151,18 +173,18 @@ function momentOf(props: Props): MomentProps {
   }
 }
 
-function beforeOpening({ event, now, viewer }: Props, opensAt: string): MomentProps {
+function beforeOpening({ event, now, signedOut }: Props, opensAt: string): MomentProps {
   return {
     title: `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
     figure: <Countdown to={opensAt} now={now} />,
     under: 'left to join the draw',
     scene: 'crowd',
-    words: `Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing.${viewer === null ? ' Sign in to join: it is one place for each account.' : ''}`,
+    words: `Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing.${signedOut ? ' Sign in to join: it is one place for each account.' : ''}`,
   };
 }
 
-function Join({ viewer, signInHref, room, children }: Props & { children: string }) {
-  if (viewer === null) {
+function Join({ signedOut, signInHref, room, tone = 'rani', className = 'max-lg:w-full', children }: Props & { tone?: 'rani' | 'plain'; className?: string; children: string }) {
+  if (signedOut) {
     return (
       <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
         Sign in to join
@@ -170,7 +192,7 @@ function Join({ viewer, signInHref, room, children }: Props & { children: string
     );
   }
   return (
-    <Button tone="rani" busy={room.joining} onClick={room.onJoin} className="max-lg:w-full">
+    <Button tone={tone} busy={room.joining} onClick={room.onJoin} className={className}>
       {children}
     </Button>
   );

@@ -4,5 +4,5 @@ import { DiscoverService } from '@/modules/discover/services/discover.service.js
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** What is on sale in every store, for someone who does not know which one yet. */
-@Module({ controllers: [DiscoverController], providers: [DiscoverService, PlacesLeftService] })
+@Module({ controllers: [DiscoverController], providers: [DiscoverService, PlacesLeftService], exports: [PlacesLeftService] })
 export class DiscoverModule {}

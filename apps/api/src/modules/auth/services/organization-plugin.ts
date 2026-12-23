@@ -33,11 +33,15 @@ export const organizationPlugin = ({ webUrl, sendMail, audit, roleOf }: Deps) =>
     roles: Object.fromEntries(ORG_ROLES.map((role) => [role, libraryRole(role)])),
     // Its bookings and ledger must outlive it, so closing an organization is not a button yet.
     disableOrganizationDeletion: true,
-    sendInvitationEmail: ({ email, organization: org, inviter, id }) =>
+    sendInvitationEmail: ({ email, role, organization: org, inviter, id }) =>
       sendMail({
         to: email,
         subject: `Join ${org.name} on Kataar`,
-        text: `${inviter.user.name} invited you to ${org.name}. Accept: ${webUrl}/invitations/${id}`,
+        text: [
+          `${inviter.user.name || inviter.user.email} asked you to join ${org.name} as ${role.replaceAll('_', ' ')}.`,
+          `See the invitation:\n${webUrl}/invitations/${id}`,
+          `It works for 2 days, and only for this email address.\nIf you do not know ${org.name}, ignore this email.`,
+        ].join('\n\n'),
       }),
     organizationHooks: {
       beforeCreateOrganization: async ({ organization: org }) => {

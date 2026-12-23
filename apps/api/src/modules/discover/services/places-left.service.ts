@@ -19,7 +19,10 @@ export interface House {
   capacity: number;
 }
 
-/** Whether there is room, in a word. Holds and bookings are not public, so they are counted inside each organization. */
+/**
+ * Whether there is room, in a word. Holds and bookings are not public, so they are counted inside each organization.
+ * Every page of a store asks for this, so without Valkey it counts each time instead of failing.
+ */
 @Injectable()
 export class PlacesLeftService {
   /** Events being counted at this moment, each with the count it is part of. */
@@ -33,7 +36,7 @@ export class PlacesLeftService {
 
   async of(houses: House[]): Promise<Map<string, PlacesLeft>> {
     if (houses.length === 0) return new Map();
-    const remembered = await this.valkey.mget(houses.map(({ id }) => keyOf(id)));
+    const remembered = await this.valkey.mget(houses.map(({ id }) => keyOf(id))).catch(() => []);
     const left = new Map<string, PlacesLeft>();
     houses.forEach(({ id }, i) => {
       const word = PLACES_LEFT.find((known) => known === remembered[i]);
@@ -60,7 +63,7 @@ export class PlacesLeftService {
   private async count(orgId: string, houses: House[]): Promise<Map<string, PlacesLeft>> {
     const taken = await this.taken(orgId, houses.map(({ id }) => id));
     const words = new Map(houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]));
-    for (const [id, word] of words) await this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS);
+    for (const [id, word] of words) await this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS).catch(() => undefined);
     return words;
   }
 

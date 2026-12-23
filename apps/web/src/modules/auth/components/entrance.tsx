@@ -5,13 +5,16 @@ import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 
 interface Props {
-  title: string;
+  /** Nothing while it is not known who came: then the loader stands alone. */
+  title: string | null;
   /** How far along someone is, from 0 to 1: the line gets shorter as they go. */
   progress?: number;
   error?: string | null;
   children: ReactNode;
   footer?: ReactNode;
 }
+
+const GLOW = { '--glow': '#7a1240', '--glow-x': '15%' } as CSSProperties;
 
 /** The frame around every page an organizer sees before the office: front of house, lights still down. */
 export function Entrance({ title, progress = 0, error, children, footer }: Props) {
@@ -24,8 +27,15 @@ export function Entrance({ title, progress = 0, error, children, footer }: Props
     if (document.activeElement === document.body) heading.current?.focus();
   }, [title]);
 
+  if (title === null) {
+    return (
+      <main className="ambient min-h-dvh" style={GLOW}>
+        {children}
+      </main>
+    );
+  }
   return (
-    <main className="ambient min-h-dvh" style={{ '--glow': '#7a1240', '--glow-x': '15%' } as CSSProperties}>
+    <main className="ambient min-h-dvh" style={GLOW}>
       <div className="mx-auto max-w-[84rem] px-5 pt-5 pb-16 lg:px-10 lg:pt-8">
         <Link href="/" className="display inline-flex min-h-11 items-center text-[1.75rem]">
           Kataar

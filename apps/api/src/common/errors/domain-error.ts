@@ -21,3 +21,6 @@ export class BadRequestError extends DomainError {}
 
 /** A service Kataar depends on (a payment provider) failed or refused: 502. Safe to retry. */
 export class UpstreamError extends DomainError {}
+
+/** Too many people ask at once, and the same request works a little later: 503. */
+export class UnavailableError extends DomainError {}

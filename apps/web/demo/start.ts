@@ -49,6 +49,8 @@ const keepPending = new Set<string>();
 void settleRefunds();
 await seed(db, fake, pay, keepPending);
 await freshen(db, pay);
+// Postgres does this by itself after a minute, but not when it is stopped sooner. Without it the organizer's figures take seconds.
+await db.query('analyze');
 const queued = { ...SHOWS.find((show) => show.queue)!, opensAt: new Date(Date.now() + QUEUE_OPENS_MS) };
 const queuedId = await eventNamed(queued.name);
 process.stdout.write(`

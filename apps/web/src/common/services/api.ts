@@ -17,17 +17,36 @@ export class ApiError extends Error {
   }
 }
 
+/** The API said no, and will say so again. An outage, or too many requests, is worth another try. */
+export const isRefusal = (failure: unknown): failure is ApiError => failure instanceof ApiError && failure.status < 500 && failure.status !== 429;
+
+/** Long enough for a bad connection. After that it is better to say so than to go on loading. */
+const GIVE_UP_MS = 20_000;
+
+/** A question that hangs is given up, so that a page can offer to ask again. A change is not: nobody would know whether it happened. */
+export function fetchInTime(url: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  if (init.method !== 'GET') return fetch(url, init);
+  const late = AbortSignal.timeout(GIVE_UP_MS);
+  return fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, late]) : late });
+}
+
 /** Calls the API as whoever is signed in. */
 export const api = <T>(method: Method, path: string, body?: object, headers: Record<string, string> = {}): Promise<T> => request<T>(apiUrl + path, { method, credentials: 'include', headers }, body);
 
 /** Calls one of our services. They all answer errors in the same shape. */
 export async function request<T>(url: string, init: Omit<RequestInit, 'body'>, body?: object): Promise<T> {
-  const response = await fetch(url, { ...init, ...(body && { headers: { ...init.headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+  const response = await fetchInTime(url, { ...init, ...(body && { headers: { ...init.headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
   if (response.status === 204) return undefined as T;
   const answer: unknown = await response.json().catch(() => null);
   if (response.ok) return answer as T;
   const { code = null, message, details } = (answer ?? {}) as { code?: string; message?: string | string[]; details?: Record<string, unknown> };
-  throw new ApiError(response.status, code, [message ?? 'Something went wrong. Try again.'].flat().join('. '), details);
+  throw new ApiError(response.status, code, inWords(response.status, code, [message ?? []].flat().join('. ')), details);
+}
+
+/** An error without a code of ours was not foreseen, and the server's own words for it say nothing to a person. */
+export function inWords(status: number, code: string | null, message = ''): string {
+  if (status >= 500 && !code) return 'Something went wrong on our side. Wait a moment, then try again.';
+  return message || 'Something went wrong. Try again.';
 }
 
 /** Null when there is no such thing here. 400 is a malformed id in the address bar. */
@@ -43,5 +62,7 @@ export async function orNull<T>(answer: Promise<T>): Promise<T | null> {
 /** Changes something through the API's sign-in, account and team routes. */
 export const authPost = (path: string, body: object = {}) => api('POST', `/v1/auth${path}`, body);
 
+export const UNREACHABLE = 'We could not reach Kataar. Check your connection and try again.';
+
 /** What to tell the person. A failed fetch has only a technical message, so it is replaced. */
-export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'We could not reach Kataar. Check your connection and try again.');
+export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : UNREACHABLE);

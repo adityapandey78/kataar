@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Poster } from '@/common/components/poster';
+import { keepEventName } from '@/common/helpers/named-event';
 import { useEvery } from '@/common/hooks/use-every';
 import { useVisible } from '@/modules/landing/hooks/use-visible';
 import { FIRST_SHOW, useShow } from '@/modules/landing/components/show';
@@ -77,7 +78,7 @@ export function Opening() {
             the big night
           </h1>
           <div className="relative z-10 max-lg:order-last">
-            <p className="max-w-[34rem] text-xl leading-snug font-bold lg:mt-7 lg:text-2xl">Kataar sells tickets for events people queue for. Buyers pick the exact seat, and no seat is ever sold twice.</p>
+            <p className="max-w-[34rem] text-xl leading-snug font-bold lg:mt-7 lg:text-2xl">Kataar sells tickets for events that fill up fast. Buyers pick their own seat where there are seats, and no place is ever sold twice.</p>
             <label className="mt-6 block max-w-[34rem] lg:mt-9">
               <span className="text-xl font-bold">Name your event</span>
               <input
@@ -93,6 +94,7 @@ export function Opening() {
                 onChange={({ target }) => {
                   setTyped(target.value);
                   setName(target.value.trim() || seed);
+                  keepEventName(target.value.trim());
                 }}
               />
             </label>

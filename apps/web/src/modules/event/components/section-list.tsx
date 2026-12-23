@@ -1,4 +1,5 @@
 import { Button } from '@/common/components/button';
+import { Strokes } from '@/common/components/strokes';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import type { EventSection } from '@/common/types/event';
@@ -14,14 +15,14 @@ type Props = EventScreenProps & {
   known: boolean;
 };
 
-export function SectionList({ event, map, availability, quantities, selection, busy, canChoose, closed, known, onOpenSection, onQuantity }: Props) {
-  const colours = map && priceColours(event.sections); // the map's legend
+export function SectionList({ event, availability, quantities, selection, busy, canChoose, closed, known, onOpenSection, onQuantity }: Props) {
+  const colours = event.hasMap && priceColours(event.sections); // the map's legend
   const roomLeft = event.maxTicketsPerHold - selection.count;
   return (
     <>
       <ul>
         {event.sections.map((section) => {
-          const left = availability[section.id]?.left ?? null;
+          const { left = null, coming = false } = availability[section.id] ?? {};
           const quantity = quantities[section.id] ?? 0;
           const gone = left === 0 && quantity === 0;
           const quiet = gone || closed;
@@ -31,8 +32,8 @@ export function SectionList({ event, map, availability, quantities, selection, b
                 <h3 className={`text-xl leading-tight font-bold tracking-[-0.01em] lg:text-2xl ${quiet ? 'text-mute' : ''}`}>{section.name}</h3>
                 <p className="mt-1 text-mute">
                   {colours && <span aria-hidden className="mr-2 inline-block size-3 rounded-[3px]" style={{ background: colours[section.id] }} />}
-                  {section.ticketType}
-                  {!closed && known && <PlacesLeft section={section} left={left} />}
+                  {(colours || section.ticketType !== section.name) && section.ticketType}
+                  {!closed && known && <PlacesLeft section={section} left={left} coming={coming} />}
                   {!closed && !known && <span className="figures block">{plural(section.capacity, nounOf(section))} in all</span>}
                 </p>
               </div>
@@ -59,10 +60,16 @@ export function SectionList({ event, map, availability, quantities, selection, b
 
 const nounOf = ({ kind }: EventSection) => (kind === 'reserved' ? 'seat' : 'place');
 
-function PlacesLeft({ section, left }: { section: EventSection; left: number | null }) {
-  if (left === null) return null;
+function PlacesLeft({ section, left, coming }: { section: EventSection; left: number | null; coming: boolean }) {
+  if (left === null) {
+    return coming ? (
+      <span className="blank block">
+        <Strokes w="9ch" />
+      </span>
+    ) : null;
+  }
   if (left === 0) return <span className="block font-semibold text-ink">Sold out</span>;
-  if (left <= FEW) return <span className="block font-bold text-rani">Only {left} left</span>;
+  if (left <= FEW) return <span className="block font-bold text-alert">Only {left} left</span>;
   return (
     <span className="figures block">
       {plural(left, nounOf(section))} left

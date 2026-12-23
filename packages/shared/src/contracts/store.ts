@@ -1,4 +1,4 @@
-import type { EventCategory, PublicEventStatus, SectionKind } from '../constants/event.ts';
+import type { EventCategory, PlacesLeft, PublicEventStatus, SectionKind } from '../constants/event.ts';
 
 export interface EventSummary {
   id: string;
@@ -13,6 +13,8 @@ export interface EventSummary {
 
 export interface ListedEvent extends EventSummary {
   cheapest: { priceMinor: number; currency: string };
+  /** A word and not a number: it may be half a minute old, and how much was sold is the organizer's business. */
+  left: PlacesLeft;
 }
 
 export interface StoreHome {
@@ -36,6 +38,8 @@ export interface EventDetails extends EventSummary {
   description: string | null;
   maxTicketsPerHold: number;
   waitingRoom: boolean;
+  /** Whether there is a map of the venue to choose from. */
+  hasMap: boolean;
   sections: EventSection[];
   now: Date;
 }

@@ -4,15 +4,57 @@ import { Button } from '@/common/components/button';
 import { CopyButton } from '@/common/components/copy-button';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
-import { Panel, Row, Rows } from '@/common/components/panel';
+import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
+import { Strokes } from '@/common/components/strokes';
 import { ActionLink, ConfirmButton } from '@/common/components/text-button';
-import { placeOf, sectionOf, TicketObject } from '@/common/components/ticket';
+import { BlankTicket, placeOf, sectionOf, TicketObject } from '@/common/components/ticket';
 import { formatMoney, formatPrice, plural } from '@/common/helpers/format';
-import { buyerName, orderStatus, PROVIDERS, REFUND_REASON_NAMES, REFUND_STATUS_NAMES } from '@/common/helpers/order-words';
+import { orderStatus, PROVIDERS, REFUND_REASON_NAMES, REFUND_STATUS_NAMES } from '@/common/helpers/order-words';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import type { OrderDetails } from '@/common/services/sales';
+
+const COLUMNS = 'grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem]';
+const NAME = 'display text-[clamp(2.75rem,12.5vw,4.25rem)] break-words lg:text-[6rem]';
+const TOTAL = 'display text-[clamp(4rem,20vw,6rem)] lg:text-[8.5rem]';
+
+export const AllOrders = () => (
+  <ActionLink href="/dashboard/orders" className="-mt-4 mb-4">
+    All orders
+  </ActionLink>
+);
+
+/** The place of an order that is on its way: who bought, for how much, and the ticket. */
+export const BlankOrder = () => (
+  <div className={COLUMNS}>
+    <div>
+      <p className={NAME}>
+        <Strokes w="4.5em" />
+      </p>
+      <p className="mt-4 flex min-h-11 items-center text-lg">
+        <Strokes w="22ch" />
+      </p>
+      <p>
+        <Strokes w="30ch" />
+      </p>
+      <p className={`mt-8 lg:mt-12 ${TOTAL}`}>
+        <Strokes w="2.4em" />
+      </p>
+      <div className="mt-20 max-lg:hidden">
+        <RowsBlank rows={3} />
+      </div>
+    </div>
+    <BlankTicket>
+      <p className="leading-tight">
+        <Strokes w="8ch" />
+      </p>
+      <p className="display mt-1 text-[1.625rem]">
+        <Strokes w="5em" />
+      </p>
+    </BlankTicket>
+  </div>
+);
 
 interface Props {
   order: OrderDetails;
@@ -32,13 +74,12 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
   const cancelled = lines.length > 0 && lines.every((line) => line.cancelled);
   return (
     <Page showId={event.id}>
-      <ActionLink href="/dashboard/orders" className="-mt-4 mb-4">
-        All orders
-      </ActionLink>
-      <div className="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem]">
+      <AllOrders />
+      <div className={COLUMNS}>
         <div className="contents lg:block">
           <header>
-            <h1 className="display text-[clamp(2.75rem,12.5vw,4.25rem)] break-words lg:text-[6rem]">{buyerName(buyer)}</h1>
+            {/* An address is no name: in this size it breaks in the middle of a word */}
+            <h1 className={NAME}>{buyer ? buyer.name || `Order ${order.reference}` : 'Box office'}</h1>
             {buyer && (
               <p className="mt-4 flex flex-wrap items-center gap-x-5 text-lg">
                 <span className="break-all">{buyer.email}</span>
@@ -46,10 +87,11 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
               </p>
             )}
             <p className="figures text-mute">
-              Order {order.reference}, {formatWhen(order.createdAt, account.preferences)}
+              {(!buyer || buyer.name) && `Order ${order.reference}, `}
+              {formatWhen(order.createdAt, account.preferences)}
             </p>
             <p className="mt-8 flex flex-wrap items-end gap-x-5 lg:mt-12">
-              <span className="display figures text-[clamp(4rem,20vw,6rem)] lg:text-[8.5rem]">{total}</span>
+              <span className={`figures ${TOTAL}`}>{total}</span>
               <span className={`pb-[0.4em] text-xl font-bold ${order.refundRefused ? 'text-alert' : ''}`}>{orderStatus(order)}</span>
             </p>
             <div className="mt-6 grid gap-5">
@@ -123,7 +165,7 @@ function Standing({ order }: { order: OrderDetails }) {
     case 'sold':
       return payment === null && totalMinor > 0 && <Sentence>Paid outside Kataar, so give it back where it was paid.</Sentence>;
     case 'refunding':
-      return tooLate || <Sentence>Going back to the buyer. Banks usually take 5 to 7 working days.</Sentence>;
+      return tooLate || <Sentence>On its way back to the buyer. Banks usually take 5 to 7 working days.</Sentence>;
     case 'refunded':
       return tooLate;
   }

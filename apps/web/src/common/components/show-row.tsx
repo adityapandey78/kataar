@@ -1,19 +1,25 @@
 import Link from 'next/link';
 import { HouseLine } from '@/common/components/house-line';
-import { Poster } from '@/common/components/poster';
+import { Rows } from '@/common/components/panel';
+import { BlankPoster, Poster } from '@/common/components/poster';
 import { ShowLabel } from '@/common/components/show-label';
+import { Strokes } from '@/common/components/strokes';
 import { formatCount, formatDayTime, formatMoney } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';
+
+const LINE = 'grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 py-5 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem] lg:gap-x-7';
+const NAME = 'display block text-[1.625rem] !leading-[1.02] lg:text-[1.875rem]';
+const HOUSE = 'block h-6 max-lg:col-span-3 lg:h-7';
 
 /** One show in a list: its poster, its house, and what it has brought in for those who may know. */
 export function ShowRow({ show, now }: { show: Show; now: string }) {
   const { id, name, startsAt, venue, capacity, sold, held, sales, status } = show;
   return (
     <li>
-      <Link href={`/dashboard/shows/${id}`} className="poster-link row-link grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 py-5 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem] lg:gap-x-7">
+      <Link href={`/dashboard/shows/${id}`} className={`poster-link row-link ${LINE}`}>
         <Poster seed={id} name={name} className="aspect-[4/5] w-full" />
         <span className="min-w-0 max-lg:col-span-2">
-          <span className="display block text-[1.625rem] !leading-[1.02] lg:text-[1.875rem]">{name}</span>
+          <span className={NAME}>{name}</span>
           <span className="mt-1.5 block leading-snug text-mute">
             {formatDayTime(startsAt, venue.timezone)}
             <br />
@@ -21,7 +27,7 @@ export function ShowRow({ show, now }: { show: Show; now: string }) {
           </span>
         </span>
         <span className="max-lg:contents">
-          <HouseLine show={show} most={60} className="block h-6 max-lg:col-span-3 lg:h-7" />
+          <HouseLine show={show} most={60} className={HOUSE} />
           <span className="figures flex max-lg:col-span-2 max-lg:-mt-1 max-lg:self-start lg:mt-2 flex-wrap gap-x-5 font-semibold">
             <span>{status === 'draft' ? `${formatCount(capacity)} places` : `${formatCount(sold)} of ${formatCount(capacity)} sold`}</span>
             {held > 0 && <span className="text-rani">{formatCount(held)} being paid for</span>}
@@ -35,3 +41,36 @@ export function ShowRow({ show, now }: { show: Show; now: string }) {
     </li>
   );
 }
+
+const NAMES = ['8em', '5.5em', '7em', '4.5em'];
+
+export const ShowRowsBlank = ({ rows }: { rows: number }) => (
+  <Rows>
+    {Array.from({ length: rows }, (_, row) => (
+      <li key={row} className={LINE}>
+        <BlankPoster className="aspect-[4/5] w-full" bare />
+        <span className="min-w-0 max-lg:col-span-2">
+          <span className={NAME}>
+            <Strokes w={NAMES[row % NAMES.length]} />
+          </span>
+          <span className="mt-1.5 block leading-snug text-mute">
+            <Strokes w="21ch" />
+            <br />
+            <Strokes w="12ch" />
+          </span>
+        </span>
+        <span className="max-lg:contents">
+          <span className={`text-[1.5rem] leading-none ${HOUSE} lg:text-[1.75rem]`}>
+            <Strokes />
+          </span>
+          <span className="block max-lg:col-span-2 max-lg:-mt-1 max-lg:self-start lg:mt-2">
+            <Strokes w="13ch" />
+          </span>
+        </span>
+        <span className="block text-right max-lg:-mt-1 max-lg:self-start">
+          <Strokes w="7ch" />
+        </span>
+      </li>
+    ))}
+  </Rows>
+);

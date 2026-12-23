@@ -2,9 +2,11 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { Button } from '@/common/components/button';
+import { CopyButton } from '@/common/components/copy-button';
+import { Empty } from '@/common/components/empty';
 import { MoreButton } from '@/common/components/more-button';
 import { NoAccess } from '@/common/components/no-access';
-import { OrderRows } from '@/common/components/order-rows';
+import { OrderRows, OrderRowsBlank } from '@/common/components/order-rows';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { TextButton } from '@/common/components/text-button';
@@ -16,7 +18,7 @@ import { usePages } from '@/common/hooks/use-pages';
 import { useRefresh } from '@/common/hooks/use-refresh';
 import { fetchOrders, fetchSoldShows } from '@/common/services/sales';
 import { OrderTools } from '@/modules/orders/components/order-tools';
-import { countNew, type Filters, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
+import { countNew, type Filters, nothingFound, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
 
 /** Scrolled further than this, someone is reading rows that must not move. */
 const SCROLLED_PX = 160;
@@ -37,7 +39,7 @@ function AllOrders() {
   const { data: shows } = useLoaded(fetchSoldShows);
 
   // The answer remembers its question, so an old empty list is never blamed on new words
-  const fetchPage = useCallback((cursor: string | null) => fetchOrders({ ...toQuery({ q, eventId, status }), cursor }).then((page) => ({ ...page, q, filtered: Boolean(q || eventId || status) })), [q, eventId, status]);
+  const fetchPage = useCallback((cursor: string | null) => fetchOrders({ ...toQuery({ q, eventId, status }), cursor }).then((page) => ({ ...page, asked: { q, eventId, status } })), [q, eventId, status]);
   const { pages, error, reload, outdated, hasMore, more, busy, moreError } = usePages(fetchPage);
   const orders = pages.flatMap((page) => page.orders);
 
@@ -68,12 +70,18 @@ function AllOrders() {
           </Button>
         )}
       </output>
-      {(error || !answered) && <Waiting error={error} onRetry={reload} />}
-      <div aria-busy={outdated || undefined} className={`transition-opacity ${outdated ? 'opacity-50' : ''}`}>
+      <output className="sr-only">{outdated && !error && 'Looking'}</output>
+      {(error || !answered) && (
+        <div className={error ? 'my-6' : ''}>
+          <Waiting what="your orders" error={error} onRetry={reload} lead>
+            <OrderRowsBlank rows={8} ofOneShow={eventId !== null} />
+          </Waiting>
+        </div>
+      )}
+      <div aria-busy={outdated || undefined} className={`transition-opacity ${outdated ? 'opacity-40' : ''}`}>
         {answered && orders.length === 0 && (
-          <div className="border-t border-line py-10">
-            <p className="text-xl">{emptyLine(answered)}</p>
-            {answered.filtered && <TextButton onClick={clear}>Clear</TextButton>}
+          <div className="border-t border-line pt-10">
+            <Nothing asked={answered.asked} />
           </div>
         )}
         {orders.length > 0 && <OrderRows orders={orders} ofOneShow={eventId !== null} />}
@@ -83,7 +91,17 @@ function AllOrders() {
   );
 }
 
-function emptyLine({ q, filtered }: { q: string | null; filtered: boolean }): string {
-  if (q) return `Nothing for '${q}'.`;
-  return filtered ? 'No orders like that.' : 'No orders yet. They appear here the moment a ticket is sold.';
+function Nothing({ asked }: { asked: Filters }) {
+  const { active } = useAccount();
+  const { filtered, line, title, text } = nothingFound(asked);
+  const action = filtered ? (
+    <TextButton onClick={clear}>{asked.q ? 'Clear search' : 'Show all orders'}</TextButton>
+  ) : (
+    <CopyButton value={`${window.location.origin}/${active.slug}`}>Copy your store link</CopyButton>
+  );
+  return (
+    <Empty line={line} title={title} action={action}>
+      {text}
+    </Empty>
+  );
 }

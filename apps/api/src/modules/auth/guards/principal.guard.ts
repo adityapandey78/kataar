@@ -42,17 +42,17 @@ export class PrincipalGuard implements CanActivate {
     }
 
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-    if (!session) throw new UnauthorizedException();
+    if (!session) throw new UnauthorizedException('You are not signed in. Sign in, or send an API key.');
     const orgId = session.session.activeOrganizationId;
-    if (!orgId) throw new ForbiddenException('Select an active organization first');
+    if (!orgId) throw new ForbiddenException('Choose an organization first.');
 
     const [membership] = await this.db
       .select({ role: member.role })
       .from(member)
       .where(and(eq(member.organizationId, orgId), eq(member.userId, session.user.id)))
       .limit(1);
-    if (!membership) throw new ForbiddenException('Not a member of the active organization');
-    if (!isOrgRole(membership.role)) throw new ForbiddenException('Your role no longer exists; ask an owner for a new one');
+    if (!membership) throw new ForbiddenException('You are no longer on this team.');
+    if (!isOrgRole(membership.role)) throw new ForbiddenException('Your role no longer exists. Ask an owner for a new one.');
 
     return { kind: 'user', userId: session.user.id, orgId, role: membership.role };
   }

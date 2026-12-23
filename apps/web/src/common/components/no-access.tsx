@@ -1,11 +1,23 @@
+import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
 import { ActionLink } from '@/common/components/text-button';
 
+interface Props {
+  to?: string;
+  cannot?: string;
+  who?: string;
+}
+
 /** For a page opened by its address that the person's role does not cover. */
-export const NoAccess = ({ to, cannot = `see ${to}`, who = 'An owner or admin can change that.' }: { to?: string; cannot?: string; who?: string }) => (
+export const NoAccess = (props: Props) => (
   <Page>
-    <h1 className="display max-w-[16ch] text-[clamp(2.75rem,12vw,4rem)] lg:text-[5rem]">Your role cannot {cannot}</h1>
-    <p className="mt-6 mb-3 text-lg text-mute">{who}</p>
-    <ActionLink href="/dashboard">Back to today</ActionLink>
+    <NoAccessHere as="h1" {...props} />
   </Page>
+);
+
+/** The same under a title and tabs that stay, as in the settings. */
+export const NoAccessHere = ({ to, cannot = `see ${to}`, who = 'An owner or admin can change that.', as }: Props & { as?: 'h1' }) => (
+  <Empty as={as} size={as && 'part'} line="rope" title={`Your role cannot ${cannot}`} action={<ActionLink href="/dashboard">Back to today</ActionLink>}>
+    {who}
+  </Empty>
 );

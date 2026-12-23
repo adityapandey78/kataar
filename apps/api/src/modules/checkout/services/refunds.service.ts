@@ -75,7 +75,7 @@ export class RefundsService {
         .where(eq(checkouts.id, checkoutId))
         .for('update');
       if (!checkout) throw new NotFoundException('Checkout not found');
-      if (checkout.providerPaymentId === null) throw new ConflictError('checkout.not_refundable', 'This checkout was never paid');
+      if (checkout.providerPaymentId === null) throw new ConflictError('checkout.not_refundable', 'This order has not been paid, so there is nothing to refund.');
       const order: RefundOrder = {
         orgId,
         checkoutId,
@@ -103,7 +103,7 @@ export class RefundsService {
         case 'opening':
         case 'awaiting_payment':
         case 'failed':
-          throw new ConflictError('checkout.not_refundable', 'This checkout was never paid');
+          throw new ConflictError('checkout.not_refundable', 'This order has not been paid, so there is nothing to refund.');
       }
     });
     if (refundOrder) await this.start(refundOrder);

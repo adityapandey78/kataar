@@ -1,17 +1,15 @@
 'use client';
 import { useCallback } from 'react';
+import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
-import { PageStatus } from '@/common/components/page-status';
-import { PageTitle } from '@/common/components/page-title';
-import { ActionLink } from '@/common/components/text-button';
-import { LoadError } from '@/common/components/waiting';
+import { LoadError, Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { useRefresh } from '@/common/hooks/use-refresh';
 import { orNull } from '@/common/services/api';
 import { fetchOrder } from '@/common/services/sales';
-import { OrderScreen } from '@/modules/orders/components/order-screen';
+import { AllOrders, BlankOrder, OrderScreen } from '@/modules/orders/components/order-screen';
 import { refundOrder, retryRefund } from '@/modules/orders/services/orders-api';
 
 /** A refund settles within seconds or within days; the first is worth watching for. */
@@ -29,13 +27,22 @@ function OneOrder({ orderId }: { orderId: string }) {
   if (order === null) {
     return (
       <Page>
-        <PageTitle>Nothing here</PageTitle>
-        <p className="mb-4 text-lg">We could not find this order.</p>
-        <ActionLink href="/dashboard/orders">All orders</ActionLink>
+        <Missing what="order" href="/dashboard/orders">
+          All orders
+        </Missing>
       </Page>
     );
   }
-  if (!order) return <PageStatus error={loadError} />;
+  if (!order) {
+    return (
+      <Page>
+        <AllOrders />
+        <Waiting what="this order" error={loadError} onRetry={reload} lead>
+          <BlankOrder />
+        </Waiting>
+      </Page>
+    );
+  }
 
   const { checkoutId } = order;
   // Refused or lost on the way back, the order itself knows what happened

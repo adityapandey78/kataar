@@ -2,10 +2,11 @@
 
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/common/components/button';
+import { Loading, LoadError } from '@/common/components/waiting';
 import { between, type Camera, fit, keepInside, MAX_SCALE, toMap, type View, zoomAt } from '@/common/helpers/camera';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
-import { boxAround, cornersOf, hit, type Point, stageBox } from '@/common/helpers/seat-geometry';
+import { boxAround, cornersOf, hit, nearestSeats, type PlacedSection, type Point, stageBox } from '@/common/helpers/seat-geometry';
 import type { EventSection } from '@/common/types/event';
 import { BUTTON_ZOOM, CLOSE_UP, MARGIN, MOVE_MS, NOTE_HEIGHT, NOTE_REACH, PICK_SCALE, TAP_SLOP } from '@/modules/event/constants';
 import type { VenueMapScene } from '@/modules/event/helpers/venue-map-scene';
@@ -26,8 +27,14 @@ const CURSORS: Record<Target['does'], string> = {
 /** The whole venue shows, give or take a rounding. */
 const WHOLE = 1.02;
 
+const NO_SECTIONS: PlacedSection[] = [];
+
 interface Props {
-  map: VenueMapData;
+  /** Null while it loads. Its place is there from the start, so that the list below never moves. */
+  map: VenueMapData | null;
+  /** Why it did not come. */
+  error: string | null;
+  onRetry(): unknown;
   sections: EventSection[];
   /** Whether it is known which seats are free. While it is not, the map shows none as taken, and does not explain what that looks like. */
   known: boolean;
@@ -42,7 +49,7 @@ interface Props {
 }
 
 /** The whole venue, for eyes and fingers. Everything it does can also be done from the section list, by keyboard and screen reader. */
-export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onToggleSeat, onStandingSection }: Props) {
+export function VenueMap({ map, error, onRetry, sections, known, canChoose, whyNot, limit, onToggleSeat, onStandingSection }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<VenueMapScene>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -50,7 +57,7 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
   const [note, setNote] = useState<(Point & { text: string }) | null>(null);
   const [pointed, setPointed] = useState<Target['does']>('nothing');
 
-  const { stage, sections: placed, isFree, isSelected } = map;
+  const { stage = null, sections: placed = NO_SECTIONS, isFree, isSelected } = map ?? {};
   const box = useMemo(() => {
     const corners = placed.flatMap((section) => section.outline);
     if (stage) corners.push(...cornersOf(stageBox(stage)));
@@ -59,7 +66,8 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
 
   // The camera lives outside React: it changes on every frame of a gesture, and only the canvas needs to know.
   const view = useRef<View>({ width: 1, height: 1 });
-  const camera = useRef<Camera>({ x: 0, y: 0, scale: 1 });
+  // From further away than any venue needs, so that the first size it gets shows the whole of it. A stadium on a phone needs less than 1
+  const camera = useRef<Camera>({ x: 0, y: 0, scale: 0 });
   const frame = useRef(0);
   const motion = useRef<{ from: Camera; to: Camera; startedAt: number } | null>(null);
   const pointers = useRef(new Map<number, Point>());
@@ -113,7 +121,7 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
 
   useEffect(() => {
     const element = host.current;
-    if (!element) return;
+    if (!element || placed === NO_SECTIONS) return;
     let current = true;
     const colours = priceColours(sections);
     const looks = Object.fromEntries(sections.map(({ id, name, priceMinor, currency }) => [id, { text: `${name}\n${formatPrice(priceMinor, currency)}`, colour: colours[id]! }]));
@@ -149,7 +157,7 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
   }, [placed, stage, sections, whole, look, redraw]);
 
   useEffect(() => {
-    if (status !== 'ready') return;
+    if (status !== 'ready' || !isFree || !isSelected) return;
     scene.current?.setSeats((index) => {
       if (isSelected(index)) return 'yours';
       return isFree(index) ? 'free' : 'taken';
@@ -163,6 +171,7 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return; // a plain scroll belongs to the page; a trackpad pinch arrives as ctrl
       event.preventDefault();
+      if (!scene.current) return;
       const { left, top } = element!.getBoundingClientRect();
       look(zoomAt(camera.current, view.current, { x: event.clientX - left, y: event.clientY - top }, camera.current.scale * Math.exp(-event.deltaY * 0.01)));
     };
@@ -180,8 +189,8 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
     // Between the seats a tap only goes closer from afar: once closer, it is where one takes hold of the map
     if (!found?.seat || scale < PICK_SCALE) return { does: (found || scale <= whole().scale * WHOLE) && scale < MAX_SCALE ? 'closer' : 'nothing' };
     const { section, seat } = found;
-    const mine = isSelected(seat.index);
-    const free = isFree(seat.index);
+    const mine = isSelected?.(seat.index) ?? false;
+    const free = isFree?.(seat.index) ?? false;
     const does = (mine && canChoose) || (free && (canChoose || whyNot !== null)) ? 'pick' : 'explain';
     return { does, index: seat.index, mine, free, label: `${nameOf(section.id)}, row ${seat.row}, seat ${seat.number}${free || mine ? '' : ', taken'}` };
   };
@@ -197,7 +206,8 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
       case 'list':
         return onStandingSection(target.sectionId);
       case 'closer':
-        return glideTo({ ...toMap(camera.current, view.current, at), scale: Math.max(CLOSE_UP, camera.current.scale * BUTTON_ZOOM) });
+        // On the pitch, or beside the stands, there is nothing to see from close up
+        return glideTo({ ...nearestSeats(placed, toMap(camera.current, view.current, at)), scale: Math.max(CLOSE_UP, camera.current.scale * BUTTON_ZOOM) });
       case 'pick':
         if (whyNot && target.free) return say(at, whyNot);
         if (!target.mine && limit !== null) return say(at, `That is the limit of ${plural(limit, 'ticket')}`);
@@ -217,7 +227,7 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
   };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !scene.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     if (pointers.current.size === 0) travelled.current = 0;
     pointers.current.set(event.pointerId, pointOf(event));
@@ -225,6 +235,7 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
   };
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    if (!scene.current) return;
     const at = pointOf(event);
     const before = pointers.current.get(event.pointerId);
     if (!before) return pointAt(at);
@@ -266,17 +277,20 @@ export function VenueMap({ map, sections, known, canChoose, whyNot, limit, onTog
           onPointerLeave={(event) => event.pointerType === 'mouse' && setNote(null)}
         />
         {status === 'loading' && (
-          <output className="absolute inset-0 grid place-items-center">
-            <span aria-hidden className="spinner" />
-            <span className="sr-only">Loading the map</span>
-          </output>
+          <div className="absolute inset-0 grid place-items-center px-5 text-mute">
+            {error ? (
+              <LoadError onRetry={onRetry}>The map did not load. You can still choose from the list.</LoadError>
+            ) : (
+              <Loading what="the map" box="dark" />
+            )}
+          </div>
         )}
         {note && (
           <p aria-hidden className="figures pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+1.6rem)] rounded-md bg-ink px-2.5 py-1 text-[0.9375rem] font-bold max-w-64 truncate text-canvas" style={{ left: note.x, top: note.y }}>
             {note.text}
           </p>
         )}
-        <div className="absolute right-3 bottom-4 flex gap-2">
+        <div className={`absolute right-3 bottom-4 flex gap-2 ${status === 'ready' ? '' : 'invisible'}`}>
           {zoomed && (
             <Button size="small" onClick={() => glideTo(whole())}>
               Whole venue

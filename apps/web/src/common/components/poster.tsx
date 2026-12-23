@@ -1,4 +1,5 @@
-import { fitType, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
+import type { CSSProperties } from 'react';
+import { fitType, INK_STRIP, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
 import { ART } from '@/common/components/poster-art';
 
 const FACES = {
@@ -35,3 +36,10 @@ export function Poster({ seed, name, strip = false, className = '' }: Props) {
     </div>
   );
 }
+
+const STRIP = `linear-gradient(90deg, ${INK_STRIP.map((ink, i) => `${ink} 0 ${((i + 1) / INK_STRIP.length) * 100}%`).join(', ')})`;
+
+/** The sheet before anything is printed on it: crop marks and the inks to come. `bare` where it is too small for them. */
+export const BlankPoster = ({ bare = false, className = '' }: { bare?: boolean; className?: string }) => (
+  <div aria-hidden className={`poster unprinted ${className}`} data-bare={bare || undefined} style={{ '--strip': STRIP } as CSSProperties} />
+);

@@ -1,0 +1,23 @@
+/** The same as `light` in globals.css. */
+const PASS_MS = 2_600;
+/** How long the light takes from the left edge of the window to the right one. */
+const CROSSING_MS = 900;
+
+/**
+ * One slow light for every blank part of the page, whenever each of them came: all of them go by the page's own clock, and each takes its
+ * turn by where it stands. Without it they still glow, only all at the same moment.
+ */
+export function keepOneLight(): () => void {
+  const onStart = ({ animationName, target }: AnimationEvent) => {
+    if (animationName === 'light' && target instanceof Element) target.getAnimations().forEach(inStep);
+  };
+  document.getAnimations().forEach(inStep);
+  document.addEventListener('animationstart', onStart);
+  return () => document.removeEventListener('animationstart', onStart);
+}
+
+function inStep(animation: Animation) {
+  if (!(animation instanceof CSSAnimation) || animation.animationName !== 'light' || !(animation.effect instanceof KeyframeEffect)) return;
+  const place = animation.effect.target?.getBoundingClientRect();
+  if (place) animation.startTime = ((place.left + place.top * 0.3) / window.innerWidth) * CROSSING_MS - 2 * PASS_MS;
+}

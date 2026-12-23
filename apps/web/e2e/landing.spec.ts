@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { showOnSale, signInWithCode, typeMailedCode } from '@e2e/support';
+import { showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 
 test('an organizer to be names an event, buys a seat for it and holds the ticket', async ({ page }) => {
   await page.goto('/organizers');
@@ -22,6 +22,26 @@ test('an organizer to be names an event, buys a seat for it and holds the ticket
   await page.getByRole('button', { name: 'Take a screenshot' }).click();
   await page.getByRole('button', { name: 'Skip to the next code' }).click();
   await expect(page.getByText('Your screenshot no longer works.')).toBeVisible();
+});
+
+test('the name typed on the first page is in the form once there is a store', async ({ page }) => {
+  await page.goto('/organizers');
+  await page.getByRole('textbox', { name: 'Name your event' }).fill('Ghazal Under Stars');
+  await page.getByRole('link', { name: 'Open your store' }).first().click();
+  const email = uniqueEmail('owner');
+  await signUp(page, email, 'Asha Rao');
+  await page.waitForURL('**/welcome');
+  await page.getByRole('textbox', { name: 'Organization name' }).fill('The Back Room');
+  await page.getByRole('textbox', { name: 'Store address' }).fill(`back-room-${email.split(/[-@]/)[1]}`);
+  await page.getByRole('button', { name: 'Open the store' }).click();
+  await page.waitForURL('**/dashboard');
+
+  await page.goto('/dashboard/shows/new');
+  const name = page.getByRole('textbox', { name: 'Event name' });
+  await expect(name).toHaveValue('Ghazal Under Stars');
+  // The next event is another one
+  await page.reload();
+  await expect(name).toHaveValue('');
 });
 
 test('a buyer says so on the first page, and lands among the events', async ({ page }) => {

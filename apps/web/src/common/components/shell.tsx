@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
 import { ActionLink } from '@/common/components/text-button';
 import { signInPath } from '@/common/helpers/sign-in-path';
@@ -13,6 +13,8 @@ import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
 
 const EXPLORE = '/explore';
 const TICKETS = '/tickets';
+/** Up to twice as long by chance, so that everyone does not come back at once after an outage. */
+const ASK_AGAIN_MS = 5_000;
 /** Afresh, so that nothing on the next page remembers who was signed in. */
 const leave = () => {
   forgetPerson();
@@ -21,7 +23,12 @@ const leave = () => {
 
 /** The frame around every page a buyer sees. In a store it carries the store's name, and is otherwise the same. */
 export function Shell({ store, children }: { store?: { name: string; slug: string }; children: ReactNode }) {
-  const { viewer } = useViewer();
+  const { viewer, signedOut, failed, refresh } = useViewer();
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(() => void refresh(), ASK_AGAIN_MS * (1 + Math.random()));
+    return () => clearTimeout(timer);
+  }, [failed, refresh]);
   const pathname = usePathname();
   const query = useSearchParams().toString();
   const name = store?.name ?? 'Kataar';
@@ -41,13 +48,14 @@ export function Shell({ store, children }: { store?: { name: string; slug: strin
             <Place href={EXPLORE} current={pathname === EXPLORE}>
               Explore
             </Place>
-            <Place href={viewer ? TICKETS : signInPath(null, TICKETS)} current={pathname === TICKETS}>
+            <Place href={signedOut ? signInPath(null, TICKETS) : TICKETS} current={pathname === TICKETS}>
               <span className="max-sm:sr-only">My </span>
               <span className="max-sm:capitalize">tickets</span>
             </Place>
             {viewer && <AccountMenu email={viewer.email} />}
             {!viewer && !signingIn && (
-              <ButtonLink href={signInPath(store?.slug ?? null, here)} size="small">
+              // Its place is kept while nobody knows, and nobody who is signed in sees it for a moment
+              <ButtonLink href={signInPath(store?.slug ?? null, here)} size="small" className={signedOut ? '' : 'invisible'}>
                 Sign in
               </ButtonLink>
             )}

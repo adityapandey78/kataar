@@ -3,7 +3,7 @@ import { formatDayTime } from '@/common/helpers/format';
 import type { EventScreenProps } from '@/modules/event/types';
 import { BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
 
-type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'viewer' | 'signInHref' | 'error'> & {
+type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'error'> & {
   soldOut: boolean;
   /** Something is chosen, so the way to the seats is known. */
   choosing: boolean;
@@ -15,15 +15,15 @@ export function Opening({ event, error, ...rest }: Props) {
   return <Moment seed={event.id} error={error} {...momentOf({ event, ...rest })} />;
 }
 
-function momentOf({ event, opensAt, now, viewer, signInHref, soldOut, choosing, onLook }: Omit<Props, 'error'>): MomentProps {
+function momentOf({ event, opensAt, now, signedOut, signInHref, soldOut, choosing, onLook }: Omit<Props, 'error'>): MomentProps {
   if (opensAt !== null) {
     return {
       title: `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
       figure: <Countdown to={opensAt} now={now} />,
       under: 'to go',
       scene: 'crowd',
-      words: `This page opens by itself, so there is no need to refresh. Until then, look at the places and prices below.${viewer === null ? ' Sign in now, and you can choose at once.' : ''}`,
-      action: viewer === null && (
+      words: `This page opens by itself, so there is no need to refresh. Until then, look at the places and prices below.${signedOut ? ' Sign in now, and you can choose at once.' : ''}`,
+      action: signedOut && (
         <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
           Sign in to be ready
         </ButtonLink>
@@ -37,7 +37,7 @@ function momentOf({ event, opensAt, now, viewer, signInHref, soldOut, choosing, 
       under: 'Places can still come back',
       scene: 'open',
       soldOut: true,
-      words: 'Seats come back when someone runs out of time to pay, and this page updates by itself when they do.',
+      words: 'If a place comes back, it shows here by itself, so there is no need to refresh.',
       news: 'Sold out',
     };
   }

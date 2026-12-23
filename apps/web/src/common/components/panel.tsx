@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Strokes } from '@/common/components/strokes';
 
 /** Part of an organizer's page: a title, then rows straight on the ground, as the store sets its shelves. */
 export function Panel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
@@ -29,3 +30,44 @@ export function Row({ title, detail, action }: { title: ReactNode; detail?: Reac
     </li>
   );
 }
+
+/** Never the same length twice in a row, as names are not. */
+const WIDTHS = [
+  ['17ch', '24ch'],
+  ['11ch', '19ch'],
+  ['21ch', '28ch'],
+  ['14ch', '22ch'],
+] as const;
+
+/** The place of rows that are on their way. */
+export const RowsBlank = ({ rows }: { rows: number }) => (
+  <Rows>
+    {Array.from({ length: rows }, (_, row) => {
+      const [title, detail] = WIDTHS[row % WIDTHS.length]!;
+      return <Row key={row} title={<Strokes w={title} />} detail={<Strokes w={detail} />} />;
+    })}
+  </Rows>
+);
+
+/** A panel with nothing in it. Words only, because it stands beside panels that have something. */
+export const NothingYet = ({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) => (
+  <div className="border-t border-line pt-4">
+    <h3 className="text-lg font-bold">{title}</h3>
+    {children && <p className="max-w-xl text-mute">{children}</p>}
+    {action && <div className="mt-2 flex flex-wrap items-center gap-x-7 gap-y-3">{action}</div>}
+  </div>
+);
+
+/** Fields that are on their way: a label each, over an empty box. */
+export const FieldsBlank = ({ fields }: { fields: number }) => (
+  <div className="grid gap-6">
+    {Array.from({ length: fields }, (_, field) => (
+      <div key={field}>
+        <p className="mb-1.5 font-semibold">
+          <Strokes w={WIDTHS[field % WIDTHS.length]![0]} />
+        </p>
+        <div className="field" />
+      </div>
+    ))}
+  </div>
+);

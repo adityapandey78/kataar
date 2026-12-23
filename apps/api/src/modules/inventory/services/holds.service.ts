@@ -179,7 +179,7 @@ export class HoldsService {
       if (!hold) throw alreadyActive();
       // Only now that this hold keeps the buyer's other requests out: before it, one of them could still buy unseen
       if (event.waitingRoom && buyerId !== null && admittedAt && (await hasBoughtInTurn(tx, eventId, buyerId, admittedAt))) {
-        throw new ConflictError('hold.admission_used', 'You have bought tickets with this turn. Join the queue again for more');
+        throw new ConflictError('hold.admission_used', 'You have already bought tickets in this turn. To buy more, join the line again.');
       }
       if (request.seatIds.length > 0) {
         await tx
@@ -255,7 +255,7 @@ async function findEventOnSale(tx: Tx, eventId: string) {
 }
 
 const alreadyActive = (details?: { holdId: string; expiresAt: Date }) =>
-  new ConflictError('hold.already_active', 'You already hold tickets for this event; pay for them or release them first', details);
+  new ConflictError('hold.already_active', 'You are already holding tickets for this event. Pay for them, or let them go first.', details);
 
 /** Also throws for the buyer's expired hold, which the caller then takes back. */
 async function assertNoActiveHold(tx: Tx, eventId: string, buyerId: string): Promise<void> {

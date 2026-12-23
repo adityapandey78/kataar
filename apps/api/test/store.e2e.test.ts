@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Checkout, CheckoutDriver, eventually, HOLD_TTL_SECONDS, openTestStore, type TestStore } from '@test/checkout-driver.js';
-import { eventFor, publishedEvent, type PublishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
+import { eventFor, placedTheatre, publishedEvent, type PublishedEvent, smallTheatre, standingClub, type VenueResponse } from '@test/fixtures.js';
 import { Client, createOrganizer, type Organizer, ownerQuery, signInWithCode, signInCodeFor, type TestApp, uniqueEmail } from '@test/support.js';
 
 interface Hold {
@@ -100,6 +100,29 @@ describe('storefront (e2e)', () => {
           { name: 'Floor', kind: 'general_admission', priceMinor: 99_900, currency: 'INR' },
         ],
       });
+    });
+
+    it('says whether the venue has a map to show', async () => {
+      const answers: boolean[] = [];
+      for (const venue of [placedTheatre, smallTheatre]) {
+        const { event } = await publishedEvent(organizer.api, venue);
+        answers.push((await new Client(t.http).request('GET', `${store}/events/${event.id}`)).json<{ hasMap: boolean }>().hasMap);
+      }
+      expect(answers).toEqual([true, false]);
+    });
+
+    it('says in a word on the list of events which of them have no places left, with a waiting room too', async () => {
+      const names = new Map<string, string>();
+      for (const [name, sold, waitingRoom] of [['roomy', 0, false], ['full', 2, false], ['full, with a waiting room', 2, true]] as const) {
+        const { event, venue } = await publishedEvent(organizer.api, standingClub(2), { waitingRoom }, 0);
+        names.set(event.id, name);
+        if (sold === 0) continue;
+        const hold = await organizer.api('POST', `/v1/events/${event.id}/holds`, { seatIds: [], generalAdmission: [{ sectionId: venue.sections[0]?.id, quantity: sold }] });
+        expect(hold.statusCode).toBe(201);
+      }
+      const { events } = (await new Client(t.http).request('GET', store)).json<{ events: { id: string; left: string }[] }>();
+      const left = events.flatMap(({ id, left: word }) => (names.has(id) ? [[names.get(id), word]] : []));
+      expect(Object.fromEntries(left)).toEqual({ roomy: 'many', full: 'none', 'full, with a waiting room': 'none' });
     });
 
     it('says when sales open, until they have', async () => {

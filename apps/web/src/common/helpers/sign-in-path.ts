@@ -18,7 +18,7 @@ export function pathWithin(homes: readonly [string, ...string[]], next: string |
   const base = 'https://kataar.invalid';
   const url = next && URL.canParse(next, base) ? new URL(next, base) : null;
   const inside = url?.origin === base && homes.some((home) => url.pathname === home || url.pathname.startsWith(`${home}/`));
-  return inside ? url.pathname + url.search : homes[0];
+  return inside ? url.pathname + url.search + url.hash : homes[0];
 }
 
 /** Next.js gives a repeated query parameter as a list; only a single one is meant. */

@@ -8,7 +8,7 @@ import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { Panel } from '@/common/components/panel';
+import { FieldsBlank, Panel } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
@@ -31,8 +31,14 @@ function Setup() {
   const { data, error, reload } = useLoaded(fetchPayouts);
   return (
     <Page>
-      <PageTitle>{data?.account ? 'Your bank' : 'Payouts'}</PageTitle>
-      {!data && <Waiting error={error} onRetry={reload} />}
+      <PageTitle>Payouts</PageTitle>
+      {!data && (
+        <Waiting what="your bank details" error={error} onRetry={reload} lead>
+          <div className="max-w-xl">
+            <FieldsBlank fields={3} />
+          </div>
+        </Waiting>
+      )}
       {data && (data.account ? <ChangeBank account={data.account} /> : <NewPayee />)}
     </Page>
   );

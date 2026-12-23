@@ -81,7 +81,7 @@ export function validateEventSettings(input: Partial<EventSettings>): EventSetti
 }
 
 export function nextStatusOnPublish(status: EventStatus): EventStatus {
-  if (status !== 'draft') throw new ConflictError('event.not_draft', `Only a draft event can be published (it is ${status})`);
+  if (status !== 'draft') throw new ConflictError('event.not_draft', 'This event is already published.');
   return 'on_sale';
 }
 
@@ -92,7 +92,7 @@ export function assertPublished(status: EventStatus): void {
 
 /** Someone may have bought at the date and prices of an event that has been on sale. */
 export function assertCanChange(status: EventStatus): void {
-  if (status !== 'draft') throw new ConflictError('event.not_draft', `Only a draft event can be changed (it is ${status})`);
+  if (status !== 'draft') throw new ConflictError('event.not_draft', 'This event is no longer a draft, so this cannot be changed.');
 }
 
 /** `seen` is the version someone acts on. Without one they accept whatever is there. */

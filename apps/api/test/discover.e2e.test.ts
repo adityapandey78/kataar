@@ -180,6 +180,19 @@ describe('discovering events (e2e)', () => {
     expect(await words()).toMatchObject({ 'Sold House': 'none', 'Waiting House': 'many' });
   });
 
+  it('goes on without its memory: a list, and every page of a store, does not need Valkey', async () => {
+    const place = 'Daman-discover';
+    await show(first, 'Forgotten Boat', place, 0);
+    const valkey = t.app.get<Redis>(VALKEY);
+    const spies = [vi.spyOn(valkey, 'mget'), vi.spyOn(valkey, 'set')].map((command) => command.mockRejectedValue(new Error('Connection is closed.')));
+    try {
+      expect((await discover({ city: place })).events).toMatchObject([{ name: 'Forgotten Boat', left: 'many' }]);
+      expect((await anyone.request('GET', `/v1/store/${first.slug}`)).statusCode).toBe(200);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
   it('never shows a draft or an event that has begun', async () => {
     const venue = (await first.api('POST', '/v1/venues', { ...standingClub(5), city: KOCHI })).json<{ id: string; sections: { id: string }[] }>();
     const draft = await first.api('POST', '/v1/events', {

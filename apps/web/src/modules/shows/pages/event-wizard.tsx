@@ -1,6 +1,6 @@
 'use client';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Button } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
@@ -26,10 +26,49 @@ import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { changeShow, createShow, createVenue, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
 
-const HEADINGS: Readonly<Record<Step, string>> = { details: 'What is it?', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
+export const HEADINGS: Readonly<Record<Step, string>> = { details: 'What is it?', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
 /** A pause in typing this long, and the drawing follows the name. */
 const REDRAW_MS = 600;
 const NO_NAME = 'Your event';
+
+interface FrameProps {
+  title: ReactNode;
+  /** What the poster is drawn from, and what it says. */
+  seed: string;
+  name?: string;
+  /** Under the poster. */
+  caption?: ReactNode;
+  bar: ReactNode;
+  heading: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+}
+
+/** The page around every step: the way out, how far along it is, and the poster that comes of it. */
+export const WizardPage = ({ title, seed, name, caption, bar, heading, headingRef, children }: FrameProps) => (
+  <Page showId={seed}>
+    <div className="grid gap-x-20 lg:grid-cols-[minmax(0,42rem)_minmax(0,20rem)] lg:justify-between">
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only keeps the keyboard where it is */}
+      <div className="min-w-0" onMouseDown={keepField}>
+        <div className="mb-4 flex items-center justify-between gap-6">
+          <h1 className="min-w-0 truncate text-lg font-bold">{title}</h1>
+          <ActionLink href="/dashboard/shows">Cancel</ActionLink>
+        </div>
+        {bar}
+        <h2 ref={headingRef} tabIndex={-1} className="display mt-9 mb-8 text-[clamp(3rem,13vw,4rem)] outline-none lg:mt-12 lg:text-[5rem]">
+          {heading}
+        </h2>
+        {children}
+      </div>
+      <aside aria-label="Its poster" className="max-lg:hidden">
+        <div className="sticky top-10">
+          <Poster seed={seed} name={name} className="aspect-[4/5] w-full" />
+          {caption}
+        </div>
+      </aside>
+    </div>
+  </Page>
+);
 
 interface Props {
   title: string;
@@ -171,97 +210,93 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
   const seed = useSettled(name) || NO_NAME;
   const posterSeed = draft?.id ?? seed;
   const opening = venue && openingOf(form, venue.timezone);
+  const isNew = draft === null;
   return (
-    <Page showId={posterSeed}>
-      <div className="grid gap-x-20 lg:grid-cols-[minmax(0,42rem)_minmax(0,20rem)] lg:justify-between">
-        {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only keeps the keyboard where it is */}
-        <div className="min-w-0" onMouseDown={keepField}>
-          <div className="mb-4 flex items-center justify-between gap-6">
-            <h1 className="min-w-0 truncate text-lg font-bold">{title}</h1>
-            <ActionLink href="/dashboard/shows">Cancel</ActionLink>
-          </div>
-          <StepsBar step={step} last={last} onStep={goTo} />
-          <h2 ref={heading} tabIndex={-1} className="display mt-9 mb-8 text-[clamp(3rem,13vw,4rem)] outline-none lg:mt-12 lg:text-[5rem]">
-            {HEADINGS[step]}
-          </h2>
-          <div ref={body} className="grid gap-6">
-            {step === 'details' && <DetailsStep form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
-            {step === 'venue' && (
-              <VenueStep
-                venues={venues}
-                loadError={venuesError}
-                onRetry={onRetryVenues}
-                chosen={form.venueId}
-                error={errors.venue && (formOpen ? 'Save this venue first.' : errors.venue)}
-                onChoose={(venueId) => {
-                  change({ venueId });
-                  setAdding(false);
-                }}
-                onAdd={() => {
-                  flushSync(() => {
-                    setAdding(true);
-                    change({ venueId: null });
-                  });
-                  body.current?.querySelector('input')?.focus();
-                }}
-                adding={
-                  formOpen ? (
-                    <>
-                      <h3 className="text-2xl font-bold tracking-[-0.02em]">New venue</h3>
-                      <NewVenue
-                        form={venueForm}
-                        errors={errorsOfVenue}
-                        ownCities={(venues ?? []).map(({ city }) => city)}
-                        busy={savingVenue.busy}
-                        error={savingVenue.error}
-                        onChange={setVenueForm}
-                        leaveField={(field) => leaveField(`venue:${field}`)}
-                        onSave={() => void saveVenue()}
-                        onCancel={venues && venues.length > 0 ? closeVenueForm : null}
-                      />
-                    </>
-                  ) : undefined
-                }
-              />
-            )}
-            {step === 'tickets' && venue && <TicketsStep form={form} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
-            {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} onChange={goTo} />}
-          </div>
-          {refusal && (
-            <div className="mt-8">
-              <Notice error>{refusal}</Notice>
-            </div>
-          )}
-          <div className="step-buttons">
-            {at > 0 && (
-              <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
-                Back
-              </Button>
-            )}
-            {step === 'review' ? (
-              <>
-                <Button tone="quiet" className="ml-auto" busy={saving.busy && !asking} onClick={() => void save(false)}>
-                  {draft === null ? 'Save as draft' : 'Save changes'}
-                </Button>
-                <Button disabled={saving.busy} onClick={() => setAsking(true)}>
-                  Put on sale
-                </Button>
-              </>
-            ) : (
-              <Button className="ml-auto max-sm:grow" onClick={goOn}>
-                Continue
-              </Button>
-            )}
-          </div>
-        </div>
-        <aside aria-label="Its poster" className="max-lg:hidden">
-          <div className="sticky top-10">
-            <Poster seed={posterSeed} name={name || NO_NAME} className="aspect-[4/5] w-full" />
+    <>
+      <WizardPage
+        title={title}
+        seed={posterSeed}
+        name={name || NO_NAME}
+        caption={
+          <>
             <p className="mt-5 min-h-6 font-bold">{form.category && CATEGORIES[form.category].one}</p>
-            {draft === null && <p className="mt-1 text-[0.9375rem] text-mute">The final artwork is drawn when you save.</p>}
+            {isNew && <ArtworkNote />}
+          </>
+        }
+        bar={<StepsBar step={step} last={last} onStep={goTo} />}
+        heading={HEADINGS[step]}
+        headingRef={heading}
+      >
+        <div ref={body} className="grid gap-6">
+          {step === 'details' && <DetailsStep form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'venue' && (
+            <VenueStep
+              venues={venues}
+              loadError={venuesError}
+              onRetry={onRetryVenues}
+              chosen={form.venueId}
+              error={errors.venue && (formOpen ? 'Save this venue first.' : errors.venue)}
+              onChoose={(venueId) => {
+                change({ venueId });
+                setAdding(false);
+              }}
+              onAdd={() => {
+                flushSync(() => {
+                  setAdding(true);
+                  change({ venueId: null });
+                });
+                body.current?.querySelector('input')?.focus();
+              }}
+              adding={
+                formOpen ? (
+                  <>
+                    <h3 className="text-2xl font-bold tracking-[-0.02em]">New venue</h3>
+                    <NewVenue
+                      form={venueForm}
+                      errors={errorsOfVenue}
+                      ownCities={(venues ?? []).map(({ city }) => city)}
+                      busy={savingVenue.busy}
+                      error={savingVenue.error}
+                      onChange={setVenueForm}
+                      leaveField={(field) => leaveField(`venue:${field}`)}
+                      onSave={() => void saveVenue()}
+                      onCancel={venues && venues.length > 0 ? closeVenueForm : null}
+                    />
+                  </>
+                ) : undefined
+              }
+            />
+          )}
+          {step === 'tickets' && venue && <TicketsStep form={form} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} note={isNew && <ArtworkNote />} onChange={goTo} />}
+        </div>
+        {refusal && (
+          <div className="mt-8">
+            <Notice error>{refusal}</Notice>
           </div>
-        </aside>
-      </div>
+        )}
+        <div className="step-buttons">
+          {at > 0 && (
+            <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
+              Back
+            </Button>
+          )}
+          {step === 'review' ? (
+            <>
+              <Button tone="quiet" className="ml-auto" busy={saving.busy && !asking} onClick={() => void save(false)}>
+                {isNew ? 'Save as draft' : 'Save changes'}
+              </Button>
+              <Button disabled={saving.busy} onClick={() => setAsking(true)}>
+                Put on sale
+              </Button>
+            </>
+          ) : (
+            <Button className="ml-auto max-sm:grow" onClick={goOn}>
+              Continue
+            </Button>
+          )}
+        </div>
+      </WizardPage>
       <ConfirmDialog
         open={asking}
         {...putOnSale(name, venue && opening !== null ? formatDateTime(new Date(opening).toISOString(), venue.timezone) : null)}
@@ -281,9 +316,12 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
         onConfirm={guard.leave}
         onCancel={guard.stay}
       />
-    </Page>
+    </>
   );
 }
+
+/** The drawing follows the name until the event has an id of its own. */
+const ArtworkNote = () => <p className="mt-1 text-[0.9375rem] text-mute">The final artwork is drawn when you save.</p>;
 
 /**
  * Pressing a button must not leave the field first: an error would appear under that field, move the button away from

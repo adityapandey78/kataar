@@ -1,13 +1,14 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
-import { SHOW_LISTS, type ShowListName } from '@kataar/shared';
+import { SHOW_LISTS, SHOW_OVER_AFTER_HOURS, type ShowListName } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
+import { Empty } from '@/common/components/empty';
 import { MoreButton } from '@/common/components/more-button';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Rows } from '@/common/components/panel';
-import { ShowRow } from '@/common/components/show-row';
+import { ShowRow, ShowRowsBlank } from '@/common/components/show-row';
 import { Tabs } from '@/common/components/tabs';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
@@ -15,10 +16,10 @@ import { useAccount } from '@/common/hooks/use-account';
 import { usePages } from '@/common/hooks/use-pages';
 import { fetchShows } from '@/common/services/sales';
 
-const LISTS: Readonly<Record<ShowListName, { name: string; empty: string }>> = {
-  upcoming: { name: 'Coming up', empty: 'Nothing coming up.' },
-  draft: { name: 'Drafts', empty: 'No drafts.' },
-  over: { name: 'Over', empty: 'Events move here the day after they happen.' },
+const LISTS: Readonly<Record<ShowListName, { name: string; empty: { title: string; line: 'none' | 'full'; children: string } }>> = {
+  upcoming: { name: 'Coming up', empty: { title: 'Nothing coming up', line: 'none', children: 'Events that are on sale stand here until they are over.' } },
+  draft: { name: 'Drafts', empty: { title: 'No drafts', line: 'full', children: 'An event you save without putting it on sale waits here.' } },
+  over: { name: 'Over', empty: { title: 'Nothing is over yet', line: 'none', children: `Events move here ${SHOW_OVER_AFTER_HOURS} hours after they start.` } },
 };
 
 export function ShowsPage() {
@@ -39,26 +40,29 @@ export function ShowsPage() {
 function ShowList({ when }: { when: ShowListName }) {
   const { can } = useAccount();
   const { pages, error, reload, hasMore, more, busy, moreError } = usePages(useCallback((cursor: string | null) => fetchShows(when, { cursor }), [when]));
-  if (pages.length === 0 || error) return <Waiting error={error} onRetry={reload} />;
-  const now = pages[0]!.now;
+  const [first] = pages;
   const shows = pages.flatMap((page) => page.shows);
   return (
     <>
-      {shows.length === 0 && (
-        <div className="border-t border-line py-10">
-          <p className="text-xl">{LISTS[when].empty}</p>
-          {when === 'upcoming' && can('catalog.write') && (
-            <ButtonLink href="/dashboard/shows/new" className="mt-6">
-              Create event
-            </ButtonLink>
-          )}
+      {(error || !first) && (
+        <div className={error ? 'my-6' : ''}>
+          <Waiting what="your events" error={error} onRetry={reload} lead>
+            <ShowRowsBlank rows={5} />
+          </Waiting>
         </div>
       )}
-      <Rows>
-        {shows.map((show) => (
-          <ShowRow key={show.id} show={show} now={now} />
-        ))}
-      </Rows>
+      {first && shows.length === 0 && (
+        <div className="border-t border-line pt-10">
+          <Empty {...LISTS[when].empty} action={when === 'upcoming' && can('catalog.write') && <ButtonLink href="/dashboard/shows/new">Create event</ButtonLink>} />
+        </div>
+      )}
+      {first && (
+        <Rows>
+          {shows.map((show) => (
+            <ShowRow key={show.id} show={show} now={first.now} />
+          ))}
+        </Rows>
+      )}
       <MoreButton shown={hasMore} busy={busy} error={moreError} onMore={more} />
     </>
   );

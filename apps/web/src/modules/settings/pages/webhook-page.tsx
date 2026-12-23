@@ -1,7 +1,10 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
-import { Panel } from '@/common/components/panel';
+import { Missing } from '@/common/components/missing';
+import { NoAccessHere } from '@/common/components/no-access';
+import { Panel, RowsBlank } from '@/common/components/panel';
+import { Strokes } from '@/common/components/strokes';
 import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Notice } from '@/common/components/notice';
 import { Waiting } from '@/common/components/waiting';
@@ -10,7 +13,6 @@ import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { orNull } from '@/common/services/api';
 import { Deliveries } from '@/modules/settings/components/deliveries';
-import { Refused } from '@/modules/settings/components/refused';
 import { WebhookForm } from '@/modules/settings/components/webhook-form';
 import { withoutScheme } from '@/modules/settings/helpers/webhook-words';
 import { fetchWebhook, removeWebhook, updateWebhook, type Webhook } from '@/modules/settings/services/webhooks-api';
@@ -18,7 +20,7 @@ import { fetchWebhook, removeWebhook, updateWebhook, type Webhook } from '@/modu
 const DEVELOPERS = '/dashboard/settings/developers';
 
 export function WebhookPage({ id }: { id: string }) {
-  return useAccount().can('webhook.manage') ? <OneWebhook id={id} /> : <Refused to="developer settings" />;
+  return useAccount().can('webhook.manage') ? <OneWebhook id={id} /> : <NoAccessHere to="developer settings" />;
 }
 
 function OneWebhook({ id }: { id: string }) {
@@ -26,13 +28,26 @@ function OneWebhook({ id }: { id: string }) {
   const [changed, setChanged] = useState<Webhook | null>(null);
   if (loaded === null) {
     return (
-      <section>
-        <h2 className="text-2xl font-bold">We could not find this webhook address.</h2>
-        <ActionLink href={DEVELOPERS}>Developers</ActionLink>
-      </section>
+      <Missing as="h2" what="webhook" href={DEVELOPERS}>
+        Developers
+      </Missing>
     );
   }
-  if (!loaded) return <Waiting error={error} onRetry={reload} />;
+  if (!loaded) {
+    return (
+      <div>
+        <ActionLink href={DEVELOPERS}>Developers</ActionLink>
+        <Waiting what="this webhook" error={error} onRetry={reload} lead>
+          <p className="mt-2 mb-14 text-2xl font-bold">
+            <Strokes w="18ch" />
+          </p>
+          <Panel title="Deliveries">
+            <RowsBlank rows={5} />
+          </Panel>
+        </Waiting>
+      </div>
+    );
+  }
   const webhook = changed ?? loaded;
   return (
     <>

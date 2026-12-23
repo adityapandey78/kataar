@@ -25,7 +25,7 @@ export function LiveTicket() {
     <div ref={area} className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div>
         <h2 className="display text-[clamp(3.25rem,15vw,4.5rem)] lg:text-[clamp(5rem,7.4vw,7.75rem)]">Screenshots stay outside</h2>
-        <p className="mt-6 max-w-[30rem] text-xl leading-snug font-semibold lg:mt-8 lg:text-2xl">The code on a ticket changes every 30 seconds. A copy sent to a friend is old before it reaches the gate.</p>
+        <p className="mt-6 max-w-[30rem] text-xl leading-snug font-semibold lg:mt-8 lg:text-2xl">The code on a ticket changes every 30 seconds, so a screenshot is soon worth nothing.</p>
         <div className="mt-7 flex flex-wrap items-center gap-3.5">
           {shotOf === null && (
             <Button className="land-dark" onClick={() => setShotOf(code)}>

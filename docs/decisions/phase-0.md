@@ -236,7 +236,7 @@ transaction. (Phase 1 added mapping of lost-race errors to `409 busy.retry` here
 1. If `Authorization: Bearer <token>` starts with `kt_`, verify it as an org API key. Unknown, disabled or expired
    keys get `401 Invalid API key`. Result: `{ kind: 'api_key', keyId, orgId }`.
 2. Otherwise read the Better Auth session from the request headers. None: `401`.
-3. The session must have an `activeOrganizationId`, else `403 Select an active organization first`.
+3. The session must have an `activeOrganizationId`, else `403 Choose an organization first`.
 4. The user must be a member of that org (looked up in `member`), else `403`. Result:
    `{ kind: 'user', userId, orgId, role }`.
 

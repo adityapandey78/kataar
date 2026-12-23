@@ -34,7 +34,7 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
   };
   return (
     <Entrance
-      title="Stage door"
+      title="Log in to your store"
       error={error}
       footer={
         <>

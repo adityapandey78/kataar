@@ -2,6 +2,7 @@
 import { type ReactNode, useState } from 'react';
 import { SearchField } from '@/common/components/field';
 import { Waiting } from '@/common/components/waiting';
+import { Strokes } from '@/common/components/strokes';
 import { plural } from '@/common/helpers/format';
 import { matching } from '@/common/helpers/listbox';
 import type { Venue } from '@/modules/shows/services/shows-api';
@@ -34,7 +35,7 @@ export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose,
   if (adding) {
     return (
       <div className="grid gap-6">
-        {loadError && <Waiting error={loadError} onRetry={onRetry} />}
+        {loadError && <Waiting what="your venues" error={loadError} onRetry={onRetry} />}
         {adding}
         {problem}
       </div>
@@ -42,7 +43,11 @@ export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose,
   }
   return (
     <div className="grid gap-6">
-      {(loadError || !venues) && <Waiting error={loadError} onRetry={onRetry} />}
+      {(loadError || !venues) && (
+        <Waiting what="your venues" error={loadError} onRetry={onRetry} lead>
+          <VenuesBlank />
+        </Waiting>
+      )}
       {venues && venues.length > MANY && <SearchField label="Find a venue" value={typed} onChange={(event) => setTyped(event.target.value)} onClear={() => setTyped('')} />}
       {venues && venues.length > 0 && (
         <fieldset aria-label="Your venues" aria-describedby={error ? 'venue-error' : undefined}>
@@ -60,7 +65,7 @@ export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose,
                 </li>
               ))}
           </ul>
-          {found.size === 0 && <p className="py-3 text-mute">Nothing for &apos;{typed.trim()}&apos;.</p>}
+          {found.size === 0 && <p className="py-3 text-mute">No venue matches &apos;{typed.trim()}&apos;. You can add a new one below.</p>}
         </fieldset>
       )}
       {problem}
@@ -73,6 +78,21 @@ export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose,
     </div>
   );
 }
+
+const VenuesBlank = () => (
+  <div className="grid gap-2">
+    {['14ch', '20ch', '11ch'].map((name) => (
+      <div key={name} className="option-card flex-wrap">
+        <strong className="grow basis-40 text-[1.125rem]">
+          <Strokes w={name} />
+        </strong>
+        <span className="-mt-3 basis-full pl-[2.125rem] text-mute">
+          <Strokes w="24ch" />
+        </span>
+      </div>
+    ))}
+  </div>
+);
 
 /** The first three by name, the rest by number. */
 function sectionNames({ sections }: Venue): string {

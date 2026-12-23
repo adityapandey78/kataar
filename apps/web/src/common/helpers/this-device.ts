@@ -1,7 +1,7 @@
-/** What this device has kept of whoever was signed in, such as their place in a waiting room, is not for the next person who uses it. */
+/** What this device and this tab have kept of whoever was signed in, such as their place in a waiting room, is not for the next person who uses them. */
 export function forgetPerson(): void {
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith('kataar:')) localStorage.removeItem(key);
+    for (const kept of [localStorage, sessionStorage]) for (const key of Object.keys(kept)) if (key.startsWith('kataar:')) kept.removeItem(key);
   } catch {
     // Storage is switched off, so nothing was kept
   }

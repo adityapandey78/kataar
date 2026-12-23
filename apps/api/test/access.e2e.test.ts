@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ORG_ROLES, type OrgRole, type Permission, ROLE_PERMISSIONS, type TeamView } from '@kataar/shared';
-import { type Client, createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, signUp, type TestApp, uniqueEmail } from '@test/support.js';
+import { type Client, createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, signInWithCode, signUp, type TestApp, uniqueEmail } from '@test/support.js';
 
 const SOME_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -59,6 +60,13 @@ describe('roles and teams (e2e)', () => {
     expect(allowed).toEqual(ROLE_PERMISSIONS[role]);
   });
 
+  it('names the permission that is missing', async () => {
+    // The sign-in library answers for the organization itself
+    const { 'organization.update': _library, ...ours } = ATTEMPTS;
+    const answers = await Promise.all(Object.values(ours).map((attempt) => attempt(as('gate_staff'))));
+    expect(answers.map((answer) => answer.json<{ details?: { permission: string } }>().details?.permission)).toEqual(Object.keys(ours));
+  });
+
   it.each(ORG_ROLES.filter((role) => role !== 'owner' && role !== 'admin'))('lets %s change nothing about the team', async (role) => {
     const { invitationId } = await openInvitation();
     const attempts = {
@@ -98,6 +106,31 @@ describe('roles and teams (e2e)', () => {
     const stranger = await signUp(t, uniqueEmail('stranger'), 'Stranger');
     const accepted = await stranger.request('POST', '/v1/auth/organization/accept-invitation', { body: { invitationId } });
     expect(accepted.statusCode).toBe(403);
+  });
+
+  it.each([
+    ['GET', '/organization/get-invitation?id=half-a-link', undefined],
+    ['POST', '/organization/accept-invitation', { invitationId: 'half-a-link' }],
+    ['POST', '/organization/accept-invitation', { invitationId: 'half@link' }],
+    ['POST', '/organization/reject-invitation', { invitationId: 'half-a-link' }],
+    ['POST', '/organization/cancel-invitation', { invitationId: 'half-a-link' }],
+    ['POST', '/organization/update-member-role', { memberId: 'nobody', role: 'admin' }],
+    ['POST', '/organization/remove-member', { memberIdOrEmail: 'nobody' }],
+    ['POST', '/organization/set-active', { organizationId: 'nowhere' }],
+    ['POST', '/passkey/delete-passkey', { id: 'nothing' }],
+  ] as const)('refuses an id that is none: %s %s', async (method, path, body) => {
+    const answer = await as('owner').request(method, `/v1/auth${path}`, { body });
+    expect(answer.statusCode).toBe(400);
+    expect(answer.json()).toMatchObject({ code: 'ID_NOT_VALID' });
+  });
+
+  it('says in the invitation who sent it, by address when they gave no name, and as what', async () => {
+    const [sender, invitee] = [uniqueEmail('nameless'), uniqueEmail('invitee')];
+    const nameless = await signInWithCode(t, sender);
+    await nameless.request('POST', '/v1/auth/organization/create', { body: { name: 'Quiet Nights', slug: `quiet-${randomUUID().slice(0, 8)}` } });
+    await invite(nameless, 'gate_staff', invitee);
+
+    expect(t.mail.sent.find((mail) => mail.to === invitee)?.text).toContain(`${sender} asked you to join Quiet Nights as gate staff.`);
   });
 
   it('hides an invitation that has run out', async () => {

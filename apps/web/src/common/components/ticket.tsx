@@ -2,7 +2,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { eventDate } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { TicketLine } from '@/common/types/event';
-import { Poster } from '@/common/components/poster';
+import { BlankPoster, Poster } from '@/common/components/poster';
+import { Strokes } from '@/common/components/strokes';
 
 export interface TicketEvent {
   id: string;
@@ -15,13 +16,16 @@ export interface TicketEvent {
 /** `printed`: on coloured stock. `blank`: held, not paid for yet. `void`: cancelled. */
 export type Stock = 'printed' | 'blank' | 'void';
 
+/** The page's own colours, which the organizer app has a light set of. */
+const BLANK = { '--stock': 'var(--color-lifted)', '--print': 'var(--color-ink)' } as CSSProperties;
+
 export function stockStyle(eventId: string, stock: Stock): CSSProperties {
   const ink = paletteFor(eventId);
   switch (stock) {
     case 'printed':
       return { '--stock': ink.paper, '--print': ink.dark } as CSSProperties;
     case 'blank':
-      return { '--stock': '#242027', '--print': '#f8f3ea' } as CSSProperties;
+      return BLANK;
     case 'void':
       return { '--stock': '#8f8b91', '--print': '#0a090b' } as CSSProperties;
   }
@@ -30,26 +34,76 @@ export function stockStyle(eventId: string, stock: Stock): CSSProperties {
 /** The product's one hero object. The stub below the perforation is the caller's. */
 export function TicketObject({ event, stock, children, className = '' }: { event: TicketEvent; stock: Stock; children: ReactNode; className?: string }) {
   const { weekday, day, month, year, time } = eventDate(event.startsAt, event.timezone);
+  const printed = stock === 'printed';
   return (
-    <div className={`ticket ${className}`} style={stockStyle(event.id, stock)}>
-      <div className={`ticket-top ${stock === 'printed' ? 'sheen' : ''}`}>
-        <Poster strip seed={event.id} className={`h-29 !rounded-none !shadow-none ${stock === 'printed' ? '' : 'opacity-45 grayscale'}`} />
-        <div className="px-5 pt-5 pb-5">
-          <p className="display text-[2.125rem]">{event.name}</p>
-          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6">
-            <Fact term="Date">
-              {weekday}, {day} {month} {year}
-              <br />
-              {time}
-            </Fact>
-            <Fact term="Venue">{event.venue}</Fact>
-          </dl>
-        </div>
-      </div>
-      <div className="ticket-stub px-5 pt-5 pb-7">{children}</div>
-    </div>
+    <Paper
+      style={stockStyle(event.id, stock)}
+      sheen={printed}
+      className={className}
+      band={<Poster strip seed={event.id} className={`${BAND} ${printed ? '' : 'opacity-45 grayscale'}`} />}
+      name={event.name}
+      date={
+        <>
+          {weekday}, {day} {month} {year}
+          <br />
+          {time}
+        </>
+      }
+      venue={event.venue}
+    >
+      {children}
+    </Paper>
   );
 }
+
+/** A ticket with nothing on it yet. */
+export const BlankTicket = ({ children }: { children: ReactNode }) => (
+  <Paper
+    style={BLANK}
+    band={<BlankPoster className={BAND} />}
+    name={<Strokes w="5.4em" />}
+    date={
+      <>
+        <Strokes w="14ch" />
+        <br />
+        <Strokes w="7ch" />
+      </>
+    }
+    venue={<Strokes w="11ch" />}
+  >
+    {children}
+  </Paper>
+);
+
+const BAND = 'h-29 !rounded-none !shadow-none';
+
+interface PaperProps {
+  style: CSSProperties;
+  sheen?: boolean;
+  className?: string;
+  band: ReactNode;
+  name: ReactNode;
+  date: ReactNode;
+  venue: ReactNode;
+  /** What stands on the stub. */
+  children: ReactNode;
+}
+
+const Paper = ({ style, sheen = false, className = '', band, name, date, venue, children }: PaperProps) => (
+  <div className={`ticket ${className}`} style={style}>
+    <div className={`ticket-top ${sheen ? 'sheen' : ''}`}>
+      {band}
+      <div className="px-5 pt-5 pb-5">
+        <p className="display text-[2.125rem]">{name}</p>
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6">
+          <Fact term="Date">{date}</Fact>
+          <Fact term="Venue">{venue}</Fact>
+        </dl>
+      </div>
+    </div>
+    <div className="ticket-stub px-5 pt-5 pb-7">{children}</div>
+  </div>
+);
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -61,7 +115,7 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 }
 
 /** The row and seat, large enough for an usher to read at arm's length. */
-export function SeatNumbers({ row, number }: { row: string; number: number }) {
+export function SeatNumbers({ row, number }: { row: ReactNode; number: ReactNode }) {
   return (
     <dl className="flex shrink-0 gap-5 text-right">
       <Big term="Row" value={row} />
@@ -70,7 +124,7 @@ export function SeatNumbers({ row, number }: { row: string; number: number }) {
   );
 }
 
-function Big({ term, value }: { term: string; value: string | number }) {
+function Big({ term, value }: { term: string; value: ReactNode }) {
   return (
     <div>
       <dt className="label opacity-85">{term}</dt>
@@ -78,6 +132,9 @@ function Big({ term, value }: { term: string; value: string | number }) {
     </div>
   );
 }
+
+/** The same place, not known yet. */
+export const BlankSeat = () => <SeatNumbers row={<Strokes w="0.9em" />} number={<Strokes w="0.9em" />} />;
 
 /** Modules of white around a QR code; the standard asks for four. */
 const QUIET = 4;
@@ -94,5 +151,5 @@ export function EntryCode({ qr: { path, size }, label, className }: { qr: { path
 export const sectionOf = ({ section, ticketType }: { section: string; ticketType: string }) => (section === ticketType ? section : `${section}, ${ticketType}`);
 
 export function placeOf(line: TicketLine): string {
-  return line.seat ? `Row ${line.seat.row}, seat ${line.seat.number}` : 'Standing';
+  return line.seat ? `Row ${line.seat.row}, seat ${line.seat.number}` : 'No fixed seat';
 }

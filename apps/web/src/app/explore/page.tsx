@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const city = knownCity(filters.city, results?.cities ?? [], results);
   return {
     title: city ? `What's on in ${city}` : "What's on",
-    description: 'Concerts, comedy, theatre, workshops, matches and more. Find something to go to, and pick your exact seat.',
+    description: 'Concerts, comedy, theatre, workshops, matches and more. Find something to go to, and see what is still free.',
     // Every combination of filters is the same list again
     alternates: { canonical: city ? `/explore?${new URLSearchParams({ city })}` : '/explore' },
   };

@@ -5,7 +5,7 @@ import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { Panel, Row, Rows } from '@/common/components/panel';
+import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { ROLES } from '@/common/constants/roles';
@@ -29,14 +29,6 @@ function ManageTeam() {
   const { data: team, error: loadError, reload } = useLoaded(fetchTeam);
   const { busy, error, run } = useAction();
   const [done, setDone] = useState('');
-  if (!team) {
-    return (
-      <Page>
-        <PageTitle>Team</PageTitle>
-        <Waiting error={loadError} onRetry={reload} />
-      </Page>
-    );
-  }
 
   /** Busy until the new list is there, so nobody acts on the old one. */
   const settle = async (action: () => Promise<unknown>, outcome: string) => {
@@ -48,18 +40,23 @@ function ManageTeam() {
   const change = (action: () => Promise<unknown>, outcome: string) => run(() => settle(action, outcome));
   // Only an owner decides who else is one; the API holds to the same rule.
   const choices = ORG_ROLES.filter((role) => role !== 'owner' || active.role === 'owner');
-  const refusal = error ?? loadError;
+  const { members, invitations } = team ?? { members: [], invitations: [] };
 
   return (
     <Page>
       <PageTitle>Team</PageTitle>
       <div className="grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid gap-14">
-          {refusal && <Notice error>{refusal}</Notice>}
+          {error && <Notice error>{error}</Notice>}
           <output className={done ? 'text-lg font-bold break-words' : 'sr-only'}>{done}</output>
-          <Panel title="People" aside={team.members.length}>
+          <Panel title="People" aside={team && members.length}>
+            {(loadError || !team) && (
+              <Waiting what="your team" error={loadError} onRetry={reload} lead>
+                <RowsBlank rows={4} />
+              </Waiting>
+            )}
             <Rows>
-              {team.members.map(({ id, userId, name: ownName, email, role }) => {
+              {members.map(({ id, userId, name: ownName, email, role }) => {
                 // Empty for someone who has only ever signed in with a code
                 const name = ownName || email;
                 return (
@@ -84,11 +81,16 @@ function ManageTeam() {
                 );
               })}
             </Rows>
+            {members.length === 1 && invitations.length === 0 && (
+              <div className="-mt-px">
+                <NothingYet title="It is just you so far">Invite someone to help with events, orders or refunds. A role decides what they see.</NothingYet>
+              </div>
+            )}
           </Panel>
-          {team.invitations.length > 0 && (
-            <Panel title="Invited" aside={team.invitations.length}>
+          {invitations.length > 0 && (
+            <Panel title="Invited" aside={invitations.length}>
               <Rows>
-                {team.invitations.map(({ id, email, role, expiresAt }) => (
+                {invitations.map(({ id, email, role, expiresAt }) => (
                   <Row
                     key={id}
                     title={email}
@@ -118,7 +120,8 @@ function ManageTeam() {
             </Panel>
           )}
         </div>
-        <InviteForm choices={choices} busy={busy} onInvite={(email, role) => change(() => invite(email, role), `Invitation sent to ${email}`)} />
+        {/* Not above a list that is still to grow, or the form would run away on a phone */}
+        {(team || loadError) && <InviteForm choices={choices} busy={busy} onInvite={(email, role) => change(() => invite(email, role), `Invitation sent to ${email}`)} />}
       </div>
     </Page>
   );

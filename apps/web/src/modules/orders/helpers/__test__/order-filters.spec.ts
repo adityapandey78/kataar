@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countNew, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
+import { countNew, nothingFound, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
 
 const read = (query: string) => readFilters(new URLSearchParams(query));
 
@@ -21,5 +21,17 @@ describe('order filters', () => {
 
   it('count what is new', () => {
     expect(countNew([{ id: '3' }, { id: '2' }], [{ id: '2' }, { id: '1' }])).toBe(1);
+  });
+
+  it.each([
+    ['', 'No orders yet', false],
+    ['q=asha', "Nothing for 'asha'", true],
+    ['q=asha&status=refused', "Nothing for 'asha'", true],
+    ['status=refused', 'No refused refunds', true],
+    ['status=refunding', 'No refunds on their way', true],
+    ['status=sold', 'No orders like that', true],
+    ['eventId=e1', 'No orders like that', true],
+  ])('with "%s" and no order it says "%s"', (query, title, filtered) => {
+    expect(nothingFound(read(query))).toMatchObject({ title, filtered });
   });
 });

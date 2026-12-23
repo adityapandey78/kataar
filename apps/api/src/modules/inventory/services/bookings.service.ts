@@ -98,7 +98,7 @@ export class BookingsService {
       .where(seatsStillHeldBy(hold.eventId, [{ id: holdId, seatIds: hold.seatIds }]))
       .returning({ seatId: eventSeats.seatId, sectionId: eventSeats.sectionId, ticketTypeId: eventSeats.ticketTypeId });
     // An API instance whose clock runs ahead may already have given an expired seat of this hold to a new buyer.
-    if (soldSeats.length !== hold.seatIds.length) throw new ConflictError('hold.expired', 'This hold has expired');
+    if (soldSeats.length !== hold.seatIds.length) throw new ConflictError('hold.expired', 'Time ran out, and these tickets went back on sale.');
 
     const gaItems = await gaItemsOf(tx, [holdId]);
     for (const item of gaItems) {

@@ -8,13 +8,25 @@ import type { Venue } from '@/modules/shows/services/shows-api';
 
 const SECTIONS_NAMED = 4;
 
-export function ReviewStep({ form, venue, seed, onChange }: { form: EventForm; venue: Venue; seed: string; onChange(step: Step): void }) {
+interface Props {
+  form: EventForm;
+  venue: Venue;
+  seed: string;
+  /** Said under the poster. */
+  note: ReactNode;
+  onChange(step: Step): void;
+}
+
+export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
   const { weekday, day, month, year, time } = eventDate(new Date(startOf(form, venue)!).toISOString(), venue.timezone);
   const types = ticketTypes(form, venue);
   const worth = ifAllSell(types);
   return (
     <div className="grid gap-9">
-      <Poster seed={seed} name={form.name.trim()} className="aspect-[4/5] w-full max-w-72 lg:hidden" />
+      <div className="lg:hidden">
+        <Poster seed={seed} name={form.name.trim()} className="mb-4 aspect-[4/5] w-full max-w-72" />
+        {note}
+      </div>
       <Part title="Details" step="details" onChange={onChange}>
         <p className="display text-[2.25rem] !leading-none break-words">{form.name.trim()}</p>
         <p className="mt-3 text-lg">{form.category && CATEGORIES[form.category].one}</p>

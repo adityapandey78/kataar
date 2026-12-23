@@ -3,14 +3,13 @@ import { useCallback } from 'react';
 import { ShowCard } from '@/common/components/show-card';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import type { MyTicket } from '@/common/services/my-tickets';
+import { moreShows } from '@/modules/tickets/helpers/more-shows';
 import { getStoreShows } from '@/modules/tickets/services/tickets-api';
-
-const MOST = 4;
 
 /** What else a store they know has on. An extra: when it does not load, nobody is told. */
 export function MoreFrom({ store: { name, slug }, without }: { store: MyTicket['store']; without: ReadonlySet<string> }) {
   const { data: shows } = useLoaded(useCallback(() => getStoreShows(slug), [slug]));
-  const others = (shows ?? []).filter(({ id, status }) => status === 'on_sale' && !without.has(id)).slice(0, MOST);
+  const others = moreShows(shows ?? [], without);
   if (others.length === 0) return null;
   return (
     <section>

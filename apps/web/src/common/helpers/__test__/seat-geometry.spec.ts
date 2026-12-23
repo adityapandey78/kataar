@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Placement, SeatMap } from '@/common/types/event';
-import { hit, pointIn, placeSections, seatPosition } from '@/common/helpers/seat-geometry';
+import { hit, nearestSeats, pointIn, placeSections, seatPosition } from '@/common/helpers/seat-geometry';
 
 const rows = [
   { label: 'A', firstIndex: 0, seats: 11 },
@@ -51,6 +51,17 @@ describe('seat geometry', () => {
     expect(hit(sections, { x: 4, y: 5 })).toMatchObject({ section: { id: 'floor' }, seat: null });
     expect(hit(sections, { x: 4, y: 7 })).toBeNull();
     expect(sections[0]?.box).toEqual({ left: -5, top: 0, right: 5, bottom: 6 });
+  });
+
+  it('leads from a point where nobody sits to the nearest seats, and leaves a point among them alone', () => {
+    // Two stands around a pitch, each with its front row 20 from the middle
+    const sections = placeSections({ seatCount: 64, stage: null, sections: [{ id: 'south', rows, placement: { x: 0, y: 20, rotation: 0, curveRadius: 20 } }, { id: 'west', rows, placement: { x: -20, y: 0, rotation: 90, curveRadius: 20 } }] })!;
+    for (const [point, id] of [[{ x: 1, y: 9 }, 'south'], [{ x: -12, y: 1 }, 'west'], [{ x: 3, y: 90 }, 'south'], [{ x: 0, y: 0 }, 'south']] as const) {
+      expect(hit(sections, nearestSeats(sections, point))).toMatchObject({ section: { id }, seat: {} });
+    }
+    const among = { x: 1.2, y: 21 };
+    expect(nearestSeats(sections, among).x).toBeCloseTo(among.x);
+    expect(nearestSeats(sections, among).y).toBeCloseTo(among.y);
   });
 
   it('has no map for a venue without placed sections', () => {

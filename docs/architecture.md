@@ -84,7 +84,7 @@ pnpm --filter @kataar/sdk generate
 flowchart LR
   realtime --> store & inventory
   rooms --> store & inventory & auth
-  store --> checkout & inventory & tickets & auth
+  store --> checkout & inventory & tickets & auth & discover
   checkout --> inventory & ledger & payments & auth
   catalog --> rooms & inventory & auth
   inventory --> tickets & auth

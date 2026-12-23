@@ -3,11 +3,11 @@ import { type SubmitEvent, useState } from 'react';
 import { MAX_API_KEY_NAME } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
-import { Panel, Row, Rows } from '@/common/components/panel';
+import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { SecretOnce } from '@/common/components/secret-once';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
-import { LoadError } from '@/common/components/waiting';
+import { Waiting } from '@/common/components/waiting';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
@@ -55,9 +55,12 @@ export function ApiKeys() {
         </SecretOnce>
       )}
       <output className="block font-medium empty:hidden">{revoked && `${revoked} no longer works`}</output>
-      {error && <LoadError onRetry={reload}>{error}</LoadError>}
-      {!keys && !error && <p className="py-3 text-mute">Loading</p>}
-      {keys?.length === 0 && <p className="border-t border-line pt-4 text-mute">No keys yet. You need one only to connect your own software.</p>}
+      {(error || !keys) && (
+        <Waiting what="your keys" error={error} onRetry={reload} lead>
+          <RowsBlank rows={2} />
+        </Waiting>
+      )}
+      {keys?.length === 0 && <NothingYet title="No keys yet">You only need one to connect your own software.</NothingYet>}
       <Rows>
         {keys?.map(({ id, name, start, createdAt, lastRequest }) => (
           <Row

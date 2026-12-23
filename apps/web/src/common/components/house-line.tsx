@@ -31,14 +31,14 @@ export function HouseCounts({ show, soldLastHour }: { show: Counted; soldLastHou
     <ul className="figures flex flex-wrap gap-x-7 gap-y-1">
       <Count state="free">{`${formatCount(show.available)} free`}</Count>
       <Count state="sold">{`${formatCount(soldLastHour)} in the last hour`}</Count>
-      {/* Last, because it comes and goes and must not push the others about */}
-      {show.held > 0 && <Count state="held">{`${formatCount(show.held)} being paid for`}</Count>}
+      {/* Its place is kept while nobody pays, or the page would jump with every buyer */}
+      <Count state="held" unseen={show.held === 0}>{`${formatCount(show.held)} being paid for`}</Count>
     </ul>
   );
 }
 
-const Count = ({ state, children }: { state: 'sold' | 'held' | 'free'; children: string }) => (
-  <li className="flex items-end gap-2.5 font-semibold">
+const Count = ({ state, unseen = false, children }: { state: 'sold' | 'held' | 'free'; unseen?: boolean; children: string }) => (
+  <li className={`flex items-end gap-2.5 font-semibold ${unseen ? 'invisible' : ''}`}>
     <svg aria-hidden viewBox="0 0 3 20" className="house-line house-key mb-[0.28em] h-[0.95em] w-[0.24em]" preserveAspectRatio="none">
       <rect width="3" height="20" data-state={state} />
     </svg>

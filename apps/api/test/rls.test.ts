@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
-import type { Db } from '@/common/db/db.js';
+import type { Db, Tx } from '@/common/db/db.js';
 import * as schema from '@/common/db/schema/index.js';
 import { auditEvents, events, holds, idempotencyKeys, paymentRoutes, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -11,6 +12,8 @@ import { ownerQuery, seedOrganizations } from '@test/support.js';
 
 const event = (orgId: string, action: string) => ({ orgId, actorType: 'system' as const, action });
 const key = (orgId: string) => ({ orgId, key: 'same-key', requestHash: 'h', state: 'in_progress' as const });
+
+const takesTooLong = (tx: Tx) => tx.execute(sql`set local statement_timeout = 20`).then(() => tx.execute(sql`select pg_sleep(1)`));
 
 const insertShow = async (orgId: string, status: string) => {
   const [venue] = await ownerQuery<{ id: string }>("insert into venues (org_id, name, timezone, capacity) values ($1, 'V', 'UTC', 1) returning id", [orgId]);
@@ -66,6 +69,11 @@ describe('row-level security (tenant isolation)', () => {
   it('shows nothing when no org is set, including on a connection that served a tenant before', async () => {
     expect(await db.select().from(auditEvents)).toEqual([]);
     expect(await db.select().from(idempotencyKeys)).toEqual([]);
+  });
+
+  it('says that it is busy, in words that reach a person, when a query takes too long', async () => {
+    await expect(tenantDb.forReport(orgA, takesTooLong)).rejects.toMatchObject({ code: 'busy.reports' });
+    await expect(tenantDb.asPublic(takesTooLong)).rejects.toMatchObject({ code: 'busy.too_many' });
   });
 
   it('keeps reports to their own organization, and to reading', async () => {

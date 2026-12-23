@@ -4,22 +4,27 @@ import { useSearchParams } from 'next/navigation';
 import { MIN_PAYOUT_MINOR, PAYOUT_CURRENCY, PAYOUT_DELAY_DAYS } from '@kataar/shared';
 import { Amount } from '@/common/components/amount';
 import { ButtonLink } from '@/common/components/button';
+import { Empty } from '@/common/components/empty';
 import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { Panel, Row, Rows } from '@/common/components/panel';
+import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
+import { Strokes } from '@/common/components/strokes';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { formatMoney } from '@/common/helpers/format';
+import { payoutDay } from '@/common/helpers/payout-day';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { PayoutRows } from '@/modules/money/components/payout-rows';
-import { coolingEndsText, isCooling, outlook, payoutDay } from '@/modules/money/helpers/outlook';
+import { coolingEndsText, isCooling, outlook } from '@/modules/money/helpers/outlook';
 import { type Account, fetchPayouts, type Payouts } from '@/modules/money/services/payouts-api';
 
 const ACCOUNT_PAGE = '/dashboard/money/payouts/account';
+
+const COLUMNS = 'grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-2';
 
 export function PayoutsPage() {
   return useAccount().can('payout.read') ? <Overview /> : <NoAccess to="payouts" />;
@@ -32,18 +37,34 @@ function Overview() {
     <Page showId={data?.upcoming[0]?.event.id}>
       <PageTitle>Money</PageTitle>
       <MoneyTabs />
-      {(error || !data) && <Waiting error={error} onRetry={reload} />}
+      {(error || !data) && (
+        <Waiting what="your payouts" error={error} onRetry={reload} lead>
+          <div className={COLUMNS}>
+            <Panel title="Not paid out yet">
+              <p className="display text-[6rem]">
+                <Strokes w="3em" />
+              </p>
+              <p className="mt-4 text-lg">
+                <Strokes w="34ch" />
+              </p>
+            </Panel>
+            <Panel title="Payouts">
+              <RowsBlank rows={3} />
+            </Panel>
+          </div>
+        </Waiting>
+      )}
       {data && (
         <div className="grid gap-12">
           <Saved account={data.account} now={data.now} />
           <NeedsYou account={data.account} mayManage={mayManage} />
-          <div className="grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-2">
+          <div className={COLUMNS}>
             <div className="grid min-w-0 gap-14">
               <NotPaidYet view={data} />
               {data.elsewhere.length > 0 && <Elsewhere amounts={data.elsewhere} />}
             </div>
             <div className="grid min-w-0 gap-14">
-              <Panel title="Payouts">{data.payouts.length > 0 ? <PayoutRows payouts={data.payouts} /> : <p className="border-t border-line pt-4 text-mute">No payout yet. The first one appears here when it is made.</p>}</Panel>
+              <Panel title="Payouts">{data.payouts.length > 0 ? <PayoutRows payouts={data.payouts} /> : <NothingYet title="No payouts yet" />}</Panel>
               {data.account && <BankAccount account={data.account} mayManage={mayManage} />}
             </div>
           </div>
@@ -89,7 +110,13 @@ function NeedsYou({ account, mayManage }: { account: Account | null; mayManage: 
 }
 
 function NotPaidYet({ view }: { view: Payouts }) {
-  if (view.upcoming.length === 0 && view.payouts.length === 0) return <p className="border-t border-line pt-6 text-xl">No money to pay out yet. It gathers here from the first paid ticket.</p>;
+  if (view.upcoming.length === 0 && view.payouts.length === 0) {
+    return (
+      <Empty line="none" title="Nothing to pay out yet">
+        It adds up here from the first paid ticket.
+      </Empty>
+    );
+  }
   const { amountMinor, text } = outlook(view);
   return (
     <div className="grid gap-10">

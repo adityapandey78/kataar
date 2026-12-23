@@ -14,7 +14,7 @@ import * as schema from '@/common/db/schema/index.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
 import type { Env } from '@/config/env.js';
 import { CLIENT_IP_HEADER } from '@/modules/auth/helpers/fastify-bridge.js';
-import { CHANGE_PASSWORD_PATH, LEAVE_PATH, MAILING_ROUTES, OPEN_ROUTES, SEND_CODE_PATH } from '@/modules/auth/helpers/open-routes.js';
+import { brokenIdIn, CHANGE_PASSWORD_PATH, LEAVE_PATH, MAILING_ROUTES, OPEN_ROUTES, SEND_CODE_PATH } from '@/modules/auth/helpers/open-routes.js';
 import { memberRemoved, organizationPlugin } from '@/modules/auth/services/organization-plugin.js';
 
 /** Injection token for the auth instance. */
@@ -55,7 +55,7 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
     sendMail({
       to: email,
       subject: 'Your Kataar password was changed',
-      text: `Your password was just changed. If this was not you, choose a new one now: ${env.WEB_URL}/forgot-password`,
+      text: `Your password was changed just now. If that was you, there is nothing to do.\nIf it was not you, choose a new one now:\n${env.WEB_URL}/forgot-password`,
     });
 
   return betterAuth({
@@ -104,7 +104,7 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
         sendMail({
           to: user.email,
           subject: 'Choose a new Kataar password',
-          text: `Choose a new password: ${env.WEB_URL}/reset-password#token=${token}\nThe link works once, for an hour. If you did not ask for it, ignore this email.`,
+          text: `Choose a new password:\n${env.WEB_URL}/reset-password#token=${token}\n\nThe link works once, for an hour. If you did not ask for it, ignore this email.`,
         }),
       onPasswordReset: ({ user }) => mailPasswordChanged(user.email),
     },
@@ -131,7 +131,11 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
         // Per client address. Generous, because a campus or mobile network shares one; MAIL_LIMIT protects each mailbox.
         rateLimit: { window: 60, max: 60 },
         sendVerificationOTP: ({ email, otp }) =>
-          sendMail({ to: email, subject: 'Your Kataar sign-in code', text: `Your sign-in code is ${otp}. It works once and expires in 10 minutes.` }),
+          sendMail({
+            to: email,
+            subject: 'Your Kataar sign-in code',
+            text: `Your sign-in code is ${otp}. It works once, for 10 minutes.\nIf you did not ask for it, ignore this email. Do not give the code to anyone, also not to us.`,
+          }),
       }),
       // Lets a buyer who has signed in once skip the emailed code. Bound to the storefront's host, so it cannot be phished.
       passkey({
@@ -148,6 +152,9 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
         if (!ctx.request) return;
         if (!OPEN_ROUTES.has(ctx.path)) throw new APIError('NOT_FOUND');
 
+        const broken = brokenIdIn({ ...ctx.query, ...ctx.body });
+        if (broken) throw new APIError('BAD_REQUEST', { code: 'ID_NOT_VALID', message: `${broken} must be a UUID` });
+
         const { email, name, type } = (ctx.body ?? {}) as { email?: unknown; name?: unknown; type?: unknown };
         // One-time codes are only for signing in: they must not be able to replace a password or an address.
         if (ctx.path === SEND_CODE_PATH && type !== 'sign-in') throw new APIError('NOT_FOUND');
@@ -156,8 +163,8 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
         }
         if (!MAILING_ROUTES.has(ctx.path) || typeof email !== 'string') return; // the route's own validation refuses the rest
         // The library limits each client address; this limits each mailbox, whatever addresses the requests come from.
-        const sent = await storage.increment(`mail:${ctx.path}:${email.trim().toLowerCase()}`, MAIL_LIMIT.windowSeconds);
-        if (sent > MAIL_LIMIT.max) throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many emails sent to this address; try again in 10 minutes' });
+        const mails = await storage.increment(`mail:${ctx.path}:${email.trim().toLowerCase()}`, MAIL_LIMIT.windowSeconds);
+        if (mails > MAIL_LIMIT.max) throw new APIError('TOO_MANY_REQUESTS', { message: 'We have already sent several emails to this address. Look in your spam folder, or ask again in 10 minutes.' });
       }),
       after: createAuthMiddleware(async (ctx) => {
         const { returned, session } = ctx.context;

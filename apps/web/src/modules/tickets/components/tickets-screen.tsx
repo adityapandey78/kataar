@@ -1,23 +1,30 @@
+import type { ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
-import { Queue } from '@/common/components/queue';
 import { ActionLink } from '@/common/components/text-button';
 import { EventTickets } from '@/modules/tickets/components/event-tickets';
+import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
 import type { Ticket } from '@/modules/tickets/types';
+
+export const TicketsFrame = ({ children }: { children: ReactNode }) => <div className="mx-auto max-w-[84rem] px-5 pt-28 lg:px-10 lg:pt-36">{children}</div>;
 
 export function TicketsScreen({ storeSlug, tickets }: { storeSlug: string; tickets: Ticket[] }) {
   const byEvent = [...Map.groupBy(tickets, (ticket) => ticket.event.id).values()];
   return (
-    <div className="mx-auto max-w-[84rem] px-5 pt-28 lg:px-10 lg:pt-36">
-      <h1 className="display text-[clamp(3.75rem,10vw,9rem)]">{tickets.length === 0 ? 'No tickets yet' : 'Your tickets'}</h1>
-      {tickets.length === 0 && (
-        <div className="mt-8 max-w-md">
-          <Queue total={40} left={0} className="mb-8 text-mute" />
-          <p className="mb-8 text-lg text-mute">When you buy one it lands here, with the code that gets you through the gate.</p>
-          <ButtonLink href={`/${storeSlug}`} tone="rani">
-            See what is on
-          </ButtonLink>
-        </div>
+    <TicketsFrame>
+      {tickets.length > 0 ? (
+        <h1 className="display text-[clamp(3.75rem,10vw,9rem)]">Your tickets</h1>
+      ) : (
+        <NoTickets
+          title="No tickets from this store yet"
+          action={
+            <ButtonLink href={`/${storeSlug}`} tone="rani">
+              See what this store has on
+            </ButtonLink>
+          }
+        >
+          When you buy one, it lands here with its entry code.
+        </NoTickets>
       )}
       <p className="mt-6 text-lg text-mute">
         Bought in another store as well? <ActionLink href="/tickets">All your tickets</ActionLink>
@@ -28,6 +35,6 @@ export function TicketsScreen({ storeSlug, tickets }: { storeSlug: string; ticke
           <EventTickets key={group[0]!.event.id} storeSlug={storeSlug} tickets={group} />
         ))}
       </div>
-    </div>
+    </TicketsFrame>
   );
 }

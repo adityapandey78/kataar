@@ -37,7 +37,7 @@ export function normalizeHoldRequest(
   const totalTickets = seatIds.length + generalAdmission.reduce((sum, g) => sum + g.quantity, 0);
   if (totalTickets === 0) throw new DomainError('hold.empty', 'A hold needs at least one ticket');
   if (totalTickets > limits.maxTicketsPerHold) {
-    throw new DomainError('hold.too_many_tickets', `A hold allows at most ${limits.maxTicketsPerHold} tickets`, {
+    throw new DomainError('hold.too_many_tickets', `You can take up to ${limits.maxTicketsPerHold} tickets at a time.`, {
       max: limits.maxTicketsPerHold,
     });
   }

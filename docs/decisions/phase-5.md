@@ -7,11 +7,11 @@ Started 2026-12-23. The queue and its screens are built. Bot protection and the 
 | Part | Delivers | State |
 |---|---|---|
 | 1. Queue | Sales that open at a set time, the waiting room, admission that follows how fast the API can hold seats | Built |
-| 2. Screens | The buyer's waiting page; the organizer's switch, opening time and live view of the queue | Built |
+| 2. Screens | The buyer's waiting page; the organizer's switch, opening time and live view of the queue. In a second pull request, what every page shows while it waits, has nothing or fails | Built |
 | 3. Shield | Tickets per person, a challenge for browsers, speed rules, a risk score, bots of our own that attack it, a fairness report | Outlined |
 | 4. Proof | 1M people in one queue and 250k buyers past it, on this laptop as far as it goes | Outlined |
 
-Each part is one pull request.
+Each part is one pull request, except part 2.
 
 **Chosen by the owner on 2026-12-23:** a switch per event, sign-in before joining, and our own small Node service instead of
 Cloudflare Workers for now.
@@ -217,7 +217,8 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 
 ### D12. People who wait do not follow the seats
 - **Problem:** the event page keeps a live connection to the API for the free seats. A crowd in the waiting room would be a crowd at the API after all.
-- **Decision:** the live connection starts with the turn. Until then the page shows the map and prices, which come from a cache, and says that free places show later.
+- **Decision:** the live connection starts with the turn. Until then the page shows the map and prices, which come from a cache, and says that free places show later. It does not ask which tickets
+  the buyer has either.
 - **Cost:** nobody can see from the line whether their favourite block is gone.
 
 ### D13. The browser keeps the place, and asks for the admission when somebody is looking
@@ -236,6 +237,26 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
   enter is not enough for it: a gate that has lost the room refuses in the same words. If the room is gone it asks the API for the event, at some moment
   within the next half minute.
 - **Cost:** when a waiting room is switched off, some see the open sale up to half a minute later than others.
+
+### D15. A page that waits is one picture, not many small ones
+- **Problem:** each part of a page showed its own sign of waiting. One line moved while the rest stood still, which looked broken, and loaders stood wherever the text would have started.
+- **Decision:** if the layout is known, all of it stands there as bars that glow together. If nothing is known, our loader stands alone in the middle. Never one after the other.
+  `Loading` and `Waiting` (`common/components/waiting.tsx`) decide it from one thing: whether they were given a layout.
+- **How the bars keep step:** CSS starts each animation when its element appears, so parts that come later would glow out of time. `one-light.ts` sets the start of each to the page's own clock,
+  moved by where the part stands. Without JavaScript they still glow, all at the same moment.
+- **How two waits become one:** `wait-clock.ts` remembers when the wait began. The next page goes on from there instead of hiding for another 400 ms.
+- **Cost:** only opacity and position change, which a phone's graphics chip does alone. It was tried with a processor made six times slower, not on a real cheap phone.
+- **Alternative:** a loader for every page. Quicker to build, but the page then jumps from a drawing to its content, where bars already stand in the right place.
+
+### D16. A press is answered before the server is
+- **Problem:** Next.js keeps the old page until the first part of the new one has arrived. On 3G that took 0.6 to 1.5 seconds in which nothing changed, as if the press had not counted.
+- **Decision:** one listener for the whole site (`going.tsx`) marks the pressed link at once, and after 300 ms a sign hangs from the top edge. It ends with the new address, or after 20 seconds.
+- **Alternatives:** `useLinkStatus` of Next.js needs a component inside every link, and there are hundreds. Preloading every page costs people on 3G data they did not ask for.
+
+### D17. "We could not ask" is not "no"
+- **Problem:** without a connection, or when the API was busy, pages said that someone was signed out, had no tickets or had no invitation.
+- **Decision:** only a refusal by the API counts as an answer (`isRefusal`: 400 to 499, without 429). Everything else says what did not load, offers "Try again", and tries by itself once the
+  connection is back. The API answers 503 and not 500 when a report takes too long or too many are running, so that the page can say it is busy.
 
 ## 5. How it is proven
 
@@ -257,6 +278,9 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | Another store's address cannot stop an event's queue | `apps/api/test/waiting-room.e2e.test.ts` |
 | Those who wait are not connected to the API, a turn starts when the buyer looks and survives a reload, whatever the device's clock says | Browser test of the queue |
 | A crowd that hears that sales have closed sends no request to the web server or the API, and signing out leaves nothing behind | Browser test (`buy-tickets.spec.ts`) |
+| The loader is the only one on the screen and stands in the middle, all blank parts glow in step, and nothing moves with reduced motion | Browser test, phone and desktop (`apps/web/e2e/loading.spec.ts`) |
+| Without a connection nobody is told that they are signed out or have no tickets, and each page can be tried again | Browser tests (`states.spec.ts`, `organizer-states.spec.ts`) |
+| A pressed link answers until the next page is there | `states.spec.ts` |
 | 1M people in one queue with a flat load on the API | Not yet: `load/`, on a quiet laptop, part 4 |
 
 ## 6. What `PLAN.md` said before
@@ -280,6 +304,9 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - Every pass still costs one small Postgres query, for the store's name in the address. The crowd that joins at the opening is what part 4 has to measure.
 - An organization's open rooms are reported one after the other. With hundreds open at the same time, its own queues slow down; others do not.
 - With few holds in two seconds, one slow one counts as slow for all of them, and that queue takes some seconds to get its speed back. Part 4 tunes the numbers.
+- The organizer's sales figures join orders and ledger lines. Right after a burst of orders Postgres still plans with old statistics, and a
+  bad plan took seconds with only 400 orders in the demo. Part 4 keeps the organizer's page open while the crowd buys.
 - The gate writes no traces yet, and does not limit requests by address. What it answers without a signed note comes from memory and is
   meant for a CDN; asking for an admission again and again costs about half a millisecond each, and speed rules for that come with part 3.
 - We know the seed before opening. The published hash shows that it did not change, not that nobody of ours looked at it.
+- On Explore the row with a buyer's next ticket comes after the events, and pushes them down by 76 px (138 px on a phone). Whether there is one is only known once the API has answered.

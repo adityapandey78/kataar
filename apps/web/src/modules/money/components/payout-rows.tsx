@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { CopyButton } from '@/common/components/copy-button';
 import { PaperSlip } from '@/common/components/receipt';
 import { formatMoney, plural } from '@/common/helpers/format';
-import { payoutDay } from '@/modules/money/helpers/outlook';
+import { payoutDay } from '@/common/helpers/payout-day';
 import type { OnePayout } from '@/modules/money/services/payouts-api';
 
 /** Every payout made, newest first. One opens to show which events it was for. */

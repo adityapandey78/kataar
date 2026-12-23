@@ -241,7 +241,7 @@ describe('worker: outbox to Kafka to email', () => {
     await driver.refund(checkout.id);
 
     await eventually(() => mail.to(email).length === 2);
-    expect(mail.to(email)).toEqual(['Your tickets for Opening Night', 'Your booking for Opening Night was cancelled']);
+    expect(mail.to(email)).toEqual(['Your tickets for Opening Night', 'Your order for Opening Night is being refunded']);
   });
 
   it('never announces a sale that was rolled back', async () => {

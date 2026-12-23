@@ -198,10 +198,11 @@ Scanning gets its permission with its feature (Phase 6).
   of thousands. A search index replaces it after that.
 
 ### D18. "Few left" is a word, not a number
-- **Decision:** Explore says `many`, `few` (10% of the house or less) or `none`, and may be 30 seconds late.
+- **Decision:** Explore and store pages say `many`, `few` (10% of the house or less) or `none`, and may be 30 seconds late.
 - **Why:** how much was sold is the organizer's business. The word is counted inside each organization, because holds are
   not public, and remembered in Valkey so that a crowd looking at the list does not count again for each visitor. The seat
   map stays exact.
+- **Without Valkey** the word is counted for each visitor. A store's name must not depend on a cache.
 
 ### D19. A draft can be changed, an event on sale cannot
 - **Decision:** `PUT /v1/events/:id` replaces a draft whole, ticket types included. The row is locked as in publishing, so a
@@ -420,7 +421,7 @@ Scanning gets its permission with its feature (Phase 6).
 - An event that did not take place is still paid out two days after its start, unless its orders were refunded by then.
 - Refunds after a payout come out of the next one. An organizer who never sells again leaves Kataar with that loss.
 - An organizer's money taken through Stripe is shown, but has no way out yet.
-- A refund on its way whose last webhook is lost stays "Going back": reconciliation asks the provider about payments only.
+- A refund on its way whose last webhook is lost stays "Refund on its way": reconciliation asks the provider about payments only.
 - A refused refund that was then paid by hand outside Kataar stays "owed" in the ledger: nothing can mark it as paid.
 - Many webhook addresses that hang at the same time can still delay the others. More workers help; pausing such an address is the real fix.
 - Webhook deliveries are kept forever. Delete those older than a month once the table is large.

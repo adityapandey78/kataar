@@ -11,15 +11,16 @@ import type { OpenSection } from '@/modules/event/types';
 const LABEL_WIDTH = '2.75rem';
 
 interface Props {
-  section: OpenSection;
+  rows: SeatMapRow[];
+  section: Pick<OpenSection, 'isFree' | 'isSelected'>;
   name: string;
   /** The buyer is at the ticket limit: only selected seats respond. */
   full: boolean;
   onToggle(index: number): void;
 }
 
-export function SeatGrid({ section, name, full, onToggle }: Props) {
-  const { rows, isFree, isSelected } = section;
+export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
+  const { isFree, isSelected } = section;
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(() => rows[0]?.firstIndex ?? 0);
   const widest = Math.max(0, ...rows.map((row) => row.seats));
@@ -32,7 +33,8 @@ export function SeatGrid({ section, name, full, onToggle }: Props) {
   const focusSeat = (index: number, centre = false) => {
     setActive(index);
     const seat = scroller.current?.querySelector<HTMLElement>(`[data-seat="${index}"]`);
-    seat?.focus({ preventScroll: true });
+    // Found by a button, it has to be marked for a finger and a mouse too, and not only for the keyboard
+    seat?.focus({ preventScroll: true, focusVisible: centre || undefined });
     seat?.scrollIntoView(centre ? { block: 'center', inline: 'center' } : { block: 'nearest', inline: 'nearest' });
   };
 
@@ -102,7 +104,7 @@ export function SeatGrid({ section, name, full, onToggle }: Props) {
 }
 
 /** One letter per seat, so an unchanged row compares equal and is not rendered again when a live update lands. */
-function stateOf(section: OpenSection, index: number): 's' | 'f' | 't' {
+function stateOf(section: Props['section'], index: number): 's' | 'f' | 't' {
   if (section.isSelected(index)) return 's';
   return section.isFree(index) ? 'f' : 't';
 }
