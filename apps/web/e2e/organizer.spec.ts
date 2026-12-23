@@ -345,6 +345,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await page.getByRole('slider', { name: 'Bend' }).fill('60');
 
   // The handle turns it: pulled to the right of the section, it faces right
+  await map.scrollIntoViewIfNeeded(); // the fields are below it on a phone
   const handle = (await map.locator('[data-turn] circle').last().boundingBox())!;
   const stallsAt = await middleOf('Stalls');
   await drag({ x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, { x: stallsAt.x + 90, y: stallsAt.y });
