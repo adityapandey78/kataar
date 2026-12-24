@@ -1,5 +1,5 @@
 'use client';
-import { type CSSProperties, type ReactNode, type RefObject, useCallback, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider';
 import { Button, type ButtonProps } from 'react-aria-components/Button';
 import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
@@ -7,6 +7,7 @@ import { I18nProvider } from 'react-aria-components/I18nProvider';
 import { Popover } from 'react-aria-components/Popover';
 import { Beneath } from '@/common/components/field';
 import { placeUnder } from '@/common/helpers/drop-place';
+import { answerPress } from '@/common/helpers/early-press';
 import '@/common/components/controls.css';
 
 /** Between a control and what opens at it. */
@@ -115,6 +116,7 @@ interface ControlProps extends Pick<DropLabels, 'look' | 'icon' | 'error' | 'hin
 
 /** A button that shows what is chosen. */
 export function DropButton({ id, button, look = 'field', icon, error, hint, shown, placeholder = 'Choose', set, ...rest }: ControlProps & Pick<ButtonProps, 'aria-labelledby' | 'isDisabled'>) {
+  useEffect(() => answerPress(button.current), [button]);
   return (
     <Button {...rest} ref={button} aria-describedby={hint || error ? `${id}-note` : undefined} data-set={set || undefined} data-wrong={error ? true : undefined} className={look === 'pill' ? 'pill' : 'field drop-button'}>
       {icon}

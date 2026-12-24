@@ -263,6 +263,11 @@ and open as sheets from below. Sort moves to the count line. Search and the filt
 - **"Find a free seat"** marks the seat it found, for a finger and a mouse as well as for the keyboard.
 - **The map** opens with the whole venue in view. A tap where nobody sits goes to the nearest seats.
 - **Sold out:** "Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh."
+- **How many one person may have** stands under the sections: "Up to 10 tickets each time.", with a limit per person "Up to 4 tickets each time, and no more than 10 per person.", and "Up to 4 tickets per person." when both
+  numbers are the same. All orders of the account count together, and what was refunded no longer does.
+  - *Some are left:* nothing is held and what was picked stays. "You can take 1 more ticket for this event. Your places are still picked. Remove some, then press Hold tickets again."
+  - *None is left:* the seat sheet closes, what was picked is let go, and nothing can be chosen any more. "You have 4 tickets for this event, the most for one person. What you picked was not held.", with "My tickets".
+- **Held 10 times without paying, within the time of 20 holds and at least an hour:** "You have held tickets 10 times without buying. Try again later." What was picked stays.
 - After buying, the confirmed checkout page offers "Show ticket" first, "Back to Explore" second.
 
 The store page `/<store>` gains the header, city and category on its cards, when sales open, and what is sold out (2.3). It leads with the first event that still has tickets. When every event is sold
@@ -325,12 +330,14 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 | `inside`, all taken | same | same | same | The poster in grey | Every place is taken right now. When someone does not pay, their places come back here by themselves. | None |
 | `over` | Thank you for waiting | Your turn is over | Want more tickets? Join again | You walk out of the line | A turn ends after 10 minutes, or once you have bought. If you join again, you start at the end of the line. What you bought is in My tickets. | Join again |
 | `over`, with tickets | You have your tickets | You are going | Want more tickets? Join again | The poster fills it | Stalls B4, B5. If you join again, you start at the end of the line. | Show ticket, Join again |
+| any, with the most tickets for one person | You have your tickets | You are going | No need to wait again | The poster fills it | You have 4 tickets for this event, the most for one person. Your entry codes are in My tickets. | My tickets |
 | `sold_out` | Every ticket is taken right now | Sold out | You stay number 48,210 | The line as long as it was, the poster in grey | Tickets come back when someone does not pay. The line then moves on, and this page moves with it. | None |
 
 - **Signed out:** the button is "Sign in to join" and leads back here. Before the opening the words end with "Sign in to join: it is one place for each account."
 - **How long:** "Working out the wait" until there is something to guess from, then "About a minute", "About 12 minutes", and "More than an hour" above 60. It is always called about.
 - **The room does not answer:** the words become "The waiting room does not answer at the moment. This page keeps trying by itself. If you have joined, your place is kept." The rest stays.
-- **Joining fails:** the message stands between words and button. The button can be pressed again.
+- **Joining fails:** the message stands between words and button. The button can be pressed again. Whoever already has the most tickets for one person hears it here, once sales are open, and not after the wait.
+- **Too many windows of one account ask at once:** the button stays busy and the page asks again after 10 seconds by itself. A place in the line is never lost over it.
 - **Until their turn** the heading below is "Places and prices", with "Have a look around while you wait. Which places are free shows when it is your turn." A section says how many places it
   has in all, never how many are left. The map shows none as taken, leaves "Taken" out of its legend, and answers a tap with "Choose when it is your turn". No "Updates live" mark.
 - **The bar.** From the first moment of a turn it stays at the bottom, over the seat sheet too: the time left with its strokes, and "Choose your place", which becomes "Hold 2 tickets". In the last
@@ -513,7 +520,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they s
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
-| 7 | Rules | "Up to {maxTicketsPerHold} tickets each. Seats are held for {holdTtlSeconds / 60} minutes." | any |
+| 7 | Rules | "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 
 **Live:** follow the store's existing seat stream (`useLiveAvailability`) as a bell only. On a message, ask for `/sales` again, at most once every
 3 s. Also ask every 15 s, because a held seat that becomes sold sends no message. The hook moves to `common`.
@@ -666,7 +673,8 @@ New venue form:
 1. Switch "This event is free". On: prices become 0 and their fields go.
 2. One row per section: section name and places, **Ticket name** (filled in with the section's name), **Price** with ₹ in front.
    Above 1 section, the first row has "Use this price for all".
-3. "Most tickets in one order": stepper, 1 to 50, starts at 10.
+3. "Most tickets in one order": stepper, 1 to 50, starts at 10. Beside it "Most tickets for one person": the same stepper, from the number for one order to 50, starts at 10 and goes up with
+   the other when that passes it. Under it the switch "Limit per person", on for a new event; off, the number reads "No limit". Hint "All orders of one account count together. Tickets sold at the box office do not count."
 4. "Time to pay": select of 5, 8, 10, 15, 30 minutes, starts at 8. Hint "Seats go back on sale after this."
 5. **"When do sales open?"**, two choices side by side: "As soon as it is on sale" (the default) and "At a set time". The second opens "Opening day" (from today to the day of the event) and
    "Opening time", with "In the venue's local time. Buyers see a countdown until then."
@@ -692,7 +700,7 @@ The rupee amount becomes paise by reading the text, never by multiplying a decim
 **Step 4, Review.** Heading "Ready?"
 
 1. The event as buyers will see it: poster, name, category, date, time, venue, city, about.
-2. Tickets: name, sections, places, price. Then "{places} places. {amount} if every ticket sells, before Kataar's fee."
+2. Tickets: name, sections, places, price. Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
 3. Opening: "Sales open Fri, 2 Jan, 12:00 pm" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
    Buyers stand in line in the order they come." or "No waiting room. Everyone can choose at the same time."
 4. "Change" beside each part, back to its step.
@@ -1052,7 +1060,7 @@ interface ShowList { now: Date; shows: ShowRow[]; nextCursor: string | null }
 
 // 2
 interface ShowSales {
-  now: Date; show: ShowRow; holdTtlSeconds: number; maxTicketsPerHold: number;
+  now: Date; show: ShowRow; holdTtlSeconds: number; maxTicketsPerHold: number; maxTicketsPerPerson: number | null;
   sections: { id: string; name: string; kind: SectionKind; ticketType: string; priceMinor: number; currency: string;
               capacity: number; sold: number; held: number; available: number }[];
   money: Receipt | null; // null without order.read, and before the first paid sale
@@ -1361,6 +1369,8 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 
 **Business tools,** part 3 of Phase 4, in this order: Payouts (3.8), Sales report (3.9), Developers (3.10, 3.11), Activity (3.12).
 
+**In Phase 5.5** (`docs/decisions/phase-5.5.md`): early bird and price phases, own poster, performers and sponsors, door time and end, address with a map link, age limit, terms and contact, more of Explore, dates on Orders and Activity.
+
 **P1, next**
 
 | Side | Feature |
@@ -1371,13 +1381,11 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 | Buyer | Venue pages, and a filter by venue |
 | Buyer | Add to calendar, and share an event |
 | Buyer | An order page, with late payments and refunds in one place |
-| Both | Door time, address with a map link, age limit and contact on an event |
 | Both | The ready check: signed in, seats and way to pay prepared before sales open (`docs/product-proposal.md`) |
 | Organizer | Delete a draft, and copy an event to a new date |
 | Organizer | Keep an unfinished event on this device |
 | Organizer | Change the name of an event on sale, and its date with a message to every buyer |
 | Organizer | Keep an event off Explore, sold by link only |
-| Organizer | Own poster image |
 | Organizer | A venue's timezone, and changing its name and city |
 | Organizer | Mark a refused refund as paid by hand |
 | Organizer | Who gave a refund, on the order page, from the audit log |

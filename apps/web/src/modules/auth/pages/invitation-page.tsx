@@ -66,7 +66,7 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
           You are signed in as <strong className="break-words">{account?.user.email}</strong>.
         </p>
         {found.misdirected && (
-          <Button className="mt-6" busy={busy} onClick={() => void run(signOut, SIGNED_OUT).then((out) => out && window.location.reload())}>
+          <Button className="mt-6" busy={busy} onClick={() => void run(signOut, SIGNED_OUT, { leave: () => window.location.reload() })}>
             Use another account
           </Button>
         )}
@@ -90,7 +90,7 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
       </p>
       <p className="mt-2 mb-6 text-mute">{role.summary}</p>
       <div className="grid gap-4">
-        <Button tone="rani" busy={busy} onClick={() => void run(() => acceptInvitation(invitationId), joinedSays(invitation.organizationName, role.name)).then((joined) => joined && window.location.assign('/dashboard'))}>
+        <Button tone="rani" busy={busy} onClick={() => void run(() => acceptInvitation(invitationId), joinedSays(invitation.organizationName, role.name), { leave: () => window.location.assign('/dashboard') })}>
           Join
         </Button>
         <ConfirmButton

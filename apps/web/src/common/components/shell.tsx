@@ -98,7 +98,7 @@ function AccountMenu({ email }: { email: string }) {
   // Only for the way to the other side. Without it the menu is whole, so nothing is said when it fails.
   const { data: account } = useLoaded(fetchAccount);
   const sells = (account?.organizations.length ?? 0) > 0;
-  const signOut = () => void run(() => orThrow(authClient.signOut()), SIGNED_OUT).then((out) => out && leave());
+  const signOut = () => void run(() => orThrow(authClient.signOut()), SIGNED_OUT, { leave });
   return (
     <DropMenu title="Account" face={email[0]} aria-label={`Account, ${email}`} data-name={email} className="btn w-11 !px-0 uppercase" data-size="small">
       {() => (

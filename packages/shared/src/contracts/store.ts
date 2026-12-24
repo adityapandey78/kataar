@@ -37,6 +37,8 @@ export interface EventSection {
 export interface EventDetails extends EventSummary {
   description: string | null;
   maxTicketsPerHold: number;
+  /** For all orders of one buyer together. Null: no limit. */
+  maxTicketsPerPerson: number | null;
   waitingRoom: boolean;
   /** Whether there is a map of the venue to choose from. */
   hasMap: boolean;

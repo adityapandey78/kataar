@@ -49,7 +49,7 @@ export function WelcomePage() {
     void run(async () => {
       if (person) await rename(String(person).trim());
       await createOrganization(name.trim(), slug);
-    }, storeOpened(name.trim())).then((created) => created && window.location.assign('/dashboard'));
+    }, storeOpened(name.trim()), { leave: () => window.location.assign('/dashboard') });
   };
   const first = account.organizations.length === 0;
   return (

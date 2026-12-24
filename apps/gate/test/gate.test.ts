@@ -33,12 +33,18 @@ const startGate = async (connection = valkey) => {
 
 /** What the API would write. */
 const report = (change: Partial<RoomEvent> = {}) =>
-  valkey.set(gateKeys(eventId).event, JSON.stringify({ status: 'on_sale', opensAt: clock + MINUTE, startsAt: clock + 60 * MINUTE, placesLeft: 500, ...change } satisfies RoomEvent));
+  valkey.set(gateKeys(eventId).event, JSON.stringify({ status: 'on_sale', opensAt: clock + MINUTE, startsAt: clock + 60 * MINUTE, placesLeft: 500, maxTicketsPerPerson: null, ...change } satisfies RoomEvent));
 
 const sign = (purpose: NotePurpose, buyerId: string, change: { eventId?: string; number?: number; until?: number } = {}) =>
   signNote(key, { purpose, eventId, buyerId, number: null, until: clock + 10 * MINUTE, ...change });
 const post = (path: string, body: object, app = gate) => app.inject({ method: 'POST', url: `/rooms/${eventId}/${path}`, payload: body });
 const join = async (buyerId: string) => (await post('places', { pass: await sign('pass', buyerId) })).json<RoomPlace>();
+/** All at once. Says how many of them were answered. */
+const joinTimes = async (times: number, buyerId: string) => {
+  const pass = await sign('pass', buyerId);
+  const answers = await Promise.all(Array.from({ length: times }, () => post('places', { pass })));
+  return answers.filter(({ statusCode }) => statusCode < 300).length;
+};
 const enter = (place: string) => post('admissions', { place });
 const view = async () => (await gate.inject(`/rooms/${eventId}`)).json<Json<RoomView>>();
 /** What each API process would write about how long holds of this event take. */
@@ -84,9 +90,10 @@ beforeEach(async () => {
 });
 
 describe('joining', () => {
-  it('gives a buyer one number, however often and at once they ask', async () => {
+  it('gives a buyer one number, however often and at once they ask, and at however many gates', async () => {
     const pass = await sign('pass', 'asha');
-    const answers = await Promise.all(Array.from({ length: 50 }, () => post('places', { pass })));
+    const gates = await Promise.all(Array.from({ length: 5 }, () => startGate()));
+    const answers = await Promise.all(gates.flatMap(({ app }) => Array.from({ length: 10 }, () => post('places', { pass }, app))));
     expect(answers.map((answer) => answer.statusCode).toSorted()).toEqual([...Array.from({ length: 49 }, () => 200), 201]);
     expect(new Set(answers.map((answer) => answer.json<RoomPlace>().number))).toEqual(new Set([1]));
     expect((await join('meera')).number).toBe(2);
@@ -344,8 +351,57 @@ describe('being called', () => {
     await report({ opensAt: null });
     const { place } = await join('asha');
     rooms.start();
-    await expect.poll(async () => (await enter(place)).statusCode, { timeout: 20_000 }).toBe(200);
+    await expect.poll(async () => (await view()).called, { timeout: 20_000 }).toBe(1);
     await rooms.stop();
+    expect((await enter(place)).statusCode).toBe(200);
+  });
+});
+
+describe('asking too often', () => {
+  it('slows one account, whatever it asks for, and not its neighbour', async () => {
+    const { place } = await join('asha');
+    expect(await joinTimes(20, 'asha')).toBe(9);
+    const slowed = await enter(place);
+    expect(slowed.json()).toMatchObject({ statusCode: 429, code: 'rate_limited' });
+    expect(slowed.headers['cache-control']).toBe('no-store');
+    expect(await joinTimes(10, 'meera')).toBe(10);
+  });
+
+  it('lets the account ask as often as before once the time it was told to wait is over', async () => {
+    await joinTimes(10, 'asha');
+    const seconds = Number((await post('places', { pass: await sign('pass', 'asha') })).headers['retry-after']);
+    expect(seconds).toBeGreaterThanOrEqual(1);
+    expect(seconds).toBeLessThanOrEqual(10);
+    clock += seconds * 1000;
+    expect(await joinTimes(20, 'asha')).toBe(10);
+  });
+
+  it('does not keep anybody waiting for long when the clock of the machine is set back', async () => {
+    expect(await joinTimes(20, 'asha')).toBe(10);
+    clock -= 60 * MINUTE;
+    expect(await joinTimes(20, 'asha')).toBe(10);
+  });
+
+  it('never refuses the answer for everyone', async () => {
+    await joinTimes(20, 'asha');
+    const answers = await Promise.all(Array.from({ length: 100 }, () => gate.inject(`/rooms/${eventId}`)));
+    expect(new Set(answers.map(({ statusCode }) => statusCode))).toEqual(new Set([200]));
+  });
+
+  it('refuses a bad note as before, and holds it against nobody', async () => {
+    const { place } = await join('asha');
+    const elsewhere = { eventId: randomUUID(), number: 1 };
+    for (const [path, body] of [
+      ['places', { pass: await sign('pass', 'asha', elsewhere) }],
+      ['places', { pass: await sign('pass', 'asha', { until: clock }) }],
+      ['places', { pass: place }],
+      ['admissions', { place: await sign('place', 'asha', elsewhere) }],
+      ['admissions', { place: 'nonsense' }],
+    ] as const) {
+      const answers = await Promise.all(Array.from({ length: 11 }, () => post(path, body)));
+      expect(new Set(answers.map(({ statusCode }) => statusCode))).toEqual(new Set([401]));
+    }
+    expect(await joinTimes(20, 'asha')).toBe(9);
   });
 });
 

@@ -102,7 +102,7 @@ export class RazorpayRoute {
         );
       } catch (error) {
         // Only an answer that says no is a refusal. Anything unclear may have moved the money.
-        if (error instanceof PaymentProviderError && error.status !== undefined && !error.retryable) return { outcome: 'refused', reason: error.reason ?? 'Razorpay gave no reason' };
+        if (error instanceof PaymentProviderError && !error.retryable) return { outcome: 'refused', reason: error.reason ?? 'Razorpay gave no reason' };
         throw error;
       }
     }

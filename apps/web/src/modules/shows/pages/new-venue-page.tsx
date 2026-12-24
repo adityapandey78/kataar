@@ -36,11 +36,12 @@ function Create() {
       flushSync(() => setTried(true));
       return body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }
-    await run(async () => {
-      const { id } = await createVenue(toVenueBody(form));
-      guard.release();
-      router.replace(`/dashboard/shows/venues/${id}`);
-    }, venueSaved(form.name.trim()));
+    await run(() => createVenue(toVenueBody(form)), venueSaved(form.name.trim()), {
+      leave: ({ id }) => {
+        guard.release();
+        router.replace(`/dashboard/shows/venues/${id}`);
+      },
+    });
   };
 
   return (

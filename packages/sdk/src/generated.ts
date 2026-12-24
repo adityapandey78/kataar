@@ -28,6 +28,8 @@ export interface ChangedEvent {
   /** How long a buyer has to pay. */
   holdTtlSeconds?: number;
   maxTicketsPerHold?: number;
+  /** For all orders of one signed-in buyer together, at least `maxTicketsPerHold`. Left out: no limit. */
+  maxTicketsPerPerson?: number;
   /** When buyers can start to buy online. Left out: when the event is published. */
   salesOpenAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
@@ -100,6 +102,7 @@ export interface Event {
   status: 'draft' | 'on_sale' | 'closed';
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  maxTicketsPerPerson: number | null;
   salesOpenAt: string | null;
   waitingRoom: boolean;
   publishedAt: string | null;
@@ -169,6 +172,8 @@ export interface NewEvent {
   /** How long a buyer has to pay. */
   holdTtlSeconds?: number;
   maxTicketsPerHold?: number;
+  /** For all orders of one signed-in buyer together, at least `maxTicketsPerHold`. Left out: no limit. */
+  maxTicketsPerPerson?: number;
   /** When buyers can start to buy online. Left out: when the event is published. */
   salesOpenAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
@@ -623,6 +628,7 @@ class Events {
     description: string | null;
     holdTtlSeconds: number;
     maxTicketsPerHold: number;
+    maxTicketsPerPerson: number | null;
     sections: {
       capacity: number;
       sold: number;

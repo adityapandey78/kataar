@@ -132,13 +132,13 @@ export class EventsService {
     });
   }
 
-  private checked({ venueId, name, description, category = 'other', startsAt, salesOpenAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold }: CreateEventDto) {
+  private checked({ venueId, name, description, category = 'other', startsAt, salesOpenAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
     const start = new Date(startsAt);
     const opening = salesOpenAt === undefined ? null : new Date(salesOpenAt);
     assertStartsInFuture(start, this.clock.now());
     assertSalesOpenBeforeStart(opening, start);
     // Null and not undefined, so that a change can take it away
-    return { venueId, name, description: description ?? null, category, startsAt: start, salesOpenAt: opening, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold }) };
+    return { venueId, name, description: description ?? null, category, startsAt: start, salesOpenAt: opening, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
   }
 
   private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string) {
@@ -179,6 +179,7 @@ async function findEvent(tx: Tx, eventId: string): Promise<EventSetup> {
       status: events.status,
       holdTtlSeconds: events.holdTtlSeconds,
       maxTicketsPerHold: events.maxTicketsPerHold,
+      maxTicketsPerPerson: events.maxTicketsPerPerson,
       salesOpenAt: events.salesOpenAt,
       waitingRoom: events.waitingRoom,
       publishedAt: events.publishedAt,

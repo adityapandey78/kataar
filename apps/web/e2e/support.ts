@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type APIRequestContext, expect, type Page, request } from '@playwright/test';
+import { type APIRequestContext, expect, type Locator, type Page, request } from '@playwright/test';
 import type { EventCategory, Json, RoomFigures, RoomView } from '@kataar/shared';
 import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
 import { theatre } from '@e2e/venues';
@@ -134,9 +134,36 @@ export async function holdBack(page: Page, url: string | RegExp): Promise<() => 
   return resolve;
 }
 
+/**
+ * Keeps the code of the page back, or only the files that have these words in them, until the returned function is called: a slow phone,
+ * on which what the server drew is there long before it can answer. The page has to be opened with `waitUntil: 'commit'`.
+ */
+export async function holdBackCode(page: Page, having = ''): Promise<() => void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(/\/_next\/static\/.+\.js/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.includes(having)) await promise;
+    await route.fulfill({ response, body });
+  });
+  return resolve;
+}
+
+/**
+ * Waits until the code behind something the server drew is there. Until then a page loses what is typed into it. Nothing on the
+ * page shows this, so it is asked of React. Not needed for buttons with `answerPress`.
+ */
+export const canAnswer = (thing: Locator) => expect.poll(() => thing.evaluate((element) => Object.keys(element).some((key) => key.startsWith('__reactProps')))).toBe(true);
+
+/** Types into the first field of a page that was just opened. */
+export async function fillWhenReady(field: Locator, text: string) {
+  await canAnswer(field);
+  await field.fill(text);
+}
+
 /** Signs in on the page the browser is on, with the code from the email. */
 export async function signInWithCode(page: Page, email = uniqueEmail('buyer')): Promise<string> {
-  await page.getByRole('textbox', { name: /email/i }).fill(email);
+  await fillWhenReady(page.getByRole('textbox', { name: /email/i }), email);
   await page.keyboard.press('Enter');
   await typeMailedCode(page, email);
   return email;
@@ -155,7 +182,7 @@ export async function openEventSignedIn(page: Page, show: Show): Promise<void> {
 
 /** On the page where a new organizer or team member starts an account. */
 export async function signUp(page: Page, email: string, name: string): Promise<void> {
-  await page.getByRole('textbox', { name: 'Your name' }).fill(name);
+  await fillWhenReady(page.getByRole('textbox', { name: 'Your name' }), name);
   await page.getByRole('textbox', { name: 'Work email' }).fill(email);
   await page.getByRole('button', { name: 'Email me a code' }).click();
   await typeMailedCode(page, email);
@@ -171,7 +198,7 @@ export async function typeMailedCode(page: Page, email: string): Promise<void> {
 /** Signs in as the organizer of a show and opens one of the dashboard's pages. */
 export async function openDashboard(page: Page, { email }: Pick<Show, 'email'>, path = '') {
   await page.goto(`/login?next=/dashboard${path}`);
-  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await fillWhenReady(page.getByRole('textbox', { name: 'Email' }), email);
   await page.getByRole('button', { name: 'Email me a code' }).click();
   await typeMailedCode(page, email);
   await page.waitForURL(`/dashboard${path}`);

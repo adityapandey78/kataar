@@ -16,7 +16,7 @@ import { sendCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
 
 export function LoginPage({ returnTo }: { returnTo: string }) {
   const { data: account } = useLoaded(fetchAccount);
-  const { busy, error, run } = useAction(explainAuth);
+  const { busy, pressed, error, run } = useAction(explainAuth);
   const [step, setStep] = useState<'password' | 'code'>('password');
   const [email, setEmail] = useState('');
   const emailField = useRef<HTMLInputElement>(null);
@@ -33,11 +33,11 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get('password'));
-    void run(() => signInWithPassword(email, password).then(() => email), LOGGED_IN).then((worked) => worked && enter());
+    void run(() => signInWithPassword(email, password).then(() => email), LOGGED_IN, { leave: enter });
   };
   const mailCode = () => {
     if (!emailField.current!.reportValidity()) return;
-    void run(() => sendCode(email), codeSent(email)).then((sent) => sent && setStep('code'));
+    void run(() => sendCode(email), codeSent(email), { button: 'code' }).then((sent) => sent && setStep('code'));
   };
   return (
     <Entrance
@@ -49,7 +49,8 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
         </>
       }
     >
-      <form onSubmit={submit} className="grid gap-5">
+      {/* `post` for a browser that runs no code of ours: it would put the password into the address */}
+      <form method="post" onSubmit={submit} className="grid gap-5">
         <Field
           ref={emailField}
           label="Email"
@@ -64,16 +65,16 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
           spellCheck={false}
         />
         <Field label="Password" name="password" type="password" required autoComplete="current-password" hint={<TextLink href="/forgot-password" className="inline-flex min-h-11 items-center">Forgot it, or never had one?</TextLink>} />
-        <Button type="submit" tone="rani" busy={busy}>
+        <Button type="submit" tone="rani" busy={busy && !pressed} disabled={busy}>
           Log in
         </Button>
       </form>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <Button size="small" disabled={busy} onClick={mailCode}>
+        <Button size="small" busy={busy && pressed === 'code'} disabled={busy} onClick={mailCode}>
           <Mail />
           Email me a code
         </Button>
-        <Button size="small" disabled={busy} onClick={() => void run(signInWithPasskey, LOGGED_IN).then((worked) => worked && enter())}>
+        <Button size="small" busy={busy && pressed === 'passkey'} disabled={busy} onClick={() => void run(signInWithPasskey, LOGGED_IN, { button: 'passkey', leave: enter })}>
           <Key />
           Use a passkey
         </Button>

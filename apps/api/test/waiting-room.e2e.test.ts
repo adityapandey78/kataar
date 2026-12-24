@@ -1,13 +1,13 @@
 import type { Redis } from 'ioredis';
-import { Client as Database } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMISSION_HEADER, ADMISSION_MS, noteKey, readNote, type RoomEvent, roomKeys, type RoomPass, ROOMS_KEY, signNote } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 import { type PublishedEvent, publishedEvent } from '@test/fixtures.js';
-import { type Client, createOrganizer, createTestApp, type Organizer, signInWithCode, type TestApp, testEnv } from '@test/support.js';
+import { type Client, createOrganizer, createTestApp, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv, whileHoldIsHalfway } from '@test/support.js';
 
 const HOUR = 3600;
 const floor = ({ venue }: PublishedEvent) => ({ generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 1 }] });
@@ -147,24 +147,12 @@ describe('waiting room', () => {
     const admission = await sign(show.event.id, { until: newTurn() });
     const place = (body: object) => buyer.request('POST', `/v1/store/${organizer.slug}/events/${show.event.id}/holds`, { body, headers: { [ADMISSION_HEADER]: admission } });
     const [seat] = (await organizer.api('GET', `/v1/events/${show.event.id}/seats?sectionId=${show.venue.sections[0]!.id}`)).json<{ seats: { seatId: string }[] }>().seats;
-    const someone = new Database({ connectionString: inject('ownerDatabaseUrl') });
-    await someone.connect();
-    try {
-      await someone.query('update ticket_types set price_minor = 0 where event_id = $1', [show.event.id]);
-      // Holds back whoever prices a standing place, which is after the first checks
-      await someone.query('begin; lock table event_sections in access exclusive mode');
-      const second = place(floor(show));
-      await vi.waitFor(async () => {
-        const { rows } = await someone.query('select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))');
-        expect(rows).not.toHaveLength(0);
-      }, 5_000);
+    await ownerQuery('update ticket_types set price_minor = 0 where event_id = $1', [show.event.id]);
+    const second = await whileHoldIsHalfway(t, () => place(floor(show)), async () => {
       const { id } = (await place({ seatIds: [seat!.seatId] })).json<{ id: string }>();
       expect((await buyer.request('POST', `/v1/store/${organizer.slug}/holds/${id}/claim`)).statusCode).toBeLessThan(300);
-      await someone.query('commit');
-      expect((await second).json()).toMatchObject({ statusCode: 409, code: 'hold.admission_used' });
-    } finally {
-      await someone.end();
-    }
+    });
+    expect(second.json()).toMatchObject({ statusCode: 409, code: 'hold.admission_used' });
   });
 
   it('ends the turn of a buyer who has bought, but not the place they took after it', async () => {
@@ -231,6 +219,52 @@ describe('waiting room', () => {
     const ask = () => buyer.request('POST', `/v1/store/${organizer.slug}/events/${show.event.id}/room-pass`, { headers: { 'idempotency-key': 'a-pass' } });
     await ask();
     expect((await ask()).headers['idempotent-replayed']).toBeUndefined();
+  });
+
+  it('lets nobody queue who already has as many tickets as one person may have', async () => {
+    const show = await withRoom({ maxTicketsPerHold: 1, maxTicketsPerPerson: 2 }, 0);
+    await valkey.set(reporter(show), '1', 'PX', 60_000);
+    const buy = async (until: number) => {
+      const { id } = (await hold(show, await sign(show.event.id, { until }))).json<{ id: string }>();
+      expect((await buyer.request('POST', `/v1/store/${organizer.slug}/holds/${id}/claim`)).statusCode).toBeLessThan(300);
+    };
+    await buy(newTurn());
+    expect((await passFor(show)).statusCode).toBe(201);
+    await buy(newTurn() + 1);
+    expect((await passFor(show)).json()).toMatchObject({
+      statusCode: 409,
+      code: 'hold.person_limit',
+      message: 'You have 2 tickets for this event, the most for one person.',
+      details: { max: 2, left: 0 },
+    });
+    expect((await passFor(show, await signInWithCode(t))).statusCode).toBe(201);
+
+    // As an API from before there was a limit reports it
+    const { maxTicketsPerPerson: _, ...older } = (await reported(show))!;
+    await valkey.set(roomKeys(show.event.id).event, JSON.stringify(older), 'PX', 60_000);
+    expect((await passFor(show)).statusCode).toBe(201);
+  });
+
+  it('asks Postgres what a buyer has only where there is a limit and only once sales are open, so not for the crowd before it', async () => {
+    // Its own organization, so that nobody else's rooms are counted
+    const own = await createOrganizer(t, 'rooms-crowd');
+    const roomOf = async (limit: object) => {
+      const show = await publishedEvent(own.api, undefined, { startsAt: inHours(48), salesOpenAt: inHours(1), waitingRoom: true, ...limit });
+      await valkey.set(reporter(show), '1', 'PX', 60_000); // reports ask Postgres too
+      await passFor(show, buyer, own.slug);
+      return show;
+    };
+    const [limited, open] = [await roomOf({ maxTicketsPerPerson: 10 }), await roomOf({})];
+    const transactions = vi.spyOn(t.app.get(TenantDb), 'withTenant');
+    const askedFor = async (show: PublishedEvent) => {
+      transactions.mockClear();
+      expect((await passFor(show, buyer, own.slug)).statusCode).toBe(201);
+      return transactions.mock.calls.filter(([orgId]) => orgId === own.orgId).length;
+    };
+    expect([await askedFor(limited), await askedFor(open)]).toEqual([0, 0]);
+    t.clock.advance(HOUR);
+    expect([await askedFor(limited), await askedFor(open)]).toEqual([1, 0]);
+    transactions.mockRestore();
   });
 
   it('counts the places once for everyone who asks first', async () => {

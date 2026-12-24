@@ -1,7 +1,9 @@
 import { NotFoundException } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
-import type { Tx } from '@/common/db/db.js';
-import { holds } from '@/common/db/schema/index.js';
+import { and, eq, sql } from 'drizzle-orm';
+import { oneRow, type Tx } from '@/common/db/db.js';
+import { stands, ticketsInHold } from '@/common/db/hold-size.js';
+import { bookings, holds } from '@/common/db/schema/index.js';
+import type { BuyerRecord } from '@/modules/inventory/domain/buyer-limits.js';
 
 export async function findActiveHold(tx: Tx, eventId: string, buyerId: string) {
   const [active] = await tx
@@ -11,13 +13,22 @@ export async function findActiveHold(tx: Tx, eventId: string, buyerId: string) {
   return active ?? null;
 }
 
-export async function hasBoughtInTurn(tx: Tx, eventId: string, buyerId: string, admittedAt: Date): Promise<boolean> {
-  const [bought] = await tx
-    .select({ id: holds.id })
-    .from(holds)
-    .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId), eq(holds.status, 'confirmed'), eq(holds.admittedAt, admittedAt)))
-    .limit(1);
-  return bought !== undefined;
+/**
+ * What a buyer has done at an event so far, without the hold that is active now. `turn` is when their turn in the waiting room
+ * began, null for an event without one. `since` is from when on unpaid holds count.
+ */
+export async function buyerRecord(tx: Tx, eventId: string, buyerId: string, turn: Date | null, since: Date): Promise<BuyerRecord> {
+  return oneRow(
+    await tx
+      .select({
+        tickets: sql<number>`coalesce(sum(${ticketsInHold}) filter (where ${stands}), 0)::int`,
+        boughtInTurn: sql<boolean>`coalesce(bool_or(${holds.status} = 'confirmed' and ${holds.admittedAt} = ${turn?.toISOString() ?? null}::timestamptz), false)`,
+        unpaid: sql<number>`(count(*) filter (where ${holds.status} in ('released', 'expired') and ${holds.createdAt} > ${since.toISOString()}::timestamptz))::int`,
+      })
+      .from(holds)
+      .leftJoin(bookings, eq(bookings.holdId, holds.id))
+      .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId))),
+  );
 }
 
 /** Another buyer's hold does not match, so it is "not found" rather than "forbidden": ids reveal nothing. */

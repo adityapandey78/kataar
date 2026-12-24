@@ -1,19 +1,40 @@
 'use client';
 import dynamic from 'next/dynamic';
+import { type ComponentType, useDeferredValue } from 'react';
 
 // The controls that stand on React Aria. The library weighs half as much as a page, and nobody needs it before the first press,
 // so it comes after the page. The server still draws the controls. Until the library is here on a later page, their place is kept.
 
-const Field = () => <span aria-hidden className="mb-1.5 block h-[4.6875rem]" />;
+/**
+ * A control that is told something new before its code is here, for example because it is now known who is signed in, would lose what the server
+ * drew: React leaves a blank in its place, and the keyboard is thrown out of it. Deferred, the news waits for the code. No longer than that:
+ * what somebody chose has to show at once.
+ * Every control writes out its own `dynamic(() => import(...))`, because Next.js only then finds the code and asks the browser for it early.
+ */
+function keepUntilLoaded<Props extends object>(load: (arrived: <Loaded>(control: Loaded) => Loaded) => ComponentType<Props>) {
+  let isHere = false;
+  const Control = load((control) => {
+    isHere = true;
+    return control;
+  });
+  return function Kept(props: Props) {
+    const control = <Control {...props} />;
+    const deferred = useDeferredValue(isHere ? null : control);
+    return isHere ? control : deferred;
+  };
+}
+
+/** A line for the label, and the field as high as it is in the organizer's pages. */
+const Field = () => <span aria-hidden className="block h-[calc(1lh+3.375rem)]" />;
 const Pill = () => <span aria-hidden className="block h-11 w-28 shrink-0" />;
 const Mark = () => <span aria-hidden className="help" />;
 const Face = () => <span aria-hidden className="btn invisible w-11 !px-0" data-size="small" />;
 
-export const Select = dynamic(() => import('@/common/components/aria/select').then((file) => file.Select), { loading: Field });
-export const DatePicker = dynamic(() => import('@/common/components/aria/date-picker').then((file) => file.DatePicker), { loading: Field });
-export const TimePicker = dynamic(() => import('@/common/components/aria/time-picker').then((file) => file.TimePicker), { loading: Field });
-export const DaysFilter = dynamic(() => import('@/common/components/aria/days-filter').then((file) => file.DaysFilter), { loading: Pill });
-export const Help = dynamic(() => import('@/common/components/aria/help').then((file) => file.Help), { loading: Mark });
-export const DropMenu = dynamic(() => import('@/common/components/aria/drop').then((file) => file.DropMenu), { loading: Face });
+export const Select = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/select').then((file) => arrived(file.Select)), { loading: Field }));
+export const DatePicker = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/date-picker').then((file) => arrived(file.DatePicker)), { loading: Field }));
+export const TimePicker = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/time-picker').then((file) => arrived(file.TimePicker)), { loading: Field }));
+export const DaysFilter = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/days-filter').then((file) => arrived(file.DaysFilter)), { loading: Pill }));
+export const Help = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/help').then((file) => arrived(file.Help)), { loading: Mark }));
+export const DropMenu = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/drop').then((file) => arrived(file.DropMenu)), { loading: Face }));
 /** Only when the browser does not let us copy, so its place is not kept. */
 export const CopyByHand = dynamic(() => import('@/common/components/aria/copy-by-hand').then((file) => file.CopyByHand));

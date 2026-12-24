@@ -83,7 +83,7 @@ export class StripeProvider implements PaymentProvider {
     const page = readResponse(
       'stripe',
       succeededEvents,
-      await callProvider('stripe', `${this.config.apiUrl}/v1/events?${query}`, { headers: { authorization: `Bearer ${this.config.secretKey}` } }),
+      await callProvider('stripe', { baseURL: this.config.apiUrl, url: `/v1/events?${query}`, headers: { authorization: `Bearer ${this.config.secretKey}` } }),
     );
     return {
       payments: page.data.map(({ data: { object: intent } }) => ({
@@ -162,15 +162,14 @@ export class StripeProvider implements PaymentProvider {
   }
 
   private call(path: string, idempotencyKey: string, form: Record<string, string>): Promise<unknown> {
-    return callProvider('stripe', `${this.config.apiUrl}${path}`, {
+    return callProvider('stripe', {
       method: 'POST',
-      headers: {
-        authorization: `Bearer ${this.config.secretKey}`,
-        'content-type': 'application/x-www-form-urlencoded',
-        // Stripe returns the first response for a repeated key, so a retried call never creates twice.
-        'idempotency-key': idempotencyKey,
-      },
-      body: new URLSearchParams(form).toString(),
+      baseURL: this.config.apiUrl,
+      url: path,
+      // Stripe returns the first response for a repeated key, so a retried call never creates twice.
+      headers: { authorization: `Bearer ${this.config.secretKey}`, 'idempotency-key': idempotencyKey },
+      // Sent as a form, which is what Stripe reads
+      data: new URLSearchParams(form),
     });
   }
 

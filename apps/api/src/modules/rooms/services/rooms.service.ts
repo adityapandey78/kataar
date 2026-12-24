@@ -57,11 +57,15 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** Proves to the gate who the buyer is. The first one to ask opens the room. */
-  async pass({ orgId, userId }: Buyer, eventId: string): Promise<RoomPass> {
+  async pass(buyer: Buyer, eventId: string): Promise<RoomPass> {
+    const { orgId, userId } = buyer;
     const event = (await this.known(orgId, eventId)) ?? (await this.open(orgId, eventId));
     const now = this.clock.now();
     assertEventOnSale(event.status);
     assertNotStarted(new Date(event.startsAt), now);
+    // Before the opening nobody can have bought, so the crowd that waits for it does not reach Postgres.
+    // Not compared with null: in a report by an API from before there were limits it is missing
+    if (event.maxTicketsPerPerson && (event.opensAt ?? 0) <= now.getTime()) await this.holds.assertMayHaveMore(buyer, eventId, event.maxTicketsPerPerson);
     return { pass: await signNote(await this.key, { purpose: 'pass', eventId, buyerId: userId, number: null, until: now.getTime() + PASS_MS }) };
   }
 
@@ -149,7 +153,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   private async find(orgId: string, eventId: string) {
     const [found] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
-        .select({ status: events.status, opensAt: events.salesOpenAt, startsAt: events.startsAt })
+        .select({ status: events.status, opensAt: events.salesOpenAt, startsAt: events.startsAt, maxTicketsPerPerson: events.maxTicketsPerPerson })
         .from(events)
         .where(and(eq(events.id, eventId), eq(events.waitingRoom, true))),
     );
@@ -164,7 +168,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     const startsAt = found.startsAt.getTime();
     // Counting takes a look at every seat, which an event that sells nothing any more does not need
     const placesLeft = found.status === 'closed' || startsAt <= now ? 0 : await this.placesLeft(orgId, eventId);
-    const event: RoomEvent = { status: found.status, opensAt: found.opensAt?.getTime() ?? null, startsAt, placesLeft };
+    const event: RoomEvent = { status: found.status, opensAt: found.opensAt?.getTime() ?? null, startsAt, placesLeft, maxTicketsPerPerson: found.maxTicketsPerPerson };
     await this.valkey.set(roomKeys(eventId).event, JSON.stringify(event), 'PX', untilNextReport(event, now) + GRACE_MS);
     return event;
   }

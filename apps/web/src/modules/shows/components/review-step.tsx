@@ -4,7 +4,7 @@ import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
 import { CATEGORIES } from '@/common/constants/categories';
 import { eventDate, formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
-import { CURRENCY, type EventForm, ifAllSell, openingOf, placesOf, startOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, startOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
 const SECTIONS_NAMED = 4;
@@ -59,7 +59,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
           <strong>{plural(venue.capacity, 'place')}.</strong> {worth > 0 ? `${formatMoney(worth, CURRENCY)} if every ticket sells, before Kataar's fee.` : 'All of them free.'}
         </p>
         <p className="mt-1 text-mute">
-          Up to {plural(form.maxTickets, 'ticket')} in one order, {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.
+          {limitWords(form.maxTickets, form.limitPerPerson ? form.maxPerPerson : null)} Buyers have {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.
         </p>
       </Part>
       <Part title="Opening" step="tickets" onChange={onChange}>

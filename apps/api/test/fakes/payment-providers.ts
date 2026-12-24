@@ -72,6 +72,8 @@ export class FakePaymentProviders {
   refuseTransfers: string | null = null;
   /** The next transfers are made, but the answer is lost on the way. */
   loseTransferAnswers = 0;
+  /** The next refunds are made, but nobody can read the answer. */
+  loseRefundAnswers = 0;
 
   private readonly transferReplies = new Map<string, string>();
   private readonly server: Server;
@@ -258,7 +260,13 @@ export class FakePaymentProviders {
       return razorpayError(response, 400, 'The total refund amount is greater than the refund payment amount');
     }
     const refund = this.addRefund(paymentId, body.amount, body.notes?.kataar_refund_id ?? '', 'pending', 'rfnd');
-    reply(response, 200, toRazorpay(refund));
+    this.answerRefund(response, toRazorpay(refund));
+  }
+
+  private answerRefund(response: ServerResponse, answer: object): void {
+    if (this.loseRefundAnswers === 0) return reply(response, 200, answer);
+    this.loseRefundAnswers--;
+    reply(response, 200, {});
   }
 
   private razorpayAccounts(request: IncomingMessage, response: ServerResponse, method: string, path: string, raw: string): void {
@@ -371,7 +379,7 @@ export class FakePaymentProviders {
     const refund = this.addRefund(paymentId, amount, form.get('metadata[kataar_refund_id]') ?? '', 'succeeded', 're');
     const body = stripeRefund(refund);
     this.rememberStripeReply(request, body);
-    reply(response, 200, body);
+    this.answerRefund(response, body);
   }
 
   /** Stripe returns the first response again for a repeated Idempotency-Key. */

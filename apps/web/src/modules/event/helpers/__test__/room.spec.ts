@@ -92,6 +92,7 @@ describe('coming in', () => {
     ['room.full', 'try_again'],
     ['room.not_called', 'try_again'],
     ['room.unavailable', 'try_again'],
+    ['rate_limited', 'try_again'],
     [null, 'try_again'],
   ])('after the answer %s means %s', (code, meaning) => {
     expect(whenRefused(code)).toBe(meaning);

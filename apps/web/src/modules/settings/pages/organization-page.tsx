@@ -39,7 +39,8 @@ export function OrganizationPage() {
                 keep="Stay"
                 explain={explainAuth}
                 says={left(active.name)}
-                onConfirm={() => leaveOrganization(active.id).then(() => window.location.assign('/dashboard'))}
+                onConfirm={() => leaveOrganization(active.id)}
+                leave={() => window.location.assign('/dashboard')}
               >
                 Leave
               </ConfirmButton>

@@ -75,7 +75,7 @@ function LogOut() {
   const { busy, error, run } = useAction();
   return (
     <div className="mt-4">
-      <TextButton disabled={busy} onClick={() => void run(signOut, LOGGED_OUT).then((done) => done && window.location.assign('/'))}>
+      <TextButton busy={busy} onClick={() => void run(signOut, LOGGED_OUT, { leave: () => window.location.assign('/') })}>
         Log out
       </TextButton>
       {error && <Notice tone="failed">{error}</Notice>}
@@ -85,7 +85,7 @@ function LogOut() {
 
 /** For someone who was removed from the organization they were working in. */
 function ChooseOrganization({ organizations, onChosen }: { organizations: Account['organizations']; onChosen(): Promise<void> }) {
-  const { busy, error, run } = useAction();
+  const { busy, pressed, error, run } = useAction();
   return (
     <main className="mx-auto w-full max-w-xl px-5 pt-[12vh]">
       <PageTitle>Choose an organization</PageTitle>
@@ -99,7 +99,7 @@ function ChooseOrganization({ organizations, onChosen }: { organizations: Accoun
               title={name}
               detail={ROLES[role].name}
               action={
-                <TextButton disabled={busy} aria-label={`Open ${name}`} onClick={() => void run(() => switchOrganization(id).then(onChosen), switched(name))}>
+                <TextButton busy={busy && pressed === id} disabled={busy} aria-label={`Open ${name}`} onClick={() => void run(() => switchOrganization(id).then(onChosen), switched(name), { button: id })}>
                   Open
                 </TextButton>
               }

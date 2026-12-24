@@ -40,7 +40,7 @@ export function SignInScreen(props: SignInScreenProps) {
   );
 }
 
-function EmailStep({ email, busy, passkeysSupported, onEmail, onPasskey }: SignInScreenProps) {
+function EmailStep({ email, busy, pressed, passkeysSupported, onEmail, onPasskey }: SignInScreenProps) {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     onEmail(String(new FormData(event.currentTarget).get('email')).trim());
@@ -49,14 +49,14 @@ function EmailStep({ email, busy, passkeysSupported, onEmail, onPasskey }: SignI
     <>
       <form onSubmit={submit}>
         <Field label="Email" name="email" type="email" required defaultValue={email} autoComplete="username webauthn" inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" className="placeholder:text-faint" />
-        <Button type="submit" tone="rani" busy={busy} className="mt-4 w-full">
+        <Button type="submit" tone="rani" busy={busy && !pressed} disabled={busy} className="mt-4 w-full">
           <Mail />
           Email me a code
         </Button>
       </form>
       {passkeysSupported && (
         <div className="mt-5 flex items-center gap-1">
-          <Button onClick={onPasskey} disabled={busy} className="grow">
+          <Button onClick={onPasskey} busy={busy && pressed === 'passkey'} disabled={busy} className="grow">
             <Key />
             Use a passkey
           </Button>

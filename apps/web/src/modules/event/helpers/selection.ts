@@ -64,6 +64,13 @@ export const letGoInWords = (count: number): Told => ({
 export const limitInWords = (limit: number, standing: boolean): string =>
   `That is the limit of ${plural(limit, 'ticket')}. Remove ${limit === 1 ? 'it' : 'one'} to change seats.${standing ? ' Standing places count too.' : ''}`;
 
+/** What one order can have, and what all orders of one person can have together. */
+export function mostInWords({ maxTicketsPerHold: each, maxTicketsPerPerson: all }: Pick<EventDetails, 'maxTicketsPerHold' | 'maxTicketsPerPerson'>): string {
+  const upTo = `Up to ${plural(each, 'ticket')}`;
+  if (all === null) return `${upTo} each time.`;
+  return all === each ? `${upTo} per person.` : `${upTo} each time, and no more than ${all} per person.`;
+}
+
 export function findSeat(seatMap: SeatMap, index: number): { sectionId: string; row: string; number: number } | null {
   for (const section of seatMap.sections) {
     const row = section.rows.find((candidate) => contains(candidate, index));

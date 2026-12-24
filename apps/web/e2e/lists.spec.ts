@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { listNamed, openDashboard, popupOpened, showOnSale, signInWithCode } from '@e2e/support';
+import { canAnswer, holdBack, holdBackCode, listNamed, openDashboard, popupOpened, showOnSale, signInWithCode } from '@e2e/support';
 
 // Where lists and menus open: under their control, and on a phone as a sheet from below
 
@@ -98,4 +98,78 @@ test('the list of times starts in the evening, or at the time that is chosen', a
   await control.click();
   await popupOpened(page);
   await expect(page.getByRole('option', { name: '9:15 am' })).toBeInViewport({ ratio: 0.9 });
+});
+
+/** What the server drew, and not the loading screen before it. */
+async function openExplore(page: Page) {
+  await page.goto('/explore', { waitUntil: 'commit' });
+  await expect(page.getByText(/^(No|[\d,]+) events?$/)).toBeVisible();
+  await expect(page.locator('[inert]')).toHaveCount(0);
+}
+
+test.describe('on a slow phone, before the code of a list is there', () => {
+  test('a press is remembered, and opens the list once it is', async ({ page }) => {
+    const release = await holdBackCode(page);
+    await openExplore(page);
+    const control = listNamed(page, 'Price');
+    await control.focus();
+    await page.keyboard.press('Enter');
+    release();
+    await popupOpened(page);
+    await expect(page.getByRole('option', { name: 'Any price' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toHaveCount(0);
+    await expect(control).toBeFocused();
+  });
+
+  test('only the last press counts', async ({ page }) => {
+    const release = await holdBackCode(page);
+    await openExplore(page);
+    await listNamed(page, 'Price').click();
+    await listNamed(page, 'When').click();
+    release();
+    await popupOpened(page);
+    await expect(page.getByRole('listbox', { name: 'When' })).toBeVisible();
+    await expect(panel(page)).toHaveCount(1);
+  });
+
+  test('a press during which it arrives counts too', async ({ page }) => {
+    const release = await holdBackCode(page, 'drop-list');
+    await openExplore(page);
+    const control = listNamed(page, 'Price');
+    await control.hover();
+    await page.mouse.down();
+    release();
+    await canAnswer(control);
+    await page.mouse.up();
+    await popupOpened(page);
+    await expect(page.getByRole('listbox', { name: 'Price' })).toBeVisible();
+  });
+
+  test('the answer to who is signed in does not take the control away', async ({ page }) => {
+    const release = await holdBackCode(page, 'drop-list');
+    const answer = await holdBack(page, '**/v1/auth/get-session');
+    await openExplore(page);
+    const control = listNamed(page, 'Price');
+    await control.focus();
+    answer();
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(control).toBeFocused();
+    release();
+    await page.keyboard.press('Enter');
+    await popupOpened(page);
+  });
+
+  test('a form does not move when it arrives', async ({ page }) => {
+    const release = await holdBackCode(page, 'drop-list');
+    await openDashboard(page, await showOnSale(), '/team');
+    const button = page.getByRole('button', { name: 'Send invitation' });
+    const place = () => button.evaluate((element) => element.getBoundingClientRect().top + scrollY);
+    await expect(button).toBeVisible();
+    await expect(listNamed(page, 'Role')).toHaveCount(0);
+    const before = await place();
+    release();
+    await expect(listNamed(page, 'Role')).toBeVisible();
+    expect(await place()).toBeCloseTo(before, 0);
+  });
 });

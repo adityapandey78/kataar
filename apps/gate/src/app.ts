@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 
 import { z } from 'zod';
 import { type NoteKey, readNote, type RoomAdmission, type RoomPlace, signNote } from '@kataar/shared';
 import type { Rooms } from './rooms.ts';
+import { speedLimit } from './speed.ts';
 
 const roomPath = z.object({ eventId: z.uuid().toLowerCase() });
 const text = z.string().min(1).max(1024);
@@ -33,6 +34,8 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
     return unavailable(reply);
   });
 
+  const countRequest = speedLimit(now);
+
   app.get('/healthz', () => ({ status: 'ok' }));
   app.get('/readyz', async (_request, reply) => ((await isReady()) ? { status: 'ok' } : refuse(reply, 503, 'room.unavailable', 'Valkey does not answer')));
 
@@ -49,6 +52,8 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
     const { eventId } = roomPath.parse(request.params);
     const pass = await readNote(key, 'pass', joining.parse(request.body).pass, new Date(now()));
     if (pass?.eventId !== eventId) return refuse(reply, 401, 'room.pass_refused', 'Sign in again to join the line.');
+    const wait = countRequest(pass.buyerId);
+    if (wait > 0) return tooOften(reply, wait);
     const joined = await rooms.join(eventId, pass.buyerId);
     if (!joined) return refuse(reply, 409, 'room.closed', 'Sales for this event are closed');
     const { number, isNew, until } = joined;
@@ -60,6 +65,8 @@ export async function buildApp({ rooms, key, webUrl, now, isReady, logger = fals
     const { eventId } = roomPath.parse(request.params);
     const place = await readNote(key, 'place', entering.parse(request.body).place, new Date(now()));
     if (place?.eventId !== eventId || place.number === null) return refuse(reply, 401, 'room.place_refused', 'Your place is not known here any more. Join the line again.');
+    const wait = countRequest(place.buyerId);
+    if (wait > 0) return tooOften(reply, wait);
     const answer = await rooms.admit(eventId, place.buyerId, place.number);
     if ('until' in answer) {
       const { until } = answer;
@@ -91,3 +98,6 @@ function refuse(reply: FastifyReply, statusCode: number, code: string, message: 
 }
 
 const unavailable = (reply: FastifyReply) => refuse(reply.header('retry-after', '5'), 503, 'room.unavailable', 'The waiting room does not answer now. Your place is kept; try again');
+
+/** The API's code for it. */
+const tooOften = (reply: FastifyReply, seconds: number) => refuse(reply.header('retry-after', String(seconds)), 429, 'rate_limited', 'Too many requests came from your account. Wait a few seconds, then try again.');

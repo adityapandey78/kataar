@@ -20,7 +20,7 @@ const RECONNECTING = 'The waiting room does not answer at the moment. This page 
 export function WaitingRoom(props: Props) {
   const { event, room, error } = props;
   const heading = useRef<HTMLHeadingElement>(null);
-  const mayJoin = room.step.name === 'outside' || room.step.name === 'over';
+  const mayJoin = (room.step.name === 'outside' || room.step.name === 'over') && !error?.hasMost;
   const couldJoin = useRef(mayJoin);
   useEffect(() => {
     // The button went away with the press, and the keyboard with it. At any other step it stays where it is.
@@ -32,8 +32,24 @@ export function WaitingRoom(props: Props) {
 }
 
 function momentOf(props: Props): MomentProps {
-  const { event, opensAt, now, room, going, soldOut } = props;
+  const { event, opensAt, now, room, going, soldOut, error } = props;
   const { step } = room;
+  if (error?.hasMost) {
+    return {
+      title: 'You have your tickets',
+      figure: <BigWords>You are going</BigWords>,
+      under: 'No need to wait again',
+      scene: 'open',
+      joined: true,
+      words: 'Your entry codes are in My tickets.',
+      action: (
+        <ButtonLink href="/tickets" tone="rani" className="max-lg:w-full">
+          <Ticket />
+          My tickets
+        </ButtonLink>
+      ),
+    };
+  }
   switch (step.name) {
     case 'asking':
       if (opensAt !== null) return beforeOpening(props, opensAt);

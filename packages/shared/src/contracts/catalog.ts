@@ -39,6 +39,8 @@ export interface EventSetup {
   status: EventStatus;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  /** For all orders of one buyer together. Null: no limit. */
+  maxTicketsPerPerson: number | null;
   /** Null: as soon as it is published. */
   salesOpenAt: Date | null;
   waitingRoom: boolean;

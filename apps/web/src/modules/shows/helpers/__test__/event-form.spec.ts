@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_EVENT, errorsIn, type EventForm, fromSetup, ifAllSell, minorToPrice, openingErrors, pricesBack, priceToMinor, reachable, startOf, ticketTypes, toBody } from '@/modules/shows/helpers/event-form';
+import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, limitWords, minorToPrice, openingErrors, pricesBack, priceToMinor, reachable, startOf, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
+import type { Setup } from '@/modules/shows/services/shows-api';
 
 const section = (id: string, name: string, capacity: number) => ({ id, name, kind: 'general_admission' as const, capacity });
 const venue = { id: 'v', name: 'Hall', city: 'Pune', timezone: 'Asia/Kolkata', capacity: 350, hasMap: false, sections: [section('a', 'Floor', 200), section('b', 'Left', 100), section('c', 'Right', 50)] };
@@ -14,6 +15,19 @@ const form: EventForm = {
   venueId: 'v',
   tickets: { a: { name: 'Floor', price: '1,800' }, b: { name: 'Sides', price: '900.50' }, c: { name: 'sides ', price: '900.5' } },
 };
+/** The draft the API keeps of what it was sent. */
+const savedAs = (body: EventBody): Setup => ({
+  ...body,
+  description: body.description ?? null,
+  salesOpenAt: body.salesOpenAt ?? null,
+  maxTicketsPerPerson: body.maxTicketsPerPerson ?? null,
+  id: 'e',
+  status: 'draft',
+  publishedAt: null,
+  createdAt: '',
+  version: 'v1',
+  ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })),
+});
 const later = (opensDate: string | null, opensTime: string | null) => ({ opensLater: true, opensDate, opensTime });
 const openingWrong = (opening: Parameters<typeof openingErrors>[0]) => openingErrors(opening, startOf(form, venue), 'Asia/Kolkata', now);
 
@@ -88,6 +102,34 @@ describe('tickets', () => {
   });
 });
 
+describe('the most for one person', () => {
+  it('starts as the most in one order, and never falls below it', () => {
+    expect(toBody(form, venue)).toMatchObject({ maxTicketsPerHold: 10, maxTicketsPerPerson: 10 });
+    expect(withMaxTickets(form, 11)).toEqual({ maxTickets: 11, maxPerPerson: 11 });
+    expect(withMaxTickets({ ...form, maxPerPerson: 20 }, 11)).toEqual({ maxTickets: 11, maxPerPerson: 20 });
+    expect(withMaxTickets(form, 4)).toEqual({ maxTickets: 4, maxPerPerson: 10 });
+  });
+
+  it('is left out without a limit, and is there again when the limit is switched back on', () => {
+    const none = { ...form, maxPerPerson: 20, limitPerPerson: false };
+    expect(toBody(none, venue)).not.toHaveProperty('maxTicketsPerPerson');
+    expect(toBody({ ...none, limitPerPerson: true }, venue)).toHaveProperty('maxTicketsPerPerson', 20);
+  });
+
+  it('stays off in a draft without one, and can be switched on there', () => {
+    const { maxTicketsPerPerson: _limit, ...body } = toBody({ ...form, maxTickets: 12 }, venue);
+    const opened = fromSetup(savedAs(body), venue);
+    expect(toBody(opened, venue)).toEqual(body);
+    expect(toBody({ ...opened, limitPerPerson: true }, venue)).toEqual({ ...body, maxTicketsPerPerson: 12 });
+  });
+
+  it('is said beside the most in one order, with and without a limit', () => {
+    expect(limitWords(10, 20)).toBe('Up to 10 tickets in one order and 20 per person.');
+    expect(limitWords(1, 1)).toBe('Up to 1 ticket in one order and 1 per person.');
+    expect(limitWords(10, null)).toBe('Up to 10 tickets in one order, with no limit per person.');
+  });
+});
+
 describe('the opening of sales', () => {
   it('needs a day and a time only when it is later', () => {
     expect(openingWrong({ ...later(null, null), opensLater: false })).toEqual({});
@@ -132,6 +174,7 @@ describe('what the API is sent', () => {
       startsAt: '2027-01-10T14:00:00.000Z',
       holdTtlSeconds: 480,
       maxTicketsPerHold: 10,
+      maxTicketsPerPerson: 10,
       waitingRoom: false,
       ticketTypes: [
         { name: 'Floor', priceMinor: 180_000, currency: 'INR', sectionIds: ['a'] },
@@ -145,9 +188,8 @@ describe('what the API is sent', () => {
     ['Asia/Dubai', '2027-01-01T08:00:00.000Z'],
   ])('comes back as the same form, and is sent unchanged again, for a venue in %s', (timezone, salesOpenAt) => {
     const there = { ...venue, timezone };
-    const body = toBody({ ...form, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true }, there);
-    expect(body).toMatchObject({ salesOpenAt, waitingRoom: true });
-    const setup = { ...body, salesOpenAt, id: 'e', description: 'Two halves', status: 'draft' as const, publishedAt: null, createdAt: '', version: 'v1', ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })) };
-    expect(toBody(fromSetup(setup, there), there)).toEqual(body);
+    const body = toBody({ ...form, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true, maxPerPerson: 20 }, there);
+    expect(body).toMatchObject({ salesOpenAt, waitingRoom: true, maxTicketsPerPerson: 20 });
+    expect(toBody(fromSetup(savedAs(body), there), there)).toEqual(body);
   });
 });

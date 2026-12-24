@@ -26,7 +26,7 @@ const envSchema = z
     GATE_SECRET: z.string().min(32),
     SMTP_URL: z.url(),
     MAIL_FROM: z.string().min(3),
-    /** Requests per minute from one client address; 0 turns the limit off (load tests). */
+    /** Requests per minute from one client address, and as many with one API key; 0 turns both limits off (load tests). */
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
     /** Kataar's fee on each sale, in basis points (200 = 2%), charged to the organizer. */
     PLATFORM_FEE_BPS: z.coerce.number().int().min(0).max(MAX_PLATFORM_FEE_BPS).default(200),

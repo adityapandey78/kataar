@@ -48,4 +48,6 @@ export interface RoomEvent {
   opensAt: number | null;
   startsAt: number;
   placesLeft: number;
+  /** Null: no limit. Only the API reads it, to turn away whoever has that many before they queue. */
+  maxTicketsPerPerson: number | null;
 }

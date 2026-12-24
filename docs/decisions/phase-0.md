@@ -36,7 +36,7 @@ API key check and the sign-in rate limit in Phase 1), the current code is descri
 |---|---|---|
 | Buyer passkeys | Phase 3 | They need the storefront UI to register and verify a passkey |
 | `apps/worker` and Kafka | With their first job (Phase 2 onward) | No background job existed yet; an empty worker is scaffolding |
-| Per-API-key rate limits | Phase 4 (edge Gate) | Limits belong where the crowd is absorbed, not in the origin |
+| Per-API-key rate limits | Phase 5, in the API (`phase-5.md`, D28) | Only the API can tell a real key from a made-up one |
 | Per-IP request limit, security headers | Phase 1 | Added during the Phase 1 security review |
 | Turborepo, shared `packages/*` | When a second app exists | One app gains nothing from a build orchestrator |
 

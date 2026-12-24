@@ -6,7 +6,7 @@ import { Button } from '@/common/components/button';
 import { formatCountdown } from '@/common/helpers/format';
 import type { CodeStepProps } from '@/modules/auth/types';
 
-export function CodeStep({ email, busy, resendIn, onCode, onResend, onChangeEmail }: CodeStepProps) {
+export function CodeStep({ email, busy, pressed, resendIn, onCode, onResend, onChangeEmail }: CodeStepProps) {
   const [code, setCode] = useState('');
   const change = (typed: string) => {
     const digits = typed.replace(/\D/g, '').slice(0, SIGN_IN_CODE_LENGTH);
@@ -48,14 +48,14 @@ export function CodeStep({ email, busy, resendIn, onCode, onResend, onChangeEmai
           className="absolute inset-0 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent"
         />
       </div>
-      <Button type="submit" tone="rani" busy={busy} disabled={code.length < SIGN_IN_CODE_LENGTH} className="mt-5 w-full">
+      <Button type="submit" tone="rani" busy={busy && !pressed} disabled={busy || code.length < SIGN_IN_CODE_LENGTH} className="mt-5 w-full">
         Sign in
       </Button>
       <div className="mt-5 grid grid-cols-2 gap-3">
         <Button size="small" onClick={onChangeEmail}>
           Change email
         </Button>
-        <Button size="small" onClick={onResend} disabled={resendIn > 0 || busy}>
+        <Button size="small" onClick={onResend} busy={busy && pressed === 'resend'} disabled={resendIn > 0 || busy}>
           <span className="figures">{resendIn > 0 ? `New code in ${formatCountdown(resendIn)}` : 'Send a new code'}</span>
         </Button>
       </div>

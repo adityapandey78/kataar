@@ -45,7 +45,8 @@ modules/<area>/        landing, explore, store, event, checkout, tickets, auth, 
 ```
 
 What the site says after an operation is a function in the module's `helpers/says.ts`, given to `useAction` or `ConfirmButton`. A page never makes a toast's
-words itself. `common/helpers/operation.ts` decides between done, refused and "we could not tell".
+words itself. `common/helpers/operation.ts` decides between done, refused and "we could not tell". An action that leads to another page goes there in `leave`, so that its button
+stays busy until that page is there.
 
 Stories for Storybook (`*.stories.tsx`) stand beside the component they show. What shows several parts of the site at once, and code that
 only stories use, is in `apps/web/src/stories`, and nothing outside it imports from there. Its settings are in `apps/web/.storybook`.
@@ -56,6 +57,7 @@ only stories use, is in `apps/web/src/stories`, and nothing outside it imports f
 main.ts                the entry point
 app.ts                 HTTP: checks the signed notes, answers
 rooms.ts               one waiting room: numbers, the draw, who is called and let in
+speed.ts               how often one account may ask
 calling.ts             how many are called next, as a plain function
 scripts.ts             what has to happen in one piece in Valkey
 keys.ts                where the gate keeps a room there

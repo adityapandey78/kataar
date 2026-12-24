@@ -39,8 +39,9 @@ function lookAtSeats() {
 }
 
 /** What the map answers when a free seat is tapped too early. */
-function whyNotYet({ event, signedOut, opensAt, room, activeHold }: EventScreenProps): string | null {
+function whyNotYet({ event, signedOut, opensAt, room, activeHold, error }: EventScreenProps): string | null {
   if (opensAt !== null) return `Sales open ${formatDateTime(opensAt, event.venue.timezone)}`;
+  if (error?.hasMost) return 'You have the most for one person';
   if (room !== null && room.step.name !== 'inside') return 'Choose when it is your turn';
   if (activeHold !== null) return 'Pay for the tickets you are holding first';
   return signedOut ? 'Sign in to choose seats' : null;
@@ -54,7 +55,8 @@ export function EventScreen(props: EventScreenProps) {
   const inside = room?.step.name === 'inside';
   const open = !closed && opensAt === null && (room === null || inside);
   const known = room === null || inside;
-  const canChoose = open && !signedOut && !soldOut && activeHold === null;
+  const hasMost = error?.hasMost ?? false;
+  const canChoose = open && !signedOut && !soldOut && activeHold === null && !hasMost;
   // Someone who saw the countdown sees it turn into the opening. Whoever comes later finds the usual page.
   const [sawCountdown] = useState(opensAt !== null);
   const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
@@ -129,7 +131,7 @@ export function EventScreen(props: EventScreenProps) {
           </Prompt>
         )}
         {!closed && room !== null && <WaitingRoom {...props} room={room} soldOut={soldOut} error={whileWaiting} />}
-        {showsOpening && <Opening {...props} error={whileWaiting} soldOut={soldOut} choosing={selection.count > 0} onLook={lookAtSeats} />}
+        {showsOpening && <Opening {...props} error={whileWaiting} soldOut={soldOut} choosing={selection.count > 0 || hasMost} onLook={lookAtSeats} />}
         {/* Nobody whose turn has come should have to get past it to the seats */}
         {room === null && about}
 
@@ -139,11 +141,11 @@ export function EventScreen(props: EventScreenProps) {
         <section aria-labelledby="sections" className="mt-12">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
             <h2 id="sections" tabIndex={-1} className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
-              {headingFor(open && activeHold === null, closed || soldOut)}
+              {headingFor(open && activeHold === null && !hasMost, closed || soldOut)}
             </h2>
             {!closed && known && <Connection live={live} />}
           </div>
-          {!closed && room !== null && <p className="mt-4 text-mute">{known ? 'Every place shown as free is free right now.' : 'Have a look around while you wait. Which places are free shows when it is your turn.'}</p>}
+          {!closed && room !== null && !hasMost && <p className="mt-4 text-mute">{known ? 'Every place shown as free is free right now.' : 'Have a look around while you wait. Which places are free shows when it is your turn.'}</p>}
           {open && signedOut && !soldOut && (
             <Prompt text="Sign in first, so the seats you choose are held in your name.">
               <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
@@ -152,6 +154,20 @@ export function EventScreen(props: EventScreenProps) {
             </Prompt>
           )}
           {holdRefused && holding}
+          {hasMost && open && (
+            <div className="mt-6">
+              <Notice
+                tone="failed"
+                {...error}
+                action={
+                  <ButtonLink href="/tickets" size="small">
+                    <Ticket />
+                    My tickets
+                  </ButtonLink>
+                }
+              />
+            </div>
+          )}
           {event.hasMap && !closed && (
             <VenueMap
               map={map}
@@ -179,7 +195,7 @@ export function EventScreen(props: EventScreenProps) {
           )}
         </section>
 
-        {error && (open || closed) && openSection === null && (
+        {error && !(hasMost && open) && (open || closed) && openSection === null && (
           <div className="mt-6">
             <Notice tone="failed" {...error} />
           </div>

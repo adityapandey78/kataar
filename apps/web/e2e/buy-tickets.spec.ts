@@ -1,6 +1,18 @@
 import { expect, type Page, test } from '@playwright/test';
+import type { EventSetup, Json } from '@kataar/shared';
 import { GATE_URL } from '@e2e/addresses';
 import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
+
+/** The first question to this address is refused, and the ones after it go through. Says how many there were. */
+async function refuseOnce(page: Page, url: string, status: number, json: object): Promise<() => number> {
+  let asked = 0;
+  await page.route(url, (route) => {
+    if (asked++ > 0) return route.fallback();
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' };
+    return route.fulfill({ status, headers, json });
+  });
+  return () => asked;
+}
 
 test('a buyer goes from browsing to a ticket with a changing QR code', async ({ page }) => {
   const show = await showOnSale();
@@ -33,15 +45,10 @@ test('a paid order is confirmed even if the API is briefly too busy to say so', 
   const pay = page.getByRole('button', { name: 'Pay ₹2,500' });
   await expect(pay).toBeVisible();
 
-  let refused = 0;
-  await page.route('**/v1/store/*/holds/*', (route) => {
-    if (refused++ > 0) return route.fallback();
-    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' };
-    return route.fulfill({ status: 429, headers, json: { code: 'rate_limited', message: 'Too many requests; slow down' } });
-  });
+  const asked = await refuseOnce(page, '**/v1/store/*/holds/*', 429, { code: 'rate_limited', message: 'Too many requests; slow down' });
   await pay.click();
   await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
-  expect(refused).toBeGreaterThan(1);
+  expect(asked()).toBeGreaterThan(1);
 });
 
 test('seats a buyer lets go of can be held again', async ({ page }) => {
@@ -140,6 +147,63 @@ test('a hold made in another tab stops a second one, until its time runs out', a
   await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toBeEnabled();
 });
 
+/** One more event of the same organizer, where each person can have so many tickets, in one order or in several. */
+async function limitedEvent({ organizer, ...show }: Show, most: number, waitingRoom = false): Promise<Show> {
+  const { venueId, startsAt, ticketTypes } = (await (await organizer.get(`/v1/events/${show.eventId}`)).json()) as Json<EventSetup>;
+  const made = await organizer.post('/v1/events', {
+    data: { venueId, name: 'Second Night', startsAt, waitingRoom, maxTicketsPerHold: most, maxTicketsPerPerson: most, ticketTypes: ticketTypes.map(({ id: _id, ...type }) => type) },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { id, name } = (await made.json()) as Json<EventSetup>;
+  expect((await organizer.post(`/v1/events/${id}/publish`)).ok()).toBe(true);
+  return { ...show, organizer, eventId: id, name, path: `/${show.slug}/events/${id}` };
+}
+
+/** Told why, with nothing that invites to another try, and led to what they have. */
+async function isLedToTheirTickets(page: Page, why: string): Promise<void> {
+  await expect(page.getByText(why)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Hold|Pick seats|Choose|Join)/ })).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'My tickets' }).click();
+  await page.waitForURL('/tickets');
+}
+
+test('a buyer hears how many tickets they can still take, and is led to the ones they have once these are the most', async ({ page }) => {
+  const show = await limitedEvent(await showOnSale(), 2);
+  await fakeRazorpay(page);
+  await openEventSignedIn(page, show);
+  await buySeat(page, 'A', 1);
+
+  await page.goto(show.path);
+  await expect(page.getByText('Up to 2 tickets per person.')).toBeVisible();
+  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  for (const seat of [2, 3]) await page.getByRole('gridcell', { name: new RegExp(`^Row A, seat ${seat}\\b`) }).click();
+  await page.getByRole('button', { name: 'Hold 2 tickets' }).click();
+  await expect(page.getByText(/^You can take 1 more ticket for this event\. Your places are still picked\./)).toBeVisible();
+  await page.getByRole('gridcell', { name: /^Row A, seat 3\b/ }).click();
+  await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
+  await page.waitForURL('**/checkout/**');
+  await page.getByRole('button', { name: /^Pay / }).click();
+  await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
+
+  await page.goto(show.path);
+  await pickSeat(page, 'A', 4);
+  await isLedToTheirTickets(page, 'You have 2 tickets for this event, the most for one person. What you picked was not held.');
+});
+
+test('a buyer who has the most tickets does not join the waiting room again', async ({ page }) => {
+  const show = await limitedEvent(await showOnSale(), 1, true);
+  await fakeRazorpay(page);
+  await openEarly(page, show, 'Sign in to join');
+  await page.getByRole('button', { name: 'Join the line' }).click();
+  await says(page, 'It is your turn');
+  await buySeat(page, 'A', 1);
+
+  await page.goto(show.path);
+  await page.getByRole('button', { name: 'Join again' }).click();
+  await isLedToTheirTickets(page, 'You have 1 ticket for this event, the most for one person.');
+});
+
 test('a found seat is marked, and a seat that somebody else takes is named', async ({ page }) => {
   const show = await showOnSale();
   await openEventSignedIn(page, show);
@@ -216,6 +280,29 @@ test('a buyer waits in the queue, is called, buys, and has had their turn', asyn
   await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
   await page.getByRole('button', { name: 'Join again' }).click();
   await says(page, 'It is your turn');
+});
+
+test('a buyer who asks the waiting room too often waits a little longer, and hears of no error', async ({ page }) => {
+  const show = await showOnSale({ waitingRoom: true });
+  await page.clock.install();
+  const tooOften = { code: 'rate_limited', message: 'Too many requests came from your account.' };
+  const joined = await refuseOnce(page, '**/rooms/*/places', 429, tooOften);
+  const entered = await refuseOnce(page, '**/rooms/*/admissions', 429, tooOften);
+  await openEarly(page, show, 'Sign in to join');
+  const join = page.getByRole('button', { name: 'Join the line' });
+  await join.click();
+  await expect.poll(joined).toBe(1);
+  // As long as the gate may ask for
+  await page.clock.fastForward(5_000); // the clock runs on by itself, so not up to the last second
+  await expect(join).toBeDisabled();
+  await expect(page.getByText(/not joined|Too many/)).toHaveCount(0);
+  expect(joined()).toBe(1);
+
+  await page.clock.fastForward(5_000);
+  await expect.poll(joined).toBe(2);
+  await saysInTime(page, 'It is your turn');
+  expect(entered()).toBeGreaterThan(1);
+  await expect(page.getByText(/not joined|Too many/)).toHaveCount(0);
 });
 
 test('those who wait hear at once that sales have closed, and signing out leaves nothing on the device', async ({ page }) => {

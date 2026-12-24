@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openDashboard, showOnSale } from '@e2e/support';
+import { canAnswer, openDashboard, showOnSale } from '@e2e/support';
 
 test('a wrong field says so under itself, until it is right', async ({ page }) => {
   await openDashboard(page, await showOnSale(), '/team');
@@ -26,7 +26,9 @@ test('a wrong field says so under itself, until it is right', async ({ page }) =
 
 test('several wrong fields say so at once, and the first has the keyboard', async ({ page }) => {
   await page.goto('/signup');
-  await page.getByRole('button', { name: 'Email me a code' }).click();
+  const button = page.getByRole('button', { name: 'Email me a code' });
+  await canAnswer(button);
+  await button.click();
   await expect(page.getByRole('textbox', { name: 'Your name' })).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveAccessibleDescription('Fill this in first.');
   await expect(page.getByRole('textbox', { name: 'Work email' })).toHaveAccessibleDescription('Type the email first.');

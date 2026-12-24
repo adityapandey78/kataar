@@ -1,13 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/common/components/button';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
 import { SIGNED_IN, SIGNED_OUT } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
-import { announceDone } from '@/common/helpers/operation';
 import { loginPath, signInPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
 import { useLoaded } from '@/common/hooks/use-loaded';
@@ -42,28 +41,19 @@ export function FirstPage({ demo }: { demo: DemoPeople | null }) {
   const account = data ?? null;
   const entering = useAction(explainAuth);
   const leaving = useAction();
-  const [pressed, setPressed] = useState<string | null>(null);
 
-  const enter = (email: string, password: string, href: string) => {
-    setPressed(email);
-    void entering.run(async () => {
-      await signInWithPassword(email, password);
-      // Not by `run`, which never hears that this is over
-      announceDone({}, SIGNED_IN, email);
-      // Afresh, so nothing on the next page remembers being someone else. The button stays busy until it is there.
-      window.location.assign(href);
-      return new Promise<string>(() => undefined);
-    }, SIGNED_IN);
-  };
+  const enter = (email: string, password: string, href: string) =>
+    // Afresh, so nothing on the next page remembers being someone else
+    void entering.run(() => signInWithPassword(email, password).then(() => email), SIGNED_IN, { button: email, leave: () => window.location.assign(href) });
   const demoEntry = (email: string, label: string, note: string, href: string): DemoEntry | null =>
     demo && {
       label,
       note,
       isMe: account?.user.email === email,
       href,
-      busy: entering.busy && pressed === email,
+      busy: entering.busy && entering.pressed === email,
       disabled: entering.busy,
-      error: pressed === email ? entering.error : null,
+      error: entering.pressed === email ? entering.error : null,
       onEnter: () => enter(email, demo.password, href),
     };
 
@@ -99,7 +89,7 @@ export function FirstPage({ demo }: { demo: DemoPeople | null }) {
         {account && (
           <p className="min-w-0 break-words">
             Signed in as {account.user.email}.{' '}
-            <TextButton className="!min-h-0 text-ink" disabled={leaving.busy} onClick={() => void leaving.run(signOut, SIGNED_OUT).then((out) => out && window.location.reload())}>
+            <TextButton className="!min-h-0 text-ink" busy={leaving.busy} onClick={() => void leaving.run(signOut, SIGNED_OUT, { leave: () => window.location.reload() })}>
               Sign out
             </TextButton>
             {leaving.error && (

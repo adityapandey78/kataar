@@ -62,12 +62,12 @@ function Passkeys() {
   const { account } = useAccount();
   const { data: passkeys, error: loadError, reload } = useLoaded(fetchPasskeys);
   const { busy, error, run } = useAction(explainAuth);
-  const change = (action: () => Promise<unknown>, says: Says) => void run(action, says).then(reload);
+  const add = () => void run(() => addPasskey(deviceName(navigator.userAgent)).finally(reload), PASSKEY_ADDED);
   return (
     <Panel
       title="Passkeys"
       aside={
-        <TextButton disabled={busy} className="text-ink" onClick={() => change(() => addPasskey(deviceName(navigator.userAgent)), PASSKEY_ADDED)}>
+        <TextButton busy={busy} className="text-ink" onClick={add}>
           <Key />
           Add a passkey
         </TextButton>
@@ -110,15 +110,16 @@ function Passkeys() {
 
 function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof useLoaded<Awaited<ReturnType<typeof fetchSessions>>>>) {
   const { account } = useAccount();
-  const { busy, error, run } = useAction(explainAuth);
-  const change = (action: () => Promise<unknown>, says: Says) => void run(action, says).then(reload);
+  const { busy, pressed, error, run } = useAction(explainAuth);
+  /** Busy until the new list is there, so nobody acts on the old one. */
+  const end = (action: () => Promise<unknown>, says: Says, button?: string) => void run(() => action().finally(reload), says, { button });
   return (
     <Panel
       title="Signed in on"
       aside={
         sessions &&
         sessions.length > 1 && (
-          <TextButton disabled={busy} className="text-ink" onClick={() => change(endOtherSessions, OTHERS_LOGGED_OUT)}>
+          <TextButton busy={busy && !pressed} disabled={busy} className="text-ink" onClick={() => end(endOtherSessions, OTHERS_LOGGED_OUT)}>
             Log out the others
           </TextButton>
         )
@@ -138,7 +139,7 @@ function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof
             detail={current ? 'This device' : `Last seen ${formatWhen(updatedAt, account.preferences)}`}
             action={
               !current && (
-                <TextButton disabled={busy} aria-label={`Log out ${deviceName(userAgent)}`} onClick={() => change(() => endSession(token), deviceLoggedOut(deviceName(userAgent)))}>
+                <TextButton busy={busy && pressed === token} disabled={busy} aria-label={`Log out ${deviceName(userAgent)}`} onClick={() => end(() => endSession(token), deviceLoggedOut(deviceName(userAgent)), token)}>
                   Log out
                 </TextButton>
               )

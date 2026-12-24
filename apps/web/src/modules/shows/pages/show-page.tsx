@@ -33,6 +33,7 @@ import { RoomPanel } from '@/modules/shows/components/room-panel';
 import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
+import { limitWords } from '@/modules/shows/helpers/event-form';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
 import { onSale } from '@/modules/shows/helpers/says';
@@ -125,7 +126,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
         <div className="grid min-w-0 gap-12">
           {!draft && sales.money && <ReceiptPaper receipt={sales.money} title="This event" />}
           <p className="text-mute">
-            Up to {plural(sales.maxTicketsPerHold, 'ticket')} each. Seats are held for {plural(Math.round(sales.holdTtlSeconds / 60), 'minute')}.
+            {limitWords(sales.maxTicketsPerHold, sales.maxTicketsPerPerson)} Seats are held for {plural(Math.round(sales.holdTtlSeconds / 60), 'minute')}.
           </p>
         </div>
       </div>

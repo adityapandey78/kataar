@@ -64,6 +64,12 @@ export function whenRefused(code: string | null): 'turn_over' | 'place_lost' | '
   }
 }
 
+/**
+ * How long to wait when the gate says that this account asks too often. ponytail: the most that its `retry-after` ever says, because a
+ * browser hides that header from a page of another origin. Once the gate exposes it and `ApiError` carries it, wait for as long as it says.
+ */
+export const SLOWED_MS = 10_000;
+
 /** Right after the first one joins, the gate may not know the room yet. After so many answers in a row there is none. */
 const GONE_AFTER = 3;
 export const missesAfter = (status: number | null, misses: number): number => (status === 404 ? misses + 1 : 0);

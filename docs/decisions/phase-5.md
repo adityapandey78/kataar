@@ -1,6 +1,6 @@
 # Phase 5 decisions: waiting room and bot protection
 
-Started 2026-12-23. The queue and its screens are built. Bot protection and the large load test are next.
+Started 2026-12-23. The queue, its screens and the limits for each buyer are built. The check for bots and the large load test are next.
 
 ## 1. Scope
 
@@ -8,10 +8,11 @@ Started 2026-12-23. The queue and its screens are built. Bot protection and the 
 |---|---|---|
 | 1. Queue | Sales that open at a set time, the waiting room, admission that follows how fast the API can hold seats | Built |
 | 2. Screens | The buyer's waiting page; the organizer's switch, opening time and live view of the queue. In a second pull request, what every page shows while it waits, has nothing or fails | Built |
-| 3. Shield | Tickets per person, a challenge for browsers, speed rules, a risk score, bots of our own that attack it, a fairness report | Outlined |
+| 3a. Shield: limits | Tickets per person, holds that are never paid, speed rules per API key, address and account | Built |
+| 3b. Shield: the check | A challenge for browsers, bots of our own that attack it, a fairness report | Outlined. A risk score of our own waits for the first real sales |
 | 4. Proof | 1M people in one queue and 250k buyers past it, on this laptop as far as it goes | Outlined |
 
-Each part is one pull request, except part 2.
+Each part is one pull request, except part 2, which is two.
 
 **Chosen by the owner on 2026-12-23:** a switch per event, sign-in before joining, and our own small Node service instead of
 Cloudflare Workers for now.
@@ -22,7 +23,6 @@ Cloudflare Workers for now.
 |---|---|
 | Running at the edge | Needs a Cloudflare account and a domain. The service keeps no state of its own, so it can move (Phase 8) |
 | Selling the waiting room to other platforms | Ours has to hold first |
-| Rate limits per API key | `PLAN.md` gave them to an edge in front of the API. This gate stands beside the API, so they come with the speed rules of part 3 |
 | 15M people | A laptop cannot show it. The design is counted for it below, the test runs in staging (Phase 8) |
 
 ## 2. High-level design
@@ -60,16 +60,17 @@ Every step with its words is in `docs/product-flows.md` (2.4.1 and 2.4.2), the o
 
 ## 3. Low-level design
 
-**Event, two new columns**
+**Event, three new columns**
 
 | Column | Means |
 |---|---|
 | `sales_open_at` | Null: on sale as soon as it is published, as today. Otherwise no online holds before it, with or without a waiting room |
 | `waiting_room` | Off unless switched on |
+| `max_tickets_per_person` | Null: no limit. Otherwise from the number per order to 50, checked by the database too (D26) |
 
 A hold has one more: `admitted_at` says in which turn it was placed (D11).
 
-Both columns of the event are part of the draft, like the date. Until sales have opened, both can still be changed with `PUT /v1/events/:id/opening` (D10).
+All three are part of the draft, like the date. Until sales have opened, the first two can still be changed with `PUT /v1/events/:id/opening` (D10).
 
 **Three signed notes, one format** (`packages/shared/src/helpers/signed-note.ts`): what it is for, event, person, number or nothing, end time, HMAC-SHA256.
 
@@ -86,7 +87,7 @@ everywhere (`UuidPipe` in the API): Postgres takes capitals for the same id, Val
 
 | Route | Answers |
 |---|---|
-| `POST /rooms/:eventId/places` | The buyer's place. Asking again gives the same one, until their turn is over |
+| `POST /rooms/:eventId/places` | The buyer's place. Asking again gives the same one, until their turn is over. 429 when an account asks too often (D28), here and for an admission |
 | `GET /rooms/:eventId` | State, opening time, highest number called, and after opening the seed and size of the draw. `cache-control: public, max-age=1`. From the process's memory, also for ids that are no room. A refusal may be kept for a second as well: a crowd must not come past the cache just when the gate is in trouble |
 | `POST /rooms/:eventId/admissions` | An admission, or 409 when the number has not been called |
 
@@ -94,7 +95,7 @@ everywhere (`UuidPipe` in the API): Postgres takes capitals for the same id, Val
 
 | Key | Holds |
 |---|---|
-| `room:{eventId}:event` | From the API: status, opening, start, places left. Every 2 s while sales are open, once a minute before that and when closed. Gone 8 s after the next one was due |
+| `room:{eventId}:event` | From the API: status, opening, start, places left, and the most one person may have, which only the API reads. Every 2 s while sales are open, once a minute before that and when closed. Gone 8 s after the next one was due |
 | `room:{eventId}:hold-speed` | Each API process's hold p99 for this event, of the last seconds |
 | `room:{eventId}:last` | Highest number given. The API reads this one, `queue` and `inside` for the organizer's figures |
 | `room:{eventId}:places` | Person to number, so nobody gets two. The API takes a buyer out when they have bought |
@@ -121,8 +122,8 @@ called = called + min(room, rate for one second, how many wait)
 `rate` grows by a fixed step when it is what holds people back and holds are quick, and is halved when they are slow: every API process writes the p99 of its
 last holds to Valkey, and the target is the 50 ms of `PLAN.md`. When no API process reports the event, nobody is called.
 
-**The API's side** (`apps/api/src/modules/rooms`) hands out passes and reports the event. The gate never asks the API anything, and a pass for an event
-it already knows comes from Valkey.
+**The API's side** (`apps/api/src/modules/rooms`) hands out passes and reports the event. The gate never asks the API anything. What a pass
+needs to know about an event comes from Valkey; Postgres is asked for the store's name and, once sales are open at an event with a limit for each person, for what this buyer has (D26).
 
 **The buyer's page** (`apps/web/src/modules/event`)
 
@@ -213,7 +214,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
   they are the same, because the clocks of gate and API may differ.
 - **Two requests at once:** whether the turn is used is looked up after the hold is in. From then on the one-hold-per-buyer index keeps the buyer's other requests out, so none of
   them can buy unseen between the look and the hold.
-- **Alternative:** no second turn for whoever has bought. That is the tickets-per-person limit of part 3, and it belongs there, with a number the organizer sets.
+- **Alternative:** no second turn for whoever has bought. That is the limit of tickets per person (D26), with a number the organizer sets.
 
 ### D12. People who wait do not follow the seats
 - **Problem:** the event page keeps a live connection to the API for the free seats. A crowd in the waiting room would be a crowd at the API after all.
@@ -264,6 +265,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
   the API means "not done", no answer means "we could not tell", and then the words say whether a second press is safe.
 - **One owner of the words:** `helpers/says.ts` of each module. They are plain functions, so unit tests read them, and a page cannot make up its own.
 - **The slip repeats, it never tells alone:** it goes by itself, so the page says the same thing where the button is. A failed one leaves a stub, because those who looked away need it most.
+- **The pressed button turns until it is over,** which means until the next page is there when the action leads to one (`leave` in `useAction`). Before, it answered again as soon as the API had, and a second press made a second draft.
 - **It survives a change of page** for ten seconds in the tab's own storage, because signing in or creating an event leads elsewhere. Only its words and its
   drawing are kept, never something to press.
 - **Alternatives:** a library (Sonner and others) brings its own look, its own timing and no third answer. Kataar's needs one component and one list.
@@ -287,7 +289,10 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **What stays the browser's:** questions and the seat sheet (`<dialog>`), switches, single choices and text fields. They have the right behaviour already. Slips, the names of drawn buttons and the seat map stay our own,
   because the library has nothing for the last and less than we need for the others.
 - **Alternatives:** Radix and Headless UI have no calendar, so the hardest part would have stayed ours.
-- **Cost:** a press on a list in the first moment of a slow connection does nothing until the library is there. The library brings its few words in about 30 languages, 6 to 10 kB, which we do not
+- **A press before the code is there counts (`early-press.ts`).** The server draws the button, and on a slow phone it takes seconds until it can do something. A few lines in the page itself remember the last press, and the
+  button is pressed once when it is ready, if that was less than five seconds ago. Only buttons that open something ask for it. One that holds, pays or deletes does not: the person may think differently by then.
+- **What the server drew stays until the code is there.** Before, an answer that came first made React replace the filters with blank boxes, and the keyboard lost its place. CI found both on its slow machine.
+- **Cost:** text typed before the code is there is lost at login, on the organizers' page and in Explore's search. The library brings its few words in about 30 languages, 6 to 10 kB, which we do not
   strip. `UNSAFE_PortalProvider`, which puts popups into the organizer's colours, may change with a new version.
 
 ### D22. Storybook shows the parts, and is not part of the site
@@ -311,6 +316,55 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **Decision:** forms keep `required`, `type="email"` and the like. The shared field catches the browser's `invalid` event, puts our words under the field (`helpers/field-problem.ts`) and the keyboard on the first one.
 - **Alternative:** our own box with an arrow beside the field. It covers the next field, and only one can be open at a time.
 - **Cost:** what is not a `Field` or a `TextArea` still gets the browser's box. There is none today. A server's refusal stays with the page's own `error`.
+
+### D26. How many tickets one person may have is counted, not stored
+- **Problem:** one order is limited, orders are not. One account could buy a hall, ten tickets at a time.
+- **Decision:** a number per event. Each hold of a buyer counts what they have bought at this event and not given back. Nothing new is written, so a refund gives the allowance back by itself, and no counter can drift.
+- **Counted twice, in one transaction.** After the hold is in, for the reason in D11: from then on the one-hold-per-buyer index keeps the buyer's other requests out. Counted only before it, two requests at once both pass, which a test shows.
+  And before a seat is locked, or an account that is refused could keep seats from others just by asking on. The second count costs one lookup in an index.
+- **Said before the wait.** Whoever has the most is told so when they want to join the waiting room, not after 40 minutes in it. Before sales open nobody can have bought, so the crowd at an opening does not reach the database for this.
+- **The codes:** `hold.person_limit` with `max` and `left`, and `hold.admission_used` for a second purchase in one turn (D11). A limit outside 1 to 50, or below what one order may have, is `event.invalid_person_limit`.
+- **On in the organizer's form, at 10. Off in the API** when it is left out, so programs that use it today change nothing. Sales at the box office and with an API key have no buyer and do not count.
+- **Alternative:** a table with a count per person. One more row to lock on every hold, and one more thing to put right after a refund.
+- **Cost:** it counts accounts, not people. It makes a second account necessary, and 3b makes that one cost something.
+- **The lookup** needs event and buyer in one index. With the event alone Postgres could read every hold of the sale, 200,000 of them in 15 ms on each hold, so `holds_event_buyer_idx` takes the place of `holds_event_idx`.
+
+### D27. Ten holds in a row without paying are enough
+- **Problem:** one account can keep seats off sale for ever, for free: hold, let the time run out, hold again.
+- **Decision:** after ten holds that were not paid the next one is refused (`hold.too_many_unpaid`). Holds count for as long as twenty of them take, and at least an hour: 2 hours 40 minutes when one lasts eight minutes.
+  Letting go counts like running out, or a program would let go one second earlier.
+- **Why it goes by the time a hold lasts:** "ten in an hour" was the first version, and only seven holds of eight minutes fit into an hour, so it never refused anybody. Two reviews found it; the test had used holds of one minute.
+- **Counted per event and account,** in the same question as D26.
+- **Cost:** somebody who changes their mind ten times has to wait. One account can still keep an order of seats off sale for half of the time, and two that take turns for all of it. The check of 3b is what makes accounts cost something.
+
+### D28. Speed rules: a key, an address, an account
+| Who | How much | Where it is counted |
+|---|---|---|
+| An address. IPv6 by its first 64 bits, which is one connection | `RATE_LIMIT_PER_MINUTE`, 1,200 | Valkey, before anything else |
+| An API key | The same number once more | Valkey, after the key was found and before its request does anything |
+| An account at the gate, for places and admissions together | 10 in 10 seconds | In the gate's own memory |
+
+- **Why the key too:** a customer's servers have many addresses, and one address may be an office. Each rule stops what the other cannot see.
+- **When Valkey is not there** both rules of the API let everyone through at once. They used to wait for it first, 13 to 15 seconds for each request.
+- **The gate counts in memory,** because a count in Valkey would cost as much as the question it saves. The room's public state is not limited: it is one answer for everybody.
+- **The page takes it calmly:** it waits 10 seconds and asks again by itself, and a place in the queue is never lost over it.
+- **Cost:** a fixed window lets twice as much through around its end, N gates allow N times as much, and an organization with many keys has the allowance as many times.
+
+### D29. What cannot be read is not a no
+- **Problem:** an answer of Razorpay or Stripe that we could not read counted as a refusal. A refund was then marked "failed" though the money may have moved. An audit found it, and a test showed it.
+- **Decision:** a refusal is an answer about what we asked for: 400, 402, 404 or 422, in the provider's own words. Everything else is asked again under the same name, which never refunds twice: a key that was changed, a limit, a server
+  in between, a redirect, an answer nobody can read. Payouts follow the same rule.
+- **At the same time** the calls to both went from `fetch` to axios, chosen by the owner (`phase-2.md`, D13), and redirects are no longer followed: one would have carried the payment and our key somewhere else.
+  For the same reason axios may not take the proxy it finds in the environment.
+- **Mail** gives up after 10 seconds on a server that cannot be reached or does not greet, because emails go out one after another. Once the server has the mail we wait as long as it takes: whoever gives up then sends the same mail again.
+- **Cost:** with a wrong key a refund stays "on its way" and is tried again, instead of failing at once. That is what we want when the key is put right, and the log says why.
+
+### D30. Only our code sends a form
+- **Decision:** the same few lines that remember a press also stop the browser from sending a form by itself.
+- **Why:** on `/login`, Enter before the code was there made the browser load `/login?email=...&password=...`. The password was then in the history, in the log of every server on the way, and on the screen.
+  One rule for the whole site also covers the next form somebody writes.
+- **`method="post"` as well** on the two forms with a password, for a browser that runs no code of ours. On its own it would not be enough: it must not be forgotten once, and the browser would still leave the page and lose what was typed.
+- **Cost:** without JavaScript no form works. That was so before.
 
 ## 5. How it is proven
 
@@ -339,11 +393,23 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | A slip stops its time under the mouse and goes by itself, a failed one leaves a stub that gives its words back | Browser test, phone and desktop (`apps/web/e2e/toasts.spec.ts`) |
 | Copying says so on the button without moving it, and works without a clipboard | `apps/web/e2e/copy.spec.ts` |
 | Lists open from below on a phone and at their field on a wide screen, and the page moves up when there is too little room | `apps/web/e2e/lists.spec.ts`, unit tests of `drop-place.ts` |
+| A press on a list or "Pick seats" before its code is there is done once, and the filters keep their choice and the keyboard's place | Unit test (`early-press.spec.ts`), browser tests with the code held back, phone and desktop (`lists.spec.ts`, `states.spec.ts`) |
+| What is typed into a form before its code is there goes nowhere, and a password stays out of the address without any code of ours too | `states.spec.ts`, phone and desktop: login, signup, sign-in, new password |
+| The pressed button is busy until the next page is there, so a venue and a draft are saved once | `apps/web/e2e/organizer.spec.ts` |
 | While a list is open the page behind it cannot be reached, and the keyboard goes back to its control | `apps/web/e2e/lists.spec.ts`, `explore.spec.ts` |
 | Names of drawn buttons reach mouse and keyboard, explanations also a finger | `apps/web/e2e/explanations.spec.ts` |
 | A wrong field says it in our words under itself, never in the browser's box, and the button below does not move | Unit test (`field-problem.spec.ts`), browser test, phone and desktop (`apps/web/e2e/fields.spec.ts`) |
 | Sounds follow their switch, which the device remembers, and stay away from a hidden tab, an entry code and a payment window | Unit tests (`sound.spec.ts`), browser test, phone and desktop (`apps/web/e2e/sounds.spec.ts`) |
 | Whoever is signed out at the checkout can sign in and pay for the same tickets | `apps/web/e2e/states.spec.ts` |
+| Nobody gets more tickets than one person may have, whatever they buy, let go or give back, also with two requests at once | Property test (`apps/api/test/inventory.property.test.ts`) and `apps/api/test/buyer-limits.e2e.test.ts` |
+| Box office and API sales are not limited, and a refund gives the allowance back | `buyer-limits.e2e.test.ts` |
+| Whoever has the most is told before the wait, and led to their tickets | `waiting-room.e2e.test.ts`, browser test, phone and desktop (`apps/web/e2e/buy-tickets.spec.ts`) |
+| The eleventh unpaid hold is refused, for as long again as the ten took, whether a hold lasts eight minutes or thirty | `buyer-limits.e2e.test.ts` |
+| Each key and each address has its own allowance, and without Valkey nobody waits | `apps/api/test/http-protections.e2e.test.ts` |
+| An account that asks the gate too often waits, and nobody else does | `apps/gate/test/gate.test.ts` |
+| A refund whose answer is lost is asked for again, also when the key was changed in between, and the money moves once | `apps/api/test/checkout.e2e.test.ts` |
+| No error of a payment company carries our keys, a silent one is given up on, and neither a redirect nor a proxy from the environment is followed | `apps/api/test/payment-providers.test.ts` |
+| A mail server that does not greet is given up on, one that has our mail is waited for | Unit test (`mail.service.spec.ts`) |
 | 1M people in one queue with a flat load on the API | Not yet: `load/`, on a quiet laptop, part 4 |
 
 ## 6. What `PLAN.md` said before
@@ -354,7 +420,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | Position over a live connection | One public answer, asked for every few seconds | D2 |
 | Sorted sets in Valkey | Two counters and a computed shuffle | D3 |
 | Ed25519 admission tokens | HMAC with one secret | D4 |
-| Bound to passkey and device | Bound to the signed-in account | Buyers may also sign in with a mailed code. Shield weighs which one it was |
+| Bound to passkey and device | Bound to the signed-in account | Buyers may also sign in with a mailed code. The limit per person counts accounts, and 3b makes each account cost something |
 
 ## 7. Known limits
 
@@ -363,16 +429,19 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - A refund that was refused is tried again for all refunds of an order at once, and the page does not know why the provider refused it.
 - Changing the bank account pauses payouts for 24 hours before the provider is asked, so a refused change pauses them too. The page says so.
 - Slips, names, explanations and sounds were not tried with a screen reader, in Safari or on a real phone. Whether a phone on silent really plays the sounds was not tried either.
-- Accounts are free, so one person can make several. That is what part 3 is for: until then the queue is fair between accounts, not between people.
+- Accounts are free, so one person can make several. The limits of part 3a hold for each account. Until 3b makes an account cost something, the queue is fair between accounts, not between people.
 - If Valkey loses its data, the queue starts again and everyone joins anew. It needs saving to disk and a replica in production.
 - Nobody is told outside the page that it is their turn. A phone may put a hidden tab to sleep, and then the turn waits, but tickets keep selling. A push message or mail needs its own decision.
 - Someone far back is not told how small their chance is. The page says how many are ahead, not how many places are left.
-- Every pass still costs one small Postgres query, for the store's name in the address. The crowd that joins at the opening is what part 4 has to measure.
+- Every pass still costs one small Postgres query, for the store's name in the address, and a second one once sales are open at an event with a limit for each person. The crowd that joins at the opening is what part 4 has to measure.
 - An organization's open rooms are reported one after the other. With hundreds open at the same time, its own queues slow down; others do not.
 - With few holds in two seconds, one slow one counts as slow for all of them, and that queue takes some seconds to get its speed back. Part 4 tunes the numbers.
 - The organizer's sales figures join orders and ledger lines. Right after a burst of orders Postgres still plans with old statistics, and a
   bad plan took seconds with only 400 orders in the demo. Part 4 keeps the organizer's page open while the crowd buys.
 - The gate writes no traces yet, and does not limit requests by address. What it answers without a signed note comes from memory and is
-  meant for a CDN; asking for an admission again and again costs about half a millisecond each, and speed rules for that come with part 3.
+  meant for a CDN. A request it refuses for its speed still costs the check of its note, a small part of a millisecond.
+- The gate keeps the ids of the accounts that asked in the last seconds in its memory, to count them, and forgets them with the next one. They are written nowhere.
+- Pages that our own web server renders share one address, and with it 1,200 requests a minute for everybody. That has to change before a real sale (`phase-4.md`, section 6).
+- There are no refunds for a part of an order. If they come, the count of D26 has to know them: it takes the whole order.
 - We know the seed before opening. The published hash shows that it did not change, not that nobody of ours looked at it.
 - On Explore the row with a buyer's next ticket comes after the events, and pushes them down by 76 px (138 px on a phone). Whether there is one is only known once the API has answered.

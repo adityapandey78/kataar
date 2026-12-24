@@ -59,6 +59,8 @@ export interface ShowSales {
   description: string | null;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  /** For all orders of one buyer together. Null: no limit. */
+  maxTicketsPerPerson: number | null;
   sections: SectionSales[];
   /** Null for someone who may not see orders, and before the first paid sale. */
   money: Receipt | null;

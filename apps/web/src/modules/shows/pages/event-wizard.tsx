@@ -169,7 +169,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
     body.current?.querySelector('input')?.focus();
   };
 
-  const finish = (id: string, news: News) => {
+  const finish = ({ id, news }: { id: string; news: News }) => {
     tell(id, news);
     guard.release();
     router.replace(`/dashboard/shows/${id}`);
@@ -185,7 +185,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
       return leaveField(unfinished);
     }
     setRefusal(null);
-    await saving.run(async () => {
+    await saving.run(async (): Promise<{ id: string; news: News }> => {
       let saved = draft;
       const says = isNew ? draftSaved(name) : changesSaved(name);
       try {
@@ -197,26 +197,27 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
         if (error instanceof ApiError && error.code === 'event.starts_in_past') {
           // Its clock counts, not this one: by that clock the start is over, which leads back to the first step
           setNow(startOf(form, venue)!);
-          return leaveField('details');
+          leaveField('details');
+        } else {
+          announceFailed(about, says, error);
+          setRefusal({ words: reasonFor(error, says, messageOf), lookUnderDrafts: isNew && isUnanswered(error) });
         }
-        announceFailed(about, says, error);
-        setRefusal({ words: reasonFor(error, says, messageOf), lookUnderDrafts: isNew && isUnanswered(error) });
-        return;
+        throw error; // there is no page to go to
       }
       if (!publish) {
         announceDone(about, says, saved);
-        return finish(saved.id, { kind: isNew ? 'draft' : 'changed' });
+        return { id: saved.id, news: { kind: isNew ? 'draft' : 'changed' } };
       }
       const sale = onSale(name, opening === null ? null : formatDayTime(new Date(opening).toISOString(), venue.timezone));
       try {
         await publishShow(saved.id, saved.version);
         announceDone(about, sale, saved);
-        finish(saved.id, { kind: 'on_sale' });
+        return { id: saved.id, news: { kind: 'on_sale' } };
       } catch (error) {
         announceFailed(about, sale, error);
-        finish(saved.id, { kind: 'not_on_sale', error });
+        return { id: saved.id, news: { kind: 'not_on_sale', error } };
       }
-    });
+    }, undefined, { leave: finish });
   };
 
   const name = form.name.trim();
@@ -300,7 +301,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
             </Notice>
           </div>
         )}
-        <div className="step-buttons">
+        <div className="step-buttons flex-wrap">
           {at > 0 && (
             <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
               Back
@@ -311,7 +312,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
               <Button tone="quiet" className="ml-auto" busy={saving.busy && !asking} onClick={() => void save(false)}>
                 {isNew ? 'Save as draft' : 'Save changes'}
               </Button>
-              <Button disabled={saving.busy} onClick={() => setAsking(true)}>
+              <Button className="max-sm:grow" disabled={saving.busy} onClick={() => setAsking(true)}>
                 <People />
                 Put on sale
               </Button>

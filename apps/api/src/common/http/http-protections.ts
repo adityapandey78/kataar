@@ -1,12 +1,10 @@
-import { Logger } from '@nestjs/common';
+import { normalizeIP } from '@better-auth/core/utils/ip';
 import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
 import { PAYMENT_PROVIDER_NAMES } from '@kataar/shared';
 import type { Env } from '@/config/env.js';
-import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
-import { describeError } from '@/common/errors/describe-error.js';
+import { countRequest, tooManyRequests } from '@/common/http/rate-limit.js';
 
-const RATE_LIMIT_WINDOW_SECONDS = 60;
 /** Load balancers call these constantly; limiting them would take healthy instances out of rotation. */
 const HEALTH_PATHS = ['/healthz', '/readyz'];
 /**
@@ -36,28 +34,18 @@ export function registerHttpProtections(fastify: FastifyInstance, env: Env, valk
     reply.headers(headers);
   });
 
-  const limit = env.RATE_LIMIT_PER_MINUTE;
-  if (limit === 0) return;
-  const logger = new Logger('RateLimit');
-
-  // ponytail: one fixed 60 s window per client address. Per-API-key and sliding limits come with Shield
-  // (PLAN.md, phase 5). Behind a load balancer, set Fastify's trustProxy so request.ip is the real client. Pages
-  // rendered by the web server all count as its one address: before launch it has to pass on the visitor's, with proof.
+  // API keys have a limit of their own as well, in PrincipalGuard. Behind a load balancer, set Fastify's trustProxy so
+  // request.ip is the real client. Pages rendered by the web server all count as its one address: before launch it has
+  // to pass on the visitor's, with proof.
   fastify.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?', 1)[0] ?? '';
     if (UNLIMITED_PATHS.has(path)) return;
-    const key = `ratelimit:ip:${request.ip}`;
-    try {
-      const count = await incrementWithExpiry(valkey, key, RATE_LIMIT_WINDOW_SECONDS);
-      if (count <= limit) return;
-      const retryAfter = Math.max(1, await valkey.ttl(key));
-      return reply
-        .code(429)
-        .header('retry-after', String(retryAfter))
-        .send({ statusCode: 429, code: 'rate_limited', message: 'Too many requests came from your network. Others who share it count too. Wait a minute, then try again.' });
-    } catch (error) {
-      // Fail open: a Valkey hiccup must not take the whole API down.
-      logger.warn(`Rate limit check skipped: ${describeError(error)}`);
-    }
+    // One IPv6 client has a whole /64 network to pick addresses from, so that counts as one address.
+    const wait = await countRequest(valkey, `ratelimit:ip:${normalizeIP(request.ip)}`, env.RATE_LIMIT_PER_MINUTE);
+    if (wait === 0) return;
+    return reply
+      .code(429)
+      .header('retry-after', String(wait))
+      .send(tooManyRequests('Too many requests came from your network. Others who share it count too. Wait a minute, then try again.'));
   });
 }
