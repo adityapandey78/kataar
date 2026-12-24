@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 import { FAKE_RAZORPAY, FakePaymentProviders, type WebhookDelivery } from '../../api/test/fakes/payment-providers.ts';
+import { FakeTurnstile } from '../../api/test/fakes/turnstile.ts';
 import { MAIL_URL, PASSWORD, until } from './client.ts';
 import { crowd } from './crowd.ts';
 import { queue } from './queue.ts';
@@ -22,6 +23,7 @@ for (const file of ['.env', '.env.example']) if (existsSync(new URL(file, ROOT))
 const { API_URL = '', WEB_URL = '' } = process.env;
 
 const fake = await FakePaymentProviders.start();
+const turnstile = await FakeTurnstile.start();
 await startPaymentWindow();
 const dev = spawn('pnpm', ['dev'], {
   cwd: ROOT,
@@ -32,6 +34,7 @@ const dev = spawn('pnpm', ['dev'], {
     RAZORPAY_KEY_ID: FAKE_RAZORPAY.keyId,
     RAZORPAY_KEY_SECRET: FAKE_RAZORPAY.keySecret,
     RAZORPAY_WEBHOOK_SECRET: FAKE_RAZORPAY.webhookSecret,
+    ...turnstile.env,
     NEXT_PUBLIC_DEMO_BUYER_EMAIL: ASHA.email,
     NEXT_PUBLIC_DEMO_ORGANIZER_EMAIL: MEERA.email,
     NEXT_PUBLIC_DEMO_PASSWORD: PASSWORD,

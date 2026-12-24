@@ -78,6 +78,12 @@ export const descriptionSaved = (name: string): Says => ({
   unsure: unsureIfSaved(`the description of ${name}`),
 });
 
+export const typeSaved = (name: string): Says => ({
+  done: { words: `Saved: what ${name} is`, spoken: `Saved. Buyers find ${name} in its new place within a minute.` },
+  failed: { words: `Not saved: what ${name} is`, spoken: `What ${name} is was not saved.` },
+  unsure: unsureIfSaved(`what ${name} is`),
+});
+
 export function venueSaved(name: string): Says {
   const { words } = unsureIfSaved(name);
   return {

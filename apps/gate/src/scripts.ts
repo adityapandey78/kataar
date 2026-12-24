@@ -1,4 +1,4 @@
-// What has to happen in one piece in Valkey. Every script also says when its keys may go, in ARGV[1].
+// What has to happen in one piece in Valkey. Every script also says when its keys may go: in ARGV[1], and for the waits in ARGV[8] of ADMIT.
 
 const KEEP = `
   for _, key in ipairs(KEYS) do redis.call('PEXPIREAT', key, ARGV[1]) end`;
@@ -21,14 +21,14 @@ export const JOIN = `
 export const DRAW = `
   redis.call('HSETNX', KEYS[1], 'size', redis.call('GET', KEYS[2]) or 0)${KEEP}`;
 
-// KEYS: queue, event, admitted, inside, calls. ARGV: now, how far a gate's clock may be behind. For an opening that was moved after
+// KEYS: queue, event, admitted, inside, calls, waits. ARGV: now, how far a gate's clock may be behind. For an opening that was moved after
 // the draw: everyone who has a number by then is to be in the next one. The seed stays, so that nobody's place becomes worthless.
 export const UNDO_DRAW = `
   local event = redis.call('GET', KEYS[2])
   local opensAt = event and cjson.decode(event).opensAt
   if type(opensAt) ~= 'number' or opensAt <= tonumber(ARGV[1]) + tonumber(ARGV[2]) then return end
   redis.call('HDEL', KEYS[1], 'size', 'called', 'arrived', 'rate')
-  redis.call('DEL', KEYS[3], KEYS[4], KEYS[5])`;
+  redis.call('DEL', KEYS[3], KEYS[4], KEYS[5], KEYS[6])`;
 
 // KEYS: queue, calls. ARGV: keep until, called before, called now, rate, the oldest call to remember, now, this call.
 // Only one of two processes that read the same number may raise it.
@@ -38,7 +38,8 @@ export const CALL = `
   redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', ARGV[5])
   redis.call('ZADD', KEYS[2], ARGV[6], ARGV[7])${KEEP}`;
 
-// KEYS: admitted, inside, places, queue. ARGV: keep until, buyer, number, now, until, how many may be inside.
+// KEYS: admitted, inside, places, queue, waits. ARGV: keep until, buyer, number, now, until, how many may be inside, how many minutes
+// they have waited since the opening (empty for whoever was not in the draw), until when to keep the waits.
 // Answers until when they may choose, or why not. A place lets its buyer in once. Another process may have undone the draw.
 export const ADMIT = `
   if redis.call('HEXISTS', KEYS[4], 'size') == 0 then return 'not_called' end
@@ -54,4 +55,6 @@ export const ADMIT = `
   redis.call('HSET', KEYS[1], ARGV[2], ARGV[5])
   redis.call('ZADD', KEYS[2], ARGV[5], ARGV[2])
   redis.call('HINCRBY', KEYS[4], 'arrived', 1)${KEEP}
+  if ARGV[7] ~= '' then redis.call('HINCRBY', KEYS[5], ARGV[7], 1) end
+  redis.call('PEXPIREAT', KEYS[5], ARGV[8])
   return ARGV[5]`;

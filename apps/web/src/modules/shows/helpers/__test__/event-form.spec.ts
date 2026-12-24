@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, limitWords, minorToPrice, openingErrors, pricesBack, priceToMinor, reachable, startOf, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup } from '@/modules/shows/services/shows-api';
 
@@ -9,7 +10,7 @@ const now = Date.parse('2026-12-23T10:00:00Z');
 const form: EventForm = {
   ...EMPTY_EVENT,
   name: ' Trial ',
-  category: 'music',
+  type: 'stand-up',
   date: '2027-01-10',
   time: '19:30',
   venueId: 'v',
@@ -18,6 +19,9 @@ const form: EventForm = {
 /** The draft the API keeps of what it was sent. */
 const savedAs = (body: EventBody): Setup => ({
   ...body,
+  type: body.type ?? null,
+  suggestedType: body.suggestedType ?? null,
+  category: 'other',
   description: body.description ?? null,
   salesOpenAt: body.salesOpenAt ?? null,
   maxTicketsPerPerson: body.maxTicketsPerPerson ?? null,
@@ -161,7 +165,7 @@ describe('the steps', () => {
 
   it('refuse a time that has passed', () => {
     expect(errorsIn('details', { ...form, date: '2026-12-23', time: '15:30' }, venue, now)).toEqual({ time: 'That time has passed. Choose a later one.' });
-    expect(Object.keys(errorsIn('details', EMPTY_EVENT, null, now))).toEqual(['name', 'category', 'date', 'time']);
+    expect(Object.keys(errorsIn('details', EMPTY_EVENT, null, now))).toEqual(['name', 'type', 'date', 'time']);
   });
 });
 
@@ -170,7 +174,7 @@ describe('what the API is sent', () => {
     expect(toBody(form, venue)).toEqual({
       venueId: 'v',
       name: 'Trial',
-      category: 'music',
+      type: 'stand-up',
       startsAt: '2027-01-10T14:00:00.000Z',
       holdTtlSeconds: 480,
       maxTicketsPerHold: 10,
@@ -181,6 +185,21 @@ describe('what the API is sent', () => {
         { name: 'Sides', priceMinor: 90_050, currency: 'INR', sectionIds: ['b', 'c'] },
       ],
     });
+  });
+
+  it('has a word of the organizer when no type fits, and asks for that word', () => {
+    const own = { ...form, type: SOMETHING_ELSE, ownType: ' Kite flying ' } as const;
+    const body = toBody(own, venue);
+    expect(body).toMatchObject({ suggestedType: 'Kite flying' });
+    expect(body).not.toHaveProperty('type');
+    expect(toBody(fromSetup(savedAs(body), venue), venue)).toEqual(body);
+    expect(errorsIn('details', own, venue, now)).toEqual({});
+    expect(errorsIn('details', { ...own, ownType: ' ' }, venue, now)).toEqual({ ownType: 'Tell us in a word or two what it is.' });
+  });
+
+  it('asks again what a draft is that was made before there were types', () => {
+    const old = fromSetup({ ...savedAs(toBody(form, venue)), type: null, category: 'music' }, venue);
+    expect(errorsIn('details', old, venue, now)).toEqual({ type: 'Choose what it is, so buyers can find it.' });
   });
 
   it.each([

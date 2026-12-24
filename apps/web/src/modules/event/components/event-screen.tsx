@@ -7,7 +7,7 @@ import { Headline } from '@/common/components/headline';
 import { Rupee, Ticket } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { TextLink } from '@/common/components/text-link';
-import { CATEGORIES } from '@/common/constants/categories';
+import { categoryOf, labelOf } from '@/common/helpers/event-label';
 import { eventDate, formatDateTime, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { LONG_LIST } from '@/modules/event/constants';
@@ -89,8 +89,8 @@ export function EventScreen(props: EventScreenProps) {
       <EventFrame eventId={event.id} name={event.name} low={waits}>
         <Headline max={18}>{event.name}</Headline>
         <EventFacts
-          icon={CATEGORIES[event.category].Icon}
-          category={CATEGORIES[event.category].one}
+          icon={categoryOf(event.category).Icon}
+          category={labelOf(event)}
           date={
             <>
               {weekday}, {day} {month} {year}

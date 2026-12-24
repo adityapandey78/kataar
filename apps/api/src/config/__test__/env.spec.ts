@@ -29,6 +29,7 @@ describe('loadEnv: payments', () => {
   it.each([
     ['Razorpay', { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'secret' }],
     ['Stripe', { STRIPE_SECRET_KEY: 'sk_test_x' }],
+    ['Turnstile', { TURNSTILE_SITE_KEY: 'site_key' }],
   ])('refuses to start with only some of the %s credentials', (name, credentials) => {
     expect(() => loadEnv({ ...required, ...credentials })).toThrow(`${name} needs all of its credentials, or none`);
   });

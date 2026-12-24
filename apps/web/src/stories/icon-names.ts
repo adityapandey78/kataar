@@ -36,5 +36,5 @@ export const MEANINGS: Readonly<Record<string, Partial<Record<IconName, string>>
     SoundOff: 'Sound is off',
   },
   States: { Alert: 'Failed, needs you. Always amber', Info: 'What is wrong with a field, refunded', Help: 'What is this?', Offline: 'No connection' },
-  Categories: { Music: 'Music', Comedy: 'Comedy', Theatre: 'Theatre', Dance: 'Dance', Sports: 'Sports', Festivals: 'Festivals', Workshops: 'Workshops', Talks: 'Talks', Other: 'Other' },
+  Categories: { Music: 'Music', Nightlife: 'Nightlife', Comedy: 'Comedy', Theatre: 'Theatre', Dance: 'Dance', Sports: 'Sports', Outdoors: 'Outdoors', Festivals: 'Festivals', Workshops: 'Workshops', Food: 'Food', Talks: 'Talks', Exhibitions: 'Exhibitions', Other: 'Other' },
 };

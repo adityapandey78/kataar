@@ -19,6 +19,7 @@ import { buyerRecord, findActiveHold, lockHold, ownHold } from '@/modules/invent
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
+import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
 /** How many expired holds one transaction takes back, and how many of those one call does at most. */
 const RECLAIM_BATCH = 100;
@@ -38,13 +39,16 @@ export class HoldsService {
     private readonly liveSeats: LiveSeats,
     private readonly admissions: Admissions,
     private readonly speed: HoldSpeed,
+    private readonly botCheck: BotCheck,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** `admission` is what the gate gave a buyer who waited, for an event with a waiting room. */
-  async place(principal: Principal, eventId: string, input: PlaceHoldDto, admission?: string) {
+  /** `admission` is what the gate gave a buyer who waited, for an event with a waiting room. `check` is what their browser has solved. */
+  async place(principal: Principal, eventId: string, input: PlaceHoldDto, { admission, check }: { admission?: string; check?: string } = {}) {
     const buyerId = buyerScope(principal, 'sale.operate');
     const admittedAt = buyerId === null ? null : await this.admissions.admittedAt(admission, eventId, buyerId);
+    // Whoever waited has solved it before. For the others it comes before Postgres is asked anything about the event
+    if (buyerId !== null && admittedAt === null) await this.botCheck.require(eventId, buyerId, check);
     const place = () => this.placeOrReclaim(principal.orgId, eventId, buyerId, input, admittedAt);
     if (buyerId === null || admittedAt === null) return place();
 

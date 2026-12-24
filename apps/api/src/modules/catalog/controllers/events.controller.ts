@@ -3,7 +3,7 @@ import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 
@@ -55,5 +55,11 @@ export class EventsController {
   @Put(':id/description')
   describe(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeDescriptionDto) {
     return this.events.describe(principal, id, body.description);
+  }
+
+  /** At any time too: it moves the event to another list and changes nothing that somebody bought. */
+  @Put(':id/type')
+  changeType(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeTypeDto) {
+    return this.events.changeType(principal, id, body);
   }
 }

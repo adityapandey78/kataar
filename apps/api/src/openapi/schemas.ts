@@ -1,11 +1,11 @@
 import {
-  CHECKOUT_STATUSES, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, type EventAvailability, type EventSetup, HOLD_STATUSES,
-  MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type OrderList, type OrderRow, ORDER_STATUSES,
+  type CheckFigures, CHECKOUT_STATUSES, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, type FairnessReport, HOLD_STATUSES,
+  MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
   REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
 } from '@kataar/shared';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
@@ -25,6 +25,8 @@ const nextCursor = about(orNull(id), 'Send it back as `cursor` for the next page
 const page = { limit: optional(between(1, 100)), cursor: optional(id) };
 const provider = oneOf(PAYMENT_PROVIDER_NAMES);
 const category = oneOf(EVENT_CATEGORIES);
+const type = name('EventType', about(oneOf(EVENT_TYPES), 'More are added over time.'));
+const suggestedType = about(short(MAX_SUGGESTED_TYPE), 'What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it.');
 const kind = oneOf(SECTION_KINDS);
 const standing = list(object<GeneralAdmissionLineDto>({ sectionId: id, quantity: atLeast(1) }), { maxItems: 20 });
 const show = object<{ id: string; name: string; startsAt: Date; timezone: string }>({ id, name: text, startsAt: time, timezone });
@@ -82,7 +84,9 @@ const eventFields = {
   venueId: id,
   name: short(MAX_EVENT_NAME),
   description: optional(short(MAX_EVENT_DESCRIPTION)),
-  category: optional(category),
+  type: optional(about(type, 'Decides the category, and where buyers find the event.')),
+  suggestedType: optional(suggestedType),
+  category: optional(about(category, 'Only for an event with neither `type` nor `suggestedType`.')),
   startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
   holdTtlSeconds: optional(about(whole, 'How long a buyer has to pay.')),
   maxTicketsPerHold: optional(whole),
@@ -95,6 +99,7 @@ export const newEvent = { dto: CreateEventDto, schema: name('NewEvent', object<C
 export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', object<ChangeEventDto>({ ...eventFields, version: optional(version) })) };
 export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
 export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
+export const newType = { dto: ChangeTypeDto, schema: object<ChangeTypeDto>({ type: optional(type), suggestedType: optional(suggestedType) }) };
 export const newOpening = {
   dto: ChangeOpeningDto,
   schema: object<ChangeOpeningDto>({ salesOpenAt: about(orNull(moment), 'Null: at once.'), waitingRoom: yesNo }),
@@ -153,6 +158,8 @@ export const event = name(
     name: text,
     description: orNull(text),
     category,
+    type: orNull(type),
+    suggestedType: orNull(text),
     startsAt: time,
     status: oneOf(EVENT_STATUSES),
     holdTtlSeconds: whole,
@@ -192,6 +199,9 @@ export const eventSales = object<ShowSales>({
   now: time,
   show: eventRow,
   description: orNull(text),
+  category,
+  type: orNull(type),
+  suggestedType: orNull(text),
   holdTtlSeconds: whole,
   maxTicketsPerHold: whole,
   maxTicketsPerPerson: orNull(whole),
@@ -204,6 +214,14 @@ export const room = object<RoomFigures>({
   waiting: about(whole, 'Joined, and not called yet.'),
   letIn: whole,
   choosing: about(whole, 'Let in, and choosing seats at this moment.'),
+});
+export const fairness = object<FairnessReport>({
+  byTickets: about(list(object<FairnessReport['byTickets'][number]>({ tickets: whole, buyers: whole })), 'How many buyers have 1 ticket, 2 tickets, and so on. Without the box office and sales with an API key.'),
+  check: about(
+    orNull(object<CheckFigures>({ asked: whole, through: whole, unchecked: about(whole, 'Let in without, because the check did not answer.') })),
+    'People at the browser check, to about one in a hundred. Null when nobody was asked, and 90 days after the last one was.',
+  ),
+  waits: about(orNull(list(object<{ minutes: number; people: number }>({ minutes: whole, people: whole }))), 'Everyone of the draw who has come in, by whole minutes since sales opened. Null until the first one has, and 90 days after the event.'),
 });
 export const availability = object<EventAvailability>({
   eventId: id,

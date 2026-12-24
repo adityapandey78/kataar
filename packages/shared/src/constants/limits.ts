@@ -2,6 +2,8 @@
 
 export const MAX_EVENT_NAME = 160;
 export const MAX_EVENT_DESCRIPTION = 2_000;
+/** What an organizer calls an event when none of our types fits. */
+export const MAX_SUGGESTED_TYPE = 40;
 export const MAX_TICKET_NAME = 80;
 export const MAX_TICKET_TYPES = 50;
 export const MAX_TICKETS_PER_HOLD = 50;

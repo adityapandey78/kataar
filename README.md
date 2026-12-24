@@ -63,7 +63,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 | `node load/viewers.mjs` | Live seat map viewers against a running API ([results](docs/benchmarks/phase-3.md)) |
 | `pnpm load:checkout` | k6 checkout load test against a running API and the fake payment provider ([results](docs/benchmarks/phase-2.md)) |
 | `pnpm --filter @kataar/api db:generate --name <change>` | Create a migration from schema changes |
-| `pnpm --filter @kataar/api db:migrate` | Apply migrations (as `kataar_owner`) |
+| `pnpm --filter @kataar/api db:migrate` | Apply migrations (as `kataar_owner`). Stops after 2 seconds with code 1 and changes nothing when a table is busy: run it again |
 | `pnpm --filter @kataar/api auth:schema` | Regenerate the auth tables after changing auth plugins |
 
 ## How tenancy works
@@ -88,8 +88,10 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/audit-events` | session (`audit.read`) | Who did what in the organization |
 | `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id`, `PUT /v1/venues/:id/map` | session or API key (`catalog.write` to create or change) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map. Only the map can be changed later, also while events there are on sale |
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
+| `PUT /v1/events/:id/description`, `PUT /v1/events/:id/type` | session or API key (`catalog.write`) | What buyers read about an event, and what it is (a `type`, or a `suggestedType` of your own when none fits). At any time, also while it is on sale |
 | `PUT /v1/events/:id/opening` | session or API key (`catalog.write`) | Moves the opening of sales, or opens them now, and switches the waiting room, as long as sales have not opened |
 | `GET /v1/events/:id/room` | session or API key | The waiting room in numbers: who joined, who waits, who was let in, who is choosing |
+| `GET /v1/events/:id/fairness` | session or API key | How fair the sale was: tickets for each buyer, the check for robots, waiting times. Counts, no names |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
 | `POST /v1/events/:id/holds` | session or API key (`sale.operate`) | Hold seats and general admission places for the event's hold time, all or nothing |
 | `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (`sale.operate`) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), or release it; refused while a checkout's payment is open |
@@ -97,8 +99,8 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/checkouts/:id` | session or API key (`order.read`) | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
 | `POST /v1/checkouts/:id/refund` | session or API key (`order.refund`) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
 | `GET /v1/store/:store`, `GET /v1/store/:store/events/:id` | public | An organizer's store (by slug): upcoming events, and one event with sections and prices |
-| `POST /v1/store/:store/events/:id/holds`, `GET/DELETE /v1/store/:store/holds/:id` | signed-in buyer | Hold tickets (one live hold per event), read or release your own hold. For an event with a waiting room, with the gate's admission in `x-kataar-admission` |
-| `POST /v1/store/:store/events/:id/room-pass` | signed-in buyer | What the gate wants to see before it lets a buyer join the event's waiting room |
+| `POST /v1/store/:store/events/:id/holds`, `GET/DELETE /v1/store/:store/holds/:id` | signed-in buyer | Hold tickets (one live hold per event), read or release your own hold. For an event with a waiting room, with the gate's admission in `x-kataar-admission`. Where the check for robots is on, it answers `shield.check_required` first, and takes the solved one in `x-kataar-check` |
+| `POST /v1/store/:store/events/:id/room-pass` | signed-in buyer | What the gate wants to see before it lets a buyer join the event's waiting room. Asks for the same check |
 | `GET /v1/store/:store/events/:id/live` | public | Seat availability as server-sent events: a snapshot, then changes twice a second |
 | `GET /v1/store/:store/events/:id/seatmap`, `GET /v1/store/:store/events/:id/sections/:id/seats` | public | The seat map, and one section's seat ids |
 | `POST /v1/store/:store/holds/:id/claim` | signed-in buyer | Take free tickets without a payment |
@@ -127,6 +129,9 @@ Everyone signs in with an emailed code first: `POST /v1/auth/email-otp/send-veri
 Payments are off until a provider has credentials: set the `RAZORPAY_*` or `STRIPE_*` test-mode keys in `.env`
 (see `.env.example`). A provider without them refuses checkouts and answers 404 on its webhook. Money is recorded in
 a double-entry ledger; decisions and reasons are in [docs/decisions](docs/decisions).
+
+The check for robots is off until `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set. `pnpm demo` and the browser tests run it against a
+local stand-in for Cloudflare.
 
 Mutating requests accept an `Idempotency-Key` header: a retry with the same key and body returns the stored response
 instead of running twice.

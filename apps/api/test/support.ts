@@ -36,6 +36,7 @@ export function testEnv(): Env {
     DBOS_SCHEMA: 'dbos',
     RAZORPAY_API_URL: 'http://127.0.0.1:1',
     STRIPE_API_URL: 'http://127.0.0.1:1',
+    TURNSTILE_API_URL: 'http://127.0.0.1:1',
   };
 }
 

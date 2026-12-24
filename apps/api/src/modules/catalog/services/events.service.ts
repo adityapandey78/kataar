@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import type { EventSetup, PublicEventStatus } from '@kataar/shared';
+import type { AuditAction, EventSetup, PublicEventStatus } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -11,13 +11,13 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, assertUnchanged, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
-import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, assertUnchanged, classify, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import type { ChangeEventDto, ChangeOpeningDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
-type EventAction = 'event.created' | 'event.updated' | 'event.published' | 'event.sales_closed' | 'event.sales_reopened' | 'event.description_changed' | 'event.opening_changed';
+type EventAction = Extract<AuditAction, `event.${string}`>;
 
 @Injectable()
 export class EventsService {
@@ -132,13 +132,25 @@ export class EventsService {
     });
   }
 
-  private checked({ venueId, name, description, category = 'other', startsAt, salesOpenAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
+  changeType(principal: Principal, eventId: string, input: ChangeTypeDto): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+    const kind = classify(input);
+
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      await lockEvent(tx, eventId);
+      await tx.update(events).set(kind).where(eq(events.id, eventId));
+      await this.recordChange(tx, principal, 'event.type_changed', eventId);
+      return findEvent(tx, eventId);
+    });
+  }
+
+  private checked({ venueId, name, description, type, category, suggestedType, startsAt, salesOpenAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
     const start = new Date(startsAt);
     const opening = salesOpenAt === undefined ? null : new Date(salesOpenAt);
     assertStartsInFuture(start, this.clock.now());
     assertSalesOpenBeforeStart(opening, start);
     // Null and not undefined, so that a change can take it away
-    return { venueId, name, description: description ?? null, category, startsAt: start, salesOpenAt: opening, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
+    return { venueId, name, description: description ?? null, ...classify({ type, category, suggestedType }), startsAt: start, salesOpenAt: opening, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
   }
 
   private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string) {
@@ -175,6 +187,8 @@ async function findEvent(tx: Tx, eventId: string): Promise<EventSetup> {
       name: events.name,
       description: events.description,
       category: events.category,
+      type: events.type,
+      suggestedType: events.suggestedType,
       startsAt: events.startsAt,
       status: events.status,
       holdTtlSeconds: events.holdTtlSeconds,

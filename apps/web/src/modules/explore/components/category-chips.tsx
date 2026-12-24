@@ -5,12 +5,15 @@ import { CATEGORIES } from '@/common/constants/categories';
 import { exploreHref } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
 
+/** "Other" is where we put what fits nowhere, and nobody looks for that. */
+const SHOWN = EVENT_CATEGORIES.filter((category) => category !== 'other');
+
 /** Links, so that each category has an address a search engine and a new tab can open. */
 export function CategoryChips({ filters, onChoose }: { filters: Filters; onChoose(next: Filters): void }) {
   return (
     <nav aria-label="Categories" className="explore-chips">
       <ul className="flex w-max gap-2 lg:w-auto lg:flex-wrap">
-        {[null, ...EVENT_CATEGORIES].map((category) => {
+        {[null, ...SHOWN].map((category) => {
           const next = { ...filters, category };
           const Icon = category ? CATEGORIES[category].Icon : Whole;
           return (

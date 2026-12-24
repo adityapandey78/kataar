@@ -11,7 +11,7 @@ import {
   Length,
   ValidateNested,
 } from 'class-validator';
-import { EVENT_CATEGORIES, type EventCategory, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
+import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
@@ -51,6 +51,19 @@ export class CreateEventDto {
   @Length(1, MAX_EVENT_DESCRIPTION)
   description?: string;
 
+  /** Decides the category. */
+  @IsOptional()
+  @IsIn(EVENT_TYPES)
+  type?: EventType;
+
+  /** When no type fits. */
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @Length(1, MAX_SUGGESTED_TYPE)
+  suggestedType?: string;
+
+  /** Only for an event with neither of the two. */
   @IsOptional()
   @IsIn(EVENT_CATEGORIES)
   category?: EventCategory;

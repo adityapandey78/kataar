@@ -204,6 +204,77 @@ test('a buyer who has the most tickets does not join the waiting room again', as
   await isLedToTheirTickets(page, 'You have 1 ticket for this event, the most for one person.');
 });
 
+declare global {
+  interface Window {
+    /** How the stand-in for Cloudflare's check behaves (`apps/api/test/fakes/turnstile.ts`). */
+    fakeCheck?: 'asks' | 'fails';
+  }
+}
+const checkThat = (page: Page, behaviour?: 'asks' | 'fails') =>
+  page.evaluate((how) => {
+    window.fakeCheck = how;
+  }, behaviour);
+
+test('a buyer whom the check wants to see answers it over the seats, or goes back to them', async ({ page, isMobile }) => {
+  const show = await showOnSale();
+  await page.clock.install();
+  await openEventSignedIn(page, show);
+  await checkThat(page, 'asks');
+  await pickSeat(page, 'A', 1);
+  const check = page.getByRole('dialog', { name: 'One quick check' });
+  const human = check.getByRole('button', { name: 'Verify you are human' });
+  await expect(human).toBeFocused();
+  await (isMobile ? check.getByRole('button', { name: 'Not now' }).click() : page.keyboard.press('Escape'));
+  await expect(check).toBeHidden();
+  await expect(page.getByText('The check comes first. Press the button again when you are ready.')).toBeVisible();
+
+  const holdTicket = page.getByRole('button', { name: 'Hold 1 ticket' });
+  await holdTicket.click();
+  await expect(human).toBeVisible();
+  await page.clock.fastForward(60_000); // as long as they like
+  await human.click();
+  await page.waitForURL('**/checkout/**');
+});
+
+test('a check that fails or is blocked is said, and the seats stay picked for another try', async ({ page }) => {
+  const show = await showOnSale();
+  await page.clock.install();
+  await openEventSignedIn(page, show);
+  await page.route('**/api.js*', (route) => route.abort());
+  await pickSeat(page, 'A', 1);
+  const blocked = page.getByText(/^The check could not load\. Turn off your ad blocker/);
+  await expect(blocked).toBeVisible();
+
+  // Neither comes nor fails
+  await page.unroute('**/api.js*');
+  await page.route('**/api.js*', () => {});
+  const holdTicket = page.getByRole('button', { name: 'Hold 1 ticket' });
+  const asked = page.waitForRequest('**/api.js*');
+  await holdTicket.click();
+  await asked;
+  await expect(blocked).toBeHidden();
+  await page.clock.fastForward(20_000);
+  await expect(blocked).toBeVisible();
+
+  await page.unroute('**/api.js*');
+  await checkThat(page, 'fails');
+  await holdTicket.click();
+  await expect(page.getByText('The check did not work. Try again.')).toBeVisible();
+
+  await checkThat(page);
+  await holdTicket.click();
+  await page.waitForURL('**/checkout/**');
+});
+
+test('the check stands before the waiting room, and not again before the seats', async ({ page }) => {
+  await openEarly(page, await showOnSale({ waitingRoom: true }), 'Sign in to join');
+  await checkThat(page, 'asks');
+  await page.getByRole('button', { name: 'Join the line' }).click();
+  await page.getByRole('button', { name: 'Verify you are human' }).click();
+  await says(page, 'It is your turn');
+  await holdSeat(page, 'A', 1);
+});
+
 test('a found seat is marked, and a seat that somebody else takes is named', async ({ page }) => {
   const show = await showOnSale();
   await openEventSignedIn(page, show);

@@ -4,7 +4,8 @@ export interface Option {
   note?: string;
 }
 
-const plain = (text: string) =>
+/** As it is compared: without accents, capitals and spaces around it. */
+export const plain = (text: string) =>
   text
     .normalize('NFD')
     .replaceAll(/\p{Diacritic}/gu, '')

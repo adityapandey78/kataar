@@ -25,6 +25,8 @@ interface Options {
   onSignedOut(): void;
   /** Null once it is no longer true. */
   onError(problem: Problem | null): void;
+  /** Sends a request, and once more with a solved check when the API asks for one. */
+  passing<Answer>(send: (check?: string) => Promise<Answer>): Promise<Answer>;
 }
 
 /** What the toast is about: joining again takes the place of having failed to. */
@@ -34,7 +36,7 @@ const codeOf = (failure: unknown) => (failure instanceof ApiError ? failure.code
 const statusOf = (failure: unknown) => (failure instanceof ApiError ? failure.status : null);
 
 /** The buyer's way through the event's waiting room, from joining it to choosing seats. */
-export function useRoom(storeSlug: string, event: EventDetails, { running, viewer, asked, onClosed, lookAgain, onSignedOut, onError }: Options) {
+export function useRoom(storeSlug: string, event: EventDetails, { running, viewer, asked, onClosed, lookAgain, onSignedOut, onError, passing }: Options) {
   const eventId = event.id;
   const email = viewer?.email ?? null;
   // Undefined until this device has been asked
@@ -175,7 +177,7 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
     setJoining(true);
     onError(null);
     try {
-      const { pass } = await getRoomPass(storeSlug, eventId);
+      const { pass } = await passing((check) => getRoomPass(storeSlug, eventId, check));
       const taken = await takePlace(eventId, pass).catch(async (failure: unknown) => {
         if (statusOf(failure) !== 429) throw failure;
         // Too many of their pages asked at once. That passes, so it is only said when it did not

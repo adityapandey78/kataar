@@ -12,6 +12,7 @@ import { ENV, type Env } from '@/config/env.js';
 import { assertEventOnSale, assertNotStarted } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
+import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
 const REPORT_MS = 2_000;
 /** For a room that opens later than this, or is closed: nothing in it changes that the gate has to know at once. */
@@ -41,6 +42,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     private readonly tenantDb: TenantDb,
     private readonly inventory: InventoryService,
     private readonly holds: HoldsService,
+    private readonly botCheck: BotCheck,
   ) {
     this.key = noteKey(env.GATE_SECRET);
   }
@@ -56,13 +58,14 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     await Promise.all(this.reporting.values());
   }
 
-  /** Proves to the gate who the buyer is. The first one to ask opens the room. */
-  async pass(buyer: Buyer, eventId: string): Promise<RoomPass> {
+  /** Proves to the gate who the buyer is, and that their browser has solved the check for bots. The first one to ask opens the room. */
+  async pass(buyer: Buyer, eventId: string, check?: string): Promise<RoomPass> {
     const { orgId, userId } = buyer;
     const event = (await this.known(orgId, eventId)) ?? (await this.open(orgId, eventId));
     const now = this.clock.now();
     assertEventOnSale(event.status);
     assertNotStarted(new Date(event.startsAt), now);
+    await this.botCheck.require(eventId, userId, check);
     // Before the opening nobody can have bought, so the crowd that waits for it does not reach Postgres.
     // Not compared with null: in a report by an API from before there were limits it is missing
     if (event.maxTicketsPerPerson && (event.opensAt ?? 0) <= now.getTime()) await this.holds.assertMayHaveMore(buyer, eventId, event.maxTicketsPerPerson);

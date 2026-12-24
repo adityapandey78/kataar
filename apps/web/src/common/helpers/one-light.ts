@@ -19,5 +19,6 @@ export function keepOneLight(): () => void {
 function inStep(animation: Animation) {
   if (!(animation instanceof CSSAnimation) || animation.animationName !== 'light' || !(animation.effect instanceof KeyframeEffect)) return;
   const place = animation.effect.target?.getBoundingClientRect();
-  if (place) animation.startTime = ((place.left + place.top * 0.3) / window.innerWidth) * CROSSING_MS - 2 * PASS_MS;
+  // A tab that was opened in the background has no width yet, and a time that is no number would break the page
+  if (place && window.innerWidth) animation.startTime = ((place.left + place.top * 0.3) / window.innerWidth) * CROSSING_MS - 2 * PASS_MS;
 }

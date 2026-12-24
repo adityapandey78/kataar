@@ -102,6 +102,18 @@ describe('storefront (e2e)', () => {
       });
     });
 
+    it('shows anyone the type of an event, but not the word its organizer has for it', async () => {
+      const { event: typed } = await publishedEvent(organizer.api, smallTheatre, { type: 'plays' });
+      const { event: own } = await publishedEvent(organizer.api, smallTheatre, { suggestedType: 'Kite flying' });
+
+      const anyone = new Client(t.http);
+      const [list, page, ownPage] = [await anyone.request('GET', store), await anyone.request('GET', `${store}/events/${typed.id}`), await anyone.request('GET', `${store}/events/${own.id}`)];
+      expect(list.json<{ events: { id: string }[] }>().events.find(({ id }) => id === typed.id)).toMatchObject({ type: 'plays', category: 'theatre' });
+      expect(page.json()).toMatchObject({ type: 'plays', category: 'theatre' });
+      expect(ownPage.json()).toMatchObject({ type: null, category: 'other' });
+      for (const { body } of [list, ownPage]) expect(body).not.toContain('Kite flying');
+    });
+
     it('says whether the venue has a map to show', async () => {
       const answers: boolean[] = [];
       for (const venue of [placedTheatre, smallTheatre]) {

@@ -68,8 +68,10 @@ belongs to them: the business tools, part 3 of Phase 4.
 
 "Selling now" is extra to the state: the event is not over and `held > 0` or `soldLastHour > 0`.
 
-**Categories**, in this order everywhere (`EVENT_CATEGORIES`): Music, Comedy, Theatre, Dance, Sports, Festivals, Workshops, Talks, Other.
-On one event the label is singular: Festival, Workshop, Talk.
+**Categories**, in this order everywhere (`EVENT_CATEGORIES`): Music, Nightlife, Comedy, Theatre, Dance, Sports, Outdoors, Festivals, Workshops, Food, Talks, Exhibitions, Other.
+An organizer chooses one of 62 **types**, such as Trek or Garba, and the category follows from it (`packages/shared/src/constants/event-types.ts`). Seven types
+are found under a second category too: Garba under Festivals and Dance. "Something else" is Other, which has no chip: such an event is under All and in the search.
+On one event the label is its type in the singular: Trek, Garba night. Without a type it is the category: Festival, Workshop, Talk.
 
 **Addresses**
 
@@ -91,7 +93,7 @@ On one event the label is singular: Festival, Workshop, Talk.
 | `/dashboard/settings/developers`, `/dashboard/settings/developers/webhooks/<id>` | organizer | API keys and webhooks | new, 3.10, 3.11 |
 | `/dashboard/settings/activity` | organizer | Who did what | new, 3.12 |
 
-No store can take these addresses (`packages/shared/src/helpers/store-slug.ts`). Reserved for later as well: `buyers`, `categories`, `checkout`, `cities`, `create`, `discover`, `orders`, `organizer`, `shows`, `venues`.
+No store can take these addresses (`packages/shared/src/helpers/store-slug.ts`). Reserved for later as well: `activities`, `artists`, `buyers`, `categories`, `checkout`, `cities`, `collections`, `create`, `discover`, `festivals`, `orders`, `organizer`, `outdoors`, `performers`, `picks`, `series`, `shows`, `venues`, `weekend`.
 
 ## 1. First page (`/`)
 
@@ -193,7 +195,7 @@ rendered on the server, so links and search engines work.
 | Order | Block | Exact content |
 |---|---|---|
 | 1 | Heading and search | "What's on", or "What's on in {city}". Search box: label "Search", placeholder "Event, venue, city or organizer" |
-| 2 | Categories | One row of chips: All, then the nine. One at a time |
+| 2 | Categories | One row of chips: All, then the twelve with a name. One at a time |
 | 3 | Filters | City, When, Price, and Sort at the far end |
 | 4 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
 | 5 | Count | "{total} events", and "Clear filters" when any is set |
@@ -208,7 +210,7 @@ never an error.
 | Filter | Choices | In the address | To the API |
 |---|---|---|---|
 | Search | free text, 80 characters at most | `q=` | `q` |
-| Category | All and nine | `category=music` | `category` |
+| Category | All and twelve | `category=music` | `category` |
 | City | "Every city", then `cities` from the answer. With search inside above 10 | `city=Jaipur` | `city` |
 | When | Any date, Today, Tomorrow, This weekend, Next 7 days, Choose dates | `when=today`, `tomorrow`, `weekend`, `week`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
 | Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500 | `price=free`, `500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
@@ -223,7 +225,7 @@ never an error.
 
 | Line | Content |
 |---|---|
-| Poster | The event's own, 4:5. Category in singular as a small label |
+| Poster | The event's own, 4:5. What it is as a small label (section 0) |
 | 1 | Name, at most 2 lines |
 | 2 | "Sat 10 Jan, 7:30 pm" |
 | 3 | "{venue}, {city}"; without a city only the venue |
@@ -268,6 +270,11 @@ and open as sheets from below. Sort moves to the count line. Search and the filt
   - *Some are left:* nothing is held and what was picked stays. "You can take 1 more ticket for this event. Your places are still picked. Remove some, then press Hold tickets again."
   - *None is left:* the seat sheet closes, what was picked is let go, and nothing can be chosen any more. "You have 4 tickets for this event, the most for one person. What you picked was not held.", with "My tickets".
 - **Held 10 times without paying, within the time of 20 holds and at least an hour:** "You have held tickets 10 times without buying. Try again later." What was picked stays.
+- **The check for robots** (`docs/decisions/phase-5.md`, D34) starts with "Hold tickets", or with joining the waiting room. Most people never see it, the button is only busy a moment longer. When it wants something, a dialog opens above
+  everything: "One quick check", "Show that you are not a robot, and we go on at once.", with "Not now". Once solved, the page goes on by itself. What was picked stays, whatever happens:
+  - *Left:* "The check comes first. Press the button again when you are ready."
+  - *Failed:* "The check did not work. Try again."
+  - *Not loaded:* "The check could not load. Turn off your ad blocker for this page, or try another browser."
 - After buying, the confirmed checkout page offers "Show ticket" first, "Back to Explore" second.
 
 The store page `/<store>` gains the header, city and category on its cards, when sales open, and what is sold out (2.3). It leads with the first event that still has tickets. When every event is sold
@@ -508,7 +515,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they s
 ### 3.3 One event (`/dashboard/shows/<eventId>`)
 
 **Question:** where is it selling, and to whom? **Permission:** any member; blocks as marked.
-**Data:** `GET /v1/events/:id/sales`, `GET /v1/orders?eventId=&limit=10`, `GET /v1/events/:id/room` and `PUT /v1/events/:id/opening` (blocks 2a and 2b).
+**Data:** `GET /v1/events/:id/sales`, `GET /v1/orders?eventId=&limit=10`, `GET /v1/events/:id/room` and `PUT /v1/events/:id/opening` (blocks 2a and 2b), `GET /v1/events/:id/fairness` (block 8).
 
 | Order | Block | Exact content | Permission |
 |---|---|---|---|
@@ -520,7 +527,9 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they s
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
+| 6a | What it is | "Garba night" and "Buyers find it under Festivals and Dance.", or the organizer's own word and "On Explore, but under no category." "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
 | 7 | Rules | "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
+| 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
 
 **Live:** follow the store's existing seat stream (`useLiveAvailability`) as a bell only. On a message, ask for `/sales` again, at most once every
 3 s. Also ask every 15 s, because a held seat that becomes sold sends no message. The hook moves to `common`.
@@ -541,7 +550,7 @@ Until the event is over, the heading has "Close sales" or "Reopen sales" (`catal
 | All taken | The label, and the line is full |
 | Over | No live mark and no refresh. Block 2 says "{sold} of {capacity} sold". No attendance: nothing scans tickets yet. While its payout is still ahead, with `payout.read`: "The money can leave from {day}." |
 
-**Phone:** 1, 2, 2a, 2b, 3, 6, 4, 5, 7. **Wide:** 2, 2a, 2b, 3, 6, 4 left; 5, 7 right.
+**Phone:** 1, 2, 2a, 2b, 3, 6, 6a, 4, 5, 7, 8. **Wide:** 2, 2a, 2b, 3, 6, 6a, 4 left; 5, 7, 8 right.
 
 **Opening.** Time left is given to the minute: "In 9 days" from two days up, then "In 5 hours and 12 minutes", "In 12 minutes", "In less than a minute", "Opening now". Then one sentence: "The waiting
 room is on. Everyone who joins before then gets a random place in line." or "There is no waiting room. Once sales open, everyone chooses at the same time." Both end with "Until then, only the box
@@ -631,12 +640,13 @@ saved, so a line under it says "The final artwork is drawn when you save." **Pho
 "Continue" is always usable. Pressing it with something missing shows every message under its field, and moves to the first one. Messages appear on
 leaving a field or on Continue, and disappear as soon as the field is right.
 
-**Step 1, Details.** Heading "What is it?"
+**Step 1, Details.** Heading "Your event"
 
 | Field | Control | Rule | Message |
 |---|---|---|---|
 | Event name | text, 160 | needed | Give the event a name. |
-| Category | select, no default, "Choose one" | needed | Choose a category, so buyers can find it. |
+| What is it? | list of the 62 types with a search that knows other words for them, "Something else" always last | needed | Choose what it is, so buyers can find it. |
+| What would you call it? | text, 40, only for "Something else" | needed then | Tell us in a word or two what it is. |
 | Date | date picker, from today to 2 years ahead | needed | Choose a date. |
 | Start time | time picker, steps of 15 minutes, any minute can be typed | needed, and in the future | Choose a start time. / That time has passed. Choose a later one. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
@@ -944,6 +954,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `event.sales_closed`, `event.sales_reopened` | closed sales for {event}, reopened sales for {event} |
 | | `event.opening_changed` | changed when sales open for {event} |
 | | `event.description_changed` | changed the description of {event} |
+| | `event.type_changed` | changed what {event} is |
 | | `venue.created` | added the venue {venue}, {capacity} places |
 | | `venue.map_changed` | changed the map of {venue} |
 | Refunds | `booking.refunded` | refunded {amount} on order {reference} |
@@ -1005,7 +1016,8 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
 | `GET /v1/venues/:id` | Principal, any member | exists. With rows, placements and stage |
 | `PUT /v1/venues/:id/map` | `catalog.write`, writes `venue.map_changed` | Every section's placement and the stage, or no sections for no map. 422 `venue.map_incomplete`, `venue.unknown_section`, `venue.invalid_placement` |
-| `POST /v1/venues`, `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | as today | exist, with `city`, `category` and `description` |
+| `POST /v1/venues`, `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | as today | exist, with `city`, `type` or `suggestedType`, and `description`. `category` alone still works |
+| `PUT /v1/events/:id/type` | `catalog.write` | exists, also while on sale. `type`, or `suggestedType` when none fits; answers the event |
 
 **Added for these screens** (both exist):
 
@@ -1201,7 +1213,7 @@ created and do not move at later starts.
 | Ritu Sen | organizer@third-bell.test | Owner of Third Bell Company |
 | Arjun Hegde | organizer@slow-hands.test | Owner of Slow Hands Studio |
 
-**Events on sale: 27,** more than a page, so "Show more" appears. Six cities, four stores, every category. All names are invented.
+**Events on sale: 27,** more than a page, so "Show more" appears. Six cities, four stores, something under every category. All names are invented.
 Two of them are not in the table, because they open later: One Night, No Encore (`rang-bhavan`) opens 5 minutes after each start of the demo and has a waiting room, where 600
 invented people join and are called with whoever tries it (`apps/web/demo/queue.ts`). First Mango Festival opens days later, without one.
 "New" is not in `shows.ts` yet. Layout: S is one standing section, C is one block of numbered chairs, P is the playhouse with stalls and circle.
@@ -1213,15 +1225,15 @@ invented people join and are called with whoever tries it (`apps/web/demo/queue.
 | 2 | Mumbai v Chennai | sports | Harbour Ground, Mumbai | 6 weeks | as today | A very large house |
 | 3 | Open Mic Sunday | comedy | The Back Room, Mumbai | 4 weeks | free | Free, numbered seats |
 | 4 | Ghazals in the Round | music | The Back Room, Mumbai | 2 weeks | ₹1,500 | Nearly gone, 55 of 60 |
-| 5 | Vinyl Night | music | Unit 9, Mumbai | 9 days | ₹600 | Sold out, 40 of 40 |
+| 5 | Vinyl Night | nightlife | Unit 9, Mumbai | 9 days | ₹600 | Sold out, 40 of 40 |
 | 6 | Kathak by Candlelight | dance | Rang Bhavan, Mumbai | 7 weeks | ₹900, ₹1,800 | Steady sales, refunds |
 | 7 | Basement Techno | music | Unit 9, Mumbai | 5 weeks | ₹1,499, ₹2,499 | On sale, nothing sold |
-| 8 | Garba on the Pier | dance | Pier Four, Mumbai | 8 weeks | ₹1,499, ₹2,499 | Asha's hold, 60 minutes |
+| 8 | Garba on the Pier | festival, dance | Pier Four, Mumbai | 8 weeks | ₹1,499, ₹2,499 | Asha's hold, 60 minutes |
 | | **Harbour Nights** (`harbour-nights`) | | | | | |
 | 9 | Sufi by the Sea | music | Lighthouse Steps, Goa | 18 days | ₹1,100 | Steady sales |
-| 10 | Late Ferry Disco | music | Ferry Shed, Goa | 33 days | ₹799 | Late night |
-| 11 | Lantern Tide (new) | festival | Long Jetty, Goa | 9 weeks | S ₹2,499, S ₹6,999 | Expensive, two standing sections |
-| 12 | Catch and Cook Morning (new) | workshop | Ferry Shed Kitchen, Goa | 12 days | S 20 places ₹2,800 | Nearly gone, 18 of 20 |
+| 10 | Late Ferry Disco | nightlife | Ferry Shed, Goa | 33 days | ₹799 | Late night |
+| 11 | Lantern Tide (new) | festival, music | Long Jetty, Goa | 9 weeks | S ₹2,499, S ₹6,999 | Expensive, two standing sections |
+| 12 | Catch and Cook Morning (new) | workshop, food | Ferry Shed Kitchen, Goa | 12 days | S 20 places ₹2,800 | Nearly gone, 18 of 20 |
 | | **Third Bell Company** (`third-bell`, new) | | | | | |
 | 13 | The Last Tram Home (new) | theatre | Third Bell Playhouse, Kolkata | 16 days | P ₹350, ₹750 | Cheap, large choice |
 | 14 | Paper Moustache (new) | theatre | Third Bell Playhouse, Kolkata | tomorrow | P ₹499 | "Tomorrow" finds it |
@@ -1229,14 +1241,14 @@ invented people join and are called with whoever tries it (`apps/web/demo/queue.
 | 16 | Nobody Asked, Didi (new) | comedy | Banyan Hall, Delhi | next Saturday | C 8 x 14 ₹499 | "This weekend" finds it |
 | 17 | Maps of a Lost River (new) | talk | Reading Room Twelve, Kolkata | 11 days | S 80 places, free | Free, standing |
 | 18 | Monsoon Footwork (new) | dance | Banyan Hall, Delhi | 38 days | C 8 x 14 ₹800 | Nothing sold |
-| 19 | Winter Courtyard Weekend (new) | festival | Old Haveli Lawn, Delhi | 45 days | S 900 places ₹1,999 | Large standing |
+| 19 | Winter Courtyard Weekend (new) | festival, exhibition | Old Haveli Lawn, Delhi | 45 days | S 900 places ₹1,999 | Large standing |
 | | **Slow Hands Studio** (`slow-hands`, new) | | | | | |
 | 20 | Block Print in a Morning (new) | workshop | Indigo Yard, Jaipur | next Sunday, 10 am | S 24 places ₹1,800 | "This weekend" finds it |
 | 21 | Blue Pottery for Beginners (new) | workshop | Indigo Yard Kiln, Jaipur | 19 days | S 16 places ₹2,200 | Sold out, 16 of 16 |
-| 22 | Night Sky for City People (new) | talk | Tin Roof Loft, Bengaluru | 8 days | S 60 places ₹149 | Cheapest paid |
-| 23 | Lotus Lake Ten K (new) | sports | Lotus Lake Track, Bengaluru | 30 days, 6 am | S 1,500 places ₹999 | Early start |
+| 22 | Night Sky for City People (new) | outdoors | Tin Roof Loft, Bengaluru | 8 days | S 60 places ₹149 | Cheapest paid |
+| 23 | Lotus Lake Ten K (new) | sports, outdoors | Lotus Lake Track, Bengaluru | 30 days, 6 am | S 1,500 places ₹999 | Early start |
 | 24 | Sitar Supper on the Terrace (new) | music | Marigold Terrace, Jaipur | 40 days | C 4 x 8 ₹12,500 | Most expensive |
-| 25 | The Great Book Swap (new) | other | Tin Roof Loft, Bengaluru | 22 days | S 60 places, free | Other |
+| 25 | The Great Book Swap (new) | other | Tin Roof Loft, Bengaluru | 22 days | S 60 places, free | "Something else" |
 
 **Not on Explore,** both of Rang Bhavan: Monsoon Jazz (music, The Back Room, 3 weeks ago, about 70% sold, one refund) and Holi on the Roof (festival, Roof Garden,
 10 weeks, draft). A few orders for each new event without a state of its own are enough. Every new event has a description of 2 or 3 sentences; so do the old ones.
@@ -1290,7 +1302,7 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
 | Explore | When | select, then date range | Any date (default), Today, Tomorrow, This weekend, Next 7 days, Choose dates |
 | Explore | Price | select | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
 | Explore | Sort | select | Soonest first (default), Lowest price first |
-| Create event | Category | select | none chosen |
+| Create event | What is it? | select with search | none chosen |
 | Create event | Date, Start time | date picker, time picker | none chosen |
 | Create event, new venue | City | select with search, own text allowed | none chosen |
 | Create event | Time to pay | select | 8 minutes |

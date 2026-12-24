@@ -9,8 +9,10 @@ export type SectionKind = (typeof SECTION_KINDS)[number];
 export const STAGE_SHAPES = ['rectangle', 'ellipse'] as const;
 export type StageShape = (typeof STAGE_SHAPES)[number];
 
-/** What an event is. One each; `other` for what does not say. */
-export const EVENT_CATEGORIES = ['music', 'comedy', 'theatre', 'dance', 'sports', 'festival', 'workshop', 'talk', 'other'] as const;
+/** Where an event stands. One each, and it follows from its type (`event-types.ts`); `other` for what does not say. In the order people see them. */
+export const EVENT_CATEGORIES = [
+  'music', 'nightlife', 'comedy', 'theatre', 'dance', 'sports', 'outdoors', 'festival', 'workshop', 'food', 'talk', 'exhibition', 'other',
+] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 
 export const DISCOVER_SORTS = ['soonest', 'price'] as const;

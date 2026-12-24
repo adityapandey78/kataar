@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, classify, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -34,6 +34,30 @@ describe('validateTicketTypes', () => {
 
   it('allows free tickets', () => {
     expect(() => validateTicketTypes(['s-1'], [tt('Free', ['s-1'], 0)])).not.toThrow();
+  });
+});
+
+describe('what an event is', () => {
+  it('takes the category from the type', () => {
+    expect(classify({ type: 'treks' })).toEqual({ type: 'treks', category: 'outdoors', suggestedType: null });
+    expect(classify({ type: 'treks', category: 'outdoors' })).toEqual({ type: 'treks', category: 'outdoors', suggestedType: null });
+  });
+
+  it('takes a category alone, as before there were types', () => {
+    expect(classify({ category: 'music' })).toEqual({ type: null, category: 'music', suggestedType: null });
+    expect(classify({})).toEqual({ type: null, category: 'other', suggestedType: null });
+  });
+
+  it('keeps a word of the organizer when no type fits', () => {
+    expect(classify({ suggestedType: 'Kite flying' })).toEqual({ type: null, category: 'other', suggestedType: 'Kite flying' });
+  });
+
+  it('refuses two answers that contradict each other', () => {
+    expect(errorCode(() => classify({ type: 'garba', category: 'dance' }))).toBe('event.wrong_category');
+    expect(errorCode(() => classify({ type: 'garba', suggestedType: 'Garba' }))).toBe('event.type_and_suggestion');
+    // Whoever calls it something of their own stands under no category
+    expect(errorCode(() => classify({ category: 'music', suggestedType: 'Kite flying' }))).toBe('event.wrong_category');
+    expect(classify({ category: 'other', suggestedType: 'Kite flying' })).toMatchObject({ category: 'other' });
   });
 });
 

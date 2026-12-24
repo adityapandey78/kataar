@@ -1,5 +1,5 @@
-import { Controller, Get, Header, Param, Post, UseGuards } from '@nestjs/common';
-import type { RoomFigures, RoomPass } from '@kataar/shared';
+import { Controller, Get, Header, Headers, Param, Post, UseGuards } from '@nestjs/common';
+import { CHECK_HEADER, type RoomFigures, type RoomPass } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import { IdempotencyExempt } from '@/common/idempotency/idempotency-exempt.decorator.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
@@ -17,8 +17,8 @@ export class RoomsController {
   @Post('room-pass')
   @IdempotencyExempt()
   @Header('cache-control', 'no-store')
-  pass(@CurrentBuyer() buyer: Buyer, @Param('eventId', UuidPipe) eventId: string): Promise<RoomPass> {
-    return this.rooms.pass(buyer, eventId);
+  pass(@CurrentBuyer() buyer: Buyer, @Param('eventId', UuidPipe) eventId: string, @Headers(CHECK_HEADER) check?: string): Promise<RoomPass> {
+    return this.rooms.pass(buyer, eventId, check);
   }
 }
 

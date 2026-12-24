@@ -7,7 +7,7 @@ const event = (id: string, more: Partial<ListedEvent> = {}): ListedEvent => ({
   name: id,
   startsAt: '2030-01-15T14:30:00.000Z',
   status: 'on_sale',
-  category: 'music',
+  category: 'music', type: null,
   salesOpenAt: null,
   venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' },
   cheapest: { priceMinor: 60_000, currency: 'INR' },

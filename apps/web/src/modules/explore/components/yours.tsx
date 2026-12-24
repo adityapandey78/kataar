@@ -50,7 +50,7 @@ function Slim({ eventId, title, detail, children }: { eventId: string; title: st
         <p className="truncate font-bold">{title}</p>
         <p className="figures text-[0.9375rem] leading-snug text-mute">{detail}</p>
       </div>
-      <div className="shrink-0 max-sm:pr-4">{children}</div>
+      <div className="shrink-0 max-sm:px-4">{children}</div>
     </section>
   );
 }

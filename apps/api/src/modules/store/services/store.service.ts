@@ -60,6 +60,7 @@ export class StoreService {
           startsAt: events.startsAt,
           status: publicStatus,
           category: events.category,
+          type: events.type,
           salesOpenAt: openingAhead(now),
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           // One currency per event, so its smallest is simply its currency
@@ -91,6 +92,7 @@ export class StoreService {
           status: publicStatus,
           description: events.description,
           category: events.category,
+          type: events.type,
           maxTicketsPerHold: events.maxTicketsPerHold,
           maxTicketsPerPerson: events.maxTicketsPerPerson,
           salesOpenAt: openingAhead(now),

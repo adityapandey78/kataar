@@ -1,4 +1,5 @@
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
+import type { EventType } from '../constants/event-types.ts';
 import type { Placement, Stage } from './seat-map.ts';
 
 /** An organizer's own venues, to choose from. */
@@ -35,6 +36,10 @@ export interface EventSetup {
   name: string;
   description: string | null;
   category: EventCategory;
+  /** Null: it never said, or none of ours fits. */
+  type: EventType | null;
+  /** What its organizer calls it when no type fits. Never shown to buyers. */
+  suggestedType: string | null;
   startsAt: Date;
   status: EventStatus;
   holdTtlSeconds: number;

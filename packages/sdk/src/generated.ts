@@ -22,7 +22,12 @@ export interface ChangedEvent {
   venueId: string;
   name: string;
   description?: string;
-  category?: 'music' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'festival' | 'workshop' | 'talk' | 'other';
+  /** Decides the category, and where buyers find the event. */
+  type?: EventType;
+  /** What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it. */
+  suggestedType?: string;
+  /** Only for an event with neither `type` nor `suggestedType`. */
+  category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** How long a buyer has to pay. */
@@ -97,7 +102,9 @@ export interface Event {
   venueId: string;
   name: string;
   description: string | null;
-  category: 'music' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'festival' | 'workshop' | 'talk' | 'other';
+  category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
+  type: EventType | null;
+  suggestedType: string | null;
   startsAt: string;
   status: 'draft' | 'on_sale' | 'closed';
   holdTtlSeconds: number;
@@ -146,6 +153,9 @@ export interface EventRow {
   } | null;
 }
 
+/** More are added over time. */
+export type EventType = 'film-and-pop' | 'indie-and-rock' | 'hip-hop' | 'electronic' | 'indian-classical' | 'ghazal-and-sufi' | 'folk-music' | 'jazz-and-blues' | 'devotional' | 'jams-and-karaoke' | 'club-nights' | 'themed-parties' | 'quiz-and-game-nights' | 'social-mixers' | 'stand-up' | 'comedy-open-mics' | 'improv-and-sketch' | 'plays' | 'musicals' | 'childrens-theatre' | 'magic-and-circus' | 'folk-theatre' | 'classical-and-folk-dance' | 'contemporary-dance' | 'social-dance' | 'matches' | 'match-screenings' | 'runs-and-rides' | 'tournaments' | 'treks' | 'camping' | 'water-sports' | 'adventure-sports' | 'nature-walks' | 'walks-and-day-trips' | 'garba' | 'holi' | 'new-year' | 'christmas' | 'celebrations' | 'music-festivals' | 'food-festivals' | 'fairs-and-markets' | 'fan-events' | 'art-and-book-festivals' | 'art-and-craft' | 'cooking' | 'photo-film-and-writing' | 'music-and-dance-classes' | 'yoga-and-wellness' | 'business-and-tech' | 'childrens-camps' | 'supper-clubs' | 'tastings' | 'feasts' | 'lectures' | 'poetry-and-storytelling' | 'conferences' | 'meetups' | 'art-and-photography' | 'immersive-shows' | 'trade-fairs';
+
 export interface Hold {
   id: string;
   eventId: string;
@@ -166,7 +176,12 @@ export interface NewEvent {
   venueId: string;
   name: string;
   description?: string;
-  category?: 'music' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'festival' | 'workshop' | 'talk' | 'other';
+  /** Decides the category, and where buyers find the event. */
+  type?: EventType;
+  /** What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it. */
+  suggestedType?: string;
+  /** Only for an event with neither `type` nor `suggestedType`. */
+  category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** How long a buyer has to pay. */
@@ -614,6 +629,18 @@ class Events {
     return this.#client.request('PUT', `/v1/events/${part(id)}/opening`, { body, ...options });
   }
 
+  /**
+   * Change what an event is, also while on sale.
+   * Send `type`, or `suggestedType` when none fits. The category follows from it.
+   */
+  changeType(id: string, body: {
+    type?: EventType;
+    /** What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it. */
+    suggestedType?: string;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/type`, { body, ...options });
+  }
+
   /** Change the description, also while on sale. */
   describe(id: string, body: {
     description: string | null;
@@ -626,6 +653,9 @@ class Events {
     now: string;
     show: EventRow;
     description: string | null;
+    category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
+    type: EventType | null;
+    suggestedType: string | null;
     holdTtlSeconds: number;
     maxTicketsPerHold: number;
     maxTicketsPerPerson: number | null;
@@ -659,6 +689,29 @@ class Events {
     choosing: number;
   }> {
     return this.#client.request('GET', `/v1/events/${part(eventId)}/room`, { ...options });
+  }
+
+  /** How fair a sale was: tickets for each buyer, the check for bots, and waiting times. */
+  fairness(id: string, options?: RequestOptions): Promise<{
+    /** How many buyers have 1 ticket, 2 tickets, and so on. Without the box office and sales with an API key. */
+    byTickets: {
+      tickets: number;
+      buyers: number;
+    }[];
+    /** People at the browser check, to about one in a hundred. Null when nobody was asked, and 90 days after the last one was. */
+    check: {
+      asked: number;
+      through: number;
+      /** Let in without, because the check did not answer. */
+      unchecked: number;
+    } | null;
+    /** Everyone of the draw who has come in, by whole minutes since sales opened. Null until the first one has, and 90 days after the event. */
+    waits: {
+      minutes: number;
+      people: number;
+    }[] | null;
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/fairness`, { ...options });
   }
 
   /** Places left in each section. */

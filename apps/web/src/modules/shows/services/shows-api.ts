@@ -1,6 +1,6 @@
-import type { EventSetup, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
+import type { EventSetup, FairnessReport, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
-import type { EventBody } from '@/modules/shows/helpers/event-form';
+import type { EventBody, KindBody } from '@/modules/shows/helpers/event-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
 
@@ -30,7 +30,9 @@ export function changeOpening(eventId: string, opening: { salesOpenAt: string | 
   const changed = api('PUT', `${pathOf(eventId)}/opening`, opening);
   return opening.salesOpenAt === null ? changed.catch(unlessOnSale(eventId, 'event.sales_opened')) : changed;
 }
+export const changeType = (eventId: string, kind: KindBody) => api('PUT', `${pathOf(eventId)}/type`, kind);
 export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
+export const fetchFairness = (eventId: string) => api<Json<FairnessReport>>('GET', `${pathOf(eventId)}/fairness`);
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
 
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);

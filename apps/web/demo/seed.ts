@@ -1,3 +1,4 @@
+import { categoryOfType } from '@kataar/shared';
 import { emptyRoom, type openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 import type { FakePaymentProviders } from '../../api/test/fakes/payment-providers.ts';
 import { Person } from './client.ts';
@@ -129,14 +130,14 @@ async function sellOut(room: Room, tickets: number, each: number, sales: string[
   for (let sold = 0, i = 0; sold < tickets; sold += each, i++) sales.push((await room.sell(CROWD[i % CROWD.length]!, Math.min(each, tickets - sold))).orderId);
 }
 
-/** Events made before events had a category, a description and a city. */
+/** Events made before events had a type, a description and a city. */
 async function describeOlder(db: Database): Promise<void> {
   for (const { store, shows } of STORES) {
-    for (const { name, category, description, city } of shows) {
+    for (const { name, type, suggestedType, description, city } of shows) {
       const { rows } = await db.query<{ venue_id: string }>(
-        `update events set category = $3, description = coalesce(events.description, $4) from organization
-         where organization.id = events.org_id and slug = $1 and events.name = $2 and events.description is null returning events.venue_id`,
-        [store.slug, name, category, description],
+        `update events set category = $3, type = $4, suggested_type = $5, description = coalesce(events.description, $6) from organization
+         where organization.id = events.org_id and slug = $1 and events.name = $2 and events.type is null and events.suggested_type is null returning events.venue_id`,
+        [store.slug, name, type ? categoryOfType(type) : 'other', type, suggestedType, description],
       );
       await db.query('update venues set city = $2 where id = any($1::uuid[]) and city is null', [rows.map((row) => row.venue_id), city]);
     }
@@ -239,7 +240,7 @@ export async function eventNamed(name: string): Promise<string> {
 
 /** Finds the show, or creates it with its first groups of guests, and returns its id. */
 async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]): Promise<{ id: string; isNew: boolean }> {
-  const { name, category, description, startsAt, venue, groupsSold, draft, queue, opensInDays } = show;
+  const { name, type, suggestedType, description, startsAt, venue, groupsSold, draft, queue, opensInDays } = show;
   for (const when of ['upcoming', 'draft', 'over']) {
     const { shows } = await owner.call<{ shows: { id: string; name: string }[] }>(`/v1/events?limit=100&when=${when}`);
     const existing = shows.find((found) => found.name === name);
@@ -251,7 +252,8 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
   const event = await owner.call<{ id: string }>('/v1/events', {
     venueId: created.id,
     name,
-    category,
+    type,
+    suggestedType,
     description,
     startsAt,
     waitingRoom: queue,

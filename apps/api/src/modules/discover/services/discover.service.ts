@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, gte, isNotNull, lt, lte, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNotNull, lt, lte, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import type { Discovery, DiscoverSort } from '@kataar/shared';
+import { alsoShownIn, type Discovery, type DiscoverSort } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { openingAhead } from '@/common/db/opening.js';
 import { events, organization, ticketTypes, venues } from '@/common/db/schema/index.js';
@@ -36,7 +36,7 @@ export class DiscoverService {
     const matches = and(
       onSale,
       q === undefined ? undefined : or(contains(events.name, q), contains(venues.name, q), contains(venues.city, q), contains(organization.name, q)),
-      category && eq(events.category, category),
+      category && or(eq(events.category, category), inArray(events.type, alsoShownIn(category))),
       city === undefined ? undefined : sql`lower(${venues.city}) = lower(${city})`,
       from === undefined ? undefined : gte(events.startsAt, new Date(from)),
       to === undefined ? undefined : lt(events.startsAt, new Date(to)),
@@ -54,6 +54,7 @@ export class DiscoverService {
           startsAt: events.startsAt,
           status: sql<'on_sale'>`${events.status}`,
           category: events.category,
+          type: events.type,
           salesOpenAt: openingAhead(now),
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           cheapest: { priceMinor: cheapest.mapWith(Number), currency },

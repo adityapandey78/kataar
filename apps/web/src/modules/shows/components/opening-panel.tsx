@@ -1,13 +1,12 @@
 'use client';
 import { useId, useState } from 'react';
 import type { HourCycle } from '@kataar/shared';
-import { Button } from '@/common/components/button';
-import { Edit } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
-import { ConfirmButton, TextButton } from '@/common/components/text-button';
+import { ConfirmButton } from '@/common/components/text-button';
 import { formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
 import { useAction } from '@/common/hooks/use-action';
+import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { type OpeningForm, OpeningTime, RoomSwitch } from '@/modules/shows/components/opening-fields';
 import { isEmpty, openingErrors, openingOf } from '@/modules/shows/helpers/event-form';
 import { roomOffNotice } from '@/modules/shows/helpers/notices';
@@ -48,14 +47,7 @@ export function OpeningPanel({ name, opensAt, startsAt, timezone, waitingRoom, j
     return (
       <Panel
         title="Opening"
-        aside={
-          mayChange && (
-            <TextButton ref={opener} aria-label="Change when sales open" onClick={start}>
-              <Edit />
-              Change
-            </TextButton>
-          )
-        }
+        aside={mayChange && <ChangeButton ref={opener} what="when sales open" onClick={start} />}
       >
         <div className="border-t border-line pt-5">
           <p className="display text-[clamp(2.5rem,11vw,4.5rem)]">{formatDateTime(opensAt, timezone)}</p>
@@ -113,14 +105,7 @@ export function OpeningPanel({ name, opensAt, startsAt, timezone, waitingRoom, j
           </div>
         )}
         {error && <Notice tone="failed">{error}</Notice>}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Button type="submit" size="small" busy={busy} disabled={!isEmpty(errors)} aria-describedby={roomOff ? roomOffId : undefined}>
-            Save
-          </Button>
-          <TextButton disabled={busy} onClick={stop}>
-            Cancel
-          </TextButton>
-        </div>
+        <SaveOrCancel busy={busy} disabled={!isEmpty(errors)} describedBy={roomOff ? roomOffId : undefined} onCancel={stop} />
       </form>
     </Panel>
   );

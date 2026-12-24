@@ -17,6 +17,7 @@ import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { mineAt } from '@/modules/event/helpers/mine';
 import { placesLeft } from '@/modules/event/helpers/places-left';
 import { holdSays, whyNotHeld } from '@/modules/event/helpers/says';
+import { useCheck } from '@/modules/event/hooks/use-check';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
@@ -48,7 +49,8 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   const here = `/${storeSlug}/events/${event.id}`;
   const askToSignIn = useCallback(() => router.push(signInPath(storeSlug, here)), [router, storeSlug, here]);
   const selling = event.status !== 'closed';
-  const waitingRoom = useRoom(storeSlug, event, { running: selling && event.waitingRoom, viewer, asked: viewer !== null || signedOut, onClosed: close, lookAgain, onSignedOut: askToSignIn, onError: setError });
+  const { passing, check } = useCheck();
+  const waitingRoom = useRoom(storeSlug, event, { running: selling && event.waitingRoom, viewer, asked: viewer !== null || signedOut, onClosed: close, lookAgain, onSignedOut: askToSignIn, onError: setError, passing });
   const opening = useOpening(event, { running: selling && !event.waitingRoom, lookAgain });
   const room = event.waitingRoom ? waitingRoom.room : null;
   const step = room?.step.name;
@@ -135,7 +137,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         .filter(([, quantity]) => quantity > 0)
         .map(([sectionId, quantity]) => ({ sectionId, quantity }));
       const seatIds = await seatIdsOf([...selection.seats]);
-      const { id, expiresAt } = await placeHold(storeSlug, event.id, { seatIds, generalAdmission }, waitingRoom.admission);
+      const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission }, { admission: waitingRoom.admission, check: solved }));
       announceDone(HOLDING, holdSays(event, ticketCount(selection)), expiresAt);
       router.push(`/${storeSlug}/checkout/${id}`); // stays busy until the page changes
     } catch (failure) {
@@ -173,38 +175,41 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   // The venue's map may be newer than this copy of its seats
   const shown = seatMap && !placed ? { ...event, hasMap: false } : event;
   return (
-    <EventScreen
-      storeSlug={storeSlug}
-      storeName={storeName}
-      event={shown}
-      signedOut={signedOut}
-      // Whoever was about to choose comes back to the seats
-      signInHref={signInPath(storeSlug, opensAt === null && room === null ? `${here}#sections` : here)}
-      opensAt={opensAt}
-      now={now}
-      // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
-      room={room && step === 'over' && viewer && !own && !ownError ? { ...room, step: { name: 'asking' } } : room}
-      going={going}
-      live={live}
-      availability={left}
-      map={seatMap && placed && { sections: placed, stage: seatMap.stage, isFree, isSelected }}
-      mapError={mapError}
-      onRetryMap={reloadMap}
-      openSection={openSection}
-      quantities={selection.quantities}
-      selection={summarize(selection, event, seatMap)}
-      busy={busy}
-      // Said at once, and by the way to those tickets as soon as that is known
-      error={error ?? (held || !refusal ? null : { text: refusal })}
-      activeHold={held && { href: `/${storeSlug}/checkout/${held.id}`, until: held.expiresAt }}
-      holdRefused={refusal !== null}
-      onOpenSection={setOpenSectionId}
-      onToggleSeat={(index) => {
-        play(isSelected(index) ? 'drop' : 'seat');
-        change(toggleSeat(selection, index, event.maxTicketsPerHold));
-      }}
-      onQuantity={(sectionId, quantity) => change(setQuantity(selection, sectionId, quantity, event.maxTicketsPerHold))}
-      onHold={() => void hold()}
-    />
+    <>
+      <EventScreen
+        storeSlug={storeSlug}
+        storeName={storeName}
+        event={shown}
+        signedOut={signedOut}
+        // Whoever was about to choose comes back to the seats
+        signInHref={signInPath(storeSlug, opensAt === null && room === null ? `${here}#sections` : here)}
+        opensAt={opensAt}
+        now={now}
+        // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
+        room={room && step === 'over' && viewer && !own && !ownError ? { ...room, step: { name: 'asking' } } : room}
+        going={going}
+        live={live}
+        availability={left}
+        map={seatMap && placed && { sections: placed, stage: seatMap.stage, isFree, isSelected }}
+        mapError={mapError}
+        onRetryMap={reloadMap}
+        openSection={openSection}
+        quantities={selection.quantities}
+        selection={summarize(selection, event, seatMap)}
+        busy={busy}
+        // Said at once, and by the way to those tickets as soon as that is known
+        error={error ?? (held || !refusal ? null : { text: refusal })}
+        activeHold={held && { href: `/${storeSlug}/checkout/${held.id}`, until: held.expiresAt }}
+        holdRefused={refusal !== null}
+        onOpenSection={setOpenSectionId}
+        onToggleSeat={(index) => {
+          play(isSelected(index) ? 'drop' : 'seat');
+          change(toggleSeat(selection, index, event.maxTicketsPerHold));
+        }}
+        onQuantity={(sectionId, quantity) => change(setQuantity(selection, sectionId, quantity, event.maxTicketsPerHold))}
+        onHold={() => void hold()}
+      />
+      {check}
+    </>
   );
 }

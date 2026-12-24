@@ -40,13 +40,18 @@ const envSchema = z
     STRIPE_API_URL: z.url().default('https://api.stripe.com'),
     STRIPE_SECRET_KEY: secret,
     STRIPE_WEBHOOK_SECRET: secret,
+    // The check for bots (Cloudflare Turnstile) is on when both keys are set.
+    TURNSTILE_API_URL: z.url().default('https://challenges.cloudflare.com/turnstile/v0'),
+    TURNSTILE_SITE_KEY: secret,
+    TURNSTILE_SECRET_KEY: secret,
   })
   .superRefine((env, context) => {
-    const providers = {
+    const services = {
       Razorpay: [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET],
       Stripe: [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET],
+      Turnstile: [env.TURNSTILE_SITE_KEY, env.TURNSTILE_SECRET_KEY],
     };
-    for (const [name, credentials] of Object.entries(providers)) {
+    for (const [name, credentials] of Object.entries(services)) {
       const set = credentials.filter(Boolean).length;
       if (set > 0 && set < credentials.length) {
         context.addIssue({ code: 'custom', message: `${name} needs all of its credentials, or none`, path: [name] });

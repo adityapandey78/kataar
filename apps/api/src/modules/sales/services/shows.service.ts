@@ -43,8 +43,8 @@ export class ShowsService {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
       const [show] = await withSales(tx, found, now, seesMoney);
       if (!show) throw new NotFoundException('Event not found');
-      const { description, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson } = events;
-      const [setup] = await tx.select({ description, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }).from(events).where(eq(events.id, eventId));
+      const { description, category, type, suggestedType, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson } = events;
+      const [setup] = await tx.select({ description, category, type, suggestedType, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }).from(events).where(eq(events.id, eventId));
       const sections = await sectionSales(tx, eventId, now);
       const [receipt] = seesMoney ? await receiptsByShow(tx, eventId) : [];
       return {

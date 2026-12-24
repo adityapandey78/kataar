@@ -9,7 +9,6 @@ import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Poster } from '@/common/components/poster';
 import { ActionLink } from '@/common/components/text-button';
-import { CATEGORIES } from '@/common/constants/categories';
 import { formatDateTime, formatDayTime } from '@/common/helpers/format';
 import { announceDone, announceFailed, reasonFor } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
@@ -22,6 +21,7 @@ import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
 import { VenueStep } from '@/modules/shows/components/venue-step';
 import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
+import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { type News, tell } from '@/modules/shows/helpers/news';
 import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
@@ -29,7 +29,7 @@ import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { changeShow, createShow, createVenue, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
 
-export const HEADINGS: Readonly<Record<Step, string>> = { details: 'What is it?', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
+export const HEADINGS: Readonly<Record<Step, string>> = { details: 'Your event', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
 /** A pause in typing this long, and the drawing follows the name. */
 const REDRAW_MS = 600;
 const NO_NAME = 'Your event';
@@ -233,7 +233,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
         name={name || NO_NAME}
         caption={
           <>
-            <p className="mt-5 min-h-6 font-bold">{form.category && CATEGORIES[form.category].one}</p>
+            <p className="mt-5 min-h-6 font-bold">{typeLabel(form.type)}</p>
             {isNew && <ArtworkNote />}
           </>
         }

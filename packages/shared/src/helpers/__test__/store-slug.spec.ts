@@ -10,7 +10,7 @@ describe('store addresses', () => {
     expect(storeSlugProblem(slug)).toBe('invalid');
   });
 
-  it.each(['dashboard', 'login', 'invitations', 'api'])('keeps %s for Kataar', (slug) => {
+  it.each(['dashboard', 'login', 'invitations', 'api', 'festivals', 'outdoors', 'series', 'weekend'])('keeps %s for Kataar', (slug) => {
     expect(storeSlugProblem(slug)).toBe('reserved');
   });
 

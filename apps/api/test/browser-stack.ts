@@ -6,16 +6,18 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { GenericContainer, Wait } from 'testcontainers';
 import { startStores } from './containers.ts';
 import { FAKE_RAZORPAY, FakePaymentProviders } from './fakes/payment-providers.ts';
+import { FakeTurnstile } from './fakes/turnstile.ts';
 
 const { API_URL = '', GATE_URL = '', WEB_URL = '', FAKE_PORT = '', MAILPIT_PORT = '' } = process.env;
 
-const [stores, mailpit, fake] = await Promise.all([
+const [stores, mailpit, fake, turnstile] = await Promise.all([
   startStores(),
   new GenericContainer('axllent/mailpit:v1.35')
     .withExposedPorts({ container: 8025, host: Number(MAILPIT_PORT) }, 1025)
     .withWaitStrategy(Wait.forHttp('/readyz', 8025))
     .start(),
   FakePaymentProviders.start(Number(FAKE_PORT)),
+  FakeTurnstile.start(),
 ]);
 await DBOS.migrate(stores.ownerDatabaseUrl, { schemaName: 'dbos', applicationRole: 'kataar_app' });
 
@@ -46,11 +48,12 @@ const api = spawn(process.execPath, ['dist/main.js'], {
     RAZORPAY_KEY_ID: FAKE_RAZORPAY.keyId,
     RAZORPAY_KEY_SECRET: FAKE_RAZORPAY.keySecret,
     RAZORPAY_WEBHOOK_SECRET: FAKE_RAZORPAY.webhookSecret,
+    ...turnstile.env,
   },
 });
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => api.kill('SIGTERM'));
 api.once('exit', () => {
   gate.kill('SIGTERM');
-  void Promise.all([stores.stop(), mailpit.stop(), fake.close()]).then(() => process.exit());
+  void Promise.all([stores.stop(), mailpit.stop(), fake.close(), turnstile.close()]).then(() => process.exit());
 });

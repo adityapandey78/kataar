@@ -74,6 +74,22 @@ test('every blank part of a page glows, slowly and in step', async ({ page }) =>
   release();
 });
 
+test('blank parts break nothing in a tab that has no width yet', async ({ page }) => {
+  await page.goto('/tickets');
+  await signInWithCode(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  // What a browser reports for a tab that was opened in the background and never shown
+  await page.addInitScript(() => Object.defineProperty(window, 'innerWidth', { get: () => 0 }));
+  const release = await holdBack(page, '**/v1/account/tickets');
+  await page.reload();
+  await expect(page.locator('.strokes').first()).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('nothing moves for somebody who asked for less movement', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const show = await showOnSale({ venue: theatreWithMap });

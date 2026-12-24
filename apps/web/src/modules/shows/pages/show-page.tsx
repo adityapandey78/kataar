@@ -27,23 +27,27 @@ import { useServerClock } from '@/common/hooks/use-server-time';
 import { orNull } from '@/common/services/api';
 import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/services/sales';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
+import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
 import { LiveMark } from '@/modules/shows/components/live-mark';
 import { OpeningPanel } from '@/modules/shows/components/opening-panel';
 import { RoomPanel } from '@/modules/shows/components/room-panel';
 import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
+import { TypePanel } from '@/modules/shows/components/type-panel';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { limitWords } from '@/modules/shows/helpers/event-form';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
 import { onSale } from '@/modules/shows/helpers/says';
-import { changeDescription, changeOpening, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
+import { changeDescription, changeOpening, changeType, fetchFairness, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
 
 /** The queue moves faster than sales do. */
 const ROOM_MS = 3_000;
+/** It adds up every sale of the event, and nobody acts on it within the minute. */
+const FAIRNESS_MS = 60_000;
 
 export function ShowPage({ eventId }: { eventId: string }) {
   const { active, can } = useAccount();
@@ -121,6 +125,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
             <SectionLines sections={sales.sections} />
           </Panel>
           {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} onSave={(words) => changeDescription(show.id, words).then(reload)} />}
+          {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(kind) => changeType(show.id, kind).then(reload)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
         </div>
         <div className="grid min-w-0 gap-12">
@@ -128,6 +133,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           <p className="text-mute">
             {limitWords(sales.maxTicketsPerHold, sales.maxTicketsPerPerson)} Seats are held for {plural(Math.round(sales.holdTtlSeconds / 60), 'minute')}.
           </p>
+          {!draft && <Fairness eventId={show.id} selling={selling} />}
         </div>
       </div>
     </Page>
@@ -242,6 +248,17 @@ function AtTheDoor({ sales: { show, now }, onChanged }: { sales: Sales; onChange
       )}
       {hasRoom && <Room {...room} opensAt={salesOpenAt} now={clock} />}
     </>
+  );
+}
+
+function Fairness({ eventId, selling }: { eventId: string; selling: boolean }) {
+  const { data: report, error, reload } = useLoaded(useCallback(() => fetchFairness(eventId), [eventId]));
+  useRefresh(reload, { every: FAIRNESS_MS, running: selling });
+  if (report) return <FairnessPanel report={report} />;
+  return error && (
+    <Panel title="Who got tickets">
+      <LoadError onRetry={reload}>{error}</LoadError>
+    </Panel>
   );
 }
 

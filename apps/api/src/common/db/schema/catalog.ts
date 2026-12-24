@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { EVENT_CATEGORIES, EVENT_STATUSES, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
+import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
 import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Lists are ordered by id: uuidv7 ids sort in creation order.
@@ -80,7 +80,12 @@ export const events = pgTable(
     venueId: uuid('venue_id').notNull(),
     name: text('name').notNull(),
     description: text('description'),
+    /** Follows from the type when there is one, and is stored so that lists can ask for it. */
     category: eventCategory('category').notNull().default('other'),
+    /** Text and not an enum, so that a new type needs no migration. Null: it never said, or none of ours fits. */
+    type: text('type').$type<EventType>(),
+    /** What its organizer calls it when no type fits. Never shown to buyers. */
+    suggestedType: text('suggested_type'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     status: eventStatus('status').notNull().default('draft'),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
@@ -104,6 +109,7 @@ export const events = pgTable(
       foreignColumns: [venues.orgId, venues.id],
     }),
     check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
+    check('events_type_or_suggestion', sql`${table.type} is null or ${table.suggestedType} is null`),
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
     check('events_person_limit_range', sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`),

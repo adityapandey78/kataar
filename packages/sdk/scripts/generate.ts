@@ -95,7 +95,10 @@ function methodOf(path: string, verb: string, { operationId, summary, descriptio
 
 /** The whole of `src/generated.ts`. */
 export function generate({ paths, components }: Document): string {
-  const types = Object.entries(components.schemas).map(([name, schema]) => `${doc([schema.description])}export interface ${name} ${fields(schema, '')}\n`);
+  const types = Object.entries(components.schemas).map(([name, schema]) => {
+    const declared = schema.type === 'object' ? `interface ${name} ${fields(schema, '')}` : `type ${name} = ${typeOf(schema)};`;
+    return `${doc([schema.description])}export ${declared}\n`;
+  });
   const groups = new Map<string, string[]>();
   for (const [path, operations] of Object.entries(paths)) {
     for (const [verb, operation] of Object.entries(operations)) {

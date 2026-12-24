@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { ADMISSION_HEADER, type StoreHome } from '@kataar/shared';
+import { ADMISSION_HEADER, CHECK_HEADER, type StoreHome } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Buyer } from '@/common/types/principal.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
@@ -47,8 +47,9 @@ export class BuyerController {
     @Param('eventId', UuidPipe) eventId: string,
     @Body() body: PlaceHoldDto,
     @Headers(ADMISSION_HEADER) admission?: string,
+    @Headers(CHECK_HEADER) check?: string,
   ) {
-    return this.holds.place(buyer, eventId, body, admission);
+    return this.holds.place(buyer, eventId, body, { admission, check });
   }
 
   @Get('holds/:id')

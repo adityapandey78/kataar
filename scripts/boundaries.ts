@@ -29,7 +29,7 @@ const MAY_IMPORT: Record<string, string[]> = {
   openapi: ['openapi', 'modules', 'common', 'config'],
 };
 /** These also run in plain Node (`pnpm demo`, the browser tests' API, the SDK), which does not know `@/`. */
-const RUN_BY_NODE = /^(packages\/|apps\/(gate\/|web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/payment-providers)\.ts$))/;
+const RUN_BY_NODE = /^(packages\/|apps\/(gate\/|web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/(payment-providers|turnstile))\.ts$))/;
 /** The only common code business rules may use: no framework, database or network. */
 const DOMAIN_MAY_USE = /\/common\/(constants|types|errors\/domain-error|events\/domain-events|mail\/mail\.service)\b/;
 

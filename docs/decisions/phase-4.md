@@ -212,8 +212,8 @@ Scanning gets its permission with its feature (Phase 6).
   someone could put prices on sale that they never saw. API clients may leave it out.
 - **Its start:** a draft may wait longer than its own date, so publishing checks the start again.
 - **Limit:** "Put on sale" on a draft's own page sends no version, so it publishes what is saved at that moment.
-- **Its description** can be changed at any time (`PUT /v1/events/:id/description`): nobody buys at a wording. The name and
-  category stay, because the name is on tickets already sold.
+- **Its description** can be changed at any time (`PUT /v1/events/:id/description`): nobody buys at a wording. The name
+  stays, because it is on tickets already sold. What it is can be changed too since Phase 5.5 (D11 there).
 - **Later:** moving the date of an event on sale, with a message to every buyer.
 
 ### D20. Our own select, date, time and question

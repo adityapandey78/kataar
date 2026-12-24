@@ -9,7 +9,7 @@ export const EventLoading = ({ eventId }: { eventId: string }) => (
     <Loading what="the event" lead>
       <BlankHeadline max={18} />
       <EventFacts
-        category={<Strokes w="5ch" />}
+        category={<Strokes w="12ch" />}
         date={
           <>
             <Strokes w="13ch" />

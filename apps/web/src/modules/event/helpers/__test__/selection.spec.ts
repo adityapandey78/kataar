@@ -8,7 +8,7 @@ const event: EventDetails = {
   name: 'Opening Night',
   startsAt: '2030-01-15T14:30:00.000Z',
   status: 'on_sale',
-  category: 'music',
+  category: 'music', type: null,
   description: null,
   salesOpenAt: null,
   now: '2027-01-01T00:00:00.000Z',
