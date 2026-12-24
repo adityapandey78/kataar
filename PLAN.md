@@ -412,7 +412,7 @@ Planned 2026-12-24 at the owner's request, first as "Event page and search", the
 
 ## 9. Local dev notes
 
-Ports already taken on this machine (SparrowCRM and Whoscout stacks): 80, 5555, 6385, 6390, 6391, 8000, 8086, 8123,
+Ports already taken on this machine: 80, 5555, 6385, 6390, 6391, 8000, 8086, 8123,
 9000, 9090, 9092, 9100, 9101, 1026, 8026. Kataar uses its own Compose project name and its own Kafka, on free
 ports: API 4100, web 3100, gate 4200, Postgres 5442, Valkey 6400, Mailpit 8030 (SMTP 1030), Grafana 3300, OTLP 4317/4318,
 Kafka 9192 (when added).

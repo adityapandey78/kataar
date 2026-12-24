@@ -1,0 +1,12 @@
+#!/bin/sh
+# To one repository, never to master, and only while strangers cannot read it. CLAUDE.md, "Where work may happen".
+case "$2" in
+  git@github.com:adityapandey78/kataar.git) ;;
+  *) echo "Refused: only git@github.com:adityapandey78/kataar.git, not $2" >&2; exit 1 ;;
+esac
+while read -r _ _ remote_ref _; do
+  [ "$remote_ref" = refs/heads/master ] && { echo "Refused: master changes through pull requests only." >&2; exit 1; }
+done
+# Asked without an account: a private repository is not there for a stranger
+seen=$(curl -s -o /dev/null -m 15 -w '%{http_code}' https://github.com/adityapandey78/kataar)
+[ "$seen" = 404 ] || { echo "Refused: anybody can read this repository (GitHub said $seen). Make it private first." >&2; exit 1; }
