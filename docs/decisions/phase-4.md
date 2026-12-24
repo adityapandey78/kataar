@@ -198,7 +198,7 @@ Scanning gets its permission with its feature (Phase 6).
   of thousands. A search index replaces it after that.
 
 ### D18. "Few left" is a word, not a number
-- **Decision:** Explore and store pages say `many`, `few` (10% of the house or less) or `none`, and may be 30 seconds late.
+- **Decision:** Explore and store pages say `many`, `few` (10% of the house or less) or `none`, and may be 30 seconds late. Explore keeps its answers for 15 seconds more since phase 5.5 (D16).
 - **Why:** how much was sold is the organizer's business. The word is counted inside each organization, because holds are
   not public, and remembered in Valkey so that a crowd looking at the list does not count again for each visitor. The seat
   map stays exact.
@@ -408,7 +408,6 @@ Scanning gets its permission with its feature (Phase 6).
 - A venue's name, city, timezone, sections and seats cannot be changed, and a venue cannot be deleted. Add another one instead.
 - The browser's form makes venues in India's timezone, with rows named A, B, C. The API takes others.
 - Anyone can open a store and be listed on Explore, under any name, also one that looks like another organizer's.
-- Explore's city list names the 100 cities with the most events; the search finds the others.
 - Explore compares prices as numbers, which is right while every store sells in one currency.
 - Payouts have only met a fake Razorpay. Before launch: Route has to be switched on for our account by Razorpay, its
   eligibility rules checked, and one real transfer made in test mode.

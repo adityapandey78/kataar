@@ -19,6 +19,10 @@ export interface DemoShow {
   venue: Venue;
   /** How many groups have already bought eight seats together. */
   groupsSold: number;
+  /** Tickets sold at the box office where nobody has a seat of their own. */
+  boxOffice?: number;
+  /** The most that one buyer may have. */
+  perPerson?: number;
   /** Tickets sold in the store, in orders of this many. */
   orders?: { tickets: number; each: number };
   /** Not put on sale. */
@@ -29,7 +33,7 @@ export interface DemoShow {
   opensInDays?: number;
 }
 
-const rowsOf = (count: number, seats: number, grow = 0) => Array.from({ length: count }, (_, i) => ({ label: String.fromCharCode(65 + i), seats: seats + i * grow }));
+export const rowsOf = (count: number, seats: number, grow = 0) => Array.from({ length: count }, (_, i) => ({ label: String.fromCharCode(65 + i), seats: seats + i * grow }));
 
 /** Three blocks of stalls and a circle, bent around the stage. */
 const playhouse: Venue = {
@@ -53,7 +57,7 @@ const playhouse: Venue = {
 };
 
 /** A place on a circle whose front is at the stage. */
-function around(radius: number, rotation: number) {
+export function around(radius: number, rotation: number) {
   const angle = (rotation * Math.PI) / 180;
   return { x: -Math.sin(angle) * radius, y: Math.cos(angle) * radius - 28, rotation, curveRadius: radius };
 }
@@ -89,7 +93,7 @@ const lawn: Venue = {
 };
 
 /** Days are counted in India, whatever this computer thinks. */
-const INDIA_MS = 5.5 * 3_600_000;
+export const INDIA_MS = 5.5 * 3_600_000;
 
 /** An evening in India, this many days from today. */
 export function inDays(days: number, hour = 20): string {

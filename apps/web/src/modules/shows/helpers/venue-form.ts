@@ -1,5 +1,6 @@
-import { MAX_CITY, MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, type SectionKind } from '@kataar/shared';
+import { CITIES, cityNamed, MAX_CITY, MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, type SectionKind } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
+import type { Option } from '@/common/helpers/listbox';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 
 /** Of the form. The API takes more. */
@@ -134,11 +135,11 @@ export function toVenueBody(form: VenueForm): VenueBody {
   };
 }
 
-const CITIES = [
-  'Mumbai', 'Delhi', 'Bengaluru', 'Hyderabad', 'Ahmedabad', 'Chennai', 'Kolkata', 'Pune', 'Jaipur', 'Surat', 'Lucknow',
-  'Kanpur', 'Nagpur', 'Indore', 'Bhopal', 'Visakhapatnam', 'Patna', 'Vadodara', 'Ludhiana', 'Agra', 'Nashik', 'Varanasi',
-  'Amritsar', 'Ranchi', 'Coimbatore', 'Kochi', 'Chandigarh', 'Guwahati', 'Mysuru', 'Thiruvananthapuram', 'Goa', 'Gurugram', 'Noida',
-];
+/** Every place we know, found by its other names too. */
+const PLACES = CITIES.flatMap(({ name, places, names }) =>
+  places.map((place) => ({ value: place, label: place, note: place === name ? names.filter((other) => !places.includes(other)).join(', ') || undefined : name })),
+);
 
-/** The largest cities and the organizer's own, by name. */
-export const cityOptions = (own: (string | null)[]) => [...new Set([...CITIES, ...own.filter((city) => city !== null)])].toSorted((a, b) => a.localeCompare(b)).map((city) => ({ value: city, label: city }));
+/** Those and the organizer's own, by name. */
+export const cityOptions = (own: (string | null)[]): Option[] =>
+  [...PLACES, ...[...new Set(own)].filter((city) => city !== null && !cityNamed(city)).map((city) => ({ value: city!, label: city! }))].toSorted((a, b) => a.label.localeCompare(b.label));

@@ -51,22 +51,31 @@ interface RangeProps extends PickerProps {
 export function DateRangePicker({ value, min, max, onChange, ...rest }: RangeProps) {
   return (
     <CalendarDrop {...rest} set={value !== null} shown={value && rangeInWords(value)}>
-      {(close) => (
-        // A first day alone is forgotten when somebody presses elsewhere, and not taken for a choice
-        <RangeCalendar
-          {...usual({ min, max })}
-          className="is-range"
-          commitBehavior="reset"
-          value={value && { start: parseDate(value.from), end: parseDate(value.to) }}
-          onChange={({ start, end }) => onChange({ from: start.toString(), to: end.toString() })}
-        >
-          <Month />
-          <RangeAnswers chosen={value !== null} onChange={onChange} onDone={close} />
-        </RangeCalendar>
-      )}
+      {(close) => <DaysCalendar min={min} max={max} value={value} onChange={onChange} onDone={close} />}
     </CalendarDrop>
   );
 }
+
+interface DaysProps extends Limits {
+  value: DayRange | null;
+  onChange(range: DayRange | null): void;
+  onDone(): void;
+}
+
+/** Its calendar, for whoever opens one in a place of their own. */
+export const DaysCalendar = ({ value, min, max, onChange, onDone }: DaysProps) => (
+  // A first day alone is forgotten when somebody presses elsewhere, and not taken for a choice
+  <RangeCalendar
+    {...usual({ min, max })}
+    className="is-range"
+    commitBehavior="reset"
+    value={value && { start: parseDate(value.from), end: parseDate(value.to) }}
+    onChange={({ start, end }) => onChange({ from: start.toString(), to: end.toString() })}
+  >
+    <Month />
+    <RangeAnswers chosen={value !== null} onChange={onChange} onDone={onDone} />
+  </RangeCalendar>
+);
 
 function RangeAnswers({ chosen, onChange, onDone }: { chosen: boolean; onChange(range: DayRange | null): void; onDone(): void }) {
   const state = useContext(RangeCalendarStateContext)!;

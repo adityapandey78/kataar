@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { eq, inArray, or, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { PLACES_LEFT, type PlacesLeft } from '@kataar/shared';
-import { VALKEY } from '@/common/cache/valkey.module.js';
+import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, holds } from '@/common/db/schema/index.js';
@@ -36,10 +36,10 @@ export class PlacesLeftService {
 
   async of(houses: House[]): Promise<Map<string, PlacesLeft>> {
     if (houses.length === 0) return new Map();
-    const remembered = await this.valkey.mget(houses.map(({ id }) => keyOf(id))).catch(() => []);
+    const remembered = await this.unlessDown(() => this.valkey.mget(houses.map(({ id }) => keyOf(id))));
     const left = new Map<string, PlacesLeft>();
     houses.forEach(({ id }, i) => {
-      const word = PLACES_LEFT.find((known) => known === remembered[i]);
+      const word = PLACES_LEFT.find((known) => known === remembered?.[i]);
       if (word) left.set(id, word);
     });
 
@@ -63,8 +63,18 @@ export class PlacesLeftService {
   private async count(orgId: string, houses: House[]): Promise<Map<string, PlacesLeft>> {
     const taken = await this.taken(orgId, houses.map(({ id }) => id));
     const words = new Map(houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]));
-    for (const [id, word] of words) await this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS).catch(() => undefined);
+    for (const [id, word] of words) await this.unlessDown(() => this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS));
     return words;
+  }
+
+  /** Without a connection a command would wait for the next one, and Explore with it. */
+  private async unlessDown<T>(ask: () => Promise<T>): Promise<T | null> {
+    try {
+      assertConnected(this.valkey);
+      return await ask();
+    } catch {
+      return null;
+    }
   }
 
   private taken(orgId: string, eventIds: string[]): Promise<Map<string, number>> {

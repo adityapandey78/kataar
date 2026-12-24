@@ -28,6 +28,15 @@ describe('discovering events (e2e)', () => {
     return res.json<Found>();
   };
   const names = async (query: Record<string, string>) => (await discover(query)).events.map(({ name }) => name);
+  /** Every page after the other. `between` happens before each but the first. */
+  const allPages = async (query: Record<string, string>, between?: () => Promise<unknown>) => {
+    const pages: Found[] = [await discover({ ...query, limit: '1' })];
+    for (let cursor = pages[0]!.nextCursor; cursor; cursor = pages.at(-1)!.nextCursor) {
+      await between?.();
+      pages.push(await discover({ ...query, limit: '1', cursor }));
+    }
+    return pages.flatMap(({ events }) => events.map(({ name }) => name));
+  };
   const house = async (name: string, quantity: number) => {
     const { event, venue } = await show(first, name, PUNE, 0, { startsAt: '2031-01-01T00:00:00.000Z' });
     const hold = await first.api('POST', `/v1/events/${event.id}/holds`, { seatIds: [], generalAdmission: [{ sectionId: venue.sections[0]?.id, quantity }] });
@@ -56,10 +65,10 @@ describe('discovering events (e2e)', () => {
   afterAll(() => t.app.close());
 
   it('lists what every store has on sale, soonest first, with its store, place and lowest price', async () => {
-    const { events, total } = await discover({ city: PUNE });
+    const { events, counts } = await discover({ city: PUNE });
 
     expect(events.map(({ name }) => name)).toEqual(['Raga Dawn', 'Open Lab', 'Loud 100% Night']);
-    expect(total).toBe(3);
+    expect(counts?.total).toBe(3);
     expect(events[0]).toEqual({
       id: expect.any(String),
       name: 'Raga Dawn',
@@ -77,11 +86,16 @@ describe('discovering events (e2e)', () => {
   });
 
   it.each([
-    ['part of its name, in any case', { q: 'raga d' }, ['Raga Dawn']],
+    ['the beginning of words in its name, in any case', { q: 'raga d' }, ['Raga Dawn']],
+    ['its words in any order, each in a name of its own', { q: 'lantern dawn' }, ['Raga Dawn']],
+    ['every word, so one that is nowhere finds nothing', { q: 'raga elephant' }, []],
+    ['words and not letters: "art" is in no "party"', { q: 'aga' }, []],
+    ['its category in a word', { q: 'concerts' }, ['Raga Dawn', 'Loud 100% Night']],
     ['its venue', { q: 'open lab hall' }, ['Open Lab']],
     ['its organizer', { q: 'paperboat' }, ['Loud 100% Night']],
     ['signs that mean something to a database', { q: '100%' }, ['Loud 100% Night']],
-    ['a wildcard, which is only a letter here', { q: '%a%' }, []],
+    ['a pattern, which is only letters here', { q: '.*a|b' }, []],
+    ['signs alone', { q: '%' }, []],
     ['its category', { category: 'music' }, ['Raga Dawn', 'Loud 100% Night']],
     ['a price it stays under', { maxPriceMinor: '50000' }, ['Raga Dawn', 'Open Lab']],
     ['being free', { maxPriceMinor: '0' }, ['Open Lab']],
@@ -101,8 +115,36 @@ describe('discovering events (e2e)', () => {
     expect((await anyone.request('GET', `/v1/discover?${new URLSearchParams(query)}`)).statusCode).toBe(400);
   });
 
-  it('finds events by the name of a city', async () => {
+  it('finds events by the name of a city, and by a word for what they are', async () => {
     expect(await names({ q: KOCHI.toUpperCase() })).toEqual(['Harbour Garba']);
+    expect(await names({ q: 'dandiya', city: KOCHI })).toEqual(['Harbour Garba']);
+    expect(await names({ q: 'yoga', city: KOCHI })).toEqual([]);
+  });
+
+  it('finds a name with an apostrophe, typed with one or without', async () => {
+    const place = 'Panna-discover';
+    await show(first, 'Don’t Tell', place, 0);
+    for (const q of ["don't tell", 'don’t', 'dont']) expect(await names({ city: place, q })).toEqual(['Don’t Tell']);
+  });
+
+  it('turns the page behind an event in the last years there are', async () => {
+    const place = 'Mhow-discover';
+    await show(first, 'Far Off', place, 0, { startsAt: '9998-01-01T00:00:00.000Z' });
+    await show(first, 'Further Off', place, 0, { startsAt: '9998-01-02T00:00:00.000Z' });
+    for (const sort of ['soonest', 'price', 'new']) expect((await allPages({ city: place, sort })).toSorted()).toEqual(['Far Off', 'Further Off']);
+  });
+
+  it('takes a city with its suburbs and by all its names, and counts it under ours', async () => {
+    await show(first, 'Valley Songs', 'Kisama', 0, { startsAt: '2030-04-01T03:30:00.000Z' });
+    await show(second, 'Ridge Songs', 'kohima', 0, { startsAt: '2030-04-02T03:30:00.000Z' });
+    const april = { from: '2030-03-31T00:00:00Z', to: '2030-04-03T00:00:00Z' };
+
+    for (const city of ['Kohima', 'KISAMA']) expect(await names({ ...april, city })).toEqual(['Valley Songs', 'Ridge Songs']);
+    for (const q of ['songs in kohima', 'nagaland songs']) expect(await names({ ...april, q })).toEqual(['Valley Songs', 'Ridge Songs']);
+    const { events, counts } = await discover({ ...april, q: 'songs' });
+    expect(counts?.cities).toEqual([{ name: 'Kohima', events: 2 }]);
+    // What the organizer wrote stands on the event
+    expect(events[0]?.venue.city).toBe('Kisama');
   });
 
   it.each(['festival', 'dance'])('finds a type that stands in two categories under %s', async (category) => {
@@ -110,35 +152,66 @@ describe('discovering events (e2e)', () => {
     expect(events).toMatchObject([{ name: 'Harbour Garba', type: 'garba', category: 'festival' }]);
   });
 
-  it('names each city once, whatever is asked for', async () => {
-    const { cities } = await discover({ q: 'nothing is called this' });
-    expect(cities.filter((city) => city.toLowerCase().endsWith('-discover')).map((city) => city.toLowerCase())).toEqual([GOA, KOCHI, PUNE].map((city) => city.toLowerCase()));
+  it('counts each choice without itself: the other cities of a category, and the other categories of a city', async () => {
+    const march = { from: '2030-03-01T00:00:00Z', to: '2030-03-05T00:00:00Z' };
+    const { counts } = await discover({ ...march, city: PUNE, category: 'music' });
+    expect(counts?.total).toBe(2);
+    // Two organizers write it differently, and it is one city
+    expect(counts?.cities.map(({ name, events }) => [name.toLowerCase(), events])).toEqual([[PUNE.toLowerCase(), 2]]);
+    expect(counts?.categories).toEqual([
+      { category: 'music', events: 2 },
+      { category: 'workshop', events: 1 },
+    ]);
+
+    // Garba stands in two categories
+    expect((await discover({ ...march, city: KOCHI })).counts?.categories).toEqual([
+      { category: 'dance', events: 1 },
+      { category: 'festival', events: 1 },
+    ]);
+  });
+
+  it('names a place that only its organizers know, also when nothing there matches', async () => {
+    const named = async (query: Record<string, string>) => (await discover(query)).counts?.cities.filter(({ events }) => events === 0);
+    expect(await named({ city: PUNE.toLowerCase(), q: 'zither' })).toEqual([{ name: expect.stringMatching(new RegExp(`^${PUNE}$`, 'i')), events: 0 }]);
+    expect(await named({ city: 'Call 1800 000 now' })).toEqual([]);
+    expect(await named({ city: 'Bengaluru', q: 'zither' })).toEqual([]);
+  });
+
+  it('counts for the first page only', async () => {
+    const { nextCursor } = await discover({ city: PUNE, limit: '1' });
+    expect((await discover({ city: PUNE, limit: '1', cursor: nextCursor! })).counts).toBeNull();
   });
 
   it.each([
     ['soonest', ['Raga Dawn', 'Open Lab', 'Loud 100% Night']],
     ['price', ['Open Lab', 'Raga Dawn', 'Loud 100% Night']],
+    // The order they were published in, turned round
+    ['new', ['Loud 100% Night', 'Open Lab', 'Raga Dawn']],
   ])('goes through all pages by %s without missing or repeating one', async (sort, expected) => {
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    do {
-      const page: Found = await discover({ city: PUNE, sort, limit: '1', ...(cursor && { cursor }) });
-      expect(page.total).toBe(3);
-      seen.push(...page.events.map(({ name }) => name));
-      cursor = page.nextCursor;
-    } while (cursor);
-    expect(seen).toEqual(expected);
+    expect(await allPages({ city: PUNE, sort })).toEqual(expected);
   });
 
-  it.each(['soonest', 'price'])('pages by %s through events that start together and cost the same', async (sort) => {
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    do {
-      const page: Found = await discover({ city: GOA, sort, limit: '1', ...(cursor && { cursor }) });
-      seen.push(...page.events.map(({ name }) => name));
-      cursor = page.nextCursor;
-    } while (cursor);
-    expect(seen.toSorted()).toEqual(['Twin One', 'Twin Three', 'Twin Two']);
+  it.each(['soonest', 'price', 'new'])('pages by %s through events that start together and cost the same', async (sort) => {
+    expect((await allPages({ city: GOA, sort })).toSorted()).toEqual(['Twin One', 'Twin Three', 'Twin Two']);
+  });
+
+  it('goes on where the last page ended, even if the price of its last event has changed since', async () => {
+    const place = 'Satna-discover';
+    const { event } = await show(first, 'Cheap', place, 10_000);
+    await show(first, 'Middle', place, 20_000);
+    await show(first, 'Dear', place, 30_000);
+    const dearer = () => ownerQuery('update ticket_types set price_minor = 99000 where event_id = $1', [event.id]);
+    // No other is lost, and it comes again where it stands now
+    expect(await allPages({ city: place, sort: 'price' }, dearer)).toEqual(['Cheap', 'Middle', 'Dear', 'Cheap']);
+  });
+
+  it('shows an event once that starts while somebody turns the pages', async () => {
+    const place = 'Rewa-discover';
+    const inMinutes = (minutes: number) => new Date(t.clock.now().getTime() + minutes * 60_000).toISOString();
+    await show(first, 'About To Start', place, 0, { startsAt: inMinutes(1), endsAt: inMinutes(120), salesEndAt: inMinutes(120) });
+    await show(first, 'In An Hour', place, 0, { startsAt: inMinutes(60) });
+    const later = async () => t.clock.advance(60);
+    expect(await allPages({ city: place }, later)).toEqual(['About To Start', 'In An Hour']);
   });
 
   it('takes the lowest of several prices', async () => {
@@ -153,7 +226,8 @@ describe('discovering events (e2e)', () => {
     expect((await second.api('POST', `/v1/events/${event.id}/holds`, { seatIds: [], generalAdmission: [{ sectionId: venue.sections[0]?.id, quantity: 50 }] })).statusCode).toBe(201);
 
     const counts = vi.spyOn(t.app.get(TenantDb), 'withTenant');
-    const answers = await Promise.all(Array.from({ length: 30 }, () => discover({ city: place })));
+    // Each asks something else, or they would all wait for one answer
+    const answers = await Promise.all(Array.from({ length: 30 }, (_, i) => discover({ city: place, limit: String(i + 2) })));
     const counted = counts.mock.calls.length;
     counts.mockRestore();
 
@@ -188,22 +262,15 @@ describe('discovering events (e2e)', () => {
     const weekend = { city: place, from: '2030-06-08T00:00:00+05:30', to: '2030-06-10T00:00:00+05:30' };
     expect(await names(weekend)).toEqual(ordered);
 
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    do {
-      const page: Found = await discover({ ...weekend, limit: '1', ...(cursor && { cursor }) });
-      seen.push(...page.events.map(({ name }) => name));
-      cursor = page.nextCursor;
-    } while (cursor);
-    expect(seen).toEqual(ordered);
+    expect(await allPages(weekend)).toEqual(ordered);
   });
 
   it('leaves out an event whose sale is closed', async () => {
     const place = 'Leh-discover';
     const { event } = await show(first, 'Closed Door', place, 0);
     await ownerQuery("update events set status = 'closed' where id = $1", [event.id]);
-    const { events, total, cities } = await discover({ city: place });
-    expect({ events, total, listed: cities.includes(place) }).toEqual({ events: [], total: 0, listed: false });
+    const { events, counts } = await discover({ city: place });
+    expect({ events, total: counts?.total, listed: counts?.cities.some(({ name }) => name === place) }).toEqual({ events: [], total: 0, listed: false });
   });
 
   it('says in a word when few places are left and when none are, and forgets holds that ran out', async () => {
@@ -217,22 +284,53 @@ describe('discovering events (e2e)', () => {
 
     t.clock.advance(3_600);
     const valkey = t.app.get<Redis>(VALKEY);
-    await valkey.del(await valkey.keys('discover:left:*'));
+    await valkey.del(await valkey.keys('discover:*'));
     expect(await words()).toMatchObject({ 'Sold House': 'none', 'Waiting House': 'many' });
   });
 
-  it('goes on without its memory: a list, and every page of a store, does not need Valkey', async () => {
+  it('asks the database once for a question that many ask, and keeps the answer for some seconds', async () => {
+    const place = 'Mandu-discover';
+    await show(first, 'Crowd Puller', place, 0);
+    const asked = vi.spyOn(t.app.get(TenantDb), 'asPublic');
+    const answers = await Promise.all(Array.from({ length: 30 }, () => discover({ city: place })));
+    answers.push(await discover({ city: place }));
+    const times = asked.mock.calls.length;
+    asked.mockRestore();
+
+    expect(times).toBe(1);
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
+
+    await show(first, 'Newcomer', place, 0);
+    expect(await names({ city: place })).toEqual(['Crowd Puller']);
+    t.clock.advance(16);
+    expect((await names({ city: place })).toSorted()).toEqual(['Crowd Puller', 'Newcomer']);
+  });
+
+  it('does not keep an error', async () => {
+    const query = { city: 'Orchha-discover' };
+    vi.spyOn(t.app.get(TenantDb), 'asPublic').mockRejectedValueOnce(new Error('Connection terminated'));
+    expect((await anyone.request('GET', `/v1/discover?${new URLSearchParams(query)}`)).statusCode).toBe(500);
+    expect((await discover(query)).counts?.total).toBe(0);
+    vi.restoreAllMocks();
+  });
+
+  it('goes on without a wait while Valkey cannot be reached: a list, and every page of a store', async () => {
     const place = 'Daman-discover';
     await show(first, 'Forgotten Boat', place, 0);
     const valkey = t.app.get<Redis>(VALKEY);
-    const spies = [vi.spyOn(valkey, 'mget'), vi.spyOn(valkey, 'set')].map((command) => command.mockRejectedValue(new Error('Connection is closed.')));
+    const { port } = valkey.options;
+    valkey.options.port = 1; // nothing listens there, so the client keeps trying to reconnect, as in an outage
+    valkey.disconnect(true);
     try {
       expect((await discover({ city: place })).events).toMatchObject([{ name: 'Forgotten Boat', left: 'many' }]);
       expect((await anyone.request('GET', `/v1/store/${first.slug}`)).statusCode).toBe(200);
     } finally {
-      for (const spy of spies) spy.mockRestore();
+      valkey.options.port = port;
+      valkey.disconnect();
+      await valkey.connect();
     }
-  });
+    // One wait for the client to give up takes 13 to 15 seconds
+  }, 10_000);
 
   it('never shows a draft, or an event that nobody can buy any more', async () => {
     const venue = (await first.api('POST', '/v1/venues', { ...standingClub(5), city: KOCHI })).json<{ id: string; sections: { id: string }[] }>();
@@ -258,6 +356,7 @@ describe('discovering events (e2e)', () => {
     ['maxPriceMinor', '-1'],
     ['limit', '1000'],
     ['cursor', 'last'],
+    ['cursor', 'soonest.1800000000000.999999999999999.1800000000000.019b2f6c-0c5e-7d3a-8a53-0f5a4f3e2d1c'],
     ['colour', 'red'],
   ])('refuses a %s of "%s"', async (name, value) => {
     expect((await anyone.request('GET', `/v1/discover?${name}=${value}`)).statusCode).toBe(400);

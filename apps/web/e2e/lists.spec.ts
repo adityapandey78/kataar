@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { canAnswer, holdBack, holdBackCode, listNamed, openDashboard, popupOpened, showOnSale, signInWithCode } from '@e2e/support';
+import { canAnswer, holdBack, holdBackCode, listNamed, openDashboard, popupOpened, showOnSale, signInWithCode, titleWord } from '@e2e/support';
 
 // Where lists and menus open: under their control, and on a phone as a sheet from below
 
@@ -14,7 +14,7 @@ test('a list opens under its control, also when there is too little room for it'
   await showOnSale();
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto('/explore', { waitUntil: 'networkidle' });
-  const control = listNamed(page, 'When');
+  const control = titleWord(page, 'any day');
   await control.click();
   await popupOpened(page);
   await expect.poll(async () => (await edges(panel(page))).bottom).toBeLessThanOrEqual(420);
@@ -44,7 +44,7 @@ for (const [name, size] of [
     await page.goto('/sign-in');
     await signInWithCode(page);
     await page.waitForURL('/explore');
-    for (const control of [listNamed(page, 'When'), page.getByRole('button', { name: 'Account' })]) {
+    for (const control of [titleWord(page, 'any day'), page.getByRole('button', { name: 'Account' })]) {
       await control.click();
       await popupOpened(page);
       await expect.poll(async () => edges(panel(page))).toMatchObject({ left: 0, right: size.width, bottom: size.height });
@@ -58,21 +58,21 @@ for (const [name, size] of [
 test('while a list is open, nothing behind it can be reached, and the keyboard goes back to its control', async ({ page }) => {
   await page.goto('/explore');
   await expect(page.getByText('Loading events')).toHaveCount(0);
-  const control = listNamed(page, 'Price');
+  const control = titleWord(page, 'any day');
   await control.focus();
   await page.keyboard.press('Enter');
   await popupOpened(page);
-  await expect(page.getByRole('option', { name: 'Any price' })).toBeFocused();
+  await expect(page.getByRole('option', { name: 'Any day' })).toBeFocused();
   // `inert`: neither a finger, nor the keyboard, nor a screen reader gets to the page
   await expect(page.locator('[inert] h1')).toBeVisible();
-  await expect(page.getByRole('listbox', { name: 'Price' })).toBeVisible();
+  await expect(page.getByRole('listbox', { name: 'When?' })).toBeVisible();
   // Letters lead to what begins with them, without a box to type in
-  await page.keyboard.type('up to');
-  await expect(page.getByRole('option', { name: 'Up to ₹500' })).toBeFocused();
+  await page.keyboard.type('next w');
+  await expect(page.getByRole('option', { name: 'Next weekend' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
   await expect(control).toBeFocused();
-  await expect(control).toContainText('Any price');
+  await expect(control).toBeVisible();
   await expect(page.locator('[inert] h1')).toHaveCount(0);
 });
 
@@ -103,7 +103,7 @@ test('the list of times starts in the evening, or at the time that is chosen', a
 /** What the server drew, and not the loading screen before it. */
 async function openExplore(page: Page) {
   await page.goto('/explore', { waitUntil: 'commit' });
-  await expect(page.getByText(/^(No|[\d,]+) events?$/)).toBeVisible();
+  await expect(page.getByText(/^(No events|1 event|[\d,]+ events.*first)$/)).toBeVisible();
   await expect(page.locator('[inert]')).toHaveCount(0);
 }
 
@@ -111,12 +111,14 @@ test.describe('on a slow phone, before the code of a list is there', () => {
   test('a press is remembered, and opens the list once it is', async ({ page }) => {
     const release = await holdBackCode(page);
     await openExplore(page);
-    const control = listNamed(page, 'Price');
+    const control = titleWord(page, 'any day');
     await control.focus();
     await page.keyboard.press('Enter');
     release();
     await popupOpened(page);
-    await expect(page.getByRole('option', { name: 'Any price' })).toBeFocused();
+    // The keyboard is in it
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option', { name: 'Today' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(panel(page)).toHaveCount(0);
     await expect(control).toBeFocused();
@@ -125,32 +127,32 @@ test.describe('on a slow phone, before the code of a list is there', () => {
   test('only the last press counts', async ({ page }) => {
     const release = await holdBackCode(page);
     await openExplore(page);
-    await listNamed(page, 'Price').click();
-    await listNamed(page, 'When').click();
+    await page.getByRole('button', { name: 'Filters' }).click();
+    await titleWord(page, 'any day').click();
     release();
     await popupOpened(page);
-    await expect(page.getByRole('listbox', { name: 'When' })).toBeVisible();
+    await expect(page.getByRole('listbox', { name: 'When?' })).toBeVisible();
     await expect(panel(page)).toHaveCount(1);
   });
 
   test('a press during which it arrives counts too', async ({ page }) => {
     const release = await holdBackCode(page, 'drop-list');
     await openExplore(page);
-    const control = listNamed(page, 'Price');
+    const control = titleWord(page, 'any day');
     await control.hover();
     await page.mouse.down();
     release();
     await canAnswer(control);
     await page.mouse.up();
     await popupOpened(page);
-    await expect(page.getByRole('listbox', { name: 'Price' })).toBeVisible();
+    await expect(page.getByRole('listbox', { name: 'When?' })).toBeVisible();
   });
 
   test('the answer to who is signed in does not take the control away', async ({ page }) => {
     const release = await holdBackCode(page, 'drop-list');
     const answer = await holdBack(page, '**/v1/auth/get-session');
     await openExplore(page);
-    const control = listNamed(page, 'Price');
+    const control = titleWord(page, 'any day');
     await control.focus();
     answer();
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();

@@ -228,6 +228,17 @@ export async function popupOpened(page: Page): Promise<Locator> {
 /** The button of one of our lists. Its spoken name also has what is chosen. */
 export const listNamed = (page: Page, name: string) => page.getByRole('button').and(page.getByLabel(name, { exact: true }));
 
+/** A word of Explore's title, which opens what it can be changed to. */
+export const titleWord = (page: Page, words: string | RegExp) => page.getByRole('heading', { level: 1 }).getByRole('button', { name: words });
+
+/** Changes a word of that title, after typing `typed` in the box over its list if there is one. */
+export async function sayInTitle(page: Page, word: string, option: string, typed?: string): Promise<void> {
+  await titleWord(page, word).click();
+  const popup = await popupOpened(page);
+  if (typed) await popup.getByRole('searchbox').fill(typed);
+  await popup.getByRole('option', { name: new RegExp(`^${option}`) }).click();
+}
+
 /** Picks from one of our own lists, after typing `word` in its search box if there is one. An option may say more than its name. */
 export async function choose(page: Page, list: string, option: string, word?: string): Promise<void> {
   await listNamed(page, list).click();

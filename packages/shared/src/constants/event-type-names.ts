@@ -1,7 +1,7 @@
-import type { EventType } from '@kataar/shared';
+import type { EventType } from './event-types.ts';
 
 /** `one` for a single event, at most 24 characters. `many` for a choice and a list. */
-export const TYPES: Readonly<Record<EventType, { one: string; many: string }>> = {
+export const TYPE_NAMES: Readonly<Record<EventType, { one: string; many: string }>> = {
   'film-and-pop': { one: 'Film and pop concert', many: 'Bollywood, film and pop' },
   'indie-and-rock': { one: 'Indie or rock gig', many: 'Indie and rock' },
   'hip-hop': { one: 'Hip-hop show', many: 'Hip-hop' },

@@ -1,0 +1,85 @@
+import { type CSSProperties, Fragment } from 'react';
+import type { EventCategory } from '@kataar/shared';
+import { WordChoice, WordDays } from '@/common/components/controls';
+import { type DayRange, todayIn } from '@/common/helpers/calendar';
+import { ANY, categoryChoices, cityChoices } from '@/modules/explore/helpers/choices';
+import { WHEN_NAMES } from '@/modules/explore/helpers/filters';
+import { type TitlePart, titleParts } from '@/modules/explore/helpers/title';
+import { type Counts, type Filters, NAMED_DAYS, type NamedDays } from '@/modules/explore/types';
+
+const WHEN_OPTIONS = [{ value: ANY, label: 'Any day' }, ...NAMED_DAYS.map((value) => ({ value, label: WHEN_NAMES[value] }))];
+
+/** Beyond this it takes a smaller size, or it would fill a phone. */
+const LONG = 30;
+
+interface Props {
+  filters: Filters;
+  /** The name we know for the chosen city. */
+  city: string | null;
+  counts: Counts | null;
+  onChange(next: Filters): void;
+}
+
+/** What this list is, in a sentence. Its words are also what changes it. */
+export function TitleChoice({ filters, city, counts, onChange }: Props) {
+  const parts = titleParts(filters, city);
+  const sentence = parts.map(({ before, words }) => before + words).join('');
+  const longest = Math.max(...sentence.split(' ').map((one) => one.length));
+  const word = ({ part, words, set }: TitlePart) => {
+    switch (part) {
+      case 'what':
+        return (
+          <WordChoice
+            title="What would you like to do?"
+            shown={words}
+            set={set}
+            tiles
+            value={filters.category ?? ANY}
+            find={() => categoryChoices(counts, filters.category)}
+            onChange={(category) => onChange({ ...filters, category: (category || null) as EventCategory | null })}
+          />
+        );
+      case 'where':
+        return (
+          <WordChoice
+            title="Which city?"
+            shown={words}
+            set={set}
+            search="City or suburb"
+            nothing="We do not know this city yet."
+            // One that nobody knows is still chosen, and "Across India" takes it away
+            value={city ?? filters.city ?? ANY}
+            find={(typed) => cityChoices(counts, typed)}
+            onChange={(chosen) => onChange({ ...filters, city: chosen || null })}
+          />
+        );
+      case 'when':
+        return (
+          <WordDays
+            title="When?"
+            shown={words}
+            set={set}
+            min={todayIn()}
+            options={WHEN_OPTIONS}
+            value={filters.when ?? ANY}
+            onChange={(when) => onChange({ ...filters, when: (when || null) as NamedDays | DayRange | null })}
+          />
+        );
+    }
+  };
+  return (
+    <h1 className="display explore-title" data-long={sentence.length > LONG || undefined} style={{ '--letters': longest } as CSSProperties}>
+      {parts.map((part, place) => (
+        // By its part, so that a word stays the same button, with the keyboard on it, when the sentence turns round
+        <Fragment key={part.part}>
+          {part.before.replace(',', '')}
+          {/* The comma never begins a line */}
+          <span className="whitespace-nowrap">
+            {word(part)}
+            {parts[place + 1]?.before.startsWith(',') && ','}
+          </span>
+        </Fragment>
+      ))}
+    </h1>
+  );
+}

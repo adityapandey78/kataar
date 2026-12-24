@@ -10,7 +10,7 @@ import { FakeTurnstile } from '../../api/test/fakes/turnstile.ts';
 import { MAIL_URL, PASSWORD, until } from './client.ts';
 import { crowd } from './crowd.ts';
 import { queue } from './queue.ts';
-import { ASHA, BUYERS, eventNamed, freshen, MEERA, QUEUE_OPENS_MS, seed, STORE } from './seed.ts';
+import { ASHA, BUYERS, eventNamed, fillIndia, freshen, MEERA, QUEUE_OPENS_MS, seed, STORE } from './seed.ts';
 import { SHOWS } from './shows.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -67,6 +67,7 @@ The demo is ready. The landing page logs you in as either of them.
 
 `);
 void queue(queuedId).catch((error: unknown) => process.stderr.write(`Demo queue: ${String(error)}\n`));
+void fillIndia(db, pay).catch((error: unknown) => process.stderr.write(`Demo events: ${String(error)}\n`));
 await crowd(BUYERS, pay);
 
 /** Serves the window's script, and pays orders by delivering the provider's signed webhook. */

@@ -1,7 +1,9 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { categoryOfType } from '@kataar/shared';
 import { emptyRoom, type openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 import type { FakePaymentProviders } from '../../api/test/fakes/payment-providers.ts';
 import { Person } from './client.ts';
+import { indiaStores } from './india.ts';
 import { type DemoShow, HARBOUR_SHOWS, inDays, SHOWS, SLOW_HANDS_SHOWS, THIRD_BELL_SHOWS } from './shows.ts';
 
 type Database = ReturnType<typeof openLocalDatabase>;
@@ -30,6 +32,11 @@ export const BUYERS = ['Kabir Sethi', 'Leela Menon', 'Imran Shaikh', 'Nisha Verm
 const GUEST = new Person('', 'guest@buyers.test');
 
 const CROWD = [...BUYERS, GUEST];
+
+/** Of an event that says nothing else. */
+const TICKETS_PER_ORDER = 10;
+/** Between two of the events all over India. */
+const PAUSE_MS = 150;
 
 /** Has the buyer pay an order, and returns the payment's id. */
 export type Pay = (orderId: string) => Promise<string>;
@@ -99,31 +106,73 @@ export async function seed(db: Database, fake: FakePaymentProviders, pay: Pay, k
   if (!(await hasPassword(db, ASHA))) await fill(db, fake, pay, keepPending);
   await describeOlder(db);
   for (const { owner, store, shows } of STORES) {
-    const { rows } = await db.query<{ name: string }>('select events.name from events join organization on organization.id = events.org_id where slug = $1', [store.slug]);
-    const missing = shows.filter(({ name }) => !rows.some((row) => row.name === name));
+    const known = await knownShows(db, store.slug);
+    const missing = shows.filter((show) => !known.has(nameIn(show)));
     if (missing.length > 0) {
       process.stdout.write(`\nAdding ${missing.length} events to ${store.name}.\n`);
       for (const person of [owner, ...CROWD]) await person.signIn();
       const sales: string[] = [];
-      await openStore(owner, store, missing, pay, sales);
+      await openStore(db, owner, store, missing, pay, sales);
       await spreadOverTime(db, sales);
     }
     if (!(await hasPassword(db, owner))) await owner.setPassword();
   }
 }
 
+/** Hundreds of events all over India. It takes some minutes, so the demo does not wait for it. */
+export async function fillIndia(db: Database, pay: Pay): Promise<void> {
+  for (const { person, shows, ...store } of indiaStores()) {
+    const known = await knownShows(db, store.slug);
+    const missing = shows.filter((show) => !known.has(nameIn(show)));
+    if (missing.length === 0) continue;
+    process.stdout.write(`Adding ${missing.length} events to ${store.name}.\n`);
+    const owner = await new Person(person, `organizer@${store.slug}.test`).signIn();
+    // Slowly: all pages of the website share the requests a minute that this computer has
+    await openStore(db, owner, store, missing, pay, [], PAUSE_MS);
+    await publishOverTime(db, store.slug);
+    if (!(await hasPassword(db, owner))) await owner.setPassword();
+  }
+  await db.query('analyze');
+}
+
+/** Two events can have one name in two cities. */
+const nameIn = ({ name, city }: { name: string; city: string | null }) => `${name}, ${city}`;
+
+/** The store's events with their ids. */
+async function knownShows(db: Database, slug: string): Promise<Map<string, string>> {
+  const { rows } = await db.query<{ id: string; name: string; city: string | null }>(
+    'select events.id, events.name, venues.city from events join venues on venues.id = events.venue_id join organization on organization.id = events.org_id where slug = $1',
+    [slug],
+  );
+  return new Map(rows.map((row) => [nameIn(row), row.id]));
+}
+
 /** Creates the store if need be, and the shows it does not have, with their first orders. */
-async function openStore(owner: Person, store: typeof STORE, shows: DemoShow[], pay: Pay, sales: string[]): Promise<(name: string) => Room> {
+async function openStore(db: Database, owner: Person, store: typeof STORE, shows: DemoShow[], pay: Pay, sales: string[], pauseMs = 0): Promise<(name: string) => Room> {
   const { organizations } = await owner.call<{ organizations: { slug: string }[] }>('/v1/account');
   if (!organizations.some(({ slug }) => slug === store.slug)) await owner.call('/v1/auth/organization/create', store);
+  const known = await knownShows(db, store.slug);
   const rooms = new Map<string, Room>();
   for (const show of shows) {
-    const { id, isNew } = await openShow(owner, show, pay, sales);
-    const room = new Room(store.slug, id, pay);
+    const existing = known.get(nameIn(show));
+    const room = new Room(store.slug, existing ?? (await openShow(owner, show, pay, sales)), pay);
     rooms.set(show.name, room);
-    if (isNew && show.orders) await sellOut(room, show.orders.tickets, show.orders.each, sales);
+    if (!existing && show.orders) await sellOut(room, show.orders.tickets, show.orders.each, sales);
+    await sleep(pauseMs);
   }
   return (name) => rooms.get(name)!;
+}
+
+/** The new events of a store, as if they had come in over the last month. */
+async function publishOverTime(db: Database, slug: string): Promise<void> {
+  await db.query(
+    `with new as (
+       select events.id, now() - interval '30 days' * power(random(), 2) as at from events join organization on organization.id = events.org_id
+       where slug = $1 and published_at > now() - interval '1 hour'
+     )
+     update events set published_at = new.at, created_at = new.at from new where events.id = new.id`,
+    [slug],
+  );
 }
 
 async function sellOut(room: Room, tickets: number, each: number, sales: string[]): Promise<void> {
@@ -151,8 +200,8 @@ async function fill(db: Database, fake: FakePaymentProviders, pay: Pay, keepPend
   for (const person of [MEERA, TARA, ASHA, ...CROWD, ...TEAM.map(({ person: member }) => member)]) await person.signIn();
   const sales: string[] = [];
   const [ours, theirs] = STORES;
-  const room = await openStore(MEERA, STORE, ours!.shows, pay, sales);
-  const harbour = await openStore(TARA, theirs!.store, theirs!.shows, pay, sales);
+  const room = await openStore(db, MEERA, STORE, ours!.shows, pay, sales);
+  const harbour = await openStore(db, TARA, theirs!.store, theirs!.shows, pay, sales);
   const sell = (to: Room, tickets: number, each: number) => sellOut(to, tickets, each, sales);
 
   const past = [await room('Monsoon Jazz').sell(ASHA, 2)];
@@ -238,16 +287,11 @@ export async function eventNamed(name: string): Promise<string> {
   return shows.find((show) => show.name === name)!.id;
 }
 
-/** Finds the show, or creates it with its first groups of guests, and returns its id. */
-async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]): Promise<{ id: string; isNew: boolean }> {
-  const { name, type, suggestedType, description, startsAt, days = 1, hours = 3, doorsHours, venue, groupsSold, draft, queue, opensInDays } = show;
+/** Creates the show with its first groups of guests, and returns its id. */
+async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]): Promise<string> {
+  const { name, type, suggestedType, description, startsAt, days = 1, hours = 3, doorsHours, venue, groupsSold, boxOffice = 0, perPerson, draft, queue, opensInDays } = show;
   const fromStart = (hour: number) => new Date(Date.parse(startsAt) + hour * 3_600_000).toISOString();
   const endsAt = fromStart((days - 1) * 24 + hours);
-  for (const when of ['upcoming', 'draft', 'over']) {
-    const { shows } = await owner.call<{ shows: { id: string; name: string }[] }>(`/v1/events?limit=100&when=${when}`);
-    const existing = shows.find((found) => found.name === name);
-    if (existing) return { id: existing.id, isNew: false };
-  }
   const { sections } = venue;
   const created = await openVenue(owner, show);
   const byPrice = Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor);
@@ -262,6 +306,7 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     doorsAt: doorsHours && fromStart(-doorsHours),
     salesEndAt: days > 1 ? endsAt : undefined,
     waitingRoom: queue,
+    maxTicketsPerPerson: perPerson,
     salesOpenAt: opensInDays && inDays(opensInDays, 12),
     ticketTypes: [...byPrice].map(([priceMinor, group]) => ({
       name: group[0]![1].name.split(' ')[0],
@@ -270,7 +315,7 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
       sectionIds: group.map(([i]) => created.sections[i]!.id),
     })),
   });
-  if (draft) return { id: event.id, isNew: true };
+  if (draft) return event.id;
   await owner.call(`/v1/events/${event.id}/publish`, {});
 
   // Groups of eight next to each other, sold at the box office, spread over the house
@@ -287,12 +332,18 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     else await pay((await owner.call<{ clientParams: { orderId: string } }>(`/v1/holds/${hold.id}/checkout`, { provider: 'razorpay' })).clientParams.orderId);
     sales.push(hold.id);
   }
-  return { id: event.id, isNew: true };
+  for (let left = boxOffice; left > 0; left -= TICKETS_PER_ORDER) {
+    const generalAdmission = [{ sectionId: created.sections[0]!.id, quantity: Math.min(left, TICKETS_PER_ORDER) }];
+    const hold = await owner.call<{ id: string }>(`/v1/events/${event.id}/holds`, { seatIds: [], generalAdmission });
+    await owner.call(`/v1/holds/${hold.id}/confirm`, {});
+  }
+  return event.id;
 }
 
 interface OpenVenue {
   id: string;
   name: string;
+  city: string | null;
   capacity: number;
   sections: { id: string }[];
 }
@@ -301,7 +352,7 @@ interface OpenVenue {
 async function openVenue(owner: Person, { venueName, city, venue: { stage, sections } }: DemoShow): Promise<OpenVenue> {
   const capacity = sections.reduce((sum, { capacity: standing, rows }) => sum + (Number(standing) || (rows as { seats: number }[]).reduce((seats, row) => seats + row.seats, 0)), 0);
   const { venues } = await owner.call<{ venues: OpenVenue[] }>('/v1/venues');
-  const same = venues.find((known) => known.name === venueName && known.capacity === capacity);
+  const same = venues.find((known) => known.name === venueName && known.city === city && known.capacity === capacity);
   if (same) return same;
   return owner.call('/v1/venues', { name: venueName, city, timezone: 'Asia/Kolkata', stage, sections: sections.map(({ priceMinor: _price, ...section }) => section) });
 }

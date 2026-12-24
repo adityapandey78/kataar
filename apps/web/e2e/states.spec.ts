@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { buySeat, canAnswer, choose, fakeRazorpay, holdBack, holdBackCode, holdSeat, lastMailTo, linkIn, listNamed, openEventSignedIn, pickSeat, showOnSale, signInWithCode, signUp, uniqueEmail } from '@e2e/support';
+import { buySeat, canAnswer, fakeRazorpay, holdBack, holdBackCode, holdSeat, lastMailTo, linkIn, openEventSignedIn, pickSeat, sayInTitle, showOnSale, signInWithCode, signUp, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 // What someone sees while a page waits for an answer, and when none comes
@@ -234,23 +234,23 @@ test('a pressed link answers until the next page is there, and not for a filter'
 
   await page.goto('/explore', { waitUntil: 'networkidle' });
   release = await slowPages(page, /\/explore\?/);
-  await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Talks' }).click();
+  await sayInTitle(page, 'any day', 'Next weekend');
   await says(page, 'Looking');
   await expect(page.getByText('Opening the page')).toHaveCount(0);
-  // A list says at once what was chosen, and the events follow
-  await choose(page, 'Price', 'Free');
-  await expect(listNamed(page, 'Price')).toContainText('Free');
+  // The title says at once what was chosen, and the events follow
+  await sayInTitle(page, 'across India', 'Kohima', 'kohi');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Next weekend in Kohima, all events');
   release();
 });
 
 test('Explore opens with its search and filters, and a filter never brings blank cards back', async ({ page }) => {
-  const { name, slug } = await showOnSale({ name: 'Raga at Dusk', category: 'talk' });
+  const { name, slug } = await showOnSale({ name: 'Raga at Dusk', city: 'Kohima' });
   await page.goto(`/${slug}`, { waitUntil: 'networkidle' });
   let release = await slowPages(page, /\/explore\?/);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' }).click();
   await expect(page.getByText('Loading events')).toBeAttached();
   // To be seen, but not to be typed into: the page that comes would lose it
-  const waiting = page.locator('[inert]').getByPlaceholder('Event, venue, city or organizer');
+  const waiting = page.locator('[inert]').getByPlaceholder('Event, place or trek');
   await expect(waiting).toBeVisible();
   release();
   await expect(page.getByText('Loading events')).toHaveCount(0);
@@ -258,7 +258,7 @@ test('Explore opens with its search and filters, and a filter never brings blank
 
   await page.unrouteAll();
   release = await slowPages(page, /\/explore\?/);
-  await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Talks' }).click();
+  await sayInTitle(page, 'across India', 'Kohima', 'kohi');
   await says(page, 'Looking');
   await expect(page.getByText('Loading events')).toHaveCount(0);
   await expect(page.locator('.explore-results li').first()).toBeVisible();

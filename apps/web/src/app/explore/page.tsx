@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { api, messageOf } from '@/common/services/api';
 import { discoverQuery, knownCity, parseFilters } from '@/modules/explore/helpers/filters';
+import { titleParts, titleText } from '@/modules/explore/helpers/title';
 import { ExplorePage } from '@/modules/explore/pages/explore-page';
 import type { Results } from '@/modules/explore/types';
 
@@ -20,9 +21,9 @@ const ask = cache((query: string) =>
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const filters = parseFilters(await searchParams);
   const { results } = await ask(discoverQuery(filters, Date.now()));
-  const city = knownCity(filters.city, results?.cities ?? [], results);
+  const city = knownCity(filters.city, results?.counts?.cities ?? []);
   return {
-    title: city ? `What's on in ${city}` : "What's on",
+    title: titleText(titleParts(filters, city)),
     description: 'Concerts, comedy, theatre, workshops, matches and more. Find something to go to, and see what is still free.',
     // Every combination of filters is the same list again
     alternates: { canonical: city ? `/explore?${new URLSearchParams({ city })}` : '/explore' },

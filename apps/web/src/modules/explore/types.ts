@@ -1,9 +1,10 @@
 import type { DayRange } from '@/common/helpers/calendar';
-import type { Discovery, DiscoverSort, EventCategory, Json } from '@kataar/shared';
+import type { Discovery, DiscoveryCounts, DiscoverSort, EventCategory, Json } from '@kataar/shared';
 
 export type Results = Json<Discovery>;
+export type Counts = Json<DiscoveryCounts>;
 
-export const NAMED_DAYS = ['today', 'tomorrow', 'weekend', 'week'] as const;
+export const NAMED_DAYS = ['today', 'tomorrow', 'weekend', 'next-weekend', 'week'] as const;
 export type NamedDays = (typeof NAMED_DAYS)[number];
 
 export const PRICES = ['free', '500', '1000', '2500'] as const;

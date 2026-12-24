@@ -1,26 +1,33 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, gte, inArray, isNotNull, lt, lte, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, lte, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { alsoShownIn, type Discovery, type DiscoverSort, NIGHT_ENDS_HOUR } from '@kataar/shared';
+import { alsoShownIn, cityNamed, type Discovery, type DiscoveryCounts, type DiscoverSort, type EventCategory, NIGHT_ENDS_HOUR, SECOND_CATEGORY } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import type { Tx } from '@/common/db/db.js';
 import { moment, openingAhead, stillSelling } from '@/common/db/event-times.js';
 import { events, organization, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { BadRequestError } from '@/common/errors/domain-error.js';
+import { type Place, readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
 import { whereRunningStands } from '@/modules/discover/domain/running.js';
-import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import { type SearchTerm, searchTerms } from '@/modules/discover/domain/search-terms.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
+import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
+import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** Correlated, so that an event is one row however many prices it has. */
-const cheapest = sql<number>`(select min(${ticketTypes.priceMinor}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
+const cheapest = sql<number>`(select min(${ticketTypes.priceMinor}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`.mapWith(Number);
 // One currency per event, so its smallest is simply its currency
 const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
+/** To the millisecond, which is all that a cursor can say. */
+const publishedAt = sql<Date>`date_trunc('milliseconds', coalesce(${events.publishedAt}, ${events.createdAt}))`.mapWith(events.publishedAt);
 
 const NIGHT_MS = NIGHT_ENDS_HOUR * 60 * 60 * 1000;
 
-/** Enough to choose from. The search finds the others. */
-const MOST_CITIES = 100;
+/** More than we know. Only organizers who make up places could reach it. */
+const MOST_CITIES = 300;
 
-const contains = (column: AnyPgColumn, text: string) => sql`strpos(lower(${column}), lower(${text})) > 0`;
+const cityKey = sql<string>`lower(${venues.city})`;
 
 @Injectable()
 export class DiscoverService {
@@ -28,28 +35,36 @@ export class DiscoverService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly placesLeft: PlacesLeftService,
+    private readonly keptAnswers: KeptAnswersService,
   ) {}
 
-  // ponytail: reads every event that is still to come and matches, to count them and to compare text and prices. Fine for
-  // tens of thousands; put a search index in front when there are more, or when a sale brings everyone here at once.
+  find(query: DiscoverQueryDto): Promise<Discovery> {
+    const last = query.cursor === undefined ? undefined : readCursor(query.cursor, query.sort);
+    if (last === null) throw new BadRequestError('discover.invalid_cursor', 'This cursor belongs to another question. Start again without it');
+    return this.keptAnswers.of(query, () => this.search(query, last));
+  }
+
+  // ponytail: reads every event that is still to come and matches, to count them and to compare text and prices. Up to about
+  // 10,000; after that a table of its own (docs/decisions/phase-5.5.md, D6).
   // ponytail: prices are compared as numbers, which is right while every store sells in one currency.
-  async find({ q, category, city, from, to, maxPriceMinor, sort, limit, cursor }: DiscoverQueryDto): Promise<Discovery> {
+  private async search({ q, category, city, from, to, maxPriceMinor, sort, limit }: DiscoverQueryDto, last: Place | undefined): Promise<Discovery> {
     const now = this.clock.now();
-    const onSale = and(eq(events.status, 'on_sale'), stillSelling(now));
     const since = from === undefined ? undefined : new Date(from);
-    const matches = and(
-      onSale,
-      q === undefined ? undefined : or(contains(events.name, q), contains(venues.name, q), contains(venues.city, q), contains(organization.name, q)),
-      category && or(eq(events.category, category), inArray(events.type, alsoShownIn(category))),
-      city === undefined ? undefined : sql`lower(${venues.city}) = lower(${city})`,
+    const inCity = city === undefined ? undefined : inArray(cityKey, cityNamed(city)?.names.map((name) => name.toLowerCase()) ?? [city.toLowerCase()]);
+    const ofCategory = category && or(eq(events.category, category), inArray(events.type, alsoShownIn(category)));
+    const listed = and(eq(events.status, 'on_sale'), stillSelling(now));
+    const others = and(
+      listed,
+      q === undefined ? undefined : isAbout(searchTerms(q)),
       // Last night's party is still on when the day begins, and yet no part of it
       since && or(gte(events.startsAt, since), gt(events.endsAt, new Date(since.getTime() + NIGHT_MS))),
       to === undefined ? undefined : lt(events.startsAt, new Date(to)),
       maxPriceMinor === undefined ? undefined : lte(cheapest, maxPriceMinor),
     );
-    const { after, orderBy } = ordered(sort, cursor, whereRunningStands(since, now));
+    const orderedAt = last?.now ?? now;
+    const { value, after, orderBy } = ordered(sort, last, whereRunningStands(since, orderedAt));
 
-    const { found, total, cities } = await this.tenantDb.asPublic(async (tx) => {
+    const { found, counts } = await this.tenantDb.asPublic(async (tx) => {
       // One more than asked for, to know whether there is a next page
       const rows = await tx
         .select({
@@ -63,65 +78,116 @@ export class DiscoverService {
           type: events.type,
           salesOpenAt: openingAhead(now),
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
-          cheapest: { priceMinor: cheapest.mapWith(Number), currency },
+          cheapest: { priceMinor: cheapest, currency },
           store: { name: organization.name, slug: organization.slug },
           // Every section of the venue is on sale, so the venue's capacity is the event's
           capacity: venues.capacity,
+          sortedBy: value,
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
-        .where(and(matches, after))
+        .where(and(others, inCity, ofCategory, after))
         .orderBy(...orderBy)
         .limit(limit + 1);
-      const [counted] = await tx
-        .select({ total: sql<number>`count(*)::int` })
-        .from(events)
-        .innerJoin(venues, eq(venues.id, events.venueId))
-        .innerJoin(organization, eq(organization.id, events.orgId))
-        .where(matches);
-      // Two organizers may write the same city differently; one spelling is enough to find both
-      const named = await tx
-        .select({ city: sql<string>`min(${venues.city})` })
-        .from(events)
-        .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(and(onSale, isNotNull(venues.city)))
-        .groupBy(sql`lower(${venues.city})`)
-        .orderBy(sql`count(*) desc`, sql`lower(${venues.city})`)
-        .limit(MOST_CITIES);
-      return { found: rows, total: counted?.total ?? 0, cities: named.map((row) => row.city).toSorted((a, b) => a.localeCompare(b)) };
+      if (last) return { found: rows, counts: null };
+      const counted = await count(tx, { others, inCity, ofCategory }, category);
+      const isKnown = city === undefined || cityNamed(city) !== null || counted.cities.some(({ name }) => name.toLowerCase() === city.toLowerCase());
+      if (!isKnown) counted.cities.push(...(await nameOf(tx, and(listed, inCity))));
+      return { found: rows, counts: counted };
     });
 
     const page = found.slice(0, limit);
     const left = await this.placesLeft.of(page);
+    const end = found.length > limit ? page.at(-1) : undefined;
     return {
-      events: page.map(({ orgId: _orgId, capacity: _capacity, ...event }) => ({ ...event, left: left.get(event.id)! })),
-      total,
-      cities,
-      nextCursor: found.length > limit ? (page.at(-1)?.id ?? null) : null,
+      events: page.map(({ orgId: _orgId, capacity: _capacity, sortedBy: _sortedBy, ...event }) => ({ ...event, left: left.get(event.id)! })),
+      counts,
+      nextCursor: end ? writeCursor(sort, { now: orderedAt, value: Number(end.sortedBy), startsAt: end.startsAt, id: end.id }) : null,
       now,
     };
   }
 }
 
-/** The order of a list, and where it continues after an event. */
-// ponytail: what starts between two pages moves to the end of its day, and may come a second time. Keep the first page's
-// moment in the cursor once that happens to somebody.
-function ordered(sort: DiscoverSort, cursor: string | undefined, running: ReturnType<typeof whereRunningStands>): { after: SQL | undefined; orderBy: SQL[] } {
-  const place = (startsAt: SQL) => sql`case when ${startsAt} < ${moment(running.since)} then ${moment(running.at)} else ${startsAt} end`;
+/** Every term is found somewhere. */
+const isAbout = (terms: SearchTerm[]): SQL | undefined => (terms.length > 0 ? and(...terms.map(isFound)) : sql`false`);
+
+const isFound = ({ text, places, types, categories }: SearchTerm): SQL | undefined =>
+  or(
+    ...[events.name, venues.name, venues.city, organization.name].map((column) => hasWord(column, text)),
+    ...(places.length > 0 ? [inArray(cityKey, places)] : []),
+    ...(types.length > 0 ? [inArray(events.type, types)] : []),
+    ...(categories.length > 0 ? [inArray(events.category, categories)] : []),
+  );
+
+/** By how words begin: "art" is no part of a party. A term has only letters, digits and spaces, so nothing in it means anything to the pattern, and "Don't" is dont. */
+const hasWord = (column: AnyPgColumn, text: string): SQL => sql`translate(${column}, '''’', '') ~* ${`\\m${text}`}`;
+
+/** Every choice is counted without itself, or a city that is chosen would be the only one left to choose. */
+async function count(tx: Tx, { others, inCity, ofCategory }: Record<'others' | 'inCity' | 'ofCategory', SQL | undefined>, chosen: EventCategory | undefined): Promise<DiscoveryCounts> {
+  const byCity = await tx
+    .select({ city: sql<string>`min(${venues.city})`, events: sql<number>`count(*)::int` })
+    .from(events)
+    .innerJoin(venues, eq(venues.id, events.venueId))
+    .innerJoin(organization, eq(organization.id, events.orgId))
+    .where(and(others, ofCategory, isNotNull(venues.city)))
+    .groupBy(cityKey)
+    .orderBy(sql`count(*) desc`, cityKey)
+    .limit(MOST_CITIES);
+  const byType = await tx
+    .select({ category: events.category, type: events.type, events: sql<number>`count(*)::int` })
+    .from(events)
+    .innerJoin(venues, eq(venues.id, events.venueId))
+    .innerJoin(organization, eq(organization.id, events.orgId))
+    .where(and(others, inCity))
+    .groupBy(events.category, events.type);
+
+  const cities = new Map<string, number>();
+  for (const { city, events: more } of byCity) {
+    const name = cityNamed(city)?.name ?? city;
+    cities.set(name, (cities.get(name) ?? 0) + more);
+  }
+  const categories = new Map<EventCategory, number>();
+  for (const { category, type, events: more } of byType) {
+    for (const place of [category, type && SECOND_CATEGORY[type]]) if (place) categories.set(place, (categories.get(place) ?? 0) + more);
+  }
+  return {
+    total: chosen ? (categories.get(chosen) ?? 0) : byType.reduce((sum, { events: more }) => sum + more, 0),
+    cities: fullestFirst(cities).map(([name, number]) => ({ name, events: number })),
+    categories: fullestFirst(categories).map(([category, number]) => ({ category, events: number })),
+  };
+}
+
+/** A place that only its organizers know, when nothing there matches the rest. Whoever asks can then name it without repeating what an address says. */
+async function nameOf(tx: Tx, there: SQL | undefined): Promise<DiscoveryCounts['cities']> {
+  const [found] = await tx
+    .select({ name: sql<string>`${venues.city}` })
+    .from(events)
+    .innerJoin(venues, eq(venues.id, events.venueId))
+    .innerJoin(organization, eq(organization.id, events.orgId))
+    .where(there)
+    .limit(1);
+  return found ? [{ name: found.name, events: 0 }] : [];
+}
+
+const fullestFirst = <T extends string>(counts: Map<T, number>): [T, number][] => [...counts].toSorted(([a, ofA], [b, ofB]) => ofB - ofA || a.localeCompare(b));
+
+/** The order of a list, by what, and where it continues after an event. */
+function ordered(sort: DiscoverSort, last: Place | undefined, running: ReturnType<typeof whereRunningStands>): { value: SQL<number>; after: SQL | undefined; orderBy: SQL[] } {
   switch (sort) {
-    case 'soonest':
-      return {
-        after: cursor === undefined ? undefined : sql`(${place(sql`${events.startsAt}`)}, ${events.id}) > (select ${place(sql`last.starts_at`)}, last.id from ${events} last where last.id = ${cursor})`,
-        orderBy: [asc(place(sql`${events.startsAt}`)), asc(events.id)],
-      };
+    case 'soonest': {
+      const place = sql`case when ${events.startsAt} < ${moment(running.since)} then ${moment(running.at)} else ${events.startsAt} end`;
+      return { value: milliseconds(place), after: last && sql`(${place}, ${events.id}) > (${moment(new Date(last.value))}, ${last.id})`, orderBy: [asc(place), asc(events.id)] };
+    }
     case 'price':
       return {
-        after:
-          cursor === undefined
-            ? undefined
-            : sql`(${cheapest}, ${events.startsAt}, ${events.id}) > (select (select min(price.price_minor) from ${ticketTypes} price where price.event_id = last.id), last.starts_at, last.id from ${events} last where last.id = ${cursor})`,
+        value: cheapest,
+        after: last && sql`(${cheapest}, ${events.startsAt}, ${events.id}) > (${last.value}, ${moment(last.startsAt)}, ${last.id})`,
         orderBy: [asc(cheapest), asc(events.startsAt), asc(events.id)],
       };
+    case 'new':
+      return { value: milliseconds(publishedAt), after: last && sql`(${publishedAt}, ${events.id}) < (${moment(new Date(last.value))}, ${last.id})`, orderBy: [desc(publishedAt), desc(events.id)] };
   }
 }
+
+const milliseconds = (at: SQL) => sql<number>`(extract(epoch from ${at}) * 1000)::bigint`.mapWith(Number);

@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
-import { EVENT_TYPES } from '@kataar/shared';
-import { TYPES } from '@/common/constants/event-types';
+import { EVENT_TYPES, TYPE_NAMES } from '@kataar/shared';
 import { categoryOf, labelOf } from '@/common/helpers/event-label';
 
 it('calls an event by its type, and by its category when it never said', () => {
@@ -16,5 +15,5 @@ it('falls back to the category for a type that this page is too old to know, and
 });
 
 it('has labels that fit on a card', () => {
-  expect(EVENT_TYPES.filter((type) => TYPES[type].one.length > 24)).toEqual([]);
+  expect(EVENT_TYPES.filter((type) => TYPE_NAMES[type].one.length > 24)).toEqual([]);
 });

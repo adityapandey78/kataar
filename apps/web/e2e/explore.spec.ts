@@ -1,36 +1,42 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, test } from '@playwright/test';
-import { choose, holdSeat, keptKeys, listNamed, openEventSignedIn, popupOpened, showOnSale } from '@e2e/support';
+import { API_URL } from '@e2e/addresses';
+import { fillWhenReady, holdSeat, keptKeys, openEventSignedIn, popupOpened, sayInTitle, showOnSale, titleWord } from '@e2e/support';
 
 test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
   // Every other test puts events on sale too, so these two have a city of their own
   const city = `Town ${randomUUID().slice(0, 8)}`;
   const [song, play] = [await showOnSale({ name: 'Raga at Dawn', type: 'music-festivals', city }), await showOnSale({ name: 'Paper Crown', category: 'theatre', city, free: true })];
   const events = page.getByRole('main').getByRole('listitem').getByRole('link', { name: /Raga at Dawn|Paper Crown/ });
-  const count = (words: string) => expect(page.getByText(words, { exact: true })).toBeVisible();
+  const count = (words: string) => expect(page.getByRole('main').getByText(words, { exact: true })).toBeVisible();
 
+  // The API keeps an answer for some seconds, and another test may just have asked the same
+  await expect.poll(async () => (await page.request.get(`${API_URL}/v1/discover`)).text(), { timeout: 20_000 }).toContain(city);
   await page.goto('/explore');
-  // The list has a search box of its own once there are more than ten cities
-  await listNamed(page, 'City').click();
-  await popupOpened(page);
-  const search = page.getByRole('searchbox', { name: 'Search: City' });
-  if (await search.isVisible()) await search.fill(city);
-  await page.getByRole('option', { name: city }).click();
-  await expect(page.getByRole('heading', { level: 1, name: `What's on in ${city}` })).toBeVisible();
-  await count('2 events');
+  await sayInTitle(page, 'across India', city, city);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`What's on in ${city}, any day`);
+  await expect(titleWord(page, city)).toBeFocused();
+  await count('2 events, soonest first');
   await expect(events).toHaveCount(2);
 
-  const categories = page.getByRole('navigation', { name: 'Categories' });
-  await expect(categories.getByRole('link')).toHaveCount(13);
-  await expect(categories.getByRole('link', { name: 'Other events' })).toHaveCount(0);
-  await categories.getByRole('link', { name: 'Music' }).click();
+  // Only what is on in this city, with how much of it
+  await titleWord(page, "What's on").click();
+  const kinds = (await popupOpened(page)).getByRole('option');
+  await expect(kinds).toHaveText([/^All events/, /1 event$/, /1 event$/, /1 event$/]);
+  await kinds.filter({ hasText: 'Music' }).click();
+  await expect(page).toHaveTitle(new RegExp(`^Music in ${city}`));
   // It stands under Festivals, and is found here too
   await count('1 event');
   await expect(events).toHaveText(/Raga at Dawn/);
   await expect(events).toHaveText(/Music festival/);
 
-  await choose(page, 'Price', 'Free');
-  await expect(page.getByRole('heading', { name: 'Nothing matches that' })).toBeVisible();
+  const filters = page.getByRole('button', { name: /^Filters/ });
+  await filters.click();
+  await popupOpened(page);
+  await page.getByText('Free', { exact: true }).click();
+  await page.getByRole('button', { name: 'Nothing with these' }).click();
+  await expect(filters).toHaveAccessibleName('Filters, 1 set');
+  await expect(page.getByRole('heading', { name: 'Nothing with these filters' })).toBeVisible();
   await page.getByRole('button', { name: 'Remove Music' }).click();
   await count('1 event');
   await expect(events).toHaveText(/Paper Crown/);
@@ -43,11 +49,46 @@ test('anyone finds an event by place, kind, price and name, and comes back to th
   await page.getByRole('link', { name: 'Back to Explore' }).click();
   await count('1 event');
 
-  await page.getByRole('button', { name: 'Clear filters' }).click();
-  await page.getByRole('searchbox', { name: 'Search' }).fill(`${city}`);
-  await count('2 events');
+  await page.getByRole('button', { name: 'Remove Free' }).click();
+  await count('2 events, soonest first');
+  // Two words that stand in different places: in what it is, and in where it is
+  await page.goto('/explore');
+  await fillWhenReady(page.getByRole('searchbox', { name: 'Search' }), `festival ${city.toLowerCase()}`);
+  await count('1 event');
   await events.filter({ hasText: song.name }).click();
   await page.waitForURL(`**${song.path}`);
+});
+
+test('a city is found by its other names, and an empty list says where there is more', async ({ page }) => {
+  const word = `Zither${randomUUID().slice(0, 8)}`;
+  await showOnSale({ name: `${word} Night`, city: 'Bengaluru' });
+  await page.goto(`/explore?${new URLSearchParams({ q: word, city: 'Kohima' })}`);
+  await expect(page.getByRole('heading', { name: `Nothing for "${word}" in Kohima` })).toBeVisible();
+  await expect(page.getByText('But 1 event in other cities.')).toBeVisible();
+  // While the next answer is on its way, this one still says what was asked
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/explore\?/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Look in every city' }).click();
+  await expect(titleWord(page, 'across India')).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Nothing for "${word}" in Kohima` })).toBeVisible();
+  answer.resolve();
+  await expect(page.getByRole('main').getByRole('link', { name: new RegExp(word) })).toBeVisible();
+
+  await sayInTitle(page, 'across India', 'Bengaluru', 'bangalore');
+  await expect(titleWord(page, 'Bengaluru')).toBeVisible();
+  await page.waitForURL(/city=Bengaluru/);
+  await expect(page.getByRole('main').getByRole('link', { name: new RegExp(word) })).toBeVisible();
+});
+
+test('a city that nobody knows is not repeated in the title, which can take it away', async ({ page }) => {
+  await page.goto('/explore?city=Atlantis');
+  await expect(page.getByRole('heading', { name: 'We do not know this city yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).not.toContainText('Atlantis');
+  await sayInTitle(page, 'somewhere', 'Across India');
+  await expect(page).toHaveURL(/\/explore$/);
 });
 
 test('an event leads back to the same place in the list', async ({ page }) => {
@@ -72,20 +113,21 @@ test('an event leads back to the same place in the list', async ({ page }) => {
 
 test('dates can be picked in any order and cleared again, and the keyboard stays with them', async ({ page }) => {
   await page.goto('/explore');
-  await choose(page, 'When', 'Choose dates');
-  await popupOpened(page);
+  await sayInTitle(page, 'any day', 'Choose dates');
   await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('gridcell', { name: /\b20\b/ }).click();
   await page.getByRole('gridcell', { name: /\b10\b/ }).click();
   await expect(page).toHaveURL(/from=\d{4}-\d\d-10&to=\d{4}-\d\d-20/);
   await page.getByRole('button', { name: 'Done' }).click();
 
-  await page.getByRole('button', { name: /^Dates/ }).click();
+  // What was chosen comes first now, and it is still the same button
+  await expect(titleWord(page, /^10 .* to 20 /)).toBeFocused();
+  await page.keyboard.press('Enter');
   await popupOpened(page);
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page).toHaveURL('/explore');
   await page.keyboard.press('Escape');
-  await expect(listNamed(page, 'When')).toBeFocused();
+  await expect(titleWord(page, 'any day')).toBeFocused();
 });
 
 test('opening a list or a calendar leaves the page where it is', async ({ page }) => {
@@ -97,28 +139,25 @@ test('opening a list or a calendar leaves the page where it is', async ({ page }
   const open = async (control: Locator) => {
     // A sheet needs a moment to leave
     await expect(page.locator('.drop')).toHaveCount(0);
-    await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
+    await page.evaluate(() => scrollTo({ top: 60, behavior: 'instant' }));
     const { x, y } = (await control.boundingBox())!;
     // Playwright's own click may scroll
     await page.mouse.click(x + 20, y + 20);
   };
 
-  await open(listNamed(page, 'Price'));
-  await expect(page.getByRole('option', { name: 'Any price' })).toBeVisible();
-  expect(await scrolled()).toBe(120);
+  await open(titleWord(page, 'any day'));
+  await expect(page.getByRole('option', { name: 'Any day' })).toBeVisible();
+  expect(await scrolled()).toBe(60);
   await page.keyboard.press('End');
   await expect(page.getByRole('option').last()).toHaveAttribute('data-focused');
-  expect(await scrolled()).toBe(120);
-  await page.keyboard.press('Escape');
-
-  await choose(page, 'When', 'Choose dates');
-  await popupOpened(page);
+  expect(await scrolled()).toBe(60);
+  await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('gridcell', { name: /\b10\b/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await open(page.getByRole('button', { name: /^Dates/ }));
+  await open(titleWord(page, /^10 /));
   await expect(page.locator('.calendar-day:focus')).toBeVisible();
-  expect(await scrolled()).toBe(120);
+  expect(await scrolled()).toBe(60);
 });
 
 test('on a narrow phone the way to pay for held tickets stands under their name', async ({ page }) => {

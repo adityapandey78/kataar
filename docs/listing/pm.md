@@ -290,7 +290,7 @@ In October 2026 two men were arrested in Ahmedabad. They had sold fake garba pas
 | `/explore/picks/<name>` | A collection (R2) |
 
 - **Do now, it costs nothing:** reserve `activities`, `artists`, `collections`, `festivals`, `outdoors`, `performers`, `picks`, `series` and `weekend`, before a store takes them. The list has `cities`, `venues` and `categories` already.
-- **Cities** come from one list in `packages/shared`: about 35, with other names (Bangalore, Bengaluru) and suburbs (Thane belongs to Mumbai, Gurugram to Delhi NCR). It takes the place of the city part of step 4. A city outside the list can still be found by search and filter.
+- **Cities** come from one list in `packages/shared`: all of India (193 since 2026-12-25, first planned as about 35), with other names (Bangalore, Bengaluru) and suburbs (Thane belongs to Mumbai, Gurugram to Delhi NCR). It takes the place of the city part of step 4. A city outside the list can still be found by search and filter.
 
 | Indexed | Not indexed |
 |---|---|

@@ -1,9 +1,7 @@
-import { categoryOfType, EVENT_TYPES, type EventCategory, type EventType, SECOND_CATEGORY } from '@kataar/shared';
+import { categoryOfType, EVENT_TYPES, type EventCategory, type EventType, phrasesOf, SECOND_CATEGORY, TYPE_NAMES, TYPE_WORDS, wordAt, wordsOf } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
-import { TYPES } from '@/common/constants/event-types';
 import { categoryOf } from '@/common/helpers/event-label';
-import { type Option, plain } from '@/common/helpers/listbox';
-import { TYPE_WORDS } from '@/modules/shows/constants/type-words';
+import type { Option } from '@/common/helpers/listbox';
 
 /** For an event that none of our types fits. Its organizer then says what it is. */
 export const SOMETHING_ELSE = 'something-else';
@@ -17,7 +15,7 @@ export function choiceLabel(type: TypeChoice): string | null {
     case SOMETHING_ELSE:
       return 'Something else';
     default:
-      return TYPES[type].many;
+      return TYPE_NAMES[type].many;
   }
 }
 
@@ -28,25 +26,22 @@ export function placesOf({ type, category }: { type: EventType | null; category:
 }
 
 /** What buyers will read on it. A word of the organizer's own is only for us. */
-export const typeLabel = (type: TypeChoice): string => type && (type === SOMETHING_ELSE ? CATEGORIES.other : TYPES[type]).one;
-
-const wordsOf = (text: string) => plain(text).replaceAll(/['’]/g, '').split(/[\s-]+/);
+export const typeLabel = (type: TypeChoice): string => type && (type === SOMETHING_ELSE ? CATEGORIES.other : TYPE_NAMES[type]).one;
 
 const CHOICES = EVENT_TYPES.map((type) => {
-  const { one, many } = TYPES[type];
-  const { words, tells } = TYPE_WORDS[type];
+  const { tells } = TYPE_WORDS[type];
   const category = categoryOfType(type);
   const places = placesOf({ type, category });
   return {
-    option: { value: type, label: many, note: tells ? `In ${places}. ${tells}` : `In ${places}` },
-    phrases: [many, one, ...words.split(', ')].map(wordsOf),
+    option: { value: type, label: TYPE_NAMES[type].many, note: tells ? `In ${places}. ${tells}` : `In ${places}` },
+    phrases: phrasesOf(type),
     category: wordsOf(CATEGORIES[category].many),
   };
 });
 
-/** 0: it is the phrase. 1: the phrase begins with it. 2: a later word of it does. Spaces and hyphens do not count, so "standup" finds "stand-up". */
+/** 0: it is the phrase. 1: the phrase begins with it. 2: a later word of it does. */
 function distance(phrase: string[], typed: string): number {
-  const at = phrase.findIndex((_, i) => phrase.slice(i).join('').startsWith(typed));
+  const at = wordAt(phrase, typed);
   if (at !== 0) return at === -1 ? Infinity : 2;
   return phrase.join('') === typed ? 0 : 1;
 }

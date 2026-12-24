@@ -292,7 +292,7 @@ async function describeVenue(page: Page): Promise<void> {
   await listNamed(page, 'City').click();
   await popupOpened(page);
   await page.getByRole('searchbox', { name: 'Search: City' }).fill('Hampi');
-  await page.getByRole('option', { name: /Hampi/ }).click();
+  await page.getByRole('option', { name: /^Hampi/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('40');
 }
 
@@ -415,7 +415,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Fan House');
   await listNamed(page, 'City').click();
   await popupOpened(page);
-  await page.getByRole('option', { name: 'Pune' }).click();
+  await page.getByRole('option', { name: /^Pune/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('60');
   await page.getByRole('button', { name: 'Add a section' }).click();
   const stalls = page.getByRole('group', { name: 'Section 2' });

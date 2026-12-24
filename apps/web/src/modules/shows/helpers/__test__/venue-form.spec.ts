@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { matching } from '@/common/helpers/listbox';
 import { cityOptions, EMPTY_VENUE, rowsInWords, newSection, nextKey, putSectionBack, rowName, type SectionForm, totalPlaces, toVenueBody, venueErrors, type VenueForm, wholeNumber } from '@/modules/shows/helpers/venue-form';
 
 const form: VenueForm = {
@@ -56,10 +57,16 @@ describe('a new venue', () => {
     expect(venueErrors(fan('10,,'))).toHaveProperty('seats:0');
   });
 
-  it('offers own cities once, among the large ones', () => {
-    const names = cityOptions(['Alibag', 'Mumbai', null]).map(({ value }) => value);
-    expect(names.filter((name) => name === 'Mumbai')).toHaveLength(1);
-    expect(names).toContain('Alibag');
+  it('offers own cities once, among all that we know', () => {
+    const names = cityOptions(['Mohenjo', 'Mohenjo', 'Mumbai', 'bangalore', null]).map(({ value }) => value);
+    for (const name of ['Mohenjo', 'Mumbai', 'Bengaluru']) expect(names.filter((one) => one === name)).toHaveLength(1);
+    expect(names).not.toContain('bangalore');
+  });
+
+  it('finds a city by another name, and a suburb with its city', () => {
+    const found = (typed: string) => matching(cityOptions([]), typed).map(({ label, note }) => `${label}: ${note}`);
+    expect(found('bangalore')).toEqual(['Bengaluru: Bangalore, Blr']);
+    expect(found('thane')).toEqual(['Thane: Mumbai']);
   });
 });
 
