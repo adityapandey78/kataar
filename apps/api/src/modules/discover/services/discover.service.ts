@@ -1,16 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, lte, or, type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { alsoShownIn, cityNamed, type Discovery, type DiscoveryCounts, type DiscoverSort, type EventCategory, NIGHT_ENDS_HOUR, SECOND_CATEGORY } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
-import { moment, openingAhead, stillSelling } from '@/common/db/event-times.js';
+import { moment, openingAhead } from '@/common/db/event-times.js';
 import { events, organization, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BadRequestError } from '@/common/errors/domain-error.js';
 import { type Place, readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
 import { whereRunningStands } from '@/modules/discover/domain/running.js';
 import { type SearchTerm, searchTerms } from '@/modules/discover/domain/search-terms.js';
+import { spellingsOf } from '@/modules/discover/domain/suggested.js';
+import { cityKey, hasWord, listed } from '@/modules/discover/helpers/listed.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
@@ -26,8 +27,6 @@ const NIGHT_MS = NIGHT_ENDS_HOUR * 60 * 60 * 1000;
 
 /** More than we know. Only organizers who make up places could reach it. */
 const MOST_CITIES = 300;
-
-const cityKey = sql<string>`lower(${venues.city})`;
 
 @Injectable()
 export class DiscoverService {
@@ -47,14 +46,13 @@ export class DiscoverService {
   // ponytail: reads every event that is still to come and matches, to count them and to compare text and prices. Up to about
   // 10,000; after that a table of its own (docs/decisions/phase-5.5.md, D6).
   // ponytail: prices are compared as numbers, which is right while every store sells in one currency.
-  private async search({ q, category, city, from, to, maxPriceMinor, sort, limit }: DiscoverQueryDto, last: Place | undefined): Promise<Discovery> {
+  private async search({ q, category, type, city, from, to, maxPriceMinor, sort, limit }: DiscoverQueryDto, last: Place | undefined): Promise<Discovery> {
     const now = this.clock.now();
     const since = from === undefined ? undefined : new Date(from);
-    const inCity = city === undefined ? undefined : inArray(cityKey, cityNamed(city)?.names.map((name) => name.toLowerCase()) ?? [city.toLowerCase()]);
-    const ofCategory = category && or(eq(events.category, category), inArray(events.type, alsoShownIn(category)));
-    const listed = and(eq(events.status, 'on_sale'), stillSelling(now));
+    const inCity = city === undefined ? undefined : inArray(cityKey, spellingsOf(city));
+    const ofKind = and(category && or(eq(events.category, category), inArray(events.type, alsoShownIn(category))), type && eq(events.type, type));
     const others = and(
-      listed,
+      listed(now),
       q === undefined ? undefined : isAbout(searchTerms(q)),
       // Last night's party is still on when the day begins, and yet no part of it
       since && or(gte(events.startsAt, since), gt(events.endsAt, new Date(since.getTime() + NIGHT_MS))),
@@ -87,13 +85,13 @@ export class DiscoverService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
-        .where(and(others, inCity, ofCategory, after))
+        .where(and(others, inCity, ofKind, after))
         .orderBy(...orderBy)
         .limit(limit + 1);
       if (last) return { found: rows, counts: null };
-      const counted = await count(tx, { others, inCity, ofCategory }, category);
+      const counted = await count(tx, { others, inCity, ofKind }, { category, type });
       const isKnown = city === undefined || cityNamed(city) !== null || counted.cities.some(({ name }) => name.toLowerCase() === city.toLowerCase());
-      if (!isKnown) counted.cities.push(...(await nameOf(tx, and(listed, inCity))));
+      if (!isKnown) counted.cities.push(...(await nameOf(tx, and(listed(now), inCity))));
       return { found: rows, counts: counted };
     });
 
@@ -120,17 +118,14 @@ const isFound = ({ text, places, types, categories }: SearchTerm): SQL | undefin
     ...(categories.length > 0 ? [inArray(events.category, categories)] : []),
   );
 
-/** By how words begin: "art" is no part of a party. A term has only letters, digits and spaces, so nothing in it means anything to the pattern, and "Don't" is dont. */
-const hasWord = (column: AnyPgColumn, text: string): SQL => sql`translate(${column}, '''’', '') ~* ${`\\m${text}`}`;
-
 /** Every choice is counted without itself, or a city that is chosen would be the only one left to choose. */
-async function count(tx: Tx, { others, inCity, ofCategory }: Record<'others' | 'inCity' | 'ofCategory', SQL | undefined>, chosen: EventCategory | undefined): Promise<DiscoveryCounts> {
+async function count(tx: Tx, { others, inCity, ofKind }: Record<'others' | 'inCity' | 'ofKind', SQL | undefined>, chosen: Pick<DiscoverQueryDto, 'category' | 'type'>): Promise<DiscoveryCounts> {
   const byCity = await tx
     .select({ city: sql<string>`min(${venues.city})`, events: sql<number>`count(*)::int` })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .innerJoin(organization, eq(organization.id, events.orgId))
-    .where(and(others, ofCategory, isNotNull(venues.city)))
+    .where(and(others, ofKind, isNotNull(venues.city)))
     .groupBy(cityKey)
     .orderBy(sql`count(*) desc`, cityKey)
     .limit(MOST_CITIES);
@@ -148,11 +143,14 @@ async function count(tx: Tx, { others, inCity, ofCategory }: Record<'others' | '
     cities.set(name, (cities.get(name) ?? 0) + more);
   }
   const categories = new Map<EventCategory, number>();
+  let total = 0;
   for (const { category, type, events: more } of byType) {
-    for (const place of [category, type && SECOND_CATEGORY[type]]) if (place) categories.set(place, (categories.get(place) ?? 0) + more);
+    const places = [category, type && SECOND_CATEGORY[type]].filter((place) => !!place);
+    for (const place of places) categories.set(place, (categories.get(place) ?? 0) + more);
+    if ((!chosen.category || places.includes(chosen.category)) && (!chosen.type || chosen.type === type)) total += more;
   }
   return {
-    total: chosen ? (categories.get(chosen) ?? 0) : byType.reduce((sum, { events: more }) => sum + more, 0),
+    total,
     cities: fullestFirst(cities).map(([name, number]) => ({ name, events: number })),
     categories: fullestFirst(categories).map(([category, number]) => ({ category, events: number })),
   };

@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
-import { DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, type EventCategory, MAX_CITY, MAX_SEARCH } from '@kataar/shared';
+import { DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, MAX_CITY, MAX_SEARCH } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
@@ -17,6 +17,10 @@ export class DiscoverQueryDto {
   @IsOptional()
   @IsIn(EVENT_CATEGORIES)
   category?: EventCategory;
+
+  @IsOptional()
+  @IsIn(EVENT_TYPES)
+  type?: EventType;
 
   /** By any name of the city or of a suburb. */
   @IsOptional()

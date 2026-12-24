@@ -59,6 +59,8 @@ test('while a list is open, nothing behind it can be reached, and the keyboard g
   await page.goto('/explore');
   await expect(page.getByText('Loading events')).toHaveCount(0);
   const control = titleWord(page, 'any day');
+  // Pressed before its code is there it opens too, but as if by a click: the arrows work, and no option has the keyboard yet
+  await canAnswer(control);
   await control.focus();
   await page.keyboard.press('Enter');
   await popupOpened(page);

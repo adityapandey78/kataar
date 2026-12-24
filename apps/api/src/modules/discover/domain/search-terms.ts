@@ -1,4 +1,4 @@
-import { alsoShownIn, citiesNamed, citiesStarting, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, phrasesOf, TYPE_NAMES, TYPE_WORDS, wordAt, wordsOf } from '@kataar/shared';
+import { alsoShownIn, categoryOfType, citiesNamed, citiesStarting, distance, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, phrasesOf, TYPE_NAMES, TYPE_WORDS, wordAt, wordsOf } from '@kataar/shared';
 
 /** One thing that an event must have to be found: the text itself in one of its names, or what the text means. */
 export interface SearchTerm {
@@ -51,10 +51,13 @@ const PHRASES = EVENT_TYPES.map((type) => ({ type, phrases: phrasesOf(type) }));
 /** "Meet new people" */
 const LONGEST_NAME = 4;
 
-export function searchTerms(q: string): SearchTerm[] {
+export const searchTerms = (q: string): SearchTerm[] => tellingWords(q).map(meaningOf);
+
+/** What was typed, without the words that say nothing. The name of a city stays whole. */
+export function tellingWords(q: string): string[] {
   const texts = withPlacesWhole(q.toLowerCase().replaceAll(/['’]/g, '').split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean));
   const telling = texts.filter((text) => !SMALL_WORDS.has(text));
-  return (telling.length > 0 ? telling : texts).slice(0, MOST_TERMS).map(meaningOf);
+  return (telling.length > 0 ? telling : texts).slice(0, MOST_TERMS);
 }
 
 /** "navi", "mumbai" is one place, and not every event with "mumbai" in it. */
@@ -98,12 +101,33 @@ function kindsOf(word: string, at: number, words: string[]): Pick<SearchTerm, 't
   };
 }
 
+export interface Kind {
+  category: EventCategory;
+  /** Null: all of the category. */
+  type: EventType | null;
+}
+
+/** The kinds that somebody may mean who is still typing, the closest first. A whole category stands before its types. */
+export function kindsLike(words: string[]): Kind[] {
+  const typed = joined(words.flatMap(wordsOf));
+  if (!typed) return [];
+  const all = [
+    ...EVENT_CATEGORIES.map((category) => ({ kind: { category, type: null }, phrases: CATEGORY_WORDS[category].map((word) => [word]) })),
+    ...PHRASES.map(({ type, phrases }) => ({ kind: { category: categoryOfType(type), type }, phrases })),
+  ];
+  return all
+    .map(({ kind, phrases }) => ({ kind, far: Math.min(...phrases.map((phrase) => distance(phrase, typed))) }))
+    .filter(({ far }) => far < Infinity)
+    .toSorted((a, b) => a.far - b.far)
+    .map(({ kind }) => kind);
+}
+
 function joined(words: string[]): string {
   return words.map(singular).join('');
 }
 
 /** Names are compared by how their words begin, so "trek" finds "Treks" as well, but "treks" would not find "Trek". */
-function singular(word: string): string {
+export function singular(word: string): string {
   if (/^[a-z]+(?:ss|sh|ch|x)es$/.test(word)) return word.slice(0, -2);
   return /^[a-z]{2,}[^s]s$/.test(word) ? word.slice(0, -1) : word;
 }

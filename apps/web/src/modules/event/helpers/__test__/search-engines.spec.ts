@@ -1,0 +1,63 @@
+import type { EventDetails, Json } from '@kataar/shared';
+import { describe, expect, it } from 'vitest';
+import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
+
+const section = { id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketType: 'Standard', priceMinor: 90_000, currency: 'INR' };
+const event: Json<EventDetails> = {
+  id: 'e1',
+  name: 'Raga at Dawn',
+  startsAt: '2027-01-10T14:00:00.000Z',
+  endsAt: '2027-01-10T17:00:00.000Z',
+  doorsAt: null,
+  status: 'on_sale',
+  category: 'music',
+  type: 'indian-classical',
+  salesOpenAt: null,
+  venue: { name: 'Roof Garden', city: 'Pune', timezone: 'Asia/Kolkata' },
+  description: 'Bring a shawl.',
+  maxTicketsPerHold: 6,
+  maxTicketsPerPerson: null,
+  waitingRoom: false,
+  hasMap: false,
+  sections: [{ ...section, priceMinor: 249_950 }, section],
+  now: '2026-12-25T00:00:00.000Z',
+};
+const dataOf = (changed: Partial<Json<EventDetails>>) => JSON.parse(eventData({ ...event, ...changed }, { name: 'Rang Bhavan', slug: 'rang' })) as Record<string, unknown>;
+
+describe('what others are told about an event', () => {
+  it('is one line for a friend', () => {
+    expect(eventInOneLine(event)).toBe('Sun 10 Jan, 7:30 pm. Roof Garden, Pune. From ₹900');
+    expect(eventInOneLine({ ...event, status: 'closed', venue: { ...event.venue, city: null } })).toBe('Sun 10 Jan, 7:30 pm. Roof Garden');
+  });
+
+  it('has the time of the venue, the place and the prices for a search engine', () => {
+    expect(dataOf({})).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Raga at Dawn',
+      description: 'Bring a shawl.',
+      url: 'http://localhost:3100/rang/events/e1',
+      startDate: '2027-01-10T19:30:00+05:30',
+      endDate: '2027-01-10T22:30:00+05:30',
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: 'Roof Garden', address: { '@type': 'PostalAddress', addressLocality: 'Pune', addressCountry: 'IN' } },
+      organizer: { '@type': 'Organization', name: 'Rang Bhavan', url: 'http://localhost:3100/rang' },
+      offers: { '@type': 'AggregateOffer', url: 'http://localhost:3100/rang/events/e1', priceCurrency: 'INR', lowPrice: 900, highPrice: 2499.5 },
+    });
+  });
+
+  it('says when the doors and the sale open', () => {
+    expect(dataOf({ doorsAt: '2027-01-10T13:00:00.000Z', salesOpenAt: '2027-01-02T06:30:00.000Z' })).toMatchObject({ doorTime: '2027-01-10T18:30:00+05:30', offers: { validFrom: '2027-01-02T12:00:00+05:30' } });
+  });
+
+  it('offers nothing once sales have ended', () => {
+    expect(dataOf({ status: 'closed' })).not.toHaveProperty('offers');
+  });
+
+  it('cannot be ended by what an organizer wrote', () => {
+    const name = '</script><script>alert(1)</script>';
+    expect(eventData({ ...event, name }, { name: 'x', slug: 'x' })).not.toContain('<');
+    expect(dataOf({ name })).toMatchObject({ name });
+  });
+});

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { fillWhenReady, holdSeat, keptKeys, openEventSignedIn, popupOpened, sayInTitle, showOnSale, titleWord } from '@e2e/support';
+import { canAnswer, fillWhenReady, holdSeat, keptKeys, openEventSignedIn, popupOpened, sayInTitle, showOnSale, titleWord } from '@e2e/support';
 
 test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
   // Every other test puts events on sale too, so these two have a city of their own
@@ -54,6 +54,7 @@ test('anyone finds an event by place, kind, price and name, and comes back to th
   // Two words that stand in different places: in what it is, and in where it is
   await page.goto('/explore');
   await fillWhenReady(page.getByRole('searchbox', { name: 'Search' }), `festival ${city.toLowerCase()}`);
+  await page.keyboard.press('Enter');
   await count('1 event');
   await events.filter({ hasText: song.name }).click();
   await page.waitForURL(`**${song.path}`);
@@ -67,7 +68,7 @@ test('a city is found by its other names, and an empty list says where there is 
   await expect(page.getByText('But 1 event in other cities.')).toBeVisible();
   // While the next answer is on its way, this one still says what was asked
   const answer = Promise.withResolvers<void>();
-  await page.route(/\/explore\?/, async (route) => {
+  await page.route(/\/explore[?/]/, async (route) => {
     await answer.promise;
     await route.continue();
   });
@@ -79,7 +80,7 @@ test('a city is found by its other names, and an empty list says where there is 
 
   await sayInTitle(page, 'across India', 'Bengaluru', 'bangalore');
   await expect(titleWord(page, 'Bengaluru')).toBeVisible();
-  await page.waitForURL(/city=Bengaluru/);
+  await page.waitForURL(`/explore/bengaluru?q=${word}`);
   await expect(page.getByRole('main').getByRole('link', { name: new RegExp(word) })).toBeVisible();
 });
 
@@ -171,4 +172,170 @@ test('on a narrow phone the way to pay for held tickets stands under their name'
   const pay = (await yours.getByRole('link', { name: 'Finish paying' }).boundingBox())!;
   expect(pay.y).toBeGreaterThan(name.y + name.height);
   expect(pay.x).toBeCloseTo(name.x, 0);
+});
+
+const suggested = (page: Page) => page.getByRole('listbox', { name: 'Suggestions' });
+
+test('while somebody types, kinds, cities and events are suggested, each a press away', async ({ page }) => {
+  const word = `Zither${randomUUID().slice(0, 8)}`;
+  const { path } = await showOnSale({ name: `${word} Night`, type: 'treks', city: 'Pune' });
+  await page.goto('/explore?price=free');
+  const box = page.getByRole('searchbox', { name: 'Search' });
+  await fillWhenReady(box, 'trek pune');
+  const treks = suggested(page).getByRole('option', { name: /^Treks and hikes in Pune/ });
+  await expect(treks).toBeVisible();
+  await expect(suggested(page).getByRole('option', { name: /^Pune/ })).toBeVisible();
+  await expect(suggested(page).getByRole('option').last()).toHaveText('Search for "trek pune"');
+
+  // Only the list goes away, and not what was typed
+  await page.keyboard.press('Escape');
+  await expect(suggested(page)).toHaveCount(0);
+  await expect(box).toHaveValue('trek pune');
+  await page.keyboard.press('ArrowDown');
+  await expect(treks).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(treks).toHaveAttribute('data-focused');
+  await expect(box).toBeFocused();
+  await page.keyboard.press('Enter');
+  // A new list, without what was set before
+  await expect(page).toHaveURL('/explore/pune?type=treks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Treks and hikes in Pune, any day');
+  await expect(box).toHaveValue('');
+  await expect(suggested(page)).toHaveCount(0);
+  // One step back, however many letters were typed
+  await page.goBack();
+  await expect(page).toHaveURL('/explore/free');
+  await page.goForward();
+  await sayInTitle(page, 'Treks and hikes', 'All events');
+  await expect(page).toHaveURL('/explore/pune');
+
+  await box.fill(word.toLowerCase());
+  await suggested(page).getByRole('option', { name: new RegExp(`^${word} Night.*15 Jan.*Pune`) }).click();
+  await page.waitForURL(`**${path}`);
+});
+
+test('a search goes away with its words, and Escape closes the list before it clears the box', async ({ page }) => {
+  await page.goto('/explore/pune?q=zither');
+  const box = page.getByRole('searchbox', { name: 'Search' });
+  await canAnswer(box);
+  await box.click();
+  await expect(suggested(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(suggested(page)).toHaveCount(0);
+  await expect(box).toHaveValue('zither');
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveValue('');
+  await expect(page).toHaveURL('/explore/pune');
+  await expect(suggested(page)).toHaveCount(0);
+
+  await box.fill('zither');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/explore/pune?q=zither');
+  await box.fill('');
+  await expect(page).toHaveURL('/explore/pune');
+});
+
+test('without suggestions the search is still offered, and a late answer does not take the place of a newer one', async ({ page }) => {
+  const asked = '**/v1/discover/suggestions?*';
+  const options = suggested(page).getByRole('option');
+  await page.route(asked, (route) => route.abort());
+  await page.goto('/explore');
+  const box = page.getByRole('searchbox', { name: 'Search' });
+  await fillWhenReady(box, 'raga');
+  await expect(options).toHaveText(['Search for "raga"']);
+  await page.unroute(asked);
+
+  const late = Promise.withResolvers<void>();
+  await page.route(/suggestions\?q=comedy/, async (route) => {
+    await late.promise;
+    await route.continue();
+  });
+  const held = page.waitForRequest(/suggestions\?q=comedy/);
+  await box.fill('comedy');
+  const answered = (await held).response();
+  await box.fill('trek');
+  await expect(options.first()).toHaveText(/^Treks and hikes/);
+  late.resolve();
+  await answered;
+  await expect(options.first()).toHaveText(/^Treks and hikes/);
+});
+
+test('on a phone the suggestions have all the room, and on a computer they hang under the box', async ({ page, isMobile }) => {
+  await page.goto('/explore');
+  const box = page.getByRole('searchbox', { name: 'Search' });
+  await fillWhenReady(box, 'comedy');
+  await expect(suggested(page).getByRole('option').first()).toBeVisible();
+  const list = (await page.locator('.suggest').boundingBox())!;
+  const field = (await box.boundingBox())!;
+  expect(list.y).toBeGreaterThanOrEqual(field.y + field.height);
+  if (isMobile) {
+    const window = page.viewportSize()!;
+    expect(field.y).toBeLessThan(20);
+    expect(list.width).toBe(window.width);
+    expect(list.y + list.height).toBeCloseTo(window.height, -1);
+  } else {
+    expect(list.width).toBeCloseTo(field.width, 0);
+  }
+  // Whatever stands behind it is not in the way
+  await page.keyboard.press('Tab');
+  await expect(suggested(page)).toHaveCount(0);
+});
+
+test('typed before the code of the page is there, it is still searched for', async ({ page }) => {
+  const scripts = Promise.withResolvers<void>();
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  await page.goto('/explore', { waitUntil: 'commit' });
+  const box = page.getByRole('searchbox', { name: 'Search' });
+  await box.fill('zither');
+  scripts.resolve();
+  await canAnswer(box);
+  await expect(box).toHaveValue('zither');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/explore?q=zither');
+  await expect(page).toHaveTitle('Search across India | Kataar');
+  await page.goBack();
+  await expect(page).toHaveURL('/explore');
+});
+
+test('every list has one address, and an old link leads to it', async ({ page, request }) => {
+  const opened = await page.goto('/explore?city=bangalore&category=comedy&when=weekend');
+  expect(new URL(page.url()).pathname).toBe('/explore/bengaluru/comedy/this-weekend');
+  expect((await opened!.request().redirectedFrom()!.response())!.status()).toBe(308);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Comedy in Bengaluru, this weekend');
+  // Finer than anybody searches for
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
+  await titleWord(page, 'this weekend').click();
+  await (await popupOpened(page)).getByRole('option', { name: 'Any day' }).click();
+  await expect(page).toHaveURL('/explore/bengaluru/comedy');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/explore\/bengaluru\/comedy$/);
+  await page.goBack();
+  await expect(titleWord(page, 'this weekend')).toBeVisible();
+
+  for (const nowhere of ['/explore/atlantis', '/explore/pune/goa']) expect((await request.get(nowhere)).status()).toBe(404);
+});
+
+test('search engines find an event with its date and price, and nothing that is private', async ({ page, request }) => {
+  const { path, name } = await showOnSale({ name: 'Raga at Dawn', city: 'Pune' });
+  await page.goto(path);
+  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!) as Record<string, unknown>;
+  expect(data).toMatchObject({ '@type': 'Event', name, startDate: '2030-01-15T20:00:00+05:30', url: new URL(path, page.url()).href, offers: { priceCurrency: 'INR' } });
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', new RegExp(`${path}$`));
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', /15 Jan.*8:00 pm\. Rang Bhavan, Pune\. From ₹/);
+
+  // The API keeps its answer for some seconds
+  const sitemap = async () => (await request.get('/sitemap.xml')).text();
+  await expect.poll(sitemap, { timeout: 20_000 }).toContain(`${path}</loc>`);
+  for (const other of ['/explore', path.split('/events/')[0]]) expect(await sitemap()).toContain(`${other}</loc>`);
+  await page.goto('/explore');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/explore$/);
+  await expect(page.locator('meta[name=robots]')).toHaveCount(0);
+
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toContain('/sitemap.xml');
+  for (const own of ['/dashboard/', '/tickets$', '/*/checkout/', '/*/tickets']) expect(robots).toContain(`Disallow: ${own}\n`);
+  // A store may be called "tickets-in-goa"
+  expect(robots).not.toMatch(/^Disallow: \/(tickets)?$/m);
 });

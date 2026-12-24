@@ -1,9 +1,11 @@
 'use client';
-import { useSearchParams } from 'next/navigation';
-import { parseFilters } from '@/modules/explore/helpers/filters';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { readAddress } from '@/modules/explore/helpers/address';
+import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { ExplorePage } from '@/modules/explore/pages/explore-page';
 
 /** The page as it will be, with its search and filters. Only what they find is missing. */
 export default function Loading() {
-  return <ExplorePage filters={parseFilters(Object.fromEntries(useSearchParams()))} query="" results={null} error={null} />;
+  const filters = readAddress(usePathname(), Object.fromEntries(useSearchParams())) ?? NO_FILTERS;
+  return <ExplorePage filters={filters} query="" results={null} error={null} />;
 }

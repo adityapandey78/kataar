@@ -30,6 +30,7 @@ database are in `apps/api/test`.
 ## Storefront (`apps/web/src`)
 
 ```
+proxy.ts               the many addresses of Explore, all shown by one page
 app/                   routes only: read the address, fetch, render a module's page
 common/                shared by several modules
   components/          the shell, posters, tickets, rows and buttons both sides are built from

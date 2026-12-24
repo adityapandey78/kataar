@@ -1,6 +1,6 @@
 import { CITIES } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
-import { searchTerms } from '@/modules/discover/domain/search-terms.js';
+import { kindsLike, searchTerms, tellingWords } from '@/modules/discover/domain/search-terms.js';
 
 const texts = (q: string) => searchTerms(q).map(({ text }) => text);
 const types = (q: string) => searchTerms(q)[0]!.types;
@@ -80,5 +80,24 @@ describe('the words of a search', () => {
     expect(searchTerms('dance')[0]!.types).toContain('garba');
     expect(searchTerms('concerts')[0]!.categories).toEqual(['music']);
     expect(searchTerms('yoga classes')[1]!.categories).toEqual(['workshop']);
+  });
+});
+
+describe('what somebody may mean who is still typing', () => {
+  const names = (typed: string) => kindsLike(tellingWords(typed)).map(({ category, type }) => type ?? category);
+
+  it('is the kind of that name first, a category before its types', () => {
+    expect(names('comedy')[0]).toBe('comedy');
+    expect(names('comedy shows')[0]).toBe('comedy');
+    expect(names('garba')[0]).toBe('garba');
+    expect(names('stand')[0]).toBe('stand-up');
+    expect(names('Stand-up')[0]).toBe('stand-up');
+    expect(names('trek')[0]).toBe('treks');
+    expect(names('dandiya')).toContain('garba');
+  });
+
+  it('is nothing when no word of ours begins like it', () => {
+    expect(names('zither')).toEqual([]);
+    expect(names('?!')).toEqual([]);
   });
 });

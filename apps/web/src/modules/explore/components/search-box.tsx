@@ -1,59 +1,74 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { MAX_SEARCH } from '@kataar/shared';
-import { SearchField } from '@/common/components/field';
+import { SuggestField } from '@/common/components/controls';
+import { suggestionGroups } from '@/modules/explore/helpers/suggestions';
+import { useSuggestions } from '@/modules/explore/hooks/use-suggestions';
+import type { Filters } from '@/modules/explore/types';
 
-/** Long enough to finish a word, short enough to feel like an answer. */
-const PAUSE_MS = 350;
+interface Props {
+  filters: Filters;
+  /** The chosen one, by the name it has in the title. */
+  city: string | null;
+  onSearch(q: string): void;
+  onFollow(href: string): void;
+}
 
-export function SearchBox({ value, onSearch }: { value: string; onSearch(q: string): void }) {
-  const box = useRef<HTMLInputElement>(null);
-  const [typed, setTyped] = useState(value);
+export function SearchBox({ filters, city, onSearch, onFollow }: Props) {
+  const form = useRef<HTMLFormElement>(null);
+  const [typed, setTyped] = useState(filters.q);
+  const [open, setOpen] = useState(false);
   // Changed from outside (Back, "Clear filters"), and not by what was typed here
-  const [known, setKnown] = useState(value);
-  if (value !== known) {
-    setKnown(value);
-    setTyped(value);
+  const [known, setKnown] = useState(filters.q);
+  if (filters.q !== known) {
+    setKnown(filters.q);
+    setTyped(filters.q);
   }
+  const q = typed.trim();
+  const answer = useSuggestions(q, city, open);
 
   const search = (text: string) => {
-    const q = text.trim();
-    if (q === known) return;
-    setKnown(q);
-    onSearch(q);
+    setOpen(false);
+    if (text === known) return;
+    setKnown(text);
+    onSearch(text);
   };
-  const latest = useRef(search);
-  useEffect(() => {
-    latest.current = search;
-  });
-  useEffect(() => {
-    const timer = setTimeout(() => latest.current(typed), PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
 
   return (
     <search className="explore-search">
       <form
+        ref={form}
         onSubmit={(event) => {
           event.preventDefault();
-          search(typed);
+          search(q);
           // Puts the phone's keyboard away, so the results can be seen
-          box.current?.blur();
+          form.current?.querySelector('input')?.blur();
         }}
       >
-        <SearchField
-          ref={box}
-          hideLabel
+        <SuggestField
           label="Search"
           placeholder="Event, place or trek"
           maxLength={MAX_SEARCH}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
+          typed={typed}
+          onType={(text) => {
+            setTyped(text);
+            // An empty box over a list of what stood in it would be a riddle
+            if (!text.trim()) search('');
+          }}
           onClear={() => {
             setTyped('');
             search('');
           }}
-          className="!text-[1.0625rem] placeholder:text-mute"
+          groups={suggestionGroups(q, answer, filters, city)}
+          open={open}
+          onOpenChange={setOpen}
+          onChoose={(href) => {
+            setOpen(false);
+            // From here on the box says what the page is about that opens
+            setTyped('');
+            setKnown('');
+            onFollow(href);
+          }}
         />
       </form>
     </search>

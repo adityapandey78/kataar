@@ -1,3 +1,4 @@
+import { categoryOfType, TYPE_NAMES } from '@kataar/shared';
 import { plural } from '@/common/helpers/format';
 import { todayIn, weekdayName } from '@/common/helpers/calendar';
 import { CATEGORIES } from '@/common/constants/categories';
@@ -20,7 +21,7 @@ export interface Nothing {
 
 /** Why there is nothing, and what there is instead. `city` is the name we know for the chosen one. */
 export function whyNothing(filters: Filters, city: string | null, { cities }: Pick<Counts, 'cities'>, now: number): Nothing {
-  const { q, category, when, price, sort } = filters;
+  const { q, category, type, when, price, sort } = filters;
   const inCity = city ? ` in ${city}` : '';
   const elsewhere = cities.filter(({ name }) => name !== city).reduce((sum, { events }) => sum + events, 0);
   const everyCity: WayOut = { label: 'See every city', next: { ...filters, city: null } };
@@ -28,9 +29,19 @@ export function whyNothing(filters: Filters, city: string | null, { cities }: Pi
 
   if (filters.city && !city) return { title: 'We do not know this city yet', text: `"${filters.city}" may be spelled another way, or no event there is on Kataar.`, ways: [everyCity] };
   if (q && filters.city && elsewhere > 0) return { title: `Nothing for "${q}"${inCity}`, text: `But ${plural(elsewhere, 'event')} in other cities.`, ways: [{ ...everyCity, label: 'Look in every city' }] };
-  if (q && (category || when || price)) return { title: `Nothing for "${q}" with these filters`, text: 'Tap one to take it away.', ways: [everything], pickOne: true };
+  const kind = category ?? type;
+  if (q && (kind || when || price)) return { title: `Nothing for "${q}" with these filters`, text: 'Tap one to take it away.', ways: [everything], pickOne: true };
   if (q) return { title: `Nothing for "${q}"`, text: 'Check the spelling, or try one word less. The name of an event, a venue or a city works too.', ways: [everything] };
-  if (price || (category && when)) return { title: 'Nothing with these filters', text: 'Tap one to take it away.', ways: [everything], pickOne: true };
+  if (price || (kind && when)) return { title: 'Nothing with these filters', text: 'Tap one to take it away.', ways: [everything], pickOne: true };
+  if (type) {
+    const { many } = TYPE_NAMES[type];
+    const all = categoryOfType(type);
+    return {
+      title: `Nothing under ${many}${inCity} right now`,
+      text: 'The next ones show here as soon as they go on sale.',
+      ways: [{ label: `See all ${CATEGORIES[all].many}`, next: { ...filters, type: null, category: all } }, ...(elsewhere > 0 ? [{ label: `${many} in every city`, next: { ...filters, city: null } }] : [])],
+    };
+  }
   if (category) {
     const { many } = CATEGORIES[category];
     return { title: `Nothing under ${many}${inCity} right now`, text: CATEGORY_TEXTS[category].none, ways: [everything, ...(elsewhere > 0 ? [{ label: `${many} in every city`, next: { ...filters, city: null } }] : [])] };

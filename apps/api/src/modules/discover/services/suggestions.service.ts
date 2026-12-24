@@ -1,0 +1,71 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { cityNamed, type Suggestions } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { events, organization, venues } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { singular, tellingWords } from '@/modules/discover/domain/search-terms.js';
+import { citiesLike, fullest, kindsIn, MOST_OF_EACH, spellingsOf, wanted } from '@/modules/discover/domain/suggested.js';
+import { cityKey, hasWord, listed } from '@/modules/discover/helpers/listed.js';
+import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
+import { OverviewService } from '@/modules/discover/services/overview.service.js';
+
+/** More than this nobody reads while typing, and a phone has no room for it. */
+const MOST = 9;
+
+/** What somebody may mean who is still typing: a kind of event, a city, an event or an organizer. */
+@Injectable()
+export class SuggestionsService {
+  constructor(
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly tenantDb: TenantDb,
+    private readonly keptAnswers: KeptAnswersService,
+    private readonly overview: OverviewService,
+  ) {}
+
+  async for(q: string, chosen: string | undefined): Promise<Suggestions> {
+    const words = tellingWords(q);
+    const typedCity = words.find((word) => cityNamed(word));
+    const rest = words.filter((word) => word !== typedCity);
+    const city = typedCity ?? chosen;
+    const groups = await this.overview.groups();
+    const spellings = city === undefined ? [] : spellingsOf(city);
+    const there = city === undefined ? groups : groups.filter((group) => group.city && spellings.includes(group.city.toLowerCase()));
+    const kinds = kindsIn(there, words.length > 0 ? wanted(rest) : fullest(there));
+    const cities = citiesLike(words, groups);
+    const named = words.length > 0 ? await this.keptAnswers.of({ suggest: words, city }, () => this.named(words, rest, typedCity, city)) : { events: [], stores: [] };
+    return { city: city === undefined ? null : (cityNamed(city)?.name ?? null), kinds, cities, events: named.events, stores: named.stores.slice(0, MOST - kinds.length - cities.length - named.events.length) };
+  }
+
+  /** Events and organizers by their names. "Raga pune" is a raga in Pune, or one with Pune in its name, and "Pune" alone is only the latter. */
+  private named(words: string[], rest: string[], typedCity: string | undefined, city: string | undefined): Promise<Pick<Suggestions, 'events' | 'stores'>> {
+    const now = this.clock.now();
+    return this.tenantDb.asPublic(async (tx) => ({
+      events: await tx
+        .select({ id: events.id, name: events.name, startsAt: events.startsAt, venue: { city: venues.city, timezone: venues.timezone }, store: { slug: organization.slug } })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .innerJoin(organization, eq(organization.id, events.orgId))
+        .where(
+          and(
+            listed(now),
+            or(isCalled(events.name, words), typedCity !== undefined && rest.length > 0 ? and(isCalled(events.name, rest), inArray(cityKey, spellingsOf(typedCity))) : undefined),
+          ),
+        )
+        .orderBy(...(city === undefined ? [] : [desc(sql`coalesce(${inArray(cityKey, spellingsOf(city))}, false)`)]), asc(events.startsAt), asc(events.id))
+        .limit(MOST_OF_EACH),
+      stores: await tx
+        .select({ name: organization.name, slug: organization.slug, events: sql<number>`count(*)::int` })
+        .from(events)
+        .innerJoin(organization, eq(organization.id, events.orgId))
+        .where(and(listed(now), isCalled(organization.name, words)))
+        .groupBy(organization.id)
+        .orderBy(sql`count(*) desc`, asc(organization.name))
+        .limit(MOST_OF_EACH),
+    }));
+  }
+}
+
+/** As the search does it: "treks" finds "Fort Trek". */
+const isCalled = (name: AnyPgColumn, words: string[]) => and(...words.map((word) => hasWord(name, singular(word))));

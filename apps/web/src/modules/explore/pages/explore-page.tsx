@@ -14,7 +14,8 @@ import { SearchBox } from '@/modules/explore/components/search-box';
 import { SetChips } from '@/modules/explore/components/set-chips';
 import { TitleChoice } from '@/modules/explore/components/title-choice';
 import { Yours } from '@/modules/explore/components/yours';
-import { exploreHref, extras, knownCity, NO_FILTERS, setFilters } from '@/modules/explore/helpers/filters';
+import { exploreHref, readAddress } from '@/modules/explore/helpers/address';
+import { extras, knownCity, NO_FILTERS, setFilters } from '@/modules/explore/helpers/filters';
 import { aboutList, countInWords } from '@/modules/explore/helpers/title';
 import type { Filters, Results } from '@/modules/explore/types';
 import '@/modules/explore/explore.css';
@@ -55,11 +56,18 @@ export function ExplorePage({ filters: answered, query, results, error }: Props)
 
   useEffect(() => rememberExplore(exploreHref(answered)), [answered]);
 
-  const go = (next: Filters, how: 'push' | 'replace' = 'push') =>
+  const go = (next: Filters) =>
     startLooking(() => {
       showFilters(next);
-      router[how](exploreHref(next), { scroll: false });
+      router.push(exploreHref(next), { scroll: false });
     });
+  /** To another list it is a change of this page, and shows at once. */
+  const follow = (href: string) => {
+    const { pathname, searchParams } = new URL(href, window.location.origin);
+    const next = readAddress(pathname, Object.fromEntries(searchParams));
+    if (next) go(next);
+    else startLooking(() => router.push(href));
+  };
   const city = knownCity(filters.city, counts?.cities ?? []);
   const total = results?.counts?.total ?? null;
   // An empty list says itself what can be taken away
@@ -73,7 +81,7 @@ export function ExplorePage({ filters: answered, query, results, error }: Props)
         <TitleChoice filters={filters} city={city} counts={counts} onChange={go} />
         {about && <p className="mt-4 max-w-2xl text-lg text-mute">{about}</p>}
         <div className="explore-tools">
-          <SearchBox value={filters.q} onSearch={(q) => go({ ...filters, q }, 'replace')} />
+          <SearchBox filters={filters} city={city} onSearch={(q) => go({ ...filters, q })} onFollow={follow} />
           <FilterMenu filters={filters} total={looking ? null : total} onChange={go} />
         </div>
       </div>

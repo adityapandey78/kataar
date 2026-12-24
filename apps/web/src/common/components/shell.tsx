@@ -49,7 +49,7 @@ export function Shell({ store, children }: { store?: { name: string; slug: strin
             <span className="truncate py-1">{name}</span>
           </Link>
           <nav aria-label="Main" className="flex shrink-0 items-center gap-4 lg:gap-8">
-            <Place href={EXPLORE} icon={Search} current={pathname === EXPLORE}>
+            <Place href={EXPLORE} icon={Search} current={pathname === EXPLORE || pathname.startsWith(`${EXPLORE}/`)}>
               Explore
             </Place>
             <Place href={signedOut ? signInPath(null, TICKETS) : TICKETS} icon={Ticket} current={pathname === TICKETS}>
