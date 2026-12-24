@@ -1,0 +1,7 @@
+#!/bin/sh
+# The same words as in pre-commit, in the message. CLAUDE.md, "Where work may happen".
+words="$(git rev-parse --git-dir)/info/never-written"
+if [ -s "$words" ] && grep -qiFf "$words" "$1"; then
+  echo "Refused: a word from $words is in this message." >&2; exit 1
+fi
+exit 0

@@ -10,3 +10,8 @@ fi
 if git diff --cached -U0 | grep '^+' | grep -qE 'rzp_live_[A-Za-z0-9]{6}|sk_live_[A-Za-z0-9]{6}|whsec_[A-Za-z0-9]{24}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[abp]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY-----'; then
   echo "Refused: this looks like a key." >&2; exit 1
 fi
+words="$(git rev-parse --git-dir)/info/never-written"
+if [ -s "$words" ] && git diff --cached -U0 | grep '^+' | grep -qiFf "$words"; then
+  echo "Refused: a word from $words is in this change." >&2; exit 1
+fi
+exit 0
