@@ -7,6 +7,7 @@ import { TextButton } from '@/common/components/text-button';
 import { Loading, LoadError } from '@/common/components/waiting';
 import { rememberExplore } from '@/common/hooks/use-last-explore';
 import { useViewer } from '@/common/services/auth-client';
+import { CategoryRow } from '@/modules/explore/components/category-row';
 import { FilterMenu } from '@/modules/explore/components/filter-menu';
 import { NothingFound } from '@/modules/explore/components/nothing-found';
 import { RESULT_GRID, ResultList } from '@/modules/explore/components/result-list';
@@ -84,6 +85,7 @@ export function ExplorePage({ filters: answered, query, results, error }: Props)
           <SearchBox filters={filters} city={city} onSearch={(q) => go({ ...filters, q })} onFollow={follow} />
           <FilterMenu filters={filters} total={looking ? null : total} onChange={go} />
         </div>
+        <CategoryRow filters={filters} counts={counts} onChange={go} />
       </div>
       <div className="mt-4 mb-6 flex min-h-11 flex-wrap items-center gap-x-5 gap-y-2">
         <output className="figures font-bold">

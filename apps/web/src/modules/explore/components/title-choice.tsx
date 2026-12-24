@@ -1,8 +1,7 @@
 import { type CSSProperties, Fragment } from 'react';
-import type { EventCategory } from '@kataar/shared';
 import { WordChoice, WordDays } from '@/common/components/controls';
 import { type DayRange, todayIn } from '@/common/helpers/calendar';
-import { ANY, categoryChoices, cityChoices } from '@/modules/explore/helpers/choices';
+import { ANY, categoryChoices, cityChoices, ofCategory } from '@/modules/explore/helpers/choices';
 import { WHEN_NAMES } from '@/modules/explore/helpers/filters';
 import { type TitlePart, titleParts } from '@/modules/explore/helpers/title';
 import { type Counts, type Filters, NAMED_DAYS, type NamedDays } from '@/modules/explore/types';
@@ -37,7 +36,7 @@ export function TitleChoice({ filters, city, counts, onChange }: Props) {
             // A type is none of them, so its category can be chosen as well
             value={filters.category ?? filters.type ?? ANY}
             find={() => categoryChoices(counts, filters.category)}
-            onChange={(category) => onChange({ ...filters, type: null, category: (category || null) as EventCategory | null })}
+            onChange={(category) => onChange(ofCategory(filters, category))}
           />
         );
       case 'where':

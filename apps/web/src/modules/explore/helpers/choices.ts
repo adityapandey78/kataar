@@ -3,7 +3,7 @@ import { Whole } from '@/common/components/icons';
 import { CATEGORIES } from '@/common/constants/categories';
 import { plural } from '@/common/helpers/format';
 import type { Option } from '@/common/helpers/listbox';
-import type { Counts } from '@/modules/explore/types';
+import type { Counts, Filters } from '@/modules/explore/types';
 
 /** Of no category, and of no city. */
 export const ANY = '';
@@ -21,6 +21,17 @@ export function categoryChoices(counts: Counts | null, chosen: EventCategory | n
       .map((category) => ({ value: category, label: CATEGORIES[category].many, Icon: CATEGORIES[category].Icon, note: counts ? eventsOf(events.get(category)) : undefined })),
   ];
 }
+
+/** The same for the row under the search, always in our order, so that nothing moves under a finger. */
+export function categoryRow(counts: Counts | null, chosen: EventCategory | null): Option[] {
+  const [all, ...kinds] = categoryChoices(counts, chosen);
+  if (kinds.length === 0) return [];
+  const place = ({ value }: Option) => EVENT_CATEGORIES.indexOf(value as EventCategory);
+  return [all!, ...kinds.toSorted((a, b) => place(a) - place(b))];
+}
+
+/** The list of this choice. A type is of another category, so it goes. */
+export const ofCategory = (filters: Filters, choice: string): Filters => ({ ...filters, type: null, category: (choice || null) as EventCategory | null });
 
 const eventsOf = (events: number | undefined) => (events ? plural(events, 'event') : NOTHING);
 
