@@ -116,7 +116,7 @@ function Line({ delivery, host, enabled, onAgain }: { delivery: Delivery; host: 
       }
       action={
         delivery.state !== 'waiting' && (
-          <TextButton aria-label={`Send again: ${EVENT_NAMES[delivery.event]}, ${when}`} disabled={!enabled || busy} onClick={() => void run(onAgain, sentAgain(host))}>
+          <TextButton aria-label={`Send again: ${EVENT_NAMES[delivery.event]}, ${when}`} busy={busy} disabled={!enabled} onClick={() => void run(onAgain, sentAgain(host))}>
             <Mail />
             Send again
           </TextButton>

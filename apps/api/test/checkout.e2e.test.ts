@@ -294,6 +294,27 @@ describe('checkout (e2e)', () => {
       expect(refunded.refunds).toMatchObject([{ status: 'succeeded' }]);
     });
 
+    it.each([
+      ['stripe', 3],
+      ['razorpay', 4], // which is asked for the refunds there are before each new one
+    ] as const)('%s: asks until it gets an answer that can be read, and the money moves once', async (provider, questions) => {
+      const { checkout, paymentId } = await driver.soldCheckout(provider);
+      const before = fake.calls.length;
+      fake.loseRefundAnswers = 1;
+
+      await driver.refund(checkout.id);
+      const [sent] = await eventually(() => fake.refundsOf(paymentId), (found) => found.length > 0);
+      // The key is changed in between, which says nothing about the refund
+      fake.failNext(401);
+      if (provider === 'razorpay') await driver.deliver(fake.razorpayRefundSettles(sent!.id));
+      await eventually(() => fake.calls.slice(before).filter(({ path }) => path.includes('refund')), (asked) => asked.length === questions);
+      const { refunds } = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+
+      expect(refunds).toMatchObject([{ status: 'succeeded' }]);
+      expect(fake.refundsOf(paymentId)).toHaveLength(1);
+      expect(await entriesFor(refunds[0]?.id ?? '')).toEqual(['sale_reversal', 'refund']);
+    });
+
     it('marks the refund failed when the provider refuses it, and the money stays owed to the buyer', async () => {
       const { checkout } = await driver.soldCheckout('stripe');
       fake.failNext(400);

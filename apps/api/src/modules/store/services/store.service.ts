@@ -92,6 +92,7 @@ export class StoreService {
           description: events.description,
           category: events.category,
           maxTicketsPerHold: events.maxTicketsPerHold,
+          maxTicketsPerPerson: events.maxTicketsPerPerson,
           salesOpenAt: openingAhead(now),
           waitingRoom: events.waitingRoom,
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },

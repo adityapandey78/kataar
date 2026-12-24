@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { publishedEvent } from '@test/fixtures.js';
-import { createOrganizer, createTestApp, type Organizer, type TestApp } from '@test/support.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { publishedEvent, standingClub } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, type Organizer, signInWithCode, type TestApp } from '@test/support.js';
 
 /**
  * Model-based test: fast-check runs random sequences of place / confirm / release / clock jumps against the real API.
@@ -243,6 +245,61 @@ describe('inventory model-based property test', () => {
         } finally {
           testApp.clock.advance(-advanced);
         }
+      }),
+      { numRuns: 40 },
+    );
+    await expect(run).resolves.toBeUndefined();
+  });
+
+  it('gives one buyer what the limit per person leaves, for any sequence of holds, purchases and refunds', async () => {
+    const LIMIT = 5;
+    const buyer = await signInWithCode(testApp);
+    const store = `/v1/store/${organizer.slug}`;
+    // A number is a hold of that many tickets. Without a size fast-check stops at about ten steps, too few to reach a limit
+    const steps = fc.array(fc.oneof(fc.integer({ min: 1, max: 3 }), fc.constantFrom('buy', 'let go', 'run out', 'refund')), { maxLength: 40, size: 'max' });
+    const run = fc.assert(
+      fc.asyncProperty(steps, async (sequence) => {
+        const { event, venue } = await publishedEvent(organizer.api, standingClub(100), { holdTtlSeconds: 60, maxTicketsPerHold: 3, maxTicketsPerPerson: LIMIT }, 0);
+        const bought: { bookingId: string; tickets: number }[] = [];
+        let held: { id: string; tickets: number } | null = null;
+        let [unpaid, advanced] = [0, 0];
+        for (const step of sequence) {
+          switch (step) {
+            case 'buy':
+              if (!held) break;
+              bought.push({ bookingId: (await buyer.request('POST', `${store}/holds/${held.id}/claim`)).json<{ id: string }>().id, tickets: held.tickets });
+              held = null;
+              break;
+            case 'let go':
+            case 'run out':
+              if (!held) break;
+              if (step === 'let go') await buyer.request('DELETE', `${store}/holds/${held.id}`);
+              else {
+                testApp.clock.advance(61);
+                advanced += 61;
+              }
+              held = null;
+              unpaid++;
+              break;
+            case 'refund': {
+              const last = bought.pop();
+              if (last) await testApp.app.get(TenantDb).withTenant(organizer.orgId, (tx) => testApp.app.get(BookingsService).cancelBooking(tx, last.bookingId));
+              break;
+            }
+            default: {
+              const res = await buyer.request('POST', `${store}/events/${event.id}/holds`, { body: { generalAdmission: [{ sectionId: venue.sections[0]?.id, quantity: step }] } });
+              const { id = '', code = 'created' } = res.json<{ id?: string; code?: string }>();
+              const tickets = bought.reduce((sum, booking) => sum + booking.tickets, 0);
+              let expected = 'created';
+              if (held) expected = 'hold.already_active';
+              else if (tickets + step > LIMIT) expected = 'hold.person_limit';
+              else if (unpaid >= 10) expected = 'hold.too_many_unpaid';
+              assert.equal(code, expected);
+              if (code === 'created') held = { id, tickets: step };
+            }
+          }
+        }
+        testApp.clock.advance(-advanced);
       }),
       { numRuns: 40 },
     );

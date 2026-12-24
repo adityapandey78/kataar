@@ -162,6 +162,20 @@
       "when": 1798034678148,
       "tag": "0022_turn_of_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798059547961,
+      "tag": "0023_person_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798061154242,
+      "tag": "0024_holds_by_event_and_buyer",
+      "breakpoints": true
     }
   ]
 }

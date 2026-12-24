@@ -119,7 +119,8 @@ export const holds = pgTable(
       columns: [table.orgId, table.eventId],
       foreignColumns: [events.orgId, events.id],
     }).onDelete('cascade'),
-    index('holds_event_idx').on(table.eventId),
+    // Both together: what a buyer has done at an event is asked on every hold, and with the event alone Postgres reads all of its holds.
+    index('holds_event_buyer_idx').on(table.eventId, table.buyerId),
     // One live hold per buyer and event, so one person cannot fence off seats with many holds.
     uniqueIndex('holds_buyer_active_unique').on(table.eventId, table.buyerId).where(sql`${table.status} = 'active' and ${table.buyerId} is not null`),
     // Finds the stores someone has bought from.

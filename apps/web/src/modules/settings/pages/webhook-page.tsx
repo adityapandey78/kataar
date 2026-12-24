@@ -83,7 +83,7 @@ function Heading({ webhook: { id, url, enabled }, onChanged }: { webhook: Webhoo
             Turn off
           </ConfirmButton>
         ) : (
-          <TextButton disabled={busy} onClick={() => void run(() => turn(true), turnedOn(hostOf(url)))}>
+          <TextButton busy={busy} onClick={() => void run(() => turn(true), turnedOn(hostOf(url)))}>
             Turn on
           </TextButton>
         )}
@@ -104,10 +104,8 @@ function Remove({ webhook: { id, url } }: { webhook: Webhook }) {
       body="Nothing more is sent to it, and its deliveries are no longer listed. This cannot be undone."
       confirmLabel="Remove"
       says={addressRemoved(hostOf(url))}
-      onConfirm={async () => {
-        await removeWebhook(id);
-        router.push(DEVELOPERS);
-      }}
+      onConfirm={() => removeWebhook(id)}
+      leave={() => router.push(DEVELOPERS)}
     >
       Remove this address
     </ConfirmButton>

@@ -177,7 +177,7 @@ Both are HMAC-SHA256 with the endpoint's webhook secret, compared in constant ti
 after the signature verifies, then validated with zod.
 
 **Failures** (`PaymentProviderError { provider, status, retryable }`): network errors, timeouts (10 s), 429 and 5xx
-are retryable; other 4xx answers and unexpected response shapes are final. Messages carry the provider's own error
+are retryable, and so is an answer that cannot be read; other 4xx answers are final. Messages carry the provider's own error
 text, never credentials.
 
 **Fake providers** (`apps/api/test/fakes/payment-providers.ts`): a real HTTP server implementing the calls above with
@@ -310,7 +310,7 @@ instance applies the same schedule; DBOS runs each occurrence once.
 - **Context:** real sandbox runs need the user's Razorpay and Stripe test keys, which only they can create. Tests
   must also be deterministic and able to replay duplicate, late and out-of-order webhooks, which a real sandbox
   cannot do on demand.
-- **Decision:** both adapters speak each provider's documented HTTP API through `fetch` with a configurable base URL.
+- **Decision:** both adapters speak each provider's documented HTTP API with a configurable base URL.
   Tests run them against a local fake that implements those endpoints and signs webhooks exactly as the provider
   does. A sandbox run with real test keys follows when the user adds them to `.env`.
 - **Alternatives considered:** real sandboxes from the start (blocked on keys, slow, not replayable); mocking the
@@ -413,20 +413,22 @@ instance applies the same schedule; DBOS runs each occurrence once.
 - **Consequences:** workflow state lives in Postgres next to the data (D22 says where and how).
 - **Revisit when:** the 5.8 line clears the release-age gate.
 
-### D13. Adapters over plain `fetch`, not the providers' SDKs
+### D13. Thin adapters of our own, not the providers' SDKs
 - **Context:** Kataar needs three calls per provider plus webhook verification. Tests must point the adapters at a
   local fake.
-- **Decision:** each adapter is about 150 lines over `fetch`, with a configurable base URL and zod-checked responses.
+- **Decision:** each adapter is about 150 lines, with a configurable base URL and zod-checked responses.
+- **Changed on 2026-12-24:** the requests go through axios instead of `fetch`, chosen by the owner because its code is easier to read. Both adapters send through one function, `callProvider`. axios's own error is
+  never passed on: it carries the whole request, and with it our key, and errors are logged and stored with their workflow.
 - **Alternatives considered:** the `stripe` SDK (large, its own retry and timeout behavior to reason about, a
   webhook helper we would still need to understand); the `razorpay` SDK (thin and callback-era). Both hide the HTTP
   contract the fake has to match.
-- **Consequences:** we own the request shapes, so the sandbox run is the check that they are right. No dependencies.
+- **Consequences:** we own the request shapes, so the sandbox run is the check that they are right. axios is the only dependency.
 - **Revisit when:** payouts (Razorpay Route, Stripe Connect) multiply the endpoints we call.
 
 ### D14. Errors say whether to retry; adapters never retry themselves
 - **Context:** a payment call can fail because the provider is briefly down (try again) or because it refused the
   request (trying again changes nothing, or worse).
-- **Decision:** `PaymentProviderError.retryable` is true for network errors, timeouts, 429 and 5xx, false otherwise.
+- **Decision:** `PaymentProviderError.retryable` is true for network errors, timeouts, 429, 5xx and an answer that cannot be read (`phase-5.md`, D29), false otherwise.
   The workflow step decides how often and how long to retry.
 - **Alternatives considered:** retries inside the adapter (a second, hidden retry loop under the workflow's own).
 - **Consequences:** one retry policy, visible in the workflow.

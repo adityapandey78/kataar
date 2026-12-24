@@ -1,8 +1,10 @@
 import { Button } from '@/common/components/button';
 import { Strokes } from '@/common/components/strokes';
+import { answerPress } from '@/common/helpers/early-press';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import type { EventSection } from '@/common/types/event';
+import { mostInWords } from '@/modules/event/helpers/selection';
 import type { EventScreenProps } from '@/modules/event/types';
 import { Stepper } from '@/modules/event/components/stepper';
 
@@ -41,7 +43,7 @@ export function SectionList({ event, availability, quantities, selection, busy, 
               {canChoose && !gone && (
                 <div className="max-lg:col-span-2">
                   {section.kind === 'reserved' ? (
-                    <Button size="small" className="w-full" onClick={() => onOpenSection(section.id)}>
+                    <Button ref={answerPress} size="small" className="w-full" onClick={() => onOpenSection(section.id)}>
                       Pick seats<span className="sr-only"> in {section.name}</span>
                     </Button>
                   ) : (
@@ -53,7 +55,7 @@ export function SectionList({ event, availability, quantities, selection, busy, 
           );
         })}
       </ul>
-      {canChoose && <p className="mt-4 text-[0.9375rem] text-faint">Up to {event.maxTicketsPerHold} tickets each time.</p>}
+      {canChoose && <p className="mt-4 text-[0.9375rem] text-faint">{mostInWords(event)}</p>}
     </>
   );
 }

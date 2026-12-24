@@ -11,9 +11,11 @@ export interface TicketTypeSpec {
 export interface EventSettings {
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  /** Null: no limit. */
+  maxTicketsPerPerson: number | null;
 }
 
-const DEFAULT_SETTINGS: EventSettings = { holdTtlSeconds: 480, maxTicketsPerHold: 10 };
+const DEFAULT_SETTINGS: EventSettings = { holdTtlSeconds: 480, maxTicketsPerHold: 10, maxTicketsPerPerson: null };
 const HOLD_TTL = { min: 60, max: 3600 };
 const MAX_TICKETS = { min: 1, max: MAX_TICKETS_PER_HOLD };
 
@@ -66,6 +68,7 @@ export function validateEventSettings(input: Partial<EventSettings>): EventSetti
   const settings: EventSettings = {
     holdTtlSeconds: input.holdTtlSeconds ?? DEFAULT_SETTINGS.holdTtlSeconds,
     maxTicketsPerHold: input.maxTicketsPerHold ?? DEFAULT_SETTINGS.maxTicketsPerHold,
+    maxTicketsPerPerson: input.maxTicketsPerPerson ?? DEFAULT_SETTINGS.maxTicketsPerPerson,
   };
   if (!Number.isInteger(settings.holdTtlSeconds) || settings.holdTtlSeconds < HOLD_TTL.min || settings.holdTtlSeconds > HOLD_TTL.max) {
     throw new DomainError('event.invalid_hold_ttl', `Holds last ${HOLD_TTL.min} to ${HOLD_TTL.max} seconds`);
@@ -76,6 +79,11 @@ export function validateEventSettings(input: Partial<EventSettings>): EventSetti
     settings.maxTicketsPerHold > MAX_TICKETS.max
   ) {
     throw new DomainError('event.invalid_max_tickets', `A hold allows ${MAX_TICKETS.min} to ${MAX_TICKETS.max} tickets`);
+  }
+  const { maxTicketsPerHold, maxTicketsPerPerson } = settings;
+  // Below one order, the seat picker would offer more than a person may have
+  if (maxTicketsPerPerson !== null && (!Number.isInteger(maxTicketsPerPerson) || maxTicketsPerPerson < maxTicketsPerHold || maxTicketsPerPerson > MAX_TICKETS.max)) {
+    throw new DomainError('event.invalid_person_limit', `The limit per person is ${maxTicketsPerHold} to ${MAX_TICKETS.max} tickets, because one order can have ${maxTicketsPerHold}`);
   }
   return settings;
 }

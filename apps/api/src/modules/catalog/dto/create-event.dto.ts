@@ -66,6 +66,11 @@ export class CreateEventDto {
   @IsInt()
   maxTicketsPerHold?: number;
 
+  /** For all orders of one buyer together. Left out: no limit. */
+  @IsOptional()
+  @IsInt()
+  maxTicketsPerPerson?: number;
+
   /** Left out: sales open when the event is published. */
   @IsOptional()
   @IsMoment()

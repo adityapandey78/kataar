@@ -1,11 +1,49 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { buySeat, fakeRazorpay, holdBack, holdSeat, lastMailTo, linkIn, openEventSignedIn, pickSeat, showOnSale, signInWithCode, signUp, uniqueEmail } from '@e2e/support';
+import { buySeat, canAnswer, choose, fakeRazorpay, holdBack, holdBackCode, holdSeat, lastMailTo, linkIn, listNamed, openEventSignedIn, pickSeat, showOnSale, signInWithCode, signUp, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 // What someone sees while a page waits for an answer, and when none comes
 
+const PASSWORD = 'browser-test-password';
+/** Fills in a form and presses Enter. */
+async function typeInto(form: Locator) {
+  for (const field of await form.locator('input').all()) await field.fill((await field.getAttribute('type')) === 'email' ? 'someone@example.com' : PASSWORD);
+  await form.locator('input').last().press('Enter');
+}
 const says = (page: Page, words: string | RegExp) => expect(page.getByText(words)).toBeVisible();
+
+for (const path of ['/login', '/signup', '/sign-in', '/reset-password?token=made-up']) {
+  test(`what is typed at ${path} before the code is there goes nowhere`, async ({ page }) => {
+    const release = await holdBackCode(page);
+    await page.goto(path, { waitUntil: 'commit' });
+    const form = page.locator('form').first();
+    await expect(form).toBeVisible();
+    const sent: string[] = [];
+    page.on('request', (request) => (request.isNavigationRequest() || request.method() === 'POST') && sent.push(request.url()));
+    await page.evaluate(() => addEventListener('submit', ({ defaultPrevented }) => document.body.setAttribute('data-kept', String(defaultPrevented))));
+    await typeInto(form);
+    await expect(page.locator('body')).toHaveAttribute('data-kept', 'true');
+    // Nor later: whoever pressed may think differently by then
+    release();
+    await canAnswer(form);
+    expect(sent).toEqual([]);
+    await page.unrouteAll({ behavior: 'wait' }); // code still on its way would fail with the page gone
+  });
+}
+
+test.describe('in a browser that runs no code of ours', () => {
+  test.use({ javaScriptEnabled: false });
+  for (const path of ['/login', '/reset-password?token=made-up']) {
+    test(`a password typed at ${path} does not get into the address`, async ({ page }) => {
+      await page.goto(path);
+      const sent = page.waitForRequest((request) => request.isNavigationRequest());
+      await typeInto(page.locator('form').first());
+      expect((await sent).url()).not.toContain(PASSWORD);
+      expect(page.url()).not.toContain(PASSWORD);
+    });
+  }
+});
 
 test('without a connection a buyer stays with their tickets, and can try again', async ({ page }) => {
   const show = await showOnSale();
@@ -91,6 +129,16 @@ test.describe('an event whose seat map is slow', () => {
     await expect(page.locator('canvas')).toBeVisible();
     await says(page, 'Only 20 left');
     expect(await firstRow(page)).toBe(before);
+  });
+
+  test('opens the seats that were pressed before the page could answer', async ({ page }) => {
+    const show = await showOnSale();
+    await openEventSignedIn(page, show);
+    const release = await holdBackCode(page);
+    await page.reload({ waitUntil: 'commit' });
+    await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+    release();
+    await expect(page.getByRole('dialog', { name: 'Stalls' }).getByRole('gridcell', { name: 'Row A, seat 1', exact: true })).toBeVisible();
   });
 
   test('does not wait for a map that an older copy of the seats does not have', async ({ page }) => {
@@ -189,6 +237,9 @@ test('a pressed link answers until the next page is there, and not for a filter'
   await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Talks' }).click();
   await says(page, 'Looking');
   await expect(page.getByText('Opening the page')).toHaveCount(0);
+  // A list says at once what was chosen, and the events follow
+  await choose(page, 'Price', 'Free');
+  await expect(listNamed(page, 'Price')).toContainText('Free');
   release();
 });
 

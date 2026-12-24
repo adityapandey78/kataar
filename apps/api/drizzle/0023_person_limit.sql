@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "max_tickets_per_person" integer;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_person_limit_range" CHECK ("events"."max_tickets_per_person" between "events"."max_tickets_per_hold" and 50);

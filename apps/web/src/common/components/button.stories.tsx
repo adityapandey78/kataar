@@ -17,6 +17,7 @@ export const Buttons: StoryObj = {
         <Button disabled>Switched off</Button>
         <Button busy>Working</Button>
         <TextButton>Try again</TextButton>
+        <TextButton busy>Log out</TextButton>
       </div>
       <div className="flex flex-wrap items-center gap-5">
         <Button tone="rani">

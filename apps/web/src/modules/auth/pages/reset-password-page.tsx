@@ -33,7 +33,8 @@ export function ResetPasswordPage() {
   }
   return (
     <Entrance title="Choose a new password" progress={0.6} error={error} footer={<TextLink href="/forgot-password">Ask for a new link</TextLink>}>
-      <form onSubmit={submit} className="grid gap-5">
+      {/* `post` as on the login page, to keep the password out of the address */}
+      <form method="post" onSubmit={submit} className="grid gap-5">
         <Field label="New password" name="password" type="password" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters. A few words in a row work well.`} />
         <Button type="submit" tone="rani" busy={busy}>
           Save it

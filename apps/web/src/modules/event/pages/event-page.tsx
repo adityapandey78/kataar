@@ -2,7 +2,6 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isFreeAt } from '@kataar/shared';
-import type { Told } from '@/common/components/notice';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { placeSections } from '@/common/helpers/seat-geometry';
 import { signInPath } from '@/common/helpers/sign-in-path';
@@ -22,6 +21,7 @@ import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
 import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services/event-api';
+import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
 const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.event_started', 'hold.sales_not_open']);
@@ -40,7 +40,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Told | null>(null);
+  const [error, setError] = useState<Problem | null>(null);
   /** What the API said when they turned out to hold tickets already, for example from another tab. */
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -148,8 +148,15 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
       if (CHANGED.has(code) || TURN_OVER.has(code)) return lookAgain();
       const { holdId } = failure instanceof ApiError ? failure.details : {};
       if (typeof holdId !== 'string') {
+        const problem = whyNotHeld(failure, event);
+        if (problem.hasMost) {
+          setSelection(EMPTY_SELECTION);
+          setOpenSectionId(null);
+          if (room !== null) waitingRoom.endTurn();
+          void askMine();
+        }
         announceFailed(HOLDING, holdSays(event, 0), failure);
-        return setError(whyNotHeld(failure, event));
+        return setError(problem);
       }
       setRefusal(messageOf(failure));
       void askMine();

@@ -29,16 +29,16 @@ export function TeamPage() {
 function ManageTeam() {
   const { active, account } = useAccount();
   const { data: team, error: loadError, reload } = useLoaded(fetchTeam);
-  const { busy, error, run } = useAction(explainTeam);
+  const { busy, pressed, error, run } = useAction(explainTeam);
 
   /** Busy until the new list is there, so nobody acts on the old one. */
   const settle = async (action: Promise<unknown>) => {
     await action;
     await reload();
   };
-  const change = (action: Promise<unknown>, says: Says) => void run(() => settle(action), says);
+  const change = (id: string, action: Promise<unknown>, says: Says) => void run(() => settle(action), says, { button: id });
   // ponytail: a team page that was left and opened again before Undo was pressed shows the old list until it is loaded again
-  const giveRole = (given: RoleChange) => change(changeRole(given.id, given.to), roleSays(given, () => undoRole(given, account).finally(reload)));
+  const giveRole = (given: RoleChange) => change(given.id, changeRole(given.id, given.to), roleSays(given, () => undoRole(given, account).finally(reload)));
   // Only an owner decides who else is one; the API holds to the same rule.
   const choices = ORG_ROLES.filter((role) => role !== 'owner' || active.role === 'owner');
   const { members, invitations } = team ?? { members: [], invitations: [] };
@@ -73,6 +73,7 @@ function ManageTeam() {
                         self={userId === account.user.id}
                         choices={choices}
                         busy={busy}
+                        changing={busy && pressed === id}
                         onRole={(next) => giveRole({ id, name, from: role, to: next })}
                         onRemove={() => settle(removeMember(id))}
                       />
@@ -97,7 +98,7 @@ function ManageTeam() {
                     detail={`${ROLES[role].name}. Ends ${formatWhen(expiresAt, account.preferences)}.`}
                     action={
                       <>
-                        <TextButton disabled={busy} aria-label={`Send again to ${email}`} onClick={() => change(inviteAgain(email, role), invitedAgain(email))}>
+                        <TextButton busy={busy && pressed === id} disabled={busy} aria-label={`Send again to ${email}`} onClick={() => change(id, inviteAgain(email, role), invitedAgain(email))}>
                           <Mail />
                           Send again
                         </TextButton>

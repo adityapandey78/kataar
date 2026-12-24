@@ -4,8 +4,8 @@ import type { Type } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
-import { Pool } from 'pg';
-import { inject } from 'vitest';
+import { Client as Database, Pool } from 'pg';
+import { expect, inject, vi } from 'vitest';
 import type { OrgRole } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
@@ -74,6 +74,8 @@ export interface TestApp {
   http: FastifyInstance;
   mail: CapturedMail;
   clock: TestClock;
+  /** What this API's connections are called in Postgres. */
+  connectionName: string;
 }
 
 export async function createTestApp(extraControllers: Type[] = [], envOverrides: Partial<Env> = {}): Promise<TestApp> {
@@ -85,7 +87,7 @@ export async function createTestApp(extraControllers: Type[] = [], envOverrides:
   await DBOS.migrate(inject('ownerDatabaseUrl'), { schemaName: workflowSchema, applicationRole: 'kataar_app' });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: extraControllers })
     .overrideProvider(ENV)
-    .useValue({ ...testEnv(), DBOS_SCHEMA: workflowSchema, ...envOverrides })
+    .useValue({ ...testEnv(), DATABASE_URL: `${inject('databaseUrl')}?application_name=${workflowSchema}`, DBOS_SCHEMA: workflowSchema, ...envOverrides })
     .overrideProvider(MailService)
     .useValue(mail)
     .overrideProvider(CLOCK)
@@ -96,7 +98,30 @@ export async function createTestApp(extraControllers: Type[] = [], envOverrides:
   await app.init();
   const http = app.getHttpAdapter().getInstance();
   await http.ready();
-  return { app, http, mail, clock };
+  return { app, http, mail, clock, connectionName: workflowSchema };
+}
+
+/**
+ * Does `meanwhile` while `hold` stands still between its first checks and its insert. `hold` has to ask for standing places: only their
+ * price is read from the table that is locked here, so a hold of seats gets through in the meantime.
+ */
+export async function whileHoldIsHalfway<Answer>({ connectionName }: TestApp, hold: () => Promise<Answer>, meanwhile: () => Promise<unknown>): Promise<Answer> {
+  const someone = new Database({ connectionString: inject('ownerDatabaseUrl') });
+  await someone.connect();
+  try {
+    await someone.query('begin; lock table event_sections in access exclusive mode');
+    const halfway = hold();
+    // By name, because other test files may wait for the same lock
+    await vi.waitFor(async () => {
+      const { rows } = await someone.query('select 1 from pg_stat_activity where application_name = $1 and pg_backend_pid() = any(pg_blocking_pids(pid))', [connectionName]);
+      expect(rows).not.toHaveLength(0);
+    }, 5_000);
+    await meanwhile();
+    await someone.query('commit');
+    return await halfway;
+  } finally {
+    await someone.end();
+  }
 }
 
 /** A browser-like client: keeps the session cookie and sends the web app's Origin. */

@@ -85,6 +85,8 @@ export const events = pgTable(
     status: eventStatus('status').notNull().default('draft'),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
     maxTicketsPerHold: integer('max_tickets_per_hold').notNull(),
+    /** For all orders of one buyer together. Null: no limit. */
+    maxTicketsPerPerson: integer('max_tickets_per_person'),
     /** Null: as soon as it is published. */
     salesOpenAt: timestamp('sales_open_at', { withTimezone: true }),
     waitingRoom: boolean('waiting_room').notNull().default(false),
@@ -104,6 +106,7 @@ export const events = pgTable(
     check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
+    check('events_person_limit_range', sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`),
     tenantIsolation(table.orgId),
     publicReads(sql`${table.status} <> 'draft'`),
   ],

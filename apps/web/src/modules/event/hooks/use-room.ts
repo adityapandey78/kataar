@@ -2,18 +2,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Json, positionOf, type RoomAdmission, type RoomView } from '@kataar/shared';
 import { useServerClock } from '@/common/hooks/use-server-time';
-import type { Told } from '@/common/components/notice';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { ApiError } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
 import type { Viewer } from '@/common/types/viewer';
 import { forgetPlace, keepPlace, type KeptPlace, keptPlace } from '@/modules/event/helpers/place-store';
 import { CROWD_MS } from '@/modules/event/hooks/use-event';
-import { askAgainIn, isGone, mayEnter, missesAfter, PACE_MS, peopleAMinute, placeIn, roomStep, type Sample, whenRefused } from '@/modules/event/helpers/room';
+import { askAgainIn, isGone, mayEnter, missesAfter, PACE_MS, peopleAMinute, placeIn, roomStep, type Sample, SLOWED_MS, whenRefused } from '@/modules/event/helpers/room';
 import { joinSays, whyNotJoined } from '@/modules/event/helpers/says';
 import { getRoomPass } from '@/modules/event/services/event-api';
 import { enterRoom, getRoom, takePlace } from '@/modules/event/services/gate-api';
-import type { RoomStep } from '@/modules/event/types';
+import type { Problem, RoomStep } from '@/modules/event/types';
 
 interface Options {
   running: boolean;
@@ -25,7 +24,7 @@ interface Options {
   lookAgain(withinMs?: number): void;
   onSignedOut(): void;
   /** Null once it is no longer true. */
-  onError(problem: Told | null): void;
+  onError(problem: Problem | null): void;
 }
 
 /** What the toast is about: joining again takes the place of having failed to. */
@@ -134,9 +133,9 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   }, [asking, eventId, number, isOpen, onClosed, lookAgain]);
 
   // Their turn begins when they see it: time that runs in a hidden tab would be lost
-  const pass = view && mayEnter(step, view.called) ? place?.place : undefined;
+  const calledPlace = view && mayEnter(step, view.called) ? place?.place : undefined;
   useEffect(() => {
-    if (!pass) return;
+    if (!calledPlace) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let entering = false;
@@ -145,7 +144,7 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
       clearTimeout(timer);
       entering = true;
       try {
-        const admitted = await enterRoom(eventId, pass);
+        const admitted = await enterRoom(eventId, calledPlace);
         if (!stopped) setTurn(admitted);
       } catch (failure) {
         if (stopped) return;
@@ -155,7 +154,7 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
           case 'place_lost':
             return setPlace(null);
           case 'try_again':
-            timer = setTimeout(() => void enter(), 4_000 + Math.random() * 2_000);
+            timer = setTimeout(() => void enter(), statusOf(failure) === 429 ? SLOWED_MS : 4_000 + Math.random() * 2_000);
         }
       } finally {
         entering = false;
@@ -169,14 +168,20 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', look);
     };
-  }, [pass, eventId, endTurn]);
+  }, [calledPlace, eventId, endTurn]);
 
   const join = async () => {
     if (!email) return onSignedOut();
     setJoining(true);
     onError(null);
     try {
-      const taken = await takePlace(eventId, (await getRoomPass(storeSlug, eventId)).pass);
+      const { pass } = await getRoomPass(storeSlug, eventId);
+      const taken = await takePlace(eventId, pass).catch(async (failure: unknown) => {
+        if (statusOf(failure) !== 429) throw failure;
+        // Too many of their pages asked at once. That passes, so it is only said when it did not
+        await new Promise((resolve) => setTimeout(resolve, SLOWED_MS));
+        return takePlace(eventId, pass);
+      });
       samples.current = [];
       setTurnOver(false);
       setTurn(null);

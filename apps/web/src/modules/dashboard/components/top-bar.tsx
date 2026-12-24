@@ -80,10 +80,10 @@ export const BlankTopBar = () => (
 
 function AccountMenu() {
   const { account, active } = useAccount();
-  const { busy, error, run } = useAction();
+  const { busy, pressed, error, run } = useAction();
   const others = account.organizations.filter(({ id }) => id !== active.id);
   // Full page loads: nothing of the previous person or organization may stay on screen.
-  const leaveTo = (path: string, action: () => Promise<unknown>, says: Says) => void run(action, says).then((done) => done && window.location.assign(path));
+  const leaveTo = (path: string, action: () => Promise<unknown>, says: Says, button?: string) => void run(action, says, { button, leave: () => window.location.assign(path) });
 
   return (
     <DropMenu title="Your account" face={initials(account.user.name || account.user.email)} aria-label={`Your account, ${account.user.email}`} data-name={account.user.email} className="btn w-11 !px-0" data-size="small" data-tone="quiet">
@@ -102,7 +102,7 @@ function AccountMenu() {
         <ul className="mt-4 border-t border-line pt-2">
           {others.map(({ id, name }) => (
             <li key={id}>
-              <TextButton disabled={busy} className="gap-3 text-left" onClick={() => leaveTo('/dashboard', () => switchOrganization(id), switched(name, active.name))}>
+              <TextButton busy={busy && pressed === id} disabled={busy} className="gap-3 text-left" onClick={() => leaveTo('/dashboard', () => switchOrganization(id), switched(name, active.name), id)}>
                 <Swap />
                 Switch to {name}
               </TextButton>
@@ -130,7 +130,7 @@ function AccountMenu() {
             <SoundSwitch />
           </li>
           <li>
-            <TextButton disabled={busy} className="gap-3" onClick={() => leaveTo('/', signOut, LOGGED_OUT)}>
+            <TextButton busy={busy && !pressed} disabled={busy} className="gap-3" onClick={() => leaveTo('/', signOut, LOGGED_OUT)}>
               <Leave />
               Log out
             </TextButton>

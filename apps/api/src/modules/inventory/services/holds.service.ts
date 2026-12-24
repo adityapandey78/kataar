@@ -8,13 +8,14 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
+import { assertBuyerMayHold, assertWithinPersonLimit, unpaidSince } from '@/modules/inventory/domain/buyer-limits.js';
 import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, assertSalesOpen, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import { holdTotal } from '@/modules/inventory/domain/pricing.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '@/modules/inventory/repositories/free-inventory.js';
 import { freeHeldInventory, gaItemsOf } from '@/modules/inventory/repositories/held-inventory.js';
-import { findActiveHold, hasBoughtInTurn, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
+import { buyerRecord, findActiveHold, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
@@ -60,10 +61,12 @@ export class HoldsService {
       if (!(error instanceof ConflictError)) throw error;
       let reclaimed = 0;
       switch (error.code) {
-        // Whoever tries to skip the queue costs as little as possible
+        // Whoever may not hold anything costs as little as possible
         case 'hold.sales_not_open':
         case 'hold.not_admitted':
+        case 'hold.person_limit':
         case 'hold.admission_used':
+        case 'hold.too_many_unpaid':
           throw error;
         case 'hold.sold_out':
           reclaimed = await this.reclaimExpiredHolds(orgId, eventId);
@@ -79,6 +82,12 @@ export class HoldsService {
       }
       return this.placeOnce(orgId, eventId, buyerId, input, admittedAt);
     }
+  }
+
+  /** For whoever is about to queue for tickets they could not have. The hold itself counts again. */
+  async assertMayHaveMore({ orgId, userId }: Buyer, eventId: string, maxTicketsPerPerson: number): Promise<void> {
+    const { tickets } = await this.tenantDb.withTenant(orgId, (tx) => buyerRecord(tx, eventId, userId, null, this.clock.now()));
+    assertWithinPersonLimit(maxTicketsPerPerson, tickets, 1);
   }
 
   get(buyer: Buyer, holdId: string): Promise<HoldView> {
@@ -147,11 +156,15 @@ export class HoldsService {
     const { seatIndexes, ...placed } = await this.tenantDb.withTenant(orgId, async (tx) => {
       const event = await findEventOnSale(tx, eventId);
       const request = normalizeHoldRequest(input, event);
+      const assertMayHold = async (buyer: string) =>
+        assertBuyerMayHold(event, await buyerRecord(tx, eventId, buyer, event.waitingRoom ? admittedAt : null, unpaidSince(now, event.holdTtlSeconds)), request.totalTickets);
       if (buyerId !== null) {
         assertSalesOpen(event.salesOpenAt, now);
         assertNotStarted(event.startsAt, now);
         assertAdmitted(event, admittedAt);
         await assertNoActiveHold(tx, eventId, buyerId);
+        // Before a seat is locked, or whoever is refused could keep it from others by asking on
+        await assertMayHold(buyerId);
       }
 
       // 1. Check everything the buyer asked for is free, and price it.
@@ -177,10 +190,8 @@ export class HoldsService {
         .onConflictDoNothing()
         .returning({ id: holds.id, status: holds.status, expiresAt: holds.expiresAt });
       if (!hold) throw alreadyActive();
-      // Only now that this hold keeps the buyer's other requests out: before it, one of them could still buy unseen
-      if (event.waitingRoom && buyerId !== null && admittedAt && (await hasBoughtInTurn(tx, eventId, buyerId, admittedAt))) {
-        throw new ConflictError('hold.admission_used', 'You have already bought tickets in this turn. To buy more, join the line again.');
-      }
+      // Again, now that this hold keeps the buyer's other requests out: before it, one of them could still buy unseen
+      if (buyerId !== null) await assertMayHold(buyerId);
       if (request.seatIds.length > 0) {
         await tx
           .update(eventSeats)
@@ -246,7 +257,7 @@ export class HoldsService {
 
 async function findEventOnSale(tx: Tx, eventId: string) {
   const [event] = await tx
-    .select({ status: events.status, startsAt: events.startsAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom })
+    .select({ status: events.status, startsAt: events.startsAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold, maxTicketsPerPerson: events.maxTicketsPerPerson, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom })
     .from(events)
     .where(eq(events.id, eventId));
   if (!event) throw new NotFoundException('Event not found');

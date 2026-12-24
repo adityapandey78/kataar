@@ -168,7 +168,7 @@ function OrdersFile({ question }: { question: Question }) {
   const { busy, error, run } = useAction(whyNoFile);
   return (
     <div className="mt-5">
-      <TextButton aria-busy={busy || undefined} disabled={busy} onClick={() => void run(() => downloadOrders(question), downloadSays)}>
+      <TextButton busy={busy} onClick={() => void run(() => downloadOrders(question), downloadSays)}>
         <Download />
         {busy ? 'Making the file' : 'Download orders'}
       </TextButton>

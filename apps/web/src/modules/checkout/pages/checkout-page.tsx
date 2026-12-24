@@ -39,7 +39,6 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   const [unreachable, setUnreachable] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const letGo = useAction();
-  const [leaving, setLeaving] = useState(false);
   const loadedEvent = useRef<EventDetails>(null); // does not change during a checkout, so it is fetched once
   const now = useServerTime(order?.clockOffsetMs ?? 0);
 
@@ -160,11 +159,8 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       toastFailed(LEFT_WORDS, { mark: 'alert', about: BUYING });
     });
 
-  const release = async () => {
-    if (!(await letGo.run(() => releaseHold(storeSlug, holdId), letGoSays(event.name, count, event.status === 'on_sale')))) return;
-    setLeaving(true); // the question stays, busy, until the page changes
-    router.push(`/${storeSlug}/events/${event.id}`);
-  };
+  const release = () =>
+    void letGo.run(() => releaseHold(storeSlug, holdId), letGoSays(event.name, count, event.status === 'on_sale'), { leave: () => router.push(`/${storeSlug}/events/${event.id}`) });
 
   // Until it is known which ticket is the new one, and if asking fails, all of this store's tickets are close enough
   const isNew = (ticket: MyTicket) => (order.checkout?.bookingId ? ticket.bookingId === order.checkout.bookingId : ticket.event.id === event.id) && ticket.status === 'valid';
@@ -189,11 +185,11 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       started={hold.checkoutId !== null}
       problem={problem}
       unreachable={unreachable}
-      release={{ busy: letGo.busy || leaving, error: letGo.error }}
+      release={{ busy: letGo.busy, error: letGo.error }}
       ticketHref={`/${storeSlug}/tickets${ticket ? `/${ticket.id}` : ''}`}
       exploreHref={exploreHref}
       onPay={() => void pay()}
-      onRelease={() => void release()}
+      onRelease={release}
     />
   );
 }

@@ -5,6 +5,12 @@ import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types
 // The contract between how the event page looks (components) and what it does (pages/event-page.tsx, which owns data,
 // session and network). A component keeps only visual state, such as an open sheet.
 
+/** What did not work, and why. */
+export interface Problem extends Told {
+  /** They have as many tickets as one person can have. Another try would be refused too, so all that is left is the way to their tickets. */
+  hasMost?: true;
+}
+
 export interface SectionAvailability {
   /** Seats or places left; null while that is not known. */
   left: number | null;
@@ -86,7 +92,7 @@ export interface EventScreenProps {
   quantities: Record<string, number>;
   selection: { lines: TicketLine[]; count: number; totalMinor: number; currency: string };
   busy: boolean;
-  error: Told | null;
+  error: Problem | null;
   /** A hold the buyer already has for this event. They pay for it, or it runs out, before they choose again. */
   activeHold: { href: string; until: string } | null;
   /** They tried to choose again all the same, so it is said at the seats, where they are looking. */

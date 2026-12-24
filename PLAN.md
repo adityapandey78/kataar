@@ -136,7 +136,7 @@ into its own service only when load data says so.
 | Module | Owns | Key technique |
 |---|---|---|
 | **identity** | Orgs, members, roles, API keys, buyer accounts | Better Auth (passkeys, organizations, API keys); Postgres row-level security per org |
-| **catalog** | Venues, seat maps, events, ticket types, price tiers, presale codes | Seat maps stored as sections → rows → seats with geometry |
+| **catalog** | Venues, seat maps, events, ticket types, and with Phase 5.5 price phases, performers and sponsors. Presale codes later | Seat maps stored as sections → rows → seats with geometry |
 | **inventory** (core) | Seat state, GA capacity, holds | See 3.1 |
 | **gate** | Waiting room, admission | See 3.2 |
 | **checkout** | Orders, payment intents, the checkout workflow | DBOS durable workflow; idempotency keys on every POST |
@@ -145,7 +145,7 @@ into its own service only when load data says so.
 | **ledger** | Accounts, double-entry journal, balances, reconciliation | Append-only, balanced at write time, corrections by reversal only |
 | **tickets** | Issuance, wallet, rotating QR, transfers, face-value resale | Ed25519-signed rotating codes, verifiable offline |
 | **entry** | Scanner PWA, check-in sync | Offline-first, syncs scans, flags duplicates |
-| **shield** | Bot scoring, caps, rate limits, agent verification | Turnstile, passkey-bound limits, velocity rules, Web Bot Auth |
+| **shield** | Bot scoring, caps, rate limits, agent verification | Turnstile, limits for each account, velocity rules, Web Bot Auth |
 | **agents** | MCP server, agent checkout, mandates, agent sandbox | AP2-style signed mandates, human approval by passkey |
 | **realtime** | Live seat availability, organizer live dashboard | Bitset deltas over SSE (see 3.3) |
 | **events-bus** | Outbox relay, Kafka topics, outbound webhooks to organizers | Transactional outbox; retries with jitter, DLQ, HMAC signing |
@@ -340,10 +340,20 @@ the waiting room would protect. Three pull requests:
 
 ### Phase 5: Gate and Shield
 - Waiting room with randomized pre-queue, adaptive admission, signed admissions. Built with its screens (2026-12-23).
-- Shield: Turnstile, passkey-bound caps, velocity rules, risk score; REA-driven bot research → rules.
+- Shield 3a, limits: tickets per person, holds that are never paid, speed rules per API key, address and account. Built (2026-12-24).
+- Shield 3b, the check: Turnstile with a local fake, bots of our own that attack it, a fairness report per sale. Next. A risk score of our own waits for the first real sales.
 - Red-team bot fleet attacks staging during load tests.
 - **DoD:** 1M simulated queue entrants locally with flat origin load and 250k concurrently active buyers;
   red-team bots get under a set share of tickets; fairness report generated per on-sale.
+
+### Phase 5.5: Event page and search
+Planned 2026-12-24 at the owner's request. Design, order of work and open questions: `docs/decisions/phase-5.5.md`.
+- What was paid stands on every ticket, and events have an end. Both have to come before Phase 6 and before any price can change.
+- Early bird and further price phases, ending at a time or after a number of tickets.
+- Poster and cover pictures, performers, sponsors, age, languages, terms, address, and who the seller is.
+- Search by several words, several categories, newly added, dates on orders; lists that load by themselves; fewer requests, with TanStack Query keeping the answers in the browser for buyers and organizers.
+- **DoD:** an event with a poster, performers, a sponsor and two price phases is found by a performer's name and bought at the price shown; a phase of 500 sells exactly 500 under load;
+  a three-day event works on day two; buying works with picture storage down.
 
 ### Phase 6: Entry and aftermarket
 - Scanner PWA (offline-first, syncs scans, flags duplicates).

@@ -93,7 +93,7 @@ export class PayoutAccountsService {
       return await question(route);
     } catch (error) {
       if (!(error instanceof PaymentProviderError)) throw error;
-      if (error.status === undefined || error.retryable) throw new UpstreamError('payouts.provider_unavailable', 'Razorpay is not answering right now. Try again in a moment.');
+      if (error.retryable) throw new UpstreamError('payouts.provider_unavailable', 'Razorpay is not answering right now. Try again in a moment.');
       const reason = error.reason?.replace(/\.$/, '');
       throw new DomainError('payout_account.refused', `Razorpay did not accept these details: ${reason ?? 'it gave no reason'}. Check them and send them again.`, { reason });
     }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, test } from '@playwright/test';
-import { choose, listNamed, popupOpened, showOnSale } from '@e2e/support';
+import { choose, keptKeys, listNamed, popupOpened, showOnSale } from '@e2e/support';
 
 test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
   // Every other test puts events on sale too, so these two have a city of their own
@@ -54,6 +54,8 @@ test('an event leads back to the same place in the list', async ({ page }) => {
   await event.evaluate((link) => link.scrollIntoView({ block: 'start', behavior: 'instant' }));
   const before = await page.evaluate(() => scrollY);
   expect(before).toBeGreaterThan(100);
+  // The way back is only known once the page has kept it
+  await expect.poll(() => keptKeys(page)).toEqual(['kataar:explore']);
   await event.click();
   await page.waitForURL(`**${path}`);
   await page.getByRole('link', { name: 'Back to Explore' }).click();

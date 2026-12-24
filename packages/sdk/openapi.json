@@ -761,6 +761,16 @@
                     "maxTicketsPerHold": {
                       "type": "integer"
                     },
+                    "maxTicketsPerPerson": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "sections": {
                       "type": "array",
                       "items": {
@@ -835,6 +845,7 @@
                     "description",
                     "holdTtlSeconds",
                     "maxTicketsPerHold",
+                    "maxTicketsPerPerson",
                     "sections",
                     "money"
                   ]
@@ -1959,6 +1970,10 @@
           "maxTicketsPerHold": {
             "type": "integer"
           },
+          "maxTicketsPerPerson": {
+            "type": "integer",
+            "description": "For all orders of one signed-in buyer together, at least `maxTicketsPerHold`. Left out: no limit."
+          },
           "salesOpenAt": {
             "type": "string",
             "format": "date-time",
@@ -2321,6 +2336,16 @@
           "maxTicketsPerHold": {
             "type": "integer"
           },
+          "maxTicketsPerPerson": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "salesOpenAt": {
             "anyOf": [
               {
@@ -2402,6 +2427,7 @@
           "status",
           "holdTtlSeconds",
           "maxTicketsPerHold",
+          "maxTicketsPerPerson",
           "salesOpenAt",
           "waitingRoom",
           "publishedAt",
@@ -2642,6 +2668,10 @@
           },
           "maxTicketsPerHold": {
             "type": "integer"
+          },
+          "maxTicketsPerPerson": {
+            "type": "integer",
+            "description": "For all orders of one signed-in buyer together, at least `maxTicketsPerHold`. Left out: no limit."
           },
           "salesOpenAt": {
             "type": "string",

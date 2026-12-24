@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import axios, { type AxiosRequestConfig } from 'axios';
 import type { z } from 'zod';
 import type { PaymentProviderName } from '@kataar/shared';
 
@@ -91,28 +92,28 @@ export class InvalidWebhookError extends Error {
 }
 
 const PROVIDER_TIMEOUT_MS = 10_000;
+/** What a provider answers when it has looked at the request and says no. Everything else, like a changed key, a limit or a server in between, says nothing about it. */
+const REFUSALS = [400, 402, 404, 422];
 
 /** Calls a provider's API and returns its JSON body, or throws a PaymentProviderError saying whether to retry. */
-export async function callProvider(provider: PaymentProviderName, url: string, init: RequestInit): Promise<unknown> {
-  let response: Response;
-  try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) });
-  } catch (error) {
-    throw new PaymentProviderError(provider, undefined, true, `${provider} could not be reached`, { cause: error });
-  }
-  const body: unknown = await response.json().catch(() => null);
-  if (response.ok) return body;
+export async function callProvider(provider: PaymentProviderName, request: AxiosRequestConfig): Promise<unknown> {
+  // `signal` and not axios's `timeout`: that one starts again with every byte that arrives. No redirect and no proxy from the environment:
+  // both would take our key somewhere else
+  const { status, data: body } = await axios.request<unknown>({ ...request, signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS), maxRedirects: 0, proxy: false, validateStatus: null }).catch((error: Error) => {
+    // Only its words: axios's own error carries the request, and with it our key, into logs and stored workflows
+    throw new PaymentProviderError(provider, undefined, true, `${provider} could not be reached`, { cause: new Error(error.message) });
+  });
+  if (status >= 200 && status < 300) return body;
 
-  // Rate limits, server errors and an earlier try still running (409) pass; anything else is the provider refusing.
-  const retryable = response.status === 409 || response.status === 429 || response.status >= 500;
   const reason = errorText(body);
-  throw new PaymentProviderError(provider, response.status, retryable, `${provider} answered ${response.status}: ${reason ?? 'no error description'}`, { reason });
+  const refused = REFUSALS.includes(status) && reason !== null;
+  throw new PaymentProviderError(provider, status, !refused, `${provider} answered ${status}: ${reason ?? 'no error description'}`, { reason });
 }
 
-/** A provider's response read through its schema; an unexpected shape is a refusal, not worth retrying. */
+/** A provider's response read through its schema. One that cannot be read is not a no: what was asked for may have happened. */
 export function readResponse<T>(provider: PaymentProviderName, schema: z.ZodType<T>, body: unknown): T {
   const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new PaymentProviderError(provider, undefined, false, `${provider} sent an unexpected response`);
+  if (!parsed.success) throw new PaymentProviderError(provider, undefined, true, `${provider} sent an unexpected response`);
   return parsed.data;
 }
 

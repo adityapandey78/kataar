@@ -172,7 +172,7 @@ describe('catalog: venues and events (e2e)', () => {
 
       expect(res.statusCode).toBe(201);
       const event = res.json<EventResponse>();
-      expect(event).toMatchObject({ status: 'draft', holdTtlSeconds: 480, maxTicketsPerHold: 10 });
+      expect(event).toMatchObject({ status: 'draft', holdTtlSeconds: 480, maxTicketsPerHold: 10, maxTicketsPerPerson: null });
       expect(event.ticketTypes.map((type) => type.name)).toEqual(['Stalls', 'Floor']);
       expect((await organizer.api('GET', `/v1/events/${event.id}`)).json()).toEqual(event);
     });
@@ -200,7 +200,7 @@ describe('catalog: venues and events (e2e)', () => {
 
     it('changes everything about a draft, its venue and prices included', async () => {
       const [venue, elsewhere] = [await createVenue(), await createVenue()];
-      const { id } = (await organizer.api('POST', '/v1/events', eventFor(venue, { description: 'Old words', category: 'music' }))).json<EventResponse>();
+      const { id } = (await organizer.api('POST', '/v1/events', eventFor(venue, { description: 'Old words', category: 'music', maxTicketsPerPerson: 12 }))).json<EventResponse>();
       const next = eventFor(elsewhere, { name: 'Second Thoughts', category: 'theatre', startsAt: '2031-02-01T10:00:00.000Z', maxTicketsPerHold: 4 });
       next.ticketTypes[0]!.priceMinor = 1_000;
 
@@ -212,6 +212,7 @@ describe('catalog: venues and events (e2e)', () => {
         name: 'Second Thoughts',
         // Not sent, so no longer there
         description: null,
+        maxTicketsPerPerson: null,
         category: 'theatre',
         startsAt: '2031-02-01T10:00:00.000Z',
         status: 'draft',
@@ -284,7 +285,7 @@ describe('catalog: venues and events (e2e)', () => {
         // Without the lock, the change would read "draft" here and go on
         await vi.waitFor(async () => {
           const { rows } = await publisher.query('select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))');
-          expect(rows).toHaveLength(1);
+          expect(rows).not.toHaveLength(0); // other files use this database too
         }, 5_000);
         await publisher.query('commit');
         expect((await change).json()).toMatchObject({ code: 'event.not_draft' });

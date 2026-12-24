@@ -7,6 +7,8 @@ export interface SignInScreenProps {
   step: 'email' | 'code';
   email: string;
   busy: boolean;
+  /** Which button that is about. Nothing for the main one. */
+  pressed: string | undefined;
   error: string | null;
   passkeysSupported: boolean;
   /** Seconds until another code may be asked for; 0 when it may. */
@@ -18,4 +20,4 @@ export interface SignInScreenProps {
   onPasskey(): void;
 }
 
-export type CodeStepProps = Pick<SignInScreenProps, 'email' | 'busy' | 'resendIn' | 'onCode' | 'onResend' | 'onChangeEmail'>;
+export type CodeStepProps = Pick<SignInScreenProps, 'email' | 'busy' | 'pressed' | 'resendIn' | 'onCode' | 'onResend' | 'onChangeEmail'>;

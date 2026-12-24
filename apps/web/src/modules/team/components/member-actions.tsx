@@ -14,12 +14,15 @@ interface Props {
   self: boolean;
   /** The roles this person may give. Whoever has another one is out of their reach. */
   choices: readonly OrgRole[];
+  /** Somebody on the team is being changed. */
   busy: boolean;
+  /** And it is this one. */
+  changing: boolean;
   onRole(role: OrgRole): void;
   onRemove(): Promise<unknown>;
 }
 
-export function MemberActions({ name, organization, role, self, choices, busy, onRole, onRemove }: Props) {
+export function MemberActions({ name, organization, role, self, choices, busy, changing, onRole, onRemove }: Props) {
   // Chosen, then applied: with arrow keys some browsers choose every role on the way to the right one.
   const [chosen, setChosen] = useState(role);
   if (self) return <span className="text-mute">{ROLES[role].name}, you</span>;
@@ -34,7 +37,7 @@ export function MemberActions({ name, organization, role, self, choices, busy, o
           Remove
         </ConfirmButton>
       ) : (
-        <TextButton disabled={busy} aria-label={`Change the role of ${name}`} onClick={() => onRole(chosen)}>
+        <TextButton busy={changing} disabled={busy} aria-label={`Change the role of ${name}`} onClick={() => onRole(chosen)}>
           Change role
         </TextButton>
       )}

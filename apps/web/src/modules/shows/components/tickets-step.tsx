@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { type Dispatch, type SetStateAction, useId } from 'react';
 import { type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
@@ -7,7 +7,7 @@ import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { plural } from '@/common/helpers/format';
 import { OpeningFields } from '@/modules/shows/components/opening-fields';
-import { type EventForm, pricesBack, type TicketRow, ticketRows } from '@/modules/shows/helpers/event-form';
+import { type EventForm, pricesBack, type TicketRow, ticketRows, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { samePrice } from '@/modules/shows/helpers/says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import type { Venue } from '@/modules/shows/services/shows-api';
@@ -24,6 +24,7 @@ interface Props extends StepProps {
 }
 
 export function TicketsStep({ form, setForm, venue, errors, change, leaveField, hourCycle }: Props) {
+  const id = useId();
   const offerUndo = useUndoOffer();
   const rows = ticketRows(form, venue);
   const set = (row: TicketRow, part: Partial<Pick<TicketRow, 'name' | 'price'>>) => change({ tickets: { ...form.tickets, [row.section.id]: { name: row.name, price: row.price, ...part } } });
@@ -82,7 +83,18 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
         {!form.free && <p className="mt-4 text-mute">Buyers pay exactly this. Kataar&apos;s fee comes out of it, never on top.</p>}
       </div>
       <div className="grid items-start gap-6 sm:grid-cols-2">
-        <Amount value={form.maxTickets} onChange={(maxTickets) => change({ maxTickets })} />
+        <Amount label="Most tickets in one order" value={form.maxTickets} min={1} onChange={(maxTickets) => change(withMaxTickets(form, maxTickets))} />
+        <div className="sm:row-span-2">
+          <Amount label="Most tickets for one person" value={form.limitPerPerson ? form.maxPerPerson : null} min={form.maxTickets} onChange={(maxPerPerson) => change({ maxPerPerson })} />
+          <div className="mt-2">
+            <Switch on={form.limitPerPerson} describedBy={`${id}-person`} onChange={(limitPerPerson) => change({ limitPerPerson })}>
+              Limit per person
+            </Switch>
+          </div>
+          <p id={`${id}-person`} className="mt-1 text-[0.9375rem] leading-snug text-mute">
+            All orders of one account count together. Tickets sold at the box office do not count.
+          </p>
+        </div>
         <Select label="Time to pay" value={String(form.holdSeconds)} options={payOptions(form.holdSeconds)} hint="Seats go back on sale after this." onChange={(value) => change({ holdSeconds: Number(value) })} />
       </div>
       <div className="mt-3 grid gap-6 border-t border-line pt-7">
@@ -101,18 +113,20 @@ function payOptions(current: number) {
   }));
 }
 
-function Amount({ value, onChange }: { value: number; onChange(value: number): void }) {
+/** `value` null: no limit, and nothing to count. */
+function Amount({ label, value, min, onChange }: { label: string; value: number | null; min: number; onChange(value: number): void }) {
+  const count = value ?? min;
   return (
-    <fieldset aria-label="Most tickets in one order">
+    <fieldset aria-label={label} disabled={value === null}>
       <p aria-hidden className="mb-1.5 font-semibold">
-        Most tickets in one order
+        {label}
       </p>
       <div className="grid max-w-56 grid-cols-[3rem_1fr_3rem] items-center">
-        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One fewer" data-name="" disabled={value <= 1} onClick={() => onChange(value - 1)}>
+        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One fewer" data-name="" disabled={count <= min} onClick={() => onChange(count - 1)}>
           <span aria-hidden>&minus;</span>
         </Button>
-        <output className="display figures text-center text-3xl">{value}</output>
-        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One more" data-name="" disabled={value >= MAX_TICKETS_PER_HOLD} onClick={() => onChange(value + 1)}>
+        <output className="display figures text-center text-3xl">{value ?? 'No limit'}</output>
+        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One more" data-name="" disabled={count >= MAX_TICKETS_PER_HOLD} onClick={() => onChange(count + 1)}>
           <span aria-hidden>+</span>
         </Button>
       </div>

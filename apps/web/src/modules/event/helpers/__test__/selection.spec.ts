@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
-import { EMPTY_SELECTION, letGoInWords, limitInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { EMPTY_SELECTION, letGoInWords, limitInWords, mostInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
 const section = { capacity: 10, ticketType: 'Entry', currency: 'INR' };
 const event: EventDetails = {
@@ -15,6 +15,7 @@ const event: EventDetails = {
   waitingRoom: false,
   hasMap: true,
   maxTicketsPerHold: 3,
+  maxTicketsPerPerson: null,
   venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' },
   sections: [
     { ...section, id: 'stalls', name: 'Stalls', kind: 'reserved', priceMinor: 250_000 },
@@ -66,6 +67,16 @@ describe('selection', () => {
     expect(limitInWords(1, false)).toBe('That is the limit of 1 ticket. Remove it to change seats.');
     expect(limitInWords(4, false)).toBe('That is the limit of 4 tickets. Remove one to change seats.');
     expect(limitInWords(4, true)).toBe('That is the limit of 4 tickets. Remove one to change seats. Standing places count too.');
+  });
+
+  it.each([
+    [10, null, 'Up to 10 tickets each time.'],
+    [1, null, 'Up to 1 ticket each time.'],
+    [4, 10, 'Up to 4 tickets each time, and no more than 10 per person.'],
+    [4, 4, 'Up to 4 tickets per person.'],
+    [1, 1, 'Up to 1 ticket per person.'],
+  ])('says how many of them one order and one person can have: %s and %s', (maxTicketsPerHold, maxTicketsPerPerson, words) => {
+    expect(mostInWords({ maxTicketsPerHold, maxTicketsPerPerson })).toBe(words);
   });
 
   it('names and prices what is picked', () => {

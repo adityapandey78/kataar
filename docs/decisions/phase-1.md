@@ -33,9 +33,9 @@ Results: `docs/benchmarks/phase-1.md`.
 | Payment before confirm | Phase 2 | Confirm sells without payment until the checkout workflow confirms after the payment webhook |
 | Tickets (issuance, QR) | Phase 3 | A booking is the sale record for now |
 | Live seat map from Valkey bitsets, SSE deltas | Phase 3 | Availability reads come from Postgres for now (`ponytail:` marker) |
-| Waiting room, per-key and sliding rate limits | Phase 4 | The edge Gate absorbs the crowd |
+| Waiting room, rate limits per key | Phase 5 | The gate takes the crowd. The limits per key are in the API (`phase-5.md`, D28) |
 | Event shards, cells | Phase 8 | Every inventory table is keyed by `event_id` so sharding is configuration later |
-| Event close, edit, cancel; price tiers; presale codes | Phase 5 | Organizer SaaS features |
+| Event close, edit, cancel; price phases; presale codes | Phase 4 closes and edits, 5.5 brings price phases | Organizer SaaS features. The rest is listed in `phase-5.5.md` |
 
 ---
 
@@ -184,7 +184,7 @@ Phase 0. Ids are `uuidv7()`, so ordering by id is ordering by creation.
 |---|---|---|---|
 | `event_seats` | `event_id`, `seat_id`, `section_id`, `ticket_type_id`, `status` (`available`, `held`, `sold`), `hold_id`, `hold_expires_at`, `booking_id` | **PK `(event_id, seat_id)` is the only index.** `CHECK (status = 'held') = (hold_id IS NOT NULL AND hold_expires_at IS NOT NULL)`; `CHECK (status = 'sold') = (booking_id IS NOT NULL)`; fillfactor 70 | The only place a seat's state lives. One row per event and seat with one `booking_id`, so a seat cannot be sold twice even by buggy code |
 | `ga_buckets` | `event_id`, `section_id`, `ticket_type_id`, `bucket_number`, `capacity`, `held`, `sold` | `UNIQUE (event_id, section_id, bucket_number)`; `CHECK held >= 0 AND sold >= 0 AND held + sold <= capacity`; fillfactor 50 | GA capacity split across rows so buyers update different rows; the check makes overselling impossible |
-| `holds` | `event_id`, `status` (`active`, `confirmed`, `released`, `expired`), `total_minor`, `currency`, `seat_ids uuid[]`, `expires_at`, `created_at` | FK `(org_id, event_id)` to `events (org_id, id)`; index `(event_id)`; partial index `(expires_at) WHERE status = 'active'` | Priced when placed; remembers its seats so confirm and release find them without an index on `event_seats.hold_id` |
+| `holds` | `event_id`, `status` (`active`, `confirmed`, `released`, `expired`), `total_minor`, `currency`, `seat_ids uuid[]`, `expires_at`, `created_at` | FK `(org_id, event_id)` to `events (org_id, id)`; index `(event_id, buyer_id)` (`phase-5.md`, D26); partial index `(expires_at) WHERE status = 'active'` | Priced when placed; remembers its seats so confirm and release find them without an index on `event_seats.hold_id` |
 | `hold_ga_items` | `hold_id`, `bucket_id`, `event_id`, `quantity` | PK `(hold_id, bucket_id)`; `CHECK quantity > 0` | Which buckets a hold took places from; kept after confirm as the booking's GA record |
 | `bookings` | `event_id`, `hold_id`, `total_minor`, `currency`, `created_at` | `UNIQUE (hold_id)`; index `(event_id)` | One booking per hold; the sold seats point back with `event_seats.booking_id` |
 
@@ -320,7 +320,7 @@ chain, become `409 busy.retry` in `TenantDb.withTenant`.
 |---|---|---|---|
 | `POST /v1/venues` | Owner, admin or API key | `201` venue with sections | `400` shape; `403` member; `422 venue.no_sections`, `venue.section_name_required`, `venue.duplicate_section`, `venue.invalid_capacity`, `venue.section_without_rows`, `venue.duplicate_row`, `venue.invalid_row_size`, `venue.too_large` |
 | `GET /v1/venues/:id` | Any principal of the org | `200` | `404` |
-| `POST /v1/events` | Owner, admin or API key | `201` draft event with ticket types | `400`; `403`; `404` venue; `422 event.starts_in_past`, `event.invalid_hold_ttl`, `event.invalid_max_tickets`, `event.no_ticket_types`, `event.duplicate_ticket_type`, `event.invalid_price`, `event.invalid_currency`, `event.ticket_type_without_sections`, `event.mixed_currencies`, `event.unknown_section`, `event.section_assigned_twice`, `event.section_unassigned` |
+| `POST /v1/events` | Owner, admin or API key | `201` draft event with ticket types | `400`; `403`; `404` venue; `422 event.starts_in_past`, `event.invalid_hold_ttl`, `event.invalid_max_tickets`, `event.invalid_person_limit`, `event.no_ticket_types`, `event.duplicate_ticket_type`, `event.invalid_price`, `event.invalid_currency`, `event.ticket_type_without_sections`, `event.mixed_currencies`, `event.unknown_section`, `event.section_assigned_twice`, `event.section_unassigned` |
 | `GET /v1/events/:id` | Any principal | `200` | `404` |
 | `POST /v1/events/:id/publish` | Owner, admin or API key | `200` event on sale | `403`; `404`; `409 event.not_draft` |
 | `GET /v1/events/:eventId/availability` | Any principal | `200 { eventId, sections: [{ sectionId, kind, capacity, available }] }` | `404` |
@@ -336,10 +336,11 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
 - **Headers on every response** (Fastify `onSend`): `content-security-policy: default-src 'none'; frame-ancestors
   'none'`, `cross-origin-resource-policy: same-site`, `referrer-policy: no-referrer`, `x-content-type-options:
   nosniff`, `x-frame-options: DENY`, and `strict-transport-security` in production only.
-- **Per-IP limit** (Fastify `onRequest`): Valkey key `ratelimit:ip:<request.ip>`, `INCR` plus `EXPIRE NX 60` in one
+- **Per-IP limit** (Fastify `onRequest`): Valkey key `ratelimit:ip:<address>` (an IPv6 /64 counts as one address since Phase 5), `INCR` plus `EXPIRE NX 60` in one
   `MULTI` (`incrementWithExpiry`), so the window is fixed from the first hit. Over the limit: `429 { code:
-  'rate_limited' }` with `Retry-After` from the key's TTL. `/healthz` and `/readyz` are exempt. A Valkey error lets the
-  request through (fail open) and logs a warning.
+  'rate_limited' }` with `Retry-After` from the key's TTL. `/healthz` and `/readyz` are exempt. A Valkey error, or no
+  connection to it, lets the request through at once (fail open) and logs a warning. Since Phase 5 each API key has the same allowance once more, in
+  `PrincipalGuard`: see D28 in `phase-5.md`.
 - **Sign-in limits** (Better Auth's own, per client, stored in Valkey): on outside the test environment. The bridge
   sets `x-kataar-client-ip` from Fastify's `request.ip`, overwriting any client copy, and Better Auth reads only that
   header (`advanced.ipAddress.ipAddressHeaders`).
@@ -348,9 +349,10 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
 
 | Setting | Default | Where |
 |---|---|---|
-| `RATE_LIMIT_PER_MINUTE` | 1200 per client address; 0 turns it off (load tests, test suite) | `apps/api/src/config/env.ts` |
+| `RATE_LIMIT_PER_MINUTE` | 1200 per client address and per API key; 0 turns both off (load tests, test suite) | `apps/api/src/config/env.ts` |
 | Hold TTL | 480 s (range 60 to 3600) | per event |
 | Tickets per hold | 10 (range 1 to 50) | per event |
+| Tickets per person | No limit in the API, 10 in the organizer's form (from the number per hold to 50) | per event, since Phase 5 |
 | Seat ids per hold request | 50 | `PlaceHoldDto` |
 | GA lines per hold request | 20 | `PlaceHoldDto` |
 | GA bucket target, maximum | 250 places, 64 buckets | `domain/ga-buckets.ts` |
@@ -510,8 +512,8 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
   `ConflictError('busy.retry')`.
 - **Alternatives considered:** retrying inside the server (hides contention, multiplies load during a rush); a `500`
   (alerts on normal contention).
-- **Consequences:** clients see a clear retryable answer. The idempotency layer replays this `409` for the same key, so
-  a retry needs a new key or none.
+- **Consequences:** clients see a clear retryable answer. The idempotency layer lets go of the key after this
+  `409`, so the same request may be sent again under the same key. The SDK does that by itself.
 - **Revisit when:** lost races show up in metrics at on-sale volume.
 
 ### D13. Only owners, admins and the org's API keys change the catalog and inventory
@@ -543,9 +545,8 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
 - **Alternatives considered:** `@fastify/helmet` and `@fastify/rate-limit` (two dependencies for about 40 lines with
   the exact behavior we want); failing closed (a cache outage would take the API down).
 - **Consequences:** behind a load balancer, Fastify's `trustProxy` must be set or every client shares the balancer's
-  address. Marked: `ponytail: one fixed 60 s window per client address. Per-API-key and sliding limits belong to the
-  edge Gate (Phase 4). Behind a load balancer, set Fastify's trustProxy so request.ip is the real client.`
-- **Revisit when:** the Gate exists, or the API sits behind a proxy.
+  address. A limit for each API key came in Phase 5 (`phase-5.md`, D28).
+- **Revisit when:** the API sits behind a proxy.
 
 ### D16. The auth library sees the client address only through a header the bridge controls
 

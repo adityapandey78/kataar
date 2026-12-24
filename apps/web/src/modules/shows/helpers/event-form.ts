@@ -1,5 +1,5 @@
 import { type EventCategory, MAX_EVENT_DESCRIPTION, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
-import { formatCount } from '@/common/helpers/format';
+import { formatCount, plural } from '@/common/helpers/format';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup, Venue } from '@/modules/shows/services/shows-api';
 
@@ -24,7 +24,11 @@ export interface EventForm {
   free: boolean;
   /** By section. A section nobody has touched yet is not in it. */
   tickets: Record<string, { name: string; price: string }>;
+  /** In one order. */
   maxTickets: number;
+  limitPerPerson: boolean;
+  /** In all orders of one account together. Never below `maxTickets`, and kept while there is no limit. */
+  maxPerPerson: number;
   holdSeconds: number;
   /** Whether sales open by themselves at a set time, or as soon as the event is put on sale. */
   opensLater: boolean;
@@ -35,7 +39,7 @@ export interface EventForm {
 
 export const aboutProblem = (words: string): string | null => (words.trim().length > MAX_EVENT_DESCRIPTION ? `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.` : null);
 
-export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
+export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -92,6 +96,13 @@ export function ticketTypes(form: EventForm, venue: Venue): TicketType[] {
 export const placesOf = (sections: { capacity: number }[]) => sections.reduce((sum, { capacity }) => sum + capacity, 0);
 
 export const ifAllSell = (types: TicketType[]) => types.reduce((sum, { priceMinor, sections }) => sum + priceMinor * placesOf(sections), 0);
+
+/** Whoever may take more in one order may have at least as many in all. */
+export const withMaxTickets = ({ maxPerPerson }: Pick<EventForm, 'maxPerPerson'>, maxTickets: number) => ({ maxTickets, maxPerPerson: Math.max(maxPerPerson, maxTickets) });
+
+/** Both limits in one sentence; `perPerson` null: there is none. */
+export const limitWords = (inOneOrder: number, perPerson: number | null): string =>
+  `Up to ${plural(inOneOrder, 'ticket')} in one order${perPerson === null ? ', with no limit' : ` and ${perPerson}`} per person.`;
 
 /** Null until a date and a time are chosen. */
 export const startOf = ({ date, time }: EventForm, venue: Venue | null): number | null => (date && time ? momentAt(date, time, venue?.timezone ?? HOME_ZONE) : null);
@@ -170,6 +181,7 @@ export interface EventBody {
   startsAt: string;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
+  maxTicketsPerPerson?: number;
   salesOpenAt?: string;
   waitingRoom: boolean;
   ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
@@ -187,6 +199,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     startsAt: new Date(startOf(form, venue)!).toISOString(),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
+    ...(form.limitPerPerson && { maxTicketsPerPerson: form.maxPerPerson }),
     ...(opening !== null && { salesOpenAt: new Date(opening).toISOString() }),
     waitingRoom: form.waitingRoom,
     ticketTypes: ticketTypes(form, venue).map(({ name, priceMinor, sections }) => ({ name, priceMinor, currency: CURRENCY, sectionIds: sections.map(({ id }) => id) })),
@@ -207,6 +220,8 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     free: types.every(({ priceMinor }) => priceMinor === 0),
     tickets: Object.fromEntries(types.flatMap(({ name, priceMinor, sectionIds }) => sectionIds.map((id) => [id, { name, price: minorToPrice(priceMinor) }]))),
     maxTickets: setup.maxTicketsPerHold,
+    limitPerPerson: setup.maxTicketsPerPerson !== null,
+    maxPerPerson: setup.maxTicketsPerPerson ?? setup.maxTicketsPerHold,
     holdSeconds: setup.holdTtlSeconds,
     opensLater: opening !== null,
     opensDate: opening?.date ?? null,

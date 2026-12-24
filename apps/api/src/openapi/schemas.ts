@@ -86,6 +86,7 @@ const eventFields = {
   startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
   holdTtlSeconds: optional(about(whole, 'How long a buyer has to pay.')),
   maxTicketsPerHold: optional(whole),
+  maxTicketsPerPerson: optional(about(whole, 'For all orders of one signed-in buyer together, at least `maxTicketsPerHold`. Left out: no limit.')),
   salesOpenAt: optional(about(moment, 'When buyers can start to buy online. Left out: when the event is published.')),
   waitingRoom: optional(about(yesNo, 'Buyers queue for their turn instead of all choosing seats at once.')),
   ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }) }), { maxItems: MAX_TICKET_TYPES }),
@@ -156,6 +157,7 @@ export const event = name(
     status: oneOf(EVENT_STATUSES),
     holdTtlSeconds: whole,
     maxTicketsPerHold: whole,
+    maxTicketsPerPerson: orNull(whole),
     salesOpenAt: orNull(time),
     waitingRoom: yesNo,
     publishedAt: orNull(time),
@@ -192,6 +194,7 @@ export const eventSales = object<ShowSales>({
   description: orNull(text),
   holdTtlSeconds: whole,
   maxTicketsPerHold: whole,
+  maxTicketsPerPerson: orNull(whole),
   sections: list(object<SectionSales>({ ...places, id, name: text, kind, ticketType: text, priceMinor: money, currency })),
   money: orNull(receipt),
 });

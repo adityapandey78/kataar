@@ -1,9 +1,14 @@
-import { expect, test } from '@playwright/test';
-import { showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { expect, type Page, test } from '@playwright/test';
+import { fillWhenReady, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+
+/** The first page for organizers, with the name of their event typed in. */
+async function openOrganizers(page: Page) {
+  await page.goto('/organizers');
+  await fillWhenReady(page.getByRole('textbox', { name: 'Name your event' }), 'Ghazal Under Stars');
+}
 
 test('an organizer to be names an event, buys a seat for it and holds the ticket', async ({ page }) => {
-  await page.goto('/organizers');
-  await page.getByRole('textbox', { name: 'Name your event' }).fill('Ghazal Under Stars');
+  await openOrganizers(page);
   await page.getByRole('link', { name: 'See a sale' }).click();
 
   const seats = page.getByRole('group', { name: /Example seats for Ghazal Under Stars/ });
@@ -25,8 +30,7 @@ test('an organizer to be names an event, buys a seat for it and holds the ticket
 });
 
 test('the name typed on the first page is in the form once there is a store', async ({ page }) => {
-  await page.goto('/organizers');
-  await page.getByRole('textbox', { name: 'Name your event' }).fill('Ghazal Under Stars');
+  await openOrganizers(page);
   await page.getByRole('link', { name: 'Open your store' }).first().click();
   const email = uniqueEmail('owner');
   await signUp(page, email, 'Asha Rao');

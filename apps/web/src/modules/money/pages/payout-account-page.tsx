@@ -63,9 +63,9 @@ function NewPayee() {
   const router = useRouter();
   const { form, problems, change, ready } = useForm(EMPTY_PAYEE, payeeProblems);
   const { busy, failure, run } = useAction();
-  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (ready(event.currentTarget) && (await run(() => setUpPayouts(payeeOf(form)), setUpSays))) router.replace(`${PAYOUTS}?saved=new`);
+    if (ready(event.currentTarget)) void run(() => setUpPayouts(payeeOf(form)), setUpSays, { leave: () => router.replace(`${PAYOUTS}?saved=new`) });
   };
   return (
     <Form onSubmit={submit} button="Send to Razorpay" busy={busy} problem={failure === null ? null : whyNotSent(failure)}>
@@ -92,8 +92,9 @@ function ChangeBank({ account: { accountLast4, status } }: { account: Account })
   const { busy, failure, run, clearError } = useAction();
   const [asking, setAsking] = useState(false);
   const save = async () => {
-    if (await run(() => changeBank(bankOf(form)), changeSays(bankOf(form).accountNumber.slice(-4), accountLast4))) return router.replace(`${PAYOUTS}?saved=changed`);
-    setAsking(false); // what has to be corrected lies behind the question
+    const says = changeSays(bankOf(form).accountNumber.slice(-4), accountLast4);
+    const changed = await run(() => changeBank(bankOf(form)), says, { leave: () => router.replace(`${PAYOUTS}?saved=changed`) });
+    if (!changed) setAsking(false); // what has to be corrected lies behind the question
   };
   return (
     <Form
