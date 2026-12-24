@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, NoAnswer } from '@/common/services/api';
 import { newsNotice, roomOffNotice } from '@/modules/shows/helpers/notices';
 
-const OPENS = 'Fri, 2 Jan, 12:00 pm';
+const OPENS = 'Fri 2 Jan, 12 noon';
 const notOnSale = (error: unknown) => newsNotice({ kind: 'not_on_sale', error }, null);
 
 describe('what saving an event led to', () => {

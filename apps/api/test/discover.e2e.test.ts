@@ -65,6 +65,7 @@ describe('discovering events (e2e)', () => {
       name: 'Raga Dawn',
       salesOpenAt: null,
       startsAt: '2030-03-01T03:30:00.000Z',
+      endsAt: null,
       status: 'on_sale',
       category: 'music',
       type: null,
@@ -94,6 +95,7 @@ describe('discovering events (e2e)', () => {
     ['a character Postgres cannot store', { q: 'raga\0' }],
     ['a date that is no moment', { from: '2027-W05' }],
     ['the year 0', { to: '0000-01-01' }],
+    ['the last day there is, which has no next one', { from: '9999-12-31T19:00:00Z' }],
     ['a price no database column holds', { maxPriceMinor: '1e300' }],
   ])('refuses %s with 400', async (_what, query) => {
     expect((await anyone.request('GET', `/v1/discover?${new URLSearchParams(query)}`)).statusCode).toBe(400);
@@ -163,6 +165,39 @@ describe('discovering events (e2e)', () => {
     expect(ttl).toBeLessThanOrEqual(30);
   });
 
+  it('finds what runs in a period, and not what ended in its first night', async () => {
+    const place = 'Gokarna-discover';
+    // Friday to Sunday, and Friday's party until 2 am on Saturday, in India
+    await show(first, 'Three Days', place, 0, { startsAt: '2030-05-03T06:30:00Z', endsAt: '2030-05-05T15:30:00Z', salesEndAt: '2030-05-05T15:30:00Z' });
+    await show(first, 'One Night', place, 0, { startsAt: '2030-05-03T16:30:00Z', endsAt: '2030-05-03T20:30:00Z' });
+    const on = (day: number) => names({ city: place, from: `2030-05-0${day}T00:00:00+05:30`, to: `2030-05-0${day + 1}T00:00:00+05:30` });
+
+    expect(await on(2)).toEqual([]);
+    expect(await on(3)).toEqual(['Three Days', 'One Night']);
+    expect(await on(4)).toEqual(['Three Days']);
+    expect(await on(5)).toEqual(['Three Days']);
+    expect(await on(6)).toEqual([]);
+  });
+
+  it('puts what runs already after the events of the first day', async () => {
+    const place = 'Hampi-discover';
+    await show(first, 'Six Weeks', place, 0, { startsAt: '2030-06-01T06:30:00Z', endsAt: '2030-07-14T12:30:00Z', salesEndAt: '2030-07-14T12:30:00Z' });
+    await show(first, 'Saturday Evening', place, 0, { startsAt: '2030-06-08T14:30:00Z' });
+    await show(first, 'Sunday Morning', place, 0, { startsAt: '2030-06-09T04:30:00Z' });
+    const ordered = ['Saturday Evening', 'Six Weeks', 'Sunday Morning'];
+    const weekend = { city: place, from: '2030-06-08T00:00:00+05:30', to: '2030-06-10T00:00:00+05:30' };
+    expect(await names(weekend)).toEqual(ordered);
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Found = await discover({ ...weekend, limit: '1', ...(cursor && { cursor }) });
+      seen.push(...page.events.map(({ name }) => name));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(ordered);
+  });
+
   it('leaves out an event whose sale is closed', async () => {
     const place = 'Leh-discover';
     const { event } = await show(first, 'Closed Door', place, 0);
@@ -199,7 +234,7 @@ describe('discovering events (e2e)', () => {
     }
   });
 
-  it('never shows a draft or an event that has begun', async () => {
+  it('never shows a draft, or an event that nobody can buy any more', async () => {
     const venue = (await first.api('POST', '/v1/venues', { ...standingClub(5), city: KOCHI })).json<{ id: string; sections: { id: string }[] }>();
     const draft = await first.api('POST', '/v1/events', {
       venueId: venue.id,
@@ -209,9 +244,12 @@ describe('discovering events (e2e)', () => {
     });
     expect(draft.statusCode).toBe(201);
     await show(first, 'Already Begun', KOCHI, 0, { startsAt: new Date(t.clock.now().getTime() + 60_000).toISOString() });
+    const inMinutes = (minutes: number) => new Date(t.clock.now().getTime() + minutes * 60_000).toISOString();
+    await show(first, 'Sales Ended', KOCHI, 0, { startsAt: inMinutes(60), salesEndAt: inMinutes(1) });
+    await show(first, 'Still Selling', KOCHI, 0, { startsAt: inMinutes(1), endsAt: inMinutes(60), salesEndAt: inMinutes(60) });
     t.clock.advance(120);
 
-    expect(await names({ city: KOCHI })).toEqual(['Harbour Garba']);
+    expect(await names({ city: KOCHI })).toEqual(['Still Selling', 'Harbour Garba']);
   });
 
   it.each([

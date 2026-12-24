@@ -87,7 +87,7 @@ export function noAccountYet(minor: number, organization: string, mayManage: boo
     const text =
       minor > 0
         ? `${waiting(minor)} is waiting for you. It stays yours, but it cannot leave until we know where to send it.`
-        : `Money from ticket sales can leave ${PAYOUT_DELAY_DAYS} days after an event starts. Until there is an account, it waits here and stays yours.`;
+        : `Money from ticket sales can leave ${PAYOUT_DELAY_DAYS} days after an event ends. Until there is an account, it waits here and stays yours.`;
     return { title: 'Add your bank account', text, mark: 'money' };
   }
   const money = minor > 0 ? `${waiting(minor)} is waiting, and stays with ${organization}. ` : '';

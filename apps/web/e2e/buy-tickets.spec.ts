@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json } from '@kataar/shared';
 import { GATE_URL } from '@e2e/addresses';
-import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
+import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, rewrite, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
 
 /** The first question to this address is refused, and the ones after it go through. Says how many there were. */
 async function refuseOnce(page: Page, url: string, status: number, json: object): Promise<() => number> {
@@ -26,7 +26,10 @@ test('a buyer goes from browsing to a ticket with a changing QR code', async ({ 
   await expect(pay).toBeEnabled();
   await pay.click();
 
-  await page.getByRole('link', { name: 'Show ticket' }).click();
+  // Until it knows which ticket is the new one, it leads to all of them
+  const showTicket = page.getByRole('link', { name: 'Show ticket' });
+  await expect(showTicket).toHaveAttribute('href', /\/tickets\/./);
+  await showTicket.click();
   await page.waitForURL(`/${show.slug}/tickets/*`);
   for (const [what, value] of [['Row', 'B'], ['Seat', '4']] as const) {
     await expect(page.locator('.ticket dl > div').filter({ has: page.getByText(what, { exact: true }) }).getByRole('definition')).toHaveText(value);
@@ -467,6 +470,33 @@ test('signing in waits for a slow session answer, and a signed-in buyer never se
 
   await page.goto(`/${show.slug}/sign-in?next=/${show.slug}/tickets`);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets from this store yet' })).toBeVisible();
+});
+
+test('a page left open until the event is over says so, and leads on', async ({ page }) => {
+  const show = await showOnSale();
+  await openEventSignedIn(page, show);
+  const twoDaysLater = async () => {
+    await refuseOnce(page, '**/v1/store/*/events/*/holds', 409, { code: 'hold.event_started', message: 'This event has started' });
+    await rewrite<object>(page, `**/v1/store/${show.slug}/events/${show.eventId}`, (event) => ({ ...event, status: 'closed', now: '2030-01-17T14:30:00.000Z' }));
+  };
+  await twoDaysLater();
+  await pickSeat(page, 'B', 2);
+  await expect(page.getByRole('heading', { name: 'This one is over' })).toBeVisible();
+  await expect(page.getByText('It was on Tue 15 Jan 2030, at Rang Bhavan.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toBeHidden();
+  await page.getByRole('link', { name: 'What Indie Nights has on' }).click();
+  await page.waitForURL(`/${show.slug}`);
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await fakeRazorpay(page);
+  await page.goto(show.path);
+  await buySeat(page, 'B', 2);
+  await page.goto(show.path);
+  await twoDaysLater();
+  await pickSeat(page, 'B', 3);
+  await expect(page.getByText('You had 1 ticket. We hope it was a good one. Your order is under My tickets.')).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'My tickets' }).click();
+  await page.waitForURL('/tickets');
 });
 
 test('all of a buyer\'s tickets are in one place, with the next show first', async ({ page }) => {

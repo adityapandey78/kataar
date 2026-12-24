@@ -186,6 +186,31 @@ keyboard to the first new entry, and the foot of the page can be reached.
   All of it in `docs/listing/ux.md`.
 - **Tried first:** five people get the mock-up before the title is built (R1.3). If they do not see that it can be pressed, three buttons stand under it, and the rest stays.
 
+### D15. An event has an end
+- **Decision (2026-12-24):** three new times, all of them optional in the API: `ends_at`, `doors_at` and `sales_end_at`. An event of several days on one ticket is one event with a later end.
+- **Each question has one answer,** and no place decides it for itself:
+
+| Question | Answer |
+|---|---|
+| Can a buyer still buy online? | Until `sales_end_at`. Without it until the start, as before |
+| Is it on Explore? | As long as a buyer can buy |
+| Is it in its store? | Until its end, with "Sales closed" once nobody can buy |
+| Does it fit a period, such as "This weekend"? | It starts in it, or is still on six hours into it. So Saturday's party that ends at 2 am is no part of Sunday |
+| Does a ticket still show its code? Is it over? | Over is 12 hours after the end. Events run late, and nobody should stand at the gate without a code |
+| When does the money leave? | Two days after the end |
+
+- **An end nobody told us** is the start, in every one of these. So events from before, and API clients that send no end, go on exactly as they did.
+- **Where:** the answers are in `packages/shared/src/helpers/event-times.ts`, and for queries in `apps/api/src/common/db/event-times.ts`. The gate knows only when sales end.
+- **"Several days" is not stored.** An event has as many days as lie between its start and its end, and a night belongs to the day it began until 6 in the morning. Pages and emails work it out from there (`daysOf`).
+- **What runs already stands after today's events** on Explore, or after those of the first day asked for, and under My tickets too. Otherwise an exhibition would be on top for six weeks.
+- **The form** fills in an end three hours after the start. Sales end at the start for one date and at the end for several days, and both can be changed.
+- **Once it is on sale, the times stay,** as the date does: people bought at them, and an earlier end would pay the organizer sooner. An end is at most a year after the start, because the money waits for it.
+- **Proven by** a festival of three days that sells on its second day and is paid two days after its last (`payouts.e2e.test.ts`), the same in Explore, the store, the gate and the entry codes, and in the browser a festival of two days from the form to its page, and a page left open until its event was over.
+- **Found on the way:** a buyer whose earlier hold had run out was told that they still held tickets, when in truth sales had ended. The end of sales is now looked at first.
+- **Limits:** an event on sale from before this step gets no end any more. An event that starts while somebody turns the pages of Explore can show twice, once at its time and once among those that are running. Opening hours come with the questions for exhibitions (R2.4).
+- **Rolling it out:** code from before this step pays and sells by the start alone. So every API and worker process is replaced before the form that sends ends is out, and whoever goes back to an older version stops the daily payouts first.
+- **Alternative:** an end for every event, with a guess for the old ones. Then a page would tell buyers a time that nobody ever said.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -193,7 +218,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | Release | Step | From the table | State |
 |---|---|---|---|
 | **1. What's on in your city** | R1.1 Categories and types | new | Built (2026-12-24) |
-| | R1.2 End times | 2 | |
+| | R1.2 End times (D15) | 2 | Built (2026-12-24) |
 | | R1.3 Search, cities with their other names and suburbs, the title as control | 4 | |
 | | R1.4 Addresses for city, category and period, sitemap, event data | new, part of 10 | |
 | | R1.5 What a buyer has to know | 8 | |

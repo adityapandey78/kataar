@@ -7,6 +7,8 @@ const event: EventDetails = {
   id: 'e',
   name: 'Opening Night',
   startsAt: '2030-01-15T14:30:00.000Z',
+  endsAt: null,
+  doorsAt: null,
   status: 'on_sale',
   category: 'music', type: null,
   description: null,

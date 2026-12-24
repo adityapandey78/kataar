@@ -300,6 +300,19 @@ describe('waiting room', () => {
     expect((await passFor(show)).json()).toMatchObject({ statusCode: 409, code: 'hold.event_started' });
   });
 
+  it('keeps the room of an event that sells on after its start, until its sales end', async () => {
+    const salesEndAt = inHours(3);
+    const show = await withRoom({ startsAt: inHours(1), endsAt: salesEndAt, salesEndAt });
+    await passFor(show);
+    t.clock.advance(2 * HOUR);
+    await expectReport(show, { salesEndAt: Date.parse(salesEndAt), placesLeft: 310 });
+    expect((await passFor(show)).statusCode).toBe(201);
+    t.clock.advance(HOUR);
+    await expectReport(show, { placesLeft: 0 });
+    await expect.poll(() => valkey.hexists(ROOMS_KEY, show.event.id)).toBe(0);
+    expect((await passFor(show)).json()).toMatchObject({ statusCode: 409, code: 'hold.sales_ended' });
+  });
+
   it('reports again and again by itself while sales are open, and rarely before', async () => {
     const show = await withRoom();
     const later = await withRoom({ salesOpenAt: inHours(1) });

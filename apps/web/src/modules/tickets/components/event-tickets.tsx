@@ -2,17 +2,17 @@ import Link from 'next/link';
 import { Code } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { placeOf, sectionOf, stockStyle } from '@/common/components/ticket';
-import { formatDayTime } from '@/common/helpers/format';
+import { eventDays } from '@/common/helpers/event-days';
 import type { Ticket } from '@/modules/tickets/types';
 
 /** All of a person's tickets for one show. `storeName` where shows of several stores stand together. */
-export function EventTickets({ storeSlug, storeName, tickets, gone = false, as: Heading = 'h2' }: { storeSlug: string; storeName?: string; tickets: Ticket[]; gone?: boolean; as?: 'h2' | 'h3' }) {
+export function EventTickets({ storeSlug, storeName, tickets, now, gone = false, as: Heading = 'h2' }: { storeSlug: string; storeName?: string; tickets: Ticket[]; now: number; gone?: boolean; as?: 'h2' | 'h3' }) {
   const { event } = tickets[0]!;
   return (
     <section>
       <Heading className="text-2xl leading-tight font-bold tracking-[-0.02em]">{event.name}</Heading>
       <p className="mt-1 mb-5 text-mute">
-        {formatDayTime(event.startsAt, event.timezone)}
+        {eventDays(event, event.timezone, now)}
         <br />
         {event.venue}
         {storeName && `, sold by ${storeName}`}

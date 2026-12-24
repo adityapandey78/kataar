@@ -87,6 +87,10 @@ export const events = pgTable(
     /** What its organizer calls it when no type fits. Never shown to buyers. */
     suggestedType: text('suggested_type'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    /** Days later for several days on one ticket. Null: nobody said (`endOf`). */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** When people may come in. */
+    doorsAt: timestamp('doors_at', { withTimezone: true }),
     status: eventStatus('status').notNull().default('draft'),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
     maxTicketsPerHold: integer('max_tickets_per_hold').notNull(),
@@ -94,13 +98,16 @@ export const events = pgTable(
     maxTicketsPerPerson: integer('max_tickets_per_person'),
     /** Null: as soon as it is published. */
     salesOpenAt: timestamp('sales_open_at', { withTimezone: true }),
+    /** Of online sales. Null: when it starts (`salesEndOf`). */
+    salesEndAt: timestamp('sales_end_at', { withTimezone: true }),
     waitingRoom: boolean('waiting_room').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('events_org_idx').on(table.orgId),
-    index('events_on_sale_idx').on(table.startsAt, table.id).where(sql`${table.status} = 'on_sale'`),
+    // By the end of sales, so that Explore passes over everything that was sold before
+    index('events_selling_idx').on(sql`coalesce(${table.salesEndAt}, ${table.startsAt})`).where(sql`${table.status} = 'on_sale'`),
     index('events_venue_idx').on(table.venueId),
     unique('events_org_id_unique').on(table.orgId, table.id),
     foreignKey({
@@ -109,6 +116,9 @@ export const events = pgTable(
       foreignColumns: [venues.orgId, venues.id],
     }),
     check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
+    check('events_end_after_start', sql`${table.endsAt} > ${table.startsAt}`),
+    check('events_doors_before_start', sql`${table.doorsAt} <= ${table.startsAt}`),
+    check('events_sales_end_in_time', sql`${table.salesEndAt} <= coalesce(${table.endsAt}, ${table.startsAt}) and ${table.salesEndAt} > coalesce(${table.salesOpenAt}, '-infinity')`),
     check('events_type_or_suggestion', sql`${table.type} is null or ${table.suggestedType} is null`),
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),

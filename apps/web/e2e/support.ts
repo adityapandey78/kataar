@@ -125,6 +125,13 @@ export const lookAway = (page: Page, away: boolean) =>
 /** What this browser has kept of whoever is signed in. */
 export const keptKeys = (page: Page) => page.evaluate(() => [localStorage, sessionStorage].flatMap((kept) => Object.keys(kept)).filter((key) => key.startsWith('kataar:')));
 
+/** Lets the API answer, and changes what it said. */
+export const rewrite = <Answer>(page: Page, url: string | RegExp, change: (answer: Answer) => unknown) =>
+  page.route(url, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: change((await response.json()) as Answer) });
+  });
+
 /** Keeps every answer from these addresses back until the returned function is called. */
 export async function holdBack(page: Page, url: string | RegExp): Promise<() => void> {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -144,7 +151,8 @@ export async function holdBackCode(page: Page, having = ''): Promise<() => void>
   const { promise, resolve } = Promise.withResolvers<void>();
   await page.route(/\/_next\/static\/.+\.js/, async (route) => {
     const response = await route.fetch();
-    const body = await response.text();
+    const body = await response.text().catch(() => null);
+    if (body === null) return; // the test was over first
     if (body.includes(having)) await promise;
     await route.fulfill({ response, body });
   });
@@ -210,10 +218,11 @@ export async function openDashboard(page: Page, { email }: Pick<Show, 'email'>, 
  * Waits until a list or calendar stands still. While it slides in on a busy machine, Playwright takes it for unstable, scrolls the
  * page to try again, and then clicks where it was before the scroll. That closes it, and the test waits for ever.
  */
-export async function popupOpened(page: Page): Promise<void> {
+export async function popupOpened(page: Page): Promise<Locator> {
   const popup = page.locator('.drop:not([data-exiting])');
   await expect(popup).toBeVisible();
   await popup.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  return popup;
 }
 
 /** The button of one of our lists. Its spoken name also has what is chosen. */
@@ -222,9 +231,9 @@ export const listNamed = (page: Page, name: string) => page.getByRole('button').
 /** Picks from one of our own lists, after typing `word` in its search box if there is one. An option may say more than its name. */
 export async function choose(page: Page, list: string, option: string, word?: string): Promise<void> {
   await listNamed(page, list).click();
-  await popupOpened(page);
+  const popup = await popupOpened(page);
   if (word) await page.getByRole('searchbox', { name: `Search: ${list}` }).fill(word);
-  await page.getByRole('option', { name: new RegExp(`^${option}`) }).click();
+  await popup.getByRole('option', { name: new RegExp(`^${option}`) }).click();
 }
 
 /** Somebody else takes these seats of the Stalls, counted from A1 on. The organizer can hold seats at once only one time. */

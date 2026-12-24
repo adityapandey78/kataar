@@ -24,8 +24,10 @@ belongs to them: the business tools, part 3 of Phase 4.
 - **Words for waiting:** the **waiting room** is the feature, the **line** the order in it, a **turn** the time to choose. Never queue, slot or admission.
 - **No browser controls.** Every select, date, time and question uses the components of section 7.
 - **Times:** event times, and when sales open, in the venue's timezone (`formatDayTime`), everything else in the person's (`formatWhen`).
-- **An event is over** 12 hours after it starts (`SHOW_OVER_AFTER_HOURS` in `packages/shared`). We store no end time, and people still need
-  their ticket after the start.
+- **An event is over** 12 hours after it ends (`SHOW_OVER_AFTER_HOURS` in `packages/shared`), or after it starts if nobody said when it ends. Events run late, and people still need
+  their ticket.
+- **An event of several days** shows its first and its last day on cards and rows, "Sat 2 to Sun 3 Jan", and "Until Sun 14 Feb" once it runs. Its page and its tickets say every time there is, line by line:
+  "Sat 2 Jan 2027, 12 noon", "to Mon 4 Jan 2027, 1:00 am", "Doors open 11:00 am". A night belongs to the day it began until 6 in the morning. The forms of a date are in `docs/listing/content.md`, 5.1.
 - **While something loads,** its place is there from the start and nothing below it moves when it arrives. Words are quiet bars, as long as the words will
   be. A poster is a blank sheet with crop marks and a strip of the posters' inks; a ticket is one with nothing on it. Headings, labels and filters that are known are never drawn as bars.
   Never an invented name, picture, price or code, and no button that does nothing. An event's own poster and light are known from its address, so they are never blank.
@@ -60,7 +62,7 @@ belongs to them: the business tools, part 3 of Phase 4.
 | Over | `startsAt` + 12 h has passed | Over |
 | Started | `startsAt` has passed: buyers can no longer buy online | Started |
 | Closed | `status = closed` | Sales closed |
-| Opens later | `salesOpenAt` is still ahead | Opens 2 Jan, 12:00 pm |
+| Opens later | `salesOpenAt` is still ahead | Opens 2 Jan, 12 noon |
 | Sold out | `available = 0` and `held = 0` | Sold out |
 | All taken | `available = 0` and `held > 0` | All taken, 6 being paid for |
 | Nearly gone | `available` is at most 10% of `capacity` | 5 left |
@@ -231,7 +233,7 @@ never an error.
 | 3 | "{venue}, {city}"; without a city only the venue |
 | 4 | "From ₹900", always with "From", or "Free" |
 | 5 | "by {store}", quiet |
-| 4, before sales open | "From ₹900", and beside it "Opens 2 Jan, 12:00 pm" in ink, in place of "Few left". The poster keeps its colour. The same on store pages and under My tickets |
+| 4, before sales open | "From ₹900", and beside it "Opens 2 Jan, 12 noon" in ink, in place of "Few left". The poster keeps its colour. The same on store pages and under My tickets |
 | State | `left = few`: "Few left" in amber. `left = none`: "Sold out" in place of the price, poster in grey. It stays in the list and still opens, because places come back |
 
 **States**
@@ -257,7 +259,8 @@ and open as sheets from below. Sort moves to the count line. Search and the filt
 - Under the title: category, then "{venue}, {city}".
 - After date and venue: "About", with `description`, line breaks kept, plain text only, folded after 6 lines with "Read more". No description, no heading.
 - Last line of the page: "Sold by {store}. See everything they sell", to `/<store>`.
-- **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". Not once the event is over. More can be bought as usual.
+- **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". More can be bought as usual.
+- **It is over:** "This one is over" in place of the sections, with where and when it was and "What {store} has on". Who had tickets reads how many, with "My tickets". A page that was left open until then says so as soon as it asks again.
 - **They are holding tickets for it:** in the same place, "You already hold tickets here", with "Finish paying". It goes away by
   itself when their time runs out. Nothing is asked for those who are signed out.
 - **"Sign in to choose"** leads back to the seats, not to the top of the page.
@@ -302,12 +305,12 @@ On a wide screen the poster stays at the right.
 
 | When | Title | Figure | Under it | Words | Button |
 |---|---|---|---|---|---|
-| Before | Sales open Fri, 2 Jan, 12:00 pm | "9 days" while two or more are left, then "11:42:09", then "4:12" | to go | This page opens by itself, so there is no need to refresh. Until then, look at the places and prices below. | None |
+| Before | Sales open Fri 2 Jan, 12 noon | "9 days" while two or more are left, then "11:42:09", then "4:12" | to go | This page opens by itself, so there is no need to refresh. Until then, look at the places and prices below. | None |
 | Before, signed out | same | same | same | and: Sign in now, and you can choose at once. | Sign in to be ready |
 | At zero, for whoever saw the countdown | Sales are open | On sale | Choose, then hold | A place is yours once you hold it. Then you have time to pay. | Choose your place, which leads to the places. Gone once something is chosen |
 | Sold out after that | Every place is taken right now | Sold out | Places can still come back | As on every sold-out event | None |
 
-- Before the opening the heading is "Places and prices" in place of "Choose your place". The map can be moved and prices read. Tapping a seat answers "Sales open 2 Jan, 12:00 pm".
+- Before the opening the heading is "Places and prices" in place of "Choose your place". The map can be moved and prices read. Tapping a seat answers "Sales open 2 Jan, 12 noon".
   There are no steppers and no "Pick seats". Which places are free is known here, since the box office may already sell, and is shown as usual.
 - At zero the page unlocks in place. It does not reload or scroll, and the block keeps its height, so the seats do not move just when people reach for them.
 - Whoever opens the page after the opening finds the usual page without this block. When the organizer moves the time, the countdown follows, also when it was put off at the last moment.
@@ -325,10 +328,10 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 |---|---|---|---|---|---|---|
 | `asking`, before the opening | as `outside`, without the button | | | | | |
 | `asking`, after it | Waiting room | One moment | Looking for your place | A line without you | None | None |
-| `outside`, before the opening | Sales open Fri, 2 Jan, 12:00 pm | Countdown as in 2.4.1 | left to join the draw | A crowd in no order, smaller towards the poster, which stands behind them at a third of its size | Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing. | Join the waiting room |
+| `outside`, before the opening | Sales open Fri 2 Jan, 12 noon | Countdown as in 2.4.1 | left to join the draw | A crowd in no order, smaller towards the poster, which stands behind them at a third of its size | Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing. | Join the waiting room |
 | `outside`, after it | Sales are open | Join the line | You go in when it is your turn | A line without you | You start at the end, and when it is your turn you have 10 minutes to choose. Joined on another device already? Join here too: it is the same place. | Join the line |
 | `outside`, sold out | Every ticket is taken right now | Sold out | Tickets can still come back | A line without you, the poster in grey | They come back when someone does not pay, and go to whoever is next in line. If you join, you start at the end. | Join the line |
-| `lobby` | You are in the draw | Countdown | Sales open Fri, 2 Jan, 12:00 pm | You walk into the crowd | Then everyone here gets a random place in line, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw. | None |
+| `lobby` | You are in the draw | Countdown | Sales open Fri 2 Jan, 12 noon | You walk into the crowd | Then everyone here gets a random place in line, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw. | None |
 | `drawing` | Sales are open | Drawing places | This takes a moment | The crowd forms a line, and you are in it | Everyone who was here by the opening gets a random place in line. | None |
 | `line` | You are number 48,210 | 31,400 | ahead of you, and at the far end "About 12 minutes" | The line, as long as it is | When it is your turn, this page lets you in by itself, and you have 10 minutes to choose. You can look at something else: the name of this tab tells you when, and your turn waits for you. Tickets keep selling meanwhile. | None |
 | `line`, nobody ahead | same | You are next | About a minute | You and the poster | same | None |
@@ -420,7 +423,7 @@ Refund words:
 | Only past events | "Nothing coming up". "What you had before is further down. Ready for the next one?" Button "Explore events" |
 | `/<store>/tickets`, nothing from there | "No tickets from this store yet". "When you buy one, it lands here with its entry code." Button "See what this store has on" |
 | `/<store>/tickets/<id>`, not theirs | "This ticket is not in your account". "It may be under another email address. You are signed in as {email}." Button "All your tickets" |
-| `/<store>/tickets/<id>`, the event is over (12 hours after its start, by the server's clock) | The ticket in grey with "Over", and no code. "This one is over. We hope it was a good one." |
+| `/<store>/tickets/<id>`, the event is over (12 hours after its end, by the server's clock) | The ticket in grey with "Over", and no code. "This one is over. We hope it was a good one." |
 | Block 5 fails | The block is left out. Tickets matter more |
 
 **Phone order:** 1, 2, 3, 4, 5, 6 in one column. On a wide screen, 2 is on the left and 1 and 4 are beside it.
@@ -509,7 +512,7 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 
 **Primary action:** "+ Create event" in the header. The line about the Kataar API at the end of the page goes.
 **Empty:** Coming up "Nothing coming up", "Events that are on sale stand here until they are over.", with "Create event" for `catalog.write`. Drafts "No drafts", "An event you save without putting it on sale
-waits here." Over "Nothing is over yet", "Events move here 12 hours after they start."
+waits here." Over "Nothing is over yet", "Events move here 12 hours after they end."
 **Phone:** name and state on line 1, date on line 2, house line and counts on line 3.
 
 ### 3.3 One event (`/dashboard/shows/<eventId>`)
@@ -521,14 +524,14 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they s
 |---|---|---|---|
 | 1 | Heading | Poster, name in display type, date, time, venue, state label. Links "Open its page" and "Copy link", not for a draft | any |
 | 2 | The house | Large `sold`, "of {capacity} sold", house line, "{held} being paid for", "{available} free", "{soldLastHour} in the last hour". "Updates live" or "Reconnecting" | any |
-| 2a | Opening | Only while `salesOpenAt` is ahead and sales are not closed. "2 Jan, 12:00 pm" large, "In 9 days", whether there is a waiting room, "Change" and "Open sales now" (`catalog.write`) | any |
-| 2b | Waiting room | Only when it is on, from putting on sale until the event starts. See below | any |
+| 2a | Opening | Only while `salesOpenAt` is ahead and sales are not closed. "2 Jan, 12 noon" large, "In 9 days", whether there is a waiting room, "Change" and "Open sales now" (`catalog.write`) | any |
+| 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
 | 6a | What it is | "Garba night" and "Buyers find it under Festivals and Dance.", or the organizer's own word and "On Explore, but under no category." "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
-| 7 | Rules | "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
+| 7 | Rules | "Doors open 6:30 pm. It ends Sat 2 Jan, 10:30 pm. Online sales end when it starts.", each only if it is known. Then "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 | 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
 
 **Live:** follow the store's existing seat stream (`useLiveAvailability`) as a bell only. On a message, ask for `/sales` again, at most once every
@@ -647,8 +650,12 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Event name | text, 160 | needed | Give the event a name. |
 | What is it? | list of the 62 types with a search that knows other words for them, "Something else" always last | needed | Choose what it is, so buyers can find it. |
 | What would you call it? | text, 40, only for "Something else" | needed then | Tell us in a word or two what it is. |
-| Date | date picker, from today to 2 years ahead | needed | Choose a date. |
+| When? | two choices side by side, each with a small week in strokes: "One date" (the default) and "Several days, one ticket" | | |
+| Date, or First day | date picker, from today to 2 years ahead | needed | Choose a date. |
 | Start time | time picker, steps of 15 minutes, any minute can be typed | needed, and in the future | Choose a start time. / That time has passed. Choose a later one. |
+| Last day, only for several days | date picker, from the day after the first to a year after it | needed | Choose the last day. / The last day has to come after the first. |
+| Ends at | time picker. For one date three hours after the start is filled in, until somebody chooses. A time before 6 in the morning belongs to the night of the day before | needed, after the start | Choose when it ends. / It ends before it starts. Check the time. |
+| Doors open, "optional" | time picker, and "Clear" once it is set. A time later than the start's is that of the evening before | at most 12 hours before the start | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
 
 Under date and time: "In the venue's local time."
@@ -688,10 +695,12 @@ New venue form:
 4. "Time to pay": select of 5, 8, 10, 15, 30 minutes, starts at 8. Hint "Seats go back on sale after this."
 5. **"When do sales open?"**, two choices side by side: "As soon as it is on sale" (the default) and "At a set time". The second opens "Opening day" (from today to the day of the event) and
    "Opening time", with "In the venue's local time. Buyers see a countdown until then."
-6. **Switch "Waiting room"**, off at first. "For a rush. Buyers stand in line and are let in a few at a time, each with 10 minutes to choose." Switched on with a set time, also: "Everyone who joins
+6. **"When do online sales end?"**, three choices side by side: "When it starts" (the default for one date), "When it ends" (the default for several days) and "At a set time". The last opens "Last day of sales"
+   and "Sales end at". Messages: "Choose the day sales end.", "Choose the time sales end.", "Sales have to end after they open.", "Sales have to end by the time the event ends."
+7. **Switch "Waiting room"**, off at first. "For a rush. Buyers stand in line and are let in a few at a time, each with 10 minutes to choose." Switched on with a set time, also: "Everyone who joins
    before sales open gets a random place, so nobody has to be the fastest." Without one: "Without a set opening time the line is in order of arrival. Set a time to give everyone the same chance."
 
-5 and 6 are here and not under Details, because they are about selling, and because the venue and its timezone are known by now.
+5, 6 and 7 are here and not under Details, because they are about selling, and because the venue and its timezone are known by now.
 
 | Rule | Message |
 |---|---|
@@ -711,7 +720,7 @@ The rupee amount becomes paise by reading the text, never by multiplying a decim
 
 1. The event as buyers will see it: poster, name, category, date, time, venue, city, about.
 2. Tickets: name, sections, places, price. Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
-3. Opening: "Sales open Fri, 2 Jan, 12:00 pm" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
+3. Opening: "Sales open Fri 2 Jan, 12 noon" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
    Buyers stand in line in the order they come." or "No waiting room. Everyone can choose at the same time."
 4. "Change" beside each part, back to its step.
 5. Two buttons: **"Put on sale"** (raised, asks with the modal of section 7) and "Save as draft".
@@ -748,7 +757,7 @@ be changed here." and a link to it.
 | 5 | Not part of automatic payouts | Only when `elsewhere` has something. One amount per currency, then the text below |
 | 6 | Bank account | "{holderName}, account ending {accountLast4}", its state, and "Change bank account" for an owner |
 
-**The rule, once, under block 3:** "Money for an event can leave 2 days after it starts. Everything that is due goes in one transfer a day. Refunds given after
+**The rule, once, under block 3:** "Money for an event can leave 2 days after it ends. Everything that is due goes in one transfer a day. Refunds given after
 that are taken from the next payout. Less than ₹100 waits for the next event."
 
 The sentence under the large number, first match wins:
@@ -834,7 +843,7 @@ and the last 4 digits."
 |---|---|---|
 | 1 | Filters | Period and Event, both kept in the address (`period=`, or `from=&to=`; `eventId=`) |
 | 2 | Tickets sold | The number, large. "{from} to {to}, days in India." Below it, when above 0: "{n} of them refunded since", "{amount} sold outside Kataar's payments, not in the receipt" |
-| 3 | Day by day | A stroke per day (`DayStrokes`, section 7). Above it the chosen day: "Sat, 10 Jan: 42 tickets, ₹37,800 sold, ₹1,800 refunded". The best day is chosen at first |
+| 3 | Day by day | A stroke per day (`DayStrokes`, section 7). Above it the chosen day: "Sat 10 Jan: 42 tickets, ₹37,800 sold, ₹1,800 refunded". The best day is chosen at first |
 | 4 | Receipt | The receipt of 3.6 for the period, one per currency |
 | 5 | By event | The rows of 3.6 with "{n} tickets" added, most tickets first. Left out when one event is chosen |
 | 6 | Every day | Folded: a table of day, tickets, sold, refunded. Days without either are left out |
@@ -939,7 +948,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 **Question:** who did this, and when? **Permission:** `audit.read`. **Data:** `GET /v1/audit-events`.
 
 1. Two filters in the address: Person ("Everyone", then people, API keys and "Kataar") and Kind (below).
-2. Entries under a heading per day in the person's timezone: "Today", "Yesterday", "Sat, 10 Jan 2027". An entry is one sentence with the names in bold, and the time at its end. What it was done to is
+2. Entries under a heading per day in the person's timezone: "Today", "Yesterday", "Sat 10 Jan 2027". An entry is one sentence with the names in bold, and the time at its end. What it was done to is
    a link when it has a page (event, order, team, developers).
 3. "Show older" while `nextCursor` is set. New entries do not push in by themselves; reloading shows them.
 
@@ -1325,7 +1334,7 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 | Where | Title | Body | Confirm | Cancel |
 |---|---|---|---|---|
 | Create event and draft page: Put on sale | Put {name} on sale? | Buyers can see it at once and buy. The date, venue and prices can no longer be changed. | Put on sale | Not yet |
-| The same, with an opening ahead | Put {name} on sale? | Buyers can see it at once, and buy from 2 Jan, 12:00 pm. The date, venue and prices can no longer be changed. | Put on sale | Not yet |
+| The same, with an opening ahead | Put {name} on sale? | Buyers can see it at once, and buy from 2 Jan, 12 noon. The date, venue and prices can no longer be changed. | Put on sale | Not yet |
 | One event: Open sales now | Open sales now? | Buyers were told {opening}, and whoever comes then finds sales open already. With a waiting room: Those in the waiting room get their places at once. Always: This cannot be undone. | Open sales | Keep the time |
 | Create event, change draft: leaving | Leave without saving? | What you typed for this event will be lost. | Leave (danger) | Keep editing |
 | New venue, its map: leaving | Leave without saving? | What you typed for this venue will be lost. / What you changed on this map will be lost. | Leave (danger) | Keep editing |

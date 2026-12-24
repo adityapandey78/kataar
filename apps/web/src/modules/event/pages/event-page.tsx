@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isFreeAt } from '@kataar/shared';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { placeSections } from '@/common/helpers/seat-geometry';
+import { isOver } from '@/common/helpers/show-state';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { play } from '@/common/helpers/sound';
 import { ApiError, messageOf } from '@/common/services/api';
@@ -25,7 +26,7 @@ import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services
 import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
-const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.event_started', 'hold.sales_not_open']);
+const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.event_started', 'hold.sales_ended', 'hold.sales_not_open']);
 /** Their turn in the waiting room does not count any more, or there was no waiting room when this page was opened. */
 const TURN_OVER: ReadonlySet<string> = new Set(['hold.not_admitted', 'hold.admission_used']);
 /** What the toast is about: a hold that worked takes the place of one that did not. */
@@ -170,7 +171,9 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
     setSelection(next);
   };
 
-  const going = mine?.tickets[0] ? { lines: mine.tickets, href: `/${storeSlug}/tickets/${mine.tickets[0].id}` } : null;
+  // The clock stands still while nothing is counted down, and the event may have been asked for since
+  const over = isOver(event, Math.max(now, Date.parse(event.now)));
+  const going = !over && mine?.tickets[0] ? { lines: mine.tickets, href: `/${storeSlug}/tickets/${mine.tickets[0].id}` } : null;
   const held = mine?.hold ?? null;
   // The venue's map may be newer than this copy of its seats
   const shown = seatMap && !placed ? { ...event, hasMap: false } : event;
@@ -187,6 +190,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         now={now}
         // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
         room={room && step === 'over' && viewer && !own && !ownError ? { ...room, step: { name: 'asking' } } : room}
+        over={over ? { had: mine?.tickets.length ?? 0 } : null}
         going={going}
         live={live}
         availability={left}

@@ -7,6 +7,7 @@ import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { plural } from '@/common/helpers/format';
 import { OpeningFields } from '@/modules/shows/components/opening-fields';
+import { SalesEndFields } from '@/modules/shows/components/sales-end-fields';
 import { type EventForm, pricesBack, type TicketRow, ticketRows, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { samePrice } from '@/modules/shows/helpers/says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
@@ -99,6 +100,7 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
       </div>
       <div className="mt-3 grid gap-6 border-t border-line pt-7">
         <OpeningFields form={form} errors={errors} change={change} leaveField={leaveField} latest={form.date} hourCycle={hourCycle} />
+        <SalesEndFields form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={hourCycle} />
       </div>
     </>
   );

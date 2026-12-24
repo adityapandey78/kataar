@@ -3,7 +3,7 @@ import type { MyTickets } from '@/common/services/my-tickets';
 import { mineAt } from '@/modules/event/helpers/mine';
 
 const store = { name: 'Rang Bhavan', slug: 'rang-bhavan' };
-const event = (id: string, startsAt = '2027-02-01T12:00:00.000Z') => ({ id, name: id, startsAt, venue: 'Rang Bhavan', timezone: 'Asia/Kolkata' });
+const event = (id: string, startsAt = '2027-02-01T12:00:00.000Z') => ({ id, name: id, startsAt, endsAt: null, doorsAt: null, venue: 'Rang Bhavan', timezone: 'Asia/Kolkata' });
 const ticket = (id: string, of: ReturnType<typeof event>, status: 'valid' | 'cancelled' = 'valid') => ({ id, bookingId: id, status, ticketType: 'Gold', section: 'Stalls', seat: null, event: of, store });
 const mine: MyTickets = {
   now: '2027-01-10T12:00:00.000Z',
@@ -18,7 +18,7 @@ describe('mineAt', () => {
     expect(mineAt('b', mine)).toMatchObject({ hold: { id: 'hold' }, tickets: [{ id: '3' }] });
   });
 
-  it('says nothing of going to an event that is over', () => {
-    expect(mineAt('gone', mine).tickets).toEqual([]);
+  it('knows the tickets of an event that is over: its page says how many they had', () => {
+    expect(mineAt('gone', mine).tickets).toHaveLength(1);
   });
 });

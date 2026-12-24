@@ -6,6 +6,7 @@ const event = (id: string, more: Partial<ListedEvent> = {}): ListedEvent => ({
   id,
   name: id,
   startsAt: '2030-01-15T14:30:00.000Z',
+  endsAt: null,
   status: 'on_sale',
   category: 'music', type: null,
   salesOpenAt: null,

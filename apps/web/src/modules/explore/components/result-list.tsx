@@ -32,7 +32,7 @@ export function ResultList({ query, first }: { query: string; first: Results }) 
       <ul className={RESULT_GRID}>
         {events.map((event) => (
           <li key={event.id} className="min-w-0">
-            <ShowCard slug={event.store.slug} event={event} storeName={event.store.name} />
+            <ShowCard slug={event.store.slug} event={event} now={first.now} storeName={event.store.name} />
           </li>
         ))}
       </ul>

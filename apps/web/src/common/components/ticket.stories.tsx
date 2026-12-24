@@ -27,3 +27,13 @@ export const Tickets: StoryObj = {
     </div>
   ),
 };
+
+const FESTIVAL = { id: 'courtyard', name: 'Winter Courtyard Weekend', startsAt: '2027-01-30T06:30:00.000Z', endsAt: '2027-01-31T19:30:00.000Z', doorsAt: '2027-01-30T05:30:00.000Z', timezone: 'Asia/Kolkata', venue: 'Old Haveli Lawn' };
+
+export const SeveralDays: StoryObj = {
+  render: () => (
+    <TicketObject event={FESTIVAL} stock="printed" className="max-w-sm">
+      <p className="font-bold">Both days</p>
+    </TicketObject>
+  ),
+};

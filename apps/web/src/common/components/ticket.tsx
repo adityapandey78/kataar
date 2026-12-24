@@ -1,14 +1,16 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { eventDate } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { TicketLine } from '@/common/types/event';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
+import { WhenLines } from '@/common/components/when-lines';
 
 export interface TicketEvent {
   id: string;
   name: string;
   startsAt: string;
+  endsAt?: string | null;
+  doorsAt?: string | null;
   venue: string;
   timezone: string;
 }
@@ -33,7 +35,6 @@ export function stockStyle(eventId: string, stock: Stock): CSSProperties {
 
 /** The product's one hero object. The stub below the perforation is the caller's. */
 export function TicketObject({ event, stock, children, className = '' }: { event: TicketEvent; stock: Stock; children: ReactNode; className?: string }) {
-  const { weekday, day, month, year, time } = eventDate(event.startsAt, event.timezone);
   const printed = stock === 'printed';
   return (
     <Paper
@@ -42,13 +43,7 @@ export function TicketObject({ event, stock, children, className = '' }: { event
       className={className}
       band={<Poster strip seed={event.id} className={`${BAND} ${printed ? '' : 'opacity-45 grayscale'}`} />}
       name={event.name}
-      date={
-        <>
-          {weekday}, {day} {month} {year}
-          <br />
-          {time}
-        </>
-      }
+      date={<WhenLines event={event} timezone={event.timezone} />}
       venue={event.venue}
     >
       {children}
@@ -95,7 +90,7 @@ const Paper = ({ style, sheen = false, className = '', band, name, date, venue, 
       {band}
       <div className="px-5 pt-5 pb-5">
         <p className="display text-[2.125rem]">{name}</p>
-        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6">
+        <dl className="mt-4 grid grid-cols-[fit-content(62%)_1fr] gap-x-6">
           <Fact term="Date">{date}</Fact>
           <Fact term="Venue">{venue}</Fact>
         </dl>

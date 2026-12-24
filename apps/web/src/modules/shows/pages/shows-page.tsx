@@ -20,7 +20,7 @@ import { fetchShows } from '@/common/services/sales';
 const LISTS: Readonly<Record<ShowListName, { name: string; empty: { title: string; line: 'none' | 'full'; children: string } }>> = {
   upcoming: { name: 'Coming up', empty: { title: 'Nothing coming up', line: 'none', children: 'Events that are on sale stand here until they are over.' } },
   draft: { name: 'Drafts', empty: { title: 'No drafts', line: 'full', children: 'An event you save without putting it on sale waits here.' } },
-  over: { name: 'Over', empty: { title: 'Nothing is over yet', line: 'none', children: `Events move here ${SHOW_OVER_AFTER_HOURS} hours after they start.` } },
+  over: { name: 'Over', empty: { title: 'Nothing is over yet', line: 'none', children: `Events move here ${SHOW_OVER_AFTER_HOURS} hours after they end.` } },
 };
 
 export function ShowsPage() {

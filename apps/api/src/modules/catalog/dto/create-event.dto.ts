@@ -71,6 +71,16 @@ export class CreateEventDto {
   @IsMoment()
   startsAt!: string;
 
+  /** On another day for several days on one ticket. Left out: it does not say. */
+  @IsOptional()
+  @IsMoment()
+  endsAt?: string;
+
+  /** When people may come in. */
+  @IsOptional()
+  @IsMoment()
+  doorsAt?: string;
+
   @IsOptional()
   @IsInt()
   holdTtlSeconds?: number;
@@ -88,6 +98,11 @@ export class CreateEventDto {
   @IsOptional()
   @IsMoment()
   salesOpenAt?: string;
+
+  /** Of online sales. Left out: they end when the event starts. */
+  @IsOptional()
+  @IsMoment()
+  salesEndAt?: string;
 
   /** Buyers queue for their turn instead of all choosing seats at once. */
   @IsOptional()

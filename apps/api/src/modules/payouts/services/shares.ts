@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne, not, sql } from 'drizzle-orm';
 import { PAYOUT_CURRENCY } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
+import { eventEnd } from '@/common/db/event-times.js';
 import { checkouts, events, holds, journalEntries, ledgerLines, payoutLines, payouts, refunds, venues } from '@/common/db/schema/index.js';
 
 /** Only money Razorpay holds, in rupees, can be sent through Razorpay. */
@@ -21,7 +22,7 @@ const shares = (tx: Tx) =>
     .innerJoin(holds, eq(holds.id, checkouts.holdId))
     .groupBy(holds.eventId, journalEntries.currency);
 
-/** What is still owed for each event, soonest first. Negative when its tickets were refunded after it was paid out. */
+/** What is still owed for each event, the one that ends first at the top. Negative when its tickets were refunded after it was paid out. */
 export async function owedByEvent(tx: Tx) {
   const earned = await shares(tx).where(paidOutHere);
   if (earned.length === 0) return [];
@@ -33,11 +34,11 @@ export async function owedByEvent(tx: Tx) {
     .groupBy(payoutLines.eventId);
   const paidFor = new Map(paid.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
   const shows = await tx
-    .select({ id: events.id, name: events.name, startsAt: events.startsAt, timezone: venues.timezone })
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, timezone: venues.timezone })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .where(inArray(events.id, earned.map(({ eventId }) => eventId)))
-    .orderBy(events.startsAt, events.id);
+    .orderBy(eventEnd, events.id);
   const earnedBy = new Map(earned.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
   return shows
     .map((event) => ({ event, amountMinor: earnedBy.get(event.id)! - (paidFor.get(event.id) ?? 0) }))

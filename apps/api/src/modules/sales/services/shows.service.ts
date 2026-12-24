@@ -1,8 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, gt, inArray, lte, ne, type SQL, sql, sum } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, type SQL, sql, sum } from 'drizzle-orm';
 import { type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowList, type ShowListName, type ShowRow, type ShowSales } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
+import { eventEnd, moment } from '@/common/db/event-times.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -43,8 +44,8 @@ export class ShowsService {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
       const [show] = await withSales(tx, found, now, seesMoney);
       if (!show) throw new NotFoundException('Event not found');
-      const { description, category, type, suggestedType, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson } = events;
-      const [setup] = await tx.select({ description, category, type, suggestedType, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }).from(events).where(eq(events.id, eventId));
+      const { doorsAt, description, category, type, suggestedType, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson } = events;
+      const [setup] = await tx.select({ doorsAt, description, category, type, suggestedType, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }).from(events).where(eq(events.id, eventId));
       const sections = await sectionSales(tx, eventId, now);
       const [receipt] = seesMoney ? await receiptsByShow(tx, eventId) : [];
       return {
@@ -69,18 +70,18 @@ function addUp(sections: Places[]): Places {
 
 /** Which shows a list has, in which order, and after which one it continues. */
 function listed(when: ShowListName, now: Date, cursor: string | undefined): { where: SQL | undefined; orderBy: SQL[] } {
-  const over = new Date(now.getTime() - SHOW_OVER_AFTER_HOURS * HOUR_MS);
+  const over = moment(new Date(now.getTime() - SHOW_OVER_AFTER_HOURS * HOUR_MS));
   const published = ne(events.status, 'draft');
   const last = sql`(select last.starts_at, last.id from ${events} last where last.id = ${cursor})`;
   switch (when) {
     case 'upcoming':
       return {
-        where: and(published, gt(events.startsAt, over), cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) > ${last}`),
+        where: and(published, sql`${eventEnd} > ${over}`, cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) > ${last}`),
         orderBy: [asc(events.startsAt), asc(events.id)],
       };
     case 'over':
       return {
-        where: and(published, lte(events.startsAt, over), cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) < ${last}`),
+        where: and(published, sql`${eventEnd} <= ${over}`, cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) < ${last}`),
         orderBy: [desc(events.startsAt), desc(events.id)],
       };
     case 'draft':
@@ -88,11 +89,22 @@ function listed(when: ShowListName, now: Date, cursor: string | undefined): { wh
   }
 }
 
-type FoundShow = Pick<ShowRow, 'id' | 'name' | 'startsAt' | 'status' | 'publishedAt' | 'salesOpenAt' | 'waitingRoom' | 'venue'>;
+type FoundShow = Pick<ShowRow, 'id' | 'name' | 'startsAt' | 'endsAt' | 'status' | 'publishedAt' | 'salesOpenAt' | 'salesEndAt' | 'waitingRoom' | 'venue'>;
 
 function showRows(tx: Tx, where: SQL | undefined, orderBy: SQL[], limit: number): Promise<FoundShow[]> {
   return tx
-    .select({ id: events.id, name: events.name, startsAt: events.startsAt, status: events.status, publishedAt: events.publishedAt, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom, venue: { name: venues.name, timezone: venues.timezone } })
+    .select({
+      id: events.id,
+      name: events.name,
+      startsAt: events.startsAt,
+      endsAt: events.endsAt,
+      status: events.status,
+      publishedAt: events.publishedAt,
+      salesOpenAt: events.salesOpenAt,
+      salesEndAt: events.salesEndAt,
+      waitingRoom: events.waitingRoom,
+      venue: { name: venues.name, timezone: venues.timezone },
+    })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .where(where)

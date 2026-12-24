@@ -27,7 +27,7 @@ describe('the period of a report', () => {
 describe('strokes', () => {
   it('has one for every day, with what happened on it', () => {
     const strokes = strokesOf([day('2027-01-10', 42, 3_780_000, 180_000), day('2027-01-10', 1, 0, 0, 'USD')], { from: '2027-01-09', to: '2027-01-11' });
-    expect(strokes.map(({ sentence }) => sentence)).toEqual(['Sat, 9 Jan: 0 tickets', 'Sun, 10 Jan: 43 tickets, ₹37,800 sold, ₹1,800 refunded', 'Mon, 11 Jan: 0 tickets']);
+    expect(strokes.map(({ sentence }) => sentence)).toEqual(['Sat 9 Jan: 0 tickets', 'Sun 10 Jan: 43 tickets, ₹37,800 sold, ₹1,800 refunded', 'Mon 11 Jan: 0 tickets']);
     expect(bestOf(strokes)).toBe(1);
   });
 
@@ -36,6 +36,6 @@ describe('strokes', () => {
     expect(strokesOf([], range)).toHaveLength(92);
     const strokes = strokesOf([day('2027-01-05', 2), day('2027-01-10', 3)], { ...range, to: '2027-04-03' });
     expect(strokes).toHaveLength(14);
-    expect(strokes[1]!.sentence).toBe('Week from Mon, 4 Jan: 5 tickets');
+    expect(strokes[1]!.sentence).toBe('Week from Mon 4 Jan: 5 tickets');
   });
 });

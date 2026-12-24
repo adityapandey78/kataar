@@ -12,7 +12,7 @@ const REFUND_NEWS_MS = 30 * 24 * 60 * 60 * 1000;
 // ponytail: the 20 stores bought from last, read one after another; page by store when buyers have more.
 const STORES = 20;
 
-const eventView = { id: events.id, name: events.name, startsAt: events.startsAt, venue: venues.name, timezone: venues.timezone };
+const eventView = { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, doorsAt: events.doorsAt, venue: venues.name, timezone: venues.timezone };
 
 /** What one person has bought or is buying, whichever store sold it. */
 @Injectable()

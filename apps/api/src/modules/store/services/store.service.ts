@@ -1,9 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, gt, min, ne, sql } from 'drizzle-orm';
-import type { EventDetails, ListedEvent, PublicEventStatus } from '@kataar/shared';
+import { and, asc, eq, min, ne, sql } from 'drizzle-orm';
+import type { EventDetails, StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
-import { openingAhead } from '@/common/db/opening.js';
+import { eventEnd, moment, openingAhead, publicStatus } from '@/common/db/event-times.js';
 import { events, eventSections, organization, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
@@ -12,7 +12,6 @@ import { PlacesLeftService } from '@/modules/discover/services/places-left.servi
 const LISTED_EVENTS = 100;
 /** Every query here filters by this, so `publicStatus` holds. */
 const isPublished = ne(events.status, 'draft');
-const publicStatus = sql<PublicEventStatus>`${events.status}`;
 
 export interface Store {
   orgId: string;
@@ -50,7 +49,7 @@ export class StoreService {
   }
 
   // ponytail: the next 100 events, no paging; add a cursor when an organizer lists more than that at once.
-  async upcomingEvents(orgId: string): Promise<ListedEvent[]> {
+  async upcomingEvents(orgId: string): Promise<Pick<StoreHome, 'events' | 'now'>> {
     const now = this.clock.now();
     const upcoming = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
@@ -58,7 +57,8 @@ export class StoreService {
           id: events.id,
           name: events.name,
           startsAt: events.startsAt,
-          status: publicStatus,
+          endsAt: events.endsAt,
+          status: publicStatus(now),
           category: events.category,
           type: events.type,
           salesOpenAt: openingAhead(now),
@@ -71,16 +71,15 @@ export class StoreService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(ticketTypes, eq(ticketTypes.eventId, events.id))
-        .where(and(isPublished, gt(events.startsAt, now)))
+        .where(and(isPublished, sql`${eventEnd} > ${moment(now)}`))
         .groupBy(events.id, venues.id)
         .orderBy(asc(events.startsAt), asc(events.id))
         .limit(LISTED_EVENTS),
     );
     const left = await this.placesLeft.of(upcoming.map(({ id, capacity }) => ({ id, orgId, capacity })));
-    return upcoming.map(({ capacity: _capacity, ...event }) => ({ ...event, left: left.get(event.id)! }));
+    return { events: upcoming.map(({ capacity: _capacity, ...event }) => ({ ...event, left: left.get(event.id)! })), now };
   }
 
-  /** To a buyer, sales are closed once the event has started: nothing can be held after that. */
   event(orgId: string, eventId: string): Promise<EventDetails> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
@@ -89,7 +88,9 @@ export class StoreService {
           id: events.id,
           name: events.name,
           startsAt: events.startsAt,
-          status: publicStatus,
+          endsAt: events.endsAt,
+          status: publicStatus(now),
+          doorsAt: events.doorsAt,
           description: events.description,
           category: events.category,
           type: events.type,
@@ -122,7 +123,6 @@ export class StoreService {
         .orderBy(asc(venueSections.id));
       return {
         ...event,
-        status: event.startsAt > now ? event.status : 'closed',
         hasMap: rows.some(({ placement }) => placement !== null),
         sections: rows.map(({ placement: _placement, ...section }) => section),
         now,

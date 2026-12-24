@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, classify, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, classify, type EventTimes, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -118,15 +118,35 @@ describe('assertPublished', () => {
   });
 });
 
-describe('assertSalesOpenBeforeStart', () => {
-  const startsAt = new Date('2027-03-01T19:00:00Z');
+describe('assertTimesFit', () => {
+  const at = (time: string) => new Date(`2027-03-${time}:00Z`);
+  const evening = { startsAt: at('01T19:00'), endsAt: at('01T22:00'), doorsAt: at('01T18:00'), salesOpenAt: at('01T09:00'), salesEndAt: at('01T17:00') };
+  const none = { endsAt: null, doorsAt: null, salesOpenAt: null, salesEndAt: null };
+  const wrong = (change: Partial<EventTimes>) => errorCode(() => assertTimesFit({ ...evening, ...change }));
 
-  it.each([null, new Date('2027-03-01T18:59:59Z')])('accepts sales that open at %s', (salesOpenAt) => {
-    expect(() => assertSalesOpenBeforeStart(salesOpenAt, startsAt)).not.toThrow();
+  it('accepts an event that only says when it starts', () => {
+    expect(() => assertTimesFit({ startsAt: at('01T19:00'), ...none })).not.toThrow();
   });
 
-  it('refuses sales that would open when the event starts, or later', () => {
-    expect(errorCode(() => assertSalesOpenBeforeStart(startsAt, startsAt))).toBe('event.sales_open_after_start');
+  it('accepts times in their order, and those that touch', () => {
+    expect(() => assertTimesFit(evening)).not.toThrow();
+    expect(() => assertTimesFit({ ...evening, doorsAt: evening.startsAt, salesEndAt: evening.endsAt })).not.toThrow();
+    expect(() => assertTimesFit({ ...evening, endsAt: at('28T22:00'), salesEndAt: at('28T20:00') })).not.toThrow();
+    expect(() => assertTimesFit({ ...evening, endsAt: new Date('2028-03-01T19:00:00Z') })).not.toThrow();
+  });
+
+  it.each<[string, Partial<EventTimes>, string]>([
+    ['ends as it starts', { endsAt: evening.startsAt }, 'event.ends_before_start'],
+    ['ends before it starts', { endsAt: at('01T18:59') }, 'event.ends_before_start'],
+    ['lasts longer than a year', { endsAt: new Date('2028-03-01T19:00:01Z') }, 'event.too_long'],
+    ['opens its doors after the start', { doorsAt: at('01T19:01') }, 'event.invalid_doors'],
+    ['opens its doors days before', { doorsAt: at('01T18:59'), startsAt: at('02T19:00'), endsAt: null, salesEndAt: null, salesOpenAt: null }, 'event.invalid_doors'],
+    ['opens sales as it starts', { salesOpenAt: evening.startsAt, salesEndAt: null }, 'event.sales_open_after_start'],
+    ['sells after its end', { salesEndAt: at('01T22:01') }, 'event.sales_end_after_event'],
+    ['sells after its start, without an end', { endsAt: null, salesEndAt: at('01T19:01') }, 'event.sales_end_after_event'],
+    ['ends sales as they open', { salesEndAt: evening.salesOpenAt }, 'event.sales_end_before_opening'],
+  ])('refuses an event that %s', (_case, change, code) => {
+    expect(wrong(change)).toBe(code);
   });
 });
 
@@ -151,14 +171,20 @@ describe('assertOpensInFuture', () => {
   });
 });
 
-describe('assertStartsInFuture', () => {
+describe('assertStillToCome', () => {
   const now = new Date('2027-03-01T12:00:00Z');
+  const later = new Date('2027-03-01T12:00:01Z');
 
-  it('accepts an event starting later', () => {
-    expect(() => assertStartsInFuture(new Date('2027-03-01T12:00:01Z'), now)).not.toThrow();
+  it('accepts an event that starts and sells later', () => {
+    expect(() => assertStillToCome({ startsAt: later, salesEndAt: null }, now)).not.toThrow();
+    expect(() => assertStillToCome({ startsAt: later, salesEndAt: later }, now)).not.toThrow();
   });
 
   it.each(['2027-03-01T12:00:00Z', '2027-02-28T09:00:00Z'])('rejects an event starting at %s', (startsAt) => {
-    expect(errorCode(() => assertStartsInFuture(new Date(startsAt), now))).toBe('event.starts_in_past');
+    expect(errorCode(() => assertStillToCome({ startsAt: new Date(startsAt), salesEndAt: null }, now))).toBe('event.starts_in_past');
+  });
+
+  it('rejects one that nobody could buy any more', () => {
+    expect(errorCode(() => assertStillToCome({ startsAt: later, salesEndAt: now }, now))).toBe('event.sales_end_in_past');
   });
 });

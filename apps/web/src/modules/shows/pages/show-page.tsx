@@ -1,6 +1,6 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { PAYOUT_CURRENCY, type RoomFigures } from '@kataar/shared';
+import { PAYOUT_CURRENCY, type RoomFigures, salesEndOf } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
 import { Edit, Open, People } from '@/common/components/icons';
@@ -15,6 +15,7 @@ import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
 import { ActionLink, BackLink, ConfirmButton } from '@/common/components/text-button';
 import { Loading, LoadError, Waiting } from '@/common/components/waiting';
+import { eventDays } from '@/common/helpers/event-days';
 import { formatCount, formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
 import { firstSale } from '@/common/helpers/order-words';
 import { leavesFrom, payoutDay } from '@/common/helpers/payout-day';
@@ -39,6 +40,7 @@ import { limitWords } from '@/modules/shows/helpers/event-form';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
 import { onSale } from '@/modules/shows/helpers/says';
+import { timesWords } from '@/modules/shows/helpers/times-words';
 import { changeDescription, changeOpening, changeType, fetchFairness, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
@@ -131,7 +133,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
         <div className="grid min-w-0 gap-12">
           {!draft && sales.money && <ReceiptPaper receipt={sales.money} title="This event" />}
           <p className="text-mute">
-            {limitWords(sales.maxTicketsPerHold, sales.maxTicketsPerPerson)} Seats are held for {plural(Math.round(sales.holdTtlSeconds / 60), 'minute')}.
+            {timesWords(show, sales.doorsAt)} {limitWords(sales.maxTicketsPerHold, sales.maxTicketsPerPerson)} Seats are held for {plural(Math.round(sales.holdTtlSeconds / 60), 'minute')}.
           </p>
           {!draft && <Fairness eventId={show.id} selling={selling} />}
         </div>
@@ -180,7 +182,7 @@ function Said({ sales: { show, now, money } }: { sales: Sales }) {
         if (show.sold > 0 || !show.publishedAt) return null;
         return `On sale since ${formatWhen(onSaleSince(show.publishedAt, show.salesOpenAt), account.preferences)}, and no tickets sold yet. Share the link so people can find it.`;
       case 'over': {
-        const leaves = leavesFrom(show.startsAt);
+        const leaves = leavesFrom(show);
         const paidOut = money?.currency === PAYOUT_CURRENCY && money.yoursMinor > 0;
         return paidOut && can('payout.read') && leaves > now ? `The money can leave from ${payoutDay(leaves)}.` : null;
       }
@@ -200,7 +202,7 @@ function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: R
     <div>
       <Headline max={13}>{show.name}</Headline>
       <p className="mt-4 text-lg text-mute">
-        {formatDayTime(show.startsAt, show.venue.timezone)}, {show.venue.name}
+        {eventDays(show, show.venue.timezone, now)}, {show.venue.name}
       </p>
       <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-6">
         <ShowLabel show={show} now={now} />
@@ -227,7 +229,7 @@ function AtTheDoor({ sales: { show, now }, onChanged }: { sales: Sales; onChange
   const { account, can } = useAccount();
   const { id, name, status, startsAt, salesOpenAt, waitingRoom, venue } = show;
   const clock = useServerClock(now, salesOpenAt !== null);
-  const hasRoom = waitingRoom && Date.parse(now) < Date.parse(startsAt);
+  const hasRoom = waitingRoom && Date.parse(now) < Date.parse(salesEndOf(show));
   const room = useLoaded(useCallback(() => (hasRoom ? fetchRoom(id) : Promise.resolve(null)), [hasRoom, id]));
   useRefresh(room.reload, { every: ROOM_MS, running: hasRoom });
   return (

@@ -9,7 +9,7 @@ import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
 import { assertBuyerMayHold, assertWithinPersonLimit, unpaidSince } from '@/modules/inventory/domain/buyer-limits.js';
-import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, assertSalesOpen, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertSalesOpen, assertStillSelling, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import { holdTotal } from '@/modules/inventory/domain/pricing.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
@@ -65,7 +65,10 @@ export class HoldsService {
       if (!(error instanceof ConflictError)) throw error;
       let reclaimed = 0;
       switch (error.code) {
-        // Whoever may not hold anything costs as little as possible
+        // Whoever may not hold anything costs as little as possible, and hears why and not of a hold that ran out
+        case 'hold.event_not_on_sale':
+        case 'hold.event_started':
+        case 'hold.sales_ended':
         case 'hold.sales_not_open':
         case 'hold.not_admitted':
         case 'hold.person_limit':
@@ -164,7 +167,7 @@ export class HoldsService {
         assertBuyerMayHold(event, await buyerRecord(tx, eventId, buyer, event.waitingRoom ? admittedAt : null, unpaidSince(now, event.holdTtlSeconds)), request.totalTickets);
       if (buyerId !== null) {
         assertSalesOpen(event.salesOpenAt, now);
-        assertNotStarted(event.startsAt, now);
+        assertStillSelling(event, now);
         assertAdmitted(event, admittedAt);
         await assertNoActiveHold(tx, eventId, buyerId);
         // Before a seat is locked, or whoever is refused could keep it from others by asking on
@@ -261,7 +264,7 @@ export class HoldsService {
 
 async function findEventOnSale(tx: Tx, eventId: string) {
   const [event] = await tx
-    .select({ status: events.status, startsAt: events.startsAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold, maxTicketsPerPerson: events.maxTicketsPerPerson, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom })
+    .select({ status: events.status, startsAt: events.startsAt, salesEndAt: events.salesEndAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold, maxTicketsPerPerson: events.maxTicketsPerPerson, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom })
     .from(events)
     .where(eq(events.id, eventId));
   if (!event) throw new NotFoundException('Event not found');

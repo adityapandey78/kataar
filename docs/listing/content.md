@@ -326,9 +326,9 @@ Tone: we ask one thing at a time and say why. Labels are questions only where a 
 | Start day | Date, or First day | In the venue's local time. | Choose a date. |
 | Start | Start time | | Choose a start time. / That time has passed. Choose a later one. |
 | End | Ends at | We filled in 3 hours. Change it if that is wrong: buyers plan their way home by it. | It ends before it starts. Check the time. |
-| Last day | Last day | It stays on Explore until this day is over. | The last day is before the first. |
+| Last day | Last day | It stays on Explore until this day is over. | Choose the last day. / The last day has to come after the first. |
 | Hours | Opening hours | For example: Tue to Sun, 11:00 am to 7:00 pm. Closed on Mondays. | Tell people when it is open. |
-| Doors | Doors open | Optional. When people may come in. | Doors have to open before the start. |
+| Doors | Doors open | Optional. When people may come in. | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
 
 ### 7.3 A series of dates (R2)
 | Part | Text |
@@ -557,7 +557,7 @@ None of them promises a ticket or "no waiting". A quick search found 1, 2 and "W
 | 41 | "A line of 40 strokes shows why at a glance" | "A queue of 40 strokes shows why at a glance" |
 | 18 | "**The house line** is the chart for places" | May stay. It counts places, not people, and no screen shows the name |
 | 9 | "Buyers and organizers never share a page [...] The first page `/` is the only place where both are offered" | Add: "`/explore/how` is read by both, and leads nowhere else." |
-| 27 | "An event is over 12 hours after it starts [...] We store no end time" | Changes with R1.2, not with the words |
+| 27 | "An event is over 12 hours after it starts [...] We store no end time" | Done with R1.2 (2026-12-24) |
 | 71 | "Categories, in this order everywhere: Music [...] Other. On one event the label is singular: Festival, Workshop, Talk." | The 13 of section 1. "On one event the label is its type in the singular, without a type its category." |
 | 94 | "Reserved for later as well" | The PM's nine names, and `how` |
 

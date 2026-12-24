@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import { Edit } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
-import { eventDate, formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
-import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, startOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { WhenLines } from '@/common/components/when-lines';
+import { formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
+import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { timesToSend } from '@/modules/shows/helpers/form-times';
+import { salesEndWords } from '@/modules/shows/helpers/times-words';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
@@ -19,7 +22,6 @@ interface Props {
 }
 
 export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
-  const { weekday, day, month, year, time } = eventDate(new Date(startOf(form, venue)!).toISOString(), venue.timezone);
   const types = ticketTypes(form, venue);
   const worth = ifAllSell(types);
   return (
@@ -32,7 +34,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
         <p className="display text-[2.25rem] !leading-none break-words">{form.name.trim()}</p>
         <p className="mt-3 text-lg">{typeLabel(form.type)}</p>
         <p className="figures text-lg">
-          {weekday}, {day} {month} {year}, {time}
+          <WhenLines event={timesToSend(form, venue.timezone)} timezone={venue.timezone} night />
         </p>
         {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
       </Part>
@@ -62,18 +64,19 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
           {limitWords(form.maxTickets, form.limitPerPerson ? form.maxPerPerson : null)} Buyers have {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.
         </p>
       </Part>
-      <Part title="Opening" step="tickets" onChange={onChange}>
-        <Opening form={form} venue={venue} />
+      <Part title="Sales" step="tickets" onChange={onChange}>
+        <Sales form={form} venue={venue} />
       </Part>
     </div>
   );
 }
 
-function Opening({ form, venue }: { form: EventForm; venue: Venue }) {
+function Sales({ form, venue }: { form: EventForm; venue: Venue }) {
   const opening = openingOf(form, venue.timezone);
   return (
     <>
       <p className="figures text-lg font-bold">{opening === null ? 'Sales open as soon as it is on sale' : `Sales open ${formatDayTime(new Date(opening).toISOString(), venue.timezone)}`}</p>
+      <p className="figures text-lg font-bold">They end {salesEndWords({ salesEndAt: null, ...timesToSend(form, venue.timezone) }, venue.timezone)}</p>
       <p className="text-mute">{roomWords(form.waitingRoom, opening !== null)}</p>
     </>
   );

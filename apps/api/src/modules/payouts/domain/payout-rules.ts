@@ -1,4 +1,4 @@
-import { MIN_PAYOUT_MINOR, PAYOUT_COOLING_HOURS, PAYOUT_DELAY_DAYS, type PayoutAccountStatus } from '@kataar/shared';
+import { endOf, MIN_PAYOUT_MINOR, PAYOUT_COOLING_HOURS, PAYOUT_DELAY_DAYS, type PayoutAccountStatus } from '@kataar/shared';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DELAY_MS = PAYOUT_DELAY_DAYS * 24 * HOUR_MS;
@@ -8,10 +8,14 @@ export interface EventShare {
   amountMinor: number;
 }
 
-export const payableAt = (startsAt: Date): Date => new Date(startsAt.getTime() + DELAY_MS);
+interface Times {
+  startsAt: Date;
+  endsAt: Date | null;
+}
 
-/** Events that started at or before this moment are due. */
-export const dueCutoff = (now: Date): Date => new Date(now.getTime() - DELAY_MS);
+export const payableAt = (event: Times): Date => new Date(endOf(event).getTime() + DELAY_MS);
+
+export const isDue = (event: Times, now: Date): boolean => payableAt(event) <= now;
 
 /** New bank details: nothing may leave yet, not even a payout that was written down before they changed. */
 export const isCooling = ({ changedAt }: { changedAt: Date }, now: Date): boolean => now.getTime() - changedAt.getTime() < PAYOUT_COOLING_HOURS * HOUR_MS;

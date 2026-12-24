@@ -112,13 +112,25 @@ describe('joining', () => {
     expect((await join('asha')).number).toBe(1);
   });
 
-  it('is over when sales are closed, or the event has started', async () => {
+  it('is over when sales are closed, or when the event starts and nobody said until when it sells', async () => {
     await report({ status: 'closed' });
     await rooms.tick();
     expect((await post('places', { pass: await sign('pass', 'asha') })).json()).toMatchObject({ statusCode: 409, code: 'room.closed' });
     expect((await enter(await sign('place', 'asha', { number: 1 }))).json()).toMatchObject({ statusCode: 409, code: 'room.closed' });
     await report({ startsAt: clock });
     await rooms.tick();
+    expect((await view()).state).toBe('closed');
+  });
+
+  it('goes on while an event that has started sells on, until its sales end', async () => {
+    const salesEndAt = clock + 2 * MINUTE;
+    await report({ opensAt: null, startsAt: clock - MINUTE, salesEndAt });
+    const { place } = await join('asha');
+    await nextSecond(); // draws
+    await nextSecond(); // calls
+    expect((await view()).state).toBe('open');
+    expect((await enter(place)).statusCode).toBe(200);
+    clock = salesEndAt;
     expect((await view()).state).toBe('closed');
   });
 });
@@ -475,14 +487,15 @@ describe('the answer for everyone', () => {
     expect(await waits()).toEqual({ 0: '1', 3: '1' });
   });
 
-  it('forgets a room a day after its event', async () => {
+  it('forgets a room a day after its sales end', async () => {
+    await report({ salesEndAt: clock + 90 * MINUTE });
     const { place } = await join('asha');
     await open();
     await nextSecond();
     await enter(place);
-    const { startsAt } = JSON.parse((await valkey.get(gateKeys(eventId).event))!) as RoomEvent;
+    const { salesEndAt } = JSON.parse((await valkey.get(gateKeys(eventId).event))!) as RoomEvent;
     const { event: _event, holdSpeed: _holdSpeed, caller: _caller, waits, ...own } = gateKeys(eventId);
-    for (const name of Object.values(own)) expect([name, await valkey.pexpiretime(name)]).toEqual([name, startsAt + 24 * 60 * MINUTE]);
-    expect(await valkey.pexpiretime(waits)).toBe(startsAt + 90 * 24 * 60 * MINUTE);
+    for (const name of Object.values(own)) expect([name, await valkey.pexpiretime(name)]).toEqual([name, salesEndAt! + 24 * 60 * MINUTE]);
+    expect(await valkey.pexpiretime(waits)).toBe(salesEndAt! + 90 * 24 * 60 * MINUTE);
   });
 });

@@ -4,7 +4,8 @@ import { Rows } from '@/common/components/panel';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
-import { formatCount, formatDayTime, formatMoney } from '@/common/helpers/format';
+import { eventDays } from '@/common/helpers/event-days';
+import { formatCount, formatMoney } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';
 
 const LINE = 'grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 py-5 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem] lg:gap-x-7';
@@ -13,7 +14,7 @@ const HOUSE = 'block h-6 max-lg:col-span-3 lg:h-7';
 
 /** One show in a list: its poster, its house, and what it has brought in for those who may know. */
 export function ShowRow({ show, now }: { show: Show; now: string }) {
-  const { id, name, startsAt, venue, capacity, sold, held, sales, status } = show;
+  const { id, name, venue, capacity, sold, held, sales, status } = show;
   return (
     <li>
       <Link href={`/dashboard/shows/${id}`} className={`poster-link row-link ${LINE}`}>
@@ -21,7 +22,7 @@ export function ShowRow({ show, now }: { show: Show; now: string }) {
         <span className="min-w-0 max-lg:col-span-2">
           <span className={NAME}>{name}</span>
           <span className="mt-1.5 block leading-snug text-mute">
-            {formatDayTime(startsAt, venue.timezone)}
+            {eventDays(show, venue.timezone, now)}
             <br />
             {venue.name}
           </span>

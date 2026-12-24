@@ -354,7 +354,7 @@ Planned 2026-12-24 at the owner's request, first as "Event page and search", the
 - **Release 2, every weekend:** one event on many dates (treks, garba, a play's run), fewer places than the venue has, one date cancelled with refunds, performers and sponsors, Outdoors and Festivals.
 - **Then** the ticket batches and the videos below.
 - Listed is only what is sold or given away free on Kataar. No paid places in any list.
-- What was paid stands on every ticket, and events have an end. Both have to come before Phase 6 and before any price can change.
+- What was paid stands on every ticket, and events have an end (built 2026-12-24). Both have to come before Phase 6 and before any price can change.
 - Tickets on sale in batches: each with its price, its number, its opening and its end. Early bird is one of them.
 - The venue on the map, any number of gates with their own coordinates, and links into Google Maps.
 - Short videos: last year's event, or a greeting that a performer sends by a link.

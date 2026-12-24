@@ -30,6 +30,10 @@ export interface ChangedEvent {
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
+  /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
+  endsAt?: string;
+  /** When people may come in, at most a day before the start. */
+  doorsAt?: string;
   /** How long a buyer has to pay. */
   holdTtlSeconds?: number;
   maxTicketsPerHold?: number;
@@ -37,6 +41,8 @@ export interface ChangedEvent {
   maxTicketsPerPerson?: number;
   /** When buyers can start to buy online. Left out: when the event is published. */
   salesOpenAt?: string;
+  /** Until when buyers can buy online, at most until the end of the event. Left out: until it starts. */
+  salesEndAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
   ticketTypes: {
@@ -106,11 +112,14 @@ export interface Event {
   type: EventType | null;
   suggestedType: string | null;
   startsAt: string;
+  endsAt: string | null;
+  doorsAt: string | null;
   status: 'draft' | 'on_sale' | 'closed';
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
   maxTicketsPerPerson: number | null;
   salesOpenAt: string | null;
+  salesEndAt: string | null;
   waitingRoom: boolean;
   publishedAt: string | null;
   createdAt: string;
@@ -135,9 +144,11 @@ export interface EventRow {
   id: string;
   name: string;
   startsAt: string;
+  endsAt: string | null;
   status: 'draft' | 'on_sale' | 'closed';
   publishedAt: string | null;
   salesOpenAt: string | null;
+  salesEndAt: string | null;
   waitingRoom: boolean;
   venue: {
     name: string;
@@ -184,6 +195,10 @@ export interface NewEvent {
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
+  /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
+  endsAt?: string;
+  /** When people may come in, at most a day before the start. */
+  doorsAt?: string;
   /** How long a buyer has to pay. */
   holdTtlSeconds?: number;
   maxTicketsPerHold?: number;
@@ -191,6 +206,8 @@ export interface NewEvent {
   maxTicketsPerPerson?: number;
   /** When buyers can start to buy online. Left out: when the event is published. */
   salesOpenAt?: string;
+  /** Until when buyers can buy online, at most until the end of the event. Left out: until it starts. */
+  salesEndAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
   ticketTypes: {
@@ -652,6 +669,7 @@ class Events {
   sales(id: string, options?: RequestOptions): Promise<{
     now: string;
     show: EventRow;
+    doorsAt: string | null;
     description: string | null;
     category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
     type: EventType | null;

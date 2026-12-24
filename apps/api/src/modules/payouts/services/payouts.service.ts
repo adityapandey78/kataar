@@ -15,7 +15,7 @@ import { payoutPostings, payoutReturnedPostings } from '@/modules/ledger/domain/
 import { postEntry } from '@/modules/ledger/services/ledger.js';
 import type { TransferAnswer } from '@/modules/payments/providers/razorpay-route.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
-import { canReceive, dueCutoff, isCooling, payableAt, payoutFor } from '@/modules/payouts/domain/payout-rules.js';
+import { canReceive, isCooling, isDue, payableAt, payoutFor } from '@/modules/payouts/domain/payout-rules.js';
 import { PayoutAccountsService } from '@/modules/payouts/services/payout-accounts.service.js';
 import { owedByEvent, owedElsewhere } from '@/modules/payouts/services/shares.js';
 
@@ -27,7 +27,7 @@ interface PayoutOrder {
 const LISTED_PAYOUTS = 50;
 
 /**
- * Pays organizers their share of every event that started two days ago. Once a day each organization's payout is written
+ * Pays organizers their share of every event that ended two days ago. Once a day each organization's payout is written
  * down with its ledger entry, and a durable workflow of its own hands it to Razorpay exactly once.
  */
 @Injectable()
@@ -62,7 +62,7 @@ export class PayoutsService {
     return this.tenantDb.withTenant(principal.orgId, async (tx) => ({
       now: this.clock.now(),
       account: await this.accounts.view(tx),
-      upcoming: (await owedByEvent(tx)).map((owed) => ({ ...owed, payableAt: payableAt(owed.event.startsAt) })),
+      upcoming: (await owedByEvent(tx)).map(({ event: { endsAt, ...event }, amountMinor }) => ({ event, amountMinor, payableAt: payableAt({ ...event, endsAt }) })),
       payouts: await listed(tx),
       elsewhere: await owedElsewhere(tx),
     }));
@@ -109,8 +109,7 @@ export class PayoutsService {
     const [account] = await tx.select().from(payoutAccounts).for('update');
     const now = this.clock.now();
     if (!account || !canReceive(account, now)) return;
-    const cutoff = dueCutoff(now);
-    const due = (await owedByEvent(tx)).filter(({ event }) => event.startsAt <= cutoff);
+    const due = (await owedByEvent(tx)).filter(({ event }) => isDue(event, now));
     const payout = payoutFor(due.map(({ event, amountMinor }) => ({ eventId: event.id, amountMinor })));
     if (!payout) return;
     const { amountMinor, lines } = payout;

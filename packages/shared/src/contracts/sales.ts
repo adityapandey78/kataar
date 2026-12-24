@@ -18,10 +18,14 @@ export interface ShowRow extends Places {
   id: string;
   name: string;
   startsAt: Date;
+  /** Null: it does not say. */
+  endsAt: Date | null;
   status: EventStatus;
   publishedAt: Date | null;
   /** Null: as soon as it was published. */
   salesOpenAt: Date | null;
+  /** Of online sales. Null: when it starts. */
+  salesEndAt: Date | null;
   waitingRoom: boolean;
   venue: { name: string; timezone: string };
   soldLastHour: number;
@@ -57,6 +61,7 @@ export interface Receipt {
 export interface ShowSales {
   now: Date;
   show: ShowRow;
+  doorsAt: Date | null;
   description: string | null;
   category: EventCategory;
   type: EventType | null;

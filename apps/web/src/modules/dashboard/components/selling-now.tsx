@@ -3,7 +3,8 @@ import { Headline } from '@/common/components/headline';
 import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { Poster } from '@/common/components/poster';
 import { ShowHero } from '@/common/components/show-hero';
-import { formatCount, formatDayTime } from '@/common/helpers/format';
+import { eventDays } from '@/common/helpers/event-days';
+import { formatCount } from '@/common/helpers/format';
 import { showState, stateLabel } from '@/common/helpers/show-state';
 import type { Show } from '@/common/services/sales';
 
@@ -24,7 +25,7 @@ export function LeadSale({ show, now }: { show: Show; now: string }) {
             <p className="mt-4 text-lg leading-snug">
               <strong>{state === 'on_sale' ? 'Selling now' : stateLabel(state, show)}</strong>
               <span className="block text-mute">
-                {formatDayTime(show.startsAt, show.venue.timezone)}, {show.venue.name}
+                {eventDays(show, show.venue.timezone, now)}, {show.venue.name}
               </span>
             </p>
           </div>

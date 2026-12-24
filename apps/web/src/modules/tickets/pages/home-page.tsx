@@ -67,7 +67,7 @@ function Home({ mine: { holds, tickets, refunds }, offset }: { mine: MyTickets; 
             <h2 className="mb-7 text-2xl font-bold tracking-[-0.02em] lg:text-3xl">Also coming</h2>
             <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
               {later.map(({ store, event, tickets: theirTickets }) => (
-                <EventTickets key={event.id} as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} />
+                <EventTickets key={event.id} as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} />
               ))}
             </div>
           </section>
@@ -84,7 +84,7 @@ function Home({ mine: { holds, tickets, refunds }, offset }: { mine: MyTickets; 
             </summary>
             <div className="grid gap-x-10 gap-y-12 py-6 lg:grid-cols-2">
               {gone.map(({ store, event, tickets: theirTickets }) => (
-                <EventTickets key={event.id} gone as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} />
+                <EventTickets key={event.id} gone as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} />
               ))}
             </div>
           </details>

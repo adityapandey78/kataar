@@ -2,19 +2,22 @@ import Link from 'next/link';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
 import { labelOf } from '@/common/helpers/event-label';
-import { formatDateTime, formatDayTime, formatFrom } from '@/common/helpers/format';
+import { eventDays } from '@/common/helpers/event-days';
+import { formatDateTime, formatFrom } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
 
 interface Props {
   slug: string;
   event: ListedEvent;
+  /** By the server's clock, from the answer the event came in. */
+  now: string;
   /** Where events of several stores stand together. */
   storeName?: string;
 }
 
 /** An event as a store or Explore sells it: its poster, when, where and from what price. */
-export function ShowCard({ slug, event, storeName }: Props) {
+export function ShowCard({ slug, event, now, storeName }: Props) {
   const { timezone, name, city } = event.venue;
   const grey = event.status === 'closed' || event.left === 'none';
   const { dark, paper } = paletteFor(event.id);
@@ -26,7 +29,7 @@ export function ShowCard({ slug, event, storeName }: Props) {
       </p>
       <h3 className="mt-2 line-clamp-2 leading-tight font-bold text-balance lg:text-lg">{event.name}</h3>
       <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
-        {formatDayTime(event.startsAt, timezone)}
+        {eventDays(event, timezone, now)}
         <br />
         {city ? `${name}, ${city}` : name}
       </p>

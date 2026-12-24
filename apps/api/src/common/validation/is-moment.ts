@@ -1,7 +1,8 @@
 import { isISO8601, ValidateBy } from 'class-validator';
 
 const EARLIEST = Date.UTC(1970, 0);
-const LATEST = Date.UTC(10_000, 0);
+/** A year before the last that Postgres reads this way, so that a query can add hours or days to it. */
+const LATEST = Date.UTC(9999, 0);
 
 /** A moment both JavaScript and Postgres can read. ISO 8601 also allows week dates, bare hours and the year 0, which one of them cannot. */
 export const IsMoment = () =>

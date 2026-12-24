@@ -5,6 +5,9 @@ export interface EventSummary {
   id: string;
   name: string;
   startsAt: Date;
+  /** Null: it does not say. */
+  endsAt: Date | null;
+  /** Closed as well once online sales have ended. */
   status: PublicEventStatus;
   category: EventCategory;
   /** Null: it never said. */
@@ -24,6 +27,8 @@ export interface StoreHome {
   name: string;
   slug: string;
   events: ListedEvent[];
+  /** What runs already is written differently, and a page drawn on our server must say the same in the browser. */
+  now: Date;
 }
 
 export interface EventSection {
@@ -38,6 +43,8 @@ export interface EventSection {
 }
 
 export interface EventDetails extends EventSummary {
+  /** When people may come in. */
+  doorsAt: Date | null;
   description: string | null;
   maxTicketsPerHold: number;
   /** For all orders of one buyer together. Null: no limit. */

@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_PAYOUT_MINOR } from '@kataar/shared';
-import { canReceive, dueCutoff, payableAt, payoutFor } from '@/modules/payouts/domain/payout-rules.js';
+import { canReceive, isDue, payableAt, payoutFor } from '@/modules/payouts/domain/payout-rules.js';
 
 const now = new Date('2027-01-10T06:00:00Z');
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
 
 describe('when an event is paid out', () => {
-  it('is due exactly two days after it starts', () => {
-    expect(payableAt(hoursAgo(48))).toEqual(now);
-    expect(dueCutoff(now)).toEqual(hoursAgo(48));
+  const startsAt = hoursAgo(72);
+
+  it('is due exactly two days after it ends', () => {
+    expect(payableAt({ startsAt, endsAt: hoursAgo(48) })).toEqual(now);
+    expect(isDue({ startsAt, endsAt: hoursAgo(48) }, now)).toBe(true);
+  });
+
+  it('is not due while it runs, or a moment before', () => {
+    expect(isDue({ startsAt, endsAt: hoursAgo(-24) }, now)).toBe(false);
+    expect(isDue({ startsAt, endsAt: hoursAgo(47.99) }, now)).toBe(false);
+  });
+
+  it('counts from the start when no end is known', () => {
+    expect(payableAt({ startsAt: hoursAgo(48), endsAt: null })).toEqual(now);
   });
 });
 

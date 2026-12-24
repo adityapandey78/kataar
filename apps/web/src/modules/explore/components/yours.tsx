@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { Rupee, Ticket } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
-import { formatCountdown, formatDayTime, plural } from '@/common/helpers/format';
+import { eventDays } from '@/common/helpers/event-days';
+import { formatCountdown, plural } from '@/common/helpers/format';
 import { sortShows } from '@/common/helpers/my-shows';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
@@ -33,7 +34,7 @@ function Row({ mine: { holds, tickets }, offset }: { mine: MyTickets; offset: nu
   if (!next || !ticket) return null;
   const { event, store } = next;
   return (
-    <Slim eventId={event.id} title={`Next: ${event.name}`} detail={`${formatDayTime(event.startsAt, event.timezone)}, ${event.venue}`}>
+    <Slim eventId={event.id} title={`Next: ${event.name}`} detail={`${eventDays(event, event.timezone, now)}, ${event.venue}`}>
       <ButtonLink href={`/${store.slug}/tickets/${ticket.id}`} size="small">
         <Ticket />
         Show ticket

@@ -239,6 +239,7 @@ Scanning gets its permission with its feature (Phase 6).
 - **Asking twice** changes nothing and is written to the audit log once.
 
 ### D24. Buyers stop at the start, the box office does not
+- **Changed on 2026-12-24** (D15 of phase 5.5): they stop when sales end, which is the start unless the organizer says otherwise.
 - **Decision:** from `startsAt` on, a buyer's hold is refused (`hold.event_started`) and the public page reads as closed.
   Holds the organizer places, by a team member or an API key, still work.
 - **Why:** nobody should pay online for a show that is already playing, but tickets are sold at the door.
@@ -255,6 +256,7 @@ Scanning gets its permission with its feature (Phase 6).
 - **Limit:** a refund someone made by hand at the provider cannot be marked as paid here yet.
 
 ### D26. Organizers are paid through Razorpay, two days after each event starts
+- **Changed on 2026-12-24** (D15 of phase 5.5): two days after it ends. For an event that does not say when it ends, that is its start.
 - **Problem:** the ledger says what we owe organizers, and nothing pays it.
 - **Decision:** every morning at 10 (India), each organization with a checked bank account gets one transfer for all its events
   that started at least two days ago. What is due comes from the ledger: the organizer's share of each event, less what
@@ -418,7 +420,7 @@ Scanning gets its permission with its feature (Phase 6).
 - If Razorpay creates an account and our answer or write is lost, sending the same details again finds it. Sending different
   ones is refused, and needs the dashboard.
 - A transfer someone reverses in the Razorpay dashboard is not noticed.
-- An event that did not take place is still paid out two days after its start, unless its orders were refunded by then.
+- An event that did not take place is still paid out two days after its end, unless its orders were refunded by then.
 - Refunds after a payout come out of the next one. An organizer who never sells again leaves Kataar with that loss.
 - An organizer's money taken through Stripe is shown, but has no way out yet.
 - A refund on its way whose last webhook is lost stays "Refund on its way": reconciliation asks the provider about payments only.

@@ -11,7 +11,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished, assertSalesOpenBeforeStart, assertStartsInFuture, assertUnchanged, classify, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 import type { ChangeEventDto, ChangeOpeningDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
@@ -77,7 +77,7 @@ export class EventsService {
       assertUnchanged(event.version, version);
       const now = this.clock.now();
       // A draft may have waited past its own start
-      assertStartsInFuture(event.startsAt, now);
+      assertStillToCome(event, now);
       await tx.update(events).set({ status, publishedAt: now }).where(eq(events.id, eventId));
       await this.inventory.stockEvent(tx, orgId, eventId);
 
@@ -112,7 +112,7 @@ export class EventsService {
       assertNotOpened(event.salesOpenAt, now);
       if (salesOpenAt !== null) assertOpensInFuture(new Date(salesOpenAt), now);
       const opening = salesOpenAt === null ? now : new Date(salesOpenAt);
-      assertSalesOpenBeforeStart(opening, event.startsAt);
+      assertTimesFit({ ...event, salesOpenAt: opening });
       await tx.update(events).set({ salesOpenAt: opening, waitingRoom }).where(eq(events.id, eventId));
       await this.recordChange(tx, principal, 'event.opening_changed', eventId);
       return findEvent(tx, eventId);
@@ -144,19 +144,20 @@ export class EventsService {
     });
   }
 
-  private checked({ venueId, name, description, type, category, suggestedType, startsAt, salesOpenAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
-    const start = new Date(startsAt);
-    const opening = salesOpenAt === undefined ? null : new Date(salesOpenAt);
-    assertStartsInFuture(start, this.clock.now());
-    assertSalesOpenBeforeStart(opening, start);
-    // Null and not undefined, so that a change can take it away
-    return { venueId, name, description: description ?? null, ...classify({ type, category, suggestedType }), startsAt: start, salesOpenAt: opening, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
+  private checked({ venueId, name, description, type, category, suggestedType, startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
+    const times = { startsAt: new Date(startsAt), endsAt: said(endsAt), doorsAt: said(doorsAt), salesOpenAt: said(salesOpenAt), salesEndAt: said(salesEndAt) };
+    assertStillToCome(times, this.clock.now());
+    assertTimesFit(times);
+    return { venueId, name, description: description ?? null, ...classify({ type, category, suggestedType }), ...times, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
   }
 
   private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string) {
     return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'event', id } });
   }
 }
+
+/** Null and not undefined, so that a change can take it away. Who sends back what the API answered sends null. */
+const said = (moment: string | null | undefined) => (moment ? new Date(moment) : null);
 
 /** Locks the event, so that of two people changing or publishing it one waits and then sees what the other did. */
 async function lockEvent(tx: Tx, eventId: string): Promise<EventSetup> {
@@ -190,11 +191,14 @@ async function findEvent(tx: Tx, eventId: string): Promise<EventSetup> {
       type: events.type,
       suggestedType: events.suggestedType,
       startsAt: events.startsAt,
+      endsAt: events.endsAt,
+      doorsAt: events.doorsAt,
       status: events.status,
       holdTtlSeconds: events.holdTtlSeconds,
       maxTicketsPerHold: events.maxTicketsPerHold,
       maxTicketsPerPerson: events.maxTicketsPerPerson,
       salesOpenAt: events.salesOpenAt,
+      salesEndAt: events.salesEndAt,
       waitingRoom: events.waitingRoom,
       publishedAt: events.publishedAt,
       createdAt: events.createdAt,

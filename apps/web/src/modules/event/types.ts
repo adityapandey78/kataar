@@ -77,7 +77,9 @@ export interface EventScreenProps {
   now: number;
   /** Null for an event without a waiting room. */
   room: BuyerRoom | null;
-  /** Tickets they already have for it. */
+  /** 12 hours after its end. `had`: how many tickets they had for it. */
+  over: { had: number } | null;
+  /** Tickets they already have for it, while it is not over. */
   going: { lines: TicketLine[]; href: string } | null;
   /** Whether live updates are arriving right now; null while the first ones are on their way. */
   live: boolean | null;

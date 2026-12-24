@@ -1,5 +1,6 @@
 import { type EventType, MAX_EVENT_DESCRIPTION, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
+import { NO_TIMES, PASSED, salesEndErrors, startOf, timeErrors, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
 import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup, Venue } from '@/modules/shows/services/shows-api';
@@ -12,16 +13,15 @@ export const CURRENCY = 'INR';
 /** One rupee to five lakh, in paise. */
 const PRICE = { min: 100, max: 50_000_000 };
 const PRICE_RULE = 'Use ₹0, or a price from ₹1 to ₹5,00,000.';
+/** Of an event whose venue is not chosen yet. */
 const HOME_ZONE = 'Asia/Kolkata';
-const PASSED = 'That time has passed. Choose a later one.';
+export const zoneOf = (venue: Venue | null) => venue?.timezone ?? HOME_ZONE;
 
-export interface EventForm {
+export interface EventForm extends TimesForm {
   name: string;
   type: TypeChoice;
   /** What its organizer calls it when none of ours fits. Kept while another type is chosen. */
   ownType: string;
-  date: string | null;
-  time: string | null;
   about: string;
   venueId: string | null;
   free: boolean;
@@ -44,7 +44,7 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { name: '', type: '', ownType: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, name: '', type: '', ownType: '', about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -109,9 +109,6 @@ export const withMaxTickets = ({ maxPerPerson }: Pick<EventForm, 'maxPerPerson'>
 export const limitWords = (inOneOrder: number, perPerson: number | null): string =>
   `Up to ${plural(inOneOrder, 'ticket')} in one order${perPerson === null ? ', with no limit' : ` and ${perPerson}`} per person.`;
 
-/** Null until a date and a time are chosen. */
-export const startOf = ({ date, time }: EventForm, venue: Venue | null): number | null => (date && time ? momentAt(date, time, venue?.timezone ?? HOME_ZONE) : null);
-
 /** When sales open by themselves; null when they open with the event, or while it is not chosen. */
 export const openingOf = ({ opensLater, opensDate, opensTime }: Pick<EventForm, 'opensLater' | 'opensDate' | 'opensTime'>, timezone: string): number | null =>
   opensLater && opensDate && opensTime ? momentAt(opensDate, opensTime, timezone) : null;
@@ -137,10 +134,7 @@ function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors
   const errors: Errors = {};
   if (!form.name.trim()) errors.name = 'Give the event a name.';
   Object.assign(errors, typeErrors(form));
-  if (!form.date) errors.date = 'Choose a date.';
-  const start = startOf(form, venue);
-  if (!form.time) errors.time = 'Choose a start time.';
-  else if (start !== null && start <= now) errors.time = PASSED;
+  Object.assign(errors, timeErrors(form, zoneOf(venue), now));
   const tooLong = aboutProblem(form.about);
   if (tooLong) errors.about = tooLong;
   return errors;
@@ -148,7 +142,8 @@ function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors
 
 function ticketErrors(form: EventForm, venue: Venue | null, now: number): Errors {
   if (!venue) return {};
-  const errors = openingErrors(form, startOf(form, venue), venue.timezone, now);
+  const { timezone } = venue;
+  const errors = { ...openingErrors(form, startOf(form, timezone), timezone, now), ...salesEndErrors(form, timezone, openingOf(form, timezone), now) };
   const prices = new Map<string, number>();
   for (const { section, name, price } of ticketRows(form, venue)) {
     const key = keyOf(name);
@@ -193,10 +188,13 @@ export interface EventBody {
   type?: EventType;
   suggestedType?: string;
   startsAt: string;
+  endsAt?: string;
+  doorsAt?: string;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
   maxTicketsPerPerson?: number;
   salesOpenAt?: string;
+  salesEndAt?: string;
   waitingRoom: boolean;
   ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
 }
@@ -216,7 +214,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     name: form.name.trim(),
     ...(description && { description }),
     ...kindOf(form),
-    startsAt: new Date(startOf(form, venue)!).toISOString(),
+    ...timesToSend(form, venue.timezone),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
     ...(form.limitPerPerson && { maxTicketsPerPerson: form.maxPerPerson }),
@@ -229,12 +227,12 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
 /** A saved draft, as if it had just been typed. */
 export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
   const { ticketTypes: types } = setup;
-  const timezone = venue?.timezone ?? HOME_ZONE;
+  const timezone = zoneOf(venue);
   const opening = setup.salesOpenAt === null ? null : wallClock(setup.salesOpenAt, timezone);
   return {
     name: setup.name,
     ...typeOf(setup),
-    ...wallClock(setup.startsAt, timezone),
+    ...timesFrom(setup, timezone),
     about: setup.description ?? '',
     venueId: setup.venueId,
     free: types.every(({ priceMinor }) => priceMinor === 0),

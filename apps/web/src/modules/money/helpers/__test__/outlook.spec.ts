@@ -14,10 +14,10 @@ describe('outlook', () => {
     ['no account, nothing due', null, [later(20_000)], /^Add a bank account/],
     ['an account being checked', account('checking'), [owed(50_000)], /^Payouts start once/],
     ['an account that needs work', account('needs_attention'), [owed(50_000)], /^Nothing can leave/],
-    ['details given an hour ago', account('active', '2027-01-10T03:00:00.000Z'), [owed(50_000)], /nothing leaves before Mon, 11 Jan, 8:30 am\.$/],
+    ['details given an hour ago', account('active', '2027-01-10T03:00:00.000Z'), [owed(50_000)], /nothing leaves before Mon 11 Jan, 8:30 am\.$/],
     ['money due', account('active'), [owed(50_000), owed(-10_000), later(9_900)], /^₹400 goes with the next payout/],
     ['too little due', account('active'), [owed(9_999)], /^₹99\.99 waits until at least ₹100 is due/],
-    ['nothing due yet', account('active'), [later(50_000)], /can leave from Sat, 16 Jan\.$/],
+    ['nothing due yet', account('active'), [later(50_000)], /can leave from Sat 16 Jan\.$/],
     ['nothing at all', account('active'), [], /^Nothing is due yet\.$/],
   ])('%s', (_name, to, upcoming, text) => {
     expect(outlook({ now, account: to, upcoming }).text).toMatch(text);

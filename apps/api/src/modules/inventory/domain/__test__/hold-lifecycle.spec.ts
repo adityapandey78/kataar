@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_STATUSES, type HoldStatus } from '@kataar/shared';
 import { errorCode, outcomeOf } from '@test/unit/domain-error.js';
-import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStarted, assertSalesOpen, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertSalesOpen, assertStillSelling, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
 
 const now = new Date('2027-01-10T10:00:00.000Z');
 const secondsFromNow = (seconds: number) => new Date(now.getTime() + seconds * 1000);
@@ -35,10 +35,26 @@ describe('assertEventOnSale', () => {
   });
 });
 
-describe('assertNotStarted', () => {
+describe('assertStillSelling', () => {
+  const day = 86_400;
+
   it('sells online until the moment the event starts', () => {
-    expect(() => assertNotStarted(secondsFromNow(1), now)).not.toThrow();
-    expect(errorCode(() => assertNotStarted(now, now))).toBe('hold.event_started');
+    expect(() => assertStillSelling({ startsAt: secondsFromNow(1), salesEndAt: null }, now)).not.toThrow();
+    expect(errorCode(() => assertStillSelling({ startsAt: now, salesEndAt: null }, now))).toBe('hold.event_started');
+  });
+
+  it('goes on after the start of an event that sells for longer', () => {
+    expect(() => assertStillSelling({ startsAt: secondsFromNow(-day), salesEndAt: secondsFromNow(1) }, now)).not.toThrow();
+    expect(errorCode(() => assertStillSelling({ startsAt: secondsFromNow(-day), salesEndAt: now }, now))).toBe('hold.sales_ended');
+  });
+
+  it('stops before the start of one whose sales end earlier', () => {
+    expect(errorCode(() => assertStillSelling({ startsAt: secondsFromNow(day), salesEndAt: now }, now))).toBe('hold.sales_ended');
+  });
+
+  it('reads what the gate is told as well, which has moments as numbers', () => {
+    expect(errorCode(() => assertStillSelling({ startsAt: now.getTime() }, now))).toBe('hold.event_started');
+    expect(() => assertStillSelling({ startsAt: now.getTime(), salesEndAt: now.getTime() + 1 }, now)).not.toThrow();
   });
 });
 

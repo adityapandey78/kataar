@@ -2,10 +2,12 @@ import { People, Rope } from '@/common/components/icons';
 import { ConfirmButton } from '@/common/components/text-button';
 import type { Show } from '@/common/services/sales';
 import { salesClosed, salesReopened } from '@/modules/shows/helpers/says';
+import { salesEndWords } from '@/modules/shows/helpers/times-words';
 import { closeSales, reopenSales } from '@/modules/shows/services/shows-api';
 
 /** Closes the sales of an event, at the door too, or opens them again. */
-export function SalesSwitch({ show: { id, name, status }, onChanged }: { show: Show; onChanged(): Promise<unknown> }) {
+export function SalesSwitch({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) {
+  const { id, name, status } = show;
   switch (status) {
     case 'draft':
       return null;
@@ -25,7 +27,7 @@ export function SalesSwitch({ show: { id, name, status }, onChanged }: { show: S
       );
     case 'closed':
       return (
-        <ConfirmButton key={status} icon={<People />} title={`Reopen sales for ${name}?`} body="Tickets can be sold again at once, at the same prices. Online sales stop when the event starts." keep="Not yet" onConfirm={() => reopenSales(id).then(onChanged)} says={salesReopened(name)}>
+        <ConfirmButton key={status} icon={<People />} title={`Reopen sales for ${name}?`} body={`Tickets can be sold again at once, at the same prices. Online sales end ${salesEndWords(show, show.venue.timezone)}.`} keep="Not yet" onConfirm={() => reopenSales(id).then(onChanged)} says={salesReopened(name)}>
           Reopen sales
         </ConfirmButton>
       );

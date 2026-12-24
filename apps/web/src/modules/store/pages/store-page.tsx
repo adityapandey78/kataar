@@ -5,7 +5,7 @@ import { Empty } from '@/common/components/empty';
 import { Headline } from '@/common/components/headline';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { ShowCard } from '@/common/components/show-card';
-import { eventDate } from '@/common/helpers/format';
+import { largeDate } from '@/common/helpers/event-days';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
 import { invitation, shelvesOf } from '@/modules/store/helpers/shelves';
@@ -18,16 +18,16 @@ export function StorePage({ store }: { store: Store }) {
     <div className="ambient" style={{ '--glow': lead ? paletteFor(lead.id).ground : '#3a3340', '--glow-x': '70%' } as CSSProperties}>
       <div className="mx-auto max-w-[84rem] px-5 pt-22 lg:px-10 lg:pt-28">
         <h1 className="sr-only">{store.name}</h1>
-        {lead ? <Lead slug={store.slug} event={lead} /> : <NothingOnSale storeName={store.name} />}
-        <Shelf title="More on sale" slug={store.slug} events={more} />
-        <Shelf title="Sales closed" slug={store.slug} events={closed} />
+        {lead ? <Lead slug={store.slug} event={lead} now={store.now} /> : <NothingOnSale storeName={store.name} />}
+        <Shelf title="More on sale" slug={store.slug} events={more} now={store.now} />
+        <Shelf title="Sales closed" slug={store.slug} events={closed} now={store.now} />
       </div>
     </div>
   );
 }
 
-function Lead({ slug, event }: { slug: string; event: ListedEvent }) {
-  const { weekday, day, month, time } = eventDate(event.startsAt, event.venue.timezone);
+function Lead({ slug, event, now }: { slug: string; event: ListedEvent; now: string }) {
+  const { day, month, line } = largeDate(event, event.venue.timezone, now);
   const soldOut = event.left === 'none';
   const tone = soldOut ? undefined : 'rani';
   return (
@@ -43,9 +43,7 @@ function Lead({ slug, event }: { slug: string; event: ListedEvent }) {
             <span className="leading-tight font-semibold">
               {month}
               <br />
-              <span className="text-mute">
-                {weekday}, {time}
-              </span>
+              <span className="text-mute">{line}</span>
               <br />
               <span className="text-mute">{event.venue.name}</span>
             </span>
@@ -62,7 +60,7 @@ function Lead({ slug, event }: { slug: string; event: ListedEvent }) {
   );
 }
 
-function Shelf({ title, slug, events }: { title: string; slug: string; events: ListedEvent[] }) {
+function Shelf({ title, slug, events, now }: { title: string; slug: string; events: ListedEvent[]; now: string }) {
   if (events.length === 0) return null;
   // Five to a row when four would leave one alone on the last
   const wide = events.length > 1 && events.length % 4 === 1;
@@ -72,7 +70,7 @@ function Shelf({ title, slug, events }: { title: string; slug: string; events: L
       <ul className={`grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:gap-x-7 lg:gap-y-12 ${wide ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
         {events.map((event) => (
           <li key={event.id}>
-            <ShowCard slug={slug} event={event} />
+            <ShowCard slug={slug} event={event} now={now} />
           </li>
         ))}
       </ul>

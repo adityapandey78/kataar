@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, gte, inArray, isNotNull, lt, lte, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { alsoShownIn, type Discovery, type DiscoverSort } from '@kataar/shared';
+import { alsoShownIn, type Discovery, type DiscoverSort, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { openingAhead } from '@/common/db/opening.js';
+import { moment, openingAhead, stillSelling } from '@/common/db/event-times.js';
 import { events, organization, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { whereRunningStands } from '@/modules/discover/domain/running.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 
@@ -13,6 +14,8 @@ import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto
 const cheapest = sql<number>`(select min(${ticketTypes.priceMinor}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
 // One currency per event, so its smallest is simply its currency
 const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
+
+const NIGHT_MS = NIGHT_ENDS_HOUR * 60 * 60 * 1000;
 
 /** Enough to choose from. The search finds the others. */
 const MOST_CITIES = 100;
@@ -32,17 +35,19 @@ export class DiscoverService {
   // ponytail: prices are compared as numbers, which is right while every store sells in one currency.
   async find({ q, category, city, from, to, maxPriceMinor, sort, limit, cursor }: DiscoverQueryDto): Promise<Discovery> {
     const now = this.clock.now();
-    const onSale = and(eq(events.status, 'on_sale'), gt(events.startsAt, now));
+    const onSale = and(eq(events.status, 'on_sale'), stillSelling(now));
+    const since = from === undefined ? undefined : new Date(from);
     const matches = and(
       onSale,
       q === undefined ? undefined : or(contains(events.name, q), contains(venues.name, q), contains(venues.city, q), contains(organization.name, q)),
       category && or(eq(events.category, category), inArray(events.type, alsoShownIn(category))),
       city === undefined ? undefined : sql`lower(${venues.city}) = lower(${city})`,
-      from === undefined ? undefined : gte(events.startsAt, new Date(from)),
+      // Last night's party is still on when the day begins, and yet no part of it
+      since && or(gte(events.startsAt, since), gt(events.endsAt, new Date(since.getTime() + NIGHT_MS))),
       to === undefined ? undefined : lt(events.startsAt, new Date(to)),
       maxPriceMinor === undefined ? undefined : lte(cheapest, maxPriceMinor),
     );
-    const { after, orderBy } = ordered(sort, cursor);
+    const { after, orderBy } = ordered(sort, cursor, whereRunningStands(since, now));
 
     const { found, total, cities } = await this.tenantDb.asPublic(async (tx) => {
       // One more than asked for, to know whether there is a next page
@@ -52,6 +57,7 @@ export class DiscoverService {
           orgId: events.orgId,
           name: events.name,
           startsAt: events.startsAt,
+          endsAt: events.endsAt,
           status: sql<'on_sale'>`${events.status}`,
           category: events.category,
           type: events.type,
@@ -93,17 +99,21 @@ export class DiscoverService {
       total,
       cities,
       nextCursor: found.length > limit ? (page.at(-1)?.id ?? null) : null,
+      now,
     };
   }
 }
 
 /** The order of a list, and where it continues after an event. */
-function ordered(sort: DiscoverSort, cursor: string | undefined): { after: SQL | undefined; orderBy: SQL[] } {
+// ponytail: what starts between two pages moves to the end of its day, and may come a second time. Keep the first page's
+// moment in the cursor once that happens to somebody.
+function ordered(sort: DiscoverSort, cursor: string | undefined, running: ReturnType<typeof whereRunningStands>): { after: SQL | undefined; orderBy: SQL[] } {
+  const place = (startsAt: SQL) => sql`case when ${startsAt} < ${moment(running.since)} then ${moment(running.at)} else ${startsAt} end`;
   switch (sort) {
     case 'soonest':
       return {
-        after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) > (select last.starts_at, last.id from ${events} last where last.id = ${cursor})`,
-        orderBy: [asc(events.startsAt), asc(events.id)],
+        after: cursor === undefined ? undefined : sql`(${place(sql`${events.startsAt}`)}, ${events.id}) > (select ${place(sql`last.starts_at`)}, last.id from ${events} last where last.id = ${cursor})`,
+        orderBy: [asc(place(sql`${events.startsAt}`)), asc(events.id)],
       };
     case 'price':
       return {

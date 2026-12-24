@@ -83,7 +83,7 @@ export function TodayPage() {
       {[refused, drafts, team].every(isAnswered) && (
         <div className={`grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_19rem] ${lead || noneYet ? 'mt-14 lg:mt-20' : ''}`}>
           <div className="grid min-w-0 gap-14">
-            <NeedsYou refused={refused.data?.orders ?? []} drafts={can('catalog.write') ? (drafts.data?.shows ?? []) : []} invitations={team.data?.invitations ?? []} />
+            <NeedsYou now={drafts.data?.now ?? ''} refused={refused.data?.orders ?? []} drafts={can('catalog.write') ? (drafts.data?.shows ?? []) : []} invitations={team.data?.invitations ?? []} />
             {upcoming.data && !noneYet && <NextShows {...upcoming.data} />}
             {readsOrders && !noneYet && !isMissing(orders) && <LatestOrders data={orders.data} />}
             {alone && <YourStore />}

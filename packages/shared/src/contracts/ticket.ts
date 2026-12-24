@@ -6,7 +6,7 @@ export interface TicketView {
   section: string;
   /** Null for standing places. */
   seat: { row: string; number: number } | null;
-  event: { id: string; name: string; startsAt: Date; venue: string; timezone: string };
+  event: { id: string; name: string; startsAt: Date; endsAt: Date | null; doorsAt: Date | null; venue: string; timezone: string };
 }
 
 export interface TicketCode {
