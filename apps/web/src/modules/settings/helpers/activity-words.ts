@@ -126,7 +126,7 @@ function targetOf({ target }: Entry): Named {
   }
 }
 
-/** The heading of a day in someone's own timezone: "Today", "Yesterday", "Sat, 10 Jan 2027". */
+/** The heading of a day in someone's own timezone: "Today", "Yesterday", "Sat 10 Jan 2027". */
 export function dayHeading(iso: string, timezone: string | null, now: number): string {
   const zone = timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const day = todayIn(zone, Date.parse(iso));

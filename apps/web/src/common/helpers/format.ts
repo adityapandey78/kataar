@@ -25,6 +25,7 @@ export interface EventDate {
   day: string;
   month: string;
   year: string;
+  /** "7:30 pm", and "12 noon", which nobody takes for midnight. */
   time: string;
 }
 
@@ -41,26 +42,27 @@ export function eventDate(iso: string, timeZone: string): EventDate {
     hour12: true,
   }).formatToParts(new Date(iso));
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((candidate) => candidate.type === type)?.value ?? '';
+  const time = `${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase().replaceAll('.', '')}`;
   return {
     weekday: part('weekday'),
     day: part('day'),
     // Some ICU versions say "Sept", others "Sep"
     month: part('month').slice(0, 3),
     year: part('year'),
-    time: `${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase().replaceAll('.', '')}`,
+    time: time === '12:00 pm' ? '12 noon' : time,
   };
 }
 
 export function formatDay(iso: string, timeZone: string): string {
   const { weekday, day, month } = eventDate(iso, timeZone);
-  return `${weekday}, ${day} ${month}`;
+  return `${weekday} ${day} ${month}`;
 }
 
 export function formatDayTime(iso: string, timeZone: string): string {
   return `${formatDay(iso, timeZone)}, ${eventDate(iso, timeZone).time}`;
 }
 
-/** For something near, where the weekday says no more: 2 Jan, 12:00 pm. */
+/** For something near, where the weekday says no more: 2 Jan, 7:30 pm. */
 export function formatDateTime(iso: string, timeZone: string): string {
   const { day, month, time } = eventDate(iso, timeZone);
   return `${day} ${month}, ${time}`;

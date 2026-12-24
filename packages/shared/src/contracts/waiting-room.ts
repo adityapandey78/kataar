@@ -47,6 +47,8 @@ export interface RoomEvent {
   status: PublicEventStatus;
   opensAt: number | null;
   startsAt: number;
+  /** Null, or missing in a report by an API from before events had one: when it starts. */
+  salesEndAt?: number | null;
   placesLeft: number;
   /** Null: no limit. Only the API reads it, to turn away whoever has that many before they queue. */
   maxTicketsPerPerson: number | null;

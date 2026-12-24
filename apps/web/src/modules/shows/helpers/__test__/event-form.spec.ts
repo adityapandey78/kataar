@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, limitWords, minorToPrice, openingErrors, pricesBack, priceToMinor, reachable, startOf, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, limitWords, minorToPrice, openingErrors, pricesBack, priceToMinor, reachable, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { startOf } from '@/modules/shows/helpers/form-times';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup } from '@/modules/shows/services/shows-api';
@@ -23,7 +24,10 @@ const savedAs = (body: EventBody): Setup => ({
   suggestedType: body.suggestedType ?? null,
   category: 'other',
   description: body.description ?? null,
+  endsAt: body.endsAt ?? null,
+  doorsAt: body.doorsAt ?? null,
   salesOpenAt: body.salesOpenAt ?? null,
+  salesEndAt: body.salesEndAt ?? null,
   maxTicketsPerPerson: body.maxTicketsPerPerson ?? null,
   id: 'e',
   status: 'draft',
@@ -33,7 +37,7 @@ const savedAs = (body: EventBody): Setup => ({
   ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })),
 });
 const later = (opensDate: string | null, opensTime: string | null) => ({ opensLater: true, opensDate, opensTime });
-const openingWrong = (opening: Parameters<typeof openingErrors>[0]) => openingErrors(opening, startOf(form, venue), 'Asia/Kolkata', now);
+const openingWrong = (opening: Parameters<typeof openingErrors>[0]) => openingErrors(opening, startOf(form, 'Asia/Kolkata'), 'Asia/Kolkata', now);
 
 describe('prices', () => {
   it.each([
@@ -76,7 +80,7 @@ describe('one price for all, taken back', () => {
 
 describe('the time at the venue', () => {
   it('does not depend on the device, and holds over a change to summer time', () => {
-    expect(startOf(form, venue)).toBe(Date.parse('2027-01-10T14:00:00Z'));
+    expect(startOf(form, 'Asia/Kolkata')).toBe(Date.parse('2027-01-10T14:00:00Z'));
     expect(momentAt('2027-03-28', '00:30', 'Europe/London')).toBe(Date.parse('2027-03-28T00:30:00Z'));
     expect(momentAt('2027-03-28', '12:00', 'Europe/London')).toBe(Date.parse('2027-03-28T11:00:00Z'));
     expect(wallClock('2027-01-10T14:00:00Z', 'Asia/Kolkata')).toEqual({ date: '2027-01-10', time: '19:30' });
@@ -176,6 +180,7 @@ describe('what the API is sent', () => {
       name: 'Trial',
       type: 'stand-up',
       startsAt: '2027-01-10T14:00:00.000Z',
+      endsAt: '2027-01-10T17:00:00.000Z',
       holdTtlSeconds: 480,
       maxTicketsPerHold: 10,
       maxTicketsPerPerson: 10,

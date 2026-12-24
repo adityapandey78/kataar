@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, NotFoundException, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { noteKey, type RoomEvent, type RoomFigures, roomKeys, type RoomPass, ROOMS_KEY, signNote } from '@kataar/shared';
+import { noteKey, type RoomEvent, type RoomFigures, roomKeys, type RoomPass, ROOMS_KEY, salesEndOf, signNote } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { events } from '@/common/db/schema/index.js';
@@ -9,7 +9,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import type { Buyer } from '@/common/types/principal.js';
 import { ENV, type Env } from '@/config/env.js';
-import { assertEventOnSale, assertNotStarted } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertEventOnSale, assertStillSelling } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
@@ -64,7 +64,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     const event = (await this.known(orgId, eventId)) ?? (await this.open(orgId, eventId));
     const now = this.clock.now();
     assertEventOnSale(event.status);
-    assertNotStarted(new Date(event.startsAt), now);
+    assertStillSelling(event, now);
     await this.botCheck.require(eventId, userId, check);
     // Before the opening nobody can have bought, so the crowd that waits for it does not reach Postgres.
     // Not compared with null: in a report by an API from before there were limits it is missing
@@ -120,7 +120,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     const event = await this.report(orgId, eventId);
     const now = this.clock.now().getTime();
     if (!event) await this.valkey.del(roomKeys(eventId).event); // switched off: the gate must not go on with it
-    if (!event || event.startsAt <= now) await this.valkey.hdel(ROOMS_KEY, eventId);
+    if (!event || salesEndOf(event) <= now) await this.valkey.hdel(ROOMS_KEY, eventId);
     else await this.valkey.pexpire(reporterOf(eventId), untilNextReport(event, now) - 100);
   }
 
@@ -149,14 +149,14 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   private async openNow(orgId: string, eventId: string): Promise<RoomEvent> {
     const event = await this.report(orgId, eventId);
     if (!event) throw noRoom();
-    if (event.startsAt > this.clock.now().getTime()) await this.valkey.hset(ROOMS_KEY, eventId, orgId);
+    if (salesEndOf(event) > this.clock.now().getTime()) await this.valkey.hset(ROOMS_KEY, eventId, orgId);
     return event;
   }
 
   private async find(orgId: string, eventId: string) {
     const [found] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
-        .select({ status: events.status, opensAt: events.salesOpenAt, startsAt: events.startsAt, maxTicketsPerPerson: events.maxTicketsPerPerson })
+        .select({ status: events.status, opensAt: events.salesOpenAt, startsAt: events.startsAt, salesEndAt: events.salesEndAt, maxTicketsPerPerson: events.maxTicketsPerPerson })
         .from(events)
         .where(and(eq(events.id, eventId), eq(events.waitingRoom, true))),
     );
@@ -168,10 +168,16 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     const found = await this.find(orgId, eventId);
     if (!found) return null;
     const now = this.clock.now().getTime();
-    const startsAt = found.startsAt.getTime();
     // Counting takes a look at every seat, which an event that sells nothing any more does not need
-    const placesLeft = found.status === 'closed' || startsAt <= now ? 0 : await this.placesLeft(orgId, eventId);
-    const event: RoomEvent = { status: found.status, opensAt: found.opensAt?.getTime() ?? null, startsAt, placesLeft, maxTicketsPerPerson: found.maxTicketsPerPerson };
+    const placesLeft = found.status === 'closed' || salesEndOf(found).getTime() <= now ? 0 : await this.placesLeft(orgId, eventId);
+    const event: RoomEvent = {
+      status: found.status,
+      opensAt: found.opensAt?.getTime() ?? null,
+      startsAt: found.startsAt.getTime(),
+      salesEndAt: found.salesEndAt?.getTime() ?? null,
+      placesLeft,
+      maxTicketsPerPerson: found.maxTicketsPerPerson,
+    };
     await this.valkey.set(roomKeys(eventId).event, JSON.stringify(event), 'PX', untilNextReport(event, now) + GRACE_MS);
     return event;
   }

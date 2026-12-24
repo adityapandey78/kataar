@@ -240,7 +240,9 @@ export async function eventNamed(name: string): Promise<string> {
 
 /** Finds the show, or creates it with its first groups of guests, and returns its id. */
 async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]): Promise<{ id: string; isNew: boolean }> {
-  const { name, type, suggestedType, description, startsAt, venue, groupsSold, draft, queue, opensInDays } = show;
+  const { name, type, suggestedType, description, startsAt, days = 1, hours = 3, doorsHours, venue, groupsSold, draft, queue, opensInDays } = show;
+  const fromStart = (hour: number) => new Date(Date.parse(startsAt) + hour * 3_600_000).toISOString();
+  const endsAt = fromStart((days - 1) * 24 + hours);
   for (const when of ['upcoming', 'draft', 'over']) {
     const { shows } = await owner.call<{ shows: { id: string; name: string }[] }>(`/v1/events?limit=100&when=${when}`);
     const existing = shows.find((found) => found.name === name);
@@ -256,6 +258,9 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     suggestedType,
     description,
     startsAt,
+    endsAt,
+    doorsAt: doorsHours && fromStart(-doorsHours),
+    salesEndAt: days > 1 ? endsAt : undefined,
     waitingRoom: queue,
     salesOpenAt: opensInDays && inDays(opensInDays, 12),
     ticketTypes: [...byPrice].map(([priceMinor, group]) => ({
@@ -304,7 +309,7 @@ async function openVenue(owner: Person, { venueName, city, venue: { stage, secti
 /** The show was three weeks ago, and its tickets sold in the weeks before. */
 async function moveToPast(db: Database, name: string, orders: string[]): Promise<void> {
   await db.query(
-    `update events set starts_at = starts_at - interval '24 days', published_at = now() - interval '50 days', created_at = now() - interval '51 days'
+    `update events set starts_at = starts_at - interval '24 days', ends_at = ends_at - interval '24 days', doors_at = doors_at - interval '24 days', published_at = now() - interval '50 days', created_at = now() - interval '51 days'
      where name = $1 and id in (select event_id from holds where id = any($2::uuid[]))`,
     [name, orders],
   );

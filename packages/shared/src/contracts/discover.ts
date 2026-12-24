@@ -12,4 +12,5 @@ export interface Discovery {
   /** Where anything is on sale, whatever was asked for. */
   cities: string[];
   nextCursor: string | null;
+  now: Date;
 }

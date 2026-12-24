@@ -37,6 +37,7 @@ export * from './contracts/store.ts';
 export * from './contracts/ticket.ts';
 export * from './helpers/access.ts';
 export * from './helpers/draw.ts';
+export * from './helpers/event-times.ts';
 export * from './helpers/event-types.ts';
 export * from './helpers/reference.ts';
 export * from './helpers/room-keys.ts';

@@ -15,6 +15,9 @@ export const EVENT_CATEGORIES = [
 ] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 
+/** A night belongs to the day it began, until this hour of the next morning at the venue. */
+export const NIGHT_ENDS_HOUR = 6;
+
 export const DISCOVER_SORTS = ['soonest', 'price'] as const;
 export type DiscoverSort = (typeof DISCOVER_SORTS)[number];
 

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Json, PayoutsView } from '@kataar/shared';
 import { PayoutsService } from '@/modules/payouts/services/payouts.service.js';
 import { CheckoutDriver, entriesFor, eventually, ledgerFor, openTestStore, type ProviderName, type TestStore } from '@test/checkout-driver.js';
-import { publishedEvent, smallTheatre } from '@test/fixtures.js';
-import { createOrganizer, inviteMember, type Organizer, ownerQuery } from '@test/support.js';
+import { type PublishedEvent, publishedEvent, smallTheatre } from '@test/fixtures.js';
+import { createOrganizer, inviteMember, type Organizer, ownerQuery, signInWithCode } from '@test/support.js';
 
 const DAY = 24 * 3600;
 const BANK = { holderName: 'Indie Nights', accountNumber: '5010 0012 345678', ifsc: 'hdfc0001234' };
@@ -38,14 +38,16 @@ describe('payouts (e2e)', () => {
     const [{ id }] = (await ownerQuery<{ id: string }>("insert into payouts (org_id, provider_account_id, amount_minor, currency, created_at) values ($1, $2, $3, 'INR', now()) returning id", [organizer.orgId, accountAtRazorpay().id, amountMinor])) as [{ id: string }];
     return id;
   };
-  /** Sells two seats of an event that starts in `days`. */
-  const sell = async (days = 1, provider: ProviderName = 'razorpay') => {
-    const startsAt = new Date(store.t.clock.now().getTime() + days * DAY * 1000).toISOString();
-    const opened = await driver.openCheckout(provider, await publishedEvent(organizer.api, smallTheatre, { startsAt }));
+  const inDays = (days: number) => new Date(store.t.clock.now().getTime() + days * DAY * 1000).toISOString();
+  /** Sells two seats of an event. */
+  const sellSeatsOf = async (event: PublishedEvent, provider: ProviderName = 'razorpay') => {
+    const opened = await driver.openCheckout(provider, event);
     await driver.deliver(driver.buyerPays(opened.checkout));
     await driver.settled(opened.checkout.id, (current) => current.status === 'completed');
     return { checkoutId: opened.checkout.id, eventId: opened.event.event.id };
   };
+  /** Of one that starts in `days`. */
+  const sell = async (days = 1, provider: ProviderName = 'razorpay') => sellSeatsOf(await publishedEvent(organizer.api, smallTheatre, { startsAt: inDays(days) }), provider);
 
   it('pays an event two days after it starts, once, and follows it to the bank', async () => {
     await setUp();
@@ -54,7 +56,7 @@ describe('payouts (e2e)', () => {
 
     store.t.clock.advance(3 * DAY - 60);
     await runPayouts();
-    expect(sentTo()).toEqual([]);
+    expect((await view()).payouts).toEqual([]);
 
     store.t.clock.advance(120);
     await Promise.all([runPayouts(), runPayouts()]);
@@ -69,6 +71,36 @@ describe('payouts (e2e)', () => {
     expect((await view()).payouts).toMatchObject([{ status: 'paid', bankReference }]);
     const ledger = await ledgerFor(checkoutId, during.payouts[0]!.id);
     expect([ledger.organizer_payable, Object.values(ledger).reduce((sum, balance) => sum + balance, 0)]).toEqual([0, 0]);
+  });
+
+  it('sells an event of three days on its second day, and pays it two days after its last', async () => {
+    await setUp();
+    const endsAt = inDays(4);
+    const festival = await publishedEvent(organizer.api, smallTheatre, { startsAt: inDays(1), endsAt, salesEndAt: endsAt });
+    const { eventId } = await sellSeatsOf(festival);
+
+    store.t.clock.advance(2.5 * DAY);
+    const buyer = await signInWithCode(store.t);
+    const standing = { generalAdmission: [{ sectionId: festival.venue.sections[1]!.id, quantity: 1 }] };
+    const hold = () => buyer.request('POST', `/v1/store/${organizer.slug}/events/${eventId}/holds`, { body: standing });
+    expect((await buyer.request('GET', `/v1/store/${organizer.slug}/events/${eventId}`)).json()).toMatchObject({ status: 'on_sale', endsAt });
+    expect((await hold()).statusCode).toBe(201);
+    expect((await view()).upcoming).toMatchObject([{ event: { id: eventId }, payableAt: new Date(Date.parse(endsAt) + 2 * DAY * 1000).toISOString() }]);
+
+    // Two days after its start it would have been paid out
+    store.t.clock.advance(1.4 * DAY);
+    await runPayouts();
+    expect((await view()).payouts).toEqual([]);
+    // What starts later and is over sooner is paid first, and stands first
+    const oneEvening = await sell(0.05);
+    expect((await view()).upcoming.map(({ event }) => event.id)).toEqual([oneEvening.eventId, eventId]);
+
+    store.t.clock.advance(0.2 * DAY);
+    expect((await hold()).json()).toMatchObject({ statusCode: 409, code: 'hold.sales_ended' });
+    store.t.clock.advance(2 * DAY);
+    await runPayouts();
+    await settled('sent');
+    expect(sentTo()).toMatchObject([{ amount: 2 * SHARE }]);
   });
 
   it('pays several events together, and takes a late refund from the next payout', async () => {

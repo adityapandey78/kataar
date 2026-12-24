@@ -8,6 +8,8 @@ const booking: EmailedBooking = {
   venue: 'Rang Bhavan',
   timezone: 'Asia/Kolkata',
   startsAt: new Date('2030-01-15T14:30:00.000Z'),
+  endsAt: null,
+  doorsAt: null,
   totalMinor: 599_800,
   currency: 'INR',
   tickets: [
@@ -28,6 +30,16 @@ describe('bookingEmail', () => {
     for (const part of ['Rang Bhavan', 'Stalls, row A, seat 1', 'Stalls, row A, seat 2', '2 x Floor', '₹5,998.00', booking.ticketsUrl]) {
       expect(text).toContain(part);
     }
+  });
+
+  it('says when the doors open, and the last day of several', () => {
+    const { text } = bookingEmail('booking.confirmed', { ...booking, endsAt: new Date('2030-01-17T17:30:00.000Z'), doorsAt: new Date('2030-01-15T13:30:00.000Z') });
+    expect(text).toMatch(/15 January 2030 at 8:00 pm\nUntil Thursday, 17 January 2030 at 11:00 pm\nDoors open 7:00 pm\nRang Bhavan/i);
+  });
+
+  it('says one line for one evening whose doors nobody told', () => {
+    const { text } = bookingEmail('booking.confirmed', { ...booking, endsAt: new Date('2030-01-15T20:30:00.000Z') });
+    expect(text).toMatch(/15 January 2030 at 8:00 pm\nRang Bhavan/i);
   });
 
   it('does not speak of paying when the tickets were free', () => {

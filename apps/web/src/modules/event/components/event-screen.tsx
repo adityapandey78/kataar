@@ -7,7 +7,9 @@ import { Headline } from '@/common/components/headline';
 import { Rupee, Ticket } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { TextLink } from '@/common/components/text-link';
+import { WhenLines } from '@/common/components/when-lines';
 import { categoryOf, labelOf } from '@/common/helpers/event-label';
+import { wasWhen } from '@/common/helpers/event-days';
 import { eventDate, formatDateTime, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { LONG_LIST } from '@/modules/event/constants';
@@ -48,8 +50,7 @@ function whyNotYet({ event, signedOut, opensAt, room, activeHold, error }: Event
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, event, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, going, onToggleSeat, onRetryMap } = props;
-  const { weekday, day, month, year, time } = eventDate(event.startsAt, event.venue.timezone);
+  const { storeSlug, storeName, event, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, onToggleSeat, onRetryMap } = props;
   const closed = event.status === 'closed';
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
   const inside = room?.step.name === 'inside';
@@ -91,13 +92,7 @@ export function EventScreen(props: EventScreenProps) {
         <EventFacts
           icon={categoryOf(event.category).Icon}
           category={labelOf(event)}
-          date={
-            <>
-              {weekday}, {day} {month} {year}
-              <br />
-              {time}
-            </>
-          }
+          date={<WhenLines event={event} timezone={event.venue.timezone} night />}
           venue={
             <>
               <TextLink href={`/explore?${new URLSearchParams({ q: event.venue.name })}`}>{event.venue.name}</TextLink>
@@ -135,10 +130,11 @@ export function EventScreen(props: EventScreenProps) {
         {/* Nobody whose turn has come should have to get past it to the seats */}
         {room === null && about}
 
-        {closed && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
+        {over && <Over {...props} had={over.had} />}
+        {closed && !over && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
         {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." />}
 
-        <section aria-labelledby="sections" className="mt-12">
+        <section aria-labelledby="sections" hidden={over !== null} className="mt-12">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
             <h2 id="sections" tabIndex={-1} className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
               {headingFor(open && activeHold === null && !hasMost, closed || soldOut)}
@@ -195,7 +191,7 @@ export function EventScreen(props: EventScreenProps) {
           )}
         </section>
 
-        {error && !(hasMost && open) && (open || closed) && openSection === null && (
+        {error && !over && !(hasMost && open) && (open || closed) && openSection === null && (
           <div className="mt-6">
             <Notice tone="failed" {...error} />
           </div>
@@ -232,11 +228,26 @@ function Prompt({ text, children }: { text: React.ReactNode; children: React.Rea
   );
 }
 
-function Verdict({ title, body }: { title: string; body: string }) {
+const Over = ({ storeSlug, storeName, event, had }: EventScreenProps & { had: number }) =>
+  had > 0 ? (
+    <Verdict title="This one is over" body={`You had ${plural(had, 'ticket')}. We hope it was a good one. Your order is under My tickets.`}>
+      <ButtonLink href="/tickets">
+        <Ticket />
+        My tickets
+      </ButtonLink>
+    </Verdict>
+  ) : (
+    <Verdict title="This one is over" body={`It was ${wasWhen(event, event.venue.timezone)}, at ${event.venue.name}.`}>
+      <ButtonLink href={`/${storeSlug}`}>What {storeName} has on</ButtonLink>
+    </Verdict>
+  );
+
+function Verdict({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
     <div className="mt-12">
       <h2 className="display text-5xl lg:text-6xl">{title}</h2>
       <output className="mt-4 block max-w-lg text-lg text-mute">{body}</output>
+      {children && <div className="mt-6">{children}</div>}
     </div>
   );
 }

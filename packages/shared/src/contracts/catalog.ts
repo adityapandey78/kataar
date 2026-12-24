@@ -41,6 +41,10 @@ export interface EventSetup {
   /** What its organizer calls it when no type fits. Never shown to buyers. */
   suggestedType: string | null;
   startsAt: Date;
+  /** Null: it does not say. Everywhere it counts, the start stands in (`endOf`). */
+  endsAt: Date | null;
+  /** When people may come in. */
+  doorsAt: Date | null;
   status: EventStatus;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
@@ -48,6 +52,8 @@ export interface EventSetup {
   maxTicketsPerPerson: number | null;
   /** Null: as soon as it is published. */
   salesOpenAt: Date | null;
+  /** Of online sales. Null: when it starts. */
+  salesEndAt: Date | null;
   waitingRoom: boolean;
   publishedAt: Date | null;
   createdAt: Date;

@@ -8,7 +8,7 @@ import type { Ticket } from '@/modules/tickets/types';
 
 export const TicketsFrame = ({ children }: { children: ReactNode }) => <div className="mx-auto max-w-[84rem] px-5 pt-28 lg:px-10 lg:pt-36">{children}</div>;
 
-export function TicketsScreen({ storeSlug, tickets }: { storeSlug: string; tickets: Ticket[] }) {
+export function TicketsScreen({ storeSlug, tickets, now }: { storeSlug: string; tickets: Ticket[]; now: number }) {
   const byEvent = [...Map.groupBy(tickets, (ticket) => ticket.event.id).values()];
   return (
     <TicketsFrame>
@@ -32,7 +32,7 @@ export function TicketsScreen({ storeSlug, tickets }: { storeSlug: string; ticke
       <PasskeyOffer className="mt-8" />
       <div className="mt-12 grid gap-x-10 gap-y-14 lg:mt-16 lg:grid-cols-2">
         {byEvent.map((group) => (
-          <EventTickets key={group[0]!.event.id} storeSlug={storeSlug} tickets={group} />
+          <EventTickets key={group[0]!.event.id} storeSlug={storeSlug} tickets={group} now={now} />
         ))}
       </div>
     </TicketsFrame>

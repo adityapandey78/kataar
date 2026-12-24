@@ -4,7 +4,8 @@ import { Alert } from '@/common/components/icons';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { ROLES } from '@/common/constants/roles';
-import { formatDayTime, formatMoney } from '@/common/helpers/format';
+import { eventDays } from '@/common/helpers/event-days';
+import { formatMoney } from '@/common/helpers/format';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import type { Order, Show } from '@/common/services/sales';
@@ -13,11 +14,12 @@ import type { Team } from '@/common/services/team';
 interface Props {
   refused: Order[];
   drafts: Show[];
+  now: string;
   invitations: Team['invitations'];
 }
 
 /** Everything that waits for a person, each with the one thing that settles it. Nothing at all when nothing waits. */
-export function NeedsYou({ refused, drafts, invitations }: Props) {
+export function NeedsYou({ refused, drafts, invitations, now }: Props) {
   const { account } = useAccount();
   const until = useCallback((iso: string) => formatWhen(iso, account.preferences), [account.preferences]);
   const count = refused.length + drafts.length + invitations.length;
@@ -37,11 +39,11 @@ export function NeedsYou({ refused, drafts, invitations }: Props) {
             }
           />
         ))}
-        {drafts.map(({ id, name, startsAt, venue }) => (
+        {drafts.map(({ id, name, venue, ...times }) => (
           <Row
             key={id}
             title={`${name} is a draft`}
-            detail={`${formatDayTime(startsAt, venue.timezone)}, ${venue.name}. Nobody can buy it yet.`}
+            detail={`${eventDays(times, venue.timezone, now)}, ${venue.name}. Nobody can buy it yet.`}
             action={
               <ActionLink href={`/dashboard/shows/${id}`} aria-label={`Open ${name}`}>
                 Open event

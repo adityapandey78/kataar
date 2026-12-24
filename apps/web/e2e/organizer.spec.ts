@@ -270,17 +270,19 @@ test('the dashboard lists events on sale, and is closed to strangers', async ({ 
   await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
 });
 
+async function chooseDay(page: Page, label: string, day: number, { nextMonth = false } = {}): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  await popupOpened(page);
+  if (nextMonth) await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
+}
+
 /** The first step of "Create event": what it is, and an evening of next month. */
 async function describeEvent(page: Page, name: string, day: number): Promise<void> {
   await page.getByRole('textbox', { name: 'Event name' }).fill(name);
   await choose(page, 'What is it?', 'Garba and dandiya', 'dandiya');
-  await page.getByRole('button', { name: /^Date/ }).click();
-  await popupOpened(page);
-  await page.getByRole('button', { name: 'Next month' }).click();
-  await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
-  await listNamed(page, 'Start time').click();
-  await popupOpened(page);
-  await page.getByRole('option', { name: '7:30 pm' }).click();
+  await chooseDay(page, 'Date', day, { nextMonth: true });
+  await choose(page, 'Start time', '7:30 pm');
   await page.getByRole('button', { name: 'Continue' }).click();
 }
 
@@ -663,7 +665,7 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
   await goOn.click();
   await page.getByRole('switch', { name: 'This event is free' }).check();
-  await page.getByRole('radio', { name: 'At a set time' }).check();
+  await page.getByRole('group', { name: 'When do sales open?' }).getByRole('radio', { name: 'At a set time' }).check();
   await page.getByRole('switch', { name: 'Waiting room' }).check();
   await goOn.click();
   await expect(page.getByText('Choose the day sales open.')).toBeVisible();
@@ -673,13 +675,13 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await page.getByRole('gridcell', { name: /\b10\b/ }).click();
   await choose(page, 'Opening time', '12:00 pm');
   await goOn.click();
-  await expect(page.getByText(/^Sales open \w+, 10 \w+, 12:00 pm$/)).toBeVisible();
+  await expect(page.getByText(/^Sales open \w+ 10 \w+, 12 noon$/)).toBeVisible();
   await page.getByRole('button', { name: 'Put on sale' }).click();
   const question = page.getByRole('alertdialog', { name: 'Put Late Bells on sale?' });
-  await expect(question).toContainText(/buy from 10 \w+, 12:00 pm/);
+  await expect(question).toContainText(/buy from 10 \w+, 12 noon/);
   await question.getByRole('button', { name: 'Put on sale' }).click();
   await expect(page.getByText('Buyers can see it now', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Sales open by themselves on \w+, 10 \w+, 12:00 pm\. Send the link before then\.$/)).toBeVisible();
+  await expect(page.getByText(/^Sales open by themselves on \w+ 10 \w+, 12 noon\. Send the link before then\.$/)).toBeVisible();
   await expect(page.getByText('Nobody has joined yet')).toBeVisible();
 
   const opening = page.getByRole('heading', { name: 'Opening' });
@@ -691,6 +693,55 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await page.getByRole('alertdialog', { name: 'Open sales now?' }).getByRole('button', { name: 'Open sales' }).click();
   await expect(opening).toBeHidden();
   await expect(page.getByText('On sale', { exact: true })).toBeVisible();
+});
+
+test('an organizer sells a festival of two days on one ticket', async ({ page, browser }) => {
+  const show = await showOnSale();
+  await openDashboard(page, show, '/shows/new');
+  const goOn = page.getByRole('button', { name: 'Continue' });
+  await page.getByRole('textbox', { name: 'Event name' }).fill('Two Rivers');
+  await choose(page, 'What is it?', 'Music festival', 'music fest');
+  await choose(page, 'Start time', '12:00 pm');
+  // Of one date the end is filled in, of several nobody can guess it
+  await expect(listNamed(page, 'Ends at')).toContainText('3:00 pm');
+  await page.getByRole('radio', { name: 'Several days, one ticket' }).check();
+  await goOn.click();
+  await expect(page.getByText('Choose the last day.')).toBeVisible();
+  await expect(page.getByText('Choose when it ends.')).toBeVisible();
+  await chooseDay(page, 'First day', 15, { nextMonth: true });
+  await chooseDay(page, 'Last day', 16);
+  await choose(page, 'Ends at', '1:00 am'); // in the night of the last day
+  await choose(page, 'Doors open', '11:00 am');
+  await goOn.click();
+  await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
+  await goOn.click();
+  await expect(page.getByRole('radio', { name: 'When it ends' })).toBeChecked();
+  await page.getByRole('switch', { name: 'This event is free' }).check();
+  await goOn.click();
+  const times = [/^\w+ 15 \w+ \d{4}, 12 noon$/, /^to \w+ 17 \w+ \d{4}, 1:00 am$/, 'Doors open 11:00 am'];
+  for (const line of times) await expect(page.getByText(line)).toBeVisible();
+  await expect(page.getByText('They end when it ends')).toBeVisible();
+  await page.getByRole('button', { name: 'Save as draft' }).click();
+  const days = page.getByText(/^\w+ 15 to \w+ 16 \w+, Rang Bhavan$/);
+  await expect(days).toBeVisible();
+  await expect(page.getByText(/Online sales end when it ends\./)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Change', exact: false }).first().click();
+  await expect(page.getByRole('radio', { name: 'Several days, one ticket' })).toBeChecked();
+  await expect(page.getByRole('button', { name: /^Last day/ })).toContainText(/\b16\b/);
+  await expect(listNamed(page, 'Ends at')).toContainText('1:00 am');
+  for (let step = 0; step < 3; step++) await goOn.click();
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  await page.getByRole('alertdialog', { name: 'Put Two Rivers on sale?' }).getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByText('It is on sale', { exact: true })).toBeVisible();
+
+  const theirs = await browser.newPage();
+  await theirs.goto(`/${show.slug}`);
+  await expect(theirs.getByRole('main')).toContainText(/to \w+ 16 \w+/);
+  await theirs.getByRole('link', { name: /Two Rivers/ }).first().click();
+  await expect(theirs.getByRole('heading', { level: 1, name: 'Two Rivers' })).toBeVisible();
+  for (const line of times) await expect(theirs.getByText(line)).toBeVisible();
+  await theirs.close();
 });
 
 test('an organizer sees who got tickets, and what the check for robots did', async ({ page, browser }) => {

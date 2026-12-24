@@ -6,5 +6,5 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const SHOW_LISTS = ['upcoming', 'draft', 'over'] as const;
 export type ShowListName = (typeof SHOW_LISTS)[number];
 
-/** We store no end time, and people still need their ticket after the start. */
+/** An event is over this long after its end (`endOf`): events run late, and nobody should stand at the gate without a code. */
 export const SHOW_OVER_AFTER_HOURS = 12;

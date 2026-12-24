@@ -53,8 +53,8 @@ describe('a map that was taken away', () => {
 
 it('says of an event on sale whether buyers can buy yet', () => {
   expect(onSale('Midnight Qawwali', null).done).toMatchObject({ words: 'On sale: Midnight Qawwali' });
-  expect(onSale('Midnight Qawwali', 'Fri, 2 Jan, 12:00 pm').done).toMatchObject({
+  expect(onSale('Midnight Qawwali', 'Fri 2 Jan, 12 noon').done).toMatchObject({
     words: 'Buyers can see it: Midnight Qawwali',
-    spoken: 'Buyers can see Midnight Qawwali. Sales open by themselves on Fri, 2 Jan, 12:00 pm.',
+    spoken: 'Buyers can see Midnight Qawwali. Sales open by themselves on Fri 2 Jan, 12 noon.',
   });
 });

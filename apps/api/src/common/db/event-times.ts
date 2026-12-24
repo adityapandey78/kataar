@@ -1,0 +1,19 @@
+import { type SQL, sql } from 'drizzle-orm';
+import type { PublicEventStatus } from '@kataar/shared';
+import { events } from '@/common/db/schema/index.js';
+
+export const moment = (at: Date): SQL => sql`${at.toISOString()}::timestamptz`;
+
+/** `endOf` of the shared helpers, as a query asks it. */
+export const eventEnd = sql`coalesce(${events.endsAt}, ${events.startsAt})`;
+/** The same for `salesEndOf`. `events_selling_idx` is by exactly this. */
+const salesEnd = sql`coalesce(${events.salesEndAt}, ${events.startsAt})`;
+
+/** Buyers can still buy online, or soon will. */
+export const stillSelling = (now: Date): SQL => sql`${salesEnd} > ${moment(now)}`;
+
+/** To a buyer, sales are closed once they have ended. Only for what is published. */
+export const publicStatus = (now: Date) => sql<PublicEventStatus>`case when ${stillSelling(now)} then ${events.status} else 'closed' end`;
+
+/** When an event's sales open, or null once they have: so buyers' pages need no clock to tell the two apart. */
+export const openingAhead = (now: Date) => sql<Date | null>`case when ${events.salesOpenAt} > ${moment(now)} then ${events.salesOpenAt} end`.mapWith(events.salesOpenAt);

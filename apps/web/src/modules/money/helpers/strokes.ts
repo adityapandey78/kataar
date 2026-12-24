@@ -8,7 +8,7 @@ export interface Stroke {
   /** The first day it stands for. */
   day: string;
   tickets: number;
-  /** "Sat, 10 Jan: 42 tickets, ₹37,800 sold" */
+  /** "Sat 10 Jan: 42 tickets, ₹37,800 sold" */
   sentence: string;
 }
 

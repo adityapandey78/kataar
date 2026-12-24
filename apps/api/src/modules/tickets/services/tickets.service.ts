@@ -37,7 +37,7 @@ export class TicketsService {
           ticketType: ticketTypes.name,
           section: venueSections.name,
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
-          event: { id: events.id, name: events.name, startsAt: events.startsAt, venue: venues.name, timezone: venues.timezone },
+          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, doorsAt: events.doorsAt, venue: venues.name, timezone: venues.timezone },
         })
         .from(tickets)
         .innerJoin(events, eq(events.id, tickets.eventId))

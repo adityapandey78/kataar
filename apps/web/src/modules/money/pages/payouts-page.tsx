@@ -133,7 +133,7 @@ function NotPaidYet({ view }: { view: Payouts }) {
             ))}
           </ul>
           <p className="mt-4 text-[0.9375rem] leading-snug text-mute">
-            Money for an event can leave {PAYOUT_DELAY_DAYS} days after it starts. Everything that is due goes in one transfer a day. Refunds given after that are taken from the next payout. Less than {formatMoney(MIN_PAYOUT_MINOR, PAYOUT_CURRENCY)}{' '}
+            Money for an event can leave {PAYOUT_DELAY_DAYS} days after it ends. Everything that is due goes in one transfer a day. Refunds given after that are taken from the next payout. Less than {formatMoney(MIN_PAYOUT_MINOR, PAYOUT_CURRENCY)}{' '}
             waits for the next event.
           </p>
         </Panel>

@@ -1,4 +1,4 @@
-import type { EventStatus, HoldStatus } from '@kataar/shared';
+import { type EventStatus, type HoldStatus, salesEndOf } from '@kataar/shared';
 import type { SeatStatus } from '@/common/constants/inventory.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 
@@ -38,9 +38,18 @@ export function assertAdmitted(event: { waitingRoom: boolean; salesOpenAt: Date 
   if (event.waitingRoom && (!admittedAt || admittedAt < (event.salesOpenAt ?? admittedAt))) throw new ConflictError('hold.not_admitted', 'This event has a waiting room. Wait for your turn there first');
 }
 
-/** Buyers buy online until the event starts. The organizer can go on selling at the door. */
-export function assertNotStarted(startsAt: Date, now: Date): void {
-  if (now.getTime() >= startsAt.getTime()) throw new ConflictError('hold.event_started', 'This event has started, so its tickets are no longer sold here');
+/** Moments as they are in the table, or as numbers, as the gate is told them. */
+export interface SalesEnd {
+  startsAt: Date | number;
+  /** Null: when the event starts. */
+  salesEndAt?: Date | number | null;
+}
+
+/** Only buyers stop here. The organizer can go on selling at the door. */
+export function assertStillSelling(event: SalesEnd, now: Date): void {
+  if (now.getTime() < Number(salesEndOf(event))) return;
+  if (event.salesEndAt) throw new ConflictError('hold.sales_ended', 'Online sales for this event have ended');
+  throw new ConflictError('hold.event_started', 'This event has started, so its tickets are no longer sold here');
 }
 
 export function assertConfirmable(hold: { status: HoldStatus; expiresAt: Date }, now: Date): void {

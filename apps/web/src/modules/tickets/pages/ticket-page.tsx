@@ -24,7 +24,7 @@ export function TicketPage({ storeSlug, ticketId }: { storeSlug: string; ticketI
   const [error, setError] = useState<string | null>(null);
   const now = useServerTime(clockOffsetMs ?? 0);
   // A device whose clock is wrong must not take away a ticket that is good tonight
-  const over = ticket !== undefined && clockOffsetMs !== null && isOver(ticket.event.startsAt, now);
+  const over = ticket !== undefined && clockOffsetMs !== null && isOver(ticket.event, now);
   const valid = ticket?.status === 'valid' && !over;
 
   useEffect(() => {

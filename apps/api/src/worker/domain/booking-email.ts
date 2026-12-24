@@ -1,3 +1,4 @@
+import { daysOf } from '@kataar/shared';
 import type { DomainEvent } from '@/common/events/domain-events.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
 
@@ -8,6 +9,8 @@ export interface EmailedBooking {
   venue: string;
   timezone: string;
   startsAt: Date;
+  endsAt: Date | null;
+  doorsAt: Date | null;
   totalMinor: number;
   currency: string;
   tickets: { section: string; seat: { row: string; number: number } | null }[];
@@ -15,9 +18,8 @@ export interface EmailedBooking {
 }
 
 export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking): MailMessage {
-  const when = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeStyle: 'short', timeZone: booking.timezone }).format(booking.startsAt);
   const total = formatMoney(booking.totalMinor, booking.currency);
-  const what = `${booking.event}\n${when}\n${booking.venue}\n\n${ticketLines(booking.tickets).join('\n')}`;
+  const what = `${booking.event}\n${whenLines(booking).join('\n')}\n${booking.venue}\n\n${ticketLines(booking.tickets).join('\n')}`;
   const from = `${booking.organizer}, through Kataar`;
   switch (type) {
     case 'booking.confirmed':
@@ -45,6 +47,17 @@ export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking)
         ].join('\n\n'),
       };
   }
+}
+
+/** The start, the end when it is on another day, and the doors. */
+function whenLines({ startsAt, endsAt, doorsAt, timezone }: EmailedBooking): string[] {
+  const inFull = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeStyle: 'short', timeZone: timezone });
+  const { first, last } = daysOf({ startsAt, endsAt }, timezone);
+  return [
+    inFull.format(startsAt),
+    ...(endsAt && last > first ? [`Until ${inFull.format(endsAt)}`] : []),
+    ...(doorsAt ? [`Doors open ${new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: timezone }).format(doorsAt)}`] : []),
+  ];
 }
 
 /** One line per seat, then one per standing section with its count. */

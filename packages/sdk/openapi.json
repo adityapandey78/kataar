@@ -806,6 +806,17 @@
                     "show": {
                       "$ref": "#/components/schemas/EventRow"
                     },
+                    "doorsAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "description": {
                       "anyOf": [
                         {
@@ -941,6 +952,7 @@
                   "required": [
                     "now",
                     "show",
+                    "doorsAt",
                     "description",
                     "category",
                     "type",
@@ -2195,6 +2207,16 @@
             "format": "date-time",
             "description": "With its offset, such as 2027-01-10T19:30:00+05:30."
           },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start."
+          },
+          "doorsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When people may come in, at most a day before the start."
+          },
           "holdTtlSeconds": {
             "type": "integer",
             "description": "How long a buyer has to pay."
@@ -2210,6 +2232,11 @@
             "type": "string",
             "format": "date-time",
             "description": "When buyers can start to buy online. Left out: when the event is published."
+          },
+          "salesEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Until when buyers can buy online, at most until the end of the event. Left out: until it starts."
           },
           "waitingRoom": {
             "type": "boolean",
@@ -2578,6 +2605,28 @@
             "type": "string",
             "format": "date-time"
           },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doorsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -2603,6 +2652,17 @@
             ]
           },
           "salesOpenAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salesEndAt": {
             "anyOf": [
               {
                 "type": "string",
@@ -2682,11 +2742,14 @@
           "type",
           "suggestedType",
           "startsAt",
+          "endsAt",
+          "doorsAt",
           "status",
           "holdTtlSeconds",
           "maxTicketsPerHold",
           "maxTicketsPerPerson",
           "salesOpenAt",
+          "salesEndAt",
           "waitingRoom",
           "publishedAt",
           "createdAt",
@@ -2720,6 +2783,17 @@
             "type": "string",
             "format": "date-time"
           },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -2740,6 +2814,17 @@
             ]
           },
           "salesOpenAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salesEndAt": {
             "anyOf": [
               {
                 "type": "string",
@@ -2805,9 +2890,11 @@
           "id",
           "name",
           "startsAt",
+          "endsAt",
           "status",
           "publishedAt",
           "salesOpenAt",
+          "salesEndAt",
           "waitingRoom",
           "venue",
           "soldLastHour",
@@ -3003,6 +3090,16 @@
             "format": "date-time",
             "description": "With its offset, such as 2027-01-10T19:30:00+05:30."
           },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start."
+          },
+          "doorsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When people may come in, at most a day before the start."
+          },
           "holdTtlSeconds": {
             "type": "integer",
             "description": "How long a buyer has to pay."
@@ -3018,6 +3115,11 @@
             "type": "string",
             "format": "date-time",
             "description": "When buyers can start to buy online. Left out: when the event is published."
+          },
+          "salesEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Until when buyers can buy online, at most until the end of the event. Left out: until it starts."
           },
           "waitingRoom": {
             "type": "boolean",

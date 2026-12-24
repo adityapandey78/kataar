@@ -118,6 +118,21 @@ describe('what an organizer and a buyer read (e2e)', () => {
       expect(names(await read<ShowList>(seller, `/v1/events?when=draft&limit=1&cursor=${newest.nextCursor}`))).toEqual(['Draft']);
     });
 
+    it('keeps an event of several days with what is coming until its end, and half a day more', async () => {
+      const seller = await createOrganizer(t, 'festival');
+      const venue = (await seller.api('POST', '/v1/venues', smallTheatre)).json<VenueResponse>();
+      const endsAt = daysFromNow(t, 4);
+      const event = (await seller.api('POST', '/v1/events', eventFor(venue, { name: 'Festival', startsAt: daysFromNow(t, 1), endsAt, doorsAt: daysFromNow(t, 1), salesEndAt: endsAt }))).json<{ id: string }>();
+      await seller.api('POST', `/v1/events/${event.id}/publish`);
+      expect(await read<ShowSales>(seller, `/v1/events/${event.id}/sales`)).toMatchObject({ show: { endsAt, salesEndAt: endsAt }, doorsAt: expect.any(String) });
+
+      t.clock.advance(4 * 24 * HOUR + 11 * HOUR);
+      expect(names(await read<ShowList>(seller, '/v1/events'))).toEqual(['Festival']);
+      t.clock.advance(2 * HOUR);
+      expect(names(await read<ShowList>(seller, '/v1/events'))).toEqual([]);
+      expect(names(await read<ShowList>(seller, '/v1/events?when=over'))).toEqual(['Festival']);
+    });
+
     it('shows gate staff the places but no money, orders or buyers', async () => {
       const onSale = await driver.theatre();
       await buy(await signUp(t, uniqueEmail('buyer'), 'Buyer'), onSale);

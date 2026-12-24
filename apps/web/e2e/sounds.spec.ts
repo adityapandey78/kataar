@@ -69,7 +69,9 @@ test('nothing sounds while a payment window is open or an entry code shows', asy
   await pay.click();
   await expect(quiet).toHaveCount(1);
   open();
-  await page.getByRole('link', { name: 'Show ticket' }).click();
+  const showTicket = page.getByRole('link', { name: 'Show ticket' });
+  await expect(showTicket).toHaveAttribute('href', /\/tickets\/./); // before that it leads to all of them
+  await showTicket.click();
   await expect(page.getByRole('img', { name: 'Entry code' })).toBeVisible();
   await expect(quiet).toHaveCount(1);
 });

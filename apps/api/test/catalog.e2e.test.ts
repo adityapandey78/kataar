@@ -236,6 +236,32 @@ describe('catalog: venues and events (e2e)', () => {
       expect((await organizer.api('POST', `/v1/events/${id}/publish`)).statusCode).toBe(200);
     });
 
+    it('keeps when an event ends, when its doors open and when its sales end, and takes them away again', async () => {
+      const venue = await createVenue();
+      const times = { startsAt: '2030-01-15T14:30:00.000Z', endsAt: '2030-01-17T17:30:00.000Z', doorsAt: '2030-01-15T13:30:00.000Z', salesEndAt: '2030-01-17T15:30:00.000Z' };
+      const created = (await organizer.api('POST', '/v1/events', eventFor(venue, times))).json<EventResponse>();
+      expect(created).toMatchObject(times);
+      const changed = await organizer.api('PUT', `/v1/events/${created.id}`, eventFor(venue));
+      const none = { endsAt: null, doorsAt: null, salesOpenAt: null, salesEndAt: null };
+      expect(changed.json()).toMatchObject(none);
+      // The way the API writes them is a way to send them
+      expect((await organizer.api('PUT', `/v1/events/${created.id}`, eventFor(venue, none))).json()).toMatchObject(none);
+    });
+
+    it.each([
+      ['ends before it starts', { endsAt: '2030-01-15T14:00:00.000Z' }, 'event.ends_before_start'],
+      ['sells after its start without an end', { salesEndAt: '2030-01-15T15:00:00.000Z' }, 'event.sales_end_after_event'],
+    ])('refuses an event that %s', async (_case, times, code) => {
+      const refused = await organizer.api('POST', '/v1/events', eventFor(await createVenue(), times));
+      expect([refused.statusCode, refused.json<{ code: string }>().code]).toEqual([422, code]);
+    });
+
+    it('does not put on sale what nobody could buy any more', async () => {
+      const { id } = (await organizer.api('POST', '/v1/events', eventFor(await createVenue(), { startsAt: inHours(3), salesEndAt: inHours(1) }))).json<EventResponse>();
+      t.clock.advance(2 * 3600);
+      expect((await organizer.api('POST', `/v1/events/${id}/publish`)).json()).toMatchObject({ code: 'event.sales_end_in_past' });
+    });
+
     it('keeps a draft as it was when a change is refused', async () => {
       const venue = await createVenue();
       const event = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
@@ -405,6 +431,8 @@ describe('catalog: venues and events (e2e)', () => {
         const id = await opensIn(2);
         expect(await opening(id, { salesOpenAt: inHours(-1), waitingRoom: false })).toMatchObject({ http: 422, code: 'event.sales_open_in_past' });
         expect(await opening(id, { salesOpenAt: inHours(48), waitingRoom: false })).toMatchObject({ http: 422, code: 'event.sales_open_after_start' });
+        const short = await onSale({ startsAt: inHours(48), salesOpenAt: inHours(2), salesEndAt: inHours(5) });
+        expect(await opening(short, { salesOpenAt: inHours(6), waitingRoom: false })).toMatchObject({ http: 422, code: 'event.sales_end_before_opening' });
         for (const body of [{ waitingRoom: true }, { salesOpenAt: 'tomorrow', waitingRoom: true }, { salesOpenAt: inHours(3) }, { salesOpenAt: inHours(3), waitingRoom: true, name: 'x' }]) {
           expect((await opening(id, body)).http).toBe(400);
         }

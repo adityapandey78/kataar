@@ -176,13 +176,31 @@ describe('storefront (e2e)', () => {
       const startsAt = new Date(t.clock.now().getTime() + 60_000).toISOString();
       const onSale = await publishedEvent(organizer.api, smallTheatre, { startsAt });
       const buyer = await signInWithCode(t, uniqueEmail('late'));
-      t.clock.advance(60);
+      // Theirs has run out by then, and is no reason to be told that they still hold tickets
+      expect((await holdFloor(buyer, onSale)).statusCode).toBe(201);
+      t.clock.advance(3600);
 
       const refused = await holdFloor(buyer, onSale);
       expect([refused.statusCode, code(refused)]).toEqual([409, 'hold.event_started']);
       expect((await buyer.request('GET', `${store}/events/${onSale.event.id}`)).json()).toMatchObject({ status: 'closed' });
       const atTheDoor = await organizer.api('POST', `/v1/events/${onSale.event.id}/holds`, { generalAdmission: [{ sectionId: floorOf(onSale), quantity: 1 }] });
       expect(atTheDoor.statusCode).toBe(201);
+    });
+
+    it('keeps an event in its store until it ends, also when its sales ended before', async () => {
+      const at = (minutes: number) => new Date(t.clock.now().getTime() + minutes * 60_000).toISOString();
+      const { event } = await publishedEvent(organizer.api, smallTheatre, { startsAt: at(60), endsAt: at(180), doorsAt: at(30), salesEndAt: at(50) });
+      const listed = async () => (await new Client(t.http).request('GET', store)).json<{ events: { id: string; status: string }[] }>().events.find(({ id }) => id === event.id)?.status;
+
+      const page = (await new Client(t.http).request('GET', `${store}/events/${event.id}`)).json<object>();
+      expect(page).toMatchObject({ status: 'on_sale', endsAt: expect.any(String), doorsAt: expect.any(String) });
+      expect(await listed()).toBe('on_sale');
+      t.clock.advance(55 * 60);
+      expect(await listed()).toBe('closed');
+      t.clock.advance(120 * 60);
+      expect(await listed()).toBe('closed');
+      t.clock.advance(6 * 60);
+      expect(await listed()).toBeUndefined();
     });
 
     it('hides drafts, other organizers\' events and unknown stores', async () => {

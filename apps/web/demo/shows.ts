@@ -10,6 +10,12 @@ export interface DemoShow {
   suggestedType?: string;
   description: string;
   startsAt: string;
+  /** From the start to the end, on every day it runs: three unless it says. */
+  hours?: number;
+  /** On one ticket. One unless it says. */
+  days?: number;
+  /** How long before the start people may come in. */
+  doorsHours?: number;
   venue: Venue;
   /** How many groups have already bought eight seats together. */
   groupsSold: number;
@@ -93,9 +99,9 @@ export function inDays(days: number, hour = 20): string {
 }
 
 /** The next Saturday (6) or Sunday (7) that is not today. */
-export function nextWeekend(day: 6 | 7, hour: number): string {
+export function nextWeekend(day: 6 | 7, hour: number, weeks = 0): string {
   const today = new Date(Date.now() + INDIA_MS).getUTCDay() || 7;
-  return inDays(((day - today + 6) % 7) + 1, hour);
+  return inDays(((day - today + 6) % 7) + 1 + weeks * 7, hour);
 }
 
 export const SHOWS: DemoShow[] = [
@@ -104,7 +110,7 @@ export const SHOWS: DemoShow[] = [
     description: 'A hundred and twelve chairs, one band and a set they will never play again. No phones, no recording, no second date.',
   },
   {
-    name: 'First Mango Festival', type: 'food-festivals', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(84, 16), venue: standingRoom(400, 79_900), groupsSold: 0, opensInDays: 2,
+    name: 'First Mango Festival', type: 'food-festivals', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(84, 16), hours: 6, venue: standingRoom(400, 79_900), groupsSold: 0, opensInDays: 2,
     description: 'Forty kinds of mango, six bands and a chutney contest with real judges. Come hungry and in old clothes.',
   },
   // Created as a coming event, because nothing can be sold for a past one, and moved into the past afterwards
@@ -133,7 +139,7 @@ export const SHOWS: DemoShow[] = [
     description: 'Twelve people try five new minutes each. Some of it works. Free to watch, but the chairs run out.',
   },
   {
-    name: 'Basement Techno', type: 'electronic', venueName: 'Unit 9', city: 'Mumbai', startsAt: inDays(35, 23), venue: club, groupsSold: 0,
+    name: 'Basement Techno', type: 'electronic', venueName: 'Unit 9', city: 'Mumbai', startsAt: inDays(35, 23), hours: 5, venue: club, groupsSold: 0,
     description: 'Four hours in the dark with three residents and one guest. The balcony has seats and water. For people over 21.',
   },
   {
@@ -141,7 +147,7 @@ export const SHOWS: DemoShow[] = [
     description: 'Live dhol, a wooden floor over the water and a circle that never quite stops. Beginners get a lesson in the first half hour.',
   },
   {
-    name: 'Midnight Qawwali', type: 'ghazal-and-sufi', venueName: 'Rang Bhavan', city: 'Mumbai', startsAt: inDays(21, 21), venue: playhouse, groupsSold: 24,
+    name: 'Midnight Qawwali', type: 'ghazal-and-sufi', venueName: 'Rang Bhavan', city: 'Mumbai', startsAt: inDays(21, 21), doorsHours: 1, venue: playhouse, groupsSold: 24,
     description: 'Nine singers and a night that ends when they do. The first half is seated, the second rarely stays that way.',
   },
   {
@@ -156,11 +162,11 @@ export const HARBOUR_SHOWS: DemoShow[] = [
     description: 'Songs at the foot of the old lighthouse, started at dusk and finished by torchlight. Bring a shawl.',
   },
   {
-    name: 'Late Ferry Disco', type: 'club-nights', venueName: 'Ferry Shed', city: 'Goa', startsAt: inDays(33, 22), venue: standingRoom(180, 79_900), groupsSold: 0,
+    name: 'Late Ferry Disco', type: 'club-nights', venueName: 'Ferry Shed', city: 'Goa', startsAt: inDays(33, 22), hours: 4, venue: standingRoom(180, 79_900), groupsSold: 0,
     description: 'The last ferry leaves without you. Disco and boogie in a shed that still smells of rope, until two in the morning.',
   },
   {
-    name: 'Lantern Tide', type: 'music-festivals', venueName: 'Long Jetty', city: 'Goa', startsAt: inDays(63, 17), venue: lawn, groupsSold: 0, orders: { tickets: 9, each: 3 },
+    name: 'Lantern Tide', type: 'music-festivals', venueName: 'Long Jetty', city: 'Goa', startsAt: inDays(63, 17), hours: 7, doorsHours: 1, venue: lawn, groupsSold: 0, orders: { tickets: 9, each: 3 },
     description: 'A thousand paper lanterns, six bands and one long table by the water. The deck includes dinner. Runs from sunset to midnight.',
   },
   {
@@ -191,11 +197,11 @@ export const THIRD_BELL_SHOWS: DemoShow[] = [
     description: 'Three hundred years of maps show a river that is no longer there. A cartographer walks us along it, with the originals on the table.',
   },
   {
-    name: 'Monsoon Footwork', type: 'contemporary-dance', venueName: 'Banyan Hall', city: 'Delhi', startsAt: inDays(38, 18), venue: smallRoom(8, 14, 80_000), groupsSold: 0,
+    name: 'Monsoon Footwork', type: 'contemporary-dance', venueName: 'Banyan Hall', city: 'Delhi', startsAt: inDays(38, 18), hours: 1.5, venue: smallRoom(8, 14, 80_000), groupsSold: 0,
     description: 'Contemporary dance on a wet floor, set to the sound of the dancers themselves. Forty-five minutes, then questions.',
   },
   {
-    name: 'Winter Courtyard Weekend', type: 'fairs-and-markets', venueName: 'Old Haveli Lawn', city: 'Delhi', startsAt: inDays(45, 12), venue: standingRoom(900, 199_900), groupsSold: 0, orders: { tickets: 15, each: 3 },
+    name: 'Winter Courtyard Weekend', type: 'fairs-and-markets', venueName: 'Old Haveli Lawn', city: 'Delhi', startsAt: nextWeekend(6, 12, 6), days: 2, hours: 10, doorsHours: 1, venue: standingRoom(900, 199_900), groupsSold: 0, orders: { tickets: 15, each: 3 },
     description: 'Two days of food stalls, folk bands and bonfires in an old courtyard. One ticket covers both days.',
   },
 ];

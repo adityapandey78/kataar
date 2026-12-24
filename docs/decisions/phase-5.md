@@ -88,7 +88,7 @@ All three are part of the draft, like the date. Until sales have opened, the fir
 | Note | Made by | Read by | Lives | Proves |
 |---|---|---|---|---|
 | Pass | API, for a signed-in buyer | gate | 10 minutes | This person may join this room |
-| Place | gate | gate, and the browser for its number | Until the event starts | This number is theirs |
+| Place | gate | gate, and the browser for its number | Until sales end (D15 of phase 5.5) | This number is theirs |
 | Admission | gate | API, on every hold | 10 minutes, or until they have bought | They were called |
 
 A note for one purpose is refused for another. The API also checks that the admission names the signed-in buyer, so a copied one is useless. An event id has one spelling
@@ -106,7 +106,7 @@ everywhere (`UuidPipe` in the API): Postgres takes capitals for the same id, Val
 
 | Key | Holds |
 |---|---|
-| `room:{eventId}:event` | From the API: status, opening, start, places left, and the most one person may have, which only the API reads. Every 2 s while sales are open, once a minute before that and when closed. Gone 8 s after the next one was due |
+| `room:{eventId}:event` | From the API: status, opening, start, end of sales, places left, and the most one person may have, which only the API reads. Every 2 s while sales are open, once a minute before that and when closed. Gone 8 s after the next one was due |
 | `room:{eventId}:hold-speed` | Each API process's hold p99 for this event, of the last seconds |
 | `room:{eventId}:last` | Highest number given. The API reads this one, `queue` and `inside` for the organizer's figures |
 | `room:{eventId}:places` | Person to number, so nobody gets two. The API takes a buyer out when they have bought |
@@ -114,11 +114,11 @@ everywhere (`UuidPipe` in the API): Postgres takes capitals for the same id, Val
 | `room:{eventId}:admitted` | Until when each person let in may choose |
 | `room:{eventId}:inside` | The same for those still choosing. The API takes a buyer out when they hold seats |
 | `room:{eventId}:calls` | The last 30 s, to know who was called and is not here yet |
-| `room:{eventId}:waits` | For the fairness report: how many people of the draw came in during each minute since the opening. Kept for 90 days after the start |
+| `room:{eventId}:waits` | For the fairness report: how many people of the draw came in during each minute since the opening. Kept for 90 days after sales end |
 | `room:{eventId}:caller`, `room:{eventId}:reporter` | Which gate calls in this second, and which API process reports until the next report is due |
-| `rooms` | Which events have a room, and whose they are. From the first pass until the event starts |
+| `rooms` | Which events have a room, and whose they are. From the first pass until sales end |
 
-All of a room but its `waits` is gone a day after its event starts.
+All of a room but its `waits` is gone a day after its sales end.
 
 The check (`apps/api/src/modules/shield`) keeps its own:
 

@@ -16,7 +16,7 @@ describe('format', () => {
   });
 
   it("uses the event's timezone, not the reader's", () => {
-    expect(formatDayTime('2027-01-16T20:00:00Z', 'Asia/Kolkata')).toBe('Sun, 17 Jan, 1:30 am');
+    expect(formatDayTime('2027-01-16T20:00:00Z', 'Asia/Kolkata')).toBe('Sun 17 Jan, 1:30 am');
   });
 
   it('counts down in minutes and seconds and stops at zero', () => {

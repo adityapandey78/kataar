@@ -1,16 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { holdBack, lookAway, openDashboard, showOnSale } from '@e2e/support';
+import { holdBack, lookAway, openDashboard, rewrite, showOnSale } from '@e2e/support';
 
 // What an organizer sees while the dashboard waits for an answer, when none comes, and when there is nothing yet
-
-/** Lets an answer through, changed. */
-const rewrite = <Answer>(page: Page, url: string | RegExp, change: (answer: Answer) => unknown) =>
-  page.route(url, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: change((await response.json()) as Answer) });
-  });
 
 declare global {
   interface Window {
@@ -189,7 +182,7 @@ test('a full house and an event that is over say what that means', async ({ page
   await rewrite<OneEvent>(page, SALES, (sales) => ({ ...sales, now: '2030-01-16T14:30:00.000Z', money }));
   await page.reload();
   // It started on the 15th, and money leaves two days after that
-  await expect(page.getByText('The money can leave from Thu, 17 Jan.')).toBeVisible();
+  await expect(page.getByText('The money can leave from Thu 17 Jan.')).toBeVisible();
 });
 
 test('settings say which part did not load, and let it be tried again', async ({ page }) => {

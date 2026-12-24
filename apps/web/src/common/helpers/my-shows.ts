@@ -1,3 +1,4 @@
+import { daysOf } from '@kataar/shared';
 import { todayIn } from '@/common/helpers/calendar';
 import { isOver } from '@/common/helpers/show-state';
 import type { MyTicket } from '@/common/services/my-tickets';
@@ -8,14 +9,19 @@ export interface MyShow {
   tickets: MyTicket[];
 }
 
-/** One person's tickets by show: what is still to come, soonest first, and what is done with, latest first. */
+/** One person's tickets by show: what is still to come, soonest first, what has run for days after today's, and what is done with, latest first. */
 export function sortShows(tickets: MyTicket[], now: number): { coming: MyShow[]; gone: MyShow[] } {
   const shows = [...Map.groupBy(tickets, ({ event }) => event.id).values()].map((group) => ({ store: group[0]!.store, event: group[0]!.event, tickets: group }));
   const startsAt = ({ event }: MyShow) => Date.parse(event.startsAt);
+  // An exhibition would be the next thing for six weeks, whatever is on tonight
+  const place = (show: MyShow) => {
+    const { first, last: today } = daysOf({ startsAt: show.event.startsAt, endsAt: new Date(Math.max(now, startsAt(show))) }, show.event.timezone);
+    return today > first ? `${today} later` : first;
+  };
   // With every ticket cancelled there is nothing left to go to
-  const isGone = (show: MyShow) => isOver(show.event.startsAt, now) || show.tickets.every(({ status }) => status === 'cancelled');
+  const isGone = (show: MyShow) => isOver(show.event, now) || show.tickets.every(({ status }) => status === 'cancelled');
   return {
-    coming: shows.filter((show) => !isGone(show)).toSorted((a, b) => startsAt(a) - startsAt(b)),
+    coming: shows.filter((show) => !isGone(show)).toSorted((a, b) => place(a).localeCompare(place(b)) || startsAt(a) - startsAt(b)),
     gone: shows.filter(isGone).toSorted((a, b) => startsAt(b) - startsAt(a)),
   };
 }

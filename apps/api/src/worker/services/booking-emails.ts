@@ -68,6 +68,8 @@ export class BookingEmails {
         venue: venues.name,
         timezone: venues.timezone,
         startsAt: events.startsAt,
+        endsAt: events.endsAt,
+        doorsAt: events.doorsAt,
         totalMinor: bookings.totalMinor,
         currency: bookings.currency,
       })

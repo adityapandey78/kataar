@@ -21,7 +21,7 @@ describe('the activity in words', () => {
     [entry('member.removed', { target: target('member', 'Meera'), metadata: { userId: 'u1' } }), 'left the team'],
     [entry('member.removed', { target: target('member', 'Ravi'), metadata: { userId: 'u2' } }), 'removed Ravi'],
     [entry('booking.created', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { totalMinor: 0 } }), 'gave out free tickets, order 1A2B3C4D'],
-    [entry('orders.downloaded', { metadata: { from: '2027-01-01', to: '2027-01-31' } }), 'downloaded the orders from Fri, 1 Jan to Sun, 31 Jan'],
+    [entry('orders.downloaded', { metadata: { from: '2027-01-01', to: '2027-01-31' } }), 'downloaded the orders from Fri 1 Jan to Sun 31 Jan'],
     [entry('something.new'), 'something.new'],
   ])('%#: %s', (of, said) => {
     expect(text(of)).toBe(said);
@@ -45,7 +45,7 @@ describe('the activity in words', () => {
     const now = Date.parse('2027-01-10T20:00:00Z');
     expect(dayHeading('2027-01-10T04:00:00Z', 'UTC', now)).toBe('Today');
     expect(dayHeading('2027-01-10T04:00:00Z', 'Asia/Kolkata', now)).toBe('Yesterday');
-    expect(dayHeading('2026-12-31T04:00:00Z', 'UTC', now)).toBe('Thu, 31 Dec 2026');
+    expect(dayHeading('2026-12-31T04:00:00Z', 'UTC', now)).toBe('Thu 31 Dec 2026');
   });
 
   it('keeps its filters in the address', () => {

@@ -1,4 +1,4 @@
-import { categoryOfType, type EventCategory, type EventStatus, type EventType, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
+import { categoryOfType, endOf, type EventCategory, type EventStatus, type EventType, MAX_EVENT_DAYS, MAX_TICKETS_PER_HOLD, salesEndOf } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 export interface TicketTypeSpec {
@@ -128,9 +128,26 @@ export function assertUnchanged(version: string, seen: string | undefined): void
   }
 }
 
-/** Buyers cannot buy online once the event starts, so sales that open later would never open. */
-export function assertSalesOpenBeforeStart(salesOpenAt: Date | null, startsAt: Date): void {
-  if (salesOpenAt && salesOpenAt.getTime() >= startsAt.getTime()) throw new DomainError('event.sales_open_after_start', 'Sales would open after the event starts. Choose an earlier time.');
+export interface EventTimes {
+  startsAt: Date;
+  /** Null, like the others: it does not say. */
+  endsAt: Date | null;
+  doorsAt: Date | null;
+  salesOpenAt: Date | null;
+  salesEndAt: Date | null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** In this order: sales open, doors, start, end. Sales end at any time after they open, up to the end. */
+export function assertTimesFit(event: EventTimes): void {
+  const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt } = event;
+  if (endsAt && endsAt <= startsAt) throw new DomainError('event.ends_before_start', 'The event ends before it starts. Check the end.');
+  if (endsAt && endsAt.getTime() - startsAt.getTime() > MAX_EVENT_DAYS * DAY_MS) throw new DomainError('event.too_long', 'An event lasts a year at most. Check the end.');
+  if (doorsAt && (doorsAt > startsAt || startsAt.getTime() - doorsAt.getTime() > DAY_MS)) throw new DomainError('event.invalid_doors', 'Doors open before the start, and at most a day before.');
+  if (salesOpenAt && salesOpenAt >= startsAt) throw new DomainError('event.sales_open_after_start', 'Sales would open after the event starts. Choose an earlier time.');
+  if (salesEndAt && salesEndAt > endOf(event)) throw new DomainError('event.sales_end_after_event', 'Sales would go on after the event. Choose an earlier time for their end.');
+  if (salesOpenAt && salesEndAt && salesEndAt <= salesOpenAt) throw new DomainError('event.sales_end_before_opening', 'Sales would end before they open.');
 }
 
 /** Until sales open nobody has bought, so their time can still move. */
@@ -142,6 +159,8 @@ export function assertOpensInFuture(salesOpenAt: Date, now: Date): void {
   if (salesOpenAt.getTime() <= now.getTime()) throw new DomainError('event.sales_open_in_past', 'That time has passed. Choose a later one, or open sales now.');
 }
 
-export function assertStartsInFuture(startsAt: Date, now: Date): void {
-  if (startsAt.getTime() <= now.getTime()) throw new DomainError('event.starts_in_past', 'The start time has passed. Choose a later one.');
+/** What is put on sale has not started, and somebody can still buy it. */
+export function assertStillToCome(event: Pick<EventTimes, 'startsAt' | 'salesEndAt'>, now: Date): void {
+  if (event.startsAt <= now) throw new DomainError('event.starts_in_past', 'The start time has passed. Choose a later one.');
+  if (salesEndOf(event) <= now) throw new DomainError('event.sales_end_in_past', 'The time when sales end has passed. Choose a later one.');
 }

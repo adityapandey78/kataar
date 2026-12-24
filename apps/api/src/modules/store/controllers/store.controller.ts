@@ -20,7 +20,7 @@ export class StoreController {
   @Get()
   async home(@Param('store') slug: string): Promise<StoreHome> {
     const { orgId, ...store } = await this.stores.find(slug);
-    return { ...store, events: await this.stores.upcomingEvents(orgId) };
+    return { ...store, ...(await this.stores.upcomingEvents(orgId)) };
   }
 
   @Get('events/:eventId')

@@ -20,7 +20,8 @@ import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
 import { VenueStep } from '@/modules/shows/components/venue-step';
-import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, startOf, type Step, STEPS, toBody } from '@/modules/shows/helpers/event-form';
+import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, type Step, STEPS, toBody, zoneOf } from '@/modules/shows/helpers/event-form';
+import { startOf } from '@/modules/shows/helpers/form-times';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { type News, tell } from '@/modules/shows/helpers/news';
@@ -196,7 +197,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
         setAsking(false);
         if (error instanceof ApiError && error.code === 'event.starts_in_past') {
           // Its clock counts, not this one: by that clock the start is over, which leads back to the first step
-          setNow(startOf(form, venue)!);
+          setNow(startOf(form, zoneOf(venue))!);
           leaveField('details');
         } else {
           announceFailed(about, says, error);

@@ -39,7 +39,7 @@ export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 /** Payouts are in this currency only. */
 export const PAYOUT_CURRENCY = 'INR';
-/** An event is paid out this long after it starts, which leaves time to refund one that did not take place. */
+/** An event is paid out this long after it ends (`endOf`), which leaves time to refund one that did not take place. */
 export const PAYOUT_DELAY_DAYS = 2;
 /** Nothing is paid for this long after bank details change, so a stolen login cannot redirect a payout unnoticed. */
 export const PAYOUT_COOLING_HOURS = 24;

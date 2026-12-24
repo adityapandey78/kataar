@@ -4,6 +4,8 @@ export const MAX_EVENT_NAME = 160;
 export const MAX_EVENT_DESCRIPTION = 2_000;
 /** What an organizer calls an event when none of our types fits. */
 export const MAX_SUGGESTED_TYPE = 40;
+/** From the start of an event to its end. The organizer's money waits that long. */
+export const MAX_EVENT_DAYS = 366;
 export const MAX_TICKET_NAME = 80;
 export const MAX_TICKET_TYPES = 50;
 export const MAX_TICKETS_PER_HOLD = 50;
