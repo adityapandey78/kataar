@@ -53,6 +53,9 @@ export function clampDay(day: string, { min, max }: Limits): string {
 
 const words = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(utc(day));
 
+/** "Saturday" */
+export const weekdayName = (day: string) => words(day, { weekday: 'long' });
+
 /** "Sat 10 January 2027" */
 export const dayInWords = (day: string) => `${words(day, { weekday: 'short' })} ${words(day, { day: 'numeric', month: 'long', year: 'numeric' })}`;
 

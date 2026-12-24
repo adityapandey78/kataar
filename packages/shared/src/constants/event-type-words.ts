@@ -1,6 +1,6 @@
-import type { EventType } from '@kataar/shared';
+import type { EventType } from './event-types.ts';
 
-/** Only for the organizer's choice. `words` find a type: what people call it, in more than one language. `tells` apart two that people mix up. */
+/** For the organizer's choice and for the search. `words` find a type: what people call it, in more than one language. `tells` apart two that people mix up. */
 export const TYPE_WORDS: Readonly<Record<EventType, { words: string; tells?: string }>> = {
   'film-and-pop': { words: 'bollywood, kollywood, tollywood, mollywood, film songs, playback, old songs, retro, orchestra, ganamela, tribute, live band, punjabi' },
   'indie-and-rock': { words: 'gig, band, metal, alternative, fusion, acoustic, singer songwriter' },

@@ -1,13 +1,37 @@
 @layer components {
-  .explore-search {
-    display: block;
-    margin-top: 1.25rem;
+  /* A sentence whose words can be pressed */
+  .explore-title {
+    /* The second keeps the longest word on one line of a phone */
+    font-size: min(clamp(2.625rem, 12.4vw, 4rem), 158vw / var(--letters));
+    line-height: 1.06;
+    overflow-wrap: anywhere;
   }
-  .explore-chips {
-    margin: 1rem -1.25rem 0;
-    padding: 0.25rem 1.25rem;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .explore-title[data-long] {
+    font-size: min(clamp(2.125rem, 10.4vw, 3.5rem), 158vw / var(--letters));
+  }
+  .explore-tools {
+    display: flex;
+    gap: 0.625rem;
+    margin-top: 1.5rem;
+  }
+  .explore-search {
+    flex: 1;
+    min-width: 0;
+    max-width: 34rem;
+  }
+  .explore-more {
+    flex: none;
+    min-height: 3.25rem;
+  }
+  .explore-number {
+    display: grid;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--color-rani);
+    color: var(--color-canvas);
+    font-size: 0.875rem;
   }
   /* A chip is a small ticket: bitten on both sides */
   .explore-chip {
@@ -28,7 +52,11 @@
       background-color 140ms ease,
       transform 140ms var(--ease-out);
   }
-  .explore-chip[aria-current] {
+  /* In a popup, which has the colour of a chip itself */
+  .drop .explore-chip:not(:has(:checked)) {
+    background: color-mix(in oklab, var(--color-ink) 8%, transparent);
+  }
+  .explore-chip:has(:checked) {
     background: var(--color-ink);
     color: var(--color-canvas);
   }
@@ -36,23 +64,17 @@
     transform: scale(0.96);
   }
   /* The mask would cut an outline off, so the focus is drawn inside */
-  .explore-chip:focus-visible {
+  .explore-chip:is(:focus-visible, :has(:focus-visible)) {
+    outline: 2px solid var(--color-ink);
     outline-offset: -4px;
   }
-  .explore-chip[aria-current]:focus-visible {
+  .explore-chip:has(:checked:focus-visible) {
     outline-color: var(--color-canvas);
   }
   @media (hover: hover) and (pointer: fine) {
-    .explore-chip:hover:not([aria-current]) {
+    .explore-chip:hover:not(:has(:checked)) {
       background: color-mix(in oklab, var(--color-lifted), white 12%);
     }
-  }
-  .explore-filters {
-    display: flex;
-    gap: 0.5rem;
-    /* A fieldset is otherwise as wide as its words */
-    min-width: 0;
-    margin-top: 0.75rem;
   }
   .explore-results {
     transition: opacity 160ms ease;
@@ -61,55 +83,23 @@
     opacity: 0.4;
   }
 
+  /* What narrows the list stays in reach while it scrolls */
   @media (max-width: 63.99rem) {
-    /* What narrows the list stays in reach while it scrolls */
-    .explore-search,
-    .explore-filters {
+    .explore-tools {
       position: sticky;
       z-index: 20;
-      margin-inline: -1.25rem;
-      padding-inline: 1.25rem;
-      background: var(--color-canvas);
-    }
-    .explore-search {
       top: 0;
-      padding-block: 0.5rem;
-    }
-    .explore-filters {
-      top: 4.5rem;
-      margin-top: 0.25rem;
-      padding-block: 0.25rem 0.625rem;
-    }
-    /* Three fit while nothing is set. A long value makes the row slide rather than cutting words short. */
-    .explore-filters {
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .explore-filters > * {
-      flex: none;
-    }
-    .explore-filters .pill {
-      padding: 0 1.875rem 0 0.8125rem;
-      background-position:
-        right 0.9375rem center,
-        right 0.5625rem center;
-      font-size: 1rem;
+      margin: 0.75rem -1.25rem 0;
+      padding: 0.5rem 1.25rem;
+      background: var(--color-canvas);
     }
   }
   @media (min-width: 64rem) {
-    .explore-search {
-      float: right;
-      width: 24rem;
-      margin-top: 1rem;
+    .explore-title {
+      font-size: clamp(4rem, 5.8vw, 5.25rem);
     }
-    .explore-chips {
-      clear: both;
-      margin: 0;
-      padding: 2rem 0 0;
-      overflow: visible;
-    }
-    .explore-filters {
-      margin-top: 1rem;
+    .explore-title[data-long] {
+      font-size: clamp(3.25rem, 4.8vw, 4.5rem);
     }
   }
 }

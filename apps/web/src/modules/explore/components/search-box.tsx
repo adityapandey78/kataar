@@ -45,7 +45,7 @@ export function SearchBox({ value, onSearch }: { value: string; onSearch(q: stri
           ref={box}
           hideLabel
           label="Search"
-          placeholder="Event, venue, city or organizer"
+          placeholder="Event, place or trek"
           maxLength={MAX_SEARCH}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}

@@ -196,11 +196,11 @@ rendered on the server, so links and search engines work.
 
 | Order | Block | Exact content |
 |---|---|---|
-| 1 | Heading and search | "What's on", or "What's on in {city}". Search box: label "Search", placeholder "Event, venue, city or organizer" |
-| 2 | Categories | One row of chips: All, then the twelve with a name. One at a time |
-| 3 | Filters | City, When, Price, and Sort at the far end |
+| 1 | Title | A sentence whose words can be pressed: "What's on across India, any day", "Comedy in Pune, this weekend", "This weekend in Pune, all events". What is not set stands last, in grey. Under it one sentence about the category, or the dates that "this weekend" means |
+| 2 | What a word opens | "What would you like to do?": the categories with events here, the fullest first, each with its count. "Which city?": a box "City or suburb", then the cities with events. "When?": the usual days, or a calendar. On a phone a sheet from below |
+| 3 | Search and "Filters" | Box with the placeholder "Event, place or trek". "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
 | 4 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
-| 5 | Count | "{total} events", and "Clear filters" when any is set |
+| 5 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
 | 6 | Results | Cards, 4 to a row on wide, 3 on medium, 2 on a phone. 24 at a time |
 | 7 | More | "Show more" while `nextCursor` is set |
 
@@ -212,14 +212,15 @@ never an error.
 | Filter | Choices | In the address | To the API |
 |---|---|---|---|
 | Search | free text, 80 characters at most | `q=` | `q` |
-| Category | All and twelve | `category=music` | `category` |
-| City | "Every city", then `cities` from the answer. With search inside above 10 | `city=Jaipur` | `city` |
-| When | Any date, Today, Tomorrow, This weekend, Next 7 days, Choose dates | `when=today`, `tomorrow`, `weekend`, `week`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
+| Category | All events, and those of the twelve that have events | `category=music` | `category` |
+| City | "Across India", then `counts.cities` from the answer. Typing finds every city we know, also by a suburb, another name or its state | `city=Jaipur` | `city` |
+| When | Any day, Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates | `when=today`, `tomorrow`, `weekend`, `next-weekend`, `week`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
 | Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500 | `price=free`, `500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
-| Sort | Soonest first, Lowest price first | `sort=price` | `sort` |
+| Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `new` | `sort` |
 
 - Days are days in India (`Asia/Kolkata`), whatever the device says. The weekend is Saturday and Sunday; on a Sunday it is what is left of today.
 - A filter applies at once. Typing waits 350 ms, or Enter. Typing replaces the history entry, a filter adds one.
+- The search looks for every word: in names of events, venues, cities and stores, for cities by all their names, and for what an event is ("dandiya"). `docs/decisions/phase-5.5.md`, D16.
 - "Place" is covered by City and by search, which matches venue names. A venue's name on an event page leads to `/explore?q={venue}`.
 - The cursor is not in the address. Changing any filter starts at the top.
 
@@ -240,15 +241,15 @@ never an error.
 
 | State | What is shown |
 |---|---|
-| Loading | On opening: heading, search and filters stand there at once, and eight blank sheets where the posters will be. Categories can be pressed; the search and the lists only when the events are there, because the page that brings them would lose what was typed. After a filter: old results stay, dimmed, the count says "Looking", and no blank sheets |
-| Nothing matches | "Nothing matches that", "One of these is too picky. Tap it to take it away." With a single filter only the second sentence. Then the set filters as chips with a cross each, and "Clear filters". When a city is set as well as something else: "Look in every city" |
+| Loading | On opening: heading, search and filters stand there at once, and eight blank sheets where the posters will be. Nothing can be pressed or typed until the events are there, because the page that brings them would lose it. After a filter: old results stay, dimmed, the count says "Looking", and no blank sheets |
+| Nothing matches | Why, and the way out: "Nothing for "raga" in Pune", "But 3 events in other cities.", "Look in every city". "Nothing under Food in Pune right now", with what else there is. "A quiet Wednesday in Pune", "See any day". When several things stand in the way: "Nothing with these filters", "Tap one to take it away.", and each with a cross. All of them in `apps/web/src/modules/explore/helpers/nothing.ts` |
+| A city nobody knows | "What's on somewhere", "We do not know this city yet", "See every city". What the address says is not repeated in the title |
 | No events at all | "Nothing on sale right now", "An empty stage. New events show up here as organizers add them." |
 | Error | The message and "Try again" where the results were. Filters stay as set |
 | Block 4 fails | Left out without a word |
 | "Show more" fails | Message beside the button, results stay |
 
-**Phone order:** 1 to 7. The chips scroll sideways. City, When and Price stay as three buttons showing their value ("Jaipur", "This weekend"),
-and open as sheets from below. Sort moves to the count line. Search and the filter row stay at the top while scrolling.
+**Phone order:** 1 to 7. Every word of the title and "Filters" open as sheets from below. The search and "Filters" stay at the top while scrolling.
 
 ### 2.4 The event page and the way back
 
@@ -671,7 +672,7 @@ New venue form:
 | Field | Control | Rule | Message |
 |---|---|---|---|
 | Venue name | text, 120 | needed | Give the venue a name. |
-| City | select with search over the 30 or so largest Indian cities plus those of own venues, and "Use '{typed}'" at the end | needed, 80 at most | Choose the city, so buyers nearby can find it. |
+| City | select with search over the 193 cities of our list with their suburbs, also found by their other names, plus those of own venues, and "Use '{typed}'" at the end | needed, 80 at most | Choose the city, so buyers nearby can find it. |
 | Sections | list, starts with one named "Main floor", "Add a section", 20 at most here | at least 1 | A venue needs at least one section. |
 | Section name | text, 80 | needed, no two alike | Name this section. / Two sections are called {name}. |
 | Kind | two choices side by side: "Standing or free seating", "Numbered seats" | default the first | none |
@@ -1021,7 +1022,7 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 
 | Route | Guard and permission | State |
 |---|---|---|
-| `GET /v1/discover` | public | exists. `q`, `category`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `total`, `cities`, `nextCursor` |
+| `GET /v1/discover` | public | exists. `q`, `category`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `counts` (total, cities and categories, with the first page only), `nextCursor`, `now` |
 | `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
 | `GET /v1/venues/:id` | Principal, any member | exists. With rows, placements and stage |
 | `PUT /v1/venues/:id/map` | `catalog.write`, writes `venue.map_changed` | Every section's placement and the stage, or no sections for no map. 422 `venue.map_incomplete`, `venue.unknown_section`, `venue.invalid_placement` |
@@ -1031,7 +1032,7 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 **Added for these screens** (both exist):
 
 1. **`left: 'many' | 'few' | 'none'` on each event of `GET /v1/discover` and `GET /v1/store/:slug`.** `none` when nothing is free, `few` at 10% of capacity or less, the same rule as "Nearly gone".
-   A word and not a number, so it can be up to 30 seconds old and says nothing about an organizer's sales. Without it the list sends people to sold-out events.
+   A word and not a number, so it can be up to 45 seconds old and says nothing about an organizer's sales. Without it the list sends people to sold-out events.
    `GET /v1/store/:slug/events/:id` answers `hasMap`, so that the page can keep the map's place from the start.
 2. **`PUT /v1/events/:id`, for drafts only,** `catalog.write`, same body and rules as `POST /v1/events`, replacing ticket types as well. Not a draft: 409 `event.not_draft`. It locks the
    row, as publishing does, refuses a `version` that is no longer the current one, and writes `event.updated` to the audit log.
@@ -1223,6 +1224,7 @@ created and do not move at later starts.
 | Arjun Hegde | organizer@slow-hands.test | Owner of Slow Hands Studio |
 
 **Events on sale: 27,** more than a page, so "Show more" appears. Six cities, four stores, something under every category. All names are invented.
+After the start it adds 558 more from 12 stores all over India, of every kind (`apps/web/demo/india-events.ts`).
 Two of them are not in the table, because they open later: One Night, No Encore (`rang-bhavan`) opens 5 minutes after each start of the demo and has a waiting room, where 600
 invented people join and are called with whoever tries it (`apps/web/demo/queue.ts`). First Mango Festival opens days later, without one.
 "New" is not in `shows.ts` yet. Layout: S is one standing section, C is one block of numbered chairs, P is the playhouse with stalls and circle.
@@ -1307,10 +1309,11 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
 
 | Where | Field | Control | Choices and default |
 |---|---|---|---|
-| Explore | City | select, search above 10 | Every city (default), then cities |
-| Explore | When | select, then date range | Any date (default), Today, Tomorrow, This weekend, Next 7 days, Choose dates |
-| Explore | Price | select | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
-| Explore | Sort | select | Soonest first (default), Lowest price first |
+| Explore | City | word of the title, list with a box | Across India (default), then cities |
+| Explore | What | word of the title, tiles | All events (default), then categories |
+| Explore | When | word of the title, list, then date range | Any day (default), Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates |
+| Explore | Price | one of several, under "Filters" | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
+| Explore | Sort | one of several, under "Filters" | Soonest first (default), Lowest price first, Newly added |
 | Create event | What is it? | select with search | none chosen |
 | Create event | Date, Start time | date picker, time picker | none chosen |
 | Create event, new venue | City | select with search, own text allowed | none chosen |

@@ -1,7 +1,7 @@
-import { DISCOVER_SORTS, EVENT_CATEGORIES, MAX_SEARCH } from '@kataar/shared';
+import { cityNamed, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, MAX_SEARCH } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
 import { addDays, type DayRange, rangeInWords, readRange, todayIn, weekday } from '@/common/helpers/calendar';
-import { type Filters, NAMED_DAYS, type NamedDays, type Price, PRICES, type Results } from '@/modules/explore/types';
+import { type Filters, NAMED_DAYS, type NamedDays, type Price, PRICES } from '@/modules/explore/types';
 
 const PAGE_SIZE = 24;
 /** India has one timezone and no summer time. */
@@ -74,19 +74,25 @@ export function daysOf(when: NamedDays, now: number): DayRange {
       const sunday = addDays(today, SUNDAY - weekday(today));
       return { from: weekday(today) === SUNDAY ? sunday : addDays(sunday, -1), to: sunday };
     }
+    case 'next-weekend': {
+      const saturday = addDays(today, SUNDAY - weekday(today) + 6);
+      return { from: saturday, to: addDays(saturday, 1) };
+    }
     case 'week':
       return { from: today, to: addDays(today, 6) };
   }
 }
 
-/** A city we can name in a title. An address can say anything, so it has to be one with something on sale. */
-export function knownCity(city: string | null, cities: string[], results: Pick<Results, 'total'> | null): string | null {
+/** A city we can name in a title. An address can say anything, so it has to be one we know, or one with something on sale. */
+export function knownCity(city: string | null, withEvents: { name: string }[]): string | null {
   if (!city) return null;
-  return cities.find((name) => name.toLowerCase() === city.toLowerCase()) ?? (results && results.total > 0 ? city : null);
+  return cityNamed(city)?.name ?? withEvents.find(({ name }) => name.toLowerCase() === city.toLowerCase())?.name ?? null;
 }
 
-export const WHEN_NAMES: Readonly<Record<NamedDays, string>> = { today: 'Today', tomorrow: 'Tomorrow', weekend: 'This weekend', week: 'Next 7 days' };
+export const WHEN_NAMES: Readonly<Record<NamedDays, string>> = { today: 'Today', tomorrow: 'Tomorrow', weekend: 'This weekend', 'next-weekend': 'Next weekend', week: 'Next 7 days' };
 export const PRICE_NAMES: Readonly<Record<Price, string>> = { free: 'Free', '500': 'Up to ₹500', '1000': 'Up to ₹1,000', '2500': 'Up to ₹2,500' };
+
+export const SORT_NAMES: Readonly<Record<DiscoverSort, string>> = { soonest: 'Soonest first', price: 'Lowest price first', new: 'Newly added' };
 
 export interface SetFilter {
   key: keyof Filters;
@@ -98,17 +104,28 @@ export interface SetFilter {
 /** What narrows the list, in the order of the page. The sort does not: it hides nothing. */
 export function setFilters(filters: Filters): SetFilter[] {
   const { q, category, city, when, price } = filters;
-  const names: [keyof Filters, string | null][] = [
+  return named(filters, [
     ['q', q ? `"${q}"` : null],
     ['category', category && CATEGORIES[category].many],
     ['city', city],
     ['when', whenName(when)],
     ['price', price && PRICE_NAMES[price]],
-  ];
-  return names.flatMap(([key, name]) => (name ? [{ key, name, without: { ...filters, [key]: NO_FILTERS[key] } }] : []));
+  ]);
 }
 
-function whenName(when: Filters['when']): string | null {
+/** What is set, and seen neither in the title nor in the search. */
+export function extras(filters: Filters): SetFilter[] {
+  const { price, sort } = filters;
+  return named(filters, [
+    ['price', price && PRICE_NAMES[price]],
+    ['sort', sort === NO_FILTERS.sort ? null : SORT_NAMES[sort]],
+  ]);
+}
+
+const named = (filters: Filters, names: [keyof Filters, string | null][]): SetFilter[] =>
+  names.flatMap(([key, name]) => (name ? [{ key, name, without: { ...filters, [key]: NO_FILTERS[key] } }] : []));
+
+export function whenName(when: Filters['when']): string | null {
   if (when === null) return null;
   return typeof when === 'string' ? WHEN_NAMES[when] : rangeInWords(when);
 }

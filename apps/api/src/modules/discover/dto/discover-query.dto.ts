@@ -1,11 +1,13 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, type EventCategory, MAX_CITY, MAX_SEARCH } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
+const MAX_CURSOR = 120;
+
 export class DiscoverQueryDto {
-  /** Part of the name of an event, a venue, a city or an organizer. */
+  /** Every word must be found: in the name of the event, its venue, city or organizer, or in what kind of event it is. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -16,6 +18,7 @@ export class DiscoverQueryDto {
   @IsIn(EVENT_CATEGORIES)
   category?: EventCategory;
 
+  /** By any name of the city or of a suburb. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -51,8 +54,9 @@ export class DiscoverQueryDto {
   @Max(100)
   limit = 24;
 
-  /** The id of the last event already seen. */
+  /** The `nextCursor` of the page before, for the same question. */
   @IsOptional()
-  @IsUUID()
+  @IsString()
+  @Length(1, MAX_CURSOR)
   cursor?: string;
 }

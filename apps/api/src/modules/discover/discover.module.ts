@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { DiscoverController } from '@/modules/discover/controllers/discover.controller.js';
 import { DiscoverService } from '@/modules/discover/services/discover.service.js';
+import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** What is on sale in every store, for someone who does not know which one yet. */
-@Module({ controllers: [DiscoverController], providers: [DiscoverService, PlacesLeftService], exports: [PlacesLeftService] })
+@Module({ controllers: [DiscoverController], providers: [DiscoverService, KeptAnswersService, PlacesLeftService], exports: [PlacesLeftService] })
 export class DiscoverModule {}

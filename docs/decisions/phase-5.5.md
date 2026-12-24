@@ -29,8 +29,7 @@ flowchart LR
   Organizer -->|"picture, signed address"| Private[(private storage)]
   Private --> Worker -->|"checked, drawn again, three sizes"| Public[(public storage)] --> CDN --> Buyer
   API --> Postgres[(Postgres)]
-  Buyer -->|"search, filters, cursor"| API
-  API <-->|"an answer kept for 15 s"| Valkey[(Valkey)]
+  Buyer -->|"search, filters, cursor"| API["API, which keeps an answer for 15 s"]
   Buyer -->|"hold, with the total they saw"| API
 ```
 
@@ -62,15 +61,15 @@ Every one has its organization's row security and its event in the key. Explore 
 
 | What | Choices, first is the default | Address |
 |---|---|---|
-| Search | Every word must be found, in the event, venue, city, store or a performer | `q=` |
-| Category | All, then any number of the twelve with a name | `category=music,comedy` |
-| City, When, Price | As today. Bangalore and Bengaluru are one city | `city=`, `when=`, `price=` |
+| Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. Later in a performer too | `q=` |
+| Category | All, then one of the twelve with a name (D16) | `category=music` |
+| City, When, Price | Bangalore and Bengaluru are one city, and Thane is part of Mumbai | `city=`, `when=`, `price=` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `sort=new` |
 
 "Or" within one filter, "and" between filters. The page ignores what it does not know, the API refuses it. Orders and Activity get dates. Neither gets a choice of sort: newest first is the
 question people have, and the report can be sorted in a spreadsheet.
 
-**Cursor:** it carries the values of the last event (`p.<paise>.<start>.<id>`), not only its id. Today the place is looked up again, and once a price has moved in between, events are left out without a word.
+**Cursor:** it carries the values of the last event and the moment of the first page (`price.<now>.<paise>.<start>.<id>`), not only its id. So a price that moves or an event that begins between two pages leaves no other event out. The event whose price rose comes a second time, at its new place, and the website shows it once. One whose price fell behind the reader is not seen until the list is loaded again.
 
 **Lists on screen:** the next 24 load by themselves twice, then "Show more". One rule for every list, phones too. After an error nothing asks again by itself. The count is spoken, the button moves the
 keyboard to the first new entry, and the foot of the page can be reached.
@@ -112,7 +111,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **A deleted picture** leaves its events by itself, and the drawn poster is back.
 
 ### D6. Explore stays on today's tables, with answers kept for 15 seconds
-- **Decision:** the same question reaches the database once in 15 seconds, however many ask. That carries us to about 10,000 events on sale.
+- **Decision:** the same question reaches the database once in 15 seconds for each API process, however many ask. That carries us to about 10,000 events on sale.
 - **Designed, and left out for now:** a table of its own for Explore, one row for each event on sale. It brings an answer at 100,000 events from 594 ms to 30 ms, but it breaks two of our rules and can be built from what is there on any day.
   **Build it** at 10,000 events on sale, or when an answer that was not kept takes more than 150 ms for one in twenty.
 - **No index helps before that:** row security comes first in Postgres, and keeps it from using one for text.
@@ -158,7 +157,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 ### D11. One category from one type
 - **Decision:** the organizer picks one of 62 types ("Trek", "Garba night"). The type decides the category, and later the questions in the form. 13 categories: the nine of today, and Nightlife, Outdoors, Food and Exhibitions.
   Language, price and level are filters and not categories.
-- **Where:** the list with each type's category is in `packages/shared/src/constants/event-types.ts`. What the types are called only the website knows (`apps/web/src/common/constants/event-types.ts`), and the words that find them only the organizer's form (`apps/web/src/modules/shows/constants/type-words.ts`), so buyers do not download them.
+- **Where:** the list with each type's category is in `packages/shared/src/constants/event-types.ts`. What the types are called and the words that find them stand beside it (`event-type-names.ts`, `event-type-words.ts`) since the search needs them too (D16). Buyers do not download the words.
   A type without a name fails the typecheck. No table and no admin page: a new type is one entry and a release.
 - **Stored** in `events.type` as text, not as a Postgres enum, so a new type needs no migration. `events.category` stays and is written from the type, so every list and index goes on as before.
 - **Seven types show in a second category** (Garba also under Dance). We decide that, never the organizer, and it is worked out when somebody asks, not stored.
@@ -184,7 +183,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 ### D14. The title is the control, and lists are days
 - **Decision (owner, 2026-12-24):** "Comedy in Pune, this weekend" is the page, its address, and what one presses to change it. Events stand under their day and not in a grid of posters. The strokes of the queue take the shape of the category.
   All of it in `docs/listing/ux.md`.
-- **Tried first:** five people get the mock-up before the title is built (R1.3). If they do not see that it can be pressed, three buttons stand under it, and the rest stays.
+- **Not tried with people yet.** Five were to get the mock-up before the title was built. It was built first, at the owner's word (R1.3). If they do not see that it can be pressed, three buttons stand under it, and the rest stays.
 
 ### D15. An event has an end
 - **Decision (2026-12-24):** three new times, all of them optional in the API: `ends_at`, `doors_at` and `sales_end_at`. An event of several days on one ticket is one event with a later end.
@@ -207,9 +206,28 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Once it is on sale, the times stay,** as the date does: people bought at them, and an earlier end would pay the organizer sooner. An end is at most a year after the start, because the money waits for it.
 - **Proven by** a festival of three days that sells on its second day and is paid two days after its last (`payouts.e2e.test.ts`), the same in Explore, the store, the gate and the entry codes, and in the browser a festival of two days from the form to its page, and a page left open until its event was over.
 - **Found on the way:** a buyer whose earlier hold had run out was told that they still held tickets, when in truth sales had ended. The end of sales is now looked at first.
-- **Limits:** an event on sale from before this step gets no end any more. An event that starts while somebody turns the pages of Explore can show twice, once at its time and once among those that are running. Opening hours come with the questions for exhibitions (R2.4).
+- **Limits:** an event on sale from before this step gets no end any more. Opening hours come with the questions for exhibitions (R2.4).
 - **Rolling it out:** code from before this step pays and sells by the start alone. So every API and worker process is replaced before the form that sends ends is out, and whoever goes back to an older version stops the daily payouts first.
 - **Alternative:** an end for every event, with a guess for the old ones. Then a page would tell buyers a time that nobody ever said.
+
+### D16. Search understands places and kinds
+- **Decision (2026-12-25):** every word must be found, and a word is found where a person would look: in the name of the event, venue, city or store, as a city or one of its suburbs, or as a word for what it is. "garba navi mumbai" and "raga pune" work.
+- **Cities are one list for all of India:** 193 cities in the 36 states and union territories, with their other names (Bangalore, Calcutta) and suburbs (Thane, Gurugram). The plan said about 35; the owner asked for the whole country. An event keeps the
+  place its organizer wrote. Search, filter, title and counts use our name for it. A place outside the list works too, under the name its organizer gave it. Where: `packages/shared/src/constants/cities.ts`.
+- **What a word means** is worked out once, in `apps/api/src/modules/discover/domain/search-terms.ts`. The whole name of a kind counts before the beginning of a word. Otherwise "garba" also finds classes that only share a word with it.
+- **Words are matched from their beginning.** "art" is no part of "party". Small words such as "in" are left out, and eight words are the most.
+- **Each choice is counted without itself.** So the list of cities says how much of this category is on elsewhere, and the list of categories how much else is on in this city.
+- **An answer is kept for 15 seconds** (D6), in the memory of each API process, and at most 500 of them. Not in Valkey as first built: strangers choose the questions, and with many they could fill the Valkey that runs the waiting room.
+  The price: each process asks the database for itself, a new event shows up to 15 seconds late, and "few left" is up to 45 seconds old (phase 4 remembers it for 30).
+- **The answer changed its shape:** `counts` with the total, cities and categories, and only with the first page. `/v1/discover` is private and not in the SDK, so only our own website had to follow. API and website are rolled out together, the API first.
+- **One category at a time,** not several as planned: the title is a sentence and holds one. The kinds in it find the rest: "standup improv" needs no second category.
+- **What the title does not say** stands under "Filters": the price and the order. What is set there also stands beside the count, each with a cross.
+- **An empty list says why,** and what there is instead: "Nothing for raga in Pune. But 3 events in other cities." An address with a city nobody knows is never repeated in large letters.
+- **Measured** with 588 events in the demo, one question at a time: 9 to 36 ms. At 10,000 events it is not measured (section 8).
+- **Many different questions** are not kept from one another. The public pages have four database connections in each process, so somebody who asks something new all the time, from a few addresses, can slow Explore down until it answers "very busy". Buying has connections of its own and goes on. The bot check and a limit in front of the API (phase 8) are for that.
+- **A city is what its organizer typed.** A made-up one can stand in the title while its event is on sale. Kataar's yes before Explore shows an organizer (R1.8) is what stops that.
+- **Limits:** only in the Latin script, and without typing mistakes. Suggestions while typing come with R1.4. The words of the title are plain text until their code is there; a press before that is remembered (`common/helpers/early-press.ts`).
+- **Alternative:** a search service. D6 says when.
 
 ## 5. Order of work
 
@@ -219,7 +237,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 |---|---|---|---|
 | **1. What's on in your city** | R1.1 Categories and types | new | Built (2026-12-24) |
 | | R1.2 End times (D15) | 2 | Built (2026-12-24) |
-| | R1.3 Search, cities with their other names and suburbs, the title as control | 4 | |
+| | R1.3 Search, cities with their other names and suburbs, the title as control (D16) | 4 | Built (2026-12-25) |
 | | R1.4 Addresses for city, category and period, sitemap, event data | new, part of 10 | |
 | | R1.5 What a buyer has to know | 8 | |
 | | R1.6 Pictures | 9, 10 | |
@@ -298,3 +316,4 @@ API today; the language setting of the production database.
 - How common each kind of ticket is in India is a judgement from a few listings. Tax and the duties of a marketplace come from summaries, and need an accountant and a lawyer.
 - That two buyers can stop each other in step 1, and that "sold out" can stick (D3), is read from the code and not reproduced.
 - Search in Hindi, Tamil and other scripts was read about and not tried.
+- The search at 10,000 events, on a real phone, in Safari and with a screen reader.

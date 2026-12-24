@@ -179,6 +179,38 @@
     outline-offset: -2px;
   }
 
+  /* What a word in a title opens. Before the sheet, which takes its size away on a phone */
+  .drop.choices {
+    width: 24rem;
+    max-height: min(32rem, var(--room, 100vh)) !important;
+    overflow-y: auto;
+  }
+  /* A list with a box over it scrolls under it */
+  .drop.choices:has(.drop-search) {
+    overflow: hidden;
+  }
+  .drop-tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.375rem;
+  }
+  @media (min-width: 64rem) {
+    .drop.choices:has(.drop-tiles) {
+      width: 34rem;
+      max-height: min(36rem, var(--room, 100vh)) !important;
+    }
+    .drop-tiles {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  .drop-tiles .drop-option {
+    padding: 0.75rem;
+    background: color-mix(in oklab, var(--color-ink) 5%, transparent);
+  }
+  .drop-tiles .drop-option::after {
+    top: 1.25rem;
+  }
+
   /* A sheet from below, also on a phone that lies on its side. `!important`, because the library writes the place it found on the element. The shade is a shadow; a press on it lands on what the library lays over the page. */
   @media (max-width: 39.99rem), ((pointer: coarse) and (max-height: 30rem)) {
     .drop.drop {
@@ -229,6 +261,38 @@
     }
   }
 
+  /* A word in a sentence that opens what it can be changed to */
+  .title-word {
+    display: inline-block;
+    min-height: 2.75rem;
+    max-width: 100%;
+    font: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, currentColor 38%, transparent);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.13em;
+  }
+  .title-word::after {
+    content: "";
+    display: inline-block;
+    width: 0.17em;
+    height: 0.17em;
+    margin: 0 0.06em 0.16em 0.16em;
+    border: solid currentColor;
+    border-width: 0 0.055em 0.055em 0;
+    transform: rotate(45deg);
+  }
+  .title-word[data-any] {
+    color: var(--color-mute);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .title-word:hover {
+      text-decoration-color: currentColor;
+    }
+  }
   /* The calendar */
   .calendar-turn {
     display: grid;

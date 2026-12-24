@@ -1,5 +1,5 @@
 'use client';
-import { type RefObject, useContext, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useContext, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Autocomplete } from 'react-aria-components/Autocomplete';
 import { Input } from 'react-aria-components/Input';
 import { Label } from 'react-aria-components/Label';
@@ -55,11 +55,31 @@ interface ChoiceProps extends DropLabels {
   onChange(value: string): void;
 }
 
+export const OptionText = ({ label, note }: Pick<Option, 'label' | 'note'>) => (
+  <>
+    <span className="block">{label}</span>
+    {note && <span className="block text-[0.9375rem] leading-snug font-normal text-mute">{note}</span>}
+  </>
+);
+
 /** The library has no empty key, and "any" is one of ours. */
-const keyOf = (value: string) => `=${value}`;
-const valueOf = (key: unknown) => String(key).slice(1);
+export const keyOf = (value: string) => `=${value}`;
+export const valueOf = (key: unknown) => String(key).slice(1);
 /** On a touch screen the box waits for a tap, or the keyboard would cover the list. */
-const hasMouse = () => matchMedia('(pointer: fine)').matches;
+export const hasMouse = () => typeof document !== 'undefined' && matchMedia('(pointer: fine)').matches;
+
+/** A list with a box over it, which has the keyboard while the arrows go through the list. */
+export const Searched = ({ label, asks, typed, onType, children }: { label: string; asks: string; typed: string; onType(typed: string): void; children: ReactNode }) => (
+  <Autocomplete inputValue={typed} onInputChange={onType}>
+    {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- somebody just opened it to type here */}
+    <SearchField aria-label={label} autoFocus={hasMouse()}>
+      <Input placeholder={asks} className="drop-search" />
+    </SearchField>
+    {children}
+  </Autocomplete>
+);
+
+export const NothingListed = ({ children }: { children: ReactNode }) => <p className="px-3 py-3 text-mute">{children}</p>;
 
 /** The list behind every select. */
 export function Choice({ value, shown, search, nothing, startAt = '', find, onChange, label, hideLabel, disabled, ...rest }: ChoiceProps) {
@@ -69,11 +89,10 @@ export function Choice({ value, shown, search, nothing, startAt = '', find, onCh
   const [typed, setTyped] = useState('');
   const options = find(typed).map((option) => ({ ...option, id: keyOf(option.value) }));
   const list = (
-    <ListBox ref={listed} aria-label={label} items={options} className="drop-list" renderEmptyState={() => <p className="px-3 py-3 text-mute">{nothing}</p>}>
+    <ListBox ref={listed} aria-label={label} items={options} className="drop-list" renderEmptyState={() => <NothingListed>{nothing}</NothingListed>}>
       {({ id: key, label: name, note }) => (
         <ListBoxItem id={key} textValue={name} className="drop-option">
-          <span className="block">{name}</span>
-          {note && <span className="block text-[0.9375rem] leading-snug font-normal text-mute">{note}</span>}
+          <OptionText label={name} note={note} />
         </ListBoxItem>
       )}
     </ListBox>
@@ -91,14 +110,10 @@ export function Choice({ value, shown, search, nothing, startAt = '', find, onCh
         <DropNote id={id} {...rest} />
         <DropPopup button={button} title={label}>
           {search ? (
-            <Autocomplete inputValue={typed} onInputChange={setTyped}>
-              {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- somebody just opened it to type here */}
-              <SearchField aria-label={`${search}: ${label}`} autoFocus={typeof document !== 'undefined' && hasMouse()}>
-                <Input placeholder={search} className="drop-search" />
-              </SearchField>
+            <Searched label={`${search}: ${label}`} asks={search} typed={typed} onType={setTyped}>
               {list}
               <StartAt at={keyOf(options.some((option) => option.value === value) ? value : startAt)} list={listed} onGone={() => setTyped('')} />
-            </Autocomplete>
+            </Searched>
           ) : (
             list
           )}

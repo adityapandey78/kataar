@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysOf, discoverQuery, exploreHref, knownCity, NO_FILTERS, parseFilters, setFilters } from '@/modules/explore/helpers/filters';
+import { daysOf, discoverQuery, exploreHref, extras, knownCity, NO_FILTERS, parseFilters, setFilters } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
 
 /** Wednesday 23 December 2026, half past midnight in India, where it is still Tuesday in UTC. */
@@ -32,12 +32,13 @@ describe('parseFilters', () => {
 
 describe('knownCity', () => {
   it.each([
-    ['written our way', 'pune', { total: 0 }, 'Pune'],
-    ['too small for the list, but with events', 'Hampi', { total: 2 }, 'Hampi'],
-    ['nobody has heard of', 'Call 1800 000 now', { total: 0 }, null],
-    ['while the answer failed', 'Hampi', null, null],
-  ])('names a city %s', (_, city, results, expected) => {
-    expect(knownCity(city, ['Goa', 'Pune'], results)).toBe(expected);
+    ['written our way', 'pune', 'Pune'],
+    ['by another name of it', 'Bangalore', 'Bengaluru'],
+    ['by a suburb', 'Thane', 'Mumbai'],
+    ['too small for our list, but with events', 'mohenjo', 'Mohenjo'],
+    ['nobody has heard of', 'Call 1800 000 now', null],
+  ])('names a city %s', (_, city, expected) => {
+    expect(knownCity(city, [{ name: 'Mohenjo' }])).toBe(expected);
   });
 });
 
@@ -65,8 +66,9 @@ describe('daysOf', () => {
     ['Wednesday', '2026-12-23', '2026-12-26', '2026-12-27'],
     ['Saturday', '2026-12-26', '2026-12-26', '2026-12-27'],
     ['Sunday', '2026-12-27', '2026-12-27', '2026-12-27'],
-  ])('knows the weekend on a %s', (_, today, from, to) => {
+  ])('knows the weekend on a %s, and the one after it', (_, today, from, to) => {
     expect(daysOf('weekend', noonOn(today))).toEqual({ from, to });
+    expect(daysOf('next-weekend', noonOn(today))).toEqual({ from: '2027-01-02', to: '2027-01-03' });
   });
 });
 
@@ -91,5 +93,14 @@ describe('setFilters', () => {
     const set = setFilters(filters);
     expect(set.map(({ name }) => name)).toEqual(['Goa', '10 Jan to 12 Jan']);
     expect(set[0]!.without).toEqual({ ...filters, city: null });
+  });
+});
+
+describe('extras', () => {
+  it('names what stands neither in the title nor in the search, the order too', () => {
+    const filters: Filters = { ...NO_FILTERS, q: 'raga', city: 'Goa', when: 'today', price: 'free', sort: 'new' };
+    expect(extras(filters).map(({ name }) => name)).toEqual(['Free', 'Newly added']);
+    expect(extras(filters)[1]!.without).toEqual({ ...filters, sort: 'soonest' });
+    expect(extras({ ...filters, price: null, sort: 'soonest' })).toEqual([]);
   });
 });
