@@ -56,6 +56,8 @@ test('an event leads back to the same place in the list', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 500 });
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   const event = page.getByRole('main').getByRole('listitem').getByRole('link', { name: /Raga at Dawn/ });
+  // Until our font is there, a wider one can break a line above the list, and its place is measured too far down
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await event.evaluate((link) => link.scrollIntoView({ block: 'start', behavior: 'instant' }));
   const before = await page.evaluate(() => scrollY);
   expect(before).toBeGreaterThan(100);
