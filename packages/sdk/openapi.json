@@ -238,6 +238,55 @@
         }
       }
     },
+    "/v1/venues/{id}/place": {
+      "put": {
+        "operationId": "venues.changePlace",
+        "tags": [
+          "venues"
+        ],
+        "summary": "Change the address, the point on the map and the gates of a venue",
+        "description": "All of it is replaced, also while events there are on sale. A ticket shows the gate of its section at once.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangedPlace"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the address, the point on the map and the gates of a venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events": {
       "get": {
         "operationId": "events.list",
@@ -773,6 +822,115 @@
         }
       }
     },
+    "/v1/events/{id}/rules": {
+      "put": {
+        "operationId": "events.changeRules",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change the youngest age, the languages and the terms, also while on sale",
+        "description": "People who already have tickets are not told, so tell them when it matters to them.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "minAge": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null: all ages."
+                  },
+                  "languages": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "hi",
+                        "as",
+                        "bho",
+                        "bn",
+                        "gu",
+                        "kn",
+                        "kok",
+                        "ks",
+                        "ml",
+                        "mr",
+                        "ne",
+                        "or",
+                        "pa",
+                        "sa",
+                        "sd",
+                        "ta",
+                        "te",
+                        "ur"
+                      ]
+                    },
+                    "maxItems": 5
+                  },
+                  "terms": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "minAge",
+                  "languages",
+                  "terms"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the youngest age, the languages and the terms, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/sales": {
       "get": {
         "operationId": "events.sales",
@@ -856,6 +1014,53 @@
                       ]
                     },
                     "suggestedType": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "minAge": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "en",
+                          "hi",
+                          "as",
+                          "bho",
+                          "bn",
+                          "gu",
+                          "kn",
+                          "kok",
+                          "ks",
+                          "ml",
+                          "mr",
+                          "ne",
+                          "or",
+                          "pa",
+                          "sa",
+                          "sd",
+                          "ta",
+                          "te",
+                          "ur"
+                        ]
+                      }
+                    },
+                    "terms": {
                       "anyOf": [
                         {
                           "type": "string"
@@ -957,6 +1162,9 @@
                     "category",
                     "type",
                     "suggestedType",
+                    "minAge",
+                    "languages",
+                    "terms",
                     "holdTtlSeconds",
                     "maxTicketsPerHold",
                     "maxTicketsPerPerson",
@@ -2202,6 +2410,47 @@
             ],
             "description": "Only for an event with neither `type` nor `suggestedType`."
           },
+          "minAge": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99,
+            "description": "Left out: all ages."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "hi",
+                "as",
+                "bho",
+                "bn",
+                "gu",
+                "kn",
+                "kok",
+                "ks",
+                "ml",
+                "mr",
+                "ne",
+                "or",
+                "pa",
+                "sa",
+                "sd",
+                "ta",
+                "te",
+                "ur"
+              ]
+            },
+            "maxItems": 5,
+            "description": "What is spoken or sung."
+          },
+          "terms": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "House rules in your own words. Buyers see them before they pay."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time",
@@ -2404,6 +2653,125 @@
           "sections"
         ]
       },
+      "ChangedPlace": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coordinates": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90,
+                    "description": "Google Maps copies it first."
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "As it is written at the venue, such as \"Gate 4\"."
+                },
+                "coordinates": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90,
+                          "description": "Google Maps copies it first."
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "What helps to find it, such as \"Metro side\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sectionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 100,
+                  "description": "Whose tickets say to enter here. A section has one gate at most."
+                }
+              },
+              "required": [
+                "name",
+                "coordinates",
+                "note",
+                "sectionIds"
+              ]
+            },
+            "maxItems": 40
+          }
+        },
+        "required": [
+          "address",
+          "coordinates",
+          "gates"
+        ]
+      },
       "Checkout": {
         "type": "object",
         "properties": {
@@ -2601,6 +2969,54 @@
               }
             ]
           },
+          "minAge": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: all ages."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "hi",
+                "as",
+                "bho",
+                "bn",
+                "gu",
+                "kn",
+                "kok",
+                "ks",
+                "ml",
+                "mr",
+                "ne",
+                "or",
+                "pa",
+                "sa",
+                "sd",
+                "ta",
+                "te",
+                "ur"
+              ]
+            }
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -2741,6 +3157,9 @@
           "category",
           "type",
           "suggestedType",
+          "minAge",
+          "languages",
+          "terms",
           "startsAt",
           "endsAt",
           "doorsAt",
@@ -3085,6 +3504,47 @@
             ],
             "description": "Only for an event with neither `type` nor `suggestedType`."
           },
+          "minAge": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99,
+            "description": "Left out: all ages."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "hi",
+                "as",
+                "bho",
+                "bn",
+                "gu",
+                "kn",
+                "kok",
+                "ks",
+                "ml",
+                "mr",
+                "ne",
+                "or",
+                "pa",
+                "sa",
+                "sd",
+                "ta",
+                "te",
+                "ur"
+              ]
+            },
+            "maxItems": 5,
+            "description": "What is spoken or sung."
+          },
+          "terms": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "House rules in your own words. Buyers see them before they pay."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time",
@@ -3218,6 +3678,32 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Buyers see it, and Google can show your event with it."
+          },
+          "coordinates": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90,
+                "description": "Google Maps copies it first."
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ]
           },
           "timezone": {
             "type": "string",
@@ -4254,6 +4740,43 @@
               }
             ]
           },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coordinates": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90,
+                    "description": "Google Maps copies it first."
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "timezone": {
             "type": "string",
             "description": "IANA, such as Asia/Kolkata."
@@ -4393,17 +4916,86 @@
                 "rows"
               ]
             }
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "coordinates": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90,
+                          "description": "Google Maps copies it first."
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sectionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "coordinates",
+                "note",
+                "sectionIds"
+              ]
+            }
           }
         },
         "required": [
           "id",
           "name",
           "city",
+          "address",
+          "coordinates",
           "timezone",
           "capacity",
           "stage",
           "createdAt",
-          "sections"
+          "sections",
+          "gates"
         ]
       },
       "WebhookMessage": {

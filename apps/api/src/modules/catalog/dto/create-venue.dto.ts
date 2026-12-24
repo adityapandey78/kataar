@@ -1,7 +1,8 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsTimeZone, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { MAP_EDGE, MAX_CITY, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_VENUE_NAME, SECTION_KINDS, type SectionKind, STAGE_SHAPES, type StageShape } from '@kataar/shared';
+import { MAP_EDGE, MAX_ADDRESS, MAX_CITY, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_VENUE_NAME, SECTION_KINDS, type SectionKind, STAGE_SHAPES, type StageShape } from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
+import { CoordinatesDto } from '@/modules/catalog/dto/change-place.dto.js';
 
 // Shape and size limits only. Business rules (duplicates, seats per row, venue size) live in domain/seat-layout.ts.
 
@@ -110,6 +111,18 @@ export class CreateVenueDto {
   @IsString()
   @Length(1, MAX_CITY)
   city?: string;
+
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @Length(1, MAX_ADDRESS)
+  address?: string;
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CoordinatesDto)
+  coordinates?: CoordinatesDto;
 
   @IsTimeZone()
   timezone!: string;

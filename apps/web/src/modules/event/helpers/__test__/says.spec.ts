@@ -3,7 +3,7 @@ import type { Message } from '@/common/helpers/toast';
 import { ApiError, NoAnswer } from '@/common/services/api';
 import { holdSays, joinSays, whyNotHeld, whyNotJoined } from '@/modules/event/helpers/says';
 
-const EVENT = { name: 'Opening Night', venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' }, sections: [{ id: 'floor', name: 'Floor' }] };
+const EVENT = { name: 'Opening Night', venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata', address: null, coordinates: null, gates: [] }, sections: [{ id: 'floor', name: 'Floor' }] };
 
 const MOST = new ApiError(409, 'hold.person_limit', 'You have 4 tickets for this event, the most for one person.', { max: 4, left: 0 });
 const ONE_MORE = new ApiError(409, 'hold.person_limit', 'You can take 1 more ticket for this event.', { max: 4, left: 1 });

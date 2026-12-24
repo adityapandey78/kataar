@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
 import { EMPTY_SELECTION, letGoInWords, limitInWords, mostInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
-const section = { capacity: 10, ticketType: 'Entry', currency: 'INR' };
+const section = { gateId: null, capacity: 10, ticketType: 'Entry', currency: 'INR' };
 const event: EventDetails = {
   id: 'e',
   name: 'Opening Night',
@@ -12,13 +12,17 @@ const event: EventDetails = {
   status: 'on_sale',
   category: 'music', type: null,
   description: null,
+  minAge: null,
+  languages: [],
+  terms: null,
+  seller: null,
   salesOpenAt: null,
   now: '2027-01-01T00:00:00.000Z',
   waitingRoom: false,
   hasMap: true,
   maxTicketsPerHold: 3,
   maxTicketsPerPerson: null,
-  venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' },
+  venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata', address: null, coordinates: null, gates: [] },
   sections: [
     { ...section, id: 'stalls', name: 'Stalls', kind: 'reserved', priceMinor: 250_000 },
     { ...section, id: 'floor', name: 'Floor', kind: 'general_admission', priceMinor: 99_900 },

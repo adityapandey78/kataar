@@ -55,6 +55,14 @@ export const ROUTES: Route[] = [
     answer: s.venue,
   }),
 
+  route(VenuesController, 'changePlace', {
+    name: 'venues.changePlace',
+    summary: 'Change the address, the point on the map and the gates of a venue',
+    description: 'All of it is replaced, also while events there are on sale. A ticket shows the gate of its section at once.',
+    body: s.changedPlace,
+    answer: s.venue,
+  }),
+
   route(ShowsController, 'list', { name: 'events.list', summary: 'List your events and how they sell', query: s.eventsQuery, answer: s.events }),
   route(EventsController, 'create', { name: 'events.create', summary: 'Create a draft event', body: s.newEvent, answer: s.event }),
   route(EventsController, 'get', { name: 'events.get', summary: 'Read one event as it is set up', answer: s.event }),
@@ -84,6 +92,13 @@ export const ROUTES: Route[] = [
     answer: s.event,
   }),
   route(EventsController, 'describe', { name: 'events.describe', summary: 'Change the description, also while on sale', body: s.newDescription, answer: s.event }),
+  route(EventsController, 'changeRules', {
+    name: 'events.changeRules',
+    summary: 'Change the youngest age, the languages and the terms, also while on sale',
+    description: 'People who already have tickets are not told, so tell them when it matters to them.',
+    body: s.newRules,
+    answer: s.event,
+  }),
   route(ShowsController, 'sales', { name: 'events.sales', summary: 'How one event sells, section by section', answer: s.eventSales }),
   route(EventRoomController, 'figures', { name: 'events.queue', summary: 'The waiting room of an event, in numbers', answer: s.room }),
   route(ShowsController, 'report', { name: 'events.fairness', summary: 'How fair a sale was: tickets for each buyer, the check for bots, and waiting times', answer: s.fairness }),

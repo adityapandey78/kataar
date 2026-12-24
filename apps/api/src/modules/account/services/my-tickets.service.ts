@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNotNull, max, ne, or } from 'drizzle-orm';
 import type { MyTickets } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { coordinatesOf } from '@/common/db/coordinates.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { checkouts, events, holds, organization, refunds, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -12,7 +13,7 @@ const REFUND_NEWS_MS = 30 * 24 * 60 * 60 * 1000;
 // ponytail: the 20 stores bought from last, read one after another; page by store when buyers have more.
 const STORES = 20;
 
-const eventView = { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, doorsAt: events.doorsAt, venue: venues.name, timezone: venues.timezone };
+const eventView = { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone };
 
 /** What one person has bought or is buying, whichever store sold it. */
 @Injectable()

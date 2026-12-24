@@ -141,6 +141,16 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Without coordinates** the link searches for the name and the address.
 - **Checked:** both numbers or none, within their range, and a gate more than 5 km from its venue asks "Is this right?", because two numbers in the wrong order are the usual mistake.
 - **Cost:** gates belong to the venue. An event that opens only some of them says so in its terms for now.
+- **As built (R1.5, 2026-12-25):**
+  - `venue_gates` has the gates, and `venue_sections.gate_id` says who enters where, so a section has one gate by its shape. `PUT /v1/venues/:id/place` replaces address, point and gates as a whole, under a lock on the venue. It never touches a seat.
+  - A ticket reads its gate when it is shown, and is no copy of it. A gate that is moved a day before the show moves on every ticket. Whoever was told by email is not told again: that comes with messages to ticket holders (Phase 6.5).
+  - The email after buying names the gate and the address, and so does the ticket. The store's page tells it before. The email writes both on one line, because an API key can change them and could otherwise put a paragraph of its own into our mail. The email about a refund names no gate.
+  - **Age, languages and terms** can be changed while the event sells, and the audit log keeps what all three were before. Activity shows the age. Nobody's ticket ends with it, so the form tells the organizer to write to those who have one.
+  - An event that says no age reads "All ages". That was the owner's text (`docs/listing/content.md`), and is also what events from before this step now say.
+  - **Who sells** is one profile for each organization (`organizer_profiles`): legal name, address, email, phone, GSTIN. An owner or admin fills it in, no API key can. Until then the event page shows only the store's name; R1.8 asks for it before Explore shows an organizer.
+  - What a profile said before a change stays in the audit log too: somebody may have bought from the name that is gone.
+  - Two people who change a venue's gates at the same time: the later one wins, whole. A version, as events have, comes when a venue has several people looking after it.
+  - The GSTIN is checked by its shape, not by its check digit, until invoices carry it.
 
 ### D9. Short videos
 - **Decision (owner, 2026-12-24):** one video for the event, such as last year's, and one for each performer, such as a greeting. At most 60 seconds and 200 MB, MP4, MOV or WebM.
@@ -276,7 +286,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.3 Search, cities with their other names and suburbs, the title as control (D16) | 4 | Built (2026-12-25) |
 | | R1.4 Addresses for city, category and period, sitemap, event data (D17), suggestions while typing (D18) | new, part of 10 | Built (2026-12-25) |
 | | The row of categories (D19) | asked for by the owner | Built (2026-12-25) |
-| | R1.5 What a buyer has to know | 8 | |
+| | R1.5 What a buyer has to know: age, languages, terms, gates, who sells (D8) | 8 | Built (2026-12-25) |
 | | R1.6 Pictures | 9, 10 | |
 | | R1.7 The city page, "How we order events" | new | |
 | | R1.8 Kataar's yes, reports, off Explore, stop a payout | new | |

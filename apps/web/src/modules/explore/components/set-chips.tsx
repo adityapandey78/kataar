@@ -7,7 +7,7 @@ export const SetChips = ({ set, onChange }: { set: SetFilter[]; onChange(next: F
   <ul aria-label="Filters that are set" className="flex flex-wrap gap-2">
     {set.map(({ key, name, without }) => (
       <li key={key} className="max-w-full">
-        <button type="button" aria-label={`Remove ${name}`} data-name="" className="explore-chip max-w-full gap-2.5" onClick={() => onChange(without)}>
+        <button type="button" aria-label={`Remove ${name}`} data-name="" className="chip max-w-full gap-2.5" onClick={() => onChange(without)}>
           <span className="truncate">{name}</span>
           <Cross className="size-4" />
         </button>

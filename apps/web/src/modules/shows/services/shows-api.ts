@@ -1,6 +1,7 @@
 import type { EventSetup, FairnessReport, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
-import type { EventBody, KindBody } from '@/modules/shows/helpers/event-form';
+import { type EventBody, type KindBody, rulesBody, type RulesForm } from '@/modules/shows/helpers/event-form';
+import { type PlaceForm, toPlaceBody } from '@/modules/shows/helpers/place-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
 
@@ -31,6 +32,8 @@ export function changeOpening(eventId: string, opening: { salesOpenAt: string | 
   return opening.salesOpenAt === null ? changed.catch(unlessOnSale(eventId, 'event.sales_opened')) : changed;
 }
 export const changeType = (eventId: string, kind: KindBody) => api('PUT', `${pathOf(eventId)}/type`, kind);
+/** Also for an event on sale. */
+export const changeRules = (eventId: string, rules: RulesForm) => api('PUT', `${pathOf(eventId)}/rules`, rulesBody(rules));
 export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
 export const fetchFairness = (eventId: string) => api<Json<FairnessReport>>('GET', `${pathOf(eventId)}/fairness`);
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
@@ -38,6 +41,8 @@ export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId)
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);
 export const fetchVenue = (venueId: string) => api<VenueWithMap>('GET', `/v1/venues/${encodeURIComponent(venueId)}`);
 export const createVenue = (body: VenueBody) => api<VenueWithMap>('POST', '/v1/venues', body);
+/** Replaces the address and all gates. */
+export const savePlace = (venueId: string, form: PlaceForm) => api<VenueWithMap>('PUT', `/v1/venues/${encodeURIComponent(venueId)}/place`, toPlaceBody(form));
 /** Without sections: takes the map away. */
 export const saveMap = (venueId: string, body: ReturnType<typeof toMapBody>) => api<VenueWithMap>('PUT', `/v1/venues/${encodeURIComponent(venueId)}/map`, body);
 /** Only while there is none, or the newer map of somebody else would be lost. */

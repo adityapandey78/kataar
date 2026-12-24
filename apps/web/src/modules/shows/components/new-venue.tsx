@@ -1,9 +1,9 @@
 'use client';
 import { type Dispatch, type SetStateAction, useId, useRef } from 'react';
-import { MAX_SECTION_NAME, MAX_VENUE_NAME, type SectionKind } from '@kataar/shared';
+import { MAX_ADDRESS, MAX_SECTION_NAME, MAX_VENUE_NAME, type SectionKind } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
-import { Field } from '@/common/components/field';
+import { Field, TextArea } from '@/common/components/field';
 import { Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { TextButton } from '@/common/components/text-button';
@@ -39,6 +39,15 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
         <Field label="Venue name" value={form.name} maxLength={MAX_VENUE_NAME} autoComplete="off" error={errors.name} onChange={(event) => onChange({ ...form, name: event.target.value })} onBlur={() => leaveField('name')} />
         <Select label="City" value={form.city} options={cityOptions(ownCities)} searchable allowOther placeholder="Choose a city" error={errors.city} onChange={(city) => onChange({ ...form, city })} />
       </div>
+      <TextArea
+        label="Address, optional"
+        rows={2}
+        value={form.address}
+        maxLength={MAX_ADDRESS}
+        autoComplete="off"
+        hint="With it people find the way, and Google can show your event."
+        onChange={(event) => onChange({ ...form, address: event.target.value })}
+      />
       <ul className="grid gap-5">
         {form.sections.map((section, index) => (
           <Section

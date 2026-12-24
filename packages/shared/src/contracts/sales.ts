@@ -1,3 +1,4 @@
+import type { Language } from '../constants/languages.ts';
 import type { RefundReason, RefundStatus } from '../constants/checkout.ts';
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
@@ -66,6 +67,9 @@ export interface ShowSales {
   category: EventCategory;
   type: EventType | null;
   suggestedType: string | null;
+  minAge: number | null;
+  languages: Language[];
+  terms: string | null;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
   /** For all orders of one buyer together. Null: no limit. */

@@ -1,5 +1,7 @@
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
+import type { Language } from '../constants/languages.ts';
+import type { Coordinates, Gate } from './place.ts';
 import type { Placement, Stage } from './seat-map.ts';
 
 /** An organizer's own venues, to choose from. */
@@ -21,12 +23,17 @@ export interface VenueDetails {
   name: string;
   city: string | null;
   timezone: string;
+  /** Null: nobody said, and the map is searched for the name instead. */
+  address: string | null;
+  coordinates: Coordinates | null;
   capacity: number;
   /** Null, like every placement, for a venue without a map. A map may do without a stage. */
   stage: Stage | null;
   createdAt: Date;
   /** Standing sections have no rows. */
   sections: { id: string; name: string; kind: SectionKind; capacity: number; placement: Placement | null; rows: { label: string; seats: number }[] }[];
+  /** In the order they were given. A section belongs to one gate at most. */
+  gates: (Gate & { id: string; sectionIds: string[] })[];
 }
 
 /** An event as its organizer set it up: what creating and changing one answers. */
@@ -40,6 +47,12 @@ export interface EventSetup {
   type: EventType | null;
   /** What its organizer calls it when no type fits. Never shown to buyers. */
   suggestedType: string | null;
+  /** Null: all ages. */
+  minAge: number | null;
+  /** Empty: nobody said, or there are no words in it. */
+  languages: Language[];
+  /** House rules in the organizer's own words. */
+  terms: string | null;
   startsAt: Date;
   /** Null: it does not say. Everywhere it counts, the start stands in (`endOf`). */
   endsAt: Date | null;

@@ -6,6 +6,7 @@ import { ConfirmButton } from '@/common/components/text-button';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAccount } from '@/common/hooks/use-account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
+import { WhoSells } from '@/modules/settings/components/who-sells';
 import { left, saved } from '@/modules/settings/helpers/says';
 import { leaveOrganization, renameOrganization } from '@/modules/settings/services/settings-api';
 
@@ -25,6 +26,7 @@ export function OrganizationPage() {
           </Rows>
         )}
       </Panel>
+      <WhoSells mayChange={can('organization.update')} />
       <Panel title="Leave">
         <Rows>
           <Row

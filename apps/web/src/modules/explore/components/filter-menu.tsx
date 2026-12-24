@@ -60,7 +60,7 @@ function Chips<Value extends string>({ legend, value, options, name, onChange }:
       <legend className="mb-2.5 font-semibold">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
-          <label key={option} className="explore-chip">
+          <label key={option} className="chip">
             <input type="radio" name={id} className="sr-only" checked={value === option} onChange={() => onChange(option)} />
             {name(option)}
           </label>

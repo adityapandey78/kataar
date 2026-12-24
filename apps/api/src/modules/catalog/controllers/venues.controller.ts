@@ -5,6 +5,7 @@ import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 import { ChangeMapDto } from '@/modules/catalog/dto/change-map.dto.js';
+import { ChangePlaceDto } from '@/modules/catalog/dto/change-place.dto.js';
 import { CreateVenueDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { VenuesService } from '@/modules/catalog/services/venues.service.js';
 
@@ -31,5 +32,11 @@ export class VenuesController {
   @Put(':id/map')
   changeMap(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeMapDto): Promise<VenueDetails> {
     return this.venues.changeMap(principal, id, body);
+  }
+
+  /** The address, the point on the map and the gates. */
+  @Put(':id/place')
+  changePlace(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangePlaceDto): Promise<VenueDetails> {
+    return this.venues.changePlace(principal, id, body);
   }
 }

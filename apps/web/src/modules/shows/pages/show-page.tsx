@@ -31,6 +31,7 @@ import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
 import { LiveMark } from '@/modules/shows/components/live-mark';
 import { OpeningPanel } from '@/modules/shows/components/opening-panel';
+import { RulesPanel } from '@/modules/shows/components/rules-panel';
 import { RoomPanel } from '@/modules/shows/components/room-panel';
 import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
@@ -41,7 +42,7 @@ import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
 import { onSale } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
-import { changeDescription, changeOpening, changeType, fetchFairness, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
+import { changeDescription, changeRules, changeOpening, changeType, fetchFairness, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
@@ -128,6 +129,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           </Panel>
           {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} onSave={(words) => changeDescription(show.id, words).then(reload)} />}
           {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(kind) => changeType(show.id, kind).then(reload)} />}
+          {!draft && <RulesPanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(rules) => changeRules(show.id, rules).then(reload)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
         </div>
         <div className="grid min-w-0 gap-12">

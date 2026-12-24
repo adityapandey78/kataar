@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { TICKET_CODE_SECONDS } from '@kataar/shared';
+import { addressLine, TICKET_CODE_SECONDS } from '@kataar/shared';
 import { BlankHeadline, Headline } from '@/common/components/headline';
+import { MapsLink } from '@/common/components/maps-link';
 import { Queue } from '@/common/components/queue';
 import { Strokes } from '@/common/components/strokes';
 import { BlankTicket, EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
@@ -9,6 +10,7 @@ import { Tilt } from '@/common/components/tilt';
 import { Loading } from '@/common/components/waiting';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { BlankPlace } from '@/modules/tickets/components/tickets-blank';
+import { wayIn } from '@/modules/tickets/helpers/way-in';
 import type { TicketScreenProps } from '@/modules/tickets/types';
 
 const COLUMNS = 'grid gap-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-24';
@@ -25,6 +27,7 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
           <p className="max-w-md text-lg leading-snug text-mute lg:mt-10 lg:text-xl">
             {wordsFor(cancelled, over)}
           </p>
+          {!used && <WayIn ticket={ticket} />}
           <Link href={`/${storeSlug}/tickets`} className="btn mt-7 max-lg:w-full" data-size="small">
             All tickets
           </Link>
@@ -44,6 +47,18 @@ function wordsFor(cancelled: boolean, over: boolean): string {
   if (cancelled) return 'This ticket was cancelled and will not open the gate.';
   if (over) return 'This one is over. We hope it was a good one.';
   return 'Open this page at the gate. The code changes every 30 seconds, so screenshots will not work.';
+}
+
+/** To the buyer's own gate, where the organizer said which one it is. */
+function WayIn({ ticket: { gate, event } }: Pick<TicketScreenProps, 'ticket'>) {
+  return (
+    <div className="mt-7 max-w-md border-t border-line pt-4">
+      <p className="text-xl font-bold break-words">{gate ? `Enter by ${gate.name}` : event.venue}</p>
+      {gate?.note && <p className="break-words">{gate.note}</p>}
+      <p className="break-words text-mute">{addressLine(event)}</p>
+      <MapsLink {...wayIn({ gate, event })} />
+    </div>
+  );
 }
 
 /** Nothing on it could be taken for a code, not even from afar. */
@@ -68,12 +83,13 @@ export const BlankTicketScreen = () => (
 );
 
 function Place({ ticket }: Pick<TicketScreenProps, 'ticket'>) {
-  const { seat, section, ticketType } = ticket;
+  const { seat, section, ticketType, gate } = ticket;
   return (
     <div className="flex items-end justify-between gap-5">
       <p className="min-w-0 pb-1 leading-tight font-semibold text-balance">
         {section}
         {ticketType !== section && <span className="block opacity-85">{ticketType}</span>}
+        {gate && <span className="block break-words">{gate.name}</span>}
       </p>
       {seat && <SeatNumbers {...seat} />}
     </div>

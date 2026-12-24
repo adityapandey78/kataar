@@ -1,9 +1,9 @@
 /** Everything that is written down about an organization, by the kind of thing it is. */
 export const AUDIT_ACTIONS = {
-  events: ['event.created', 'event.updated', 'event.published', 'event.sales_closed', 'event.sales_reopened', 'event.description_changed', 'event.type_changed', 'event.opening_changed', 'venue.created', 'venue.map_changed'],
+  events: ['event.created', 'event.updated', 'event.published', 'event.sales_closed', 'event.sales_reopened', 'event.description_changed', 'event.type_changed', 'event.rules_changed', 'event.opening_changed', 'venue.created', 'venue.map_changed', 'venue.place_changed'],
   refunds: ['booking.refunded', 'refund.retried'],
   team: ['invitation.created', 'invitation.cancelled', 'member.added', 'member.role_updated', 'member.removed'],
-  organization: ['organization.created', 'organization.updated'],
+  organization: ['organization.created', 'organization.updated', 'organization.profile_changed'],
   payouts: ['payout.created', 'payout.failed', 'payout_account.created', 'payout_account.change_requested', 'payout_account.changed'],
   developers: ['api_key.created', 'api_key.revoked', 'webhook.created', 'webhook.updated', 'webhook.removed', 'webhook.turned_on', 'webhook.turned_off'],
   downloads: ['orders.downloaded'],

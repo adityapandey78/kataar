@@ -3,8 +3,8 @@ import type { MyTickets } from '@/common/services/my-tickets';
 import { mineAt } from '@/modules/event/helpers/mine';
 
 const store = { name: 'Rang Bhavan', slug: 'rang-bhavan' };
-const event = (id: string, startsAt = '2027-02-01T12:00:00.000Z') => ({ id, name: id, startsAt, endsAt: null, doorsAt: null, venue: 'Rang Bhavan', timezone: 'Asia/Kolkata' });
-const ticket = (id: string, of: ReturnType<typeof event>, status: 'valid' | 'cancelled' = 'valid') => ({ id, bookingId: id, status, ticketType: 'Gold', section: 'Stalls', seat: null, event: of, store });
+const event = (id: string, startsAt = '2027-02-01T12:00:00.000Z') => ({ id, name: id, startsAt, endsAt: null, doorsAt: null, venue: 'Rang Bhavan', city: null, address: null, coordinates: null, timezone: 'Asia/Kolkata' });
+const ticket = (id: string, of: ReturnType<typeof event>, status: 'valid' | 'cancelled' = 'valid') => ({ id, bookingId: id, status, ticketType: 'Gold', section: 'Stalls', seat: null, gate: null, event: of, store });
 const mine: MyTickets = {
   now: '2027-01-10T12:00:00.000Z',
   holds: [{ id: 'hold', store, event: event('b'), tickets: 2, totalMinor: 100, currency: 'INR', heldAt: '2027-01-10T11:58:00.000Z', expiresAt: '2027-01-10T12:08:00.000Z' }],

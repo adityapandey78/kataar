@@ -1,11 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
+import { type AnyPgColumn, bigint, boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Language, MAX_AGE, MIN_AGE, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
 import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Lists are ordered by id: uuidv7 ids sort in creation order.
 // Where a client sends an id (venue, section), the foreign key includes org_id, so a row can never point at another
 // organization's data, even if application code forgets to check.
+
+/** Both or neither: half a point is nowhere. */
+const point = () => ({ latitude: doublePrecision('latitude'), longitude: doublePrecision('longitude') });
+const pointCheck = (name: string, { latitude, longitude }: Record<'latitude' | 'longitude', AnyPgColumn>) =>
+  check(name, sql`(${latitude} is null) = (${longitude} is null) and ${latitude} between -90 and 90 and ${longitude} between -180 and 180`);
 
 export const venues = pgTable(
   'venues',
@@ -14,6 +19,8 @@ export const venues = pgTable(
     orgId: tenantOrgId(),
     name: text('name').notNull(),
     city: text('city'),
+    address: text('address'),
+    ...point(),
     timezone: text('timezone').notNull(),
     capacity: integer('capacity').notNull(),
     stage: jsonb('stage').$type<Stage>(),
@@ -21,6 +28,7 @@ export const venues = pgTable(
   },
   (table) => [
     unique('venues_org_id_unique').on(table.orgId, table.id),
+    pointCheck('venues_point_whole', table),
     tenantIsolation(table.orgId),
     // The inner table's own policy leaves only published events
     publicReads(sql`exists (select 1 from events where events.venue_id = ${table.id})`),
@@ -28,6 +36,25 @@ export const venues = pgTable(
 );
 
 export const sectionKind = pgEnum('section_kind', SECTION_KINDS);
+
+/** The ways into a venue. */
+export const venueGates = pgTable(
+  'venue_gates',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    venueId: uuid('venue_id').notNull(),
+    name: text('name').notNull(),
+    ...point(),
+    note: text('note'),
+  },
+  (table) => [
+    foreignKey({ name: 'venue_gates_venue_same_org_fk', columns: [table.orgId, table.venueId], foreignColumns: [venues.orgId, venues.id] }).onDelete('cascade'),
+    index('venue_gates_venue_idx').on(table.venueId),
+    pointCheck('venue_gates_point_whole', table),
+    tenantIsolation(table.orgId),
+  ],
+);
 
 export const venueSections = pgTable(
   'venue_sections',
@@ -42,10 +69,13 @@ export const venueSections = pgTable(
     capacity: integer('capacity').notNull(),
     // Null for every section of a venue without a map.
     placement: jsonb('placement').$type<Placement>(),
+    /** Never sent by a client: a gate is given its sections, which are checked against the venue. */
+    gateId: uuid('gate_id').references(() => venueGates.id, { onDelete: 'set null' }),
   },
   (table) => [
     unique('venue_sections_org_id_unique').on(table.orgId, table.id),
     unique('venue_sections_name_unique').on(table.venueId, table.name),
+    index('venue_sections_gate_idx').on(table.gateId),
     check('venue_sections_capacity_positive', sql`${table.capacity} > 0`),
     tenantIsolation(table.orgId),
   ],
@@ -86,6 +116,10 @@ export const events = pgTable(
     type: text('type').$type<EventType>(),
     /** What its organizer calls it when no type fits. Never shown to buyers. */
     suggestedType: text('suggested_type'),
+    /** Null: all ages. */
+    minAge: integer('min_age'),
+    languages: text('languages').array().$type<Language[]>().notNull().default(sql`'{}'`),
+    terms: text('terms'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     /** Days later for several days on one ticket. Null: nobody said (`endOf`). */
     endsAt: timestamp('ends_at', { withTimezone: true }),
@@ -120,6 +154,7 @@ export const events = pgTable(
     check('events_doors_before_start', sql`${table.doorsAt} <= ${table.startsAt}`),
     check('events_sales_end_in_time', sql`${table.salesEndAt} <= coalesce(${table.endsAt}, ${table.startsAt}) and ${table.salesEndAt} > coalesce(${table.salesOpenAt}, '-infinity')`),
     check('events_type_or_suggestion', sql`${table.type} is null or ${table.suggestedType} is null`),
+    check('events_min_age_range', sql`${table.minAge} between ${sql.raw(`${MIN_AGE} and ${MAX_AGE}`)}`),
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
     check('events_person_limit_range', sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`),

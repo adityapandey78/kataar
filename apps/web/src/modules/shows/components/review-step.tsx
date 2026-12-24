@@ -1,13 +1,17 @@
+import { MAX_AGE } from '@kataar/shared';
 import type { ReactNode } from 'react';
 import { Edit } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
 import { WhenLines } from '@/common/components/when-lines';
+import { ageInWords } from '@/common/helpers/age';
+import { languagesInWords } from '@/common/helpers/languages';
 import { formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
 import { salesEndWords } from '@/modules/shows/helpers/times-words';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
+import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
 const SECTIONS_NAMED = 4;
@@ -36,7 +40,14 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
         <p className="figures text-lg">
           <WhenLines event={timesToSend(form, venue.timezone)} timezone={venue.timezone} night />
         </p>
+        <p className="text-lg">{[ageInWords(wholeNumber(form.minAge, MAX_AGE)), form.languages.length > 0 && `In ${languagesInWords(form.languages)}`].filter(Boolean).join('. ')}</p>
         {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
+        {form.terms.trim() && (
+          <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">
+            <strong className="block text-ink">Terms</strong>
+            {form.terms.trim()}
+          </p>
+        )}
       </Part>
       <Part title="Venue" step="venue" onChange={onChange}>
         <p className="text-lg font-bold break-words">{venue.name}</p>

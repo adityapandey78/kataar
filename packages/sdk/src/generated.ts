@@ -28,6 +28,12 @@ export interface ChangedEvent {
   suggestedType?: string;
   /** Only for an event with neither `type` nor `suggestedType`. */
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
+  /** Left out: all ages. */
+  minAge?: number;
+  /** What is spoken or sung. */
+  languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
+  /** House rules in your own words. Buyers see them before they pay. */
+  terms?: string;
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
@@ -79,6 +85,27 @@ export interface ChangedMap {
   };
 }
 
+export interface ChangedPlace {
+  address: string | null;
+  coordinates: {
+    /** Google Maps copies it first. */
+    latitude: number;
+    longitude: number;
+  } | null;
+  gates: {
+    /** As it is written at the venue, such as "Gate 4". */
+    name: string;
+    coordinates: {
+      /** Google Maps copies it first. */
+      latitude: number;
+      longitude: number;
+    } | null;
+    note: string | null;
+    /** Whose tickets say to enter here. A section has one gate at most. */
+    sectionIds: string[];
+  }[];
+}
+
 export interface Checkout {
   id: string;
   holdId: string;
@@ -111,6 +138,10 @@ export interface Event {
   category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   type: EventType | null;
   suggestedType: string | null;
+  /** Null: all ages. */
+  minAge: number | null;
+  languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
+  terms: string | null;
   startsAt: string;
   endsAt: string | null;
   doorsAt: string | null;
@@ -193,6 +224,12 @@ export interface NewEvent {
   suggestedType?: string;
   /** Only for an event with neither `type` nor `suggestedType`. */
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
+  /** Left out: all ages. */
+  minAge?: number;
+  /** What is spoken or sung. */
+  languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
+  /** House rules in your own words. Buyers see them before they pay. */
+  terms?: string;
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
@@ -231,6 +268,13 @@ export interface NewHold {
 export interface NewVenue {
   name: string;
   city?: string;
+  /** Buyers see it, and Google can show your event with it. */
+  address?: string;
+  coordinates?: {
+    /** Google Maps copies it first. */
+    latitude: number;
+    longitude: number;
+  };
   /** IANA, such as Asia/Kolkata. */
   timezone: string;
   sections: {
@@ -481,6 +525,12 @@ export interface Venue {
   id: string;
   name: string;
   city: string | null;
+  address: string | null;
+  coordinates: {
+    /** Google Maps copies it first. */
+    latitude: number;
+    longitude: number;
+  } | null;
   /** IANA, such as Asia/Kolkata. */
   timezone: string;
   capacity: number;
@@ -511,6 +561,17 @@ export interface Venue {
       label: string;
       seats: number;
     }[];
+  }[];
+  gates: {
+    id: string;
+    name: string;
+    coordinates: {
+      /** Google Maps copies it first. */
+      latitude: number;
+      longitude: number;
+    } | null;
+    note: string | null;
+    sectionIds: string[];
   }[];
 }
 
@@ -575,6 +636,14 @@ class Venues {
    */
   changeMap(id: string, body: ChangedMap, options?: RequestOptions): Promise<Venue> {
     return this.#client.request('PUT', `/v1/venues/${part(id)}/map`, { body, ...options });
+  }
+
+  /**
+   * Change the address, the point on the map and the gates of a venue.
+   * All of it is replaced, also while events there are on sale. A ticket shows the gate of its section at once.
+   */
+  changePlace(id: string, body: ChangedPlace, options?: RequestOptions): Promise<Venue> {
+    return this.#client.request('PUT', `/v1/venues/${part(id)}/place`, { body, ...options });
   }
 }
 
@@ -665,6 +734,19 @@ class Events {
     return this.#client.request('PUT', `/v1/events/${part(id)}/description`, { body, ...options });
   }
 
+  /**
+   * Change the youngest age, the languages and the terms, also while on sale.
+   * People who already have tickets are not told, so tell them when it matters to them.
+   */
+  changeRules(id: string, body: {
+    /** Null: all ages. */
+    minAge: number | null;
+    languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
+    terms: string | null;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/rules`, { body, ...options });
+  }
+
   /** How one event sells, section by section. */
   sales(id: string, options?: RequestOptions): Promise<{
     now: string;
@@ -674,6 +756,9 @@ class Events {
     category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
     type: EventType | null;
     suggestedType: string | null;
+    minAge: number | null;
+    languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
+    terms: string | null;
     holdTtlSeconds: number;
     maxTicketsPerHold: number;
     maxTicketsPerPerson: number | null;

@@ -12,7 +12,7 @@ import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
-import type { ChangeEventDto, ChangeOpeningDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
+import type { ChangeEventDto, ChangeOpeningDto, ChangeRulesDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
@@ -144,24 +144,36 @@ export class EventsService {
     });
   }
 
-  private checked({ venueId, name, description, type, category, suggestedType, startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
+  changeRules(principal: Principal, eventId: string, { minAge, languages, terms }: ChangeRulesDto): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      const before = await lockEvent(tx, eventId);
+      await tx.update(events).set({ minAge, languages, terms }).where(eq(events.id, eventId));
+      // Somebody may have bought under the old ones, so what they were stays on record
+      await this.recordChange(tx, principal, 'event.rules_changed', eventId, { minAge, minAgeBefore: before.minAge, languagesBefore: before.languages, termsBefore: before.terms });
+      return findEvent(tx, eventId);
+    });
+  }
+
+  private checked({ venueId, name, description, minAge, languages, terms, type, category, suggestedType, startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
     const times = { startsAt: new Date(startsAt), endsAt: said(endsAt), doorsAt: said(doorsAt), salesOpenAt: said(salesOpenAt), salesEndAt: said(salesEndAt) };
     assertStillToCome(times, this.clock.now());
     assertTimesFit(times);
-    return { venueId, name, description: description ?? null, ...classify({ type, category, suggestedType }), ...times, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
+    return { venueId, name, description: description ?? null, minAge: minAge ?? null, languages: languages ?? [], terms: terms ?? null, ...classify({ type, category, suggestedType }), ...times, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
   }
 
-  private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string) {
-    return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'event', id } });
+  private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string, metadata?: Record<string, unknown>) {
+    return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'event', id }, metadata });
   }
 }
 
 /** Null and not undefined, so that a change can take it away. Who sends back what the API answered sends null. */
 const said = (moment: string | null | undefined) => (moment ? new Date(moment) : null);
 
-/** Locks the event, so that of two people changing or publishing it one waits and then sees what the other did. */
+/** Locks the event, so that of two people changing or publishing it one waits and then sees what the other did. Not its key: buyers go on holding tickets. */
 async function lockEvent(tx: Tx, eventId: string): Promise<EventSetup> {
-  await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update');
+  await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('no key update');
   return findEvent(tx, eventId);
 }
 
@@ -190,6 +202,9 @@ async function findEvent(tx: Tx, eventId: string): Promise<EventSetup> {
       category: events.category,
       type: events.type,
       suggestedType: events.suggestedType,
+      minAge: events.minAge,
+      languages: events.languages,
+      terms: events.terms,
       startsAt: events.startsAt,
       endsAt: events.endsAt,
       doorsAt: events.doorsAt,

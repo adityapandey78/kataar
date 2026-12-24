@@ -1,4 +1,4 @@
-import type { Preferences } from '@kataar/shared';
+import type { OrganizerProfile, Preferences } from '@kataar/shared';
 import { api, authPost, orNull } from '@/common/services/api';
 import { authClient, orThrow } from '@/common/services/auth-client';
 
@@ -6,6 +6,10 @@ export const savePreferences = (preferences: Preferences) => api('PUT', '/v1/acc
 
 export const renameOrganization = (organizationId: string, name: string) => authPost('/organization/update', { organizationId, data: { name } });
 export const leaveOrganization = (organizationId: string) => authPost('/organization/leave', { organizationId });
+
+type ProfileAnswer = { profile: OrganizerProfile | null };
+export const fetchOrganizerProfile = () => api<ProfileAnswer>('GET', '/v1/organizer-profile');
+export const saveOrganizerProfile = (profile: OrganizerProfile) => api<ProfileAnswer>('PUT', '/v1/organizer-profile', profile);
 
 /** Every other device is signed out, in case the old password was known to someone else. */
 export const changePassword = (currentPassword: string, newPassword: string) => authPost('/change-password', { currentPassword, newPassword, revokeOtherSessions: true });

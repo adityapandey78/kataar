@@ -212,7 +212,7 @@ describe('catalog: venues and events (e2e)', () => {
 
     it('changes everything about a draft, its venue and prices included', async () => {
       const [venue, elsewhere] = [await createVenue(), await createVenue()];
-      const { id } = (await organizer.api('POST', '/v1/events', eventFor(venue, { description: 'Old words', category: 'music', maxTicketsPerPerson: 12 }))).json<EventResponse>();
+      const { id } = (await organizer.api('POST', '/v1/events', eventFor(venue, { description: 'Old words', minAge: 18, languages: ['hi'], terms: 'Old rules', category: 'music', maxTicketsPerPerson: 12 }))).json<EventResponse>();
       const next = eventFor(elsewhere, { name: 'Second Thoughts', type: 'plays', startsAt: '2031-02-01T10:00:00.000Z', maxTicketsPerHold: 4 });
       next.ticketTypes[0]!.priceMinor = 1_000;
 
@@ -224,6 +224,9 @@ describe('catalog: venues and events (e2e)', () => {
         name: 'Second Thoughts',
         // Not sent, so no longer there
         description: null,
+        minAge: null,
+        languages: [],
+        terms: null,
         maxTicketsPerPerson: null,
         category: 'theatre',
         type: 'plays',
@@ -448,7 +451,7 @@ describe('catalog: venues and events (e2e)', () => {
     it('is not for another organization, nor for a member who may not change events', async () => {
       const id = await onSale();
       const [rival, member] = [await createOrganizer(t, 'rival'), await inviteMember(t, organizer)];
-      for (const [method, path, body] of [['POST', 'close', {}], ['POST', 'reopen', {}], ['PUT', 'description', { description: 'Mine' }], ['PUT', 'type', { type: 'garba' }], ['PUT', 'opening', { salesOpenAt: null, waitingRoom: true }]] as const) {
+      for (const [method, path, body] of [['POST', 'close', {}], ['POST', 'reopen', {}], ['PUT', 'description', { description: 'Mine' }], ['PUT', 'type', { type: 'garba' }], ['PUT', 'opening', { salesOpenAt: null, waitingRoom: true }], ['PUT', 'rules', { minAge: null, languages: [], terms: null }]] as const) {
         expect((await rival.api(method, `/v1/events/${id}/${path}`, body)).statusCode).toBe(404);
         expect((await member.request(method, `/v1/events/${id}/${path}`, { body })).statusCode).toBe(403);
       }
@@ -489,6 +492,7 @@ describe('catalog: venues and events (e2e)', () => {
       const event = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
       expect((await member.request('PUT', `/v1/events/${event.id}`, { body: eventFor(venue) })).statusCode).toBe(403);
       expect((await member.request('PUT', `/v1/venues/${venue.id}/map`, { body: { sections: [] } })).statusCode).toBe(403);
+      expect((await member.request('PUT', `/v1/venues/${venue.id}/place`, { body: { address: null, coordinates: null, gates: [] } })).statusCode).toBe(403);
     });
   });
 });

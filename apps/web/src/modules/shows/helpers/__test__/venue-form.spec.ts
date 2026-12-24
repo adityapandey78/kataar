@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { matching } from '@/common/helpers/listbox';
-import { cityOptions, EMPTY_VENUE, rowsInWords, newSection, nextKey, putSectionBack, rowName, type SectionForm, totalPlaces, toVenueBody, venueErrors, type VenueForm, wholeNumber } from '@/modules/shows/helpers/venue-form';
+import { cityOptions, EMPTY_VENUE, rowsInWords, newSection, nextKey, putSectionBack, rowName, type SectionForm, totalPlaces, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 
 const form: VenueForm = {
   name: ' Trial hall ',
   city: 'Pune',
+  address: ' 12 Fort Road ',
   sections: [
     { ...newSection(0, 'Main floor'), places: '1,200' },
     { ...newSection(1, 'Stalls'), kind: 'reserved', rows: '2', seats: '12' },
@@ -42,6 +44,7 @@ describe('a new venue', () => {
     expect(toVenueBody(form)).toEqual({
       name: 'Trial hall',
       city: 'Pune',
+      address: '12 Fort Road',
       timezone: 'Asia/Kolkata',
       sections: [
         { name: 'Main floor', kind: 'general_admission', capacity: 1_200 },

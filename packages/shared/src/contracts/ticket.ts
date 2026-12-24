@@ -1,3 +1,5 @@
+import type { Coordinates, Gate } from './place.ts';
+
 export interface TicketView {
   id: string;
   bookingId: string;
@@ -6,7 +8,9 @@ export interface TicketView {
   section: string;
   /** Null for standing places. */
   seat: { row: string; number: number } | null;
-  event: { id: string; name: string; startsAt: Date; endsAt: Date | null; doorsAt: Date | null; venue: string; timezone: string };
+  /** The way in for this section. Null: any. */
+  gate: Gate | null;
+  event: { id: string; name: string; startsAt: Date; endsAt: Date | null; doorsAt: Date | null; venue: string; city: string | null; address: string | null; coordinates: Coordinates | null; timezone: string };
 }
 
 export interface TicketCode {

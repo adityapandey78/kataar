@@ -16,12 +16,15 @@ import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
 import { About } from '@/modules/event/components/about';
 import { EventFacts, EventFrame } from '@/modules/event/components/event-frame';
+import { GoodToKnow } from '@/modules/event/components/good-to-know';
 import { Opening } from '@/modules/event/components/opening';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
+import { Seller } from '@/modules/event/components/seller';
 import { VenueMap } from '@/modules/event/components/venue-map';
 import { WaitingRoom } from '@/modules/event/components/waiting-room';
+import { atAGlance } from '@/modules/event/helpers/know';
 
 const scrolling = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
@@ -68,6 +71,7 @@ export function EventScreen(props: EventScreenProps) {
   }, []);
   // Said where someone is looking: at the top while they wait, at the seats once they choose
   const whileWaiting = open || closed ? null : error;
+  const glance = atAGlance(event);
   const about = event.description && <About text={event.description} />;
   const holding = activeHold && (
     <Prompt
@@ -105,6 +109,7 @@ export function EventScreen(props: EventScreenProps) {
             </>
           }
         />
+        {glance && <p className="mt-4 text-lg font-semibold">{glance}</p>}
 
         {!holdRefused && holding}
         {/* Once their turn is over, the waiting room says it in large letters */}
@@ -197,10 +202,8 @@ export function EventScreen(props: EventScreenProps) {
           </div>
         )}
         {room !== null && about}
-
-        <p className="mt-14 border-t border-line pt-5 text-mute">
-          Sold by {storeName}. <TextLink href={`/${storeSlug}`}>See everything they sell</TextLink>
-        </p>
+        <GoodToKnow event={event} />
+        <Seller store={{ name: storeName, slug: storeSlug }} seller={event.seller} />
 
         {canChoose && (inside || selection.count > 0) && openSection === null && (
           <div className="sticky bottom-4 z-20 mt-10 lg:bottom-6">
