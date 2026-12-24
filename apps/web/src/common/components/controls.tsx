@@ -30,6 +30,7 @@ const Field = () => <span aria-hidden data-coming="" className="block h-[calc(1l
 const Pill = () => <span aria-hidden className="block h-11 w-28 shrink-0" />;
 const Mark = () => <span aria-hidden className="help" />;
 const Face = () => <span aria-hidden className="btn invisible w-11 !px-0" data-size="small" />;
+const SearchPlace = () => <span aria-hidden data-coming="" className="field block" />;
 const WideFace = () => <span aria-hidden className="btn invisible w-14 !px-0 sm:w-30" data-size="small" />;
 
 export const Select = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/select').then((file) => arrived(file.Select)), { loading: Field }));
@@ -42,6 +43,8 @@ export const Help = keepUntilLoaded((arrived) => dynamic(() => import('@/common/
 export const DropMenu = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/drop').then((file) => arrived(file.DropMenu)), { loading: Face }));
 /** With a word on its button. */
 export const WideMenu = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/drop').then((file) => arrived(file.DropMenu)), { loading: WideFace }));
+/** A search box that suggests pages while somebody types. */
+export const SuggestField = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/suggest').then((file) => arrived(file.SuggestField)), { loading: SearchPlace }));
 
 const Shown = createContext('');
 /** Until its code is here it is only text. Nobody should see a sentence with a hole in it. */

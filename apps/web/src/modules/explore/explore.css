@@ -18,6 +18,8 @@
     flex: 1;
     min-width: 0;
     max-width: 34rem;
+    /* Its suggestions hang on it, and below on the whole row, which sticks */
+    position: relative;
   }
   .explore-more {
     flex: none;
@@ -92,6 +94,9 @@
       margin: 0.75rem -1.25rem 0;
       padding: 0.5rem 1.25rem;
       background: var(--color-canvas);
+    }
+    .explore-search {
+      position: static;
     }
   }
   @media (min-width: 64rem) {

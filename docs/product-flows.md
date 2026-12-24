@@ -198,7 +198,7 @@ rendered on the server, so links and search engines work.
 |---|---|---|
 | 1 | Title | A sentence whose words can be pressed: "What's on across India, any day", "Comedy in Pune, this weekend", "This weekend in Pune, all events". What is not set stands last, in grey. Under it one sentence about the category, or the dates that "this weekend" means |
 | 2 | What a word opens | "What would you like to do?": the categories with events here, the fullest first, each with its count. "Which city?": a box "City or suburb", then the cities with events. "When?": the usual days, or a calendar. On a phone a sheet from below |
-| 3 | Search and "Filters" | Box with the placeholder "Event, place or trek". "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
+| 3 | Search and "Filters" | Box with the placeholder "Event, place or trek". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
 | 4 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
 | 5 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
 | 6 | Results | Cards, 4 to a row on wide, 3 on medium, 2 on a phone. 24 at a time |
@@ -206,20 +206,21 @@ rendered on the server, so links and search engines work.
 
 **Primary action:** opening an event. No pink button on the page except "Finish paying".
 
-**Filters and the address.** Every filter is in the address, so Back, reload and sharing work. Defaults are left out. Unknown values are ignored,
-never an error.
+**Filters and the address.** Every filter is in the address, so Back, reload and sharing work: `/explore/pune/comedy/this-weekend?sort=price`. Defaults are left out. Unknown values behind the `?` are ignored, and an unknown word before it is a page that
+does not exist. Every other way to write a list leads to its one address (`docs/decisions/phase-5.5.md`, D17).
 
 | Filter | Choices | In the address | To the API |
 |---|---|---|---|
 | Search | free text, 80 characters at most | `q=` | `q` |
-| Category | All events, and those of the twelve that have events | `category=music` | `category` |
-| City | "Across India", then `counts.cities` from the answer. Typing finds every city we know, also by a suburb, another name or its state | `city=Jaipur` | `city` |
-| When | Any day, Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates | `when=today`, `tomorrow`, `weekend`, `next-weekend`, `week`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
-| Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500 | `price=free`, `500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
+| Category | All events, and those of the twelve that have events | `/music`; `category=other` | `category` |
+| Kind | No choice in the title. From a suggestion or a link | `/garba` for festivals, else `type=treks` | `type` |
+| City | "Across India", then `counts.cities` from the answer. Typing finds every city we know, also by a suburb, another name or its state | `/jaipur`; a city that only its organizer knows `city=Hampi+Bazaar` | `city` |
+| When | Any day, Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates | `/today`, `/tomorrow`, `/this-weekend`, `/next-weekend`, `/next-7-days`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
+| Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500 | `/free`, or `price=500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `new` | `sort` |
 
 - Days are days in India (`Asia/Kolkata`), whatever the device says. The weekend is Saturday and Sunday; on a Sunday it is what is left of today.
-- A filter applies at once. Typing waits 350 ms, or Enter. Typing replaces the history entry, a filter adds one.
+- A filter applies at once, and a search with Enter. Both add a step for Back. While somebody types only the suggestions change (D18).
 - The search looks for every word: in names of events, venues, cities and stores, for cities by all their names, and for what an event is ("dandiya"). `docs/decisions/phase-5.5.md`, D16.
 - "Place" is covered by City and by search, which matches venue names. A venue's name on an event page leads to `/explore?q={venue}`.
 - The cursor is not in the address. Changing any filter starts at the top.
@@ -246,6 +247,7 @@ never an error.
 | A city nobody knows | "What's on somewhere", "We do not know this city yet", "See every city". What the address says is not repeated in the title |
 | No events at all | "Nothing on sale right now", "An empty stage. New events show up here as organizers add them." |
 | Error | The message and "Try again" where the results were. Filters stay as set |
+| No suggestions come | Only "Search for "{word}"", without a word about it |
 | Block 4 fails | Left out without a word |
 | "Show more" fails | Message beside the button, results stay |
 
@@ -1022,7 +1024,9 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 
 | Route | Guard and permission | State |
 |---|---|---|
-| `GET /v1/discover` | public | exists. `q`, `category`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `counts` (total, cities and categories, with the first page only), `nextCursor`, `now` |
+| `GET /v1/discover` | public | exists. `q`, `category`, `type`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `counts` (total, cities and categories, with the first page only), `nextCursor`, `now` |
+| `GET /v1/discover/suggestions` | public | exists. `q` (may be empty), `city`; answers `city`, `kinds`, `cities`, `events`, `stores`, three of each at most |
+| `GET /v1/discover/overview` | public | exists, for the sitemap. Answers `groups` (how much of each kind is on in each city) and `events` (their addresses) |
 | `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
 | `GET /v1/venues/:id` | Principal, any member | exists. With rows, placements and stage |
 | `PUT /v1/venues/:id/map` | `catalog.write`, writes `venue.map_changed` | Every section's placement and the stage, or no sections for no map. 422 `venue.map_incomplete`, `venue.unknown_section`, `venue.invalid_placement` |

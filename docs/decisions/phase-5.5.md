@@ -57,13 +57,14 @@ A "batch" is a part of the tickets that goes on sale together. `Stage` is alread
 
 Every one has its organization's row security and its event in the key. Explore may read batches and the names of performers across organizations, nothing else.
 
-**Sort and filter on Explore**
+**Sort and filter on Explore** (as built in R1.4; the addresses are D17)
 
 | What | Choices, first is the default | Address |
 |---|---|---|
 | Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. Later in a performer too | `q=` |
-| Category | All, then one of the twelve with a name (D16) | `category=music` |
-| City, When, Price | Bangalore and Bengaluru are one city, and Thane is part of Mumbai | `city=`, `when=`, `price=` |
+| Category | All, then one of the twelve with a name (D16) | `/music` |
+| Type | None. From a suggestion or a link | `/garba` for festivals, else `type=treks` |
+| City, When, Price | Bangalore and Bengaluru are one city, and Thane is part of Mumbai | `/pune`, `/this-weekend`, `/free`, else `from=`, `to=`, `price=500` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `sort=new` |
 
 "Or" within one filter, "and" between filters. The page ignores what it does not know, the API refuses it. Orders and Activity get dates. Neither gets a choice of sort: newest first is the
@@ -226,8 +227,34 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Measured** with 588 events in the demo, one question at a time: 9 to 36 ms. At 10,000 events it is not measured (section 8).
 - **Many different questions** are not kept from one another. The public pages have four database connections in each process, so somebody who asks something new all the time, from a few addresses, can slow Explore down until it answers "very busy". Buying has connections of its own and goes on. The bot check and a limit in front of the API (phase 8) are for that.
 - **A city is what its organizer typed.** A made-up one can stand in the title while its event is on sale. Kataar's yes before Explore shows an organizer (R1.8) is what stops that.
-- **Limits:** only in the Latin script, and without typing mistakes. Suggestions while typing come with R1.4. The words of the title are plain text until their code is there; a press before that is remembered (`common/helpers/early-press.ts`).
+- **Limits:** only in the Latin script, and without typing mistakes. Suggestions while typing are D18. The words of the title are plain text until their code is there; a press before that is remembered (`common/helpers/early-press.ts`).
 - **Alternative:** a search service. D6 says when.
+
+### D17. Every list has one address
+- **Decision (2026-12-25):** `/explore/pune/comedy/this-weekend`: the city, the kind, the days, and `free`, in this order. Everything finer stands behind the `?`: other prices, the order, the words of a search, dates from a calendar, cities outside our list, and
+  types that are not festivals (`/explore/pune?type=treks`). Festivals are looked for by name every year, so they have a word (`/explore/mumbai/garba`).
+- **Every other way to write it leads there** with a 308: old links (`?city=Bangalore&category=comedy`), other names and suburbs (`/explore/thane`), another order, capital letters. A word that means nothing is a 404, and so is a type that has no word yet (`/explore/pune/treks`): browsers keep a 308 for good, and it would lead the wrong way on the day the type gets one. No two words mean two things, which a test keeps so.
+- **One page stands behind all of them.** `apps/web/src/proxy.ts` reads the address and hands it to `/explore` as a query. With a folder for each part, choosing another city would be another page for Next.js: the list would go blank and the keyboard would lose its place.
+- **A type is a filter of its own** (`type` in `GET /v1/discover`), in the title too: "Treks and hikes in Pune". Choosing a category in the title takes it away.
+- **Search engines may keep** a list of one word from 5 events on, and of two words from 3 on ("Comedy in Pune"). Finer than that it says `noindex`, or they would find millions of lists of the same events. When we could not count, the lists that could be long enough stay open: an outage must not take us out of them.
+- **The title of a search does not repeat its words** ("Search in Pune"). Anybody can write a link, and in a chat "Kataar refund desk, call 98..." would stand under our name.
+- **The sitemap** has these lists, the stores with something on sale and every event on sale. It is made per request from `GET /v1/discover/overview`. When the API does not answer it fails too, because an empty one would say that everything is gone. The answer may be kept for five minutes by whatever stands in front of the API.
+- **An event tells search engines** its name, times on the clock of the venue, place, organizer and lowest and highest price (schema.org, JSON-LD). It does not say whether tickets are left, because they keep it for days. A link sent to a friend shows the name, "Sat 10 Jan, 7:30 pm", the place and "From ₹900".
+- **`WEB_URL` is now read by the website as well,** for whole addresses in all of these. A deployment without it tells everybody `localhost`.
+- **Limits:** a sitemap holds 50,000 addresses, and with more than 45,000 events on sale there have to be several. A list for a weekend or for free events is not in it, only the lists that are always there. A festival without events is not kept between its seasons (Release 2). No picture in a preview until R1.6. At 45,000 events the overview is about 3 MB, and one address may ask for it 20 times a second: before that it needs a limit of its own or a CDN in front (phase 8).
+- **Alternative:** the query alone, as before. Search engines treat it as one page with many faces, and nobody sends `?city=Pune&category=comedy` to a friend.
+
+### D18. Suggestions while typing
+- **Decision (2026-12-25):** under the search box stand kinds of events, cities, events and organizers, three of each at most and nine in all, and last "Search for "raga"". Each is a link that opens a page. Before anything is typed: "Try", with the three kinds that have the most here.
+- **The list of events no longer changes while somebody types.** That was the answer of R1.3, and now two things would change at once. Enter searches, and that is a step for Back.
+- **"garba pune" is a kind in a city:** the place that was typed counts, or else the chosen one. A kind of which nothing is on is suggested too, with "Nothing on right now": it says that we understood.
+- **A kind or a city starts a new list,** without what was set before. "Search for" keeps the filters.
+- **`GET /v1/discover/suggestions`** is private like `/v1/discover`. The counts of kinds and cities come from one answer for everybody, kept for 15 seconds, however many people type. Only the names of events and organizers are asked for per word. Measured with 588 events in the demo: 7 to 33 ms.
+- **Names are found as the search finds them:** "treks" finds "Fort Trek", and "mumbai indians" both what is called so and what has Indians in its name and is in Mumbai.
+- **In the page:** React Aria's `Autocomplete` with a list of links (`common/components/aria/suggest.tsx`). The keyboard stays in the box, Escape closes the list and keeps what was typed, and a second one clears the box. An emptied box takes its search away at once. On a phone the box goes to the top and the list takes the room down to the keyboard, which `visualViewport` measures.
+  Its `ComboBox` was tried on paper and left out: it closes when the page moves, hides the rest of the page, and wants a value that is chosen, where we only have links.
+- **Text typed before the code of the page is there** stays, and the next Enter searches for it. An Enter from before is lost. The login still loses the text.
+- **Limits:** a last word that is not finished is left out when nothing fits ("garba pu" suggests garba, and no city). "This weekend" and "Free" are not among what to try, because nobody has counted them. Each new word looks through the names of all events on sale, on the four connections that Explore has: many people typing different words slow Explore down, and not the buying.
 
 ## 5. Order of work
 
@@ -238,7 +265,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | **1. What's on in your city** | R1.1 Categories and types | new | Built (2026-12-24) |
 | | R1.2 End times (D15) | 2 | Built (2026-12-24) |
 | | R1.3 Search, cities with their other names and suburbs, the title as control (D16) | 4 | Built (2026-12-25) |
-| | R1.4 Addresses for city, category and period, sitemap, event data | new, part of 10 | |
+| | R1.4 Addresses for city, category and period, sitemap, event data (D17), suggestions while typing (D18) | new, part of 10 | Built (2026-12-25) |
 | | R1.5 What a buyer has to know | 8 | |
 | | R1.6 Pictures | 9, 10 | |
 | | R1.7 The city page, "How we order events" | new | |
@@ -316,4 +343,5 @@ API today; the language setting of the production database.
 - How common each kind of ticket is in India is a judgement from a few listings. Tax and the duties of a marketplace come from summaries, and need an accountant and a lawyer.
 - That two buyers can stop each other in step 1, and that "sold out" can stick (D3), is read from the code and not reproduced.
 - Search in Hindi, Tamil and other scripts was read about and not tried.
-- The search at 10,000 events, on a real phone, in Safari and with a screen reader.
+- The search at 10,000 events, on a real phone, in Safari and with a screen reader. For the suggestions the phone matters most: in Safari the keyboard lies over the page and moves it.
+- What Google makes of the addresses and the event data. That needs the real domain, and its own test page.

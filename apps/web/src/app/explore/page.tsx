@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { api, messageOf } from '@/common/services/api';
 import { discoverQuery, knownCity, parseFilters } from '@/modules/explore/helpers/filters';
-import { titleParts, titleText } from '@/modules/explore/helpers/title';
+import { exploreHref } from '@/modules/explore/helpers/address';
+import { isForSearchEngines, searchText, searchTitle } from '@/modules/explore/helpers/search-engines';
 import { ExplorePage } from '@/modules/explore/pages/explore-page';
 import type { Results } from '@/modules/explore/types';
 
@@ -21,12 +22,17 @@ const ask = cache((query: string) =>
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const filters = parseFilters(await searchParams);
   const { results } = await ask(discoverQuery(filters, Date.now()));
-  const city = knownCity(filters.city, results?.counts?.cities ?? []);
+  const counts = results?.counts ?? null;
+  const city = knownCity(filters.city, counts?.cities ?? []);
+  const title = searchTitle(filters, city);
+  const description = searchText(filters, city, counts);
+  const url = exploreHref(filters);
   return {
-    title: titleText(titleParts(filters, city)),
-    description: 'Concerts, comedy, theatre, workshops, matches and more. Find something to go to, and see what is still free.',
-    // Every combination of filters is the same list again
-    alternates: { canonical: city ? `/explore?${new URLSearchParams({ city })}` : '/explore' },
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, siteName: 'Kataar', type: 'website' },
+    robots: isForSearchEngines(filters, counts?.total ?? null) ? undefined : { index: false },
   };
 }
 

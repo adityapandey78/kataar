@@ -1,4 +1,5 @@
 import type { EventCategory } from '../constants/event.ts';
+import type { EventType } from '../constants/event-types.ts';
 import type { ListedEvent } from './store.ts';
 
 /** An event on sale, and the store that sells it. */
@@ -21,4 +22,30 @@ export interface Discovery {
   counts: DiscoveryCounts | null;
   nextCursor: string | null;
   now: Date;
+}
+
+/** Events on sale of one kind in one place, which is written as its organizers write it. */
+export interface OnSaleGroup {
+  city: string | null;
+  category: EventCategory;
+  type: EventType | null;
+  events: number;
+}
+
+/** Everything on sale, for whoever has to know all addresses. */
+export interface OnSaleOverview {
+  groups: OnSaleGroup[];
+  /** `store` is its address. */
+  events: { store: string; id: string }[];
+}
+
+/** What somebody may mean who is still typing. The closest first, three of each at most. */
+export interface Suggestions {
+  /** Where the kinds are counted: the city that was typed, or else the one that was chosen. By our name for it. */
+  city: string | null;
+  /** Without a type it is the whole category. Known words are here also when nothing of the kind is on. */
+  kinds: { category: EventCategory; type: EventType | null; events: number }[];
+  cities: { name: string; events: number }[];
+  events: { id: string; name: string; startsAt: Date; venue: { city: string | null; timezone: string }; store: { slug: string } }[];
+  stores: { name: string; slug: string; events: number }[];
 }

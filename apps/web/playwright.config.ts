@@ -25,6 +25,6 @@ export default defineConfig({
       timeout: 120_000,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 20_000 },
     },
-    { command: `pnpm exec next start --port ${new URL(WEB_URL).port}`, url: WEB_URL, env: { API_URL, GATE_URL } },
+    { command: `pnpm exec next start --port ${new URL(WEB_URL).port}`, url: WEB_URL, env: { API_URL, GATE_URL, WEB_URL } },
   ],
 });

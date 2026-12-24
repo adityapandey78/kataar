@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Redis } from 'ioredis';
-import type { Discovery, Json } from '@kataar/shared';
+import type { Discovery, Json, OnSaleOverview, Suggestions } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { publishedEvent, smallTheatre, standingClub } from '@test/fixtures.js';
@@ -286,6 +286,111 @@ describe('discovering events (e2e)', () => {
     const valkey = t.app.get<Redis>(VALKEY);
     await valkey.del(await valkey.keys('discover:*'));
     expect(await words()).toMatchObject({ 'Sold House': 'none', 'Waiting House': 'many' });
+  });
+
+  it('finds one type alone, with what else there is', async () => {
+    const place = 'Alwar-discover';
+    await show(first, 'Fort Trek', place, 0, { type: 'treks' });
+    await show(first, 'River Camp', place, 0, { type: 'camping' });
+    await show(second, 'Ring of Lamps', place, 0, { type: 'garba' });
+    const { events, counts } = await discover({ city: place, type: 'treks' });
+    expect(events.map(({ name }) => name)).toEqual(['Fort Trek']);
+    expect(counts).toMatchObject({ total: 1, cities: [{ name: place, events: 1 }], categories: [{ category: 'outdoors', events: 2 }, { category: 'dance', events: 1 }, { category: 'festival', events: 1 }] });
+    // Garba stands under dance as well
+    expect((await discover({ city: place, category: 'dance' })).counts?.total).toBe(1);
+    expect((await discover({ city: place, category: 'dance', type: 'treks' })).counts?.total).toBe(0);
+  });
+
+  describe('suggestions', () => {
+    const suggest = async (query: Record<string, string>): Promise<Json<Suggestions>> => {
+      const res = await anyone.request('GET', `/v1/discover/suggestions?${new URLSearchParams(query)}`);
+      expect(res.statusCode).toBe(200);
+      return res.json<Json<Suggestions>>();
+    };
+
+    beforeAll(async () => {
+      await show(first, 'Quasar Climb', 'Dibrugarh', 0, { type: 'treks', startsAt: '2030-07-02T03:30:00.000Z' });
+      await show(first, 'Quasar Ascent', 'Dibrugarh', 0, { type: 'treks', startsAt: '2030-07-03T03:30:00.000Z' });
+      await show(first, 'Quasar Camp', 'Dibrugarh', 0, { type: 'camping', startsAt: '2030-07-04T03:30:00.000Z' });
+      await show(second, 'Quasar Night', 'Leh', 0, { type: 'stand-up', startsAt: '2030-07-01T03:30:00.000Z' });
+      await publishedEvent(second.api, { ...standingClub(50), name: 'Somewhere Hall' }, { name: 'Quasar Nowhere', startsAt: '2030-06-30T03:30:00.000Z' }, 0);
+      await show(second, 'Leh Quasar', 'Kargil', 0, { type: 'stand-up', startsAt: '2030-07-09T03:30:00.000Z' });
+      // Has sold what it had to sell, and has nothing else
+      const over = await createOrganizer(t, 'paperback');
+      const { event } = await show(over, 'Quasar Past', 'Leh', 0, { type: 'treks', startsAt: '2030-06-01T03:30:00.000Z' });
+      await ownerQuery(`UPDATE events SET status = 'closed' WHERE id = $1`, [event.id]);
+      for (const [city, type] of [['Zunheboto-discover', 'treks'], ['zunheboto-discover', 'camping']] as const) await show(first, 'Hill Walk', city, 0, { type });
+      t.clock.advance(16);
+    });
+
+    it('counts a kind in the city that was typed, or else in the chosen one', async () => {
+      expect(await suggest({ q: 'trek dibrugarh', city: 'Leh' })).toMatchObject({ city: 'Dibrugarh', kinds: [{ category: 'outdoors', type: 'treks', events: 2 }] });
+      expect((await suggest({ q: 'treks', city: 'Leh' })).kinds[0]).toEqual({ category: 'outdoors', type: 'treks', events: 0 });
+      // The last word is not finished yet
+      expect((await suggest({ q: 'trek di' })).kinds[0]).toMatchObject({ type: 'treks' });
+    });
+
+    it('knows cities, also by another name and without an event', async () => {
+      expect((await suggest({ q: 'dibr' })).cities).toEqual([{ name: 'Dibrugarh', events: 3 }]);
+      // Only its organizers know this one, and each writes it differently
+      expect((await suggest({ q: 'zunheboto-disc' })).cities).toEqual([{ name: expect.stringMatching(/^zunheboto-discover$/i), events: 2 }]);
+      expect((await suggest({ q: 'kavaratti' })).cities).toEqual([{ name: 'Kavaratti', events: 0 }]);
+      expect((await suggest({ q: 'ladakh' })).cities[0]).toEqual({ name: 'Leh', events: 1 });
+    });
+
+    it('finds events by their names, those of the chosen city first, and none that is over', async () => {
+      const found = async (query: Record<string, string>) => (await suggest(query)).events.map(({ name }) => name);
+      expect(await found({ q: 'quas' })).toEqual(['Quasar Nowhere', 'Quasar Night', 'Quasar Climb']);
+      expect(await found({ q: 'quas', city: 'Dibrugarh' })).toEqual(['Quasar Climb', 'Quasar Ascent', 'Quasar Camp']);
+      expect(await found({ q: 'quas', city: 'Leh' })).toEqual(['Quasar Night', 'Quasar Nowhere', 'Quasar Climb']);
+      // In the city, or with its name in their own, as the search finds them
+      expect(await found({ q: 'quasar leh' })).toEqual(['Quasar Night', 'Leh Quasar']);
+      expect(await found({ q: 'quasar climbs' })).toEqual(['Quasar Climb']);
+      expect(await found({ q: 'dibrugarh' })).toEqual([]);
+      expect((await suggest({ q: 'quasar night' })).events[0]).toEqual({
+        id: expect.any(String), name: 'Quasar Night', startsAt: '2030-07-01T03:30:00.000Z', venue: { city: 'Leh', timezone: 'Asia/Kolkata' }, store: { slug: second.slug },
+      });
+    });
+
+    it('finds organizers with something on sale', async () => {
+      const [store, ...others] = (await suggest({ q: 'paperb' })).stores;
+      expect(others).toEqual([]);
+      expect(store).toMatchObject({ name: 'paperboat org', slug: second.slug });
+      expect(store!.events).toBeGreaterThan(2);
+    });
+
+    it('says what to try before anything is typed, and nothing for signs alone', async () => {
+      expect(await suggest({ city: 'Dibrugarh' })).toEqual({ city: 'Dibrugarh', kinds: [{ category: 'outdoors', type: 'treks', events: 2 }, { category: 'outdoors', type: 'camping', events: 1 }], cities: [], events: [], stores: [] });
+      expect((await suggest({ q: '?!' })).events).toEqual([]);
+    });
+
+    it('refuses more than anybody types', async () => {
+      expect((await anyone.request('GET', `/v1/discover/suggestions?q=${'x'.repeat(81)}`)).statusCode).toBe(400);
+    });
+  });
+
+  it('tells our sitemap everything on sale, and nothing that is over or a draft', async () => {
+    const all = async () => (await anyone.request('GET', '/v1/discover/overview')).json<Json<OnSaleOverview>>();
+    const { event } = await show(first, 'Last Call', 'Itanagar', 0, { startsAt: new Date(t.clock.now().getTime() + 60_000).toISOString() });
+    t.clock.advance(16);
+    const before = await all();
+    expect(before.events).toContainEqual({ store: first.slug, id: event.id });
+    expect(before.groups.filter(({ city }) => city === 'Itanagar')).toEqual([{ city: 'Itanagar', category: expect.any(String), type: null, events: 1 }]);
+    t.clock.advance(60);
+    const after = await all();
+    expect(after.events).not.toContainEqual({ store: first.slug, id: event.id });
+    expect(after.groups.some(({ city }) => city === 'Itanagar')).toBe(false);
+  });
+
+  it('survives a sitemap that is asked for while the database is away', async () => {
+    t.clock.advance(16);
+    const away = vi.spyOn(t.app.get(TenantDb), 'asPublic').mockRejectedValue(new Error('Connection terminated'));
+    // An error that nobody waits for would end the process, and this test run
+    expect((await anyone.request('GET', '/v1/discover/overview')).statusCode).toBe(500);
+    away.mockRestore();
+    const res = await anyone.request('GET', '/v1/discover/overview');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=300');
   });
 
   it('asks the database once for a question that many ask, and keeps the answer for some seconds', async () => {

@@ -9,7 +9,7 @@ interface Props {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  // The layout itself answers for a store that is not there. Failing here too would leave the tab without any title.
+  // The page answers for a store that is not there, and gives the tab its title
   const store = await fetchStore((await params).store).catch(() => null);
   if (!store) return {};
   const { name } = store;

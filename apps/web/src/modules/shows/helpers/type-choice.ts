@@ -1,4 +1,4 @@
-import { categoryOfType, EVENT_TYPES, type EventCategory, type EventType, phrasesOf, SECOND_CATEGORY, TYPE_NAMES, TYPE_WORDS, wordAt, wordsOf } from '@kataar/shared';
+import { categoryOfType, distance, EVENT_TYPES, type EventCategory, type EventType, phrasesOf, SECOND_CATEGORY, TYPE_NAMES, TYPE_WORDS, wordsOf } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
 import { categoryOf } from '@/common/helpers/event-label';
 import type { Option } from '@/common/helpers/listbox';
@@ -39,12 +39,7 @@ const CHOICES = EVENT_TYPES.map((type) => {
   };
 });
 
-/** 0: it is the phrase. 1: the phrase begins with it. 2: a later word of it does. */
-function distance(phrase: string[], typed: string): number {
-  const at = wordAt(phrase, typed);
-  if (at !== 0) return at === -1 ? Infinity : 2;
-  return phrase.join('') === typed ? 0 : 1;
-}
+/** Behind every phrase of its own. */
 const BY_CATEGORY = 3;
 
 /** What fits what was typed, the closest first, and always a way out. */

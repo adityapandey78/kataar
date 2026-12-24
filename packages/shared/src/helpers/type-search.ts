@@ -16,3 +16,10 @@ export const phrasesOf = (type: EventType): string[][] => [TYPE_NAMES[type].many
 
 /** The first word from which on the phrase goes on like this, or -1. Spaces and hyphens do not count, so "standup" finds "stand-up". */
 export const wordAt = (phrase: string[], typed: string): number => phrase.findIndex((_, i) => phrase.slice(i).join('').startsWith(typed));
+
+/** How far a phrase is from what was typed. 0: it is the phrase. 1: the phrase begins with it. 2: a later word of it does. */
+export function distance(phrase: string[], typed: string): number {
+  const at = wordAt(phrase, typed);
+  if (at !== 0) return at === -1 ? Infinity : 2;
+  return phrase.join('') === typed ? 0 : 1;
+}

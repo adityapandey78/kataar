@@ -45,25 +45,34 @@ export function SearchField({ label, hideLabel = false, ref, onClear, className 
   const id = useId();
   return (
     <Labelled {...{ id, label, hideLabel }}>
-      <span className="search relative block">
-        <Search className="pointer-events-none absolute top-1/2 left-4 z-1 size-5 -translate-y-1/2 text-mute" />
-        <input ref={ref} id={id} type="search" placeholder=" " autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" {...input} className={`field !pr-12 !pl-12 ${className}`} />
-        <button
-          type="button"
-          aria-label="Clear the search"
-          data-name=""
-          className="search-clear"
-          onClick={(event) => {
-            event.currentTarget.parentElement?.querySelector('input')?.focus();
-            onClear();
-          }}
-        >
-          <Cross className="size-4" />
-        </button>
-      </span>
+      <SearchFace onClear={onClear}>
+        <input ref={ref} id={id} type="search" placeholder=" " autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" {...input} className={`${SEARCH_INPUT} ${className}`} />
+      </SearchFace>
     </Labelled>
   );
 }
+
+export const SEARCH_INPUT = 'field !pr-12 !pl-12';
+
+/** What stands around the input of a search box. */
+export const SearchFace = ({ onClear, children }: { onClear(): void; children: ReactNode }) => (
+  <span className="search relative block">
+    <Search className="pointer-events-none absolute top-1/2 left-4 z-1 size-5 -translate-y-1/2 text-mute" />
+    {children}
+    <button
+      type="button"
+      aria-label="Clear the search"
+      data-name=""
+      className="search-clear"
+      onClick={(event) => {
+        event.currentTarget.parentElement?.querySelector('input')?.focus();
+        onClear();
+      }}
+    >
+      <Cross className="size-4" />
+    </button>
+  </span>
+);
 
 function Labelled({ id, label, hideLabel, hint, error, children }: Around & { id: string; hideLabel?: boolean; children: ReactNode }) {
   return (

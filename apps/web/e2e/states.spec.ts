@@ -174,7 +174,7 @@ test.describe('an event whose seat map is slow', () => {
 test('a store that does not exist says so, under a title', async ({ page }) => {
   await page.goto('/no-such-store');
   await expect(page.getByRole('heading', { level: 1, name: 'We could not find this page' })).toBeVisible();
-  await expect(page).toHaveTitle('Kataar');
+  await expect(page).toHaveTitle('Not found | Kataar');
 });
 
 test('nobody is asked to sign in before it is known who they are', async ({ page }) => {
@@ -233,7 +233,7 @@ test('a pressed link answers until the next page is there, and not for a filter'
   await expect(page.getByText('Opening the page')).toHaveCount(0);
 
   await page.goto('/explore', { waitUntil: 'networkidle' });
-  release = await slowPages(page, /\/explore\?/);
+  release = await slowPages(page, /\/explore[?/]/);
   await sayInTitle(page, 'any day', 'Next weekend');
   await says(page, 'Looking');
   await expect(page.getByText('Opening the page')).toHaveCount(0);
@@ -246,7 +246,7 @@ test('a pressed link answers until the next page is there, and not for a filter'
 test('Explore opens with its search and filters, and a filter never brings blank cards back', async ({ page }) => {
   const { name, slug } = await showOnSale({ name: 'Raga at Dusk', city: 'Kohima' });
   await page.goto(`/${slug}`, { waitUntil: 'networkidle' });
-  let release = await slowPages(page, /\/explore\?/);
+  let release = await slowPages(page, /\/explore[?/]/);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' }).click();
   await expect(page.getByText('Loading events')).toBeAttached();
   // To be seen, but not to be typed into: the page that comes would lose it
@@ -257,7 +257,7 @@ test('Explore opens with its search and filters, and a filter never brings blank
   await expect(waiting).toHaveCount(0);
 
   await page.unrouteAll();
-  release = await slowPages(page, /\/explore\?/);
+  release = await slowPages(page, /\/explore[?/]/);
   await sayInTitle(page, 'across India', 'Kohima', 'kohi');
   await says(page, 'Looking');
   await expect(page.getByText('Loading events')).toHaveCount(0);

@@ -1,9 +1,9 @@
+import { type DiscoverSort, TYPE_NAMES } from '@kataar/shared';
 import { type DayRange, dayInWords } from '@/common/helpers/calendar';
 import { formatCount } from '@/common/helpers/format';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
 import { daysOf, whenName } from '@/modules/explore/helpers/filters';
 import type { Counts, Filters } from '@/modules/explore/types';
-import type { DiscoverSort } from '@kataar/shared';
 
 export interface TitlePart {
   part: 'what' | 'where' | 'when';
@@ -18,8 +18,8 @@ export interface TitlePart {
  * The list as a sentence, and each part of it can be pressed: "Comedy in Pune, any day". What was not chosen stands last.
  * `city` is the name we know for it. Null: none was chosen, or nobody knows it, and then we do not repeat what an address says.
  */
-export function titleParts({ category, city: asked, when }: Pick<Filters, 'category' | 'city' | 'when'>, city: string | null): TitlePart[] {
-  const what = category && CATEGORY_TEXTS[category].title;
+export function titleParts({ category, type, city: asked, when }: Pick<Filters, 'category' | 'type' | 'city' | 'when'>, city: string | null): TitlePart[] {
+  const what = type ? TYPE_NAMES[type].many : category && CATEGORY_TEXTS[category].title;
   const day = whenName(when);
   const where: TitlePart = city ? { part: 'where', before: ' in ', words: city, set: true } : { part: 'where', before: ' ', words: asked ? 'somewhere' : 'across India', set: asked !== null };
   if (!what && day) return [{ part: 'when', before: '', words: day, set: true }, where, { part: 'what', before: ', ', words: 'all events', set: false }];

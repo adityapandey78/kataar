@@ -34,9 +34,10 @@ export function TitleChoice({ filters, city, counts, onChange }: Props) {
             shown={words}
             set={set}
             tiles
-            value={filters.category ?? ANY}
+            // A type is none of them, so its category can be chosen as well
+            value={filters.category ?? filters.type ?? ANY}
             find={() => categoryChoices(counts, filters.category)}
-            onChange={(category) => onChange({ ...filters, category: (category || null) as EventCategory | null })}
+            onChange={(category) => onChange({ ...filters, type: null, category: (category || null) as EventCategory | null })}
           />
         );
       case 'where':

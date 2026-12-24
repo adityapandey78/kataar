@@ -13,6 +13,7 @@ describe('the title', () => {
     [{ city: 'pune' }, 'Pune', "What's on in Pune, any day"],
     [{ category: 'comedy' }, undefined, 'Comedy across India, any day'],
     [{ category: 'nightlife', city: 'Goa', when: 'weekend' }, 'Goa', 'Parties and nightlife in Goa, this weekend'],
+    [{ type: 'treks', city: 'Pune' }, 'Pune', 'Treks and hikes in Pune, any day'],
     [{ city: 'Goa', when: 'weekend' }, 'Goa', 'This weekend in Goa, all events'],
     [{ category: 'music', when: { from: '2027-01-10', to: '2027-01-12' } }, undefined, 'Music across India, 10 Jan to 12 Jan'],
     // An address can say anything, and we do not say it in large letters
