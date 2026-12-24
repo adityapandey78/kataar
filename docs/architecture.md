@@ -13,7 +13,7 @@ common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ validation/ webhooks/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, payouts, realtime, rooms, sales, store, tickets, webhooks
+modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, payouts, realtime, rooms, sales, shield, store, tickets, webhooks
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
@@ -40,7 +40,7 @@ modules/<area>/        landing, explore, store, event, checkout, tickets, auth, 
   pages/               one per route: owns data, session, timers and navigation
   components/          what it looks like; no fetching
   helpers/             plain functions
-  hooks/ services/     state shared by components; calls to the API and to Razorpay
+  hooks/ services/     state shared by components; calls to the API, to Razorpay and to Cloudflare
   constants.ts types.ts
 ```
 
@@ -93,19 +93,19 @@ pnpm --filter @kataar/sdk generate
 ```mermaid
 flowchart LR
   realtime --> store & inventory
-  rooms --> store & inventory & auth
+  rooms --> store & inventory & shield & auth
   store --> checkout & inventory & tickets & auth & discover
   checkout --> inventory & ledger & payments & auth
   catalog --> rooms & inventory & auth
-  inventory --> tickets & auth
+  inventory --> tickets & shield & auth
   audit --> auth
   account --> auth & tickets
-  sales --> auth
+  sales --> shield & auth
   payouts --> auth & payments & ledger
   webhooks --> auth
 ```
 
-`discover`, `health`, `ledger`, `payments` and `tickets` use no other module.
+`discover`, `health`, `ledger`, `payments`, `shield` and `tickets` use no other module.
 
 ## Adding code
 

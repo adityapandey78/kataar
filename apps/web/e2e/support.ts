@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Locator, type Page, request } from '@playwright/test';
-import type { EventCategory, Json, RoomFigures, RoomView } from '@kataar/shared';
+import type { EventCategory, EventType, Json, RoomFigures, RoomView } from '@kataar/shared';
 import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
 import { theatre } from '@e2e/venues';
 
@@ -62,13 +62,14 @@ interface ShowSettings {
   venue?: typeof theatre;
   name?: string;
   category?: EventCategory;
+  type?: EventType;
   city?: string;
   salesOpenAt?: string;
   waitingRoom?: boolean;
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, city, salesOpenAt, waitingRoom }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `show-${randomUUID().slice(0, 8)}`;
@@ -87,6 +88,7 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     venueId: venue.id,
     name,
     category,
+    type,
     startsAt: '2030-01-15T14:30:00.000Z',
     salesOpenAt,
     waitingRoom,
@@ -217,10 +219,11 @@ export async function popupOpened(page: Page): Promise<void> {
 /** The button of one of our lists. Its spoken name also has what is chosen. */
 export const listNamed = (page: Page, name: string) => page.getByRole('button').and(page.getByLabel(name, { exact: true }));
 
-/** Picks from one of our own lists. An option may say more than its name. */
-export async function choose(page: Page, list: string, option: string): Promise<void> {
+/** Picks from one of our own lists, after typing `word` in its search box if there is one. An option may say more than its name. */
+export async function choose(page: Page, list: string, option: string, word?: string): Promise<void> {
   await listNamed(page, list).click();
   await popupOpened(page);
+  if (word) await page.getByRole('searchbox', { name: `Search: ${list}` }).fill(word);
   await page.getByRole('option', { name: new RegExp(`^${option}`) }).click();
 }
 

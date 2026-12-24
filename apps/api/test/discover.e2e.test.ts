@@ -50,7 +50,7 @@ describe('discovering events (e2e)', () => {
     await show(first, 'Twin One', GOA, 0, same);
     await show(second, 'Twin Two', GOA, 0, same);
     await publishedEvent(first.api, { ...smallTheatre, city: GOA }, { name: 'Twin Three', ...same }, 0);
-    await show(second, 'Harbour Play', KOCHI, 20_000, { category: 'theatre', startsAt: '2030-03-04T03:30:00.000Z' });
+    await show(second, 'Harbour Garba', KOCHI, 20_000, { type: 'garba', startsAt: '2030-03-04T03:30:00.000Z' });
   });
 
   afterAll(() => t.app.close());
@@ -67,6 +67,7 @@ describe('discovering events (e2e)', () => {
       startsAt: '2030-03-01T03:30:00.000Z',
       status: 'on_sale',
       category: 'music',
+      type: null,
       venue: { name: 'Raga Dawn Hall', city: PUNE, timezone: 'Asia/Kolkata' },
       cheapest: { priceMinor: 50_000, currency: 'INR' },
       store: { name: 'lantern org', slug: expect.any(String) },
@@ -99,7 +100,12 @@ describe('discovering events (e2e)', () => {
   });
 
   it('finds events by the name of a city', async () => {
-    expect(await names({ q: KOCHI.toUpperCase() })).toEqual(['Harbour Play']);
+    expect(await names({ q: KOCHI.toUpperCase() })).toEqual(['Harbour Garba']);
+  });
+
+  it.each(['festival', 'dance'])('finds a type that stands in two categories under %s', async (category) => {
+    const { events } = await discover({ category, city: KOCHI });
+    expect(events).toMatchObject([{ name: 'Harbour Garba', type: 'garba', category: 'festival' }]);
   });
 
   it('names each city once, whatever is asked for', async () => {
@@ -205,7 +211,7 @@ describe('discovering events (e2e)', () => {
     await show(first, 'Already Begun', KOCHI, 0, { startsAt: new Date(t.clock.now().getTime() + 60_000).toISOString() });
     t.clock.advance(120);
 
-    expect(await names({ city: KOCHI })).toEqual(['Harbour Play']);
+    expect(await names({ city: KOCHI })).toEqual(['Harbour Garba']);
   });
 
   it.each([

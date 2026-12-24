@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
-import { buySeat, choose, fakeRazorpay, fillWhenReady, holdBack, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
@@ -273,7 +273,7 @@ test('the dashboard lists events on sale, and is closed to strangers', async ({ 
 /** The first step of "Create event": what it is, and an evening of next month. */
 async function describeEvent(page: Page, name: string, day: number): Promise<void> {
   await page.getByRole('textbox', { name: 'Event name' }).fill(name);
-  await choose(page, 'Category', 'Festival');
+  await choose(page, 'What is it?', 'Garba and dandiya', 'dandiya');
   await page.getByRole('button', { name: /^Date/ }).click();
   await popupOpened(page);
   await page.getByRole('button', { name: 'Next month' }).click();
@@ -348,6 +348,16 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await expect(page.getByText('Buyers can see it and buy now. Send them the link.')).toBeVisible();
   await expect(page.locator('.toast')).toContainText(`On sale: ${name} again`);
 
+  // What it is can be changed while it sells, also to a word of one's own
+  await expect(page.getByText('Buyers find it under Festivals and Dance.')).toBeVisible();
+  await page.getByRole('button', { name: 'Change what this event is' }).click();
+  await choose(page, 'What is it?', 'Something else', 'zzz');
+  await page.getByRole('textbox', { name: 'What would you call it?' }).fill('Kite flying');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText(`Saved: what ${name} again is`);
+  await expect(page.getByText('Kite flying', { exact: true })).toBeVisible();
+  await expect(page.getByText('On Explore, but under no category.', { exact: true })).toBeVisible();
+
   // For the next event there is a venue to choose, also after starting to add another
   await page.goto('/dashboard/shows/new');
   await describeEvent(page, 'Second night', 16);
@@ -362,6 +372,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await buyer.getByRole('link', { name: new RegExp(`${name} again`) }).click();
   await expect(buyer.getByRole('heading', { level: 1, name: `${name} again` })).toBeVisible();
   await expect(buyer.getByText('₹499.50').first()).toBeVisible();
+  await expect(buyer.getByText('Kite flying')).toHaveCount(0);
 });
 
 test('a venue and a draft are saved once, however slowly the next page comes', async ({ page }) => {
@@ -621,6 +632,12 @@ test('sales are closed and reopened, and the words about an event on sale put be
   await expect(theirs.getByText('Sales have closed')).toBeVisible();
   await expect(theirs.getByText('The place you picked was not held, so others can take it.')).toBeVisible();
 
+  // This page was opened directly, so the code of the list is not here yet. The keyboard waits for it
+  await page.getByRole('button', { name: 'Change what this event is' }).click();
+  await expect(listNamed(page, 'What is it?')).toBeFocused();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Change what this event is' })).toBeFocused();
+
   const change = page.getByRole('button', { name: 'Change what buyers read about this event' });
   await change.click();
   const about = page.getByRole('textbox', { name: 'About, optional' });
@@ -674,6 +691,27 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await page.getByRole('alertdialog', { name: 'Open sales now?' }).getByRole('button', { name: 'Open sales' }).click();
   await expect(opening).toBeHidden();
   await expect(page.getByText('On sale', { exact: true })).toBeVisible();
+});
+
+test('an organizer sees who got tickets, and what the check for robots did', async ({ page, browser }) => {
+  const show = await showOnSale({ free: true });
+  const answered = page.waitForResponse('**/fairness');
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  await expect(page.getByRole('heading', { name: 'By section' })).toBeVisible();
+  await answered;
+  const report = page.getByRole('heading', { name: 'Who got tickets' });
+  await expect(report).toBeHidden();
+
+  const theirs = await (await browser.newContext()).newPage();
+  await openEventSignedIn(theirs, show);
+  await holdSeat(theirs, 'A', 1);
+  await theirs.getByRole('button', { name: 'Get tickets' }).click();
+  await expect(theirs.getByRole('link', { name: 'Show ticket' })).toBeVisible();
+
+  await page.reload();
+  await expect(report).toBeVisible();
+  await expect(page.getByText('1 buyer', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 person came to the check for robots. Everyone got through.')).toBeVisible();
 });
 
 test('a filter that has not been answered yet cannot be continued', async ({ page }) => {

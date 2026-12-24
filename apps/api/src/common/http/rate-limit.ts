@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
+import { assertConnected, incrementWithExpiry } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
 
 const WINDOW_SECONDS = 60;
@@ -14,8 +14,7 @@ const logger = new Logger('RateLimit');
 export async function countRequest(valkey: Redis, key: string, limit: number): Promise<number> {
   if (limit === 0) return 0;
   try {
-    // While it reconnects, the client would hold every request for up to 15 seconds before it gives up.
-    if (valkey.status !== 'ready') throw new Error('Valkey is not connected');
+    assertConnected(valkey);
     const count = await incrementWithExpiry(valkey, key, WINDOW_SECONDS);
     if (count <= limit) return 0;
     return Math.max(1, await valkey.ttl(key));

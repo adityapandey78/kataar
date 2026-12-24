@@ -17,4 +17,6 @@ export const roomKeys = (eventId: string) => ({
   last: `room:{${eventId}}:last`,
   /** From the gate: `seed` and `size` of the draw, how many were `called` and `arrived`, and the `rate`. */
   queue: `room:{${eventId}}:queue`,
+  /** From the gate, for the fairness report: whole minutes since the opening to how many of the draw came in then. */
+  waits: `room:{${eventId}}:waits`,
 });

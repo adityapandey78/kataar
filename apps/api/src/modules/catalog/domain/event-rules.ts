@@ -1,4 +1,4 @@
-import { type EventStatus, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
+import { categoryOfType, type EventCategory, type EventStatus, type EventType, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 export interface TicketTypeSpec {
@@ -62,6 +62,24 @@ function validatePrice(type: TicketTypeSpec): void {
   if (type.sectionIds.length === 0) {
     throw new DomainError('event.ticket_type_without_sections', `Ticket type "${type.name}" covers no sections`);
   }
+}
+
+interface Kind {
+  type?: EventType;
+  category?: EventCategory;
+  suggestedType?: string;
+}
+
+/** What an event is and where it stands. The type decides the category. Without one, the category counts alone, as it did before there were types. */
+export function classify({ type, category, suggestedType }: Kind) {
+  if (!type) {
+    if (suggestedType && category && category !== 'other') throw new DomainError('event.wrong_category', 'An event with a word of your own stands under no category. Leave the category out');
+    return { type: null, category: category ?? 'other', suggestedType: suggestedType ?? null };
+  }
+  if (suggestedType) throw new DomainError('event.type_and_suggestion', 'Send a type, or a word of your own when none fits, but not both');
+  const own = categoryOfType(type);
+  if (category && category !== own) throw new DomainError('event.wrong_category', `"${type}" stands under "${own}". Leave the category out: it follows from the type`);
+  return { type, category: own, suggestedType: null };
 }
 
 export function validateEventSettings(input: Partial<EventSettings>): EventSettings {

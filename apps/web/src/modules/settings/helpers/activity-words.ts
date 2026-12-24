@@ -52,6 +52,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['changed when sales open for ', target];
     case 'event.description_changed':
       return ['changed the description of ', target];
+    case 'event.type_changed':
+      return ['changed what ', target, ' is'];
     case 'venue.created':
       return ['added the venue ', target, `, ${plural(counted('capacity'), 'place')}`];
     case 'venue.map_changed':

@@ -1,10 +1,12 @@
 /** A store lives at `/<slug>`, so a store may not take the address of one of our own pages, now or later. */
 const RESERVED_SLUGS = new Set([
-  'about', 'account', 'admin', 'api', 'app', 'assets', 'billing', 'blog', 'buyers', 'categories', 'checkout', 'cities', 'contact',
-  'create', 'dashboard', 'demo', 'discover', 'docs', 'events', 'explore', 'favicon', 'forgot-password', 'help', 'home', 'icon',
-  'invitations', 'kataar', 'legal', 'login', 'logout', 'new', 'orders', 'organizer', 'organizers', 'pricing', 'privacy', 'public',
-  'reset-password', 'robots', 'scan', 'search', 'security', 'settings', 'shows', 'sign-in', 'sign-up', 'signin', 'signup',
-  'sitemap', 'static', 'status', 'store', 'support', 'terms', 'tickets', 'venues', 'wallet', 'welcome', 'www',
+  'about', 'account', 'activities', 'admin', 'api', 'app', 'artists', 'assets', 'billing', 'blog', 'buyers', 'categories',
+  'checkout', 'cities', 'collections', 'contact', 'create', 'dashboard', 'demo', 'discover', 'docs', 'events', 'explore',
+  'favicon', 'festivals', 'forgot-password', 'help', 'home', 'icon', 'invitations', 'kataar', 'legal', 'login', 'logout',
+  'new', 'orders', 'organizer', 'organizers', 'outdoors', 'performers', 'picks', 'pricing', 'privacy', 'public',
+  'reset-password', 'robots', 'scan', 'search', 'security', 'series', 'settings', 'shows', 'sign-in', 'sign-up', 'signin',
+  'signup', 'sitemap', 'static', 'status', 'store', 'support', 'terms', 'tickets', 'venues', 'wallet', 'weekend', 'welcome',
+  'www',
 ]);
 
 const MAX_LENGTH = 40;

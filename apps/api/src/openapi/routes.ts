@@ -76,9 +76,17 @@ export const ROUTES: Route[] = [
     body: s.newOpening,
     answer: s.event,
   }),
+  route(EventsController, 'changeType', {
+    name: 'events.changeType',
+    summary: 'Change what an event is, also while on sale',
+    description: 'Send `type`, or `suggestedType` when none fits. The category follows from it.',
+    body: s.newType,
+    answer: s.event,
+  }),
   route(EventsController, 'describe', { name: 'events.describe', summary: 'Change the description, also while on sale', body: s.newDescription, answer: s.event }),
   route(ShowsController, 'sales', { name: 'events.sales', summary: 'How one event sells, section by section', answer: s.eventSales }),
   route(EventRoomController, 'figures', { name: 'events.queue', summary: 'The waiting room of an event, in numbers', answer: s.room }),
+  route(ShowsController, 'report', { name: 'events.fairness', summary: 'How fair a sale was: tickets for each buyer, the check for bots, and waiting times', answer: s.fairness }),
   route(EventInventoryController, 'availability', { name: 'events.availability', summary: 'Places left in each section', answer: s.availability }),
   route(EventInventoryController, 'seats', { name: 'events.seats', summary: 'Every seat of a section and whether it is free', queryIds: ['sectionId'], answer: s.seats }),
 

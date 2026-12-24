@@ -45,7 +45,7 @@ Every promise is enforced by the system, not by convention, and proven by a test
 |---|---|---|
 | Never oversell | Conditional writes + constraints in Postgres, not app-level locks | Property tests + k6: 20k buyers fighting for 500 seats sell exactly 500 |
 | Never crash at on-sale | Waiting room admits only at the inventory engine's measured capacity; queue served from the edge | Load test at Coldplay scale (15M queued), origin load flat, hold p99 < 50 ms, zero 5xx on the hot path |
-| Fair access | Randomized pre-queue at on-sale time, passkey-verified buyers, per-person caps, Shield scoring | Per-on-sale fairness report: wait-time distribution, bots blocked, tickets per verified person |
+| Fair access | Randomized pre-queue at on-sale time, passkey-verified buyers, per-person caps, Shield scoring | Per-on-sale fairness report: wait-time distribution, how many did not get through the check, tickets per person |
 | Money is exact | Double-entry ledger, idempotency keys, durable checkout workflow | Ledger sums to zero after every test run; daily reconciliation vs gateway settlements |
 | Survives failure | Durable workflows, transactional outbox, at-least-once consumers with idempotency | Chaos suite: kill workers mid-checkout, duplicate and delayed payment webhooks, Valkey restart |
 | Agent-ready | Web Bot Auth verification + signed mandates + passkey approval | Agent sandbox tests (REA, section 6) |
@@ -136,7 +136,7 @@ into its own service only when load data says so.
 | Module | Owns | Key technique |
 |---|---|---|
 | **identity** | Orgs, members, roles, API keys, buyer accounts | Better Auth (passkeys, organizations, API keys); Postgres row-level security per org |
-| **catalog** | Venues, seat maps, events, ticket types, and with Phase 5.5 price phases, performers and sponsors. Presale codes later | Seat maps stored as sections → rows → seats with geometry |
+| **catalog** | Venues, seat maps, events, ticket types, and with Phase 5.5 batches, gates, performers and sponsors. Presale codes later | Seat maps stored as sections → rows → seats with geometry |
 | **inventory** (core) | Seat state, GA capacity, holds | See 3.1 |
 | **gate** | Waiting room, admission | See 3.2 |
 | **checkout** | Orders, payment intents, the checkout workflow | DBOS durable workflow; idempotency keys on every POST |
@@ -144,7 +144,7 @@ into its own service only when load data says so.
 | **payouts** | Organizers' shares to their banks | Razorpay Route only: Stripe does not offer this to platforms in India. Add Stripe Connect with a company it supports |
 | **ledger** | Accounts, double-entry journal, balances, reconciliation | Append-only, balanced at write time, corrections by reversal only |
 | **tickets** | Issuance, wallet, rotating QR, transfers, face-value resale | Ed25519-signed rotating codes, verifiable offline |
-| **entry** | Scanner PWA, check-in sync | Offline-first, syncs scans, flags duplicates |
+| **entry** | Scanner PWA, check-in sync | Not planned now (owner, 2026-12-24). Offline-first when it comes |
 | **shield** | Bot scoring, caps, rate limits, agent verification | Turnstile, limits for each account, velocity rules, Web Bot Auth |
 | **agents** | MCP server, agent checkout, mandates, agent sandbox | AP2-style signed mandates, human approval by passkey |
 | **realtime** | Live seat availability, organizer live dashboard | Bitset deltas over SSE (see 3.3) |
@@ -341,34 +341,44 @@ the waiting room would protect. Three pull requests:
 ### Phase 5: Gate and Shield
 - Waiting room with randomized pre-queue, adaptive admission, signed admissions. Built with its screens (2026-12-23).
 - Shield 3a, limits: tickets per person, holds that are never paid, speed rules per API key, address and account. Built (2026-12-24).
-- Shield 3b, the check: Turnstile with a local fake, bots of our own that attack it, a fairness report per sale. Next. A risk score of our own waits for the first real sales.
+- Shield 3b, the check: Turnstile with a local fake, bots of our own that attack it, a fairness report per sale. Built (2026-12-24), off until there are real Cloudflare keys. A risk score of our own waits for the first real sales.
 - Red-team bot fleet attacks staging during load tests.
 - **DoD:** 1M simulated queue entrants locally with flat origin load and 250k concurrently active buyers;
   red-team bots get under a set share of tickets; fairness report generated per on-sale.
 
-### Phase 5.5: Event page and search
-Planned 2026-12-24 at the owner's request. Design, order of work and open questions: `docs/decisions/phase-5.5.md`.
+### Phase 5.5: Listing events
+Planned 2026-12-24 at the owner's request, first as "Event page and search", then widened: Kataar is also the place where people find what to do. Design, order of work and open questions:
+`docs/decisions/phase-5.5.md`. The product, the words, the pages and a mock-up: `docs/listing/plan.md`.
+- **Release 1, what's on in your city:** 13 categories and 62 types, end times, search by several words, cities and suburbs, addresses that search engines keep, what a buyer has to know, posters, the city page,
+  Kataar's yes for each organizer, reports, and a check that tells organizers what their listing lacks.
+- **Release 2, every weekend:** one event on many dates (treks, garba, a play's run), fewer places than the venue has, one date cancelled with refunds, performers and sponsors, Outdoors and Festivals.
+- **Then** the ticket batches and the videos below.
+- Listed is only what is sold or given away free on Kataar. No paid places in any list.
 - What was paid stands on every ticket, and events have an end. Both have to come before Phase 6 and before any price can change.
-- Early bird and further price phases, ending at a time or after a number of tickets.
+- Tickets on sale in batches: each with its price, its number, its opening and its end. Early bird is one of them.
+- The venue on the map, any number of gates with their own coordinates, and links into Google Maps.
+- Short videos: last year's event, or a greeting that a performer sends by a link.
 - Poster and cover pictures, performers, sponsors, age, languages, terms, address, and who the seller is.
 - Search by several words, several categories, newly added, dates on orders; lists that load by themselves; fewer requests, with TanStack Query keeping the answers in the browser for buyers and organizers.
-- **DoD:** an event with a poster, performers, a sponsor and two price phases is found by a performer's name and bought at the price shown; a phase of 500 sells exactly 500 under load;
+- **DoD:** an event with a poster, performers, a sponsor and two batches is found by a performer's name and bought at the price shown; a batch of 500 sells exactly 500 under load;
   a three-day event works on day two; buying works with picture storage down.
 
-### Phase 6: Entry and aftermarket
-- Scanner PWA (offline-first, syncs scans, flags duplicates).
-- Ticket transfer and face-value resale (resale price capped by the organizer).
-- **DoD:** scanning works with the network off; a transferred ticket's old QR is rejected.
+**Order from here, decided by the owner on 2026-12-24:** 5, 5.5, 6, 6.5, 8, and 7 last. The load test of Phase 5 waits, and has to come before the first real sale.
 
-### Phase 7: Agent commerce and AI layer
-- MCP server: search events, check availability, join queue, start checkout.
-- Agent checkout: verify Web Bot Auth signatures, enforce signed mandates (event, max price, quantity), final approval
-  by the user's passkey. Agents wait in the same queue as humans.
-- Agent sandbox via REA; organizer copilot (on-sale config and pricing suggestions).
-- **DoD:** a verified agent completes a purchase inside its mandate; an unsigned or out-of-mandate agent is refused;
-  sandbox bundle runs locally with `agent-env run`.
+### Phase 6: Transfer and resale
+- Ticket transfer, and resale at face value.
+- **Both are off until they are switched on, and never by a buyer.** Two switches in the API: Kataar's for an organization, the organizer's for an event. The API refuses what is off, and the page then does not show it.
+- The organizer also sets until when.
+- The door scanner is left out for now (owner). Without it nobody can check a ticket at the door with Kataar, because the public key of the codes is not published either. One of the two has to exist before the first real event.
+- **DoD:** with a switch off, a request made by hand is refused; after a transfer the old owner gets no code any more, and the new one does; nobody can sell above what stands on the ticket.
 
-### Phase 8: Production
+### Phase 6.5: Everyday tools
+- **Buyers:** save an event, "tell me if tickets come back", add to calendar, share, choose seats before signing in.
+- **Organizers:** copy an event, delete a draft, box office sales, change the date of an event on sale with a message to every buyer.
+- **Cancel an event and refund everyone.** Has to come before the first real payment, and uses the same message to every buyer.
+- **DoD:** an event is moved to another day and every buyer hears of it once; a cancelled event of 1,000 orders is refunded in full, also when the provider fails halfway; places that come back reach whoever asked for them.
+
+### Phase 8: Production (before Phase 7)
 - Hosting decision, infrastructure as code, Postgres point-in-time recovery, backups restored in a drill.
 - Status page, SLOs and alerts, security review, dependency and secret scanning.
 - PCI scope minimized (hosted payment fields only), GST invoicing, DPDP privacy notice and data export/delete.
@@ -376,6 +386,14 @@ Planned 2026-12-24 at the owner's request. Design, order of work and open questi
 - **DoD:** staging and production environments from code; 15M-entrant on-sale load test in staging meets every
   section 2.1 target; SLOs and error budgets live; restore drill meets RPO 1 min and RTO 15 min; public demo
   on-sale runs live.
+
+### Phase 7: Agent commerce and AI layer (the last one)
+- MCP server: search events, check availability, join queue, start checkout.
+- Agent checkout: verify Web Bot Auth signatures, enforce signed mandates (event, max price, quantity), final approval
+  by the user's passkey. Agents wait in the same queue as humans.
+- Agent sandbox via REA; organizer copilot (on-sale config and pricing suggestions).
+- **DoD:** a verified agent completes a purchase inside its mandate; an unsigned or out-of-mandate agent is refused;
+  sandbox bundle runs locally with `agent-env run`.
 
 ---
 

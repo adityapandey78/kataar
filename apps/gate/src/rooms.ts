@@ -12,6 +12,8 @@ const EXPECTED_MS = 30_000;
 const CLOCKS_APART_MS = 5_000;
 /** How long a room is kept once its event starts. */
 const KEPT_MS = 24 * 60 * 60 * 1000;
+/** The organizer reads how long people waited after the event too. */
+const WAITS_KEPT_MS = 90 * KEPT_MS;
 
 /** What this process last read of a room. Every question a waiting browser asks is answered from it. */
 interface Room {
@@ -96,9 +98,12 @@ export class Rooms {
     if (state === 'waiting' || size === null || (await positionOf(number, { seed, size })) > called) return { refused: 'not_called' };
 
     const keys = gateKeys(eventId);
-    const { startsAt, placesLeft } = room.event;
+    const { opensAt, startsAt, placesLeft } = room.event;
     const until = now + ADMISSION_MS; // also when the event starts before that: the API tells from it when the turn began
-    const answer = String(await valkey.eval(ADMIT, 4, keys.admitted, keys.inside, keys.places, keys.queue, startsAt + KEPT_MS, buyerId, number, now, until, capacity(placesLeft)));
+    // Whoever came later did not wait since the opening
+    const waited = opensAt === null || number > size ? '' : Math.max(0, Math.floor((now - opensAt) / 60_000));
+    const { admitted, inside, places, queue, waits } = keys;
+    const answer = String(await valkey.eval(ADMIT, 5, admitted, inside, places, queue, waits, startsAt + KEPT_MS, buyerId, number, now, until, capacity(placesLeft), waited, startsAt + WAITS_KEPT_MS));
     switch (answer) {
       case 'not_called':
       case 'used':
@@ -128,7 +133,7 @@ export class Rooms {
     if (size === null && (event.opensAt === null || now() >= event.opensAt)) {
       await valkey.eval(DRAW, 2, keys.queue, keys.last, event.startsAt + KEPT_MS);
     } else if (size !== null && stateOf(room, now()) === 'waiting') {
-      await valkey.eval(UNDO_DRAW, 5, keys.queue, keys.event, keys.admitted, keys.inside, keys.calls, now(), CLOCKS_APART_MS);
+      await valkey.eval(UNDO_DRAW, 6, keys.queue, keys.event, keys.admitted, keys.inside, keys.calls, keys.waits, now(), CLOCKS_APART_MS);
     } else if (size !== null && stateOf(room, now()) === 'open') {
       // One process a second, whichever is first
       if (!(await valkey.set(keys.caller, '1', 'PX', TICK_MS - 100, 'NX'))) return;

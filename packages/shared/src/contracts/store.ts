@@ -1,4 +1,5 @@
 import type { EventCategory, PlacesLeft, PublicEventStatus, SectionKind } from '../constants/event.ts';
+import type { EventType } from '../constants/event-types.ts';
 
 export interface EventSummary {
   id: string;
@@ -6,6 +7,8 @@ export interface EventSummary {
   startsAt: Date;
   status: PublicEventStatus;
   category: EventCategory;
+  /** Null: it never said. */
+  type: EventType | null;
   /** Null once sales are open. */
   salesOpenAt: Date | null;
   venue: { name: string; city: string | null; timezone: string };

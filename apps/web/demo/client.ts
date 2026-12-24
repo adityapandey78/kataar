@@ -1,4 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { CHECK_HEADER } from '@kataar/shared';
+import { solvedCheck } from '../../api/test/fakes/turnstile.ts';
 
 export const MAIL_URL = 'http://localhost:8030';
 /** Only ever exists in a local database, so it can be printed and put in the page. */
@@ -23,7 +25,7 @@ export class Person {
   async call<T>(path: string, data?: object, method = data ? 'POST' : 'GET'): Promise<T> {
     const response = await fetch(process.env.API_URL + path, {
       method,
-      headers: { origin: process.env.WEB_URL!, cookie: this.cookie, ...(data && { 'content-type': 'application/json' }) },
+      headers: { origin: process.env.WEB_URL!, cookie: this.cookie, [CHECK_HEADER]: solvedCheck(), ...(data && { 'content-type': 'application/json' }) },
       ...(data && { body: JSON.stringify(data) }),
     });
     if (response.status === 429) {

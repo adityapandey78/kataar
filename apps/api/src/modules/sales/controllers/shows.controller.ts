@@ -1,17 +1,21 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import type { ShowList, ShowSales } from '@kataar/shared';
+import type { FairnessReport, ShowList, ShowSales } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 import { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
+import { FairnessService } from '@/modules/sales/services/fairness.service.js';
 import { ShowsService } from '@/modules/sales/services/shows.service.js';
 
 /** The whole team may see how shows sell; only those who may see orders see the money. */
 @Controller('v1/events')
 @UseGuards(PrincipalGuard)
 export class ShowsController {
-  constructor(private readonly shows: ShowsService) {}
+  constructor(
+    private readonly shows: ShowsService,
+    private readonly fairness: FairnessService,
+  ) {}
 
   @Get()
   list(@CurrentPrincipal() principal: Principal, @Query() query: ShowsQueryDto): Promise<ShowList> {
@@ -21,5 +25,10 @@ export class ShowsController {
   @Get(':id/sales')
   sales(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<ShowSales> {
     return this.shows.sales(principal, id);
+  }
+
+  @Get(':id/fairness')
+  report(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<FairnessReport> {
+    return this.fairness.report(principal, id);
   }
 }

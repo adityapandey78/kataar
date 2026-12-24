@@ -1,6 +1,6 @@
 # Phase 5 decisions: waiting room and bot protection
 
-Started 2026-12-23. The queue, its screens and the limits for each buyer are built. The check for bots and the large load test are next.
+Started 2026-12-23. The queue, its screens, the limits for each buyer and the check for bots are built. The large load test is next.
 
 ## 1. Scope
 
@@ -9,7 +9,7 @@ Started 2026-12-23. The queue, its screens and the limits for each buyer are bui
 | 1. Queue | Sales that open at a set time, the waiting room, admission that follows how fast the API can hold seats | Built |
 | 2. Screens | The buyer's waiting page; the organizer's switch, opening time and live view of the queue. In a second pull request, what every page shows while it waits, has nothing or fails | Built |
 | 3a. Shield: limits | Tickets per person, holds that are never paid, speed rules per API key, address and account | Built |
-| 3b. Shield: the check | A challenge for browsers, bots of our own that attack it, a fairness report | Outlined. A risk score of our own waits for the first real sales |
+| 3b. Shield: the check | A challenge for browsers, bots of our own that attack it, a fairness report | Built, against a stand-in for Cloudflare. Off until there are real keys (section 7). A risk score of our own waits for the first real sales |
 | 4. Proof | 1M people in one queue and 250k buyers past it, on this laptop as far as it goes | Outlined |
 
 Each part is one pull request, except part 2, which is two.
@@ -21,6 +21,7 @@ Cloudflare Workers for now.
 
 | Not built | Why, and when |
 |---|---|
+| A risk score of our own | It would be made of guesses. The first real sales tell which signals mean anything |
 | Running at the edge | Needs a Cloudflare account and a domain. The service keeps no state of its own, so it can move (Phase 8) |
 | Selling the waiting room to other platforms | Ours has to hold first |
 | 15M people | A laptop cannot show it. The design is counted for it below, the test runs in staging (Phase 8) |
@@ -29,7 +30,8 @@ Cloudflare Workers for now.
 
 ```mermaid
 flowchart LR
-  Buyer -->|"1. who am I (signed in)"| API
+  Buyer -->|"1. who am I (signed in), with a solved check"| API
+  API -->|"is it real?"| Cloudflare
   API -->|pass| Buyer
   Buyer -->|"2. pass, for a place"| Gate[gate, small Node service]
   Buyer -->|"3. the room's state, same answer for everyone"| Cache[CDN] --> Gate
@@ -55,6 +57,15 @@ second, so 15M people waiting reach us as a few requests a second.
 | Called | "It is your turn", 10 minutes, and which seats are free | The browser trades its place for an admission |
 | Bought, or the 10 minutes are over | "Your turn is over", and a way to join again | The place and the admission are used up |
 | Sold out | "Sold out. You stay number 48,210" | Nobody else is called until places come back |
+
+**What a bot goes through.** Each layer stops what the one before it lets by:
+
+| Layer | Stops | Decision |
+|---|---|---|
+| Speed rules | One machine that asks all the time | D28 |
+| The check, before the queue or before a hold without one | A program without a real browser, and many accounts with one solved check | D31 to D33 |
+| The draw | Whoever is first by milliseconds | D3 |
+| Limits for each person | An account that got through everything, from buying or blocking more than one person may | D26, D27 |
 
 Every step with its words is in `docs/product-flows.md` (2.4.1 and 2.4.2), the organizer's side in 3.3 and 3.7.
 
@@ -103,10 +114,20 @@ everywhere (`UuidPipe` in the API): Postgres takes capitals for the same id, Val
 | `room:{eventId}:admitted` | Until when each person let in may choose |
 | `room:{eventId}:inside` | The same for those still choosing. The API takes a buyer out when they hold seats |
 | `room:{eventId}:calls` | The last 30 s, to know who was called and is not here yet |
+| `room:{eventId}:waits` | For the fairness report: how many people of the draw came in during each minute since the opening. Kept for 90 days after the start |
 | `room:{eventId}:caller`, `room:{eventId}:reporter` | Which gate calls in this second, and which API process reports until the next report is due |
 | `rooms` | Which events have a room, and whose they are. From the first pass until the event starts |
 
-All of a room is gone a day after its event starts.
+All of a room but its `waits` is gone a day after its event starts.
+
+The check (`apps/api/src/modules/shield`) keeps its own:
+
+| Key | Holds |
+|---|---|
+| `shield:{eventId}:passed:<buyer>` | This buyer has solved it for this event. One hour |
+| `shield:token:<hash>` | This solved check has been used. Five minutes, as long as Cloudflare takes it |
+| `ratelimit:check:<buyer>` | Their requests to the check in this minute (D32) |
+| `shield:{eventId}:asked`, `:through`, `:unchecked` | How many different people, without who they were (HyperLogLog, 12 KB at most). 90 days, or one hour as long as nobody has solved it |
 
 **The draw.** The numbers 1 to N given before opening go through a shuffle that can be computed for one number at a time: a Feistel network keyed by a
 random seed, repeated until the result is at most N. Every number lands on its own position, and nothing is sorted or stored. The hash of the seed is
@@ -135,6 +156,8 @@ needs to know about an event comes from Valkey; Postgres is asked for the store'
 | `hooks/use-event.ts` | The event as it is now, asked for from the API without loading the page again (D14) |
 | `helpers/place-store.ts` | Keeps the place on the device, with the account it belongs to and the hash of its draw |
 | `components/waiting-room.tsx`, `line-picture.tsx` | What each step says and shows |
+| `hooks/use-check.tsx` | Sends a request, and once more with a solved check when the API asks for one (D31) |
+| `services/turnstile.ts`, `components/check.tsx` | Cloudflare's part of the page, and the dialog it gets when it wants something of the buyer |
 
 | The room is | The page asks again after |
 |---|---|
@@ -326,7 +349,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **The codes:** `hold.person_limit` with `max` and `left`, and `hold.admission_used` for a second purchase in one turn (D11). A limit outside 1 to 50, or below what one order may have, is `event.invalid_person_limit`.
 - **On in the organizer's form, at 10. Off in the API** when it is left out, so programs that use it today change nothing. Sales at the box office and with an API key have no buyer and do not count.
 - **Alternative:** a table with a count per person. One more row to lock on every hold, and one more thing to put right after a refund.
-- **Cost:** it counts accounts, not people. It makes a second account necessary, and 3b makes that one cost something.
+- **Cost:** it counts accounts, not people. It makes a second account necessary, and the check (D31) makes that one cost something.
 - **The lookup** needs event and buyer in one index. With the event alone Postgres could read every hold of the sale, 200,000 of them in 15 ms on each hold, so `holds_event_buyer_idx` takes the place of `holds_event_idx`.
 
 ### D27. Ten holds in a row without paying are enough
@@ -335,7 +358,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
   Letting go counts like running out, or a program would let go one second earlier.
 - **Why it goes by the time a hold lasts:** "ten in an hour" was the first version, and only seven holds of eight minutes fit into an hour, so it never refused anybody. Two reviews found it; the test had used holds of one minute.
 - **Counted per event and account,** in the same question as D26.
-- **Cost:** somebody who changes their mind ten times has to wait. One account can still keep an order of seats off sale for half of the time, and two that take turns for all of it. The check of 3b is what makes accounts cost something.
+- **Cost:** somebody who changes their mind ten times has to wait. One account can still keep an order of seats off sale for half of the time, and two that take turns for all of it. The check (D31) is what makes accounts cost something.
 
 ### D28. Speed rules: a key, an address, an account
 | Who | How much | Where it is counted |
@@ -365,6 +388,43 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
   One rule for the whole site also covers the next form somebody writes.
 - **`method="post"` as well** on the two forms with a password, for a browser that runs no code of ours. On its own it would not be enough: it must not be forgotten once, and the browser would still leave the page and lose what was typed.
 - **Cost:** without JavaScript no form works. That was so before.
+
+### D31. The check comes before the queue, or before a hold without one
+- **Problem:** the limits count accounts, and accounts are free. A thousand of them have a thousand places in the draw.
+- **Decision:** before a buyer gets a pass for the queue, or holds tickets at an event without a queue, their browser solves Cloudflare's Turnstile. It is asked once for each event and counts for an hour. Whoever was in the queue is not asked again for the hold.
+- **Why there:** it is the last moment before something scarce. For a hold it runs before Postgres is asked for anything about the event. At sign-in it would meet everybody who only looks at their tickets, and a bot could make its accounts weeks before the sale.
+- **How it is asked:** the API refuses with `shield.check_required` and says where the browser gets the check. The page solves it and sends the same request again. Nothing about it is known before the page needs it, so a page that is open while it is switched on works too.
+- **Not for the box office and API keys.** They have a person or a contract behind them, and limits of their own.
+- **Alternative:** an own puzzle. Bots solve puzzles; what Cloudflare sees of a browser on millions of sites we cannot.
+- **Cost:** a check can be bought for a fraction of a rupee. It makes many accounts cost money, it does not make them impossible. That is why the limits and the draw stand behind it.
+
+### D32. Only when Cloudflare answers nobody, the door is open
+- **Problem:** when Cloudflare does not answer, either every buyer is refused or every bot is let in.
+- **Decision:** buyers are let in, and the report says how many. The queue and the limits still hold, and a sale that ends for everybody is worse than one with some bots in it.
+- **What counts as trouble:** no answer within 2 seconds, an error of their server, an answer nobody can read, one about our own key, or 429, which says that they take no more questions from us. Everything else is a no, also codes we do not know and a page from a firewall: they are about what the browser sent, and a bot would look for the words that let it in. What a firewall refused is in our log, since it could be all of our questions.
+- **One question that goes wrong opens nothing.** The buyer is told to try again. Only when this process has had no yes or no from Cloudflare for ten seconds, buyers go on without. Otherwise a bot could look for a check that makes only its own question fail.
+- **100 questions at once for each process,** and whoever comes on top is told to try again before their check is used up. A flood of made-up checks would otherwise keep us so busy that answers come too late, and our own trouble would look like Cloudflare's.
+- **Ten requests in a minute for one account,** or a script could use up what Cloudflare is willing to answer us, and fill our memory with counts of made-up events. A person needs two.
+- **When Valkey is not there** nobody is known to have solved it, so everyone is asked each time. The request does not wait for Valkey. The ten requests are not counted then, and one solved check serves several accounts until Cloudflare notices (D33). Refusing everybody would end the sale.
+- **When the script does not load** in the browser there is no way around it: the page cannot prove that Cloudflare is to blame, and "it did not load" is what a bot would say. If they are down for long, taking the keys out of the settings switches the check off.
+
+### D33. One solved check is one account
+- **Problem:** Cloudflare says that a check works once, but notices a second use only after some seconds. In that time one solved check would open the door for a hundred accounts.
+- **Decision:** before Cloudflare is asked, the check is marked as used in Valkey, in one step that only one request can win.
+- **Kept as a hash,** so nobody who reads Valkey finds one that still works.
+
+### D34. The check is unseen until it wants something
+- **Decision:** it runs in a dialog that is on the page but not shown. Only when Cloudflare wants something of this person the dialog opens, above the seats too, with one way out: "Not now".
+- **Why a dialog from the start:** moving Cloudflare's frame into one later loads it again, and it would begin anew.
+- **What can go wrong is said as three things:** it did not work (try again), it could not load (an ad blocker, most likely), they left it. The seats stay picked each time.
+- **20 seconds** for the script and an unseen check together. A person who is asked something may take their time.
+
+### D35. The fairness report counts, and names nobody
+- **Decision:** `GET /v1/events/:id/fairness`, for the whole team and for API keys: how many buyers have 1 ticket, 2 tickets and so on, how many people came to the check and got through, and how long people of the draw waited. On the event's page it is "Who got tickets".
+- **"Did not get through", not "bots blocked".** Somebody who closes the page counts too, and we cannot tell them apart. `PLAN.md` said "bots blocked"; a number we cannot stand behind is worth nothing to an organizer who shows it to the press.
+- **People are counted without keeping them.** A HyperLogLog knows how many different buyers there were, to about one in a hundred, and not which.
+- **Waits are written by the gate,** in the same step that lets somebody in, and only for people of the draw: whoever came later has not waited since the opening.
+- **Asked once a minute** by the page, over the connections kept for reports: it reads every sale of the event.
 
 ## 5. How it is proven
 
@@ -410,6 +470,13 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | A refund whose answer is lost is asked for again, also when the key was changed in between, and the money moves once | `apps/api/test/checkout.e2e.test.ts` |
 | No error of a payment company carries our keys, a silent one is given up on, and neither a redirect nor a proxy from the environment is followed | `apps/api/test/payment-providers.test.ts` |
 | A mail server that does not greet is given up on, one that has our mail is waited for | Unit test (`mail.service.spec.ts`) |
+| No hold and no pass without a solved check, and the same request goes through with one | `apps/api/test/shield.e2e.test.ts` |
+| One solved check opens the door for one account, also when 20 send it at once and Cloudflare notices nothing | Unit test (`apps/api/src/modules/shield/services/__test__/bot-check.spec.ts`) |
+| Ten seconds without an answer for anybody let buyers in, and they are counted; one question that goes wrong does not, nor does a flood | Same file |
+| **The attack:** 15 bot accounts without a check, with a made-up one or with a shared one, ten requests each at once, get one account's tickets together; 3 that solve one each get no more than the limit; 5 people get theirs | `apps/api/test/shield.e2e.test.ts` |
+| Everyone of the draw is counted once in the waits, and nobody who came later | `apps/gate/test/gate.test.ts` |
+| The dialog opens above the seats, can be left, and a check that fails or is blocked is said | Browser test, phone and desktop (`apps/web/e2e/buy-tickets.spec.ts`) |
+| An organizer sees who got tickets, and another organization does not | `apps/web/e2e/organizer.spec.ts`, `shield.e2e.test.ts` |
 | 1M people in one queue with a flat load on the API | Not yet: `load/`, on a quiet laptop, part 4 |
 
 ## 6. What `PLAN.md` said before
@@ -420,7 +487,8 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | Position over a live connection | One public answer, asked for every few seconds | D2 |
 | Sorted sets in Valkey | Two counters and a computed shuffle | D3 |
 | Ed25519 admission tokens | HMAC with one secret | D4 |
-| Bound to passkey and device | Bound to the signed-in account | Buyers may also sign in with a mailed code. The limit per person counts accounts, and 3b makes each account cost something |
+| Bound to passkey and device | Bound to the signed-in account | Buyers may also sign in with a mailed code. The limit per person counts accounts, and the check makes each one cost something |
+| "Bots blocked" in the fairness report | How many did not get through the check | D35 |
 
 ## 7. Known limits
 
@@ -429,7 +497,11 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - A refund that was refused is tried again for all refunds of an order at once, and the page does not know why the provider refused it.
 - Changing the bank account pauses payouts for 24 hours before the provider is asked, so a refused change pauses them too. The page says so.
 - Slips, names, explanations and sounds were not tried with a screen reader, in Safari or on a real phone. Whether a phone on silent really plays the sounds was not tried either.
-- Accounts are free, so one person can make several. The limits of part 3a hold for each account. Until 3b makes an account cost something, the queue is fair between accounts, not between people.
+- In production Valkey needs a limit for its memory that refuses to write instead of throwing keys away, and an alarm long before it. Neither is written down yet (Phase 8).
+- **The check is off until there are real keys,** and the API says so when it starts in production. They need the owner's Cloudflare account, their yes to sending data of buyers' browsers to Cloudflare, and a privacy notice that says so. In Cloudflare the site key must be limited to our own domain, or a check could be solved on any page.
+- The check was only tried against our stand-in, which does what Cloudflare's documents say. The first thing to do with real keys is one purchase on a phone and one on a computer.
+- A check can be bought, so one person can still have several accounts. The queue is fair between accounts that each cost something, not between people.
+- Whoever comes to the opening of the queue solves the check then. For a million people that is a million questions to Cloudflare within minutes. Part 4 has to measure it with the stand-in, and their limit has to be asked for before a sale of that size.
 - If Valkey loses its data, the queue starts again and everyone joins anew. It needs saving to disk and a replica in production.
 - Nobody is told outside the page that it is their turn. A phone may put a hidden tab to sleep, and then the turn waits, but tickets keep selling. A push message or mail needs its own decision.
 - Someone far back is not told how small their chance is. The page says how many are ahead, not how many places are left.

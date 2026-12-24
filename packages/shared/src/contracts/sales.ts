@@ -1,5 +1,6 @@
 import type { RefundReason, RefundStatus } from '../constants/checkout.ts';
-import type { EventStatus, SectionKind } from '../constants/event.ts';
+import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
+import type { EventType } from '../constants/event-types.ts';
 import type { OrderStatus } from '../constants/order.ts';
 import type { PaymentProviderName } from '../constants/payments.ts';
 
@@ -57,6 +58,9 @@ export interface ShowSales {
   now: Date;
   show: ShowRow;
   description: string | null;
+  category: EventCategory;
+  type: EventType | null;
+  suggestedType: string | null;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
   /** For all orders of one buyer together. Null: no limit. */

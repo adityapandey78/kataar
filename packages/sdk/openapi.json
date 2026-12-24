@@ -647,6 +647,67 @@
         }
       }
     },
+    "/v1/events/{id}/type": {
+      "put": {
+        "operationId": "events.changeType",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change what an event is, also while on sale",
+        "description": "Send `type`, or `suggestedType` when none fits. The category follows from it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "$ref": "#/components/schemas/EventType"
+                  },
+                  "suggestedType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it."
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change what an event is, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/description": {
       "put": {
         "operationId": "events.describe",
@@ -755,6 +816,44 @@
                         }
                       ]
                     },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "music",
+                        "nightlife",
+                        "comedy",
+                        "theatre",
+                        "dance",
+                        "sports",
+                        "outdoors",
+                        "festival",
+                        "workshop",
+                        "food",
+                        "talk",
+                        "exhibition",
+                        "other"
+                      ]
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/EventType"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "suggestedType": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "holdTtlSeconds": {
                       "type": "integer"
                     },
@@ -843,6 +942,9 @@
                     "now",
                     "show",
                     "description",
+                    "category",
+                    "type",
+                    "suggestedType",
                     "holdTtlSeconds",
                     "maxTicketsPerHold",
                     "maxTicketsPerPerson",
@@ -906,6 +1008,121 @@
                     "waiting",
                     "letIn",
                     "choosing"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/fairness": {
+      "get": {
+        "operationId": "events.fairness",
+        "tags": [
+          "events"
+        ],
+        "summary": "How fair a sale was: tickets for each buyer, the check for bots, and waiting times",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How fair a sale was: tickets for each buyer, the check for bots, and waiting times",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "byTickets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tickets": {
+                            "type": "integer"
+                          },
+                          "buyers": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "tickets",
+                          "buyers"
+                        ]
+                      },
+                      "description": "How many buyers have 1 ticket, 2 tickets, and so on. Without the box office and sales with an API key."
+                    },
+                    "check": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asked": {
+                              "type": "integer"
+                            },
+                            "through": {
+                              "type": "integer"
+                            },
+                            "unchecked": {
+                              "type": "integer",
+                              "description": "Let in without, because the check did not answer."
+                            }
+                          },
+                          "required": [
+                            "asked",
+                            "through",
+                            "unchecked"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "People at the browser check, to about one in a hundred. Null when nobody was asked, and 90 days after the last one was."
+                    },
+                    "waits": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "minutes": {
+                                "type": "integer"
+                              },
+                              "people": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "minutes",
+                              "people"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Everyone of the draw who has come in, by whole minutes since sales opened. Null until the first one has, and 90 days after the event."
+                    }
+                  },
+                  "required": [
+                    "byTickets",
+                    "check",
+                    "waits"
                   ]
                 }
               }
@@ -1944,19 +2161,34 @@
             "minLength": 1,
             "maxLength": 2000
           },
+          "type": {
+            "$ref": "#/components/schemas/EventType",
+            "description": "Decides the category, and where buyers find the event."
+          },
+          "suggestedType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it."
+          },
           "category": {
             "type": "string",
             "enum": [
               "music",
+              "nightlife",
               "comedy",
               "theatre",
               "dance",
               "sports",
+              "outdoors",
               "festival",
               "workshop",
+              "food",
               "talk",
+              "exhibition",
               "other"
-            ]
+            ],
+            "description": "Only for an event with neither `type` nor `suggestedType`."
           },
           "startsAt": {
             "type": "string",
@@ -2308,14 +2540,38 @@
             "type": "string",
             "enum": [
               "music",
+              "nightlife",
               "comedy",
               "theatre",
               "dance",
               "sports",
+              "outdoors",
               "festival",
               "workshop",
+              "food",
               "talk",
+              "exhibition",
               "other"
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggestedType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "startsAt": {
@@ -2423,6 +2679,8 @@
           "name",
           "description",
           "category",
+          "type",
+          "suggestedType",
           "startsAt",
           "status",
           "holdTtlSeconds",
@@ -2556,6 +2814,74 @@
           "sales"
         ]
       },
+      "EventType": {
+        "type": "string",
+        "enum": [
+          "film-and-pop",
+          "indie-and-rock",
+          "hip-hop",
+          "electronic",
+          "indian-classical",
+          "ghazal-and-sufi",
+          "folk-music",
+          "jazz-and-blues",
+          "devotional",
+          "jams-and-karaoke",
+          "club-nights",
+          "themed-parties",
+          "quiz-and-game-nights",
+          "social-mixers",
+          "stand-up",
+          "comedy-open-mics",
+          "improv-and-sketch",
+          "plays",
+          "musicals",
+          "childrens-theatre",
+          "magic-and-circus",
+          "folk-theatre",
+          "classical-and-folk-dance",
+          "contemporary-dance",
+          "social-dance",
+          "matches",
+          "match-screenings",
+          "runs-and-rides",
+          "tournaments",
+          "treks",
+          "camping",
+          "water-sports",
+          "adventure-sports",
+          "nature-walks",
+          "walks-and-day-trips",
+          "garba",
+          "holi",
+          "new-year",
+          "christmas",
+          "celebrations",
+          "music-festivals",
+          "food-festivals",
+          "fairs-and-markets",
+          "fan-events",
+          "art-and-book-festivals",
+          "art-and-craft",
+          "cooking",
+          "photo-film-and-writing",
+          "music-and-dance-classes",
+          "yoga-and-wellness",
+          "business-and-tech",
+          "childrens-camps",
+          "supper-clubs",
+          "tastings",
+          "feasts",
+          "lectures",
+          "poetry-and-storytelling",
+          "conferences",
+          "meetups",
+          "art-and-photography",
+          "immersive-shows",
+          "trade-fairs"
+        ],
+        "description": "More are added over time."
+      },
       "Hold": {
         "type": "object",
         "properties": {
@@ -2643,19 +2969,34 @@
             "minLength": 1,
             "maxLength": 2000
           },
+          "type": {
+            "$ref": "#/components/schemas/EventType",
+            "description": "Decides the category, and where buyers find the event."
+          },
+          "suggestedType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it."
+          },
           "category": {
             "type": "string",
             "enum": [
               "music",
+              "nightlife",
               "comedy",
               "theatre",
               "dance",
               "sports",
+              "outdoors",
               "festival",
               "workshop",
+              "food",
               "talk",
+              "exhibition",
               "other"
-            ]
+            ],
+            "description": "Only for an event with neither `type` nor `suggestedType`."
           },
           "startsAt": {
             "type": "string",

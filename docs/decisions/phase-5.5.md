@@ -1,8 +1,14 @@
-# Phase 5.5 decisions: event page and search
+# Phase 5.5 decisions: listing events
 
-Planned 2026-12-24, between Phase 5 (waiting room and bot protection) and Phase 6 (entry and aftermarket). Nothing here is built yet. The owner asked whether events can have ticket
+Planned 2026-12-24, between Phase 5 (waiting room and bot protection) and Phase 6 (entry and aftermarket). What is built says section 5. The owner asked whether events can have ticket
 stages such as early bird, pictures, artists, guests and sponsors, and how sorting, filters and endless lists work. Two designs were researched, and a third pair of eyes checked them
 against `docs/architecture.md` and the rule of least code. This is what was left: 12 steps instead of 28, and 7 new tables instead of 11.
+
+**Changed by the owner on 2026-12-24:** tickets go on sale in batches, not only an early bird (D2). Venues get their place on the map and as many gates as they have (D8). Short videos (D9). That makes 14 steps
+and 8 new tables.
+
+**Widened by the owner on 2026-12-24:** Kataar lists events, and does not only sell them. A product manager, a designer and a writer made a plan (`docs/listing/plan.md`), and the owner said yes to its first four
+questions the same day: D10 to D14. The order of work changed with it (section 5).
 
 ## 1. What is missing today
 
@@ -19,7 +25,7 @@ against `docs/architecture.md` and the rule of least code. This is what was left
 
 ```mermaid
 flowchart LR
-  Organizer -->|"event, price phases, people, words"| API
+  Organizer -->|"event, batches, gates, people, words"| API
   Organizer -->|"picture, signed address"| Private[(private storage)]
   Private --> Worker -->|"checked, drawn again, three sizes"| Public[(public storage)] --> CDN --> Buyer
   API --> Postgres[(Postgres)]
@@ -33,7 +39,7 @@ flowchart LR
 
 ## 3. Low-level design
 
-"Phase" below always means a phase of the price. `Stage` is already the platform in a venue.
+A "batch" is a part of the tickets that goes on sale together. `Stage` is already the platform in a venue.
 
 **Tables**
 
@@ -41,22 +47,23 @@ flowchart LR
 |---|---|---|
 | `tickets` | + `price_minor`: what was paid for this ticket | `tickets` |
 | `events` | + `ends_at`, `doors_at`, `sales_end_at`, `min_age`, `languages`, `terms`, `poster_id`, `cover_id` | `catalog` |
-| `venues` | + `address`, one text. The map link searches by name and address | `catalog` |
-| `price_phases` | type, position, name, price, `ends_at` and `quantity` (at least one of them), `full_at` | `catalog` makes them, `inventory` sets `full_at` |
-| `phase_buckets` | phase, capacity, held, sold, with the same check as `ga_buckets`. Only for a phase with a quantity | `inventory` |
-| `hold_phases` | hold, type, event, phase, bucket or nothing, quantity, price. No row: the full price | `inventory` |
+| `venues` | + `address`, one text, and `latitude` with `longitude`, both or none | `catalog` |
+| `venue_gates` | venue, position, name, latitude, longitude, a note ("Metro side"). `venue_sections` + `gate_id`, which may be empty | `catalog` |
+| `ticket_batches` | type, position, name, price, `quantity`, `opens_at`, `ends_at` (each may be empty), `full_at` | `catalog` makes them, `inventory` sets `full_at` |
+| `batch_buckets` | batch, capacity, held, sold, with the same check as `ga_buckets`. Only for a batch with a quantity | `inventory` |
+| `hold_batches` | hold, type, event, batch, bucket or nothing, quantity, price. No row: an event without batches | `inventory` |
 | `organizer_profiles` | legal name, address, email, phone, GSTIN | `account` |
-| `media_files`, `media_queue` | whose, state, size | `media`, a new module. The worker finishes them |
-| `event_people` | kind (performer or sponsor), name, role, picture, link, position | `catalog` |
+| `media_files`, `media_queue` | whose, picture or video, state, size, length | `media`, a new module. The worker finishes them |
+| `event_people` | kind (performer or sponsor), name, role, picture, video, link, position | `catalog` |
 
-Every one has its organization's row security and its event in the key. Explore may read phases and the names of performers across organizations, nothing else.
+Every one has its organization's row security and its event in the key. Explore may read batches and the names of performers across organizations, nothing else.
 
 **Sort and filter on Explore**
 
 | What | Choices, first is the default | Address |
 |---|---|---|
 | Search | Every word must be found, in the event, venue, city, store or a performer | `q=` |
-| Category | All, then any number of the nine | `category=music,comedy` |
+| Category | All, then any number of the twelve with a name | `category=music,comedy` |
 | City, When, Price | As today. Bangalore and Bengaluru are one city | `city=`, `when=`, `price=` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `sort=new` |
 
@@ -75,18 +82,23 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Why:** the event is the key of seats, holds, limits, the waiting room, payouts and reports. A level below it would change all of them, and nobody needs it if an event stays one show.
 - **Cost:** day tickets together with a pass for all days only work in fixed shares: a section each for "Both", "Saturday" and "Sunday".
 
-### D2. Early bird is a cheaper price before the full one
-- **Decision:** the type keeps its price, which is the full one. Phases before it end at a time, after a number of tickets, or at whichever comes first. An event without phases has no rows and stays as it is.
-- **Alternatives:** a ticket type for each phase, which would mean pricing the seat map again in the middle of a sale. A list in JSON, on which the database cannot guard a number.
-- **Prices only go up, on terms shown before sales open.** Nobody can end a phase by hand or type "sold out": both come from the count.
+### D2. Tickets go on sale in batches
+- **Decision (owner, 2026-12-24):** each ticket type can have a list of batches: a name, a price, how many tickets, when it opens, when it ends. Only the name and the price are needed. "Early bird" is a batch, and so are
+  "Second release, Friday 10:00" and "Last 200". An event without batches has no rows and stays as it is.
+- **One after the other.** A batch opens at its time, or as soon as the one before is over, whichever is later. It is over at its end, or when its tickets are gone. What it did not sell goes on to the next one.
+- **Between two batches** nothing is sold online, and the page says when it goes on: "The next 500 tickets open on Friday at 10:00." With a waiting room, that opening is one like the first, with a draw of its own.
+- **The last batch** has no number and no end: it takes the rest, and its price is the type's.
+- **Alternatives:** a ticket type for each batch, which would mean pricing the seat map again in the middle of a sale. A list in JSON, on which the database cannot guard a number.
+- **A price never falls from one batch to the next,** and buyers see the list before sales open. Nobody can end a batch by hand or type "sold out": both come from the count.
+- **On sale already:** a batch that has not opened can still be changed or added, one that has opened cannot.
 
 ### D3. All tickets of one type in one order cost the same
-- **Decision:** the price of the first open phase with room for all of them, taken from one bucket. The buyer sends the total they saw. When the real one is higher, nothing is held and they are asked:
+- **Decision:** the price of the open batch, if it has room for all of them in one bucket. Otherwise that of the next one, if it is open by then. The buyer sends the total they saw. When the real one is higher, nothing is held and they are asked:
   "Early bird has just sold out. 4 tickets are ₹11,196 now, not ₹7,996." When it is lower, it goes on.
-- **A hold keeps its price** until it runs out. A hold that runs out gives its place back to the phase. A refund does not, or somebody late would pay less than those who came in time.
+- **A hold keeps its price** until it runs out. A hold that runs out gives its place back to the batch. A refund does not, or somebody late would pay less than those who came in time.
 - **Counted like standing places:** the database refuses more than there are. One conditional update takes the places, and waits for a bucket somebody else is using instead of taking it for full.
-- **To watch:** "sold out" must be counted again after holds were given back, or a phase stays shut with places left.
-- **Cost:** a group of four may miss a phase whose last four places are in two buckets.
+- **To watch:** "sold out" must be counted again after holds were given back, or a batch stays shut with places left.
+- **Cost:** a group of four may miss a batch whose last four places are in two buckets.
 
 ### D4. What was paid stands on the ticket, before any price can change
 - **Decision:** the first step of the phase. Today it can be worked out exactly for every ticket sold. After the first change of a price, never again. Resale at face value (Phase 6) needs it.
@@ -121,7 +133,80 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - Nothing is written to the device, and the server makes a new memory for every request, or one visitor would get the answers of another.
 - TanStack Table and Virtual: no. We have no table that is sorted in the browser and no list of thousands.
 
+### D8. A place on the map, and as many gates as there are
+- **Decision:** the organizer gives a venue its coordinates and any number of gates, each with a name and coordinates of its own. A section can name its gate, and then the ticket says "Enter by Gate 4".
+- **Typed in without a map of ours:** Google Maps copies "12.97883, 77.59962" with one press, and that text goes into one field. At the gate itself, "Use where I am now" takes them from the phone.
+- **For the buyer:** "Open in Google Maps" at the venue, at every gate, and on the ticket at the buyer's own gate. It is a plain link, `https://www.google.com/maps/dir/?api=1&destination=...`, which opens the app on a phone.
+  No key, no cost, and Google hears nothing until somebody presses it.
+- **Without coordinates** the link searches for the name and the address.
+- **Checked:** both numbers or none, within their range, and a gate more than 5 km from its venue asks "Is this right?", because two numbers in the wrong order are the usual mistake.
+- **Cost:** gates belong to the venue. An event that opens only some of them says so in its terms for now.
+
+### D9. Short videos
+- **Decision (owner, 2026-12-24):** one video for the event, such as last year's, and one for each performer, such as a greeting. At most 60 seconds and 200 MB, MP4, MOV or WebM.
+- **The way of the pictures (D5):** straight to private storage, checked by the worker, made anew in one size (720p, H.264) with a still picture. The original is deleted, and with it the place where it was filmed.
+- **A performer sends it without an account:** the organizer copies a link that is good for one video and seven days. It shows on the page only after the organizer said yes.
+- **On the page** nothing loads or plays by itself: the still picture, a button, and sound only when somebody presses it. Captions can be added as text.
+- **Needs `ffmpeg`** in the worker's image, one video at a time, at low priority. A service such as Cloudflare Stream takes its place when videos wait longer than ten minutes. Measured before it is built.
+- **Same rule as for pictures** about who takes one down, also at night (question 4).
+
+### D10. Listed is what is sold or free on Kataar, and nothing else
+- **Decision (owner, 2026-12-24):** no links to other sellers, no films, restaurants, turfs, go-karts, theme parks, online events or travel packages. No paid places: soonest first, and a public page says so.
+- **Why:** every price and every "Few left" is then true, because we know it. A free choice of time slot would need a level below the event, against D1.
+- **Cost:** a new city fills more slowly. So nothing empty is shown, and we open one city at a time.
+
+### D11. One category from one type
+- **Decision:** the organizer picks one of 62 types ("Trek", "Garba night"). The type decides the category, and later the questions in the form. 13 categories: the nine of today, and Nightlife, Outdoors, Food and Exhibitions.
+  Language, price and level are filters and not categories.
+- **Where:** the list with each type's category is in `packages/shared/src/constants/event-types.ts`. What the types are called only the website knows (`apps/web/src/common/constants/event-types.ts`), and the words that find them only the organizer's form (`apps/web/src/modules/shows/constants/type-words.ts`), so buyers do not download them.
+  A type without a name fails the typecheck. No table and no admin page: a new type is one entry and a release.
+- **Stored** in `events.type` as text, not as a Postgres enum, so a new type needs no migration. `events.category` stays and is written from the type, so every list and index goes on as before.
+- **Seven types show in a second category** (Garba also under Dance). We decide that, never the organizer, and it is worked out when somebody asks, not stored.
+- **"Something else"** needs a word from the organizer, `events.suggested_type`. Only Kataar reads it, to make new types. Such an event is on Explore, under no category.
+- **Older events and API clients** that send only a category go on working. A type and a category that contradict each other are refused, and so is a category next to a word of one's own.
+- **The type can be changed on sale,** as the description can: nobody bought a ticket for a label. It is written down in Activity.
+- **The search** in "What is it?" runs in the browser over the 62 names and their other words. It compares how words begin, so "rap" finds hip-hop and not photography, and spaces and hyphens do not count: "standup" finds "Stand-up".
+- **Limits:** a new type needs no migration, a new category does. A page that was opened before its release calls such an event "Event" and goes on working.
+  An old API that changes a draft while a release rolls out can leave a type with another category; setting the type again puts it right. A misspelt word finds nothing, only "Something else". Nobody at Kataar has a page yet to read the words organizers send in; until R1.8 it is a query.
+- **Migrations never block a sale:** they wait 2 seconds for a busy table, then change nothing and end with code 1, without a reason on the screen (`apps/api/drizzle.config.ts`). Tried with 0025 while somebody was reading `events`: nothing changed. Run again after that, it went through.
+- **Alternative:** two or three types for each event. Organizers would tick the busiest ones, and buyers would meet the same event everywhere.
+
+### D12. What repeats is a series of events
+- **Decision:** a weekly trek, ten garba nights or a play's run are up to 60 events with one `series_id`, and one card for buyers. Built in Release 2, **before** the batches (owner, 2026-12-24).
+- **Why:** seats, holds, the queue, payouts and reports know only the event, and stay as they are. Without it Outdoors and Festivals would be empty.
+- **With it** comes cancelling one date with refunds, brought forward from Phase 6.5: a trek is cancelled whenever it rains.
+
+### D13. Kataar says yes once before Explore shows an organizer
+- **Decision (owner, 2026-12-24),** which had been put off in Phase 4: a new organizer sells by link at once, and is on Explore after one yes from us. Reported events can be taken off Explore.
+- **Why:** the first fake event on a public list costs our name, and takes the money of people who trusted it.
+- **Needs** a person who reads what comes in, before Explore is public (question 6).
+
+### D14. The title is the control, and lists are days
+- **Decision (owner, 2026-12-24):** "Comedy in Pune, this weekend" is the page, its address, and what one presses to change it. Events stand under their day and not in a grid of posters. The strokes of the queue take the shape of the category.
+  All of it in `docs/listing/ux.md`.
+- **Tried first:** five people get the mock-up before the title is built (R1.3). If they do not see that it can be pressed, three buttons stand under it, and the rest stays.
+
 ## 5. Order of work
+
+**Changed on 2026-12-24.** The steps of the table below are taken up in this order:
+
+| Release | Step | From the table | State |
+|---|---|---|---|
+| **1. What's on in your city** | R1.1 Categories and types | new | Built (2026-12-24) |
+| | R1.2 End times | 2 | |
+| | R1.3 Search, cities with their other names and suburbs, the title as control | 4 | |
+| | R1.4 Addresses for city, category and period, sitemap, event data | new, part of 10 | |
+| | R1.5 What a buyer has to know | 8 | |
+| | R1.6 Pictures | 9, 10 | |
+| | R1.7 The city page, "How we order events" | new | |
+| | R1.8 Kataar's yes, reports, off Explore, stop a payout | new | |
+| | R1.9 The listing check | new | |
+| | R1.10 Two counts: where an order began, searches that found nothing | new | |
+| **2. Every weekend** | R2.1 Series · R2.2 fewer places than the venue · R2.3 cancel one date · R2.4 questions for outings and exhibitions · R2.5 performers and sponsors · R2.6 Outdoors and Festivals · R2.7 picked by Kataar | 11, new | |
+| **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |
+| **4. Videos** | From the organizer, and by a performer's link | 13, 14 | |
+
+The steps as they were first planned, with the test that comes first:
 
 | # | Step | After | The test that fails first |
 |---|---|---|---|
@@ -129,23 +214,27 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | 2 | End, doors and end of sales, everywhere "over" and "still on sale" are decided: ticket, payout, Explore, store, holds, waiting room | | On day two the entry code shows, sales go on, nothing is paid out |
 | 3 | Fewer requests: Today in two rhythms, one light answer for the names of events. Then D7: the organizer's pages first, then the buyers' | | Requests in one minute on Today: at most 10. From Explore to an event, back, and to Tickets: the account is asked for once. Without a connection a page says so |
 | 4 | Explore: the new cursor, several words and categories, newly added, other names of cities, kept answers | 2 | A price that moves between two pages. "raga pune" |
-| 5 | Phases that end by time, the total the buyer saw, the event page | 1, 2, 4 | A phase ends between looking and holding: nothing is held |
-| 6 | Phases that end by number | 5 | Property test: never more than the number |
-| 7 | Phases in the organizer's form, and sales for each | 6 | Browser test |
-| 8 | Age, languages, terms, address, and who the seller is | 2 | Buyers see them before they pay |
+| 5 | Batches that open and end by time, the total the buyer saw, the event page | 1, 2, 4 | A batch ends between looking and holding: nothing is held. Between two batches nothing is sold |
+| 6 | Batches with a number of tickets | 5 | Property test: never more than the number |
+| 7 | Batches in the organizer's form, and sales for each | 6 | Browser test |
+| 8 | Age, languages, terms, address, coordinates, gates with their Google Maps links, and who the seller is | 2 | Buyers see them before they pay. A ticket names its gate |
 | 9 | Pictures: sending, checking, sizes, deleting | | A renamed SVG, a huge PNG, somebody else's file, storage down |
 | 10 | Poster and cover on the pages, the preview of a shared link, and the event's data for search engines | 8, 9 | Without a picture the drawn poster stays |
 | 11 | Performers and sponsors with pictures. Explore finds performers | 4, 10 | A search for a performer finds the show |
 | 12 | Lists that load by themselves, dates on Orders and Activity | 3, 4 | Twice, then a button. Nothing after an error |
+| 13 | Videos from the organizer | 9, 11 | A renamed file, 61 seconds, a video without sound, the worker stopped halfway |
+| 14 | The link for a performer's video | 13 | The link works once, and nothing shows before the organizer said yes |
 
-**Side by side:** 1, 3 and 9. Then 4 and 8. Then 5 and 12. Then 6 and 10. Then 7 and 11. Migrations are merged one after the other.
+**Side by side:** 1, 3 and 9. Then 4 and 8. Then 5 and 12. Then 6 and 10. Then 7 and 11. Then 13, then 14. Migrations are merged one after the other.
 
 **On the way,** from the audit of 2026-12-24, whenever the file is touched: request bodies checked with zod through Nest's own pipe, module by module, which takes away about 370 lines, `class-validator` and `class-transformer`;
 the end of a page of results, written five times, once; one hook for "after a pause" in place of four.
 
 **Done when**
-- An organizer puts an event on sale with a poster, performers, a sponsor, one phase by time and one by number. A buyer finds it by a performer's name, sees the price now and the next one, and buys. The order shows what was paid. On a phone and a wide screen.
-- A phase of 500 tickets sells exactly 500 at its price under load, and holds stay under 50 ms for 99 in 100, with and without phases.
+- An organizer puts an event on sale with a poster, performers, a sponsor, one batch by time and one by number. A buyer finds it by a performer's name, sees the price now and the next one, and buys. The order shows what was paid. On a phone and a wide screen.
+- A batch of 500 tickets sells exactly 500 at its price under load, and holds stay under 50 ms for 99 in 100, with and without batches.
+- A stadium with four gates sends each buyer to their own gate in Google Maps.
+- A performer without an account sends a video by the link, and it shows once the organizer said yes.
 - A three-day event sells, shows its codes and is not paid out on day two.
 - With storage stopped, putting on sale and buying work.
 - Explore is measured at 10,000 events, and every new table is in the test of row security.
@@ -156,10 +245,8 @@ the end of a page of results, written five times, once; one hook for "after a pa
 |---|---|
 | Couple, group and stag tickets: several types in one section | The first club |
 | Free tickets with a guest's name | The first guest list |
-| Changing the date of an event on sale, with a message to every buyer | The first show that is put off |
-| **Cancelling an event and refunding everyone** | **Before the first real payment** |
 | Codes for a presale or a discount, add-ons such as parking | A presale for a card, a festival |
-| Questions and answers, a gallery, a running order, copying an event | Three organizers who write questions into their terms, a third picture, a festival, a tour |
+| Questions and answers, a gallery, a running order, copying an event | Three organizers who write questions into their terms, a third picture, a festival. Copying an event is in Phase 6.5 |
 | Popular first, hide sold out, typing mistakes | 100 events on sale with orders. The table of D6. One search in ten that finds nothing |
 | Search on the organizer's events | A second page of events |
 | Prices that follow demand | Never. `docs/product-proposal.md` says why |
@@ -176,10 +263,13 @@ API today; the language setting of the production database.
 | 3 | Does "guests" mean people on stage, or free tickets with a name? | The first is step 11, the second waits for the first guest list |
 | 4 | Who takes down a picture, also at night? | A name and a number before the first public picture. Ask a lawyer what the rules ask of us |
 | 5 | Who gives the buyer the GST invoice for a ticket? | The organizer, as the seller. Ask an accountant before step 8 |
+| 6 | Who reads reports about events, also in the evening? | The owner, with one address and one phone number, before R1.8 |
+| 7 | Which city opens first, with which kinds of events? | The one where the owner can visit ten organizers. Comedy, music and workshops |
+| 8 | Are garba, festival or club organizers among the first ten? | Plan without them. Otherwise couple tickets and shared passes move up |
 
 ## 8. Not checked
 
-- The speed of phases under load is reasoned from standing places, which work the same way. Step 6 measures it.
+- The speed of batches under load is reasoned from standing places, which work the same way. Step 6 measures it.
 - How common each kind of ticket is in India is a judgement from a few listings. Tax and the duties of a marketplace come from summaries, and need an accountant and a lawyer.
 - That two buyers can stop each other in step 1, and that "sold out" can stick (D3), is read from the code and not reproduced.
 - Search in Hindi, Tamil and other scripts was read about and not tried.

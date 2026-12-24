@@ -5,6 +5,11 @@ import { ENV, type Env } from '@/config/env.js';
 /** Injection token for the shared Valkey client (Redis protocol). */
 export const VALKEY = Symbol('VALKEY');
 
+/** While it reconnects, the client would hold every request for up to 15 seconds before it gives up. For whoever can do without. */
+export function assertConnected(client: Redis): void {
+  if (client.status !== 'ready') throw new Error('Valkey is not connected');
+}
+
 /**
  * Counts a hit and returns the new count. The TTL is set only when the counter is created (EXPIRE NX),
  * so a rate-limit window never slides forward while hits keep coming.

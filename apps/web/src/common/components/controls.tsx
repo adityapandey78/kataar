@@ -24,13 +24,15 @@ function keepUntilLoaded<Props extends object>(load: (arrived: <Loaded>(control:
   };
 }
 
-/** A line for the label, and the field as high as it is in the organizer's pages. */
-const Field = () => <span aria-hidden className="block h-[calc(1lh+3.375rem)]" />;
+/** A line for the label, and the field as high as it is in the organizer's pages. `data-coming`: whoever wants to give it the keyboard has to wait. */
+const Field = () => <span aria-hidden data-coming="" className="block h-[calc(1lh+3.375rem)]" />;
 const Pill = () => <span aria-hidden className="block h-11 w-28 shrink-0" />;
 const Mark = () => <span aria-hidden className="help" />;
 const Face = () => <span aria-hidden className="btn invisible w-11 !px-0" data-size="small" />;
 
 export const Select = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/select').then((file) => arrived(file.Select)), { loading: Field }));
+/** A select whose list is made by whoever uses it. */
+export const Choice = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/select').then((file) => arrived(file.Choice)), { loading: Field }));
 export const DatePicker = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/date-picker').then((file) => arrived(file.DatePicker)), { loading: Field }));
 export const TimePicker = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/time-picker').then((file) => arrived(file.TimePicker)), { loading: Field }));
 export const DaysFilter = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/days-filter').then((file) => arrived(file.DaysFilter)), { loading: Pill }));

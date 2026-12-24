@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Edit } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
-import { CATEGORIES } from '@/common/constants/categories';
 import { eventDate, formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, startOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
 const SECTIONS_NAMED = 4;
@@ -30,7 +30,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
       </div>
       <Part title="Details" step="details" onChange={onChange}>
         <p className="display text-[2.25rem] !leading-none break-words">{form.name.trim()}</p>
-        <p className="mt-3 text-lg">{form.category && CATEGORIES[form.category].one}</p>
+        <p className="mt-3 text-lg">{typeLabel(form.type)}</p>
         <p className="figures text-lg">
           {weekday}, {day} {month} {year}, {time}
         </p>

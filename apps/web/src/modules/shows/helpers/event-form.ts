@@ -1,5 +1,6 @@
-import { type EventCategory, MAX_EVENT_DESCRIPTION, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
+import { type EventType, MAX_EVENT_DESCRIPTION, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
+import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup, Venue } from '@/modules/shows/services/shows-api';
 
@@ -16,7 +17,9 @@ const PASSED = 'That time has passed. Choose a later one.';
 
 export interface EventForm {
   name: string;
-  category: EventCategory | '';
+  type: TypeChoice;
+  /** What its organizer calls it when none of ours fits. Kept while another type is chosen. */
+  ownType: string;
   date: string | null;
   time: string | null;
   about: string;
@@ -39,7 +42,9 @@ export interface EventForm {
 
 export const aboutProblem = (words: string): string | null => (words.trim().length > MAX_EVENT_DESCRIPTION ? `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.` : null);
 
-export const EMPTY_EVENT: EventForm = { name: '', category: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
+export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
+
+export const EMPTY_EVENT: EventForm = { name: '', type: '', ownType: '', date: null, time: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -123,10 +128,15 @@ export function openingErrors(form: Pick<EventForm, 'opensLater' | 'opensDate' |
   return errors;
 }
 
+export function typeErrors({ type, ownType }: TypeForm): Errors {
+  if (!type) return { type: 'Choose what it is, so buyers can find it.' };
+  return type === SOMETHING_ELSE && !ownType.trim() ? { ownType: 'Tell us in a word or two what it is.' } : {};
+}
+
 function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors {
   const errors: Errors = {};
   if (!form.name.trim()) errors.name = 'Give the event a name.';
-  if (!form.category) errors.category = 'Choose a category, so buyers can find it.';
+  Object.assign(errors, typeErrors(form));
   if (!form.date) errors.date = 'Choose a date.';
   const start = startOf(form, venue);
   if (!form.time) errors.time = 'Choose a start time.';
@@ -173,11 +183,15 @@ export function reachable(asked: string | null, form: EventForm, venue: Venue | 
   return STEPS.slice(0, wanted).find((step) => Object.keys(errorsIn(step, form, venue, now)).length > 0) ?? STEPS[wanted]!;
 }
 
+/** What an event is, as the API takes it. The category follows from it. */
+export type KindBody = { type: EventType } | { suggestedType: string };
+
 export interface EventBody {
   venueId: string;
   name: string;
   description?: string;
-  category: EventCategory;
+  type?: EventType;
+  suggestedType?: string;
   startsAt: string;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
@@ -187,6 +201,12 @@ export interface EventBody {
   ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
 }
 
+/** Only for a form without errors. */
+export const kindOf = ({ type, ownType }: TypeForm): KindBody => (type && type !== SOMETHING_ELSE ? { type } : { suggestedType: ownType.trim() });
+
+/** The other way round. Nothing is chosen for an event that was made before there were types. */
+export const typeOf = ({ type, suggestedType }: Pick<Setup, 'type' | 'suggestedType'>): TypeForm => ({ type: type ?? (suggestedType ? SOMETHING_ELSE : ''), ownType: suggestedType ?? '' });
+
 /** What the API is sent. Only for a form without errors. */
 export function toBody(form: EventForm, venue: Venue): EventBody {
   const description = form.about.trim();
@@ -195,7 +215,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     venueId: venue.id,
     name: form.name.trim(),
     ...(description && { description }),
-    category: form.category || 'other',
+    ...kindOf(form),
     startsAt: new Date(startOf(form, venue)!).toISOString(),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
@@ -213,7 +233,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
   const opening = setup.salesOpenAt === null ? null : wallClock(setup.salesOpenAt, timezone);
   return {
     name: setup.name,
-    category: setup.category,
+    ...typeOf(setup),
     ...wallClock(setup.startsAt, timezone),
     about: setup.description ?? '',
     venueId: setup.venueId,

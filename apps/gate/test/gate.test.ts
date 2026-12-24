@@ -180,6 +180,8 @@ describe('the opening', () => {
     await nextSecond();
     expect(await view()).toMatchObject({ state: 'waiting', called: 0, draw: null });
     expect((await enter(early.place)).json()).toMatchObject({ code: 'room.not_called' });
+    // They come in again, and must not be counted twice
+    expect(await valkey.exists(gateKeys(eventId).waits)).toBe(0);
     const later = await Promise.all(Array.from({ length: 20 }, (_, i) => join(`later-${i}`)));
     await open();
     const { draw, commitment: after } = await view();
@@ -456,13 +458,31 @@ describe('the answer for everyone', () => {
     expect((await gate.inject('/rooms/not-an-event')).statusCode).toBe(400);
   });
 
+  it('counts for the fairness report how long the people of the draw waited, each of them once', async () => {
+    const waits = () => valkey.hgetall(gateKeys(eventId).waits);
+    const early = await join('early');
+    const patient = await join('patient');
+    await open();
+    await nextSecond();
+    const late = await join('late');
+    await enter(early.place);
+    await enter(early.place);
+    expect(await waits()).toEqual({ 0: '1' });
+    clock += 3 * MINUTE + 40_000;
+    await nextSecond();
+    await enter(patient.place);
+    expect((await enter(late.place)).statusCode).toBe(200);
+    expect(await waits()).toEqual({ 0: '1', 3: '1' });
+  });
+
   it('forgets a room a day after its event', async () => {
     const { place } = await join('asha');
     await open();
     await nextSecond();
     await enter(place);
     const { startsAt } = JSON.parse((await valkey.get(gateKeys(eventId).event))!) as RoomEvent;
-    const { event: _event, holdSpeed: _holdSpeed, caller: _caller, ...own } = gateKeys(eventId);
+    const { event: _event, holdSpeed: _holdSpeed, caller: _caller, waits, ...own } = gateKeys(eventId);
     for (const name of Object.values(own)) expect([name, await valkey.pexpiretime(name)]).toEqual([name, startsAt + 24 * 60 * MINUTE]);
+    expect(await valkey.pexpiretime(waits)).toBe(startsAt + 90 * 24 * 60 * MINUTE);
   });
 });

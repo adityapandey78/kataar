@@ -1,11 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { Button } from '@/common/components/button';
-import { Edit } from '@/common/components/icons';
 import { NothingYet, Panel } from '@/common/components/panel';
-import { TextButton } from '@/common/components/text-button';
 import { useAction } from '@/common/hooks/use-action';
 import { AboutField } from '@/modules/shows/components/about-field';
+import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { aboutProblem } from '@/modules/shows/helpers/event-form';
 import { descriptionSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
@@ -30,14 +28,7 @@ export function AboutPanel({ name, text, mayChange, onSave }: Props) {
     return (
       <Panel
         title="About"
-        aside={
-          mayChange && (
-            <TextButton ref={opener} aria-label="Change what buyers read about this event" onClick={() => setWords(text ?? '')}>
-              <Edit />
-              Change
-            </TextButton>
-          )
-        }
+        aside={mayChange && <ChangeButton ref={opener} what="what buyers read about this event" onClick={() => setWords(text ?? '')} />}
       >
         {text ? <p className="border-t border-line pt-4 break-words whitespace-pre-line">{text}</p> : <NothingYet title="No description yet">{mayChange && 'A few lines help people decide.'}</NothingYet>}
       </Panel>
@@ -60,14 +51,7 @@ export function AboutPanel({ name, text, mayChange, onSave }: Props) {
         }}
       >
         <AboutField value={words} error={tooLong ?? error} onChange={setWords} />
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Button type="submit" size="small" busy={busy} disabled={tooLong !== null}>
-            Save
-          </Button>
-          <TextButton disabled={busy} onClick={stop}>
-            Cancel
-          </TextButton>
-        </div>
+        <SaveOrCancel busy={busy} disabled={tooLong !== null} onCancel={stop} />
       </form>
     </Panel>
   );

@@ -24,6 +24,12 @@ it('is made from the current description of the API', () => {
   expect(file('../generated.ts')).toBe(generate(JSON.parse(file('../../openapi.json')) as Parameters<typeof generate>[0]));
 });
 
+it('writes a named list of words as those words, and not as an object that takes anything', () => {
+  const made = generate({ paths: {}, components: { schemas: { Kind: { type: 'string', enum: ['trek', 'play'] }, Show: { type: 'object', properties: { kind: { $ref: '#/components/schemas/Kind' } } } } } });
+  expect(made).toContain("export type Kind = 'trek' | 'play';");
+  expect(made).toContain('export interface Show {\n  kind?: Kind;\n}');
+});
+
 const at = (baseUrl: string) => () => new Kataar({ apiKey: 'key', baseUrl });
 
 describe('a request', () => {

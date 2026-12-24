@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
-import { type Json, MAX_EVENT_DESCRIPTION, type VenueList } from '@kataar/shared';
+import { type Json, MAX_EVENT_DESCRIPTION, MAX_SUGGESTED_TYPE, type VenueList } from '@kataar/shared';
 import { eventFor, type EventResponse, placedTheatre, publishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
 import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from '@test/support.js';
 
@@ -198,10 +198,22 @@ describe('catalog: venues and events (e2e)', () => {
       expect(res.json()).toMatchObject({ code: 'event.starts_in_past' });
     });
 
+    it('keeps what its organizer calls it when no type fits, and refuses a category that contradicts the type', async () => {
+      const venue = await createVenue();
+      const created = await organizer.api('POST', '/v1/events', eventFor(venue, { suggestedType: ' Kite flying ' }));
+      expect(created.statusCode).toBe(201);
+      const { id } = created.json<EventResponse>();
+      expect((await organizer.api('GET', `/v1/events/${id}`)).json()).toMatchObject({ type: null, category: 'other', suggestedType: 'Kite flying' });
+
+      const refused = await organizer.api('POST', '/v1/events', eventFor(venue, { type: 'garba', category: 'dance' }));
+      expect(refused.statusCode).toBe(422);
+      expect(refused.json()).toMatchObject({ code: 'event.wrong_category' });
+    });
+
     it('changes everything about a draft, its venue and prices included', async () => {
       const [venue, elsewhere] = [await createVenue(), await createVenue()];
       const { id } = (await organizer.api('POST', '/v1/events', eventFor(venue, { description: 'Old words', category: 'music', maxTicketsPerPerson: 12 }))).json<EventResponse>();
-      const next = eventFor(elsewhere, { name: 'Second Thoughts', category: 'theatre', startsAt: '2031-02-01T10:00:00.000Z', maxTicketsPerHold: 4 });
+      const next = eventFor(elsewhere, { name: 'Second Thoughts', type: 'plays', startsAt: '2031-02-01T10:00:00.000Z', maxTicketsPerHold: 4 });
       next.ticketTypes[0]!.priceMinor = 1_000;
 
       const changed = await organizer.api('PUT', `/v1/events/${id}`, next);
@@ -214,6 +226,7 @@ describe('catalog: venues and events (e2e)', () => {
         description: null,
         maxTicketsPerPerson: null,
         category: 'theatre',
+        type: 'plays',
         startsAt: '2031-02-01T10:00:00.000Z',
         status: 'draft',
         maxTicketsPerHold: 4,
@@ -331,6 +344,27 @@ describe('catalog: venues and events (e2e)', () => {
       }
     });
 
+    it('changes what it is, and its category with it', async () => {
+      const id = await onSale();
+      const { version: _before, ...before } = (await organizer.api('GET', `/v1/events/${id}`)).json<{ version: string }>();
+      expect(before).toMatchObject({ type: null, category: 'other' });
+
+      const res = await organizer.api('PUT', `/v1/events/${id}/type`, { type: 'garba' });
+      expect(res.statusCode).toBe(200);
+      const { version: _after, ...after } = res.json<{ version: string }>();
+      expect(after).toEqual({ ...before, type: 'garba', category: 'festival' });
+      expect(await actionsFor(id)).toContain('event.type_changed');
+
+      expect((await organizer.api('PUT', `/v1/events/${id}/type`, { suggestedType: '  Kite flying ' })).json()).toMatchObject({ type: null, category: 'other', suggestedType: 'Kite flying' });
+      for (const body of [{}, { type: 'opera' }, { type: null }, { suggestedType: null }, { suggestedType: ' ' }, { suggestedType: 'x'.repeat(MAX_SUGGESTED_TYPE + 1) }]) {
+        expect((await organizer.api('PUT', `/v1/events/${id}/type`, body)).statusCode).toBe(400);
+      }
+      const both = await organizer.api('PUT', `/v1/events/${id}/type`, { type: 'garba', suggestedType: 'Garba' });
+      expect(both.statusCode).toBe(422);
+      expect(both.json()).toMatchObject({ code: 'event.type_and_suggestion' });
+      expect((await organizer.api('GET', `/v1/events/${id}`)).json()).toMatchObject({ suggestedType: 'Kite flying' });
+    });
+
     it('changes its description and nothing else', async () => {
       const id = await onSale();
       const { version: _before, ...before } = (await organizer.api('GET', `/v1/events/${id}`)).json<{ version: string }>();
@@ -386,7 +420,7 @@ describe('catalog: venues and events (e2e)', () => {
     it('is not for another organization, nor for a member who may not change events', async () => {
       const id = await onSale();
       const [rival, member] = [await createOrganizer(t, 'rival'), await inviteMember(t, organizer)];
-      for (const [method, path, body] of [['POST', 'close', {}], ['POST', 'reopen', {}], ['PUT', 'description', { description: 'Mine' }], ['PUT', 'opening', { salesOpenAt: null, waitingRoom: true }]] as const) {
+      for (const [method, path, body] of [['POST', 'close', {}], ['POST', 'reopen', {}], ['PUT', 'description', { description: 'Mine' }], ['PUT', 'type', { type: 'garba' }], ['PUT', 'opening', { salesOpenAt: null, waitingRoom: true }]] as const) {
         expect((await rival.api(method, `/v1/events/${id}/${path}`, body)).statusCode).toBe(404);
         expect((await member.request(method, `/v1/events/${id}/${path}`, { body })).statusCode).toBe(403);
       }

@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, test } from '@playwright/test';
-import { choose, keptKeys, listNamed, popupOpened, showOnSale } from '@e2e/support';
+import { choose, holdSeat, keptKeys, listNamed, openEventSignedIn, popupOpened, showOnSale } from '@e2e/support';
 
 test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
   // Every other test puts events on sale too, so these two have a city of their own
   const city = `Town ${randomUUID().slice(0, 8)}`;
-  const [song, play] = [await showOnSale({ name: 'Raga at Dawn', category: 'music', city }), await showOnSale({ name: 'Paper Crown', category: 'theatre', city, free: true })];
+  const [song, play] = [await showOnSale({ name: 'Raga at Dawn', type: 'music-festivals', city }), await showOnSale({ name: 'Paper Crown', category: 'theatre', city, free: true })];
   const events = page.getByRole('main').getByRole('listitem').getByRole('link', { name: /Raga at Dawn|Paper Crown/ });
   const count = (words: string) => expect(page.getByText(words, { exact: true })).toBeVisible();
 
@@ -20,9 +20,14 @@ test('anyone finds an event by place, kind, price and name, and comes back to th
   await count('2 events');
   await expect(events).toHaveCount(2);
 
-  await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Music' }).click();
+  const categories = page.getByRole('navigation', { name: 'Categories' });
+  await expect(categories.getByRole('link')).toHaveCount(13);
+  await expect(categories.getByRole('link', { name: 'Other events' })).toHaveCount(0);
+  await categories.getByRole('link', { name: 'Music' }).click();
+  // It stands under Festivals, and is found here too
   await count('1 event');
   await expect(events).toHaveText(/Raga at Dawn/);
+  await expect(events).toHaveText(/Music festival/);
 
   await choose(page, 'Price', 'Free');
   await expect(page.getByRole('heading', { name: 'Nothing matches that' })).toBeVisible();
@@ -51,6 +56,8 @@ test('an event leads back to the same place in the list', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 500 });
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   const event = page.getByRole('main').getByRole('listitem').getByRole('link', { name: /Raga at Dawn/ });
+  // Until our font is there, a wider one can break a line above the list, and its place is measured too far down
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await event.evaluate((link) => link.scrollIntoView({ block: 'start', behavior: 'instant' }));
   const before = await page.evaluate(() => scrollY);
   expect(before).toBeGreaterThan(100);
@@ -112,4 +119,17 @@ test('opening a list or a calendar leaves the page where it is', async ({ page }
   await open(page.getByRole('button', { name: /^Dates/ }));
   await expect(page.locator('.calendar-day:focus')).toBeVisible();
   expect(await scrolled()).toBe(120);
+});
+
+test('on a narrow phone the way to pay for held tickets stands under their name', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const show = await showOnSale();
+  await openEventSignedIn(page, show);
+  await holdSeat(page, 'A', 1);
+  await page.goto('/explore');
+  const yours = page.getByRole('region', { name: 'Yours' });
+  const name = (await yours.getByText(show.name).boundingBox())!;
+  const pay = (await yours.getByRole('link', { name: 'Finish paying' }).boundingBox())!;
+  expect(pay.y).toBeGreaterThan(name.y + name.height);
+  expect(pay.x).toBeCloseTo(name.x, 0);
 });
