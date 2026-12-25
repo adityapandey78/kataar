@@ -7,6 +7,7 @@ import { EventsController } from '@/modules/catalog/controllers/events.controlle
 import { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
+import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
@@ -15,7 +16,7 @@ import { VenuesService } from '@/modules/catalog/services/venues.service.js';
 @Module({
   imports: [InventoryModule, RoomsModule, MediaModule, TrustModule],
   controllers: [VenuesController, EventsController],
-  providers: [VenuesService, SetupsService, PostersService, EventsService, DetailsService, RulingsService],
+  providers: [VenuesService, SetupsService, PostersService, PeopleService, EventsService, DetailsService, RulingsService],
   exports: [RulingsService],
 })
 export class CatalogModule {}

@@ -369,6 +369,21 @@ describe('trust', () => {
       await mailed(await emailOf(organizer), /^We moved Ridge Walk to /);
     });
 
+    it('and so is the picture next to a name, on every date of the series, whichever date was named', async () => {
+      const dates = ['2030-01-22T14:30:00.000Z', '2030-01-29T14:30:00.000Z'];
+      const { organizer, event } = await selling({ name: 'Weekly Ragas', performers: [{ name: 'Meera' }], moreDates: dates.map((startsAt) => ({ startsAt })) });
+      const [file] = await ownerQuery<{ id: string }>("insert into media_files (org_id, status, width, height, created_at) values ($1, 'ready', 800, 1000, now()) returning id", [organizer.orgId]);
+      const ids = (await ownerQuery<{ id: string }>('select id from events where series_id = $1 order by starts_at', [event.id])).map(({ id }) => id);
+      for (const id of ids.slice(1)) expect((await organizer.api('POST', `/v1/events/${id}/publish`)).statusCode).toBe(200);
+      await ownerQuery('update event_people set picture_id = $1, picture_width = 800, picture_height = 1000 where event_id = any($2)', [file!.id, ids]);
+      const left = () => ownerQuery('select event_id from event_people where picture_id = $1', [file!.id]);
+      expect([ids.length, (await left()).length]).toEqual([3, 3]);
+
+      expect(await kataar('take-picture', ids[1]!, 'Meera')).toContain('No event of theirs shows that picture any more');
+      expect(await left()).toEqual([]);
+      expect(await ownerQuery('select status from media_files where id = $1', [file!.id])).toEqual([{ status: 'removed' }]);
+    });
+
     it('are not touched on a draft, which nobody sees', async () => {
       const organizer = await createOrganizer(t, 'drafting');
       const venue = (await organizer.api('POST', '/v1/venues', standingClub(10))).json<PublishedEvent['venue']>();

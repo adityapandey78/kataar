@@ -18,6 +18,7 @@ import { ApiError, isUnanswered, messageOf } from '@/common/services/api';
 import { DetailsStep } from '@/modules/shows/components/details-step';
 import { ListingCheck } from '@/modules/shows/components/listing-check';
 import { NewVenue } from '@/modules/shows/components/new-venue';
+import { PeopleFields } from '@/modules/shows/components/people-fields';
 import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
@@ -29,12 +30,13 @@ import { cardOfForm } from '@/modules/shows/helpers/listing-card';
 import { listingOfForm } from '@/modules/shows/helpers/listing-check';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
+import { type PeopleForm, withPicture } from '@/modules/shows/helpers/people-form';
 import { type News, tell } from '@/modules/shows/helpers/news';
 import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
+import { usePictureUpload, usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { usePictureUpload } from '@/modules/shows/hooks/use-picture-upload';
 import type { StepProps } from '@/modules/shows/types';
 import { changeShow, createShow, createVenue, fetchVenues, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
 
@@ -128,7 +130,10 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
   const eventDirty = JSON.stringify(form) !== JSON.stringify(initial);
   const change: StepProps['change'] = (part) => setForm((current) => ({ ...current, ...(typeof part === 'function' ? part(current) : part) }));
   const upload = usePictureUpload((poster) => change({ poster }));
-  const guard = useLeaveGuard(eventDirty || venueDirty || upload.progress !== null);
+  const changePeople = (next: (now: PeopleForm) => PeopleForm) => setForm((current) => ({ ...current, people: next(current.people) }));
+  const pictures = usePictureUploads((key, picture) => changePeople((now) => withPicture(now, key, picture)));
+  const onTheWay = upload.progress !== null || pictures.onTheWay;
+  const guard = useLeaveGuard(eventDirty || venueDirty || onTheWay);
 
   // The address may ask for a step that cannot be shown yet. Left alone, it would jump there once it can.
   useEffect(() => {
@@ -274,7 +279,7 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
-          {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} people={<PeopleFields people={form.people} pictures={pictures} errors={errors} onChange={changePeople} leaveField={leaveField} />} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
           {step === 'venue' && (
             <VenueStep
               venues={venues}
@@ -360,6 +365,8 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
             {upload.progress ? 'Your poster is still on its way. You can save as soon as it is here.' : 'Your poster did not arrive. Choose it again under Details, or go on without it.'}
           </output>
         )}
+        {step === 'review' && pictures.onTheWay && <output className="mt-8 block text-lg">A picture for the names on stage is still on its way. You can save as soon as it is here.</output>}
+        {step === 'review' && pictures.failed && <output className="mt-8 block text-lg">A picture for the names on stage did not arrive. Choose it again under Details, or go on without it.</output>}
         <div className="step-buttons flex-wrap">
           {at > 0 && (
             <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
@@ -368,12 +375,12 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
           )}
           {step === 'review' ? (
             <>
-              <Button tone={drafts > 1 ? 'plain' : 'quiet'} className="ml-auto" busy={saving.busy && !asking} disabled={upload.progress !== null} onClick={() => void save(false)}>
+              <Button tone={drafts > 1 ? 'plain' : 'quiet'} className="ml-auto" busy={saving.busy && !asking} disabled={onTheWay} onClick={() => void save(false)}>
                 {isNew ? 'Save as draft' : 'Save changes'}
               </Button>
               {/* Of several drafts it would be unclear what goes on sale, and with which changes. They go from the event's page. */}
               {drafts === 1 && (
-                <Button className="max-sm:grow" disabled={saving.busy || upload.progress !== null} onClick={() => setAsking(true)}>
+                <Button className="max-sm:grow" disabled={saving.busy || onTheWay} onClick={() => setAsking(true)}>
                   <People />
                   Put on sale
                 </Button>

@@ -3,6 +3,7 @@ import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
 import type { Picture } from './media.ts';
 import type { OrganizerProfile } from './organizer-profile.ts';
+import type { EventPeople } from './people.ts';
 import type { Coordinates, Gate } from './place.ts';
 
 export interface EventSummary {
@@ -82,7 +83,7 @@ export interface EventSection {
   currency: string;
 }
 
-export interface EventDetails extends EventSummary {
+export interface EventDetails extends EventSummary, EventPeople {
   /** Null: it stands alone. */
   seriesId: string | null;
   /** A ticket for all dates of its series. */

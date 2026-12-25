@@ -10,22 +10,26 @@ import type { PictureUpload } from '@/modules/shows/hooks/use-picture-upload';
 import type { Progress } from '@/modules/shows/services/pictures-api';
 
 interface Props {
+  label?: string;
+  /** Left out: what a poster has to be like. */
+  hint?: string;
   /** What the poster is drawn from without a picture. */
   seed: string;
-  name: string;
+  /** Left out: nothing is printed on the drawing. */
+  name?: string;
   picture: Picture | null;
   upload: PictureUpload;
   onTakeAway(): void;
 }
 
 /** The poster as it is, and the way to an own one: chosen, or dropped on it. */
-export function PosterField({ seed, name, picture, upload: { progress, error, send, stop }, onTakeAway }: Props) {
+export function PosterField({ label = 'Poster, optional', hint, seed, name, picture, upload: { progress, error, send, stop }, onTakeAway }: Props) {
   const id = useId();
   const [over, setOver] = useState(false);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1.5 block font-semibold">
-        Poster, optional
+        {label}
       </label>
       <div className="picture-field" data-over={over || undefined} data-wrong={error ? '' : undefined}>
         <Poster seed={seed} name={name} picture={picture} className="aspect-[4/5] w-20 shrink-0" />
@@ -60,7 +64,7 @@ export function PosterField({ seed, name, picture, upload: { progress, error, se
           />
         )}
       </div>
-      <Beneath id={`${id}-note`} error={error} hint={<Hint picture={picture} />} />
+      <Beneath id={`${id}-note`} error={error} hint={hint ?? <Hint picture={picture} />} />
       {progress ? (
         <TextButton onClick={stop}>
           <Cross />

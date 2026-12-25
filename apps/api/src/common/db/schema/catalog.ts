@@ -133,6 +133,8 @@ export const events = pgTable(
     allAges: boolean('all_ages').notNull().default(false),
     languages: text('languages').array().$type<Language[]>().notNull().default(sql`'{}'`),
     terms: text('terms'),
+    /** From `event_people`, in the same transaction: Explore finds events by them, and only by them, without reading that table. */
+    performerNames: text('performer_names').array().notNull().default(sql`'{}'`),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     /** Days later for several days on one ticket. Null: nobody said (`endOf`). */
     endsAt: timestamp('ends_at', { withTimezone: true }),
@@ -257,3 +259,35 @@ export const eventSections = pgTable(
 
 /** How many places an event sells in one section. Asked of its sections with those of the venue. */
 export const placesOf = sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);
+export const personKind = pgEnum('person_kind', ['performer', 'sponsor']);
+
+/** Who is on stage, and who pays for it. Not open to buyers' lists: names of a draft are nobody's business, and Explore has `events.performer_names`. */
+export const eventPeople = pgTable(
+  'event_people',
+  {
+    orgId: tenantOrgId(),
+    eventId: uuid('event_id').notNull(),
+    /** Stays when the list is saved again, and is copied to new dates of a series. A date that had this name already keeps its own, so an id counts for one event only. */
+    id: uuid('id').notNull(),
+    kind: personKind('kind').notNull(),
+    /** From 0, for each kind. */
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    role: text('role'),
+    /** Null: we draw one. With its size, as for posters. */
+    pictureId: uuid('picture_id'),
+    pictureWidth: integer('picture_width'),
+    pictureHeight: integer('picture_height'),
+    /** Of a sponsor. */
+    link: text('link'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.id] }),
+    foreignKey({ name: 'event_people_event_same_org_fk', columns: [table.orgId, table.eventId], foreignColumns: [events.orgId, events.id] }).onDelete('cascade'),
+    foreignKey({ name: 'event_people_picture_same_org_fk', columns: [table.orgId, table.pictureId], foreignColumns: [mediaFiles.orgId, mediaFiles.id] }),
+    index('event_people_picture_idx').on(table.pictureId).where(sql`${table.pictureId} is not null`),
+    check('event_people_picture_with_size', sql`num_nulls(${table.pictureId}, ${table.pictureWidth}, ${table.pictureHeight}) in (0, 3)`),
+    check('event_people_link_of_sponsor', sql`${table.link} is null or (${table.kind} = 'sponsor' and ${table.link} ~* '^https://')`),
+    tenantIsolation(table.orgId),
+  ],
+);

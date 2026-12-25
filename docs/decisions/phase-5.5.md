@@ -55,13 +55,13 @@ A "batch" is a part of the tickets that goes on sale together. `Stage` is alread
 | `media_files`, `media_queue` | whose, picture or video, state, size, length | `media`, a new module. The worker finishes them |
 | `event_people` | kind (performer or sponsor), name, role, picture, video, link, position | `catalog` |
 
-Every one has its organization's row security and its event in the key. Explore may read batches and the names of performers across organizations, nothing else.
+Every one has its organization's row security and its event in the key. Explore may read batches across organizations, nothing else. The names of performers reach it through the event itself (D26).
 
 **Sort and filter on Explore** (as built in R1.4; the addresses are D17)
 
 | What | Choices, first is the default | Address |
 |---|---|---|
-| Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. Later in a performer too | `q=` |
+| Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. In a performer too (D26) | `q=` |
 | Category | All, then one of the twelve with a name (D16) | `/music` |
 | Type | None. From a suggestion or a link | `/garba` for festivals, else `type=treks` |
 | City, When, Price | Bangalore and Bengaluru are one city, and Thane is part of Mumbai | `/pune`, `/this-weekend`, `/free`, else `from=`, `to=`, `price=500` |
@@ -108,7 +108,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 ### D5. Pictures never pass through the process that sells tickets
 - **Decision:** the browser sends the file straight to a private place, with an address signed for ten minutes. The worker checks it, draws it again as WebP in three sizes, and puts those in the public place. The original is deleted.
 - **Refused:** everything but JPEG, PNG and WebP, judged by its first bytes. More than 10 MB or 40 million pixels. SVG can carry programs.
-- **Served from a domain of its own,** without cookies. 500 files for each organization.
+- **Served from a domain of its own,** without cookies. 5,000 files for each organization. It was 500 while an event had one poster and nothing else: a full bill brings 42 more pictures (D26).
 - **Dependencies:** `aws4fetch` for the signature, and `sharp`, which Next.js already brings. Cloudflare R2 in production and SeaweedFS on a laptop speak the same protocol, so there is one way through the code.
 - **When a picture does not come,** the drawn poster is back, with the name on it.
 
@@ -124,7 +124,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **On the page** (`docs/listing/ux.md` 4): a picture of nearly 4 to 5 is the poster. Any other lies whole on the sheet that we draw for the event, and nothing is printed on it. One with less than 600 pixels on its short side is shown at its own size, and the form says so.
 - **Without `MEDIA_*` settings** there are no pictures: the routes answer 503 `media.off`, the store sends `poster: null`, and everything else works. An event keeps the poster it has: a form that saw none and says so when it saves does not take it off. The same happens to buyers when the storage is down, because the drawn sheet stands under every picture.
 - **No cover picture yet.** The plan had one beside the poster, and no page of ours has a place for it.
-- **Limits:** a file that is replaced quickly in the storage's address within the ten minutes is checked as it is at that moment. We do not look at what is on a picture. Whoever takes one down for Kataar uses `pnpm operator take-poster <event>` (D21): the drawn poster stands there at once, and the files are deleted an hour later.
+- **Limits:** a file that is replaced quickly in the storage's address within the ten minutes is checked as it is at that moment. We do not look at what is on a picture. Whoever takes one down for Kataar uses `pnpm operator take-poster <event>` (D21), or `take-picture` for one next to a name (D26): the drawn one stands there at once, and the files are deleted an hour later.
 - **Proven by:** `apps/api/test/pictures.e2e.test.ts` (a renamed text file, a packed file, somebody else's picture, the eleventh at once, deleting while an event takes it, selling while the storage is gone), the unit tests of `apps/api/src/worker` and `apps/api/src/common/storage`, and a browser test that sends one, refuses one and finds it in the preview of the link.
 
 ### D6. Explore stays on today's tables, with answers kept for 15 seconds
@@ -271,11 +271,11 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternative:** the query alone, as before. Search engines treat it as one page with many faces, and nobody sends `?city=Pune&category=comedy` to a friend.
 
 ### D18. Suggestions while typing
-- **Decision (2026-12-25):** under the search box stand kinds of events, cities, events and organizers, three of each at most and nine in all, and last "Search for "raga"". Each is a link that opens a page. Before anything is typed: "Try", with the three kinds that have the most here.
+- **Decision (2026-12-25):** under the search box stand kinds of events, cities, events, "Artists" (D26) and organizers, three of each at most and nine in all, and last "Search for "raga"". Each is a link that opens a page. Before anything is typed: "Try", with the three kinds that have the most here.
 - **The list of events no longer changes while somebody types.** That was the answer of R1.3, and now two things would change at once. Enter searches, and that is a step for Back.
 - **"garba pune" is a kind in a city:** the place that was typed counts, or else the chosen one. A kind of which nothing is on is suggested too, with "Nothing on right now": it says that we understood.
 - **A kind or a city starts a new list,** without what was set before. "Search for" keeps the filters.
-- **`GET /v1/discover/suggestions`** is private like `/v1/discover`. The counts of kinds and cities come from one answer for everybody, kept for 15 seconds, however many people type. Only the names of events and organizers are asked for per word. Measured with 588 events in the demo: 7 to 33 ms.
+- **`GET /v1/discover/suggestions`** is private like `/v1/discover`. The counts of kinds and cities come from one answer for everybody, kept for 15 seconds, however many people type. Only the names of events, performers (D26) and organizers are asked for per word. Measured with 588 events in the demo, before performers: 7 to 33 ms.
 - **Names are found as the search finds them:** "treks" finds "Fort Trek", and "mumbai indians" both what is called so and what has Indians in its name and is in Mumbai.
 - **In the page:** React Aria's `Autocomplete` with a list of links (`common/components/aria/suggest.tsx`). The keyboard stays in the box, Escape closes the list and keeps what was typed, and a second one clears the box. An emptied box takes its search away at once. On a phone the box goes to the top and the list takes the room down to the keyboard, which `visualViewport` measures.
   Its `ComboBox` was tried on paper and left out: it closes when the page moves, hides the rest of the page, and wants a value that is chosen, where we only have links.
@@ -314,14 +314,14 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternative:** a shelf "Popular". It feeds itself: what stands there sells, and what sells stands there.
 
 ### D21. Kataar's word on an organizer, an event and its sales
-- **Decision (2026-12-25), from D13:** four things that Kataar can say, each on its own. None of them changes what the organizer has set, so taking one back leaves everything as it was. Two smaller ones do change the event: `move` (its type) and `take-poster`. Activity keeps what was there before.
+- **Decision (2026-12-25), from D13:** four things that Kataar can say, each on its own. None of them changes what the organizer has set, so taking one back leaves everything as it was. Three smaller ones do change the event: `take-picture` (the picture next to a name, D26), `move` (its type) and `take-poster`. Activity keeps what was there before.
 
 | Kataar says | What it does | What it does not |
 |---|---|---|
 | Yes to an organizer, once | Explore shows their events, also the later ones | Their own link sells before that, and at once |
 | Not yet, and why | They read the reason, on Today and by mail | Their link goes on selling |
 | An event is off Explore, and why | It leaves the lists, shelves, suggestions, city pages and the sitemap within 15 seconds | Its page, its sales and its tickets go on. Buyers see no notice: a doubt about a listing is no doubt about a ticket |
-| Its sales are stopped, and why | Nobody can hold, claim or begin to pay. Whoever is paying at that moment still gets their tickets, and the same mail as everybody. Its money is left out of payouts. Everybody with a ticket gets a mail | Tickets stay valid. Nobody is told why, only that we check. While we are not sure, we accuse nobody |
+| Its sales are stopped, and why | Nobody can hold, claim or begin to pay. Whoever is paying at that moment still gets their tickets, and the same mail as everybody. Its money is left out of payouts. Everybody with a ticket gets a mail. Its page names the sponsors without their links (D26) | Tickets stay valid. Nobody is told why, only that we check. While we are not sure, we accuse nobody |
 
 - **No status was added.** A stopped event is `closed`, with `stopped_because` and `status_before_stop`. So every place that asks "is it on sale" was right already, also in an API that is still the old one while a release rolls out. Kataar's end of the stop puts back what was there: sales that the organizer had closed stay closed.
 - **Reopening and closing** a stopped event are refused to the organizer with `event.stopped`.
@@ -391,6 +391,31 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Rolling out:** migration 0032 only adds columns that may be empty. The API goes out before the website, as with D22.
 - **Proven by:** `apps/api/src/modules/catalog/domain/__test__/series.spec.ts`, `apps/api/test/series.e2e.test.ts`, `apps/api/test/series-on-explore.e2e.test.ts`, `apps/web/src/modules/shows/helpers/__test__/series-form.spec.ts` and `apps/web/e2e/series.spec.ts`.
 
+### D26. Who is on stage, and who pays for it (R2.5)
+- **Decision (2026-12-25):** an event has two lists, performers in the order of the bill and sponsors. Each entry has a name, a few words on what they do, and a picture; a sponsor also has a web address. 30 performers and 12 sponsors at most. All of it is optional.
+  They are written with the event, and changed at any time with `PUT /v1/events/:id/people`, always as whole lists: a bill changes until the evening itself. Activity keeps the names from before, because somebody may have bought for one of them, and beside each name its link and the id of its picture.
+- **Two people who change one bill do not undo each other.** The request takes the `version` that somebody read, like `PUT /v1/events/:id`, and answers 409 `event.changed` when it is an old one. The organizer's page compares the lists of the moment when the form was opened with what is saved now, so that a new poster or description does not stand in the way of a new name, and sends the version of what it compared.
+- **An entry keeps its id** (`event_people`, key: event and id) when the list is saved again, in another order or with a corrected name. The form sends it back. Without one, the same name is the same entry. So what comes later can refer to an entry, such as a performer's own video (step 14).
+  An id that this event does not know counts for nothing and is no error. One name can stand once in each list (`event.name_twice`).
+- **New dates of a series copy the entries, ids included.** `?dates=coming` gives every coming date the lists of the one that was changed. Somebody new gets one id for all of them, but a date that already had an entry of the same name keeps its own id for it. So an id says who it is on one event, and on two dates the same person may have two.
+- **Explore never reads `event_people`.** The names on stage are written into the event as well (`events.performer_names`), in the same transaction. Section 3 wanted a policy that opens the table to Explore. Then a second rule would have to say what "public" means, and one day the two differ: a draft would give a name away.
+  With the names in the event, whatever hides the event hides them: a draft, a stopped event, one off Explore, an organizer who waits for our yes. Sponsors are not searched: nobody looks for a show by who pays for the tea.
+- **Search:** a performer's name is one more place where a word may be found (D16). "arjun pune" finds what Arjun plays in Pune.
+- **Suggestions (D18)** have a group "Artists", three at most, after the events. They have no page of their own (`docs/listing/pm.md`, section 4), so a press searches for the name in every city. The same name at two organizers is one line: we do not know whether it is one person, and the search shows both.
+- **Pictures** go the way of the poster (D5): private upload, checked and drawn anew by the worker, `ready` before anything can show them. One picture may stand next to several names and on a poster. The worker deletes a file only when no event and no entry shows it any more. An organization can keep 5,000 (D5): a hundred events a year with 43 pictures each, and some that were replaced.
+  Without one, the page shows a sheet drawn from the entry's id, without a name on it, because the name stands beside it.
+- **A sponsor's address** is `https` only, without a user name or password in it. The page links to it with `rel="sponsored noopener noreferrer"` in a new tab. We never open it, so it cannot lead our servers anywhere. While Kataar has stopped the sales of an event (D21), its page is sent without these links: we do not lead anybody on from an event that may not be real.
+- **Rights:** as soon as somebody is named, the form says: "Add only names and pictures you have permission to use, from the person or whoever speaks for them." A person who finds themselves there presses "Report this event", "It uses my picture or name" (D21). `pnpm operator take-picture <event> "<name>"` takes the picture away wherever that organizer shows it, also from posters, and its file cannot be chosen again. Names count as people read them: two spaces or a character that nobody can see make no other name. For letters that only look the same it takes the id of the entry instead, and when nobody fits it lists the names that have a picture, with their ids.
+- **The event page** has "On stage" after the description, and "Supported by" at the end, small. From seven names on, six stand there and a press shows the rest, because the tickets come after them. Cards do not name anybody (`docs/listing/ux.md`, section 8). Search engines are told `performer` and `sponsor`.
+- **Measured** in a test database with 10,000 events on sale and 20,000 names, median of ten, with and without the names in turn on the same busy computer: a search that nobody's name fits 100 and 84 ms, one that every event fits 146 and 146 ms, "arjun pune" 135 ms and "arjun rao" (half of all events) 155 ms. Suggestions 30 to 61 ms, and 13 to 43 ms without names.
+  There is no index. A search looks at every event on sale once in any case, and D6's table replaces that. Its text has to hold the names on stage as well.
+- **Rolling out:** migration 0033 adds a table and a column with a default, and has nothing written by hand. The API before it goes on working; a new date that it adds while the new one starts has no performers. The API goes out before the website, as with D16, because the website reads the two lists from every event.
+  **Every worker is replaced before the API,** and is never taken back alone: an old one looks only at posters before it deletes a file, and would delete the pictures next to names. Whoever goes back takes the website back first, then the API, then the worker.
+- **On one date or on all:** the organizer's page asks after every change, as it does for everything else about a series (D23). What was read is compared for the date that is open. The other dates take its lists as they are.
+- **Limits:** whoever has a ticket is not told that the bill changed, and the form says so.
+- **Alternatives:** one text field for the bill (nobody can be found, given a picture or send a video), and a table of artists for all organizers (it needs one identity for each, and invites people to pose as somebody).
+- **Proven by:** `apps/api/test/people.e2e.test.ts` (ids, a series, another tenant's picture, names that leak nowhere, a picture that is taken down at the same moment), `pictures.e2e.test.ts` (one picture next to two names) and `apps/web/e2e/people.spec.ts` (with the keyboard alone, at 360 px, and two people at one bill).
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -412,7 +437,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R2.2 Fewer places than the venue has (D23) | new | Built (2026-12-25) |
 | | R2.3 Cancel one date | new | |
 | | R2.4 Questions for outings and exhibitions | new | |
-| | R2.5 Performers and sponsors | 11 | |
+| | R2.5 Performers and sponsors (D26) | 11 | Built (2026-12-25) |
 | | R2.6 Outdoors and Festivals | new | |
 | | R2.7 Picked by Kataar | new | |
 | **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |

@@ -4,7 +4,7 @@ import type { PictureProblem } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { UNUSED_FILE_MS } from '@/common/constants/media.js';
 import { DB, type Db } from '@/common/db/db.js';
-import { events, mediaFiles, mediaQueue } from '@/common/db/schema/index.js';
+import { eventPeople, events, mediaFiles, mediaQueue } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -95,10 +95,15 @@ export class PictureChecker {
     const isUsed = await this.tenantDb.withTenant(orgId, async (tx) => {
       // From here on no event can take it
       await tx.select({ id: mediaFiles.id }).from(mediaFiles).where(eq(mediaFiles.id, fileId)).for('update');
-      const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.posterId, fileId)).limit(1);
-      if (event) await tx.delete(mediaQueue).where(eq(mediaQueue.fileId, fileId));
+      const [user] = await tx
+        .select({ id: events.id })
+        .from(events)
+        .where(eq(events.posterId, fileId))
+        .unionAll(tx.select({ id: eventPeople.eventId }).from(eventPeople).where(eq(eventPeople.pictureId, fileId)))
+        .limit(1);
+      if (user) await tx.delete(mediaQueue).where(eq(mediaQueue.fileId, fileId));
       else await tx.update(mediaFiles).set({ status: 'removed', problem: null }).where(eq(mediaFiles.id, fileId));
-      return event !== undefined;
+      return user !== undefined;
     });
     if (isUsed) return;
     await this.storage.removePublished(fileId);

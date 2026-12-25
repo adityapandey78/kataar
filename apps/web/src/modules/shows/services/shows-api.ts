@@ -1,7 +1,8 @@
-import type { AddedDates, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList } from '@kataar/shared';
+import type { AddedDates, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
 import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
 import type { DateTimes } from '@/modules/shows/helpers/form-times';
+import { peopleBody, type PeopleForm, peopleFrom, samePeople } from '@/modules/shows/helpers/people-form';
 import { type PlaceForm, toPlaceBody } from '@/modules/shows/helpers/place-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
@@ -42,7 +43,16 @@ export function changeOpening(eventId: string, opening: { salesOpenAt: string | 
 export const changeType = (eventId: string, kind: KindBody, which?: WhichDates) => api('PUT', partOf(eventId, '/type', which), kind);
 /** Also for an event on sale. */
 export const changeRules = (eventId: string, rules: RulesForm, which?: WhichDates) => api('PUT', partOf(eventId, '/rules', which), rulesBody(rules));
-const changedMeanwhile = () => new ApiError(409, 'event.changed', 'Somebody has changed this event meanwhile. This is how it is now.');
+const changedMeanwhile = (then = 'This is how it is now.') => new ApiError(409, 'event.changed', `Somebody has changed this event meanwhile. ${then}`);
+/** Also for an event on sale. Whoever is not in the lists is gone, so it is refused when the lists are no longer those that were `seen`. */
+export async function changePeople(eventId: string, seen: Json<EventPeople>, people: PeopleForm, which?: WhichDates): Promise<void> {
+  const now = await fetchSetup(eventId);
+  const isDone = samePeople(peopleFrom(now), people);
+  // Sent again after an answer that was lost: the first try has done it. The other dates may still name others
+  if (isDone && which !== 'coming') return;
+  if (!isDone && !samePeople(peopleFrom(now), peopleFrom(seen))) throw changedMeanwhile('Press Cancel to see who is named now, then change it again.');
+  await api('PUT', partOf(eventId, '/people', which), { ...peopleBody(people), version: now.version });
+}
 /** Once, also for an event on sale. The same again says that a guess was right. `seen` is what was on the page: a guess moves with the start, and so does what is meant by a time. */
 export async function sayEnd(eventId: string, seen: Pick<Setup, 'startsAt' | 'endsAt'>, endsAt: string, which?: WhichDates): Promise<void> {
   const now = await fetchSetup(eventId);

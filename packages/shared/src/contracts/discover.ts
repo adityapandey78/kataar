@@ -118,4 +118,6 @@ export interface Suggestions {
   cities: { name: string; events: number }[];
   events: { id: string; name: string; poster: Picture | null; startsAt: Date; venue: { city: string | null; timezone: string }; store: { slug: string } }[];
   stores: { name: string; slug: string; events: number }[];
+  /** Who is on stage. They have no page of their own, so the name is what to search for. */
+  performers: { name: string; events: number }[];
 }

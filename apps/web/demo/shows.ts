@@ -9,6 +9,8 @@ export interface DemoShow {
   /** What its organizer calls it, instead of a type. */
   suggestedType?: string;
   description: string;
+  /** All of them made up. */
+  people?: { performers: { name: string; role?: string }[]; sponsors: { name: string; role?: string; link?: string }[] };
   startsAt: string;
   /** Its other dates, each with places of its own. */
   moreDates?: string[];
@@ -155,6 +157,7 @@ export const SHOWS: DemoShow[] = [
   {
     name: 'Midnight Qawwali', type: 'ghazal-and-sufi', venueName: 'Rang Bhavan', city: 'Mumbai', startsAt: inDays(21, 21), doorsHours: 1, venue: playhouse, groupsSold: 24,
     description: 'Nine singers and a night that ends when they do. The first half is seated, the second rarely stays that way.',
+    people: { performers: [{ name: 'Zoya Mirani', role: 'Voice' }, { name: 'Brothers of the Seventh Lane', role: 'Voices and harmonium' }, { name: 'Kabir Thale', role: 'Tabla' }], sponsors: [{ name: 'Half Past Chai', role: 'Tea in the interval', link: 'https://chai.example' }] },
   },
   {
     name: 'Holi on the Roof', type: 'holi', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(70, 16), venue: standingRoom(250, 99_900), groupsSold: 0, draft: true,
@@ -174,6 +177,10 @@ export const HARBOUR_SHOWS: DemoShow[] = [
   {
     name: 'Lantern Tide', type: 'music-festivals', venueName: 'Long Jetty', city: 'Goa', startsAt: inDays(63, 17), hours: 7, doorsHours: 1, venue: lawn, groupsSold: 0, orders: { tickets: 9, each: 3 },
     description: 'A thousand paper lanterns, six bands and one long table by the water. The deck includes dinner. Runs from sunset to midnight.',
+    people: {
+      performers: ['Salt Radio', 'The Paper Boats', 'Zoya Mirani', 'Low Tide Brass', 'Monsoon Postcards', 'Kites After Dark', 'DJ Farola'].map((name) => ({ name })),
+      sponsors: [{ name: 'Lighthouse Biscuits', link: 'https://biscuits.example' }, { name: 'Ferry Shed Records' }],
+    },
   },
   {
     name: 'Catch and Cook Morning', type: 'cooking', venueName: 'Ferry Shed Kitchen', city: 'Goa', startsAt: inDays(12, 8), venue: standingRoom(20, 280_000), groupsSold: 0, orders: { tickets: 18, each: 3 },

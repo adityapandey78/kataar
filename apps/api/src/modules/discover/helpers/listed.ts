@@ -28,4 +28,4 @@ export const isOn = (from: Date | undefined, to: Date | undefined): SQL | undefi
 export const cityKey = sql<string>`lower(${venues.city})`;
 
 /** By how words begin: "art" is no part of a party. A term has only letters, digits and spaces, so nothing in it means anything to the pattern, and "Don't" is dont. */
-export const hasWord = (column: AnyPgColumn, text: string): SQL => sql`translate(${column}, '''’', '') ~* ${`\\m${text}`}`;
+export const hasWord = (column: AnyPgColumn | SQL, text: string): SQL => sql`translate(${column}, '''’', '') ~* ${`\\m${text}`}`;

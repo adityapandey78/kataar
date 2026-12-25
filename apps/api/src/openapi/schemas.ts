@@ -3,10 +3,11 @@ import {
   MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
   REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
-  WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
+  WEBHOOK_MESSAGE_TYPES, type WebhookMessage, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS, type Performer, type Sponsor,
 } from '@kataar/shared';
 import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type EventDateDto, type SectionLimitDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { PeopleDto, type PerformerDto, type SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { ChangePlaceDto, type CoordinatesDto, type GateDto } from '@/modules/catalog/dto/change-place.dto.js';
 import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
@@ -112,6 +113,17 @@ const eventDate = object<EventDateDto>({
   doorsAt: optional(orNull(moment)),
   salesEndAt: optional(orNull(moment)),
 });
+const personFields = {
+  id: optional(about(id, 'Of an entry that the event has already, so that it stays the same one under another name.')),
+  name: short(MAX_PERFORMER_NAME),
+  role: optional(orNull(about(short(MAX_PERFORMER_ROLE), 'In your own words, such as "Tabla".'))),
+  pictureId: optional(about(orNull(id), 'A picture that is `ready`. Null: none. Left out: as it is.')),
+};
+const performersRequest = about(list(object<PerformerDto>(personFields), { maxItems: MAX_PERFORMERS }), 'Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture.');
+const sponsorsRequest = about(
+  list(object<SponsorDto>({ ...personFields, link: optional(orNull(about(short(MAX_WEB_ADDRESS), 'Their page, with https://.'))) }), { maxItems: MAX_SPONSORS }),
+  'Who pays for it. They stand at the end of the page.',
+);
 const eventFields = {
   venueId: id,
   name: short(MAX_EVENT_NAME),
@@ -124,6 +136,8 @@ const eventFields = {
   allAges: optional(about(yesNo, 'Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking.')),
   languages: optional(about(list(oneOf(LANGUAGES), { maxItems: MAX_LANGUAGES }), 'What is spoken or sung.')),
   terms: optional(about(short(MAX_TERMS), 'House rules in your own words. Buyers see them before they pay.')),
+  performers: optional(performersRequest),
+  sponsors: optional(sponsorsRequest),
   startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
   endsAt: optional(about(moment, 'On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start.')),
   endIsGuess: optional(about(yesNo, 'Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start.')),
@@ -149,6 +163,7 @@ export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', 
 export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
 export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
 export const newPoster = { dto: ChangePosterDto, schema: object<ChangePosterDto>({ pictureId: about(orNull(id), 'Null: we draw a poster again.') }) };
+export const newPeople = { dto: PeopleDto, schema: object<PeopleDto>({ performers: performersRequest, sponsors: sponsorsRequest, version: optional(version) }) };
 export const newExplore = { dto: ChangeExploreDto, schema: object<ChangeExploreDto>({ onExplore: yesNo }) };
 export const newPicture = {
   dto: NewPictureDto,
@@ -183,6 +198,8 @@ const picture = name(
   }),
 );
 const poster = about(orNull(picture), 'Null: we draw one.');
+const performer = { id: about(id, 'Stays when you send it back with the list.'), name: text, role: orNull(text), picture: poster };
+const people = { performers: list(object<Performer>(performer)), sponsors: list(object<Sponsor>({ ...performer, link: orNull(text) })) };
 const pictureFields = { id, status: oneOf(['waiting', 'checking', 'ready', 'refused']), problem: about(orNull(oneOf(PICTURE_PROBLEMS)), 'Why it was refused. After `failed` the same file may work.'), picture: about(orNull(picture), 'Once it is `ready`.') } as const;
 export const pictureFile = name('PictureFile', object<PictureFile>(pictureFields));
 export const pictureToSend = name(
@@ -251,6 +268,7 @@ export const event = name(
     allAges: about(yesNo, 'Somebody has said so.'),
     languages: list(oneOf(LANGUAGES)),
     terms: orNull(text),
+    ...people,
     startsAt: time,
     endsAt: orNull(time),
     endIsGuess: about(yesNo, 'The end was filled in, and nobody has said yet that it is right.'),
@@ -309,6 +327,7 @@ const receiptFields: { [K in keyof Receipt]: Schema<Receipt[K]> } = { currency, 
 const receipt = name('Receipt', about(object<Receipt>(receiptFields), 'sales - refunded - fee - gst = yours, always.'));
 export const eventSales = object<ShowSales>({
   now: time,
+  ...people,
   show: eventRow,
   doorsAt: orNull(time),
   endIsGuess: yesNo,

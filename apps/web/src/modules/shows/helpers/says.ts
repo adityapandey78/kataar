@@ -84,6 +84,12 @@ export const posterSaved = (name: string): Says => ({
   unsure: unsureIfSaved(`the poster of ${name}`),
 });
 
+export const peopleSaved = (name: string): Says => ({
+  done: { words: `Saved: who is on stage at ${name}`, spoken: `Saved. Buyers see who is on stage at ${name} within a minute.` },
+  failed: { words: `Not saved: who is on stage at ${name}`, spoken: `Who is on stage at ${name} was not saved.` },
+  unsure: unsureIfSaved(`who is on stage at ${name}`),
+});
+
 export const typeSaved = (name: string): Says => ({
   done: { words: `Saved: what ${name} is`, spoken: `Saved. Buyers find ${name} in its new place within a minute.` },
   failed: { words: `Not saved: what ${name} is`, spoken: `What ${name} is was not saved.` },
@@ -164,12 +170,13 @@ const backAtOnce = (putBack: () => void, { words, ...rest }: Message): Message['
   },
 });
 
-export function sectionRemoved(typedName: string, number: number, putBack: () => void): Message {
-  const name = typedName.trim();
-  const words = `Removed: ${name || `section ${number}`}`;
-  return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: 'It is back', spoken: `${name || `Section ${number}`} is back` }) };
+function removed(called: string, putBack: () => void): Message {
+  const words = `Removed: ${called}`;
+  return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: 'It is back', spoken: `${called.charAt(0).toUpperCase()}${called.slice(1)} is back` }) };
 }
 
+export const sectionRemoved = (typedName: string, number: number, putBack: () => void) => removed(typedName.trim() || `section ${number}`, putBack);
+export const personRemoved = (what: 'performer' | 'sponsor', typedName: string, number: number, putBack: () => void) => removed(typedName.trim() || `${what} ${number}`, putBack);
 export const datesAdded = (name: string, count: number): Says => ({
   done: { words: `Added: ${plural(count, 'date')} of ${name}`, spoken: `Added: ${plural(count, 'date')} of ${name}. They are drafts until you put them on sale.` },
   failed: { words: `No dates added: ${name}`, spoken: `No dates were added to ${name}.` },

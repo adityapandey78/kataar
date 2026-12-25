@@ -129,6 +129,14 @@ export const ROUTES: Route[] = [
     body: s.newPoster,
     answer: s.event,
   }),
+  route(EventsController, 'changePeople', {
+    name: 'events.changePeople',
+    summary: 'Change who is on stage and who pays for it, also while on sale',
+    description: 'Send both lists whole: whoever is not in them is gone. Send the `id` of each entry back, and it stays the same one under another name.',
+    query: s.whichDates,
+    body: s.newPeople,
+    answer: s.event,
+  }),
   route(EventsController, 'changeExplore', {
     name: 'events.changeExplore',
     summary: 'Show an event on Explore or not, also while on sale',

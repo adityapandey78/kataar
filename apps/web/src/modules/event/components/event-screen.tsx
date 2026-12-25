@@ -18,6 +18,7 @@ import { About } from '@/modules/event/components/about';
 import { DateTickets } from '@/modules/event/components/date-tickets';
 import { EventFacts, EventFrame } from '@/modules/event/components/event-frame';
 import { GoodToKnow } from '@/modules/event/components/good-to-know';
+import { OnStage, SupportedBy } from '@/modules/event/components/on-stage';
 import { Opening } from '@/modules/event/components/opening';
 import { ReportEvent } from '@/modules/event/components/report-event';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
@@ -76,7 +77,12 @@ export function EventScreen(props: EventScreenProps) {
   // Said where someone is looking: at the top while they wait, at the seats once they choose
   const whileWaiting = open || closed ? null : error;
   const glance = atAGlance(event);
-  const about = event.description && <About text={event.description} />;
+  const about = (
+    <>
+      {event.description && <About text={event.description} />}
+      <OnStage performers={event.performers} />
+    </>
+  );
   const holding = activeHold && (
     <Prompt
       text={
@@ -210,6 +216,7 @@ export function EventScreen(props: EventScreenProps) {
         )}
         {room !== null && about}
         <GoodToKnow event={event} />
+        <SupportedBy sponsors={event.sponsors} />
         <Seller store={{ name: storeName, slug: storeSlug }} seller={event.seller} />
         <div className="mt-4">
           <ReportEvent onSend={onReport} />

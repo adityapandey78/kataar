@@ -61,6 +61,9 @@ export class OperatorService {
       case 'take-poster':
         await this.rulings.takePoster(command.eventId);
         return 'It has a drawn poster again. No event of theirs can show that picture any more, and its files are deleted in an hour.';
+      case 'take-picture':
+        await this.rulings.takePicture(command.eventId, command.of);
+        return 'No event of theirs shows that picture any more, or can choose it again. Its files are deleted in an hour.';
       case 'move':
         await this.rulings.move(command.eventId, command.type);
         return `It is one of our ${command.type} now.`;

@@ -41,6 +41,9 @@ export function eventData(event: Details, store: { name: string; slug: string })
     inLanguage: event.languages.length > 0 ? event.languages : undefined,
     typicalAgeRange: event.minAge === null ? undefined : `${event.minAge}-`,
     location: { '@type': 'Place', name, geo: coordinates ? { '@type': 'GeoCoordinates', ...coordinates } : undefined, address: { '@type': 'PostalAddress', streetAddress: address ?? undefined, addressLocality: city ?? undefined, addressCountry: 'IN' } },
+    // We are not told whether a name is one person or a band, and a group may have one member
+    performer: orNothing(event.performers.map((one) => ({ '@type': 'PerformingGroup', name: one.name }))),
+    sponsor: orNothing(event.sponsors.map((one) => ({ '@type': 'Organization', name: one.name, url: one.link ?? undefined }))),
     organizer: { '@type': 'Organization', name: store.name, url: `${WEB_URL}/${store.slug}` },
     offers:
       event.status === 'on_sale' && cheapest && dearest
@@ -50,6 +53,8 @@ export function eventData(event: Details, store: { name: string; slug: string })
   // An organizer's words could otherwise end the script and begin one of their own
   return JSON.stringify(data).replaceAll('<', '\\u003c');
 }
+
+const orNothing = <T>(list: T[]) => (list.length > 0 ? list : undefined);
 
 /** 2027-01-10T19:30:00+05:30: the time on the clock of the venue. */
 const withOffset = (iso: string, timeZone: string) => parseAbsolute(iso, timeZone).toString().replace(/\[.*/, '');

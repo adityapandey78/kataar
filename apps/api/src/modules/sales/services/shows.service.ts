@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, ne, type SQL, sql, sum } from 'drizzle-orm
 import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowDates, type ShowList, type ShowListName, type ShowRow, type ShowSales } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
+import { peopleOf } from '@/common/db/event-people.js';
 import { eventEnd, moment } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
@@ -68,6 +69,7 @@ export class ShowsService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .where(eq(events.id, eventId));
+      const people = await peopleOf(tx, this.storage, [eventId]);
       const sections = await sectionSales(tx, eventId, now);
       const [receipt] = seesMoney ? await receiptsByShow(tx, eventId) : [];
       return {
@@ -75,6 +77,7 @@ export class ShowsService {
         // Counted once, so the show's numbers are always the sum of its sections
         show: { ...show, ...addUp(sections) },
         ...setup!,
+        ...people(eventId),
         sections,
         fromExplore: await soldFromExplore(tx, eventId),
         money: receipt && receipt.salesMinor > 0 ? withoutKeys(receipt) : null,

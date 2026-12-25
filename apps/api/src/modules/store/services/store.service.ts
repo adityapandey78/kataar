@@ -4,6 +4,7 @@ import type { EventDetails, SeriesDates, StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
+import { peopleOf } from '@/common/db/event-people.js';
 import { eventEnd, moment, openingAhead, publicStatus } from '@/common/db/event-times.js';
 import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -183,8 +184,12 @@ export class StoreService {
         .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
         .where(eq(eventSections.eventId, eventId))
         .orderBy(asc(venueSections.id));
+      const { performers, sponsors } = (await peopleOf(tx, this.storage, [eventId]))(eventId);
       return {
         ...event,
+        performers,
+        // Nobody is led on from an event that may not be real
+        sponsors: event.stopped ? sponsors.map((one) => ({ ...one, link: null })) : sponsors,
         poster: this.storage.picture(event.poster),
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),

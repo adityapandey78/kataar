@@ -55,6 +55,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['changed the description of ', target];
     case 'event.poster_changed':
       return [metadata.pictureId ? 'changed the poster of ' : 'took the picture off the poster of ', target];
+    case 'event.people_changed':
+      return metadata.pictureId === null ? ['took a picture next to a name off ', target] : ['changed who is on stage or supports ', target];
     case 'event.type_changed':
       return ['changed what ', target, ' is'];
     case 'event.explore_changed':

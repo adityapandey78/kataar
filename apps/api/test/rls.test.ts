@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import type { Db, Tx } from '@/common/db/db.js';
 import * as schema from '@/common/db/schema/index.js';
-import { auditEvents, events, holds, idempotencyKeys, paymentRoutes, ticketTypes, venues } from '@/common/db/schema/index.js';
+import { auditEvents, eventPeople, events, holds, idempotencyKeys, paymentRoutes, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ownerQuery, seedOrganizations } from '@test/support.js';
 
@@ -146,10 +146,12 @@ describe('row-level security (tenant isolation)', () => {
     it('sees published events of every store with venue and prices, and nothing of a draft', async () => {
       const shown = [await insertShow(orgA, 'on_sale'), await insertShow(orgB, 'on_sale')];
       const draft = await insertShow(orgA, 'draft');
+      await tenantDb.withTenant(orgA, (tx) => tx.insert(eventPeople).values([shown[0]!, draft].map(({ eventId }) => ({ orgId: orgA, eventId: eventId!, id: eventId!, kind: 'performer' as const, position: 0, name: 'Meera' }))));
       const seen = await tenantDb.asPublic(async (tx) => ({
         events: (await tx.select({ id: events.id }).from(events)).map(({ id }) => id),
         venues: (await tx.select({ id: venues.id }).from(venues)).map(({ id }) => id),
         prices: (await tx.select({ id: ticketTypes.eventId }).from(ticketTypes)).map(({ id }) => id),
+        people: await tx.select().from(eventPeople),
       }));
 
       expect(seen.events).toEqual(expect.arrayContaining(shown.map(({ eventId }) => eventId)));
@@ -158,6 +160,8 @@ describe('row-level security (tenant isolation)', () => {
       expect(seen.events).not.toContain(draft.eventId);
       expect(seen.venues).not.toContain(draft.venueId);
       expect(seen.prices).not.toContain(draft.eventId);
+      // Explore has the names of what is on sale in `events`, and no pictures
+      expect(seen.people).toEqual([]);
     });
 
     it('sees no buyer, sale or audit trail, and changes nothing', async () => {

@@ -38,6 +38,25 @@ export interface ChangedEvent {
   languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   /** House rules in your own words. Buyers see them before they pay. */
   terms?: string;
+  /** Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture. */
+  performers?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+  }[];
+  /** Who pays for it. They stand at the end of the page. */
+  sponsors?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+    link?: string | null;
+  }[];
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
@@ -167,6 +186,23 @@ export interface Event {
   allAges: boolean;
   languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   terms: string | null;
+  performers: {
+    /** Stays when you send it back with the list. */
+    id: string;
+    name: string;
+    role: string | null;
+    /** Null: we draw one. */
+    picture: Picture | null;
+  }[];
+  sponsors: {
+    /** Stays when you send it back with the list. */
+    id: string;
+    name: string;
+    role: string | null;
+    /** Null: we draw one. */
+    picture: Picture | null;
+    link: string | null;
+  }[];
   startsAt: string;
   endsAt: string | null;
   /** The end was filled in, and nobody has said yet that it is right. */
@@ -292,6 +328,25 @@ export interface NewEvent {
   languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   /** House rules in your own words. Buyers see them before they pay. */
   terms?: string;
+  /** Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture. */
+  performers?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+  }[];
+  /** Who pays for it. They stand at the end of the page. */
+  sponsors?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+    link?: string | null;
+  }[];
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
@@ -973,6 +1028,39 @@ class Events {
   }
 
   /**
+   * Change who is on stage and who pays for it, also while on sale.
+   * Send both lists whole: whoever is not in them is gone. Send the `id` of each entry back, and it stays the same one under another name.
+   */
+  changePeople(id: string, body: {
+    /** Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture. */
+    performers: {
+      /** Of an entry that the event has already, so that it stays the same one under another name. */
+      id?: string;
+      name: string;
+      role?: string | null;
+      /** A picture that is `ready`. Null: none. Left out: as it is. */
+      pictureId?: string | null;
+    }[];
+    /** Who pays for it. They stand at the end of the page. */
+    sponsors: {
+      /** Of an entry that the event has already, so that it stays the same one under another name. */
+      id?: string;
+      name: string;
+      role?: string | null;
+      /** A picture that is `ready`. Null: none. Left out: as it is. */
+      pictureId?: string | null;
+      link?: string | null;
+    }[];
+    /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
+    version?: string;
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/people`, { body, query, ...options });
+  }
+
+  /**
    * Show an event on Explore or not, also while on sale.
    * Its page and its link stay as they are.
    */
@@ -1042,6 +1130,23 @@ class Events {
   /** How one event sells, section by section. */
   sales(id: string, options?: RequestOptions): Promise<{
     now: string;
+    performers: {
+      /** Stays when you send it back with the list. */
+      id: string;
+      name: string;
+      role: string | null;
+      /** Null: we draw one. */
+      picture: Picture | null;
+    }[];
+    sponsors: {
+      /** Stays when you send it back with the list. */
+      id: string;
+      name: string;
+      role: string | null;
+      /** Null: we draw one. */
+      picture: Picture | null;
+      link: string | null;
+    }[];
     show: EventRow;
     doorsAt: string | null;
     endIsGuess: boolean;

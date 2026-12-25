@@ -14,9 +14,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_LANGUAGES, MAX_SECTIONS, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_CAPACITY, MIN_AGE } from '@kataar/shared';
+import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_LANGUAGES, MAX_PERFORMERS, MAX_SECTIONS, MAX_SERIES_DATES, MAX_SPONSORS, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_CAPACITY, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
+import { PerformerDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 
 // Shape and size limits only. Business rules (pricing every section, currencies, settings ranges) live in domain/event-rules.ts.
 
@@ -131,6 +132,22 @@ export class EventDto {
   @IsString()
   @Length(1, MAX_TERMS)
   terms?: string;
+
+  /** Who is on stage, in the order of the bill. Left out of a change: as it is, because older software does not know of it. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_PERFORMERS)
+  @ValidateNested({ each: true })
+  @Type(() => PerformerDto)
+  performers?: PerformerDto[];
+
+  /** Who pays for it besides its visitors. The same. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SPONSORS)
+  @ValidateNested({ each: true })
+  @Type(() => SponsorDto)
+  sponsors?: SponsorDto[];
 
   @IsMoment()
   startsAt!: string;

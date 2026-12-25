@@ -5,8 +5,10 @@ import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.de
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { PeopleDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
+import { PeopleService } from '@/modules/catalog/services/people.service.js';
 
 @Controller('v1/events')
 @UseGuards(PrincipalGuard)
@@ -14,6 +16,7 @@ export class EventsController {
   constructor(
     private readonly events: EventsService,
     private readonly details: DetailsService,
+    private readonly people: PeopleService,
   ) {}
 
   @Post()
@@ -76,6 +79,12 @@ export class EventsController {
   @Put(':id/poster')
   changePoster(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangePosterDto) {
     return this.details.changePoster(principal, id, body.pictureId, dates);
+  }
+
+  /** Who is on stage and who pays for it, as one whole list each. */
+  @Put(':id/people')
+  changePeople(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: PeopleDto) {
+    return this.people.change(principal, id, body, dates);
   }
 
   @Put(':id/explore')

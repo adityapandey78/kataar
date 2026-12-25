@@ -49,7 +49,8 @@ export function readWebhook(form: FormData): { values: WebhookValues; errors: We
   return {
     values: { url, events },
     errors: {
-      ...(URL.parse(url)?.protocol !== 'https:' && { url: 'Use a full address that starts with https://.' }),
+      // Not `URL.parse`, which Safari has only since version 18
+      ...(!(URL.canParse(url) && new URL(url).protocol === 'https:') && { url: 'Use a full address that starts with https://.' }),
       ...(events.length === 0 && { events: 'Choose at least one.' }),
     },
   };

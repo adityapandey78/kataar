@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
-import { buySeat, choose, chooseDay, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, chooseDay, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, pictureOf, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
@@ -752,21 +752,6 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await expect(opening).toBeHidden();
   await expect(page.getByText('On sale', { exact: true })).toBeVisible();
 });
-
-/** A picture as a camera would send it, drawn by the browser itself. */
-async function pictureOf(page: Page, width: number, height: number) {
-  const data = await page.evaluate(
-    ([w, h]) => {
-      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-      const paint = canvas.getContext('2d')!;
-      paint.fillStyle = '#0a7';
-      paint.fillRect(0, 0, w!, h!);
-      return canvas.toDataURL('image/png').split(',')[1]!;
-    },
-    [width, height],
-  );
-  return { name: 'poster.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
-}
 
 /** Of the picture that somebody sees now, whether it has come and stands whole. */
 const shownPicture = (page: Page) => page.locator('.poster-picture').filter({ visible: true }).first();

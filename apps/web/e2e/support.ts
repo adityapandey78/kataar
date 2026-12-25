@@ -364,3 +364,18 @@ export async function moveFingers(page: Page, fingers: [from: Finger, to: Finger
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await touch.detach();
 }
+
+/** A picture as a camera would send it, drawn by the browser itself. */
+export async function pictureOf(page: Page, width: number, height: number) {
+  const data = await page.evaluate(
+    ([w, h]) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const paint = canvas.getContext('2d')!;
+      paint.fillStyle = '#0a7';
+      paint.fillRect(0, 0, w!, h!);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    },
+    [width, height],
+  );
+  return { name: 'poster.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
+}

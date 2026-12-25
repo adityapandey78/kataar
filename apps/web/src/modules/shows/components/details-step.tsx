@@ -1,4 +1,5 @@
 import { type HourCycle, MAX_EVENT_NAME } from '@kataar/shared';
+import type { ReactNode } from 'react';
 import { Field } from '@/common/components/field';
 import { AboutField } from '@/modules/shows/components/about-field';
 import { ExploreSwitch } from '@/modules/shows/components/explore-switch';
@@ -15,13 +16,15 @@ interface Props extends StepProps {
   /** What the poster is drawn from without a picture. */
   seed: string;
   upload: PictureUpload;
+  /** `PeopleFields` */
+  people: ReactNode;
   hourCycle: HourCycle;
   /** It is part of a series already. */
   inSeries: boolean;
   isPass: boolean;
 }
 
-export function DetailsStep({ form, seed, upload, errors, change, leaveField, hourCycle, inSeries, isPass }: Props) {
+export function DetailsStep({ form, seed, upload, people, errors, change, leaveField, hourCycle, inSeries, isPass }: Props) {
   return (
     <>
       <Field label="Event name" value={form.name} maxLength={MAX_EVENT_NAME} autoComplete="off" error={errors.name} onChange={(event) => change({ name: event.target.value })} onBlur={() => leaveField('name')} />
@@ -29,6 +32,7 @@ export function DetailsStep({ form, seed, upload, errors, change, leaveField, ho
       <WhenFields form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={hourCycle} inSeries={inSeries} />
       <PosterField seed={seed} name={form.name.trim()} picture={form.poster} upload={upload} onTakeAway={() => change({ poster: null })} />
       <AboutField value={form.about} error={errors.about} onChange={(about) => change({ about })} onBlur={() => leaveField('about')} />
+      {people}
       <RulesFields form={form} errors={errors} change={change} leaveField={leaveField} />
       {!isPass && <ExploreSwitch on={form.onExplore} onChange={(onExplore) => change({ onExplore })} />}
     </>
