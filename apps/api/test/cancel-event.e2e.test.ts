@@ -9,6 +9,8 @@ import { eventFor, type PublishedEvent, publishedEvent, smallTheatre, standingCl
 import { type Client, createOrganizer, inviteMember, type Organizer, ownerQuery, pgCode, signInWithCode } from '@test/support.js';
 
 const HOUR = 3600;
+/** For a ticket of ₹999: its price, 3% booking fee and the GST on that. All of it goes back. */
+const PAID = 103_436;
 
 /** An order that cannot be written waits a quarter of an hour for its next turn, which is as long as this whole file may take. */
 vi.mock('@/common/workflows/until-done.js', async (load) => ({
@@ -131,7 +133,7 @@ describe('an event that its organizer cancels (e2e)', () => {
       refunds: { total: 2, refunded: 2, underway: 0, refused: 0 },
       outside: { count: 1, totalMinor: 3 * 99_900, currency: 'INR', orders: [{ id: atTheDoor, reference: expect.any(String), createdAt: expect.any(String), tickets: 3, totalMinor: 3 * 99_900 }] },
     });
-    expect([refundsAtProvider(byStripe), refundsAtProvider(byRazorpay)]).toEqual([[[2 * 99_900]], [[99_900]]]);
+    expect([refundsAtProvider(byStripe), refundsAtProvider(byRazorpay)]).toEqual([[[2 * PAID]], [[PAID]]]);
     const ledger = await ledgerOf(id);
     expect(Object.keys(ledger).length).toBeGreaterThan(2);
     expect(Object.values(ledger).every((balance) => balance === 0)).toBe(true);
@@ -140,7 +142,7 @@ describe('an event that its organizer cancels (e2e)', () => {
     expect((await byStripe.buyer.request('GET', shop(`/events/${id}`))).json<Json<EventDetails>>()).toMatchObject({ status: 'closed', cancelled: true, stopped: false });
     const mine = (await byStripe.buyer.request('GET', '/v1/account/tickets')).json<Json<MyTickets>>();
     expect(mine.tickets.map(({ status, event: its }) => [status, its.cancelled])).toEqual([['cancelled', true], ['cancelled', true]]);
-    expect(mine.refunds).toMatchObject([{ status: 'succeeded', amountMinor: 2 * 99_900, event: { id, cancelled: true } }]);
+    expect(mine.refunds).toMatchObject([{ status: 'succeeded', amountMinor: 2 * PAID, event: { id, cancelled: true } }]);
     expect((await byStripe.buyer.request('GET', store.store)).json<Json<StoreHome>>().events.map((one) => one.id)).not.toContain(id);
     // What the organizer sees
     const { orders } = (await organizer.api('GET', `/v1/orders?eventId=${id}`)).json<Json<OrderList>>();
@@ -174,7 +176,7 @@ describe('an event that its organizer cancels (e2e)', () => {
     await refunded(id);
     expect(await cancel(id)).toMatchObject({ http: 202, body: { cancelledAt: answers[0]!.body.cancelledAt } });
     expect(await refunded(id)).toMatchObject({ refunds: { total: 3, refunded: 3 } });
-    expect(orders.map(refundsAtProvider)).toEqual([[[99_900]], [[99_900]], [[99_900]]]);
+    expect(orders.map(refundsAtProvider)).toEqual([[[PAID]], [[PAID]], [[PAID]]]);
     const { user } = (await organizer.owner.request('GET', '/v1/auth/get-session')).json<{ user: { id: string } }>();
     expect(await audited(id)).toEqual([{ actor_type: 'user', actor_id: user.id }]);
     expect(await ordersAudited(id)).toEqual(['booking.cancelled', 'booking.cancelled', 'booking.cancelled']);
@@ -213,7 +215,7 @@ describe('an event that its organizer cancels (e2e)', () => {
     // The second may have counted when the first was already on its way
     expect(Math.max(...answers.map((answer) => answer.json<RetriedRefunds>().refunds))).toBe(12);
     expect((await eventually(() => progress(id), ({ refunds }) => refunds.refunded === 12)).refunds).toEqual({ total: 12, refunded: 12, underway: 0, refused: 0 });
-    expect(orders.map(refundsAtProvider)).toEqual(orders.map(() => [[99_900]]));
+    expect(orders.map(refundsAtProvider)).toEqual(orders.map(() => [[PAID]]));
     expect(await ownerQuery("select 1 from audit_events where org_id = $1 and action = 'refund.retried' and target_id in (select r.id::text from refunds r join checkouts c on c.id = r.checkout_id join holds h on h.id = c.hold_id where h.event_id = $2)", [organizer.orgId, id])).toHaveLength(12);
     expect(Object.values(await ledgerOf(id)).every((balance) => balance === 0)).toBe(true);
     expect((await again()).json()).toEqual({ refunds: 0 });
@@ -232,7 +234,7 @@ describe('an event that its organizer cancels (e2e)', () => {
     await sold(event);
     await cancel(event.event.id);
     expect((await refunded(event.event.id)).refunds).toEqual({ total: 1, refunded: 1, underway: 0, refused: 0 });
-    expect(refundsAtProvider(before)).toEqual([[99_900]]);
+    expect(refundsAtProvider(before)).toEqual([[PAID]]);
   });
 
   describe('while somebody is paying', () => {
@@ -253,8 +255,8 @@ describe('an event that its organizer cancels (e2e)', () => {
 
       await late.pay();
       const checkout = await driver.settled(late.checkout.id, ({ status }) => status === 'refunded');
-      expect(checkout).toMatchObject({ status: 'refunded', bookingId: null, refunds: [{ reason: 'late_payment', status: 'succeeded', amountMinor: 99_900 }] });
-      expect(refundsAtProvider(late)).toEqual([[99_900]]);
+      expect(checkout).toMatchObject({ status: 'refunded', bookingId: null, refunds: [{ reason: 'late_payment', status: 'succeeded', amountMinor: PAID }] });
+      expect(refundsAtProvider(late)).toEqual([[PAID]]);
       expect((await progress(id)).refunds).toEqual({ total: 1, refunded: 1, underway: 0, refused: 0 });
       expect(await standing(id)).toBe(0);
     });
@@ -275,7 +277,7 @@ describe('an event that its organizer cancels (e2e)', () => {
       });
       await paid;
       expect(await driver.settled(order.checkout.id, ({ status }) => status === 'refunded')).toMatchObject({ bookingId: expect.any(String), refunds: [{ reason: 'organizer_request', status: 'succeeded' }] });
-      expect(refundsAtProvider(order)).toEqual([[99_900]]);
+      expect(refundsAtProvider(order)).toEqual([[PAID]]);
       expect(await standing(id)).toBe(0);
     });
 
@@ -291,7 +293,7 @@ describe('an event that its organizer cancels (e2e)', () => {
       });
       await paid;
       expect(await driver.settled(order.checkout.id, ({ status }) => status === 'refunded')).toMatchObject({ bookingId: null, refunds: [{ reason: 'late_payment', status: 'succeeded' }] });
-      expect(refundsAtProvider(order)).toEqual([[99_900]]);
+      expect(refundsAtProvider(order)).toEqual([[PAID]]);
       expect(await ownerQuery('select 1 from bookings where event_id = $1', [id])).toEqual([]);
     });
 
@@ -301,7 +303,7 @@ describe('an event that its organizer cancels (e2e)', () => {
       const orders = await Promise.all(Array.from({ length: 6 }, () => sold(event)));
       await Promise.all([...orders.map(({ checkout }) => driver.refund(checkout.id)), cancel(id)]);
       await eventually(() => Promise.all(orders.map(({ checkout }) => driver.getCheckout(checkout.id))), (all) => all.every(({ status }) => status === 'refunded'));
-      expect(orders.map(refundsAtProvider)).toEqual(orders.map(() => [[99_900]]));
+      expect(orders.map(refundsAtProvider)).toEqual(orders.map(() => [[PAID]]));
       expect(await ordersAudited(id)).toHaveLength(6);
       expect(Object.values(await ledgerOf(id)).every((balance) => balance === 0)).toBe(true);
     });
@@ -313,7 +315,7 @@ describe('an event that its organizer cancels (e2e)', () => {
       await Promise.all([...orders.slice(0, 5).map(({ pay }) => pay()), cancel(id), ...orders.slice(5).map(({ pay }) => pay())]);
       const done = await eventually(() => progress(id), ({ refunds }) => refunds.refunded === 10);
       expect(done.refunds).toEqual({ total: 10, refunded: 10, underway: 0, refused: 0 });
-      expect(orders.map(refundsAtProvider)).toEqual(orders.map(() => [[99_900]]));
+      expect(orders.map(refundsAtProvider)).toEqual(orders.map(() => [[PAID]]));
       expect(await standing(id)).toBe(0);
       expect(Object.values(await ledgerOf(id)).every((balance) => balance === 0)).toBe(true);
     });
@@ -331,7 +333,7 @@ describe('an event that its organizer cancels (e2e)', () => {
     await calledOff(id, new Date(body.cancelledAt!));
     await reconcile();
     expect((await eventually(() => progress(id), ({ refunds }) => refunds.refunded === 2)).refunds).toEqual({ total: 2, refunded: 2, underway: 0, refused: 0 });
-    expect([order, later].map(refundsAtProvider)).toEqual([[[99_900]], [[99_900]]]);
+    expect([order, later].map(refundsAtProvider)).toEqual([[[PAID]], [[PAID]]]);
   });
 
   it('gives back what a crash has left, also on a night when no payment company answers for its payments', async () => {
@@ -390,7 +392,7 @@ describe('an event that its organizer cancels (e2e)', () => {
     await cancel(id);
     await ownerQuery('update ga_buckets set sold = 1 where id = $1', [bucket!.id]);
     expect((await refunded(id)).refunds).toEqual({ total: 3, refunded: 3, underway: 0, refused: 0 });
-    expect(refundsAtProvider(broken)).toEqual([[99_900]]);
+    expect(refundsAtProvider(broken)).toEqual([[PAID]]);
     expect(await eventually(runs, (all) => all.every(({ status }) => status === 'SUCCESS'))).toHaveLength(2);
   });
 
@@ -479,12 +481,15 @@ describe('an event that its organizer cancels (e2e)', () => {
 
     /** Its dates and a pass for all of them, on sale. */
     const seriesOf = async (starts: string[], passUntil: string | null = starts.at(-1)!) => {
-      const venue = (await organizer.api('POST', '/v1/venues', smallTheatre)).json<VenueResponse>();
+      const venue = (await organizer.api('POST', '/v1/venues', standingClub(100))).json<VenueResponse>();
       const [startsAt, ...more] = starts;
-      const first = (await organizer.api('POST', '/v1/events', eventFor(venue, { startsAt, moreDates: more.map((date) => ({ startsAt: date })) }))).json<Json<EventSetup>>();
+      const sectionId = floorOf({ venue });
+      // A pass has places of its own, or the same ones would be sold twice
+      const selling = (places: number, about: object) => eventFor(venue, { ticketTypes: [{ name: 'Floor', priceMinor: 99_900, currency: 'INR', sectionIds: [sectionId] }], sectionLimits: [{ sectionId, places }], startsAt, ...about });
+      const first = (await organizer.api('POST', '/v1/events', selling(60, { moreDates: more.map((date) => ({ startsAt: date })) }))).json<Json<EventSetup>>();
       await organizer.api('POST', `/v1/events/${first.id}/publish?dates=coming`);
-      const made = await organizer.api('POST', '/v1/events', eventFor(venue, { name: 'All Saturdays', startsAt, ...(passUntil && { endsAt: passUntil }), passFor: first.id }));
-      await organizer.api('POST', `/v1/events/${made.json<{ id: string }>().id}/publish`);
+      const made = await organizer.api('POST', '/v1/events', selling(40, { name: 'All Saturdays', ...(passUntil && { endsAt: passUntil }), passFor: first.id }));
+      expect((await organizer.api('POST', `/v1/events/${made.json<{ id: string }>().id}/publish`)).statusCode).toBe(200);
       const found = await ownerQuery<{ id: string; is_pass: boolean }>("select id, is_pass from events where series_id = $1 and status = 'on_sale' order by starts_at", [first.id]);
       const onSale = (isPass: boolean) => found.filter((one) => one.is_pass === isPass).map(({ id }): PublishedEvent => ({ venue, event: { id, status: 'on_sale', ticketTypes: [] } }));
       return { venue, first, dates: onSale(false), pass: onSale(true)[0]! };
@@ -500,7 +505,7 @@ describe('an event that its organizer cancels (e2e)', () => {
 
       expect((await cancel(two.event.id)).body.cancelledAt).not.toBeNull();
       expect((await refunded(two.event.id)).refunds).toMatchObject({ total: 1, refunded: 1 });
-      expect(refundsAtProvider(onTwo!)).toEqual([[99_900]]);
+      expect(refundsAtProvider(onTwo!)).toEqual([[PAID]]);
       expect([refundsAtProvider(onThree!), refundsAtProvider(withPass!)]).toEqual([[[]], [[]]]);
       expect(await Promise.all([one.event.id, three.event.id, pass.id].map(standing))).toEqual([1, 1, 1]);
       expect((await holdBy(await signInWithCode(store.t), three)).statusCode).toBe(201);
@@ -538,7 +543,7 @@ describe('an event that its organizer cancels (e2e)', () => {
 
       expect((await cancel(pass.event.id)).http).toBe(202);
       await refunded(pass.event.id);
-      expect(refundsAtProvider(withPass)).toEqual([[99_900]]);
+      expect(refundsAtProvider(withPass)).toEqual([[PAID]]);
       // And nobody reads the price of a pass that is off
       expect((await store.t.http.inject({ url: shop(`/series/${first.id}`) })).json<Json<SeriesDates>>()).toMatchObject({ dates: [{ cancelled: true }, { cancelled: false }], passes: [] });
       expect((await cancel(two.event.id)).http).toBe(202);

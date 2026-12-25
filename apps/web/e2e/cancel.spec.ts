@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json, ShowDates } from '@kataar/shared';
 import { buySeat, fakeRazorpay, holdSeat, openDashboard, roomOf, type Show, showOnSale, signInFromHere } from '@e2e/support';
+import { floorOnly } from '@e2e/venues';
 
 /** Tuesdays at 8 pm in India. */
 const TUESDAYS = ['2030-01-15T14:30:00.000Z', '2030-01-22T14:30:00.000Z', '2030-01-29T14:30:00.000Z'];
@@ -40,7 +41,8 @@ test('one date of a series is cancelled: its buyer gets the money back, and the 
   await expect(question).toBeHidden();
   await cancel(page, 'Cancel this date', 'Cancel Tue 22 Jan, 8:00 pm?');
   await expect(page.locator('.toast')).toContainText('Cancelled: Fort Trek');
-  await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
+  // Under its name, and in the list of its dates
+  await expect(page.getByText('Cancelled', { exact: true })).toHaveCount(2);
   await expect(page.getByText('0 of 1 order is refunded. 1 is underway. It goes on without you, so you can close this page.')).toBeVisible();
   for (const gone of ['Cancel this date', 'Reopen sales']) await expect(page.getByRole('button', { name: gone })).toHaveCount(0);
 
@@ -126,11 +128,11 @@ test('a refund that is refused after an event was cancelled leads to its order, 
 });
 
 test('the last date leads to the pass that has to be cancelled first', async ({ page }) => {
-  const show = await showOnSale({ free: true, startsAt: TUESDAYS[0], moreDates: [TUESDAYS[1]!] });
+  const show = await showOnSale({ venue: floorOnly, floorPlaces: 60, free: true, startsAt: TUESDAYS[0], moreDates: [TUESDAYS[1]!] });
   const [first, last] = await datesOf(show);
   const setup = (await (await show.organizer.get(`/v1/events/${show.eventId}`)).json()) as Json<EventSetup>;
   const ticketTypes = setup.ticketTypes.map(({ name, currency, priceMinor, sectionIds }) => ({ name, currency, priceMinor, sectionIds }));
-  const data = { venueId: setup.venueId, name: 'Both Tuesdays', passFor: show.eventId, startsAt: TUESDAYS[0], endsAt: TUESDAYS[1], ticketTypes };
+  const data = { venueId: setup.venueId, name: 'Both Tuesdays', passFor: show.eventId, startsAt: TUESDAYS[0], endsAt: TUESDAYS[1], ticketTypes, sectionLimits: [{ sectionId: ticketTypes[0]!.sectionIds[0], places: 40 }] };
   const pass = (await (await show.organizer.post('/v1/events', { data })).json()) as { id: string };
   expect((await show.organizer.post(`/v1/events/${pass.id}/publish`)).ok()).toBe(true);
 
