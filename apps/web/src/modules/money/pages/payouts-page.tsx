@@ -18,12 +18,12 @@ import { Waiting } from '@/common/components/waiting';
 import { formatMoney } from '@/common/helpers/format';
 import { payoutDay } from '@/common/helpers/payout-day';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { PayoutRows } from '@/modules/money/components/payout-rows';
 import { isCooling, outlook } from '@/modules/money/helpers/outlook';
 import { accountRefused, noAccountYet, savedWords } from '@/modules/money/helpers/says';
-import { type Account, fetchPayouts, type Payouts } from '@/modules/money/services/payouts-api';
+import { type Account, payoutsQuestion, type Payouts } from '@/modules/money/services/payouts-api';
 
 const ACCOUNT_PAGE = '/dashboard/money/payouts/account';
 
@@ -35,7 +35,7 @@ export function PayoutsPage() {
 
 function Overview() {
   const mayManage = useAccount().can('payout_account.manage');
-  const { data, error, reload } = useLoaded(fetchPayouts);
+  const { data, error, reload } = useAnswer(payoutsQuestion);
   return (
     <Page showId={data?.upcoming[0]?.event.id}>
       <PageTitle>Money</PageTitle>

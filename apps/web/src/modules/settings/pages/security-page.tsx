@@ -12,14 +12,16 @@ import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { deviceName } from '@/modules/settings/helpers/device-name';
 import { deviceLoggedOut, OTHERS_LOGGED_OUT, passkeyRemoved, PASSWORD_CHANGED, passwordLinkSent } from '@/modules/settings/helpers/says';
-import { addPasskey, changePassword, deletePasskey, endOtherSessions, endSession, fetchPasskeys, fetchSessions, mailPasswordLink } from '@/modules/settings/services/settings-api';
+import { passkeysQuestion } from '@/common/services/passkeys';
+import { addPasskey, changePassword, deletePasskey, endOtherSessions, endSession, mailPasswordLink, sessionsQuestion } from '@/modules/settings/services/settings-api';
 
 export function SecurityPage() {
-  const devices = useLoaded(fetchSessions);
+  // They are as good as passwords, so they are not kept for longer than they are shown
+  const devices = useAnswer(sessionsQuestion, { fresh: true });
   return (
     <>
       <Password onChanged={devices.reload} />
@@ -60,7 +62,7 @@ function Password({ onChanged }: { onChanged(): Promise<void> }) {
 
 function Passkeys() {
   const { account } = useAccount();
-  const { data: passkeys, error: loadError, reload } = useLoaded(fetchPasskeys);
+  const { data: passkeys, error: loadError, reload } = useAnswer(passkeysQuestion());
   const { busy, error, run } = useAction(explainAuth);
   const add = () => void run(() => addPasskey(deviceName(navigator.userAgent)).finally(reload), PASSKEY_ADDED);
   return (
@@ -108,7 +110,7 @@ function Passkeys() {
   );
 }
 
-function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof useLoaded<Awaited<ReturnType<typeof fetchSessions>>>>) {
+function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof useAnswer<Awaited<ReturnType<typeof sessionsQuestion.ask>>>>) {
   const { account } = useAccount();
   const { busy, pressed, error, run } = useAction(explainAuth);
   /** Busy until the new list is there, so nobody acts on the old one. */

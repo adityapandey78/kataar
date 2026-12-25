@@ -9,17 +9,17 @@ import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { WebhookForm } from '@/modules/settings/components/webhook-form';
 import { addressAdded } from '@/modules/settings/helpers/says';
 import { EVENT_NAMES, howItIsDoing, withoutScheme } from '@/modules/settings/helpers/webhook-words';
-import { createWebhook, fetchWebhooks, type Webhook } from '@/modules/settings/services/webhooks-api';
+import { createWebhook, webhooksQuestion, type Webhook } from '@/modules/settings/services/webhooks-api';
 
 export const webhookPath = (id: string) => `/dashboard/settings/developers/webhooks/${id}`;
 
 export function Webhooks() {
   const router = useRouter();
-  const { data: webhooks, error, reload } = useLoaded(fetchWebhooks);
+  const { data: webhooks, error, reload } = useAnswer(webhooksQuestion);
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<Json<NewWebhook> | null>(null);
   return (

@@ -200,6 +200,8 @@ export function EventWizard({ title, note, initial, draft, drafts = 1, passFor, 
       });
       body.current?.querySelector<HTMLElement>('input[name="venue"]:checked')?.focus();
       setLeft((fields) => new Set([...fields].filter((field) => field !== 'new-venue' && !field.startsWith('venue:'))));
+      // Other pages show them too
+      void onRetryVenues();
     }, venueSaved(venueForm.name.trim()));
   };
 

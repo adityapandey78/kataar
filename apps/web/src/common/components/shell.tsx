@@ -11,8 +11,8 @@ import { SIGNED_OUT } from '@/common/helpers/account-says';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { forgetPerson } from '@/common/helpers/this-device';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchAccount } from '@/common/services/account';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { accountQuestion } from '@/common/services/account';
 import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
 
 const EXPLORE = '/explore';
@@ -104,8 +104,13 @@ function Place({ href, icon: Icon, current, children }: { href: string; icon: Ic
 function AccountMenu({ email }: { email: string }) {
   const { busy, error, run } = useAction();
   // Only for the way to the other side. Without it the menu is whole, so nothing is said when it fails.
-  const { data: account } = useLoaded(fetchAccount);
-  const sells = (account?.organizations.length ?? 0) > 0;
+  const { data: account, reload } = useAnswer(accountQuestion);
+  // Somebody else signed in in another tab
+  const isOther = Boolean(account && account.user.email !== email);
+  useEffect(() => {
+    if (isOther) void reload();
+  }, [isOther, reload]);
+  const sells = !isOther && (account?.organizations.length ?? 0) > 0;
   const signOut = () => void run(() => orThrow(authClient.signOut()), SIGNED_OUT, { leave });
   return (
     <DropMenu title="Account" face={email[0]} aria-label={`Account, ${email}`} data-name={email} className="btn w-11 !px-0 uppercase" data-size="small">

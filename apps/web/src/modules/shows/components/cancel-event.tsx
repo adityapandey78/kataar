@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Cross, Return } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Panel, Row, Rows } from '@/common/components/panel';
@@ -8,17 +8,14 @@ import { LoadError, Waiting } from '@/common/components/waiting';
 import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { REFRESH_MS, useRefresh } from '@/common/hooks/use-refresh';
+import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
 import type { Show } from '@/common/services/sales';
 import { askToCancel, howFar, isOneDate, passGoesFirst, tryAgainWords } from '@/modules/shows/helpers/cancel-words';
 import { eventCancelled, refundsTriedAgain } from '@/modules/shows/helpers/says';
-import { cancelShow, type Cancellation, fetchCancellation, retryRefunds } from '@/modules/shows/services/shows-api';
+import { cancellationQuestion, cancelShow, type Cancellation, retryRefunds } from '@/modules/shows/services/shows-api';
 
 /** While money is on its way back. */
 const UNDERWAY_MS = 3_000;
-
-const useCancellation = (eventId: string) => useLoaded(useCallback(() => fetchCancellation(eventId), [eventId]));
 
 /** The way to call an event off, at the end of its page, for those who may both end it and send money back. */
 export function CancelEvent({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) {
@@ -27,7 +24,7 @@ export function CancelEvent({ show, onChanged }: { show: Show; onChanged(): Prom
 }
 
 function Asked({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) {
-  const { data, error, reload } = useCancellation(show.id);
+  const { data, error, reload } = useAnswer(cancellationQuestion(show.id));
   const what = isOneDate(show) ? 'this date' : 'this event';
   const passFirst = data?.passFirst ?? null;
   // The question went away because the pass goes first, so whoever had it open goes on from the way there
@@ -74,11 +71,10 @@ export function RefundsUnderway({ eventId }: { eventId: string }) {
 
 function Progress({ eventId }: { eventId: string }) {
   const { can } = useAccount();
-  const { data, error, reload } = useCancellation(eventId);
-  const { busy, error: failure, run } = useAction();
   const [triedAgain, setTriedAgain] = useState(false);
-  const isMoving = triedAgain || (data?.refunds.underway ?? 0) > 0;
-  useRefresh(reload, { every: isMoving ? UNDERWAY_MS : REFRESH_MS });
+  // What the page remembers is what the question before the cancelling knew, and that says that nobody gets anything
+  const { data, error, reload } = useAnswer(cancellationQuestion(eventId), { fresh: true, every: (known) => (triedAgain || (known?.refunds.underway ?? 0) > 0 ? UNDERWAY_MS : REFRESH_MS) });
+  const { busy, error: failure, run } = useAction();
   // The button goes away with the last refused one, and whoever pressed it hears how far it is now
   const howFarItIs = useRef<HTMLParagraphElement>(null);
   const isNoneRefused = data?.refunds.refused === 0;

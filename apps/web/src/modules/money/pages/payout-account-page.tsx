@@ -13,18 +13,18 @@ import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { BankFields, WhoFields } from '@/modules/money/components/payee-fields';
 import { bankOf, bankProblems, EMPTY_BANK, EMPTY_PAYEE, payeeOf, payeeProblems, type Problems } from '@/modules/money/helpers/payee-form';
 import { changeSays, type NotTaken, PAYOUTS, setUpSays, whyNotChanged, whyNotSent } from '@/modules/money/helpers/says';
-import { type Account, changeBank, fetchPayouts, setUpPayouts } from '@/modules/money/services/payouts-api';
+import { type Account, changeBank, payoutsQuestion, setUpPayouts } from '@/modules/money/services/payouts-api';
 
 export function PayoutAccountPage() {
   return useAccount().can('payout_account.manage') ? <Setup /> : <NoAccess cannot="set up payouts" who="Only an owner can." />;
 }
 
 function Setup() {
-  const { data, error, reload } = useLoaded(fetchPayouts);
+  const { data, error, reload } = useAnswer(payoutsQuestion, { fresh: true });
   return (
     <Page>
       <PageTitle>Payouts</PageTitle>

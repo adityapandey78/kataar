@@ -42,6 +42,7 @@ export const reopenSales = (eventId: string, which?: WhichDates) => api('POST', 
 export const cancelShow = (eventId: string) => api('POST', `${pathOf(eventId)}/cancel`);
 /** Whom it concerns when an event is cancelled or moved, and how far its refunds are. */
 export const fetchCancellation = (eventId: string) => api<Cancellation>('GET', `${pathOf(eventId)}/cancellation`);
+export const cancellationQuestion = (eventId: string) => ({ key: ['shows', eventId, 'cancellation'], ask: () => fetchCancellation(eventId) });
 /** All that the payment company has refused. Asked for twice, each is sent once. */
 export const retryRefunds = (eventId: string) => api('POST', `${pathOf(eventId)}/refunds/retry`);
 /** Also for an event on sale. Empty words take it away. */
@@ -90,19 +91,31 @@ export async function sayAllAges(eventId: string, which?: WhichDates): Promise<v
 }
 /** Also for an event on sale. */
 export const changeExplore = (eventId: string, onExplore: boolean, which?: WhichDates) => api('PUT', partOf(eventId, '/explore', which), { onExplore });
-export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
-export const fetchFairness = (eventId: string) => api<Json<FairnessReport>>('GET', `${pathOf(eventId)}/fairness`);
+export const roomQuestion = (eventId: string) => ({ key: ['shows', eventId, 'room'], ask: () => api<RoomFigures>('GET', `${pathOf(eventId)}/room`) });
+export const fairnessQuestion = (eventId: string) => ({ key: ['shows', eventId, 'fairness'], ask: () => api<Json<FairnessReport>>('GET', `${pathOf(eventId)}/fairness`) });
 /** Null while Explore does not show it. */
-export const fetchPlace = (eventId: string) => api<Json<ExploreAnswer>>('GET', `${pathOf(eventId)}/explore`).then(({ place }) => place);
-export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
+export const placeQuestion = (eventId: string) => ({ key: ['shows', eventId, 'place'], ask: () => api<Json<ExploreAnswer>>('GET', `${pathOf(eventId)}/explore`).then(({ place }) => place) });
+const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
+export const setupQuestion = (eventId: string) => ({ key: ['shows', eventId, 'setup'], ask: () => fetchSetup(eventId) });
 
 /** Every date of an event and its passes, drafts too. One with a single date is there by itself. */
 export const fetchDates = (eventId: string) => api<Json<ShowDates>>('GET', `${pathOf(eventId)}/dates`);
+export const datesQuestion = (eventId: string) => ({ key: ['shows', eventId, 'dates'], ask: () => fetchDates(eventId) });
 /** Drafts like the event, at other times. */
 export const addDates = (eventId: string, dates: DateTimes[]) => api<Json<AddedDates>>('POST', `${pathOf(eventId)}/dates`, { dates });
 
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);
+export const venuesQuestion = { key: ['venues'], ask: fetchVenues };
+/** What the form of an event begins with. Without that event `setup` and `dates` are null. */
+export const formQuestion = (eventId: string) => ({
+  key: ['shows', eventId, 'form'],
+  ask: async () => {
+    const [setup, dates, venues] = await Promise.all([orNull(fetchSetup(eventId)), orNull(fetchDates(eventId)), fetchVenues()]);
+    return { setup, dates, venues };
+  },
+});
 export const fetchVenue = (venueId: string) => api<VenueWithMap>('GET', `/v1/venues/${encodeURIComponent(venueId)}`);
+export const venueQuestion = (venueId: string) => ({ key: ['venues', venueId], ask: () => orNull(fetchVenue(venueId)) });
 export const createVenue = (body: VenueBody) => api<VenueWithMap>('POST', '/v1/venues', body);
 /** Replaces the address and all gates. */
 export const savePlace = (venueId: string, form: PlaceForm) => api<VenueWithMap>('PUT', `/v1/venues/${encodeURIComponent(venueId)}/place`, toPlaceBody(form));

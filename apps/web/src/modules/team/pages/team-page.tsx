@@ -13,8 +13,8 @@ import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchTeam } from '@/common/services/team';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { teamQuestion } from '@/common/services/team';
 import { InviteForm } from '@/modules/team/components/invite-form';
 import { MemberActions } from '@/modules/team/components/member-actions';
 import { explainTeam, invitationCancelled, invitedAgain, roleSays } from '@/modules/team/helpers/says';
@@ -28,7 +28,7 @@ export function TeamPage() {
 
 function ManageTeam() {
   const { active, account } = useAccount();
-  const { data: team, error: loadError, reload } = useLoaded(fetchTeam);
+  const { data: team, error: loadError, reload } = useAnswer(teamQuestion);
   const { busy, pressed, error, run } = useAction(explainTeam);
 
   /** Busy until the new list is there, so nobody acts on the old one. */
@@ -37,7 +37,6 @@ function ManageTeam() {
     await reload();
   };
   const change = (id: string, action: Promise<unknown>, says: Says) => void run(() => settle(action), says, { button: id });
-  // ponytail: a team page that was left and opened again before Undo was pressed shows the old list until it is loaded again
   const giveRole = (given: RoleChange) => change(given.id, changeRole(given.id, given.to), roleSays(given, () => undoRole(given, account).finally(reload)));
   // Only an owner decides who else is one; the API holds to the same rule.
   const choices = ORG_ROLES.filter((role) => role !== 'owner' || active.role === 'owner');

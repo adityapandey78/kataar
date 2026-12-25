@@ -12,13 +12,13 @@ import { Waiting } from '@/common/components/waiting';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { keyMade, keyRevoked } from '@/modules/settings/helpers/says';
-import { createApiKey, fetchApiKeys, revokeApiKey } from '@/modules/settings/services/developers-api';
+import { apiKeysQuestion, createApiKey, revokeApiKey } from '@/modules/settings/services/developers-api';
 
 export function ApiKeys() {
   const { account } = useAccount();
-  const { data: keys, error, reload } = useLoaded(fetchApiKeys);
+  const { data: keys, error, reload } = useAnswer(apiKeysQuestion);
   const [naming, setNaming] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const when = (iso: string) => formatWhen(iso, account.preferences);

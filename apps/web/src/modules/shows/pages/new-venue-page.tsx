@@ -9,13 +9,13 @@ import { PageTitle } from '@/common/components/page-title';
 import { BackLink } from '@/common/components/text-button';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { NewVenue } from '@/modules/shows/components/new-venue';
 import { isEmpty, only } from '@/modules/shows/helpers/event-form';
 import { venueSaved } from '@/modules/shows/helpers/says';
 import { EMPTY_VENUE, toVenueBody, venueErrors } from '@/modules/shows/helpers/venue-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
-import { createVenue, fetchVenues } from '@/modules/shows/services/shows-api';
+import { createVenue, venuesQuestion } from '@/modules/shows/services/shows-api';
 
 export function NewVenuePage() {
   return useAccount().can('catalog.write') ? <Create /> : <NoAccess cannot="add venues" />;
@@ -28,7 +28,7 @@ function Create() {
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [tried, setTried] = useState(false);
   const { busy, error, run } = useAction();
-  const { data: others } = useLoaded(fetchVenues);
+  const { data: others, reload } = useAnswer(venuesQuestion);
   const guard = useLeaveGuard(JSON.stringify(form) !== JSON.stringify(EMPTY_VENUE));
 
   const save = async () => {
@@ -36,7 +36,7 @@ function Create() {
       flushSync(() => setTried(true));
       return body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }
-    await run(() => createVenue(toVenueBody(form)), venueSaved(form.name.trim()), {
+    await run(() => createVenue(toVenueBody(form)).finally(reload), venueSaved(form.name.trim()), {
       leave: ({ id }) => {
         guard.release();
         router.replace(`/dashboard/shows/venues/${id}`);

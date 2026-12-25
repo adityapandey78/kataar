@@ -1,6 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { type ReactNode, useCallback } from 'react';
+import type { ReactNode } from 'react';
 import { Empty } from '@/common/components/empty';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
@@ -10,13 +10,12 @@ import { Strokes } from '@/common/components/strokes';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { orNull } from '@/common/services/api';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { copyOf, CURRENCY, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
 import { EventWizard, HEADINGS, WizardPage } from '@/modules/shows/pages/event-wizard';
 import { comingDrafts } from '@/modules/shows/helpers/dates';
-import { fetchDates, fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
+import { formQuestion } from '@/modules/shows/services/shows-api';
 
 export function EditPage({ eventId }: { eventId: string }) {
   return useAccount().can('catalog.write') ? <SavedForm eventId={eventId} /> : <NoAccess cannot="change events" />;
@@ -24,12 +23,7 @@ export function EditPage({ eventId }: { eventId: string }) {
 
 /** The form of an event that exists: of a draft to change it, or of any to make another one like it (`copy`). */
 export function SavedForm({ eventId, copy = false }: { eventId: string; copy?: boolean }) {
-  const { data, error, reload } = useLoaded(
-    useCallback(async () => {
-      const [setup, venues, dates] = await Promise.all([orNull(fetchSetup(eventId)), fetchVenues(), orNull(fetchDates(eventId))]);
-      return { setup, venues, drafts: setup && dates ? comingDrafts(setup, dates) : 1 };
-    }, [eventId]),
-  );
+  const { data, error, reload } = useAnswer(formQuestion(eventId), { fresh: true });
   const does = copy ? 'Copy' : 'Change';
   if (!data) {
     return (
@@ -40,7 +34,7 @@ export function SavedForm({ eventId, copy = false }: { eventId: string; copy?: b
       </Blank>
     );
   }
-  const { setup, venues, drafts } = data;
+  const { setup, dates, venues } = data;
   if (!setup) {
     return (
       <Page>
@@ -66,7 +60,7 @@ export function SavedForm({ eventId, copy = false }: { eventId: string; copy?: b
   }
   const venue = venues.find(({ id }) => id === setup.venueId) ?? null;
   if (copy) return <Draft title={`Copy ${setup.name}`} note={COPIED} draft={null} venues={venues} initial={copyOf(setup, venue)} />;
-  return <Draft key={eventId} title={`Change ${setup.name}`} {...{ draft: setup, drafts, venues, initial: fromSetup(setup, venue) }} />;
+  return <Draft key={eventId} title={`Change ${setup.name}`} {...{ draft: setup, drafts: dates ? comingDrafts(setup, dates) : 1, venues, initial: fromSetup(setup, venue) }} />;
 }
 
 const COPIED = 'Everything is filled in as before, but the day. Choose it under "When?", and change whatever else is different this time. The first event stays as it is.';

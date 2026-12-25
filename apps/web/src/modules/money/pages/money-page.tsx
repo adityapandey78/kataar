@@ -10,8 +10,8 @@ import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { formatMoney } from '@/common/helpers/format';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchMoney, type Money } from '@/common/services/sales';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { type Money, moneyQuestion } from '@/common/services/sales';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { ShowMoney, ShowMoneyBlank } from '@/modules/money/components/show-money';
 
@@ -25,7 +25,7 @@ export function MoneyPage() {
 
 function Ledger() {
   const { active, can } = useAccount();
-  const { data, error, reload } = useLoaded(fetchMoney);
+  const { data, error, reload } = useAnswer(moneyQuestion);
   return (
     <Page showId={data?.shows[0]?.event.id}>
       <PageTitle>Money</PageTitle>

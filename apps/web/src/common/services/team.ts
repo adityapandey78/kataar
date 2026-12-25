@@ -3,4 +3,4 @@ import { api } from '@/common/services/api';
 
 export type Team = Json<TeamView>;
 
-export const fetchTeam = () => api<Team>('GET', '/v1/team');
+export const teamQuestion = { key: ['team'], ask: () => api<Team>('GET', '/v1/team') };

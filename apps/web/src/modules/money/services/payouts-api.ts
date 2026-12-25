@@ -16,6 +16,6 @@ export interface Payee extends Bank {
   pan: string;
 }
 
-export const fetchPayouts = () => api<Payouts>('GET', '/v1/payouts');
+export const payoutsQuestion = { key: ['payouts'], ask: () => api<Payouts>('GET', '/v1/payouts') };
 export const setUpPayouts = (payee: Payee) => api('POST', '/v1/payout-account', payee);
 export const changeBank = (bank: Bank) => api('PUT', '/v1/payout-account/bank', bank);

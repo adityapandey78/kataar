@@ -1,7 +1,8 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Empty } from '@/common/components/empty';
+import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { FieldsBlank } from '@/common/components/panel';
@@ -9,12 +10,12 @@ import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { forgetEventName, keptEventName } from '@/common/helpers/named-event';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { comingDates } from '@/modules/shows/helpers/dates';
 import { EMPTY_EVENT, leftForPass, passOf } from '@/modules/shows/helpers/event-form';
 import { SavedForm } from '@/modules/shows/pages/edit-page';
 import { EventWizard } from '@/modules/shows/pages/event-wizard';
-import { fetchDates, fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
+import { formQuestion, venuesQuestion } from '@/modules/shows/services/shows-api';
 
 export function CreatePage() {
   const says = useSearchParams();
@@ -25,7 +26,7 @@ export function CreatePage() {
 }
 
 function Create() {
-  const { data: venues, error, reload } = useLoaded(fetchVenues);
+  const { data: venues, error, reload } = useAnswer(venuesQuestion);
   const [initial] = useState(() => ({ ...EMPTY_EVENT, name: keptEventName() }));
   useEffect(forgetEventName, []);
   return <EventWizard title="Create event" initial={initial} draft={null} venues={venues} venuesError={error} onRetryVenues={reload} />;
@@ -33,14 +34,28 @@ function Create() {
 
 /** One ticket for all dates of a series. It begins like one of them. */
 function CreatePass({ eventId }: { eventId: string }) {
-  const { data, error, reload } = useLoaded(
-    useCallback(async () => {
-      const [setup, dates, venues] = await Promise.all([fetchSetup(eventId), fetchDates(eventId), fetchVenues()]);
-      const venue = venues.find(({ id }) => id === setup.venueId) ?? null;
-      return { name: setup.name, venues, hasRoom: venue !== null && leftForPass(setup, venue) !== null, initial: passOf(setup, venue, comingDates({ isPass: false }, dates)) };
-    }, [eventId]),
-  );
-  if (data && !data.hasRoom) {
+  const { data, error, reload } = useAnswer(formQuestion(eventId), { fresh: true });
+  if (!data) {
+    return (
+      <Page showId={eventId}>
+        <Waiting what="this series" error={error} onRetry={reload} lead>
+          <FieldsBlank fields={3} />
+        </Waiting>
+      </Page>
+    );
+  }
+  const { setup, dates, venues } = data;
+  if (!setup || !dates) {
+    return (
+      <Page>
+        <Missing what="event" href="/dashboard/shows">
+          All events
+        </Missing>
+      </Page>
+    );
+  }
+  const venue = venues.find(({ id }) => id === setup.venueId) ?? null;
+  if (venue === null || leftForPass(setup, venue) === null) {
     return (
       <Page showId={eventId}>
         <Empty as="h1" size="part" line="full" title="No places left for a season pass" action={<ActionLink href={`/dashboard/shows/${eventId}`}>Back to the dates</ActionLink>}>
@@ -49,12 +64,5 @@ function CreatePass({ eventId }: { eventId: string }) {
       </Page>
     );
   }
-  if (data) return <EventWizard title={`Season pass for ${data.name}`} initial={data.initial} draft={null} passFor={eventId} venues={data.venues} venuesError={null} onRetryVenues={() => undefined} />;
-  return (
-    <Page showId={eventId}>
-      <Waiting what="this series" error={error} onRetry={reload} lead>
-        <FieldsBlank fields={3} />
-      </Waiting>
-    </Page>
-  );
+  return <EventWizard title={`Season pass for ${setup.name}`} initial={passOf(setup, venue, comingDates({ isPass: false }, dates))} draft={null} passFor={eventId} venues={venues} venuesError={null} onRetryVenues={() => undefined} />;
 }

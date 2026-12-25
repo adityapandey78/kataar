@@ -1,6 +1,5 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useCallback } from 'react';
 import { REPORT_TIMEZONE } from '@kataar/shared';
 import { DaysFilter, Select } from '@/common/components/controls';
 import { Empty } from '@/common/components/empty';
@@ -17,15 +16,15 @@ import { rangeInWords, todayIn } from '@/common/helpers/calendar';
 import { formatCount, formatDay, formatMoney } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchSoldShows } from '@/common/services/sales';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { showNamesQuestion } from '@/common/services/sales';
 import { DayStrokes, DayStrokesBlank } from '@/modules/money/components/day-strokes';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { ShowMoney } from '@/modules/money/components/show-money';
 import { daysOf, PERIODS, readReport, type ReportFilters, reportPath } from '@/modules/money/helpers/period';
 import { downloadSays, whyNoFile } from '@/modules/money/helpers/says';
 import { dayName, strokesOf } from '@/modules/money/helpers/strokes';
-import { downloadOrders, fetchReport, type Question, type Report } from '@/modules/money/services/report-api';
+import { downloadOrders, type Period, type Report, reportQuestion } from '@/modules/money/services/report-api';
 
 const go = (filters: ReportFilters) => window.history.replaceState(null, '', reportPath(filters));
 
@@ -37,15 +36,9 @@ function SalesPeriod() {
   const filters = readReport(useSearchParams());
   const { period, eventId } = filters;
   const { from, to } = daysOf(period, todayIn(REPORT_TIMEZONE));
-  // The answer remembers its question, so old figures never stand under new dates
-  const load = useCallback(async () => {
-    const question = { from, to, eventId };
-    return { question, report: await fetchReport(question) };
-  }, [from, to, eventId]);
-  const { data, error, reload } = useLoaded(load);
-  const { data: shows } = useLoaded(fetchSoldShows);
-  const { question } = data ?? {};
-  const looking = !error && (question?.from !== from || question.to !== to || question.eventId !== eventId);
+  const { data, error, outdated, reload } = useAnswer(reportQuestion({ from, to, eventId }), { keep: true });
+  const { data: shows } = useAnswer(showNamesQuestion);
+  const looking = outdated && !error;
   return (
     <Page>
       <PageTitle>Money</PageTitle>
@@ -57,12 +50,12 @@ function SalesPeriod() {
           label="Event"
           searchable
           value={eventId ?? ''}
-          options={[{ value: '', label: 'Every event' }, ...(shows ?? []).map(({ id, name, startsAt, venue }) => ({ value: id, label: name, note: formatDay(startsAt, venue.timezone) }))]}
+          options={[{ value: '', label: 'Every event' }, ...(shows ?? []).map(({ id, name, startsAt, timezone }) => ({ value: id, label: name, note: formatDay(startsAt, timezone) }))]}
           placeholder="One event"
           onChange={(value) => go({ ...filters, eventId: value || null })}
         />
       </fieldset>
-      <output className="sr-only">{data && looking && 'Looking'}</output>
+      <output className="sr-only">{looking && 'Looking'}</output>
       {(error || !data) && (
         <Waiting what="your report" error={error} onRetry={reload} lead>
           <Blank />
@@ -70,7 +63,7 @@ function SalesPeriod() {
       )}
       {data && (
         <div aria-busy={looking || undefined} className={`transition-opacity ${looking || error ? 'opacity-40' : ''}`}>
-          <Answer key={Object.values(data.question).join()} {...data} period={period} />
+          <Answer key={Object.values(data.asked).join()} {...data} period={period} />
         </div>
       )}
     </Page>
@@ -105,7 +98,7 @@ function Blank() {
   );
 }
 
-function Answer({ question, report, period }: { question: Question; report: Report; period: ReportFilters['period'] }) {
+function Answer({ asked, report, period }: { asked: Period; report: Report; period: ReportFilters['period'] }) {
   const { active } = useAccount();
   const { days, tickets, refundedTickets, totals, shows } = report;
   if (!report.everSold) {
@@ -117,7 +110,7 @@ function Answer({ question, report, period }: { question: Question; report: Repo
   }
   if (days.length === 0) {
     const usual = PERIODS[0].value;
-    const elsewhere = period !== usual && <TextButton onClick={() => go({ period: usual, eventId: question.eventId })}>Look at the last 30 days</TextButton>;
+    const elsewhere = period !== usual && <TextButton onClick={() => go({ period: usual, eventId: asked.eventId })}>Look at the last 30 days</TextButton>;
     return (
       <Empty line="gap" title="Nothing sold in these days" action={elsewhere}>
         {period === usual && 'Choose a longer period to see older sales.'}
@@ -131,17 +124,17 @@ function Answer({ question, report, period }: { question: Question; report: Repo
       <div className="grid min-w-0 gap-14">
         <Panel title="Tickets sold">
           <p className={`figures ${NUMBER}`}>{formatCount(tickets)}</p>
-          <p className="mt-4 text-lg">{rangeInWords(question)}, days in India.</p>
+          <p className="mt-4 text-lg">{rangeInWords(asked)}, days in India.</p>
           {refundedTickets > 0 && <p className="text-mute">{formatCount(refundedTickets)} of them cancelled since</p>}
           {outside.map(({ currency, outsideMinor }) => (
             <p key={currency} className="text-mute">
               {formatMoney(outsideMinor, currency)} sold outside Kataar&apos;s payments, not in the receipt
             </p>
           ))}
-          <OrdersFile question={question} />
+          <OrdersFile asked={asked} />
         </Panel>
         <Panel title="Day by day">
-          <DayStrokes strokes={strokesOf(days, question)} />
+          <DayStrokes strokes={strokesOf(days, asked)} />
         </Panel>
       </div>
       {receipts.length > 0 && (
@@ -153,7 +146,7 @@ function Answer({ question, report, period }: { question: Question; report: Repo
         </div>
       )}
       <div className="grid min-w-0 gap-14">
-        {!question.eventId && (
+        {!asked.eventId && (
           <Panel title="By event">
             <ShowMoney shows={shows} />
           </Panel>
@@ -164,11 +157,11 @@ function Answer({ question, report, period }: { question: Question; report: Repo
   );
 }
 
-function OrdersFile({ question }: { question: Question }) {
+function OrdersFile({ asked }: { asked: Period }) {
   const { busy, error, run } = useAction(whyNoFile);
   return (
     <div className="mt-5">
-      <TextButton busy={busy} onClick={() => void run(() => downloadOrders(question), downloadSays)}>
+      <TextButton busy={busy} onClick={() => void run(() => downloadOrders(asked), downloadSays)}>
         <Download />
         {busy ? 'Making the file' : 'Download orders'}
       </TextButton>

@@ -4,10 +4,10 @@ import type { FormEvent } from 'react';
 import { Field, TextArea } from '@/common/components/field';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { Waiting } from '@/common/components/waiting';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { saved } from '@/modules/settings/helpers/says';
-import { fetchOrganizerProfile, saveOrganizerProfile } from '@/modules/settings/services/settings-api';
+import { organizerProfileQuestion, saveOrganizerProfile } from '@/modules/settings/services/settings-api';
 
 const textOf = (values: FormData, field: keyof OrganizerProfile) => String(values.get(field)).trim();
 
@@ -17,7 +17,7 @@ const inCapitals = ({ currentTarget }: FormEvent<HTMLInputElement>) => {
 
 /** Whom buyers have a contract with. Indian law wants it said before they pay. */
 export function WhoSells({ mayChange }: { mayChange: boolean }) {
-  const { data, error, reload } = useLoaded(fetchOrganizerProfile);
+  const { data, error, reload } = useAnswer(organizerProfileQuestion, { fresh: true });
   return (
     <Panel title="Who sells">
       {data ? (

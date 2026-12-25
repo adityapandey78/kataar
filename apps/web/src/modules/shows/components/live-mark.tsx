@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { Connection } from '@/common/components/connection';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 
@@ -11,6 +11,8 @@ export function LiveMark({ slug, eventId, onRing }: { slug: string; eventId: str
   const { availability, live } = useLiveAvailability(slug, eventId);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const rangAt = useRef(0);
+  // Only a change of the seats rings, and not a page that is drawn again
+  const ring = useEffectEvent(onRing);
 
   useEffect(() => {
     if (!availability || timer.current) return;
@@ -18,11 +20,11 @@ export function LiveMark({ slug, eventId, onRing }: { slug: string; eventId: str
       () => {
         timer.current = undefined;
         rangAt.current = Date.now();
-        onRing();
+        ring();
       },
       Math.max(0, rangAt.current + PAUSE_MS - Date.now()),
     );
-  }, [availability, onRing]);
+  }, [availability]);
   useEffect(
     () => () => {
       clearTimeout(timer.current);
