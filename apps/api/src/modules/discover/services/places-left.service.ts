@@ -1,11 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, inArray, or, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { PLACES_LEFT, type PlacesLeft } from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
-import { bookings, holds } from '@/common/db/schema/index.js';
+import { takenPlaces } from '@/common/db/free-places.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { placesLeft } from '@/modules/discover/domain/places-left.js';
 
@@ -61,7 +59,7 @@ export class PlacesLeftService {
   }
 
   private async count(orgId: string, houses: House[]): Promise<Map<string, PlacesLeft>> {
-    const taken = await this.taken(orgId, houses.map(({ id }) => id));
+    const taken = await this.tenantDb.withTenant(orgId, (tx) => takenPlaces(tx, houses.map(({ id }) => id), this.clock.now()));
     const words = new Map(houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]));
     for (const [id, word] of words) await this.unlessDown(() => this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS));
     return words;
@@ -75,17 +73,5 @@ export class PlacesLeftService {
     } catch {
       return null;
     }
-  }
-
-  private taken(orgId: string, eventIds: string[]): Promise<Map<string, number>> {
-    return this.tenantDb.withTenant(orgId, async (tx) => {
-      const counts = await tx
-        .select({ eventId: holds.eventId, tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number) })
-        .from(holds)
-        .leftJoin(bookings, eq(bookings.holdId, holds.id))
-        .where(sql`${inArray(holds.eventId, eventIds)} and ${or(stands, waiting(this.clock.now()))}`)
-        .groupBy(holds.eventId);
-      return new Map(counts.map(({ eventId, tickets }) => [eventId, tickets]));
-    });
   }
 }

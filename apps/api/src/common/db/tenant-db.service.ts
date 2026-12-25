@@ -62,7 +62,7 @@ export class TenantDb {
 
   /**
    * Runs `fn` in a transaction that sees one buyer's own rows across organizations, in the few tables that allow it
-   * (`buyerReads`), and nothing else. Use it to find the organizations; read the rest inside `withTenant`.
+   * (`buyerReads`), and may change what belongs to them alone (`personOwns`). Use it to find the organizations; read the rest inside `withTenant`.
    */
   asBuyer<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.db.transaction(async (tx) => {
@@ -80,6 +80,17 @@ export class TenantDb {
       },
       { accessMode: 'read only' },
     );
+  }
+
+  /**
+   * Runs `fn` in a transaction that sees and changes what people have asked Kataar for (`kataarServes`), together with one organization's rows
+   * when `orgId` is given. For the worker, for a link from a mail, and to count: who they are is nothing an organizer may read.
+   */
+  asKataar<T>(orgId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.audience', 'kataar', true), set_config('app.org_id', ${orgId ?? ''}, true)`);
+      return fn(tx);
+    });
   }
 
   /** Runs `fn` in a read-only transaction that sees published events of every store, their venues and prices (`publicReads`), and nothing else. */

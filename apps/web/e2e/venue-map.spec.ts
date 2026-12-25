@@ -57,7 +57,7 @@ test('a stadium opens whole, and a tap where nobody sits leads to seats', async 
   await standsStill(page); // a tap on a moving map only stops it
   // The nearest seats are in the middle now
   await tapBetween(page, 0.5, 0.52);
-  await expect(page.getByText('Sign in to choose seats')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hold 1 ticket' })).toBeVisible();
 });
 
 test('a venue without positions sells from the list alone', async ({ page }) => {
@@ -67,7 +67,7 @@ test('a venue without positions sells from the list alone', async ({ page }) => 
   await expect(map(page)).toHaveCount(0);
 });
 
-test('tapping a seat before signing in says what to do, and stays after the finger lifts', async ({ page }, { project }) => {
+test('a seat is picked with a finger before signing in, and stays picked after the finger lifts', async ({ page }, { project }) => {
   test.skip(project.name !== 'phone', 'needs a touch screen');
   const show = await showOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
@@ -78,7 +78,8 @@ test('tapping a seat before signing in says what to do, and stays after the fing
   // On a phone's square map, seat 6 of row A is just right of the middle and 0.84 of the way down
   await page.touchscreen.tap(box.x + box.width * 0.54, box.y + box.height * 0.835);
   await page.waitForTimeout(600);
-  await expect(page.getByText('Sign in to choose seats')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hold 1 ticket' })).toBeVisible();
+  await expect(page.getByText(/^Stalls [AB]\d+$/)).toBeVisible();
 });
 
 test('two fingers zoom the map, one finger scrolls the page past it', async ({ page }, { project }) => {

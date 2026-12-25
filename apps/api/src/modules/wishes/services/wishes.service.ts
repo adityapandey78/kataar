@@ -1,0 +1,58 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import type { WishedEvents, Wishes } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { eventEnd, moment, publicStatus } from '@/common/db/event-times.js';
+import { events, organization, savedEvents, ticketWaits, venues } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { MediaStorage } from '@/common/storage/media-storage.js';
+import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
+import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+
+/** What somebody has saved or waits for, whichever store it is in. */
+@Injectable()
+export class WishesService {
+  constructor(
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly tenantDb: TenantDb,
+    private readonly placesLeft: PlacesLeftService,
+    private readonly storage: MediaStorage,
+  ) {}
+
+  of(userId: string): Promise<Wishes> {
+    return this.tenantDb.asBuyer(userId, async (tx) => {
+      const saved = await tx.select({ id: savedEvents.eventId }).from(savedEvents).where(eq(savedEvents.userId, userId));
+      const waits = await tx.select({ id: ticketWaits.eventId }).from(ticketWaits).where(eq(ticketWaits.userId, userId));
+      return { saved: saved.map(({ id }) => id), waits: waits.map(({ id }) => id) };
+    });
+  }
+
+  /** Only what is not over. Nobody has to tidy up here. */
+  async events(userId: string): Promise<WishedEvents> {
+    const now = this.clock.now();
+    const { saved, waits } = await this.of(userId);
+    const found = await this.tenantDb.asPublic((tx) =>
+      tx
+        .select({ ...cardColumns(now), status: publicStatus(now) })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .innerJoin(organization, eq(organization.id, events.orgId))
+        .where(and(inArray(events.id, [...new Set([...saved, ...waits])]), notOver(now)))
+        .orderBy(asc(events.startsAt), asc(events.id)),
+    );
+    const left = await this.placesLeft.of(found);
+    return {
+      events: found.map((event) => ({ ...asCard(event, { left: left.get(event.id)!, series: null }, this.storage), saved: saved.includes(event.id), waits: waits.includes(event.id) })),
+      now,
+    };
+  }
+
+  /** Which of them are over. */
+  async over(ids: string[]): Promise<string[]> {
+    const coming = await this.tenantDb.asPublic((tx) => tx.select({ id: events.id }).from(events).where(and(inArray(events.id, ids), notOver(this.clock.now()))));
+    const still = new Set(coming.map(({ id }) => id));
+    return ids.filter((id) => !still.has(id));
+  }
+}
+
+const notOver = (now: Date) => sql`${eventEnd} > ${moment(now)}`;

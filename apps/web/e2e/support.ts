@@ -203,15 +203,22 @@ export async function signInWithCode(page: Page, email = uniqueEmail('buyer')): 
   return email;
 }
 
+/** With "Sign in" at the top of a buyer's page, and back to that page. Answers with the email. */
+export async function signInFromHere(page: Page): Promise<string> {
+  const { pathname: from } = new URL(page.url());
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  const email = await signInWithCode(page);
+  // Not a glob: the sign-in page's own address ends with this path too
+  await page.waitForURL(({ pathname }) => pathname === from);
+  return email;
+}
+
 /** From the store to one of its events, signing in on the way. */
 export async function openEventSignedIn(page: Page, show: Show): Promise<void> {
   await page.goto(`/${show.slug}`);
   await page.getByRole('link', { name: new RegExp(show.name) }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
-  await page.getByRole('link', { name: 'Sign in to choose' }).click();
-  await signInWithCode(page);
-  // Not a glob: the sign-in page's own address ends with this path too
-  await page.waitForURL(({ pathname }) => pathname === show.path);
+  await signInFromHere(page);
 }
 
 /** On the page where a new organizer or team member starts an account. */

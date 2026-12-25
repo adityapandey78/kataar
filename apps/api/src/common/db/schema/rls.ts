@@ -36,6 +36,18 @@ export const publicReads = (published: SQL) =>
     using: sql`current_setting('app.audience', true) = 'public' and ${published}`,
   });
 
+/** What belongs to a person and to no store: only a transaction that sets `app.user_id` to theirs sees or changes it (`TenantDb.asBuyer`). */
+export const personOwns = (userId: AnyPgColumn) =>
+  pgPolicy('person_owns', {
+    for: 'all',
+    to: appRole,
+    using: sql`${userId} = nullif(current_setting('app.user_id', true), '')::uuid`,
+    withCheck: sql`${userId} = nullif(current_setting('app.user_id', true), '')::uuid`,
+  });
+
+/** Lets Kataar do for people what they asked it for, whoever they are (`TenantDb.asKataar`). */
+export const kataarServes = () => pgPolicy('kataar_serves', { for: 'all', to: appRole, using: sql`current_setting('app.audience', true) = 'kataar'`, withCheck: sql`current_setting('app.audience', true) = 'kataar'` });
+
 /** Lets Kataar's own commands read across organizations, in the few tables that hold what waits for somebody here (`TenantDb.asOperator`). Read only. */
 export const operatorReads = () => pgPolicy('operator_reads', { for: 'select', to: appRole, using: sql`current_setting('app.audience', true) = 'operator'` });
 

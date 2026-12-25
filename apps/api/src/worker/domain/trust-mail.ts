@@ -3,7 +3,7 @@ import type { MailKind } from '@/common/constants/mails.js';
 import type { OrganizerCheckState, ReportAnswer } from '@/common/constants/trust.js';
 import { formatMoney } from '@/worker/domain/words.js';
 
-/** What a mail about Explore, a report or stopped sales is written from, as it is at this moment. */
+/** What a mail about Explore, a report, stopped sales or places that came back is written from, as it is at this moment. */
 export interface Told {
   /** Where the storefront is, without a slash at its end. */
   web: string;
@@ -24,6 +24,8 @@ export interface Told {
   } | null;
   /** What this person has for the event. */
   holder: { tickets: number; totalMinor: number; currency: string } | null;
+  /** Null for everybody who is not waiting, and once the places are gone again. */
+  waiter: { places: number; stopCode: string } | null;
   report: { id: string; reason: ReportReason; details: string | null; email: string | null; answer: ReportAnswer | null; answerText: string | null } | null;
 }
 
@@ -36,7 +38,7 @@ const ANSWER_US = 'Questions? Answer this email. A person reads it.';
 
 /** Null when it does not hold any more: whoever decided has decided again since. */
 export function trustMail(kind: MailKind, told: Told): Letter | null {
-  const { web, store, seller, check, event, holder, report } = told;
+  const { web, store, seller, check, event, holder, waiter, report } = told;
   const page = event ? `${web}/${store.slug}/events/${event.id}` : '';
   switch (kind) {
     case 'store.checking':
@@ -103,6 +105,14 @@ export function trustMail(kind: MailKind, told: Told): Letter | null {
     case 'holder.goes_ahead':
       if (!event || event.stoppedBecause || !holder) return null;
       return letter(`${event.name} goes ahead`, [`Everything is in order, and your ${holder.tickets === 1 ? 'ticket is' : 'tickets are'} valid. See you there, ${dayOf(event)}, ${event.venue}.`, `My tickets: ${web}/tickets`]);
+    case 'waiter.places_back':
+      if (!event?.onSale || !waiter || holder) return null;
+      return letter(`Tickets are back: ${event.name}`, [
+        `You asked us to tell you. ${waiter.places === 1 ? 'One place is' : `${waiter.places} places are`} free right now: ${page}`,
+        `${event.name}, ${dayOf(event)}, ${event.venue}, by ${store.name}`,
+        `We cannot hold ${waiter.places === 1 ? 'it' : 'them'} for you, and others see the same page. If you are too late, we write again when more come back, at most once a day.`,
+        `No more of these for this event: ${web}/tickets/stop#${waiter.stopCode}`,
+      ]);
     case 'report.answered':
       if (!event || !report?.answer) return null;
       return letter(`Your report about ${event.name}`, [answerTo(report.answer, report.answerText)]);

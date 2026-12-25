@@ -20,6 +20,8 @@ export interface EmailedBooking {
   currency: string;
   tickets: { section: string; gate: string | null; seat: { row: string; number: number } | null }[];
   ticketsUrl: string;
+  /** Opens the calendar of a phone or a computer. */
+  calendarUrl: string;
 }
 
 export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking): MailMessage {
@@ -35,7 +37,7 @@ export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking)
           "You're going!",
           what,
           paidLine(booking, paid),
-          `Your tickets: ${booking.ticketsUrl}`,
+          `Your tickets: ${booking.ticketsUrl}\nAdd to your calendar: ${booking.calendarUrl}`,
           'Open that page at the gate. The code on it changes every 30 seconds, so a screenshot will not work.\nIf the signal is weak there, open the page a few minutes before you go in.',
           from,
         ].join('\n\n'),

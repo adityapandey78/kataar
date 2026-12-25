@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isFreeAt } from '@kataar/shared';
+import { keepForAfter, takeAfter } from '@/common/helpers/after-sign-in';
 import { formatDay } from '@/common/helpers/format';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { placeSections } from '@/common/helpers/seat-geometry';
@@ -36,6 +37,13 @@ const TURN_OVER: ReadonlySet<string> = new Set(['hold.not_admitted', 'hold.admis
 const HOLDING = {};
 const CHOOSING = {};
 const anySeat = () => true;
+/** What somebody had picked when they were asked to sign in. */
+const PICKED = 'picked';
+interface Picked {
+  eventId: string;
+  seats: number[];
+  quantities: Selection['quantities'];
+}
 /** After a hold has run out, for the API to say so too. */
 const A_MOMENT_MS = 1_000;
 
@@ -101,18 +109,30 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   const { data: seatMap = null, error: mapError, reload: reloadMap } = useLoaded(useCallback(() => getSeatMap(storeSlug, loaded.id), [storeSlug, loaded.id]));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState(carried.selection);
-  /** Not yet compared with what this date has left. */
-  const [isCarried, setIsCarried] = useState(ticketCount(carried.selection) > 0);
+  /** Where it was picked, until it is compared with what is left here and now: for another date, or before signing in. */
+  const [broughtFrom, setBroughtFrom] = useState<'date' | 'sign-in' | null>(ticketCount(carried.selection) > 0 ? 'date' : null);
+  useEffect(() => {
+    const picked = takeAfter<Picked>(PICKED);
+    if (picked?.eventId !== loaded.id) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- only this tab knows it, and the server has drawn the page without
+    setSelection({ seats: new Set(picked.seats), quantities: picked.quantities });
+    setBroughtFrom('sign-in');
+  }, [loaded.id]);
   // ponytail: whoever opens the event in a new tab, or comes back tomorrow by its link, counts as not from Explore. A note that lasts longer would have to be asked for
   const fromExplore = useLastExplore() !== null;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Problem | null>(() => (carried.wasPicked && !isCarried ? elsewhereInWords(formatDay(loaded.startsAt, loaded.venue.timezone)) : null));
+  const [error, setError] = useState<Problem | null>(() => (carried.wasPicked && broughtFrom === null ? elsewhereInWords(formatDay(loaded.startsAt, loaded.venue.timezone)) : null));
   /** What the API said when they turned out to hold tickets already, for example from another tab. */
   const [refusal, setRefusal] = useState<string | null>(null);
 
   const { event, lookAgain, close } = useEvent(storeSlug, loaded);
   const here = `/${storeSlug}/events/${event.id}`;
   const askToSignIn = useCallback(() => router.push(signInPath(storeSlug, here)), [router, storeSlug, here]);
+  /** Back to the seats, with what they have picked. */
+  const signInToHold = () => {
+    keepForAfter(PICKED, { eventId: event.id, seats: [...selection.seats], quantities: selection.quantities } satisfies Picked);
+    router.push(signInPath(storeSlug, `${here}#sections`));
+  };
   const selling = event.status !== 'closed';
   const { passing, check } = useCheck();
   const waitingRoom = useRoom(storeSlug, event, { running: selling && event.waitingRoom, viewer, asked: viewer !== null || signedOut, onClosed: close, lookAgain, onSignedOut: askToSignIn, onError: setError, passing });
@@ -154,12 +174,14 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   }, [isCalled, event.name]);
 
   // While a hold is being placed the buyer's own seats turn up as taken, which must not empty their selection.
-  const stillFree = availability && !busy && !isCarried ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index)) : null;
+  const stillFree = availability && !busy && !broughtFrom ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index)) : null;
   if (stillFree) {
     setSelection(stillFree);
     setError(takenInWords(selection, stillFree, seatMap));
   }
-  if ((!mayChoose || !selling) && !busy && (selection !== EMPTY_SELECTION || openSectionId !== null)) {
+  // Whoever comes back from signing in may still have their turn, and the room says so in a moment
+  const mayStillBeTheirTurn = broughtFrom !== null && step === 'asking';
+  if ((!mayChoose || !selling) && !mayStillBeTheirTurn && !busy && (selection !== EMPTY_SELECTION || openSectionId !== null)) {
     const lost = ticketCount(selection);
     if (lost > 0) setError(letGoInWords(lost));
     setSelection(EMPTY_SELECTION);
@@ -177,12 +199,12 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
     [availability, seatMap, mapError, live, event.sections],
   );
 
-  if (isCarried && availability && (seatMap || mapError)) {
+  if (broughtFrom && availability && (seatMap || mapError)) {
     const fitted = fittedTo(selection, { isFree: (index) => isFreeAt(availability.seats, index), left: Object.fromEntries(Object.entries(left).map(([id, section]) => [id, section.left ?? 0])) });
-    setIsCarried(false);
+    setBroughtFrom(null);
     if (fitted) {
       setSelection(fitted);
-      setError(fewerInWords(ticketCount(selection), ticketCount(fitted), formatDay(event.startsAt, event.venue.timezone)));
+      setError(broughtFrom === 'date' ? fewerInWords(ticketCount(selection), ticketCount(fitted), formatDay(event.startsAt, event.venue.timezone)) : takenInWords(selection, fitted, seatMap));
     }
   }
 
@@ -203,6 +225,7 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   };
 
   const hold = async () => {
+    if (signedOut) return signInToHold();
     setBusy(true);
     setError(null);
     setRefusal(null);
@@ -216,7 +239,7 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
       router.push(`/${storeSlug}/checkout/${id}`); // stays busy until the page changes
     } catch (failure) {
       setBusy(false);
-      if (failure instanceof ApiError && failure.status === 401) return askToSignIn();
+      if (failure instanceof ApiError && failure.status === 401) return signInToHold();
       const code = (failure instanceof ApiError && failure.code) || '';
       if (TURN_OVER.has(code) && room !== null) waitingRoom.endTurn();
       if (code === 'hold.sales_not_open') waitingRoom.leaveTurn();
@@ -258,8 +281,7 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
         event={shown}
         dates={dates && { ...dates, onChoose: (id) => onChoose(id, selection) }}
         signedOut={signedOut}
-        // Whoever was about to choose comes back to the seats
-        signInHref={signInPath(storeSlug, opensAt === null && room === null ? `${here}#sections` : here)}
+        signInHref={signInPath(storeSlug, here)}
         opensAt={opensAt}
         now={now}
         // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
@@ -279,7 +301,8 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
         // Said at once, and by the way to those tickets as soon as that is known
         error={error ?? (held || !refusal ? null : { text: refusal })}
         activeHold={held && { href: `/${storeSlug}/checkout/${held.id}`, until: held.expiresAt }}
-        holdRefused={refusal !== null}
+        // Also when they picked signed out, and only signing in showed that they hold some already
+        holdRefused={refusal !== null || (!busy && ticketCount(selection) > 0)}
         onOpenSection={setOpenSectionId}
         onToggleSeat={(index) => {
           play(isSelected(index) ? 'drop' : 'seat');

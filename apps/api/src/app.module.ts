@@ -25,6 +25,7 @@ import { RoomsModule } from '@/modules/rooms/rooms.module.js';
 import { SalesModule } from '@/modules/sales/sales.module.js';
 import { StoreModule } from '@/modules/store/store.module.js';
 import { WebhooksModule } from '@/modules/webhooks/webhooks.module.js';
+import { WishesModule } from '@/modules/wishes/wishes.module.js';
 import { OpenApiController } from '@/openapi/openapi.controller.js';
 
 @Module({
@@ -53,6 +54,7 @@ import { OpenApiController } from '@/openapi/openapi.controller.js';
     RealtimeModule,
     RoomsModule,
     WebhooksModule,
+    WishesModule,
     WorkflowsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: DomainErrorFilter }],

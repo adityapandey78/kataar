@@ -345,6 +345,7 @@ export const eventSales = object<ShowSales>({
   sections: list(object<SectionSales>({ ...places, id, name: text, kind, ticketType: text, priceMinor: money, currency })),
   place: object<ShowSales['place']>({ venueId: id, city: orNull(text), address: orNull(text) }),
   fromExplore: about(whole, 'Of the tickets sold, those whose buyers had been on Explore first.'),
+  waiting: about(whole, 'How many people want to hear when places of the sold out event come back.'),
   money: orNull(receipt),
 });
 

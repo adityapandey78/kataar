@@ -7,7 +7,7 @@ import { peopleOf } from '@/common/db/event-people.js';
 import { eventEnd, moment } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
-import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
+import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, ticketWaits, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -56,10 +56,10 @@ export class ShowsService {
     });
   }
 
-  sales(principal: Principal, eventId: string): Promise<ShowSales> {
+  async sales(principal: Principal, eventId: string): Promise<ShowSales> {
     const now = this.clock.now();
     const seesMoney = isAllowed(principal, 'order.read');
-    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+    const sales = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
       const [show] = await this.withSales(tx, found, now, seesMoney);
       if (!show) throw new NotFoundException('Event not found');
@@ -83,6 +83,9 @@ export class ShowsService {
         money: receipt && receipt.salesMinor > 0 ? withoutKeys(receipt) : null,
       };
     });
+    // Theirs alone, so their rows are not open in here. The event is this organization's, or it would not have been found above
+    const waiting = await this.tenantDb.asKataar(principal.orgId, (tx) => tx.$count(ticketWaits, eq(ticketWaits.eventId, eventId)));
+    return { ...sales, waiting };
   }
 
   /** Where people find it at this moment. */

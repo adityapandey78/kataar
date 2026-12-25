@@ -15,6 +15,7 @@ import { MoreFrom } from '@/modules/tickets/components/more-from';
 import { NextUp } from '@/modules/tickets/components/next-up';
 import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
+import { WishedEvents } from '@/modules/tickets/components/wished-events';
 import { TicketsBlank } from '@/modules/tickets/components/tickets-blank';
 import { howSoon, sortShows } from '@/common/helpers/my-shows';
 import { stillMatters } from '@/modules/tickets/helpers/refund-words';
@@ -37,10 +38,10 @@ export function HomePage() {
       </Frame>
     );
   }
-  return <Home mine={data.mine} offset={data.offset} />;
+  return <Home email={me.viewer?.email ?? null} mine={data.mine} offset={data.offset} />;
 }
 
-function Home({ mine: { holds, tickets, refunds }, offset }: { mine: MyTickets; offset: number }) {
+function Home({ email, mine: { holds, tickets, refunds }, offset }: { email: string | null; mine: MyTickets; offset: number }) {
   const now = useServerTime(offset);
   const { coming, gone } = sortShows(tickets, now);
   const [next, ...later] = coming;
@@ -72,6 +73,7 @@ function Home({ mine: { holds, tickets, refunds }, offset }: { mine: MyTickets; 
             </div>
           </section>
         )}
+        {email && <WishedEvents email={email} />}
         <MoneyBack refunds={comingBack} />
         {stores.map((store) => (
           <MoreFrom key={store.slug} store={store} without={theirs} />

@@ -167,6 +167,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           {selling && <AtTheDoor sales={sales} change={which.ask} onChanged={reloadAll} />}
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
+            {sales.waiting > 0 && <p className="mt-4 text-mute">{sales.waiting === 1 ? '1 person waits for places.' : `${formatCount(sales.waiting)} people wait for places.`}</p>}
           </Panel>
           {state !== 'over' && dates.data !== undefined && (
             <DatesPanel

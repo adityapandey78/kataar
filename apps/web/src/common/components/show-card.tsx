@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
+import { SaveOnPoster } from '@/common/components/save-event';
 import { Strokes } from '@/common/components/strokes';
 import { labelOf } from '@/common/helpers/event-label';
 import { cardDays } from '@/common/helpers/event-days';
@@ -19,25 +20,27 @@ interface Props {
   when?: string;
   /** One below the heading it stands under. */
   as?: 'h3' | 'h4';
+  /** With a sign on its poster that keeps it for later. */
+  canSave?: boolean;
 }
 
-/** Where its words stand, and how large. A row of standing posters is for strolling, and lying ones are for reading what is on. */
+/** Where its words stand, and how large; `corner` is the right one of its poster. A row of standing posters is for strolling, and lying ones are for reading what is on. */
 const SHAPES = {
-  standing: { card: 'block', poster: '', words: 'mt-3.5', name: 'leading-tight font-bold lg:text-lg' },
-  lying: { card: 'flex gap-4 lg:gap-5', poster: 'w-26 shrink-0 self-start', words: 'min-w-0', name: 'leading-tight font-bold lg:text-lg' },
+  standing: { card: 'block', poster: '', words: 'mt-3.5', name: 'leading-tight font-bold lg:text-lg', corner: 'right-0' },
+  lying: { card: 'flex gap-4 lg:gap-5', poster: 'w-26 shrink-0 self-start', words: 'min-w-0', name: 'leading-tight font-bold lg:text-lg', corner: 'left-15' },
   /** With the day to itself. */
-  large: { card: 'flex gap-4 lg:gap-7', poster: 'w-26 shrink-0 self-start lg:w-44', words: 'min-w-0', name: 'leading-tight font-bold lg:display lg:text-4xl' },
+  large: { card: 'flex gap-4 lg:gap-7', poster: 'w-26 shrink-0 self-start lg:w-44', words: 'min-w-0', name: 'leading-tight font-bold lg:display lg:text-4xl', corner: 'left-15 lg:left-33' },
   /** Beside a larger one, where there is room for that. */
-  beside: { card: 'block lg:flex lg:gap-5', poster: 'lg:w-26 lg:shrink-0 lg:self-start', words: 'min-w-0 max-lg:mt-3.5', name: 'leading-tight font-bold lg:text-lg' },
+  beside: { card: 'block lg:flex lg:gap-5', poster: 'lg:w-26 lg:shrink-0 lg:self-start', words: 'min-w-0 max-lg:mt-3.5', name: 'leading-tight font-bold lg:text-lg', corner: 'max-lg:right-0 lg:left-15' },
 };
 
 /** An event as a store or Explore sells it: its poster, when, where and from what price. */
-export function ShowCard({ slug, event, now, storeName, shape = 'standing', when, as: Name = 'h3' }: Props) {
+export function ShowCard({ slug, event, now, storeName, shape = 'standing', when, as: Name = 'h3', canSave = false }: Props) {
   const { name, city } = event.venue;
   const grey = event.status === 'closed' || event.left === 'none';
   const { dark, paper } = paletteFor(event.id);
   const look = SHAPES[shape];
-  return (
+  const card = (
     <Link href={`/${slug}/events/${event.id}`} className={`poster-link ${look.card}`}>
       <PosterPile seed={event.id} more={moreOf(event)} className={`${look.poster} ${grey ? 'opacity-55 grayscale' : ''}`}>
         <Poster seed={event.id} name={event.name} picture={event.poster} className="aspect-[4/5]" />
@@ -56,6 +59,13 @@ export function ShowCard({ slug, event, now, storeName, shape = 'standing', when
         {storeName && <p className="mt-1 text-[0.9375rem] leading-snug text-faint">by {storeName}</p>}
       </div>
     </Link>
+  );
+  if (!canSave) return card;
+  return (
+    <div className="relative">
+      {card}
+      <SaveOnPoster event={event} className={look.corner} />
+    </div>
   );
 }
 

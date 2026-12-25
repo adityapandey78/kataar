@@ -14,7 +14,7 @@ common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ storage/ validation/ webhooks/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, trust, webhooks
+modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, trust, webhooks, wishes
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
@@ -22,7 +22,7 @@ modules/<area>/        account, audit, auth, catalog, checkout, discover, health
   domain/              business rules as plain functions: no framework, database or network
   dto/ guards/ decorators/ helpers/ providers/
 openapi/               the public API described in types the compiler checks against the controllers
-worker/                outbox relay, emails, webhooks to organizers and the check of pictures, the second process
+worker/                outbox relay, emails, webhooks to organizers, the check of pictures and places that came back, the second process
 operator/              what those commands do, with the services of the modules
 ```
 
@@ -107,6 +107,7 @@ flowchart LR
   sales --> discover & shield & auth
   payouts --> auth & payments & ledger
   webhooks --> auth
+  wishes --> discover & auth
 ```
 
 `discover`, `health`, `ledger`, `payments`, `shield`, `tickets` and `trust` use no other module.
@@ -141,8 +142,10 @@ flowchart LR
 - A module changes only its own tables, and may read others' in its queries. `sales` only reads: how shows, orders and
   money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. It never reads `event_people`: `catalog` writes the names on stage into the event as well, where Explore's rules about who may be seen hold for them. Only `discover` reads across organizations, through
   `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
-- Two exceptions. The first: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
-- The other: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
+- What a person keeps for later (`wishes`) belongs to them and to no organization. `TenantDb.asBuyer` shows and changes one person's rows, and an organization's own transaction sees none of them, also for its own events.
+- Three exceptions. The first: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
+- The second: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
+- The third: the worker tells the people in `ticket_waits` that places of a sold out event came back, and notes there who has been told. It is the only one that looks, so nothing is written while tickets are held or given back.
 - **Kataar's own decisions have no route.** Whoever may decide about every organizer works on the server, with `pnpm operator`. So there is no account whose password would open all of them.
 - The diagram above, and every path these documents name, must match the code.
 

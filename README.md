@@ -34,7 +34,7 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 |---|---|
 | `apps/api/src/modules/<area>` | One business area of the API: `controllers`, `services`, `domain` rules, `dto` |
 | `apps/api/src/common` | What every API module shares: database, errors, audit log, mail, constants |
-| `apps/api/src/worker` | The second process: outbox relay, booking emails and organizers' webhooks |
+| `apps/api/src/worker` | The second process: outbox relay, booking emails, organizers' webhooks, and whom to tell that tickets came back |
 | `apps/api/src/openapi` | The public API, described |
 | `apps/gate` | The waiting room for a sale, a service of its own |
 | `apps/web/src/modules/<area>` | One area of the storefront: `pages`, `components`, `helpers`, `hooks`, `services` |
@@ -80,6 +80,10 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 |---|---|---|
 | `/v1/auth/*` | public / session | Sign-in with an emailed code (which creates the account), password or passkey; password reset, organizations, invitations, members. Only the routes in `open-routes.ts` exist |
 | `GET /v1/account`, `PUT /v1/account/preferences` | session | Who is signed in, their organizations and what they may do; how they want the app to look |
+| `GET /v1/account/wishes`, `GET /v1/account/wishes/events` | session | What a person has saved and which sold out events they wait for: the ids, and the cards of those that are not over |
+| `PUT`, `DELETE /v1/account/saved/:eventId` | session | Save an event, or take it off the list |
+| `PUT`, `DELETE /v1/account/waits/:eventId` | session | Hear by mail when places of a sold out event come back, or stop it |
+| `POST /v1/account/waits/stop` | public, with the `code` from the mail | Stop it without signing in |
 | `GET /v1/account/tickets` | session | A person's tickets, held seats and refunds in every store |
 | `GET /v1/events`, `GET /v1/events/:id/sales`, `GET /v1/events/:id/dates` | session or API key | How events sell, in all, by section and by date. `?group=series` makes one row of an event's dates. Money only with `order.read` |
 | `GET /v1/orders`, `GET /v1/orders/:id`, `GET /v1/money` | session or API key (`order.read`) | Orders with buyer, tickets and refunds; what was sold, taken and is owed |

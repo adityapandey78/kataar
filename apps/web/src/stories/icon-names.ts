@@ -20,6 +20,8 @@ export const MEANINGS: Readonly<Record<string, Partial<Record<IconName, string>>
     Edit: 'Change',
     Copy: 'Copy a link',
     Share: 'Invite, share',
+    Heart: 'Save for later',
+    HeartFull: 'Saved',
     Download: 'Download',
     Return: 'Refund, going back, undo',
     Rope: 'Close sales, sales closed',

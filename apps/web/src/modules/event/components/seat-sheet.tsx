@@ -68,7 +68,7 @@ export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }
         <output className="block px-2 text-[0.9375rem] font-semibold text-ink">
           {full && <span className="mb-3 block">{limitInWords(event.maxTicketsPerHold, Object.values(props.quantities).some((quantity) => quantity > 0))}</span>}
         </output>
-        <SelectionBar selection={selection} busy={busy} onHold={props.onHold} room={props.room} now={props.now} />
+        <SelectionBar selection={selection} signedOut={props.signedOut} busy={busy} onHold={props.onHold} room={props.room} now={props.now} />
       </footer>
     </dialog>
   );

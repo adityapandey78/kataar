@@ -2,8 +2,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
+import { houseOf } from '@/common/db/free-places.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
-import { bookings, checkouts, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, user, venues } from '@/common/db/schema/index.js';
+import { bookings, checkouts, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, ticketWaits, user, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
@@ -21,6 +22,7 @@ const LEASE_MS = 15 * 60 * 1000;
 const MAX_TRIES = 45;
 
 type Queued = typeof mailQueue.$inferSelect;
+type About = { eventId: string; userId: string };
 
 /**
  * Sends the mails that wait in the queue. Each is written from what is true now, so a decision that was taken back meanwhile tells nobody anything.
@@ -58,7 +60,8 @@ export class MailSender {
     return queued;
   }
 
-  private async handle({ tries, ...queued }: Queued): Promise<void> {
+  private async handle(queued: Queued): Promise<void> {
+    const { tries } = queued;
     try {
       const message = await this.write(queued);
       if (message) await this.mail.send(message);
@@ -74,18 +77,21 @@ export class MailSender {
   }
 
   /** Null when there is nothing to tell any more, or nobody to tell it to. */
-  private write(queued: Omit<Queued, 'tries'>): Promise<MailMessage | null> {
-    return this.tenantDb.withTenant(queued.orgId, async (tx) => {
+  private write(queued: Queued): Promise<MailMessage | null> {
+    const write = async (tx: Tx) => {
       const told = await this.look(tx, queued);
       const letter = told && trustMail(queued.kind, told);
       if (!letter) return null;
       const { SUPPORT_EMAIL: us } = this.env;
       const [to, replyTo] = await addresses(tx, queued, told, us);
       return to ? { to, ...(replyTo && { replyTo }), ...letter } : null;
-    });
+    };
+    // Who waits for places is not for the organization to see, whose transaction the others are
+    return queued.kind === 'waiter.places_back' ? this.tenantDb.asKataar(queued.orgId, write) : this.tenantDb.withTenant(queued.orgId, write);
   }
 
-  private async look(tx: Tx, { orgId, eventId, userId, reportId }: Omit<Queued, 'tries'>): Promise<Told | null> {
+  private async look(tx: Tx, queued: Queued): Promise<Told | null> {
+    const { kind, orgId, eventId, userId, reportId } = queued;
     const [store] = await tx.select({ name: organization.name, slug: organization.slug }).from(organization).where(eq(organization.id, orgId));
     if (!store) return null;
     const [seller] = await tx.select({ legalName: organizerProfiles.legalName, phone: organizerProfiles.phone, email: organizerProfiles.email }).from(organizerProfiles);
@@ -109,9 +115,22 @@ export class MailSender {
             .innerJoin(venues, eq(venues.id, events.venueId))
             .where(eq(events.id, eventId));
     const [report] = reportId === null ? [] : await tx.select().from(eventReports).where(eq(eventReports.id, reportId));
-    const holder = userId === null || eventId === null ? null : await ticketsFor(tx, eventId, userId);
+    const about = userId === null || eventId === null ? null : { eventId, userId };
+    const holder = about && (await ticketsFor(tx, about));
+    const waiter = about && kind === 'waiter.places_back' ? await this.placesFor(tx, about, queued.tries === 1) : null;
     // Strangers and organizers chose these words, and beside them stand links and commands of ours
-    return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, holder, report: report ? plain(report) : null };
+    return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, holder, waiter, report: report ? plain(report) : null };
+  }
+
+  /** Null when the places are gone before the mail is. Then they have heard nothing and keep their turn, unless an earlier try may have reached them. */
+  private async placesFor(tx: Tx, { eventId, userId }: About, isFirstTry: boolean): Promise<Told['waiter']> {
+    const theirs = and(eq(ticketWaits.eventId, eventId), eq(ticketWaits.userId, userId), eq(ticketWaits.waits, false));
+    const [wait] = await tx.select({ stopCode: ticketWaits.stopCode }).from(ticketWaits).where(theirs);
+    if (!wait) return null;
+    const house = await houseOf(tx, eventId, this.clock.now());
+    if (house?.isSelling && house.free > 0) return { places: house.free, stopCode: wait.stopCode };
+    if (isFirstTry) await tx.update(ticketWaits).set({ waits: true, toldAt: null }).where(theirs);
+    return null;
   }
 
   private later(ms: number): Date {
@@ -120,14 +139,15 @@ export class MailSender {
 }
 
 /** Who it goes to, and who hears an answer to it. */
-async function addresses(tx: Tx, { kind, orgId, userId }: Omit<Queued, 'tries'>, { report }: Told, us: string): Promise<[to: string | null, replyTo: string | null]> {
+async function addresses(tx: Tx, { kind, orgId, userId }: Queued, { report }: Told, us: string): Promise<[to: string | null, replyTo: string | null]> {
   const [whom] = kind.split('.');
   switch (whom) {
     case 'kataar':
       return [us, report?.email ?? null];
     case 'report':
       return [report?.email ?? null, us];
-    case 'holder': {
+    case 'holder':
+    case 'waiter': {
       const [person] = userId === null ? [] : await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
       return [person?.email ?? null, us];
     }
@@ -139,7 +159,7 @@ async function addresses(tx: Tx, { kind, orgId, userId }: Omit<Queued, 'tries'>,
 }
 
 /** Null for somebody who has none left. The money is all that they paid, booking fee included. */
-async function ticketsFor(tx: Tx, eventId: string, userId: string): Promise<Told['holder']> {
+async function ticketsFor(tx: Tx, { eventId, userId }: About): Promise<Told['holder']> {
   const [has] = await tx
     .select({ tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number), totalMinor: sql<number>`sum(coalesce(${checkouts.amountMinor}, ${bookings.totalMinor}))`.mapWith(Number), currency: sql<string>`min(${bookings.currency})` })
     .from(holds)

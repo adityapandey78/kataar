@@ -1188,6 +1188,8 @@ class Events {
     };
     /** Of the tickets sold, those whose buyers had been on Explore first. */
     fromExplore: number;
+    /** How many people want to hear when places of the sold out event come back. */
+    waiting: number;
     money: Receipt | null;
   }> {
     return this.#client.request('GET', `/v1/events/${part(id)}/sales`, { ...options });
