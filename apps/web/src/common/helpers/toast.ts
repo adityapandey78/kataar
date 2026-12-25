@@ -18,7 +18,7 @@ export interface Toast {
   /** For those who hear it: whole sentences, and the whole name. */
   spoken?: string;
   /** One way on at most: an address, or something to do. */
-  way?: { words: string; go: string | ((slip: Toast) => void) };
+  way?: { words: string; go: string | ((slip: Toast) => unknown) };
   /** What `withdraw` finds it by, once it is no longer true. */
   about?: object;
   /** When it first left a page with them. Without it, it would come along to every page for ever. */
@@ -88,9 +88,9 @@ interface Undo {
 /** Only where the API can really put it back, and where the page offers the same. The slip itself says how it goes, so a second press finds no button. */
 export const undo = ({ words = 'Undo', meanwhile, run, refused }: Undo): NonNullable<Toast['way']> => ({
   words,
-  go: (slip) => {
+  go: async (slip) => {
     const busy = put('busy', { words: meanwhile }, slip);
-    void run().then(
+    await run().then(
       (message) => put('done', message, busy),
       (error: unknown) => put('failed', refused(error), busy),
     );

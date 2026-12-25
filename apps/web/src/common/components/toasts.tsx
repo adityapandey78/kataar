@@ -4,6 +4,7 @@ import { type CSSProperties, type PointerEvent, type RefObject, useEffect, useLa
 import { Cross } from '@/common/components/icons';
 import { Figure } from '@/common/components/moods';
 import { allToasts, bringBack, dismiss, handOver, onToasts, putAway, secondsFor, takeHandedOver, type Toast } from '@/common/helpers/toast';
+import { useForget } from '@/common/hooks/use-answer';
 import '@/common/components/messages.css';
 
 const NONE: readonly Toast[] = [];
@@ -98,6 +99,7 @@ function Stubs({ toasts, tornAtRef }: { toasts: readonly Toast[]; tornAtRef: Ref
 
 function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean; onShown(): void; tornAtRef: RefObject<DOMRect | null> }) {
   const { turn, tone, words, way } = toast;
+  const forget = useForget();
   const slip = useRef<HTMLDivElement>(null);
   const stub = useRef<HTMLSpanElement>(null);
   const rest = useRef<HTMLDivElement>(null);
@@ -207,7 +209,8 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
               type="button"
               onClick={() => {
                 giveBack();
-                (way.go as (slip: Toast) => void)(toast);
+                // Undo is a change too
+                void Promise.resolve((way.go as (slip: Toast) => unknown)(toast)).finally(forget);
               }}
             >
               {way.words}
