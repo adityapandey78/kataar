@@ -21,7 +21,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import type { DomainEvent } from '@/common/events/domain-events.js';
 import { MailService } from '@/common/mail/mail.service.js';
-import { plain } from '@/common/mail/plain.js';
+import { onOneLine } from '@/common/mail/on-one-line.js';
 import type { Tx } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
 import { MAIL_REFUSAL } from '@/worker/constants/worker.js';
@@ -91,70 +91,76 @@ export class BookingEmails {
 
   /** Null for a booking with nobody to write to: at the box office an address can be left out. */
   private async findBooking(tx: Tx, bookingId: string): Promise<EmailedBooking | null> {
-    const [booking] = await tx
-      .select({
-        to: sql<string | null>`coalesce(${user.email}, ${bookings.buyerEmail})`,
-        reference: sql<string | null>`case when ${holds.buyerId} is null then ${reference} end`,
-        organizer: organization.name,
-        slug: organization.slug,
-        event: events.name,
-        eventId: events.id,
-        isPass: events.isPass,
-        venue: venues.name,
-        city: venues.city,
-        address: venues.address,
-        timezone: venues.timezone,
-        startsAt: events.startsAt,
-        endsAt: events.endsAt,
-        doorsAt: events.doorsAt,
-        // Neither a free ticket nor one from the box office has a checkout
-        paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(
-          Number,
-        ),
-        bookingFeeMinor:
-          sql<number>`coalesce(${checkouts.amountMinor} - ${bookings.totalMinor}, 0)`.mapWith(
-            Number,
-          ),
-        // Not for an order that was refunded before that
-        isEventOff: sql<boolean>`coalesce(${bookings.cancelledAt} >= ${events.cancelledAt}, false)`,
-        isGivenBack: sql<boolean>`exists (select 1 from ${refunds} where ${refunds.checkoutId} = ${checkouts.id} and ${refunds.reason} = 'buyer_request')`,
-        paidTo: sql<
-          EmailedBooking['paidTo']
-        >`case when ${bookings.totalMinor} = 0 then null when ${checkouts.id} is null then 'organizer' else 'kataar' end`,
-        currency: bookings.currency,
-      })
-      .from(bookings)
-      .innerJoin(holds, eq(holds.id, bookings.holdId))
-      .leftJoin(user, eq(user.id, holds.buyerId))
-      .innerJoin(organization, eq(organization.id, bookings.orgId))
-      .innerJoin(events, eq(events.id, bookings.eventId))
-      .innerJoin(venues, eq(venues.id, events.venueId))
-      .leftJoin(checkouts, isCheckoutOfBooking)
-      .where(eq(bookings.id, bookingId));
+    const booking = await findDetails(tx, bookingId);
     if (!booking?.to) {
       return null;
     }
     const { slug, eventId, isPass, to, ...details } = booking;
     const store = `${this.env.WEB_URL}/${slug}`;
-    const booked = await tx
-      .select({
-        section: venueSections.name,
-        gate: venueGates.name,
-        seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
-      })
-      .from(tickets)
-      .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
-      .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
-      .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
-      .where(eq(tickets.bookingId, bookingId))
-      .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
     // The organizer chose these words, and can choose who gets them too
     return {
-      ...plain(details),
+      ...onOneLine(details),
       to,
-      tickets: booked.map((ticket) => plain(ticket)),
+      tickets: (await findTickets(tx, bookingId)).map(onOneLine),
       ticketsUrl: `${store}/tickets`,
       calendarUrl: isPass ? null : `${store}/events/${eventId}/calendar.ics`,
     };
   }
 }
+
+const findDetails = async (tx: Tx, bookingId: string) => {
+  const [booking] = await tx
+    .select({
+      to: sql<string | null>`coalesce(${user.email}, ${bookings.buyerEmail})`,
+      reference: sql<string | null>`case when ${holds.buyerId} is null then ${reference} end`,
+      organizer: organization.name,
+      slug: organization.slug,
+      event: events.name,
+      eventId: events.id,
+      isPass: events.isPass,
+      venue: venues.name,
+      city: venues.city,
+      address: venues.address,
+      timezone: venues.timezone,
+      startsAt: events.startsAt,
+      endsAt: events.endsAt,
+      doorsAt: events.doorsAt,
+      // Neither a free ticket nor one from the box office has a checkout
+      paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(
+        Number,
+      ),
+      bookingFeeMinor:
+        sql<number>`coalesce(${checkouts.amountMinor} - ${bookings.totalMinor}, 0)`.mapWith(Number),
+      // Not for an order that was refunded before that
+      isEventOff: sql<boolean>`coalesce(${bookings.cancelledAt} >= ${events.cancelledAt}, false)`,
+      isGivenBack: sql<boolean>`exists (select 1 from ${refunds} where ${refunds.checkoutId} = ${checkouts.id} and ${refunds.reason} = 'buyer_request')`,
+      paidTo: sql<
+        EmailedBooking['paidTo']
+      >`case when ${bookings.totalMinor} = 0 then null when ${checkouts.id} is null then 'organizer' else 'kataar' end`,
+      currency: bookings.currency,
+    })
+    .from(bookings)
+    .innerJoin(holds, eq(holds.id, bookings.holdId))
+    .leftJoin(user, eq(user.id, holds.buyerId))
+    .innerJoin(organization, eq(organization.id, bookings.orgId))
+    .innerJoin(events, eq(events.id, bookings.eventId))
+    .innerJoin(venues, eq(venues.id, events.venueId))
+    .leftJoin(checkouts, isCheckoutOfBooking)
+    .where(eq(bookings.id, bookingId));
+  return booking;
+};
+
+const findTickets = (tx: Tx, bookingId: string) => {
+  return tx
+    .select({
+      section: venueSections.name,
+      gate: venueGates.name,
+      seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
+    })
+    .from(tickets)
+    .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
+    .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
+    .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
+    .where(eq(tickets.bookingId, bookingId))
+    .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
+};

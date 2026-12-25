@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { PICTURE_PROBLEM, type PictureProblem } from '@kataar/shared';
 import { MAX_PICTURE_PIXELS, MAX_PICTURE_SIDE } from '@/common/constants/media.js';
 import { pictureSizes, SHARE_FILE } from '@/common/storage/picture-files.js';
@@ -14,7 +14,7 @@ sharp.concurrency(1);
 const SHARE = { width: 1_200, height: 630 };
 /** Behind a picture that does not fill the sheet lies the picture itself, out of focus. Blurred this many times smaller and enlarged it looks the same, and takes a hundredth of the time. */
 const BACKDROP = { smaller: 10, blur: 4, brightness: 0.55 };
-const TOO_LONG_SECONDS = 30;
+const MAX_DRAW_SECONDS = 30;
 
 /**
  * Draws a picture anew, so that nothing of the file itself is ever sent to anybody: no program, and not the place where a photo was taken.
@@ -43,7 +43,7 @@ export const drawPicture = async (bytes: Uint8Array): Promise<Drawn> => {
 
   // Opened once, in the largest size we keep. Everything else is drawn from that
   const upright = sharp(bytes, { limitInputPixels: MAX_PICTURE_PIXELS, autoOrient: true }).timeout({
-    seconds: TOO_LONG_SECONDS,
+    seconds: MAX_DRAW_SECONDS,
   });
   const opened = await upright
     .resize({ width: widest })
@@ -53,37 +53,39 @@ export const drawPicture = async (bytes: Uint8Array): Promise<Drawn> => {
   if (typeof opened === 'string') {
     return { problem: opened };
   }
-  const drawn = () => sharp(opened.data, { raw: opened.info });
+  const copy = () => sharp(opened.data, { raw: opened.info });
 
   const files: DrawnFile[] = [];
   for (const size of sizes) {
     files.push({
       name: size.file,
       type: 'image/webp',
-      body: await drawn().resize({ width: size.width }).webp({ quality: 82 }).toBuffer(),
+      body: await copy().resize({ width: size.width }).webp({ quality: 82 }).toBuffer(),
     });
   }
-  const whole = await drawn()
+  files.push({ name: SHARE_FILE, type: 'image/jpeg', body: await drawSharePicture(copy) });
+  return { problem: null, width, height, files };
+};
+
+/** The whole picture on a sheet of the size that previews of links have, with a blurred copy of itself behind it. */
+const drawSharePicture = async (copy: () => Sharp): Promise<Buffer> => {
+  const whole = await copy()
     .resize({ ...SHARE, fit: 'inside', withoutEnlargement: true })
     .png()
     .toBuffer();
   const { smaller, blur, brightness } = BACKDROP;
-  const backdrop = await drawn()
+  const backdrop = await copy()
     .resize({ width: SHARE.width / smaller, height: SHARE.height / smaller, fit: 'cover' })
     .blur(blur)
     .modulate({ brightness })
     .flatten({ background: '#000' })
     .png()
     .toBuffer();
-  const sheet = sharp(backdrop)
+  return sharp(backdrop)
     .resize(SHARE)
-    .composite([{ input: whole }]);
-  files.push({
-    name: SHARE_FILE,
-    type: 'image/jpeg',
-    body: await sheet.jpeg({ quality: 82 }).toBuffer(),
-  });
-  return { problem: null, width, height, files };
+    .composite([{ input: whole }])
+    .jpeg({ quality: 82 })
+    .toBuffer();
 };
 
 /** Its beginning is right and the rest is not, or it is one that keeps us busy. */

@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { addMilliseconds } from 'date-fns';
 import { and, asc, eq, inArray, lte, notInArray } from 'drizzle-orm';
-import { DELIVERY_STATE, MINUTE_MS } from '@kataar/shared';
+import { DELIVERY_STATE, type DeliveryState, MINUTE_MS } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { webhookDeliveries, webhookEndpoints, webhookQueue } from '@/common/db/schema/index.js';
@@ -14,7 +14,7 @@ import { ENV, type Env } from '@/config/env.js';
 import { nextTryAt } from '@/worker/domain/webhook-retry.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
 import { WebhookTransport } from '@/worker/services/webhook-transport.js';
-import type { WebhookSenderQueued } from '@/worker/types/services.js';
+import type { DeliveryAttempt, WebhookSenderQueued } from '@/worker/types/services.js';
 
 const IDLE_MS = 250;
 const BATCH = 20;
@@ -90,13 +90,45 @@ export class WebhookSender {
       .returning();
   }
 
-  private withAtLeast(many: number, whose: (queued: WebhookSenderQueued) => string): string[] {
-    return [...Map.groupBy(this.onTheWay.values(), whose)]
-      .filter(([, sending]) => sending.length >= many)
+  private withAtLeast(count: number, ownerOf: (queued: WebhookSenderQueued) => string): string[] {
+    return [...Map.groupBy(this.onTheWay.values(), ownerOf)]
+      .filter(([, sending]) => sending.length >= count)
       .map(([id]) => id);
   }
 
   private async tryOnce({ deliveryId, orgId }: WebhookSenderQueued): Promise<void> {
+    const message = await this.findWaiting(orgId, deliveryId);
+    // Turned off or removed a moment ago, and its place in the queue with it
+    if (!message) {
+      return;
+    }
+    const secret = signingSecret(this.env.WEBHOOK_SIGNING_KEY, message.endpointId);
+    const responseStatus = await this.transport.post(
+      message.url,
+      signedHeaders(secret, message.eventId, message.body, this.clock.now()),
+      message.body,
+    );
+
+    const now = this.clock.now();
+    const attempt = { tries: message.tries + 1, responseStatus, triedAt: now };
+    if (responseStatus !== null && responseStatus >= 200 && responseStatus < 300) {
+      await this.finish(orgId, deliveryId, { ...attempt, state: DELIVERY_STATE.DELIVERED });
+      return;
+    }
+    const retryAt = nextTryAt({
+      tries: attempt.tries,
+      createdAt: message.createdAt,
+      now,
+      random: Math.random(),
+    });
+    if (retryAt === null) {
+      await this.finish(orgId, deliveryId, { ...attempt, state: DELIVERY_STATE.FAILED });
+      return;
+    }
+    await this.tryLater(orgId, deliveryId, attempt, retryAt);
+  }
+
+  private async findWaiting(orgId: string, deliveryId: string) {
     const [message] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({
@@ -109,52 +141,42 @@ export class WebhookSender {
         })
         .from(webhookDeliveries)
         .innerJoin(webhookEndpoints, eq(webhookEndpoints.id, webhookDeliveries.endpointId))
-        .where(
-          and(
-            eq(webhookDeliveries.id, deliveryId),
-            eq(webhookDeliveries.state, DELIVERY_STATE.WAITING),
-          ),
-        ),
+        .where(isStillWaiting(deliveryId)),
     );
-    if (!message) {
-      return;
-    } // turned off or removed a moment ago, and its place in the queue with it
+    return message;
+  }
 
-    const secret = signingSecret(this.env.WEBHOOK_SIGNING_KEY, message.endpointId);
-    const responseStatus = await this.transport.post(
-      message.url,
-      signedHeaders(secret, message.eventId, message.body, this.clock.now()),
-      message.body,
-    );
-
-    const now = this.clock.now();
-    const tries = message.tries + 1;
-    const arrived = responseStatus !== null && responseStatus >= 200 && responseStatus < 300;
-    const again = arrived
-      ? null
-      : nextTryAt({ tries, createdAt: message.createdAt, now, random: Math.random() });
+  private async finish(
+    orgId: string,
+    deliveryId: string,
+    result: DeliveryAttempt & { state: DeliveryState },
+  ): Promise<void> {
     await this.tenantDb.withTenant(orgId, async (tx) => {
-      const result = { tries, responseStatus, triedAt: now };
-      // Turned off meanwhile: still say so when it arrived, and otherwise leave it given up
-      const ours = arrived
-        ? eq(webhookDeliveries.id, deliveryId)
-        : and(
-            eq(webhookDeliveries.id, deliveryId),
-            eq(webhookDeliveries.state, DELIVERY_STATE.WAITING),
-          );
-      if (again) {
-        await tx.update(webhookDeliveries).set(result).where(ours);
-        await tx
-          .update(webhookQueue)
-          .set({ dueAt: again })
-          .where(eq(webhookQueue.deliveryId, deliveryId));
-        return;
-      }
       await tx
         .update(webhookDeliveries)
-        .set({ ...result, state: arrived ? DELIVERY_STATE.DELIVERED : DELIVERY_STATE.FAILED })
-        .where(ours);
+        .set(result)
+        .where(
+          // Turned off meanwhile: still say so when it arrived, and otherwise leave it given up
+          result.state === DELIVERY_STATE.DELIVERED
+            ? eq(webhookDeliveries.id, deliveryId)
+            : isStillWaiting(deliveryId),
+        );
       await tx.delete(webhookQueue).where(eq(webhookQueue.deliveryId, deliveryId));
     });
   }
+
+  private async tryLater(
+    orgId: string,
+    deliveryId: string,
+    attempt: DeliveryAttempt,
+    dueAt: Date,
+  ): Promise<void> {
+    await this.tenantDb.withTenant(orgId, async (tx) => {
+      await tx.update(webhookDeliveries).set(attempt).where(isStillWaiting(deliveryId));
+      await tx.update(webhookQueue).set({ dueAt }).where(eq(webhookQueue.deliveryId, deliveryId));
+    });
+  }
 }
+
+const isStillWaiting = (deliveryId: string) =>
+  and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.state, DELIVERY_STATE.WAITING));
