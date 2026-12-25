@@ -1,3 +1,5 @@
+// Before every component. It names the layers of our styles, and whatever comes first decides their order: after them, Tailwind's base would win over all of ours
+import '@/app/globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Anek_Latin, Rozha_One } from 'next/font/google';
 import { connection } from 'next/server';
@@ -7,7 +9,6 @@ import { Going } from '@/common/components/going';
 import { Memory } from '@/common/components/memory';
 import { WEB_URL } from '@/common/constants/web-url';
 import { BEFORE_THE_CODE } from '@/common/helpers/early-press';
-import '@/app/globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(WEB_URL),
