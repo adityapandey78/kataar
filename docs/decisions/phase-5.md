@@ -431,6 +431,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **Rounded once for each ticket,** half up, with the GST in it: ₹399 costs ₹14.12 more, ₹2,500 costs ₹88.50 more. So the prices on the event's page always add up to what is charged. A free ticket stays free.
 - **No price without it.** Every price a buyer gets from the API, on Explore, in a store and on the event's page, is already the full one, and the fee is named as a part of it. No screen has to add it up, so none can
   forget it. Only a hold has the two apart, because the checkout names both. "Up to ₹500" means ₹500 with the fee. Adding a fee at the last step is called drip pricing, and India's rules on dark patterns (2023) forbid it.
+- **Cards show it too,** those of a series, of a shelf and of the organizer's own preview, and so does the mail about a stopped sale. The lowest and highest price that a list offers to choose from are full prices as well.
 - **The organizer's numbers do not change.** A hold's `total_minor`, a booking, an order, a webhook and every report are at their own price. The fee stands beside it in `holds.booking_fee_minor`, and
   `checkouts.amount_minor` is both together: what the payment company is asked for.
 - **An entry and accounts of its own in the ledger,** so sales, refunds, fee and GST still add up to the organizer's share, and payouts did not have to learn about it.

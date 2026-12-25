@@ -1,6 +1,6 @@
 import { daysOf, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { addDays } from '@/common/helpers/calendar';
-import { eventDate, formatDay } from '@/common/helpers/format';
+import { eventDate, formatDay, plural } from '@/common/helpers/format';
 import { isOver } from '@/common/helpers/show-state';
 
 interface Times {
@@ -9,7 +9,8 @@ interface Times {
 }
 
 /** About eleven months. From then on, the same date without its year could be the one that comes first. */
-const FAR_MS = 335 * 86_400_000;
+export const FAR_DAYS = 335;
+const FAR_MS = FAR_DAYS * 86_400_000;
 /** Whoever reads "Fri 1 Jan, 5:00 am" thinks of that morning, and before it of the night. */
 const MORNING_HOUR = NIGHT_ENDS_HOUR - 1;
 
@@ -19,11 +20,16 @@ const inWords = (day: string, { year }: { year: boolean }) => `${formatDay(`${da
 /** One line for a card or a row: a day with its time, the first and the last of several, or how long it still runs. The words are in `docs/listing/content.md`, 5.1. */
 export function eventDays(event: Times, timeZone: string, now: string | number): string {
   const { first, last } = daysOf(event, timeZone);
+  return first === last ? `${daysAlone(event, timeZone, now)}, ${eventDate(event.startsAt, timeZone).time}` : daysAlone(event, timeZone, now);
+}
+
+function daysAlone(event: Times, timeZone: string, now: string | number): string {
+  const { first, last } = daysOf(event, timeZone);
   const moment = new Date(now).getTime();
   const start = Date.parse(event.startsAt);
   const over = isOver(event, moment);
   const year = over || start > moment + FAR_MS;
-  if (first === last) return `${inWords(first, { year })}, ${eventDate(event.startsAt, timeZone).time}`;
+  if (first === last) return inWords(first, { year });
   if (start <= moment && !over) return `Until ${inWords(last, { year })}`;
   return spanInWords(first, last, { year });
 }
@@ -43,6 +49,31 @@ export function largeDate(event: Times, timeZone: string, now: string): { day: s
   if (Date.parse(event.startsAt) > Date.parse(now)) return { day, month, line: `to ${inWords(last, { year: false })}` };
   const until = eventDate(`${last}T00:00:00Z`, 'UTC');
   return { day: until.day, month: until.month, line: 'Last day' };
+}
+
+/** Where the day it begins on stands beside it. */
+export function timeOnDay(event: Times, timeZone: string): string {
+  const { first, last } = daysOf(event, timeZone);
+  const { time } = eventDate(event.startsAt, timeZone);
+  return first === last ? time : `${time}, to ${inWords(last, { year: false })}`;
+}
+
+type Listed = Times & { venue: { timezone: string }; series: { dates: number; times: number } | null };
+
+/** " and 11 more dates", after when the one is that stands there. */
+export function moreDates({ series }: Pick<Listed, 'series'>): string {
+  if (series === null) return '';
+  if (series.dates > 0) return ` and ${plural(series.dates, 'more date')}`;
+  return series.times > 0 ? ` and ${plural(series.times, 'more time')}` : '';
+}
+
+/** For a card, which stands for all dates of a series. How many more there are is said, and their times are on the event's page. `dayIsSaid`: the day it begins on stands beside it. */
+export function cardDays(event: Listed, now: string | number, { dayIsSaid = false } = {}): string {
+  const { series, venue } = event;
+  const dates = series?.dates ?? 0;
+  const more = moreDates(event);
+  if (dayIsSaid) return `${timeOnDay(event, venue.timezone)}${more}`;
+  return `${dates > 0 ? daysAlone(event, venue.timezone, now) : eventDays(event, venue.timezone, now)}${more}`;
 }
 
 /** After "It was". */

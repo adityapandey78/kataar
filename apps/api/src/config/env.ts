@@ -3,6 +3,9 @@ import { MAX_PLATFORM_FEE_BPS } from '@/common/constants/ledger.js';
 
 const secret = z.string().min(1).optional();
 
+/** Mail to it is caught on this machine. In production it would go nowhere. */
+const LOCAL_SUPPORT_EMAIL = 'help@kataar.test';
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -26,6 +29,8 @@ const envSchema = z
     GATE_SECRET: z.string().min(32),
     SMTP_URL: z.url(),
     MAIL_FROM: z.string().min(3),
+    /** Where Kataar reads its mail: reports, organizers to check, and answers to mails that say a person reads them. */
+    SUPPORT_EMAIL: z.email().default(LOCAL_SUPPORT_EMAIL),
     /** Requests per minute from one client address, and as many with one API key; 0 turns both limits off (load tests). */
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
     /** Kataar's fee on each sale, in basis points (200 = 2%), charged to the organizer. */
@@ -54,6 +59,9 @@ const envSchema = z
     MEDIA_PUBLIC_URL: z.url().regex(/[^/]$/).optional(),
   })
   .superRefine((env, context) => {
+    if (env.NODE_ENV === 'production' && env.SUPPORT_EMAIL === LOCAL_SUPPORT_EMAIL) {
+      context.addIssue({ code: 'custom', message: 'an address that somebody reads is needed in production', path: ['SUPPORT_EMAIL'] });
+    }
     const services = {
       Razorpay: [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET],
       Stripe: [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET],

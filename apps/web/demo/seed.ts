@@ -4,7 +4,7 @@ import { emptyRoom, type openLocalDatabase } from '../../api/test/fakes/local-da
 import type { FakePaymentProviders } from '../../api/test/fakes/payment-providers.ts';
 import { Person } from './client.ts';
 import { indiaStores } from './india.ts';
-import { openGates, tellBuyers } from './know.ts';
+import { openGates, sayMore, tellBuyers } from './know.ts';
 import { hangPosters } from './pictures.ts';
 import { type DemoShow, HARBOUR_SHOWS, inDays, SHOWS, SLOW_HANDS_SHOWS, THIRD_BELL_SHOWS } from './shows.ts';
 
@@ -120,6 +120,7 @@ export async function seed(db: Database, fake: FakePaymentProviders, pay: Pay, k
     if (!(await hasPassword(db, owner))) await owner.setPassword();
   }
   await tellBuyers(db, STORES.map(({ store }) => store.slug));
+  await sayMore(db, STORES.flatMap(({ shows }) => shows.map(({ description }) => description)));
   for (const { owner, store, shows } of STORES) await hangPosters(db, owner, store.slug, shows.map(({ name }) => name), 2);
 }
 
@@ -137,6 +138,7 @@ export async function fillIndia(db: Database, pay: Pay): Promise<void> {
     if (!(await hasPassword(db, owner))) await owner.setPassword();
   }
   await tellBuyers(db, indiaStores().map(({ slug }) => slug));
+  await sayMore(db, indiaStores().flatMap(({ shows }) => shows.map(({ description }) => description)));
   for (const { person, slug, shows } of indiaStores()) await hangPosters(db, new Person(person, `organizer@${slug}.test`), slug, shows.map(({ name }) => name), 6);
   await db.query('analyze');
 }
@@ -296,7 +298,7 @@ export async function eventNamed(name: string): Promise<string> {
 
 /** Creates the show with its first groups of guests, and returns its id. */
 async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]): Promise<string> {
-  const { name, type, suggestedType, description, startsAt, days = 1, hours = 3, doorsHours, venue, groupsSold, boxOffice = 0, perPerson, draft, queue, opensInDays } = show;
+  const { name, type, suggestedType, description, people, startsAt, moreDates, days = 1, hours = 3, doorsHours, venue, groupsSold, boxOffice = 0, perPerson, draft, queue, opensInDays } = show;
   const fromStart = (hour: number) => new Date(Date.parse(startsAt) + hour * 3_600_000).toISOString();
   const endsAt = fromStart((days - 1) * 24 + hours);
   const { sections } = venue;
@@ -308,8 +310,11 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     type,
     suggestedType,
     description,
+    ...people,
     startsAt,
     endsAt,
+    moreDates: moreDates?.map((date) => ({ startsAt: date, endsAt: new Date(Date.parse(date) + hours * 3_600_000).toISOString() })),
+    endIsGuess: draft,
     doorsAt: doorsHours && fromStart(-doorsHours),
     salesEndAt: days > 1 ? endsAt : undefined,
     waitingRoom: queue,
@@ -323,7 +328,7 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     })),
   });
   if (draft) return event.id;
-  await owner.call(`/v1/events/${event.id}/publish`, {});
+  await owner.call(`/v1/events/${event.id}/publish?dates=coming`, {});
 
   // Groups of eight next to each other, sold at the box office, spread over the house
   for (let group = 0; group < groupsSold; group++) {

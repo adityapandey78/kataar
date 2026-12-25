@@ -1,0 +1,15 @@
+import { redirect } from 'next/navigation';
+import { nextDate } from '@/modules/event/helpers/dates';
+import { fetchSeries } from '@/modules/event/services/fetch-event';
+
+interface Props {
+  params: Promise<{ store: string; seriesId: string }>;
+}
+
+/** The address for a poster or a profile, which stays right all season: it goes on to the next date with places. */
+export default async function Page({ params }: Props) {
+  const { store, seriesId } = await params;
+  const { dates } = await fetchSeries(store, seriesId);
+  const next = nextDate(dates);
+  redirect(next ? `/${store}/events/${next.id}` : `/${store}`);
+}

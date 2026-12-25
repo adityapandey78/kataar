@@ -14,9 +14,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_LANGUAGES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, MIN_AGE } from '@kataar/shared';
+import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_LANGUAGES, MAX_PERFORMERS, MAX_SECTIONS, MAX_SERIES_DATES, MAX_SPONSORS, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_CAPACITY, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
+import { PerformerDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 
 // Shape and size limits only. Business rules (pricing every section, currencies, settings ranges) live in domain/event-rules.ts.
 
@@ -39,7 +40,37 @@ export class TicketTypeDto {
   sectionIds!: string[];
 }
 
-export class CreateEventDto {
+export class SectionLimitDto {
+  @IsUUID('all')
+  sectionId!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(MAX_VENUE_CAPACITY)
+  places!: number;
+}
+
+/** One more date of the same event. When its sales open is said once for all dates. */
+export class EventDateDto {
+  @IsMoment()
+  startsAt!: string;
+
+  /** This and the two below: null for none, and left out for as far from the start as on the first date. */
+  @IsOptional()
+  @IsMoment()
+  endsAt?: string | null;
+
+  @IsOptional()
+  @IsMoment()
+  doorsAt?: string | null;
+
+  @IsOptional()
+  @IsMoment()
+  salesEndAt?: string | null;
+}
+
+/** What an organizer says about an event, new or changed. */
+export class EventDto {
   @IsUUID('all')
   venueId!: string;
 
@@ -83,6 +114,11 @@ export class CreateEventDto {
   @Max(MAX_AGE)
   minAge?: number;
 
+  /** Everybody may come, and somebody has said so. Left out, buyers read the same, and the listing check asks. */
+  @IsOptional()
+  @IsBoolean()
+  allAges?: boolean;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_LANGUAGES)
@@ -97,6 +133,22 @@ export class CreateEventDto {
   @Length(1, MAX_TERMS)
   terms?: string;
 
+  /** Who is on stage, in the order of the bill. Left out of a change: as it is, because older software does not know of it. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_PERFORMERS)
+  @ValidateNested({ each: true })
+  @Type(() => PerformerDto)
+  performers?: PerformerDto[];
+
+  /** Who pays for it besides its visitors. The same. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SPONSORS)
+  @ValidateNested({ each: true })
+  @Type(() => SponsorDto)
+  sponsors?: SponsorDto[];
+
   @IsMoment()
   startsAt!: string;
 
@@ -104,6 +156,11 @@ export class CreateEventDto {
   @IsOptional()
   @IsMoment()
   endsAt?: string;
+
+  /** The end was filled in by the software, and nobody has looked at it yet. */
+  @IsOptional()
+  @IsBoolean()
+  endIsGuess?: boolean;
 
   /** When people may come in. */
   @IsOptional()
@@ -138,9 +195,37 @@ export class CreateEventDto {
   @IsBoolean()
   waitingRoom?: boolean;
 
+  /** Left out: yes for a new event, and as it was for one that is changed. False: only who has the link finds it. */
+  @IsOptional()
+  @IsBoolean()
+  onExplore?: boolean;
+
   @IsArray()
   @ArrayMaxSize(MAX_TICKET_TYPES)
   @ValidateNested({ each: true })
   @Type(() => TicketTypeDto)
   ticketTypes!: TicketTypeDto[];
+
+  /** Standing sections that sell fewer places than they have. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SECTIONS)
+  @ValidateNested({ each: true })
+  @Type(() => SectionLimitDto)
+  sectionLimits?: SectionLimitDto[];
+
+  /** The same event on more dates: each sells its own places, and lists show one card for all of them. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SERIES_DATES - 1)
+  @ValidateNested({ each: true })
+  @Type(() => EventDateDto)
+  moreDates?: EventDateDto[];
+}
+
+export class CreateEventDto extends EventDto {
+  /** One date of a series. This event is then a ticket for all of them. */
+  @IsOptional()
+  @IsUUID('all')
+  passFor?: string;
 }

@@ -1,24 +1,31 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useOptimistic, useState, useTransition } from 'react';
-import { BlankShowCard } from '@/common/components/show-card';
+import { type CSSProperties, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { LeadEvent } from '@/common/components/lead-event';
 import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
-import { Loading, LoadError } from '@/common/components/waiting';
+import { LoadError } from '@/common/components/waiting';
+import { leadOf } from '@/common/helpers/invitation';
 import { rememberExplore } from '@/common/hooks/use-last-explore';
 import { useViewer } from '@/common/services/auth-client';
+import { BlankResults } from '@/modules/explore/components/blank-results';
+import { CategoryDrawing } from '@/modules/explore/components/category-drawing';
 import { CategoryRow } from '@/modules/explore/components/category-row';
 import { FilterMenu } from '@/modules/explore/components/filter-menu';
+import { ListFoot } from '@/modules/explore/components/list-foot';
 import { NothingFound } from '@/modules/explore/components/nothing-found';
-import { RESULT_GRID, ResultList } from '@/modules/explore/components/result-list';
+import { ResultList } from '@/modules/explore/components/result-list';
 import { SearchBox } from '@/modules/explore/components/search-box';
 import { SetChips } from '@/modules/explore/components/set-chips';
+import { Elsewhere, TopShelves } from '@/modules/explore/components/shelves';
 import { TitleChoice } from '@/modules/explore/components/title-choice';
+import { TypeWords } from '@/modules/explore/components/type-words';
 import { Yours } from '@/modules/explore/components/yours';
 import { exploreHref, readAddress } from '@/modules/explore/helpers/address';
 import { extras, knownCity, NO_FILTERS, setFilters } from '@/modules/explore/helpers/filters';
-import { aboutList, countInWords } from '@/modules/explore/helpers/title';
-import type { Filters, Results } from '@/modules/explore/types';
+import { categoryOfPage, hasFilters, isSmall } from '@/modules/explore/helpers/page';
+import { aboutList, countInWords, fewInWords } from '@/modules/explore/helpers/title';
+import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types';
 import '@/modules/explore/explore.css';
 
 interface Props {
@@ -27,23 +34,13 @@ interface Props {
   query: string;
   /** Null after an error, and while the first answer is on its way. */
   results: Results | null;
+  /** For a page that nothing narrows but a city. It is as good without them, so nobody is told when they do not come. */
+  shelves: ShelvesAnswer | null;
   error: string | null;
 }
 
-/** Names are not all as long as each other. */
-const BLANKS = [
-  ['82%', '56%'],
-  ['64%', '70%'],
-  ['90%', '48%'],
-  ['58%', '62%'],
-  ['74%', '54%'],
-  ['88%', '66%'],
-  ['52%', '58%'],
-  ['78%', '50%'],
-] as const;
-
 /** The address is the state: every filter is a visit to another address, answered by the server. */
-export function ExplorePage({ filters: answered, query, results, error }: Props) {
+export function ExplorePage({ filters: answered, query, results, shelves, error }: Props) {
   const router = useRouter();
   const { viewer } = useViewer();
   const [looking, startLooking] = useTransition();
@@ -54,8 +51,20 @@ export function ExplorePage({ filters: answered, query, results, error }: Props)
   if (results?.counts && results.counts !== counts) setCounts(results.counts);
 
   const loading = !results && !error;
+  // Whoever clears the box is about to type something else, also where there is little to search
+  const [searches, setSearches] = useState(false);
+  if (answered.q && !searches) setSearches(true);
+  const small = isSmall(answered, results?.counts ?? null) && !searches;
 
   useEffect(() => rememberExplore(exploreHref(answered)), [answered]);
+
+  const title = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(query);
+  useEffect(() => {
+    // What was pressed may be gone with the list before, and the keyboard must not go with it
+    if (shown.current !== query && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+    shown.current = query;
+  }, [query]);
 
   const go = (next: Filters) =>
     startLooking(() => {
@@ -74,47 +83,59 @@ export function ExplorePage({ filters: answered, query, results, error }: Props)
   // An empty list says itself what can be taken away
   const chips = total === 0 ? [] : extras(filters);
   const about = aboutList(filters, results ? Date.parse(results.now) : undefined);
+  const category = categoryOfPage(filters);
+  const lead = small ? leadOf(results!.events) : undefined;
+  const top = !small && shelves && (shelves.weekend || shelves.fresh.length > 0) ? shelves : null;
 
   return (
     <div className="mx-auto max-w-[84rem] px-5 pt-20 lg:px-10 lg:pt-28">
       {/* The page that brings the events replaces this one, and would close an open list and lose what was typed */}
       <div inert={loading} className="contents">
-        <TitleChoice filters={filters} city={city} counts={counts} onChange={go} />
-        {about && <p className="mt-4 max-w-2xl text-lg text-mute">{about}</p>}
-        <div className="explore-tools">
-          <SearchBox filters={filters} city={city} onSearch={(q) => go({ ...filters, q })} onFollow={follow} />
-          <FilterMenu filters={filters} total={looking ? null : total} onChange={go} />
-        </div>
-        <CategoryRow filters={filters} counts={counts} onChange={go} />
+        {category && <CategoryDrawing key={category} category={category} waiting={loading} />}
+        <TitleChoice heading={title} filters={filters} city={city} counts={counts} onlyCity={small} arriving={loading} onChange={go} />
+        {about && <p className={`mt-4 max-w-2xl text-lg text-mute ${loading ? 'rise' : ''}`} style={{ '--i': 1 } as CSSProperties}>{about}</p>}
+        <TypeWords filters={filters} counts={counts} onChange={go} />
+        {!small && (
+          <>
+            <div className="explore-tools">
+              <SearchBox filters={filters} city={city} onSearch={(q) => go({ ...filters, q })} onFollow={follow} />
+              {hasFilters(filters, counts) && <FilterMenu filters={filters} counts={counts} total={looking ? null : total} onChange={go} />}
+            </div>
+            <CategoryRow filters={filters} counts={counts} onChange={go} />
+          </>
+        )}
       </div>
       <div className="mt-4 mb-6 flex min-h-11 flex-wrap items-center gap-x-5 gap-y-2">
-        <output className="figures font-bold">
+        <output className={small ? 'max-w-2xl text-lg text-mute' : 'figures font-bold'}>
           {loading && <Strokes w="16ch" />}
           {looking && 'Looking'}
-          {!looking && results?.counts && countInWords(results.counts, answered)}
+          {!looking && results?.counts && (small && city ? fewInWords(results.counts.total, city, (shelves?.elsewhere.length ?? 0) > 0) : countInWords(results.counts, answered))}
         </output>
         {chips.length > 0 && <SetChips set={chips} onChange={go} />}
-        {chips.length > 1 && <TextButton onClick={() => go({ ...filters, price: NO_FILTERS.price, sort: NO_FILTERS.sort })}>Clear all</TextButton>}
+        {chips.length > 1 && <TextButton onClick={() => go({ ...filters, price: NO_FILTERS.price, language: NO_FILTERS.language, sort: NO_FILTERS.sort })}>Clear all</TextButton>}
       </div>
       {viewer && setFilters(filters).length === 0 && !loading && <Yours />}
       <div className="explore-results" aria-busy={looking} data-looking={looking || undefined}>
         {error && <LoadError onRetry={() => startLooking(() => router.refresh())}>{error}</LoadError>}
-        {loading && (
-          <Loading what="events" lead>
-            <ul className={RESULT_GRID}>
-              {BLANKS.map(([title, venue], card) => (
-                <li key={card}>
-                  <BlankShowCard title={title} venue={venue} />
-                </li>
-              ))}
-            </ul>
-          </Loading>
+        {loading && <BlankResults byDate={filters.sort === NO_FILTERS.sort} />}
+        {lead && (
+          <div className="mb-12 lg:mt-10 lg:mb-20">
+            <LeadEvent slug={lead.store.slug} event={lead} now={results!.now} />
+          </div>
         )}
+        {top && <TopShelves filters={answered} shelves={top} />}
         {results?.counts && results.events.length === 0 && (
           <NothingFound filters={answered} city={knownCity(answered.city, results.counts.cities)} counts={results.counts} now={results.now} onChange={go} />
         )}
-        {results && results.events.length > 0 && <ResultList key={query} query={query} first={results} />}
+        {results && results.events.length > (lead ? 1 : 0) && (
+          <section aria-labelledby="events">
+            <h2 id="events" className={top ? 'mt-14 mb-5 text-2xl font-bold tracking-[-0.02em] lg:mt-24 lg:mb-7 lg:text-3xl' : 'sr-only'}>{results.days ? 'Everything, by date' : 'Events'}</h2>
+            <ResultList key={query} filters={answered} query={query} first={results} without={lead?.id} />
+          </section>
+        )}
+        {shelves && <Elsewhere shelves={shelves} />}
       </div>
+      {!loading && <ListFoot />}
     </div>
   );
 }

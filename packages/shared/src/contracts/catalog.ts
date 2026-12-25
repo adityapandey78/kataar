@@ -1,7 +1,9 @@
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { ExploreState } from '../constants/trust.ts';
 import type { Picture } from './media.ts';
+import type { EventPeople } from './people.ts';
 import type { Coordinates, Gate } from './place.ts';
 import type { Placement, Stage } from './seat-map.ts';
 
@@ -11,6 +13,8 @@ export interface VenueList {
     id: string;
     name: string;
     city: string | null;
+    /** Null: nobody said. */
+    address: string | null;
     timezone: string;
     capacity: number;
     hasMap: boolean;
@@ -37,9 +41,20 @@ export interface VenueDetails {
   gates: (Gate & { id: string; sectionIds: string[] })[];
 }
 
+/** Where an event stands with Explore, for its organizer. */
+export interface ExploreStanding {
+  state: ExploreState;
+  /** Why it is `taken_off`, or its organizer `not_yet` there, as Kataar wrote it. */
+  reason: string | null;
+}
+
 /** An event as its organizer set it up: what creating and changing one answers. */
-export interface EventSetup {
+export interface EventSetup extends EventPeople {
   id: string;
+  /** Null: it stands alone. Otherwise the id of the first date of its series. */
+  seriesId: string | null;
+  /** A ticket for all dates of its series. */
+  isPass: boolean;
   venueId: string;
   name: string;
   /** Null: we draw one. */
@@ -52,6 +67,8 @@ export interface EventSetup {
   suggestedType: string | null;
   /** Null: all ages. */
   minAge: number | null;
+  /** Somebody has said that everybody may come. Without that and without an age, nobody said anything. */
+  allAges: boolean;
   /** Empty: nobody said, or there are no words in it. */
   languages: Language[];
   /** House rules in the organizer's own words. */
@@ -59,6 +76,8 @@ export interface EventSetup {
   startsAt: Date;
   /** Null: it does not say. Everywhere it counts, the start stands in (`endOf`). */
   endsAt: Date | null;
+  /** A form filled the end in, and nobody has said yet that it is right. */
+  endIsGuess: boolean;
   /** When people may come in. */
   doorsAt: Date | null;
   status: EventStatus;
@@ -71,9 +90,22 @@ export interface EventSetup {
   /** Of online sales. Null: when it starts. */
   salesEndAt: Date | null;
   waitingRoom: boolean;
+  /** Its organizer wants it on Explore. Whether people find it there: `explore`. */
+  onExplore: boolean;
+  explore: ExploreStanding;
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
   publishedAt: Date | null;
   createdAt: Date;
   /** Differs after every change. Sent back with a change or on publishing, it refuses what was meant for an older state. */
   version: string;
   ticketTypes: { id: string; name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
+  /** Standing sections that sell fewer places than they have. */
+  sectionLimits: { sectionId: string; places: number }[];
+}
+
+/** The dates that were added to a series, as drafts. */
+export interface AddedDates {
+  seriesId: string;
+  added: { id: string; startsAt: Date }[];
 }

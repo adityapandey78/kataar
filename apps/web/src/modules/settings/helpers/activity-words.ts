@@ -55,8 +55,26 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['changed the description of ', target];
     case 'event.poster_changed':
       return [metadata.pictureId ? 'changed the poster of ' : 'took the picture off the poster of ', target];
+    case 'event.people_changed':
+      return metadata.pictureId === null ? ['took a picture next to a name off ', target] : ['changed who is on stage or supports ', target];
     case 'event.type_changed':
       return ['changed what ', target, ' is'];
+    case 'event.explore_changed':
+      return metadata.onExplore ? ['let Explore show ', target] : ['took ', target, ' off Explore'];
+    case 'event.taken_off_explore':
+      return ['took ', target, ` off Explore. ${said('reason')}`];
+    case 'event.back_on_explore':
+      return ['put ', target, ' back on Explore'];
+    case 'event.sales_stopped':
+      return ['stopped the sales of ', target, `. ${said('reason')}`];
+    case 'event.stop_lifted':
+      return ['ended the stop of ', target];
+    case 'organization.checked':
+      return ['checked the store. Explore shows its events'];
+    case 'organization.check_open':
+      return [`could not finish checking the store. ${said('reason')}`];
+    case 'event.end_said':
+      return metadata.endsAt === metadata.endsAtBefore ? ['said that ', target, ' ends when we guessed'] : ['said when ', target, ' ends'];
     case 'event.rules_changed':
       return ['changed the age, the languages or the terms of ', target, metadata.minAgeBefore === metadata.minAge ? '' : `. Before: ${ageInWords(counted('minAgeBefore') || null)}`];
     case 'venue.created':

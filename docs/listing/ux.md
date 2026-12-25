@@ -108,7 +108,7 @@ Order: the drawing, the title, the category's sentence, types as words if there 
 - Types show as one row of words that can be pushed sideways, underlined when chosen. Only when two types have 3 events each. In all other cases the types are found by search and stand on the cards.
 - "Other" is never offered.
 
-**One idea for each category: the queue in its shape.** 56 strokes on a phone and 130 on a wide screen, 3 px wide, 52 and 72 px high, in the ink colour. They stand up once when the page arrives, left to right, in half a second. The tiles use the same drawing with 40 strokes.
+**One idea for each category: the queue in its shape.** 56 strokes on a phone and 130 on a wide screen, 3 px wide, 52 and 72 px high, in the ink colour. When the page arrives, each moves once into its shape the way that thing does: the smile spreads from left to right, the curtain opens from the middle, the crowd sits until the wave gets it up. A stroke takes 480 ms and the last one starts after 420, so all of them stand within a second. The tiles use the same drawing with 40 strokes.
 
 | Category | The queue becomes | Category | The queue becomes |
 |---|---|---|---|

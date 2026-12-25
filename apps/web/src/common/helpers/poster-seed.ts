@@ -21,6 +21,10 @@ const [, blue, , , , maroon, teal] = PALETTES;
 /** Some of the inks as a printer tries them on the edge of a sheet, before the poster is on it. */
 export const INK_STRIP = [blue.ground, blue.a, maroon.b, teal.ground, maroon.ground, maroon.paper];
 
+/** All dates of a series end in the same twelve digits (`idIn` in the API), so every page that knows one of them prints the poster of all. */
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-(?<series>[\da-f]{12})$/i;
+const sheetOf = (seed: string) => UUID.exec(seed)?.groups?.series ?? seed;
+
 /** FNV-1a: stable across server and browser. */
 function hash(text: string): number {
   let value = 0x811c9dc5;
@@ -31,7 +35,7 @@ function hash(text: string): number {
 }
 
 export function paletteFor(seed: string): Palette {
-  return PALETTES[hash(`${seed}:ink`) % PALETTES.length]!;
+  return PALETTES[hash(`${sheetOf(seed)}:ink`) % PALETTES.length]!;
 }
 
 function luminance(hex: string): number {
@@ -54,12 +58,12 @@ export function onGround({ ground, paper, dark }: Palette): string {
 }
 
 export function pick(seed: string, count: number): number {
-  return hash(`${seed}:art`) % count;
+  return hash(`${sheetOf(seed)}:art`) % count;
 }
 
 /** Mulberry32. */
 export function randomFrom(seed: string): () => number {
-  let state = hash(seed);
+  let state = hash(sheetOf(seed));
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;

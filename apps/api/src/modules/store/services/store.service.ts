@@ -1,17 +1,22 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, min, ne, sql } from 'drizzle-orm';
-import { asBuyerPays, type EventDetails, type StoreHome } from '@kataar/shared';
+import { and, asc, eq, min, ne, type SQL, sql } from 'drizzle-orm';
+import { asBuyerPays, type EventDetails, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
+import { peopleOf } from '@/common/db/event-people.js';
 import { eventEnd, moment, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { events, eventSections, organization, organizerProfiles, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
+import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import { folded, othersOf } from '@/modules/discover/domain/series.js';
+import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** How many upcoming events a store page lists. */
 const LISTED_EVENTS = 100;
+/** Before the dates of a series are made one. */
+const READ_EVENTS = 600;
 /** Every query here filters by this, so `publicStatus` holds. */
 const isPublished = ne(events.status, 'draft');
 
@@ -29,6 +34,7 @@ export class StoreService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly placesLeft: PlacesLeftService,
+    private readonly kept: KeptAnswersService,
     private readonly storage: MediaStorage,
   ) {}
 
@@ -51,17 +57,51 @@ export class StoreService {
     return orgId;
   }
 
-  // ponytail: the next 100 events, no paging; add a cursor when an organizer lists more than that at once.
+  // ponytail: no paging. Of 600 dates that are to come at most 100 cards are shown; add a cursor when an organizer has more on at once.
   async upcomingEvents(orgId: string): Promise<Pick<StoreHome, 'events' | 'now'>> {
     const now = this.clock.now();
-    const upcoming = await this.tenantDb.withTenant(orgId, (tx) =>
+    const coming = await this.coming(orgId, now, eq(events.isPass, false));
+    const cards = folded(coming).slice(0, LISTED_EVENTS);
+    return {
+      events: cards.map(({ seriesId, isPass: _isPass, day, hasPlaces: _hasPlaces, ...event }) => {
+        const series = seriesId === null ? null : { id: seriesId, ...othersOf({ id: event.id, day }, coming.filter((date) => date.seriesId === seriesId)) };
+        return { ...event, series };
+      }),
+      now,
+    };
+  }
+
+  /** What is still to come of a series. Those that are sold out are there too, or somebody would look for them. Everybody who opens one of its dates asks this, so it is kept for a moment. */
+  async series(orgId: string, seriesId: string): Promise<SeriesDates> {
+    const dates = await this.kept.of({ orgId, seriesId }, () => this.datesOf(orgId, seriesId));
+    return { ...dates, now: this.clock.now() };
+  }
+
+  private async datesOf(orgId: string, seriesId: string): Promise<Omit<SeriesDates, 'now'>> {
+    const now = this.clock.now();
+    const [known] = await this.tenantDb.withTenant(orgId, (tx) => tx.select({ id: events.id }).from(events).where(and(eq(events.seriesId, seriesId), isPublished)).limit(1));
+    if (!known) throw new NotFoundException('Series not found');
+    const all = (await this.coming(orgId, now, eq(events.seriesId, seriesId))).map(({ id, name, startsAt, endsAt, status, salesOpenAt, left, cheapest, isPass }) => ({ date: { id, startsAt, endsAt, status, salesOpenAt, left }, name, cheapest, isPass }));
+    return {
+      id: seriesId,
+      dates: all.filter(({ isPass }) => !isPass).map(({ date }) => date),
+      passes: all.filter(({ isPass }) => isPass).map(({ date, name, cheapest }) => ({ ...date, name, cheapest })),
+    };
+  }
+
+  /** By when they start, each with whether there are places. */
+  private async coming(orgId: string, now: Date, which: SQL) {
+    const found = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({
           id: events.id,
+          seriesId: events.seriesId,
+          isPass: events.isPass,
           name: events.name,
           poster: posterOf(events),
           startsAt: events.startsAt,
           endsAt: events.endsAt,
+          day: sql<string>`to_char(${events.startsAt} at time zone ${venues.timezone}, 'YYYY-MM-DD')`,
           status: publicStatus(now),
           category: events.category,
           type: events.type,
@@ -69,19 +109,22 @@ export class StoreService {
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           // One currency per event, so its smallest is simply its currency
           cheapest: { priceMinor: min(ticketTypes.priceMinor).mapWith(Number), currency: sql<string>`min(${ticketTypes.currency})` },
-          // Every section of the venue is on sale, so the venue's capacity is the event's
-          capacity: venues.capacity,
+          capacity: capacityOf,
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(ticketTypes, eq(ticketTypes.eventId, events.id))
-        .where(and(isPublished, sql`${eventEnd} > ${moment(now)}`))
+        .where(and(isPublished, which, sql`${eventEnd} > ${moment(now)}`))
         .groupBy(events.id, venues.id)
         .orderBy(asc(events.startsAt), asc(events.id))
-        .limit(LISTED_EVENTS),
+        .limit(READ_EVENTS),
     );
-    const left = await this.placesLeft.of(upcoming.map(({ id, capacity }) => ({ id, orgId, capacity })));
-    return { events: upcoming.map(({ capacity: _capacity, ...event }) => ({ ...event, poster: this.storage.picture(event.poster), cheapest: { ...event.cheapest, priceMinor: asBuyerPays(event.cheapest.priceMinor).priceMinor }, left: left.get(event.id)! })), now };
+    const left = await this.placesLeft.of(found.map(({ id, capacity }) => ({ id, orgId, capacity })));
+    return found.map(({ capacity: _capacity, ...event }) => {
+      const word = left.get(event.id)!;
+      const cheapest = { ...event.cheapest, priceMinor: asBuyerPays(event.cheapest.priceMinor).priceMinor };
+      return { ...event, cheapest, poster: this.storage.picture(event.poster), left: word, hasPlaces: word !== 'none' && event.status === 'on_sale' };
+    });
   }
 
   event(orgId: string, eventId: string): Promise<EventDetails> {
@@ -90,12 +133,15 @@ export class StoreService {
       const [found] = await tx
         .select({
           id: events.id,
+          seriesId: events.seriesId,
+          isPass: events.isPass,
           venueId: events.venueId,
           name: events.name,
           poster: posterOf(events),
           startsAt: events.startsAt,
           endsAt: events.endsAt,
           status: publicStatus(now),
+          stopped: sql<boolean>`${events.stoppedBecause} is not null`,
           doorsAt: events.doorsAt,
           description: events.description,
           minAge: events.minAge,
@@ -127,7 +173,7 @@ export class StoreService {
           id: venueSections.id,
           name: venueSections.name,
           kind: venueSections.kind,
-          capacity: venueSections.capacity,
+          capacity: placesOf,
           gateId: venueSections.gateId,
           ticketType: ticketTypes.name,
           priceMinor: ticketTypes.priceMinor,
@@ -139,8 +185,12 @@ export class StoreService {
         .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
         .where(eq(eventSections.eventId, eventId))
         .orderBy(asc(venueSections.id));
+      const { performers, sponsors } = (await peopleOf(tx, this.storage, [eventId]))(eventId);
       return {
         ...event,
+        performers,
+        // Nobody is led on from an event that may not be real
+        sponsors: event.stopped ? sponsors.map((one) => ({ ...one, link: null })) : sponsors,
         poster: this.storage.picture(event.poster),
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),

@@ -55,16 +55,17 @@ A "batch" is a part of the tickets that goes on sale together. `Stage` is alread
 | `media_files`, `media_queue` | whose, picture or video, state, size, length | `media`, a new module. The worker finishes them |
 | `event_people` | kind (performer or sponsor), name, role, picture, video, link, position | `catalog` |
 
-Every one has its organization's row security and its event in the key. Explore may read batches and the names of performers across organizations, nothing else.
+Every one has its organization's row security and its event in the key. Explore may read batches across organizations, nothing else. The names of performers reach it through the event itself (D26).
 
 **Sort and filter on Explore** (as built in R1.4; the addresses are D17)
 
 | What | Choices, first is the default | Address |
 |---|---|---|
-| Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. Later in a performer too | `q=` |
+| Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. In a performer too (D26) | `q=` |
 | Category | All, then one of the twelve with a name (D16) | `/music` |
 | Type | None. From a suggestion or a link | `/garba` for festivals, else `type=treks` |
 | City, When, Price | Bangalore and Bengaluru are one city, and Thane is part of Mumbai | `/pune`, `/this-weekend`, `/free`, else `from=`, `to=`, `price=500` |
+| Language | Any, then those spoken at something that is on here | `language=mr` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `sort=new` |
 
 "Or" within one filter, "and" between filters. The page ignores what it does not know, the API refuses it. Orders and Activity get dates. Neither gets a choice of sort: newest first is the
@@ -107,7 +108,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 ### D5. Pictures never pass through the process that sells tickets
 - **Decision:** the browser sends the file straight to a private place, with an address signed for ten minutes. The worker checks it, draws it again as WebP in three sizes, and puts those in the public place. The original is deleted.
 - **Refused:** everything but JPEG, PNG and WebP, judged by its first bytes. More than 10 MB or 40 million pixels. SVG can carry programs.
-- **Served from a domain of its own,** without cookies. 500 files for each organization.
+- **Served from a domain of its own,** without cookies. 5,000 files for each organization. It was 500 while an event had one poster and nothing else: a full bill brings 42 more pictures (D26).
 - **Dependencies:** `aws4fetch` for the signature, and `sharp`, which Next.js already brings. Cloudflare R2 in production and SeaweedFS on a laptop speak the same protocol, so there is one way through the code.
 - **When a picture does not come,** the drawn poster is back, with the name on it.
 
@@ -115,7 +116,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Three requests for one picture.** `POST /v1/pictures` with its type and size answers an address that takes this one file for ten minutes. The browser sends it there. `POST /v1/pictures/:id/sent` puts it before the worker, and `GET /v1/pictures/:id` says when it is `ready`, or why it was `refused`.
   An event takes a picture that is ready: `posterId` in a draft, `PUT /v1/events/:id/poster` at any time, also while it sells. All of it is in the public API and the SDK.
 - **The signature covers type and size,** so the storage itself refuses another file. The worker trusts neither: it stops reading at 10 MB, takes nothing that says it is packed (`Content-Encoding`, which a sender can add and `fetch` would unpack), looks at the first bytes, lets `sharp` open nothing but these three kinds, and gives up after 30 seconds. What it stores is drawn anew, upright, and without the place where the photo was taken.
-- **Sizes** of 320, 640 and 1,280 pixels as WebP, never larger than the picture, and one JPEG of 1200 by 630 for shared links, because WhatsApp and others do not cut a poster well. The picture lies whole on it, over a blurred copy of itself.
+- **Sizes** of 320, 640 and 1,280 pixels as WebP, never larger than the picture, and one JPEG of 1200 by 630 for shared links, because WhatsApp and others do not cut a poster well. The picture lies whole on it, over a blurred copy of itself. The copy is blurred small and then enlarged: blurring it in full size took up to two seconds for a picture with a transparency channel, as screenshots have, and everybody's next picture waited for that.
 - **The files have fixed names under the picture's id** and are never written twice, so a browser may keep them for a year. Whoever stands in front of the storage asks again after an hour (`s-maxage`), so that a deleted one is gone there too. A new poster is a new id.
 - **`media_queue` is what the worker works from,** a row for each file that needs something done, with a time and a number of tries. It has no row security, like the outbox, because the worker works for all organizers. It holds ids and nothing else. Several workers share it (`for update skip locked`), and a worker that dies loses its row after five minutes.
   It is one queue for everybody, the oldest first. So an organizer has ten pictures in it at most, and the next one is refused with `media.still_checking`.
@@ -123,7 +124,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **On the page** (`docs/listing/ux.md` 4): a picture of nearly 4 to 5 is the poster. Any other lies whole on the sheet that we draw for the event, and nothing is printed on it. One with less than 600 pixels on its short side is shown at its own size, and the form says so.
 - **Without `MEDIA_*` settings** there are no pictures: the routes answer 503 `media.off`, the store sends `poster: null`, and everything else works. An event keeps the poster it has: a form that saw none and says so when it saves does not take it off. The same happens to buyers when the storage is down, because the drawn sheet stands under every picture.
 - **No cover picture yet.** The plan had one beside the poster, and no page of ours has a place for it.
-- **Limits:** a file that is replaced quickly in the storage's address within the ten minutes is checked as it is at that moment. We do not look at what is on a picture. Until R1.8 whoever takes one down for Kataar does it in the database: first the three `poster_` columns of its events to null, then its row in `media_queue` with `due_at = now()`. Never its row in `media_files`: the queue goes with it, and the files stay.
+- **Limits:** a file that is replaced quickly in the storage's address within the ten minutes is checked as it is at that moment. We do not look at what is on a picture. Whoever takes one down for Kataar uses `pnpm operator take-poster <event>` (D21), or `take-picture` for one next to a name (D26): the drawn one stands there at once, and the files are deleted an hour later.
 - **Proven by:** `apps/api/test/pictures.e2e.test.ts` (a renamed text file, a packed file, somebody else's picture, the eleventh at once, deleting while an event takes it, selling while the storage is gone), the unit tests of `apps/api/src/worker` and `apps/api/src/common/storage`, and a browser test that sends one, refuses one and finds it in the preview of the link.
 
 ### D6. Explore stays on today's tables, with answers kept for 15 seconds
@@ -162,7 +163,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - The email after buying names the gate and the address, and so does the ticket. The store's page tells it before. The email writes both on one line, because an API key can change them and could otherwise put a paragraph of its own into our mail. The email about a refund names no gate.
   - **Age, languages and terms** can be changed while the event sells, and the audit log keeps what all three were before. Activity shows the age. Nobody's ticket ends with it, so the form tells the organizer to write to those who have one.
   - An event that says no age reads "All ages". That was the owner's text (`docs/listing/content.md`), and is also what events from before this step now say.
-  - **Who sells** is one profile for each organization (`organizer_profiles`): legal name, address, email, phone, GSTIN. An owner or admin fills it in, no API key can. Until then the event page shows only the store's name; R1.8 asks for it before Explore shows an organizer.
+  - **Who sells** is one profile for each organization (`organizer_profiles`): legal name, address, email, phone, GSTIN. An owner or admin fills it in, no API key can. Until then the event page shows only the store's name, and Explore shows none of their events (D21).
   - What a profile said before a change stays in the audit log too: somebody may have bought from the name that is gone.
   - Two people who change a venue's gates at the same time: the later one wins, whole. A version, as events have, comes when a venue has several people looking after it.
   - The GSTIN is checked by its shape, not by its check digit, until invoices carry it.
@@ -192,7 +193,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **The type can be changed on sale,** as the description can: nobody bought a ticket for a label. It is written down in Activity.
 - **The search** in "What is it?" runs in the browser over the 62 names and their other words. It compares how words begin, so "rap" finds hip-hop and not photography, and spaces and hyphens do not count: "standup" finds "Stand-up".
 - **Limits:** a new type needs no migration, a new category does. A page that was opened before its release calls such an event "Event" and goes on working.
-  An old API that changes a draft while a release rolls out can leave a type with another category; setting the type again puts it right. A misspelt word finds nothing, only "Something else". Nobody at Kataar has a page yet to read the words organizers send in; until R1.8 it is a query.
+  An old API that changes a draft while a release rolls out can leave a type with another category; setting the type again puts it right. A misspelt word finds nothing, only "Something else". Nobody at Kataar has a page to read the words organizers send in: it is a query.
 - **Migrations never block a sale:** they wait 2 seconds for a busy table, then change nothing and end with code 1, without a reason on the screen (`apps/api/drizzle.config.ts`). Tried with 0025 while somebody was reading `events`: nothing changed. Run again after that, it went through.
 - **Alternative:** two or three types for each event. Organizers would tick the busiest ones, and buyers would meet the same event everywhere.
 
@@ -229,7 +230,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **"Several days" is not stored.** An event has as many days as lie between its start and its end, and a night belongs to the day it began until 6 in the morning. Pages and emails work it out from there (`daysOf`).
 - **What runs already stands after today's events** on Explore, or after those of the first day asked for, and under My tickets too. Otherwise an exhibition would be on top for six weeks.
 - **The form** fills in an end three hours after the start. Sales end at the start for one date and at the end for several days, and both can be changed.
-- **Once it is on sale, the times stay,** as the date does: people bought at them, and an earlier end would pay the organizer sooner. An end is at most a year after the start, because the money waits for it.
+- **Once it is on sale, the times stay,** as the date does: people bought at them, and an earlier end would pay the organizer sooner. An end is at most a year after the start, because the money waits for it. The one exception is an end that was only a guess (D22).
 - **Proven by** a festival of three days that sells on its second day and is paid two days after its last (`payouts.e2e.test.ts`), the same in Explore, the store, the gate and the entry codes, and in the browser a festival of two days from the form to its page, and a page left open until its event was over.
 - **Found on the way:** a buyer whose earlier hold had run out was told that they still held tickets, when in truth sales had ended. The end of sales is now looked at first.
 - **Limits:** an event on sale from before this step gets no end any more. Opening hours come with the questions for exhibitions (R2.4).
@@ -249,9 +250,9 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **One category at a time,** not several as planned: the title is a sentence and holds one. The kinds in it find the rest: "standup improv" needs no second category.
 - **What the title does not say** stands under "Filters": the price and the order. What is set there also stands beside the count, each with a cross.
 - **An empty list says why,** and what there is instead: "Nothing for raga in Pune. But 3 events in other cities." An address with a city nobody knows is never repeated in large letters.
-- **Measured** with 588 events in the demo, one question at a time: 9 to 36 ms. At 10,000 events it is not measured (section 8).
+- **Measured** with 588 events in the demo, one question at a time: 9 to 36 ms. At 10,000 events a search that all of them match takes 187 ms (D20).
 - **Many different questions** are not kept from one another. The public pages have four database connections in each process, so somebody who asks something new all the time, from a few addresses, can slow Explore down until it answers "very busy". Buying has connections of its own and goes on. The bot check and a limit in front of the API (phase 8) are for that.
-- **A city is what its organizer typed.** A made-up one can stand in the title while its event is on sale. Kataar's yes before Explore shows an organizer (R1.8) is what stops that.
+- **A city is what its organizer typed.** A made-up one can stand in the title while its event is on sale. Kataar's yes before Explore shows an organizer (D21) is what stops that.
 - **Limits:** only in the Latin script, and without typing mistakes. Suggestions while typing are D18. The words of the title are plain text until their code is there; a press before that is remembered (`common/helpers/early-press.ts`).
 - **Alternative:** a search service. D6 says when.
 
@@ -270,11 +271,11 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternative:** the query alone, as before. Search engines treat it as one page with many faces, and nobody sends `?city=Pune&category=comedy` to a friend.
 
 ### D18. Suggestions while typing
-- **Decision (2026-12-25):** under the search box stand kinds of events, cities, events and organizers, three of each at most and nine in all, and last "Search for "raga"". Each is a link that opens a page. Before anything is typed: "Try", with the three kinds that have the most here.
+- **Decision (2026-12-25):** under the search box stand kinds of events, cities, events, "Artists" (D26) and organizers, three of each at most and nine in all, and last "Search for "raga"". Each is a link that opens a page. Before anything is typed: "Try", with the three kinds that have the most here.
 - **The list of events no longer changes while somebody types.** That was the answer of R1.3, and now two things would change at once. Enter searches, and that is a step for Back.
 - **"garba pune" is a kind in a city:** the place that was typed counts, or else the chosen one. A kind of which nothing is on is suggested too, with "Nothing on right now": it says that we understood.
 - **A kind or a city starts a new list,** without what was set before. "Search for" keeps the filters.
-- **`GET /v1/discover/suggestions`** is private like `/v1/discover`. The counts of kinds and cities come from one answer for everybody, kept for 15 seconds, however many people type. Only the names of events and organizers are asked for per word. Measured with 588 events in the demo: 7 to 33 ms.
+- **`GET /v1/discover/suggestions`** is private like `/v1/discover`. The counts of kinds and cities come from one answer for everybody, kept for 15 seconds, however many people type. Only the names of events, performers (D26) and organizers are asked for per word. Measured with 588 events in the demo, before performers: 7 to 33 ms.
 - **Names are found as the search finds them:** "treks" finds "Fort Trek", and "mumbai indians" both what is called so and what has Indians in its name and is in Mumbai.
 - **In the page:** React Aria's `Autocomplete` with a list of links (`common/components/aria/suggest.tsx`). The keyboard stays in the box, Escape closes the list and keeps what was typed, and a second one clears the box. An emptied box takes its search away at once. On a phone the box goes to the top and the list takes the room down to the keyboard, which `visualViewport` measures.
   Its `ComboBox` was tried on paper and left out: it closes when the page moves, hides the rest of the page, and wants a value that is chosen, where we only have links.
@@ -290,6 +291,131 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternatives:** putting the row in place of the title's menu (then the sentence has a word that cannot be pressed), and counts on the tiles (a second line on each, for what the line below the row says).
 - **Proven by:** `choices.spec.ts` (what is in it, and in which order) and three tests in `explore.spec.ts`, on a desktop and a phone.
 
+### D20. The city page: shelves that nobody bought, and a list by day
+- **Decision (2026-12-25):** what is on in a city opens with "This weekend", a column for each day, and "New this week". Below them stands everything, under its day. Both shelves follow rules that anybody can read on `/explore/how`. Nobody pays for a place on them, and nobody at Kataar picks.
+- **The rules of a shelf** (`modules/discover/domain/shelf.ts`): it has places left, soonest first, two of one organizer at most, and nothing with fewer than four events. In a place with 50 events or more it needs a poster, an address and a description of 100 characters. Below that those only go first, so a small city is not left without a shelf.
+  Of one organizer, and for "Elsewhere in India" of one city, three at most are even looked at. Otherwise somebody with 22 good events at midnight would leave no candidates for anybody else.
+- **Which page a city gets** depends on how much is on, so a small city never looks like an empty large one:
+
+| Events | The page |
+|---|---|
+| 1 to 7 | No search and no categories: "5 events in Guwahati, soonest first. More from other cities below." The next event large, then the rest by day, then "Elsewhere in India" |
+| 8 to 11 | Search, categories, shelves and days |
+| 12 and more | "Filters" as well |
+
+- **A list by date stands under its days.** Six for each day, then "See all 38 on Saturday", which is a list of its own with an address. Among the six everybody has a place before one organizer has a third, or six events at midnight would hide a whole Saturday. By price or "newly added" it stays a grid: days would say nothing there.
+- **An event that has begun stands under today,** with "until 15 Jan", and not under the day it began.
+- **`GET /v1/discover`** answers `days` and takes `perDay`. The database numbers the events of each day with a window function, so one question brings the page, the number of each day, and the cursor stays what it was. `GET /v1/discover/shelves?city=` is a second answer, kept for 15 seconds for everybody. When it fails, the page has no shelves and everything else.
+- **All choices are counted in one look at the events** (`count` in `discover.service.ts`), and a card's columns are read only for the events of the page. Measured with 10,000 events on sale, before and after, median of nine: all of India 326 and 172 ms, one city 219 and 150 ms, a search 353 and 187 ms, by price 432 and 199 ms, shelves 99 and 98 ms. Half of what is left is the row security of prices and venues, asked for every event. So D6's limit of 150 ms for one in twenty is passed at 10,000 events, and its table has to stand before that.
+- **"Price" and "Language"** offer only what exists here, counted as if the filter were not set: otherwise the one that is chosen would be the only one left. The types of a category stand as words above its list once two of them have three events.
+- **A category has a drawing,** made of the strokes of the queue (`modules/explore/helpers/drawing.ts`): a sound level for music, a ridge for outdoors. Each stroke is an element of its own and moves into the shape the way the thing does: a smile spreads, a curtain opens. It plays when a category is opened and not for a filter, and with reduced motion it stands still. It carries no meaning, stands next to no number, and never on an event, an order or in the waiting room, where the strokes are people.
+- **Changed from the mock-up:** the row of categories (D19) stays, at the owner's word, in place of the tiles "What are you in the mood for?".
+- **Limits:** the filter "for children" waits for the questions of Release 2. Two organizations of one person count as two organizers on a shelf, if Kataar has said yes to both (D21).
+- **Alternative:** a shelf "Popular". It feeds itself: what stands there sells, and what sells stands there.
+
+### D21. Kataar's word on an organizer, an event and its sales
+- **Decision (2026-12-25), from D13:** four things that Kataar can say, each on its own. None of them changes what the organizer has set, so taking one back leaves everything as it was. Three smaller ones do change the event: `take-picture` (the picture next to a name, D26), `move` (its type) and `take-poster`. Activity keeps what was there before.
+
+| Kataar says | What it does | What it does not |
+|---|---|---|
+| Yes to an organizer, once | Explore shows their events, also the later ones | Their own link sells before that, and at once |
+| Not yet, and why | They read the reason, on Today and by mail | Their link goes on selling |
+| An event is off Explore, and why | It leaves the lists, shelves, suggestions, city pages and the sitemap within 15 seconds | Its page, its sales and its tickets go on. Buyers see no notice: a doubt about a listing is no doubt about a ticket |
+| Its sales are stopped, and why | Nobody can hold, claim or begin to pay. Whoever is paying at that moment still gets their tickets, and the same mail as everybody. Its money is left out of payouts. Everybody with a ticket gets a mail. Its page names the sponsors without their links (D26) | Tickets stay valid. Nobody is told why, only that we check. While we are not sure, we accuse nobody |
+
+- **No status was added.** A stopped event is `closed`, with `stopped_because` and `status_before_stop`. So every place that asks "is it on sale" was right already, also in an API that is still the old one while a release rolls out. Kataar's end of the stop puts back what was there: sales that the organizer had closed stay closed.
+- **Reopening and closing** a stopped event are refused to the organizer with `event.stopped`.
+- **While one event is stopped, nothing else of its organizer goes on sale** (`event.other_stopped`), neither a new event nor one they had closed. Otherwise a fake one is back a minute later as a copy. What is on sale already goes on, because each event is judged for itself. This is an assumption until the owner says otherwise.
+- **A stop and a payment at the same moment:** a booking locks its event with the first row it writes, and only then looks for a stop. A stop waits for bookings that are being written. So one of the two always sees the other, and nobody with a ticket is left untold.
+- **Payouts** leave out what a stopped event is owed, and still take off what its refunds cost (`mayLeave`). Otherwise stopping one would hand money out. A payout that is written down and not sent yet waits as a whole when one of its events is stopped, also the part of the others. That needs a stop within the seconds, or the outage, between the two.
+- **By command, not on a page.** `pnpm operator` on the server lists who waits and which reports are open, and does all of the above. No route in the API can. An account that may decide about every organizer would be worth stealing, and with a few organizers a week a page is not worth its danger. Each command is in the activity of the organization it is about, except the answer to a report, which nobody there may know of.
+  A page comes back when a second person works on this, or with more than about twenty decisions a day.
+- **The yes is for who they are.** When an approved organizer changes their name, legal name or phone number, Kataar gets a mail and looks again. Explore goes on showing them meanwhile: most of these are a new phone.
+- **A poster that Kataar takes down** leaves every event of that organizer that shows it, and its file cannot be chosen again.
+- **The yes needs a legal name** (`organizer_profiles`). Asked for by the first event that is put on sale and wants to be on Explore, so nobody has to apply.
+- **"Show it on Explore"** is the organizer's own wish (`events.on_explore`, yes unless they say no), for a private evening sold by link.
+- **A report** comes from anybody, signed in or not: one of five reasons, their own words, and an address if they want an answer. Five an hour from one visitor address. The organizer never sees that there was one, or reports would stop. For one event and one reason at most five mails an hour go to Kataar, so whoever sends many small reports does not hide a serious one. Every report is kept, and `pnpm operator list` shows them all. There is no limit for all events together: a full mailbox is better than a silent one.
+- **Mails wait in `mail_queue`**, put there in the transaction of the decision, with ids and no text. The worker writes each from what is true when it goes out. So nobody reads a reason that was taken back before the mail went out, and a mail server that is down for an hour changes nothing. It tries for about a day and a half. Names that others chose stand on one line and without control characters, because beside them stand commands that we paste.
+- **The worker takes one mail with `id = (select ... limit 1 for update skip locked)`, never with `in`.** With `in`, Postgres may run the inner query once for each row, depending on what it knows about the table, and take the whole queue. The others then waited a quarter of an hour. The queue of pictures had the same fault, and was put right with it.
+- **Rolling out:** migration 0030 says yes to nobody, and asks for everybody who has published something. An event that the old API publishes after it, while the new one starts, asks for nobody: run its last statement once more with `on conflict do nothing` when the old API is gone. After it, **Explore is empty until `pnpm operator approve <store>`** was run for the organizers that are there. That is on purpose: a yes that nobody gave would be written down as one.
+- **Limits:** the worker sends one mail after the other, about 20 a second, so 5,000 ticket holders wait some minutes. "It does not take place" is not among the four, because it needs refunds for a whole event: R2.3. Nobody is on call at night until the owner names somebody (question 6).
+- **Alternative:** checking every event before it is listed. It holds up everybody for the sake of a few, and a flash sale cannot wait for office hours.
+
+### D22. The listing check, and two counts that say whether listing is worth it
+- **Decision (2026-12-25):** an event's page and the step "Review" show how much of its listing is there ("4 of 7 done"), and for each point that is missing one line on what is won by it and one button that puts it right. **Nothing in it stops a sale.** No colour, no percent, no "Good" or "Excellent": seven strokes of the queue.
+- **Seven points, in this order:** type, poster, about (from 100 characters), address, end, youngest age, language. An outing is not asked for a language, so it has six. The rule is one function, `listingCheck` in `packages/shared/src/helpers/listing-check.ts`, for the form, the event's page and Kataar's own figures.
+- **Some answers were never given, only filled in.** So two of them now say whether somebody has said them:
+  - `events.end_is_guess`: the form fills in three hours after the start. The check asks "We guessed that it ends at 10:30 pm. Is that right?", and one press answers. A guess lies at most six hours after the start (`event.guess_too_long`), because it can still move and the payout waits for the end: nobody sells a festival of three days with a "guessed" end and then has it end on the first evening.
+  - `events.all_ages`: nothing typed and "All ages may come" were the same. Buyers read "All ages" in both cases, as before (D8); only the organizer is asked.
+- **An end can be said once while the event is on sale** (`PUT /v1/events/:id/end`), when it was a guess or when there was none, until the event begins. After that it is refused (`event.end_is_said`), because buyers plan their way home by it. Saying that a guess was right moves nothing, so that works later too. Online sales that were to go on until the end move with it.
+- **Where it stands on Explore** (`GET /v1/events/:id/explore`) is read off the shelves as people see them (D20), and is not worked out a second time. So it can never say something else than the page. When an event is not on a shelf it could be on, it says why: too few events in the city, sold out, no poster, two of their own there already, or full.
+- **Where an order began** is one yes or no on the hold: this browser tab had been on Explore. No source, no referrer, no identifier, and nothing about who. The buyer's browser says it, so it is a figure and never a reason to pay anybody. The organizer reads "14 of 40 tickets sold began on Explore."
+- **Searches that found nothing** are counted by day (`search_days`, `empty_searches`): the words without the small ones, the city and the kind, how often. Not who, not when in the day. Words with an @ or with six digits are not kept, only counted, because people type addresses and phone numbers into any box. After 90 days the words are deleted, and a log line about a failure never holds them.
+  Counted in memory and written every ten seconds, so a search costs the database nothing more. At most 200 different ones at once and 2,000 a day: strangers choose the words, and must not fill a table. On a full day, words that are there already go on counting.
+- **`pnpm operator numbers`** prints both for the last four weeks, with how many events on Explore have everything the check asks for, and what organizers call an event that fits none of our types. A page comes when somebody wants to look at it every day.
+- **Rolling out:** migration 0031 only adds columns with a default and two tables. The API before it goes on working: what it creates counts as "end was said" and "age was not". It refuses fields that it does not know, so every API process is replaced before the website goes out, and whoever goes back takes the website back first. A buyer who has not been on Explore sends nothing new, so most of them could buy even then.
+- **Limits:** whoever opens an event in a new tab, or comes back the next day by its link, counts as not from Explore. Whoever was on Explore and later opens somebody's link in the same tab counts as from it. What a process counted in its last ten seconds is lost if it is killed. Robots that search are counted too.
+  The figures read one organization after the other, which takes about a minute at 10,000 of them.
+- **Alternatives:** asking for everything before an event may be listed (a listing with a gap sells more than none), and a service for web statistics (the browser would talk to somebody else, and a law asks for consent).
+- **Proven by:** `packages/shared/src/helpers/__test__/listing-check.spec.ts`, `apps/api/test/listing-check.e2e.test.ts` and `apps/web/e2e/listing-check.spec.ts`, where an organizer fills every gap without leaving the page.
+
+### D23. How a series is built (R2.1, R2.2)
+- **Decision:** `events.series_id` and nothing else. No table for the series: it has no state of its own, only dates that belong together.
+  - The id of a series is the id of its first date. An event becomes a series when it gets a second date: `moreDates` when it is created or changed as a draft, or `POST /v1/events/:id/dates` at any time. New dates are drafts and copies: venue, prices, texts, poster, limits. 60 coming dates at most, no two at the same start.
+    Times that a further date leaves out are as far from its start as on the first.
+  - A change for all is the same change with `?dates=coming`: every coming date is changed in one transaction, each with its own audit event. Dates keep their day. Those that began at the same time of day go along with a new time, so a trek at six becomes a trek at seven, and the afternoon show keeps its times. Everything else is changed on that too. A pass is no date, so `?dates=coming` is refused for it.
+  - **Whoever changes a series locks its first date first,** also for a change of one date. What the dates may be together, and with a pass, is then checked against what is really there.
+  - On Explore, in stores, on shelves, in suggestions, in all counts, in the sitemap and in the dashboard a series is **one**.
+- **The date on a card** is the first with places that fits the question. Whether a date has places is no fact in the database that everybody may read: holds and bookings belong to the organizer. So the places of all dates of the series on a page are counted as before (kept for 30 s), and each process remembers sold out dates of series for two minutes. The question passes them over, and is asked again, twice at most, when a shown date turns out to be sold out.
+- **The drawn poster** starts from the last twelve digits of an event's id, and all dates of a series share those. So every page that knows an event also knows the poster of its series: the ticket, the order, the loading page that has only the address. The other way was to send a second id with every answer that names an event, at about 25 places. All posters that were drawn before look different now, once.
+- **A new date does not make a series new:** "New this week" and the order by newest look at the first date that went on sale. Otherwise a date added each Monday would stay on top for a year.
+- **The event page** asks for the dates apart from the event (`GET /v1/store/:store/series/:id`), so when only they fail, the rest still sells. Choosing a date changes the page in place, with what was chosen. `/<store>/series/<id>` goes on to the next date with places: that is the address for a poster and a profile.
+- **Limits:** 200,000 seats go on sale in one go, because each is a row written in one transaction. A series is one venue in the form, while the API lets a tour change it for each date: then the card names the city of the date it shows. A date of a series can show up twice in a long list when it sells out while somebody reads on.
+  Putting several drafts on sale checks the version of the one that was open. A colleague's change to another of them a moment before goes on sale unseen. That needs a version for the whole series, and waits for the first team that works like that.
+  The dates on the event's page are kept for 15 seconds, because everybody in a crowd asks for the same ones. The places of the date that is open are live as ever.
+- **Fewer places than the venue has (R2.2):** `event_sections.places`, for standing sections only. A seat has a row and a number, and which ones to leave out would be a question of its own.
+  `events.capacity` is written when a draft is saved, so that lists do not add up sections.
+- **A pass** is an event of its own in the series, with its own places (`is_pass`): ten garba nights sell 4,500 places each and the pass 500, on a ground for 5,000. Lists leave it out, and the page of each date shows it under the dates.
+  Shared places between a pass and its nights would lock ten rows for each sale. That waits for an organizer who needs it.
+  **Together they never sell more than a section holds:** whichever goes on sale last is refused with `series.pass_too_big` when the passes and the date that sells the most need more places than there are. Dates that are over do not count. So a series has no pass where its dates sell seats, because an event sells all seats of a section; the form says that before anything is typed.
+  A pass is not on Explore by itself, whatever its switch says. Its price stands on the page of the dates.
+- **What Kataar decides is about the whole series** (D21): off Explore, another type and the end of a stop reach every date, those that are over too, because a new date is a copy of any of them. A stop reaches what is not over, the pass that has begun included. Only the date that was named may be over.
+- **What was picked goes along to another date** where both have the same sections. At another venue seat 12 is another seat, so nothing goes along and the page says so.
+- **In the dashboard** a series is one row (`GET /v1/events?group=series`), and `GET /v1/events/:id/dates` lists its dates.
+- **In the form** the organizer says a pattern (days of the week, first and last date, one or more times) and reads what comes of it in one sentence, with a chip for each date to take out. Only the dates themselves are sent and kept.
+  Nothing remembers the pattern: whoever wants three months more adds dates, and a date that was moved stays moved. A pattern that lives on would have to be reconciled with every exception, as calendars do.
+- **Every change to one date of several asks** "Change only Sat 2 Jan, or all 12 coming dates?" after Save is pressed, so nobody has to know in advance that the choice exists. Leaving the question changes nothing.
+  Several drafts go on sale together, from the event's page. The form of one date only saves, because of several it would not be clear which change goes on sale with which date.
+- **Measured** with 10,000 events on sale, median of nine questions whose answer was not kept, without a series and with 170 series of 60 dates: all of India 152 and 137 ms, one city 109 and 194 ms, a search 149 and 203 ms, by price 136 and 187 ms, one category 105 and 164 ms, shelves 119 and 356 ms.
+  That is past the 150 ms of D6, so the table of its own for Explore comes at the latest with 10,000 events on sale.
+- **Rolling out:** migration 0032 only adds columns that may be empty. The API goes out before the website, as with D22.
+- **Proven by:** `apps/api/src/modules/catalog/domain/__test__/series.spec.ts`, `apps/api/test/series.e2e.test.ts`, `apps/api/test/series-on-explore.e2e.test.ts`, `apps/web/src/modules/shows/helpers/__test__/series-form.spec.ts` and `apps/web/e2e/series.spec.ts`.
+
+### D26. Who is on stage, and who pays for it (R2.5)
+- **Decision (2026-12-25):** an event has two lists, performers in the order of the bill and sponsors. Each entry has a name, a few words on what they do, and a picture; a sponsor also has a web address. 30 performers and 12 sponsors at most. All of it is optional.
+  They are written with the event, and changed at any time with `PUT /v1/events/:id/people`, always as whole lists: a bill changes until the evening itself. Activity keeps the names from before, because somebody may have bought for one of them, and beside each name its link and the id of its picture.
+- **Two people who change one bill do not undo each other.** The request takes the `version` that somebody read, like `PUT /v1/events/:id`, and answers 409 `event.changed` when it is an old one. The organizer's page compares the lists of the moment when the form was opened with what is saved now, so that a new poster or description does not stand in the way of a new name, and sends the version of what it compared.
+- **An entry keeps its id** (`event_people`, key: event and id) when the list is saved again, in another order or with a corrected name. The form sends it back. Without one, the same name is the same entry. So what comes later can refer to an entry, such as a performer's own video (step 14).
+  An id that this event does not know counts for nothing and is no error. One name can stand once in each list (`event.name_twice`).
+- **New dates of a series copy the entries, ids included.** `?dates=coming` gives every coming date the lists of the one that was changed. Somebody new gets one id for all of them, but a date that already had an entry of the same name keeps its own id for it. So an id says who it is on one event, and on two dates the same person may have two.
+- **Explore never reads `event_people`.** The names on stage are written into the event as well (`events.performer_names`), in the same transaction. Section 3 wanted a policy that opens the table to Explore. Then a second rule would have to say what "public" means, and one day the two differ: a draft would give a name away.
+  With the names in the event, whatever hides the event hides them: a draft, a stopped event, one off Explore, an organizer who waits for our yes. Sponsors are not searched: nobody looks for a show by who pays for the tea.
+- **Search:** a performer's name is one more place where a word may be found (D16). "arjun pune" finds what Arjun plays in Pune.
+- **Suggestions (D18)** have a group "Artists", three at most, after the events. They have no page of their own (`docs/listing/pm.md`, section 4), so a press searches for the name in every city. The same name at two organizers is one line: we do not know whether it is one person, and the search shows both.
+- **Pictures** go the way of the poster (D5): private upload, checked and drawn anew by the worker, `ready` before anything can show them. One picture may stand next to several names and on a poster. The worker deletes a file only when no event and no entry shows it any more. An organization can keep 5,000 (D5): a hundred events a year with 43 pictures each, and some that were replaced.
+  Without one, the page shows a sheet drawn from the entry's id, without a name on it, because the name stands beside it.
+- **A sponsor's address** is `https` only, without a user name or password in it. The page links to it with `rel="sponsored noopener noreferrer"` in a new tab. We never open it, so it cannot lead our servers anywhere. While Kataar has stopped the sales of an event (D21), its page is sent without these links: we do not lead anybody on from an event that may not be real.
+- **Rights:** as soon as somebody is named, the form says: "Add only names and pictures you have permission to use, from the person or whoever speaks for them." A person who finds themselves there presses "Report this event", "It uses my picture or name" (D21). `pnpm operator take-picture <event> "<name>"` takes the picture away wherever that organizer shows it, also from posters, and its file cannot be chosen again. Names count as people read them: two spaces or a character that nobody can see make no other name. For letters that only look the same it takes the id of the entry instead, and when nobody fits it lists the names that have a picture, with their ids.
+- **The event page** has "On stage" after the description, and "Supported by" at the end, small. From seven names on, six stand there and a press shows the rest, because the tickets come after them. Cards do not name anybody (`docs/listing/ux.md`, section 8). Search engines are told `performer` and `sponsor`.
+- **Measured** in a test database with 10,000 events on sale and 20,000 names, median of ten, with and without the names in turn on the same busy computer: a search that nobody's name fits 100 and 84 ms, one that every event fits 146 and 146 ms, "arjun pune" 135 ms and "arjun rao" (half of all events) 155 ms. Suggestions 30 to 61 ms, and 13 to 43 ms without names.
+  There is no index. A search looks at every event on sale once in any case, and D6's table replaces that. Its text has to hold the names on stage as well.
+- **Rolling out:** migration 0033 adds a table and a column with a default, and has nothing written by hand. The API before it goes on working; a new date that it adds while the new one starts has no performers. The API goes out before the website, as with D16, because the website reads the two lists from every event.
+  **Every worker is replaced before the API,** and is never taken back alone: an old one looks only at posters before it deletes a file, and would delete the pictures next to names. Whoever goes back takes the website back first, then the API, then the worker.
+- **On one date or on all:** the organizer's page asks after every change, as it does for everything else about a series (D23). What was read is compared for the date that is open. The other dates take its lists as they are.
+- **Limits:** whoever has a ticket is not told that the bill changed, and the form says so.
+- **Alternatives:** one text field for the bill (nobody can be found, given a picture or send a video), and a table of artists for all organizers (it needs one identity for each, and invites people to pose as somebody).
+- **Proven by:** `apps/api/test/people.e2e.test.ts` (ids, a series, another tenant's picture, names that leak nowhere, a picture that is taken down at the same moment), `pictures.e2e.test.ts` (one picture next to two names) and `apps/web/e2e/people.spec.ts` (with the keyboard alone, at 360 px, and two people at one bill).
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -303,11 +429,17 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | The row of categories (D19) | asked for by the owner | Built (2026-12-25) |
 | | R1.5 What a buyer has to know: age, languages, terms, gates, who sells (D8) | 8 | Built (2026-12-25) |
 | | R1.6 Pictures: the poster (D5) | 9, 10 | Built (2026-12-25) |
-| | R1.7 The city page, "How we order events" | new | |
-| | R1.8 Kataar's yes, reports, off Explore, stop a payout | new | |
-| | R1.9 The listing check | new | |
-| | R1.10 Two counts: where an order began, searches that found nothing | new | |
-| **2. Every weekend** | R2.1 Series · R2.2 fewer places than the venue · R2.3 cancel one date · R2.4 questions for outings and exhibitions · R2.5 performers and sponsors · R2.6 Outdoors and Festivals · R2.7 picked by Kataar | 11, new | |
+| | R1.7 The city page, "How we order events" (D20) | new | Built (2026-12-25) |
+| | R1.8 Kataar's yes, reports, off Explore, stop a payout (D21) | new | Built (2026-12-25) |
+| | R1.9 The listing check (D22) | new | Built (2026-12-25) |
+| | R1.10 Two counts: where an order began, searches that found nothing (D22) | new | Built (2026-12-25) |
+| **2. Every weekend** | R2.1 One event on many dates, and a pass for all of them (D23) | new | Built (2026-12-25) |
+| | R2.2 Fewer places than the venue has (D23) | new | Built (2026-12-25) |
+| | R2.3 Cancel one date | new | |
+| | R2.4 Questions for outings and exhibitions | new | |
+| | R2.5 Performers and sponsors (D26) | 11 | Built (2026-12-25) |
+| | R2.6 Outdoors and Festivals | new | |
+| | R2.7 Picked by Kataar | new | |
 | **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |
 | **4. Videos** | From the organizer, and by a performer's link | 13, 14 | |
 
@@ -368,7 +500,7 @@ API today; the language setting of the production database.
 | 3 | Does "guests" mean people on stage, or free tickets with a name? | The first is step 11, the second waits for the first guest list |
 | 4 | Who takes down a picture, also at night? | A name and a number before the first public picture. Ask a lawyer what the rules ask of us |
 | 5 | Who gives the buyer the GST invoice for a ticket? | The organizer, as the seller. Ask an accountant before step 8 |
-| 6 | Who reads reports about events, also in the evening? | The owner, with one address and one phone number, before R1.8 |
+| 6 | Who reads reports about events, also in the evening? | The owner. Built with one address, `SUPPORT_EMAIL`, that somebody has to read. **Still open: who does, and what the number is** |
 | 7 | Which city opens first, with which kinds of events? | The one where the owner can visit ten organizers. Comedy, music and workshops |
 | 8 | Are garba, festival or club organizers among the first ten? | Plan without them. Otherwise couple tickets and shared passes move up |
 
@@ -378,5 +510,5 @@ API today; the language setting of the production database.
 - How common each kind of ticket is in India is a judgement from a few listings. Tax and the duties of a marketplace come from summaries, and need an accountant and a lawyer.
 - That two buyers can stop each other in step 1, and that "sold out" can stick (D3), is read from the code and not reproduced.
 - Search in Hindi, Tamil and other scripts was read about and not tried.
-- The search at 10,000 events, on a real phone, in Safari and with a screen reader. For the suggestions the phone matters most: in Safari the keyboard lies over the page and moves it.
+- The search on a real phone, in Safari and with a screen reader. For the suggestions the phone matters most: in Safari the keyboard lies over the page and moves it.
 - What Google makes of the addresses and the event data. That needs the real domain, and its own test page.

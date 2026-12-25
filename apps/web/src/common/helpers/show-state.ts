@@ -24,7 +24,7 @@ export function showState(show: Told, now: string): ShowState {
   return available <= capacity * FEW_LEFT ? 'nearly_gone' : 'on_sale';
 }
 
-export function stateLabel(state: ShowState, { held, available, salesOpenAt, venue }: Pick<Show, 'held' | 'available' | 'salesOpenAt' | 'venue'>): string {
+export function stateLabel(state: ShowState, { held, available, salesOpenAt, stoppedBecause, venue }: Pick<Show, 'held' | 'available' | 'salesOpenAt' | 'stoppedBecause' | 'venue'>): string {
   switch (state) {
     case 'draft':
       return 'Draft';
@@ -33,7 +33,7 @@ export function stateLabel(state: ShowState, { held, available, salesOpenAt, ven
     case 'started':
       return 'Started';
     case 'closed':
-      return 'Sales closed';
+      return stoppedBecause === null ? 'Sales closed' : 'Sales stopped';
     case 'opens_later':
       return `Opens ${formatDateTime(salesOpenAt!, venue.timezone)}`;
     case 'sold_out':

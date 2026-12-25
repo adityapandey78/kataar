@@ -9,7 +9,11 @@ export interface DemoShow {
   /** What its organizer calls it, instead of a type. */
   suggestedType?: string;
   description: string;
+  /** All of them made up. */
+  people?: { performers: { name: string; role?: string }[]; sponsors: { name: string; role?: string; link?: string }[] };
   startsAt: string;
+  /** Its other dates, each with places of its own. */
+  moreDates?: string[];
   /** From the start to the end, on every day it runs: three unless it says. */
   hours?: number;
   /** On one ticket. One unless it says. */
@@ -153,6 +157,7 @@ export const SHOWS: DemoShow[] = [
   {
     name: 'Midnight Qawwali', type: 'ghazal-and-sufi', venueName: 'Rang Bhavan', city: 'Mumbai', startsAt: inDays(21, 21), doorsHours: 1, venue: playhouse, groupsSold: 24,
     description: 'Nine singers and a night that ends when they do. The first half is seated, the second rarely stays that way.',
+    people: { performers: [{ name: 'Zoya Mirani', role: 'Voice' }, { name: 'Brothers of the Seventh Lane', role: 'Voices and harmonium' }, { name: 'Kabir Thale', role: 'Tabla' }], sponsors: [{ name: 'Half Past Chai', role: 'Tea in the interval', link: 'https://chai.example' }] },
   },
   {
     name: 'Holi on the Roof', type: 'holi', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(70, 16), venue: standingRoom(250, 99_900), groupsSold: 0, draft: true,
@@ -172,6 +177,10 @@ export const HARBOUR_SHOWS: DemoShow[] = [
   {
     name: 'Lantern Tide', type: 'music-festivals', venueName: 'Long Jetty', city: 'Goa', startsAt: inDays(63, 17), hours: 7, doorsHours: 1, venue: lawn, groupsSold: 0, orders: { tickets: 9, each: 3 },
     description: 'A thousand paper lanterns, six bands and one long table by the water. The deck includes dinner. Runs from sunset to midnight.',
+    people: {
+      performers: ['Salt Radio', 'The Paper Boats', 'Zoya Mirani', 'Low Tide Brass', 'Monsoon Postcards', 'Kites After Dark', 'DJ Farola'].map((name) => ({ name })),
+      sponsors: [{ name: 'Lighthouse Biscuits', link: 'https://biscuits.example' }, { name: 'Ferry Shed Records' }],
+    },
   },
   {
     name: 'Catch and Cook Morning', type: 'cooking', venueName: 'Ferry Shed Kitchen', city: 'Goa', startsAt: inDays(12, 8), venue: standingRoom(20, 280_000), groupsSold: 0, orders: { tickets: 18, each: 3 },
@@ -210,7 +219,15 @@ export const THIRD_BELL_SHOWS: DemoShow[] = [
   },
 ];
 
+/** The same day and time in each of the weeks after this one. */
+const weeklyAfter = (first: string, weeks: number) => Array.from({ length: weeks }, (_, week) => new Date(Date.parse(first) + (week + 1) * 7 * 86_400_000).toISOString());
+const SATURDAY = nextWeekend(6, 6);
+
 export const SLOW_HANDS_SHOWS: DemoShow[] = [
+  {
+    name: 'Fog Fort Trek', type: 'treks', venueName: 'Fog Fort Base Village', city: 'Lonavala', startsAt: SATURDAY, moreDates: weeklyAfter(SATURDAY, 11), hours: 8, venue: standingRoom(30, 149_900), groupsSold: 0, orders: { tickets: 12, each: 3 },
+    description: 'Up through the clouds to an old fort and back before the evening. Tea at the top, lunch in the village. Easy enough for a first trek.',
+  },
   {
     name: 'Block Print in a Morning', type: 'art-and-craft', venueName: 'Indigo Yard', city: 'Jaipur', startsAt: nextWeekend(7, 10), venue: standingRoom(24, 180_000), groupsSold: 0, orders: { tickets: 8, each: 2 },
     description: 'Carve a small block, mix your own indigo and print two metres of cotton to take home. No experience needed.',

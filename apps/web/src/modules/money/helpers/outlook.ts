@@ -1,4 +1,4 @@
-import { MIN_PAYOUT_MINOR, PAYOUT_COOLING_HOURS, PAYOUT_CURRENCY } from '@kataar/shared';
+import { mayLeave, MIN_PAYOUT_MINOR, PAYOUT_COOLING_HOURS, PAYOUT_CURRENCY } from '@kataar/shared';
 import { formatDayTime, formatMoney } from '@/common/helpers/format';
 import { PAYOUT_ZONE, payoutDay } from '@/common/helpers/payout-day';
 import type { Account, Payouts } from '@/modules/money/services/payouts-api';
@@ -16,7 +16,9 @@ export const coolingEndsText = (account: Account) => formatDayTime(coolingEnds(a
 /** What is not paid out yet, and the one thing worth knowing about it. */
 export function outlook({ now, account, upcoming }: Pick<Payouts, 'now' | 'account' | 'upcoming'>): { amountMinor: number; text: string } {
   const amountMinor = total(upcoming);
-  const due = total(upcoming.filter(({ payableAt }) => payableAt <= now));
+  // What Kataar holds back leaves later than it says, but refunds of it are taken off all the same
+  const free = upcoming.filter((row) => mayLeave(row.stopped, row.amountMinor));
+  const due = total(free.filter(({ payableAt }) => payableAt <= now));
   return { amountMinor, text: textFor() };
 
   function textFor(): string {
@@ -33,7 +35,7 @@ export function outlook({ now, account, upcoming }: Pick<Payouts, 'now' | 'accou
     if (isCooling(account, now)) return `The bank details are new, so nothing leaves before ${coolingEndsText(account)}.`;
     if (due >= MIN_PAYOUT_MINOR) return `${rupees(due)} goes with the next payout. They are made every morning.`;
     if (due > 0) return `${rupees(due)} waits until at least ${rupees(MIN_PAYOUT_MINOR)} is due.`;
-    const next = upcoming.find(({ payableAt }) => payableAt > now);
+    const next = free.find(({ payableAt }) => payableAt > now);
     return next ? `Nothing is due yet. The first of it can leave from ${payoutDay(next.payableAt)}.` : 'Nothing is due yet.';
   }
 }

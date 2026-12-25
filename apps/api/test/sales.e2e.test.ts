@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AuditLog, Json, MoneyView, MyTickets, OrderList, OrderView, Receipt, SalesReport, ShowList, ShowSales } from '@kataar/shared';
+import type { AuditLog, Json, MoneyView, MyTickets, OrderList, OrderView, Receipt, SalesReport, ShowDates, ShowList, ShowSales } from '@kataar/shared';
 import { type Checkout, type CheckoutDriver, eventually, HOLD_TTL_SECONDS, openTestStore, orderRefOf, type TestStore } from '@test/checkout-driver.js';
 import { eventFor, publishedEvent, type PublishedEvent, smallTheatre, standingClub, type VenueResponse } from '@test/fixtures.js';
 import { type Client, createOrganizer, inviteMember, type Organizer, ownerQuery, seedOrganizations, signUp, type TestApp, uniqueEmail } from '@test/support.js';
@@ -131,6 +131,25 @@ describe('what an organizer and a buyer read (e2e)', () => {
       t.clock.advance(2 * HOUR);
       expect(names(await read<ShowList>(seller, '/v1/events'))).toEqual([]);
       expect(names(await read<ShowList>(seller, '/v1/events?when=over'))).toEqual(['Festival']);
+    });
+
+    it('adds up what the dates of a series took, and tells gate staff nothing of it', async () => {
+      const seller = await createOrganizer(t, 'every-week');
+      const venue = (await seller.api('POST', '/v1/venues', smallTheatre)).json<VenueResponse>();
+      const [first, second, third] = [7, 14, 21].map((days) => daysFromNow(t, days));
+      const event = (await seller.api('POST', '/v1/events', eventFor(venue, { name: 'Every Week', startsAt: first, moreDates: [{ startsAt: second }, { startsAt: third }] }))).json<PublishedEvent['event']>();
+      await seller.api('POST', `/v1/events/${event.id}/publish?dates=coming`);
+      const dates = (await read<ShowDates>(seller, `/v1/events/${event.id}/dates`)).shows;
+      const buyer = await signUp(t, uniqueEmail('twice'), 'Twice');
+      for (const { id } of dates.slice(1)) await buy(buyer, { venue, event: { ...event, id } }, { seller });
+      const [row, ...others] = (await read<ShowList>(seller, '/v1/events?group=series')).shows;
+      expect(others).toEqual([]);
+      expect(row).toMatchObject({ dates: 3, sold: 4, sales: { grossMinor: 4 * 250_000, currency: 'INR' } });
+      const staff = await inviteMember(t, seller, 'gate_staff');
+      for (const path of ['/v1/events?group=series', `/v1/events/${event.id}/dates`]) {
+        const { shows } = await read<ShowDates>(staff, path);
+        expect(shows.map(({ sales }) => sales)).toEqual(shows.map(() => null));
+      }
     });
 
     it('shows gate staff the places but no money, orders or buyers', async () => {

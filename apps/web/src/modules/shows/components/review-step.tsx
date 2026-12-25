@@ -7,7 +7,10 @@ import { WhenLines } from '@/common/components/when-lines';
 import { ageInWords } from '@/common/helpers/age';
 import { languagesInWords } from '@/common/helpers/languages';
 import { formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
+import { PeopleLines } from '@/modules/shows/components/people-lines';
 import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { peopleBody } from '@/modules/shows/helpers/people-form';
+import { datesInWords, datesOf } from '@/modules/shows/helpers/series-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
 import { salesEndWords } from '@/modules/shows/helpers/times-words';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
@@ -18,16 +21,21 @@ const SECTIONS_NAMED = 4;
 
 interface Props {
   form: EventForm;
+  isPass: boolean;
   venue: Venue;
   seed: string;
   /** Said under the poster. */
   note: ReactNode;
+  /** What its listing still misses. */
+  check: ReactNode;
   onChange(step: Step): void;
 }
 
-export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
+export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }: Props) {
   const types = ticketTypes(form, venue);
-  const worth = ifAllSell(types);
+  const dates = form.shape === 'series' ? datesOf(form).length : 1;
+  const places = plural(placesOf(types.flatMap(({ sections }) => sections)), 'place');
+  const worth = ifAllSell(types) * dates;
   return (
     <div className="grid gap-9">
       <div className="lg:hidden">
@@ -38,10 +46,12 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
         <p className="display text-[2.25rem] !leading-none break-words">{form.name.trim()}</p>
         <p className="mt-3 text-lg">{typeLabel(form.type)}</p>
         <p className="figures text-lg">
-          <WhenLines event={timesToSend(form, venue.timezone)} timezone={venue.timezone} night />
+          {form.shape === 'series' ? datesInWords(form) : <WhenLines event={timesToSend(form, venue.timezone)} timezone={venue.timezone} night />}
         </p>
         <p className="text-lg">{[ageInWords(wholeNumber(form.minAge, MAX_AGE)), form.languages.length > 0 && `In ${languagesInWords(form.languages)}`].filter(Boolean).join('. ')}</p>
+        <p className="text-lg">{whereBought(form, isPass)}</p>
         {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
+        <PeopleLines {...peopleBody(form.people)} />
         {form.terms.trim() && (
           <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">
             <strong className="block text-ink">Terms</strong>
@@ -72,7 +82,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
           ))}
         </ul>
         <p className="figures mt-4 text-lg leading-snug">
-          <strong>{plural(venue.capacity, 'place')}.</strong> {worth > 0 ? `${formatMoney(worth, CURRENCY)} if every ticket sells, before Kataar's fee.` : 'All of them free.'}
+          <strong>{dates > 1 ? `${plural(dates, 'date')} with ${places} each` : places}.</strong> {worth > 0 ? `${formatMoney(worth, CURRENCY)} if every ticket sells, before Kataar's fee.` : 'All of them free.'}
         </p>
         <p className="mt-1 text-mute">
           {limitWords(form.maxTickets, form.limitPerPerson ? form.maxPerPerson : null)} Buyers have {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.
@@ -81,6 +91,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
       <Part title="Sales" step="tickets" onChange={onChange}>
         <Sales form={form} venue={venue} />
       </Part>
+      <div className="border-t border-line pt-6">{check}</div>
     </div>
   );
 }
@@ -90,7 +101,7 @@ function Sales({ form, venue }: { form: EventForm; venue: Venue }) {
   return (
     <>
       <p className="figures text-lg font-bold">{opening === null ? 'Sales open as soon as it is on sale' : `Sales open ${formatDayTime(new Date(opening).toISOString(), venue.timezone)}`}</p>
-      <p className="figures text-lg font-bold">They end {salesEndWords({ salesEndAt: null, ...timesToSend(form, venue.timezone) }, venue.timezone)}</p>
+      <p className="figures text-lg font-bold">They end {salesEndWords({ salesEndAt: null, ...timesToSend(form, venue.timezone) }, venue.timezone)}{form.shape === 'series' && ', date by date'}</p>
       <p className="text-mute">{roomWords(form.waitingRoom, opening !== null)}</p>
     </>
   );
@@ -121,4 +132,9 @@ function Part({ title, step, onChange, children }: { title: string; step: Step; 
       {children}
     </section>
   );
+}
+
+function whereBought({ onExplore }: EventForm, isPass: boolean): string {
+  if (isPass) return 'Buyers find it on the page of the dates';
+  return onExplore ? 'On Explore' : 'Not on Explore, only for people with your link';
 }

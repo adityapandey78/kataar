@@ -32,14 +32,37 @@ export interface ChangedEvent {
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** Left out: all ages. */
   minAge?: number;
+  /** Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking. */
+  allAges?: boolean;
   /** What is spoken or sung. */
   languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   /** House rules in your own words. Buyers see them before they pay. */
   terms?: string;
+  /** Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture. */
+  performers?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+  }[];
+  /** Who pays for it. They stand at the end of the page. */
+  sponsors?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+    link?: string | null;
+  }[];
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
   endsAt?: string;
+  /** Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start. */
+  endIsGuess?: boolean;
   /** When people may come in, at most a day before the start. */
   doorsAt?: string;
   /** How long a buyer has to pay. */
@@ -53,6 +76,8 @@ export interface ChangedEvent {
   salesEndAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
+  /** Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it. */
+  onExplore?: boolean;
   ticketTypes: {
     name: string;
     /** In the currency's smallest unit, such as paise. */
@@ -60,6 +85,19 @@ export interface ChangedEvent {
     /** ISO 4217, such as INR. */
     currency: string;
     sectionIds: string[];
+  }[];
+  /** Standing sections that sell fewer places than they have. */
+  sectionLimits?: {
+    sectionId: string;
+    places: number;
+  }[];
+  /** The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them. */
+  moreDates?: {
+    startsAt: string;
+    /** This and the two below, left out: as far from the start as on the first date. Null: none. */
+    endsAt?: string | null;
+    doorsAt?: string | null;
+    salesEndAt?: string | null;
   }[];
   /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
   version?: string;
@@ -144,10 +182,31 @@ export interface Event {
   suggestedType: string | null;
   /** Null: all ages. */
   minAge: number | null;
+  /** Somebody has said so. */
+  allAges: boolean;
   languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   terms: string | null;
+  performers: {
+    /** Stays when you send it back with the list. */
+    id: string;
+    name: string;
+    role: string | null;
+    /** Null: we draw one. */
+    picture: Picture | null;
+  }[];
+  sponsors: {
+    /** Stays when you send it back with the list. */
+    id: string;
+    name: string;
+    role: string | null;
+    /** Null: we draw one. */
+    picture: Picture | null;
+    link: string | null;
+  }[];
   startsAt: string;
   endsAt: string | null;
+  /** The end was filled in, and nobody has said yet that it is right. */
+  endIsGuess: boolean;
   doorsAt: string | null;
   status: 'draft' | 'on_sale' | 'closed';
   holdTtlSeconds: number;
@@ -156,6 +215,14 @@ export interface Event {
   salesOpenAt: string | null;
   salesEndAt: string | null;
   waitingRoom: boolean;
+  onExplore: boolean;
+  /** `waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason. */
+  explore: {
+    state: 'shown' | 'waiting' | 'not_yet' | 'off' | 'taken_off';
+    reason: string | null;
+  };
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
   publishedAt: string | null;
   createdAt: string;
   /** Differs after every change. */
@@ -169,6 +236,14 @@ export interface Event {
     currency: string;
     sectionIds: string[];
   }[];
+  sectionLimits: {
+    sectionId: string;
+    places: number;
+  }[];
+  /** The same for all dates of one event. Null: it has only one. */
+  seriesId: string | null;
+  /** One ticket for all dates of its series. */
+  isPass: boolean;
 }
 
 export interface EventRow {
@@ -182,11 +257,24 @@ export interface EventRow {
   poster: Picture | null;
   startsAt: string;
   endsAt: string | null;
+  /** Null: it has only one date. */
+  seriesId: string | null;
+  /** One ticket for all dates of its series. */
+  isPass: boolean;
+  /** So many dates this row stands for: the numbers are of all of them, and the rest is of this one. */
+  dates: number;
   status: 'draft' | 'on_sale' | 'closed';
   publishedAt: string | null;
   salesOpenAt: string | null;
   salesEndAt: string | null;
   waitingRoom: boolean;
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
+  /** `waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason. */
+  explore: {
+    state: 'shown' | 'waiting' | 'not_yet' | 'off' | 'taken_off';
+    reason: string | null;
+  };
   venue: {
     name: string;
     /** IANA, such as Asia/Kolkata. */
@@ -236,14 +324,37 @@ export interface NewEvent {
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** Left out: all ages. */
   minAge?: number;
+  /** Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking. */
+  allAges?: boolean;
   /** What is spoken or sung. */
   languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   /** House rules in your own words. Buyers see them before they pay. */
   terms?: string;
+  /** Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture. */
+  performers?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+  }[];
+  /** Who pays for it. They stand at the end of the page. */
+  sponsors?: {
+    /** Of an entry that the event has already, so that it stays the same one under another name. */
+    id?: string;
+    name: string;
+    role?: string | null;
+    /** A picture that is `ready`. Null: none. Left out: as it is. */
+    pictureId?: string | null;
+    link?: string | null;
+  }[];
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
   endsAt?: string;
+  /** Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start. */
+  endIsGuess?: boolean;
   /** When people may come in, at most a day before the start. */
   doorsAt?: string;
   /** How long a buyer has to pay. */
@@ -257,6 +368,8 @@ export interface NewEvent {
   salesEndAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
+  /** Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it. */
+  onExplore?: boolean;
   ticketTypes: {
     name: string;
     /** In the currency's smallest unit, such as paise. */
@@ -265,6 +378,21 @@ export interface NewEvent {
     currency: string;
     sectionIds: string[];
   }[];
+  /** Standing sections that sell fewer places than they have. */
+  sectionLimits?: {
+    sectionId: string;
+    places: number;
+  }[];
+  /** The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them. */
+  moreDates?: {
+    startsAt: string;
+    /** This and the two below, left out: as far from the start as on the first date. Null: none. */
+    endsAt?: string | null;
+    doorsAt?: string | null;
+    salesEndAt?: string | null;
+  }[];
+  /** One date of a series. This event is then a ticket for all of them: it stands beside the dates to choose from, and on no list. Set places aside for it with `sectionLimits`, here and on the dates. */
+  passFor?: string;
 }
 
 export interface NewHold {
@@ -273,6 +401,8 @@ export interface NewHold {
     sectionId: string;
     quantity: number;
   }[];
+  /** Only for buyers, and only counted: they had been on Explore. */
+  fromExplore?: boolean;
 }
 
 export interface NewPicture {
@@ -437,6 +567,8 @@ export interface Payouts {
     /** In the currency's smallest unit, such as paise. */
     amountMinor: number;
     payableAt: string;
+    /** It waits until Kataar has settled a matter with the event. */
+    stopped: boolean;
   }[];
   payouts: {
     id: string;
@@ -661,6 +793,7 @@ class Venues {
       id: string;
       name: string;
       city: string | null;
+      address: string | null;
       /** IANA, such as Asia/Kolkata. */
       timezone: string;
       capacity: number;
@@ -740,6 +873,8 @@ class Events {
     limit?: number;
     cursor?: string;
     when?: 'upcoming' | 'draft' | 'over';
+    /** One row for all dates of a series that are on this list. Left out: one for each date. */
+    group?: 'series';
   } = {}, options?: RequestOptions): Promise<{
     now: string;
     shows: EventRow[];
@@ -760,8 +895,45 @@ class Events {
   }
 
   /** Replace a draft. */
-  change(id: string, body: ChangedEvent, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}`, { body, ...options });
+  change(id: string, body: ChangedEvent, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}`, { body, query, ...options });
+  }
+
+  /**
+   * List all dates of an event and how each sells.
+   * Drafts and passes too. An event with one date is the only one on its list.
+   */
+  dates(id: string, options?: RequestOptions): Promise<{
+    now: string;
+    shows: EventRow[];
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/dates`, { ...options });
+  }
+
+  /**
+   * Put the same event on more dates.
+   * As drafts, with its details, sections and prices. An event with one date becomes a series.
+   */
+  addDates(id: string, body: {
+    dates: {
+      startsAt: string;
+      /** This and the two below, left out: as far from the start as on the first date. Null: none. */
+      endsAt?: string | null;
+      doorsAt?: string | null;
+      salesEndAt?: string | null;
+    }[];
+  }, options?: RequestOptions): Promise<{
+    seriesId: string;
+    /** Drafts, by when they start. */
+    added: {
+      id: string;
+      startsAt: string;
+    }[];
+  }> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/dates`, { body, ...options });
   }
 
   /**
@@ -771,18 +943,27 @@ class Events {
   publish(id: string, body: {
     /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
     version?: string;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('POST', `/v1/events/${part(id)}/publish`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/publish`, { body, query, ...options });
   }
 
   /** Stop selling. */
-  close(id: string, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('POST', `/v1/events/${part(id)}/close`, { ...options });
+  close(id: string, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/close`, { query, ...options });
   }
 
   /** Sell again. */
-  reopen(id: string, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('POST', `/v1/events/${part(id)}/reopen`, { ...options });
+  reopen(id: string, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/reopen`, { query, ...options });
   }
 
   /**
@@ -793,8 +974,24 @@ class Events {
     /** Null: at once. */
     salesOpenAt: string | null;
     waitingRoom: boolean;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/opening`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/opening`, { body, query, ...options });
+  }
+
+  /**
+   * Say when an event ends, also while on sale.
+   * Once: for an event that does not say it, or whose end was only a guess (`endIsGuess`). Send the same end to say that it is right.
+   */
+  changeEnd(id: string, body: {
+    endsAt: string;
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/end`, { body, query, ...options });
   }
 
   /**
@@ -805,15 +1002,21 @@ class Events {
     type?: EventType;
     /** What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it. */
     suggestedType?: string;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/type`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/type`, { body, query, ...options });
   }
 
   /** Change the description, also while on sale. */
   describe(id: string, body: {
     description: string | null;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/description`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/description`, { body, query, ...options });
   }
 
   /**
@@ -823,8 +1026,93 @@ class Events {
   changePoster(id: string, body: {
     /** Null: we draw a poster again. */
     pictureId: string | null;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/poster`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/poster`, { body, query, ...options });
+  }
+
+  /**
+   * Change who is on stage and who pays for it, also while on sale.
+   * Send both lists whole: whoever is not in them is gone. Send the `id` of each entry back, and it stays the same one under another name.
+   */
+  changePeople(id: string, body: {
+    /** Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture. */
+    performers: {
+      /** Of an entry that the event has already, so that it stays the same one under another name. */
+      id?: string;
+      name: string;
+      role?: string | null;
+      /** A picture that is `ready`. Null: none. Left out: as it is. */
+      pictureId?: string | null;
+    }[];
+    /** Who pays for it. They stand at the end of the page. */
+    sponsors: {
+      /** Of an entry that the event has already, so that it stays the same one under another name. */
+      id?: string;
+      name: string;
+      role?: string | null;
+      /** A picture that is `ready`. Null: none. Left out: as it is. */
+      pictureId?: string | null;
+      link?: string | null;
+    }[];
+    /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
+    version?: string;
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/people`, { body, query, ...options });
+  }
+
+  /**
+   * Show an event on Explore or not, also while on sale.
+   * Its page and its link stay as they are.
+   */
+  changeExplore(id: string, body: {
+    onExplore: boolean;
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/explore`, { body, query, ...options });
+  }
+
+  /** Where people find an event on Explore. */
+  onExplore(id: string, options?: RequestOptions): Promise<{
+    /** Null while Explore does not show it. `explore` of the event says why. */
+    place: {
+      city: string | null;
+      /** At the top of the city's page. Null: it fits no shelf at the moment. */
+      top: {
+        shelf: 'weekend' | 'fresh';
+        miss: {
+          why: 'few_events';
+          /** On sale in this city. */
+          events: number;
+        } | {
+          why: 'sold_out';
+        } | {
+          why: 'missing';
+          parts: ('poster' | 'about' | 'address')[];
+        } | {
+          why: 'yours';
+          events: {
+            id: string;
+            name: string;
+          }[];
+        } | {
+          why: 'full';
+          /** Others that start earlier. */
+          events: number;
+        } | {
+          why: 'short';
+        } | null;
+      } | null;
+    } | null;
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/explore`, { ...options });
   }
 
   /**
@@ -834,22 +1122,46 @@ class Events {
   changeRules(id: string, body: {
     /** Null: all ages. */
     minAge: number | null;
+    /** Somebody has said that everybody may come. Left out, with no age: as it was. */
+    allAges?: boolean;
     languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
     terms: string | null;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/rules`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/rules`, { body, query, ...options });
   }
 
   /** How one event sells, section by section. */
   sales(id: string, options?: RequestOptions): Promise<{
     now: string;
+    performers: {
+      /** Stays when you send it back with the list. */
+      id: string;
+      name: string;
+      role: string | null;
+      /** Null: we draw one. */
+      picture: Picture | null;
+    }[];
+    sponsors: {
+      /** Stays when you send it back with the list. */
+      id: string;
+      name: string;
+      role: string | null;
+      /** Null: we draw one. */
+      picture: Picture | null;
+      link: string | null;
+    }[];
     show: EventRow;
     doorsAt: string | null;
+    endIsGuess: boolean;
     description: string | null;
     category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
     type: EventType | null;
     suggestedType: string | null;
     minAge: number | null;
+    allAges: boolean;
     languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
     terms: string | null;
     holdTtlSeconds: number;
@@ -869,6 +1181,13 @@ class Events {
       /** ISO 4217, such as INR. */
       currency: string;
     }[];
+    place: {
+      venueId: string;
+      city: string | null;
+      address: string | null;
+    };
+    /** Of the tickets sold, those whose buyers had been on Explore first. */
+    fromExplore: number;
     money: Receipt | null;
   }> {
     return this.#client.request('GET', `/v1/events/${part(id)}/sales`, { ...options });

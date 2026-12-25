@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Locator, type Page, request } from '@playwright/test';
 import type { EventCategory, EventType, Json, RoomFigures, RoomView } from '@kataar/shared';
-import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
+import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, OPERATOR_URL, WEB_URL } from '@e2e/addresses';
 import { theatre } from '@e2e/venues';
 
 export const uniqueEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
 
-/** The text of the newest mail to an address, once it has arrived. */
-export async function lastMailTo(email: string): Promise<string> {
+/** The text of the newest mail to an address about something, once it has arrived. Kataar writes to organizers at moments of its own, so the newest of all may be any. */
+export async function lastMailTo(email: string, about: string): Promise<string> {
   const mail = await request.newContext({ baseURL: MAILPIT_URL });
   let id: string | undefined;
   await expect
     .poll(async () => {
-      const found = (await (await mail.get('/api/v1/search', { params: { query: `to:"${email}"` } })).json()) as { messages: { ID: string }[] };
+      const found = (await (await mail.get('/api/v1/search', { params: { query: `to:"${email}" subject:"${about}"` } })).json()) as { messages: { ID: string }[] };
       id = found.messages[0]?.ID;
       return id;
     })
@@ -27,10 +27,10 @@ const usedCodes = new Set<string>();
 
 async function freshCode(email: string): Promise<string> {
   let code = '';
-  // Mail is sent after the answer, and an earlier code, link or notice may still be the newest one
+  // Mail is sent after the answer, and an earlier code may still be the newest one
   await expect
     .poll(async () => {
-      code = codeIn(await lastMailTo(email));
+      code = codeIn(await lastMailTo(email, 'sign-in code'));
       return code !== '' && !usedCodes.has(code);
     })
     .toBe(true);
@@ -66,13 +66,24 @@ interface ShowSettings {
   city?: string;
   salesOpenAt?: string;
   waitingRoom?: boolean;
+  startsAt?: string;
+  /** More dates of the same event, on sale too. */
+  moreDates?: string[];
+  /** When we think it ends. Nobody has said so. */
+  guessedEnd?: string;
+  /** Kataar has not looked at this organizer yet. */
+  unchecked?: boolean;
+  /** How many places of the floor are sold, when not all of them. */
+  floorPlaces?: number;
+  /** More of their events at the same place, on sale too. */
+  also?: { name: string; startsAt?: string; endsAt?: string; salesEndAt?: string }[];
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, floorPlaces, also = [] }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
-  const slug = `show-${randomUUID().slice(0, 8)}`;
+  const slug = `${unchecked ? 'unchecked' : 'show'}-${randomUUID().slice(0, 8)}`;
   await post(api, '/v1/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
   await post(api, '/v1/auth/sign-in/email-otp', { email, otp: await freshCode(email) });
   await post(api, '/v1/auth/update-user', { name: 'Organizer' });
@@ -84,23 +95,36 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     stage,
     sections: sections.map(({ priceMinor: _price, ...section }) => section),
   });
-  const event = await post<{ id: string }>(api, '/v1/events', {
+  const facts = {
     venueId: venue.id,
-    name,
     category,
     type,
-    startsAt: '2030-01-15T14:30:00.000Z',
     salesOpenAt,
     waitingRoom,
+    ...(guessedEnd && { endsAt: guessedEnd, endIsGuess: true }),
+    ...(floorPlaces && { sectionLimits: [{ sectionId: venue.sections.find((section) => section.name === 'Floor')?.id, places: floorPlaces }] }),
     ticketTypes: [...Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor)].map(([priceMinor, group]) => ({
       name: group.length > 1 ? `Tier ${priceMinor}` : group[0]![1].name,
       priceMinor: free ? 0 : priceMinor,
       currency: 'INR',
       sectionIds: group.map(([i]) => venue.sections[i]?.id),
     })),
-  });
-  await post(api, `/v1/events/${event.id}/publish`);
-  return { organizer: api, email, eventId: event.id, slug, name, path: `/${slug}/events/${event.id}` };
+  };
+  const [event] = await Promise.all(
+    [{ name, startsAt }, ...also].map(async (one) => {
+      const more = one.name === name ? { moreDates: moreDates.map((date) => ({ startsAt: date })) } : {};
+      const made = await post<{ id: string }>(api, '/v1/events', { startsAt, ...facts, ...more, ...one });
+      await post(api, `/v1/events/${made.id}/publish?dates=coming`);
+      return made;
+    }),
+  );
+  return { organizer: api, email, eventId: event!.id, slug, name, path: `/${slug}/events/${event!.id}` };
+}
+
+/** Kataar decides something, as with `pnpm operator`. */
+export async function kataarDecides(...words: string[]): Promise<void> {
+  const answer = await fetch(OPERATOR_URL, { method: 'POST', body: JSON.stringify(words) });
+  expect(answer.ok, await answer.text()).toBe(true);
 }
 
 /** The organizer lets sales open now, or at another time. */
@@ -247,6 +271,14 @@ export async function choose(page: Page, list: string, option: string, word?: st
   await popup.getByRole('option', { name: new RegExp(`^${option}`) }).click();
 }
 
+/** Picks a day from our own calendar, which opens at this month. */
+export async function chooseDay(page: Page, label: string, day: number, { nextMonth = false } = {}): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  await popupOpened(page);
+  if (nextMonth) await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
+}
+
 /** Somebody else takes these seats of the Stalls, counted from A1 on. The organizer can hold seats at once only one time. */
 export async function takeSeats({ organizer, slug, eventId }: Show, from: number, to: number): Promise<void> {
   const event = `/v1/store/${slug}/events/${eventId}`;
@@ -331,4 +363,19 @@ export async function moveFingers(page: Page, fingers: [from: Finger, to: Finger
   }
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await touch.detach();
+}
+
+/** A picture as a camera would send it, drawn by the browser itself. */
+export async function pictureOf(page: Page, width: number, height: number) {
+  const data = await page.evaluate(
+    ([w, h]) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const paint = canvas.getContext('2d')!;
+      paint.fillStyle = '#0a7';
+      paint.fillRect(0, 0, w!, h!);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    },
+    [width, height],
+  );
+  return { name: 'poster.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
 }

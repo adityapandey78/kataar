@@ -1,4 +1,5 @@
-import { type Dispatch, type SetStateAction, useId } from 'react';
+import { type Dispatch, type SetStateAction, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { asBuyerPays, type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
@@ -6,10 +7,11 @@ import { Field } from '@/common/components/field';
 import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { BOOKING_FEE } from '@/common/constants/booking-fee';
-import { formatMoney, plural } from '@/common/helpers/format';
+import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { OpeningFields } from '@/modules/shows/components/opening-fields';
 import { SalesEndFields } from '@/modules/shows/components/sales-end-fields';
-import { CURRENCY, type EventForm, pricesBack, priceToMinor, type TicketRow, ticketRows, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { firstDayOf } from '@/modules/shows/helpers/form-times';
+import { canSellFewer, CURRENCY, type EventForm, pricesBack, priceToMinor, type TicketRow, ticketRows, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { samePrice } from '@/modules/shows/helpers/says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import type { Venue } from '@/modules/shows/services/shows-api';
@@ -74,6 +76,16 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
                     />
                   )}
                 </div>
+                {canSellFewer(row.section) && (
+                  <FewerPlaces
+                    section={row.section.name}
+                    most={row.most}
+                    typed={form.places[row.section.id]}
+                    error={errors[`places:${row.section.id}`]}
+                    onChange={(places) => change((now) => ({ places: { ...now.places, [row.section.id]: places } }))}
+                    onBlur={() => leaveField(`places:${row.section.id}`)}
+                  />
+                )}
                 {index === 0 && rows.length > 1 && !form.free && (
                   <TextButton className="mt-2" disabled={!row.price.trim()} onClick={() => priceForAll(row.price)}>
                     Use this price for all
@@ -101,10 +113,35 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
         <Select label="Time to pay" value={String(form.holdSeconds)} options={payOptions(form.holdSeconds)} hint="Seats go back on sale after this." onChange={(value) => change({ holdSeconds: Number(value) })} />
       </div>
       <div className="mt-3 grid gap-6 border-t border-line pt-7">
-        <OpeningFields form={form} errors={errors} change={change} leaveField={leaveField} latest={form.date} hourCycle={hourCycle} />
+        <OpeningFields form={form} errors={errors} change={change} leaveField={leaveField} latest={firstDayOf(form)} hourCycle={hourCycle} />
         <SalesEndFields form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={hourCycle} />
       </div>
     </>
+  );
+}
+
+/** A part of a section can be kept back: for the band's guests, or because the ground takes fewer tonight. */
+function FewerPlaces({ section, most, typed, error, onChange, onBlur }: { section: string; most: number; typed: string | undefined; error?: string; onChange(places: string): void; onBlur(): void }) {
+  const [open, setOpen] = useState(typed !== undefined);
+  const field = useRef<HTMLDivElement>(null);
+  if (!open) {
+    return (
+      <TextButton
+        className="mt-2 mr-6"
+        aria-label={`Sell fewer places of ${section}`}
+        onClick={() => {
+          flushSync(() => setOpen(true));
+          field.current?.querySelector('input')?.focus();
+        }}
+      >
+        Sell fewer places
+      </TextButton>
+    );
+  }
+  return (
+    <div ref={field} className="mt-4 max-w-xs">
+      <Field label="Places to sell" value={typed ?? ''} inputMode="numeric" autoComplete="off" className="figures" hint={`Empty: all ${formatCount(most)}.`} error={error} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />
+    </div>
   );
 }
 

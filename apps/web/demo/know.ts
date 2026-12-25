@@ -60,6 +60,14 @@ function termsOf({ category }: Told): string | null {
   }
 }
 
+/** A shelf of a large city has room for events that say enough about themselves. Only for the demo's own words, never for what somebody typed. */
+export async function sayMore(db: Database, descriptions: string[]): Promise<void> {
+  await db.query('update events set description = description || $2 where description = any($1) and length(description) < 100', [
+    [...new Set(descriptions)],
+    ' Come alone or bring everyone you know. The way there, the times and what to bring stand on this page and on your ticket.',
+  ]);
+}
+
 /** What buyers of the demo's events have to know. At every start, for whatever does not have it yet, so that older databases get it as well. */
 export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
   const { rows: events } = await db.query<Told>(
@@ -73,6 +81,18 @@ export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
      from jsonb_to_recordset($1::jsonb) as told(id uuid, min_age int, languages text[], terms text) where events.id = told.id`,
     [JSON.stringify(told)],
   );
+  // Three of four have said it, and the listing check asks the others
+  await db.query(
+    `update events set all_ages = true from organization where organization.id = events.org_id and slug = any($1)
+     and min_age is null and not all_ages and abs(hashtext(events.id::text)) % 4 > 0`,
+    [slugs],
+  );
+  // One buyer of three had been on Explore first
+  await db.query(
+    `update holds set from_explore = true from organization where organization.id = holds.org_id and slug = any($1)
+     and buyer_id is not null and not from_explore and abs(hashtext(holds.id::text)) % 3 = 0`,
+    [slugs],
+  );
   await db.query(
     `update venues set address = 1 + abs(hashtext(venues.name)) % 180 || ', ' || ($2::text[])[1 + abs(hashtext(venues.name || venues.city)) % 8] || ', ' || venues.city
      from organization where organization.id = venues.org_id and slug = any($1) and address is null and venues.city is not null`,
@@ -83,6 +103,12 @@ export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
     `insert into organizer_profiles (org_id, legal_name, address, email, phone, gstin, updated_at)
      select id, name || ' Private Limited', '4, Lamp Street, Mumbai 400001', 'hello@' || slug || '.test', '+91 22 5550 0100', '27ABCDE1234F1Z5', now() from organization where slug = any($1)
      on conflict do nothing`,
+    [slugs],
+  );
+  // Kataar has said yes to them, or Explore would be empty. Your own stores still wait: `pnpm operator list`
+  await db.query(
+    `insert into organizer_checks (org_id, state, asked_at, decided_at) select id, 'approved', now(), now() from organization where slug = any($1)
+     on conflict (org_id) do update set state = 'approved', decided_at = now() where organizer_checks.state = 'waiting'`,
     [slugs],
   );
 }

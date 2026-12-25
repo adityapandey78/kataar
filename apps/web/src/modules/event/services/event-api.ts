@@ -1,6 +1,7 @@
 import { ADMISSION_HEADER, CHECK_HEADER, type HoldView, type Json, type RoomPass } from '@kataar/shared';
 import { api } from '@/common/services/api';
-import type { EventDetails, SeatMap } from '@/common/types/event';
+import type { EventDetails, SeatMap, SeriesDates } from '@/common/types/event';
+import type { Report } from '@/modules/event/helpers/report';
 
 const eventPath = (storeSlug: string, eventId: string) => `/v1/store/${storeSlug}/events/${eventId}`;
 
@@ -11,9 +12,15 @@ interface SectionSeats {
 interface HoldRequest {
   seatIds: string[];
   generalAdmission: { sectionId: string; quantity: number }[];
+  /** They had been on Explore before. Only counted. */
+  fromExplore?: boolean;
 }
 
 export const getEvent = (storeSlug: string, eventId: string) => api<EventDetails>('GET', eventPath(storeSlug, eventId));
+
+export const getSeries = (storeSlug: string, seriesId: string) => api<SeriesDates>('GET', `/v1/store/${storeSlug}/series/${seriesId}`);
+
+export const reportEvent = (storeSlug: string, eventId: string, report: Report) => api('POST', `${eventPath(storeSlug, eventId)}/reports`, report);
 
 export const getSeatMap = (storeSlug: string, eventId: string) => api<SeatMap>('GET', `${eventPath(storeSlug, eventId)}/seatmap`);
 

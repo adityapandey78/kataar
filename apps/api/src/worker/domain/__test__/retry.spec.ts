@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { retryDelayMs } from '@/worker/domain/picture-retry.js';
+import { retryDelayMs } from '@/worker/domain/retry.js';
 
 describe('when a picture is looked at again', () => {
   it('is soon at first, then less and less often, and at least every hour', () => {

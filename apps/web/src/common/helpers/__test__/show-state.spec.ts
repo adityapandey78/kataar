@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sellingNow, showState, stateLabel } from '@/common/helpers/show-state';
 
 const now = '2027-01-10T12:00:00.000Z';
-const show = { status: 'on_sale' as const, startsAt: '2027-01-16T15:30:00.000Z', endsAt: null, salesEndAt: null, capacity: 60, held: 0, available: 40, soldLastHour: 0, salesOpenAt: null, venue: { name: 'Hall', timezone: 'Asia/Kolkata' } };
+const show = { status: 'on_sale' as const, startsAt: '2027-01-16T15:30:00.000Z', endsAt: null, salesEndAt: null, capacity: 60, held: 0, available: 40, soldLastHour: 0, salesOpenAt: null, stoppedBecause: null, venue: { name: 'Hall', timezone: 'Asia/Kolkata' } };
 /** Since yesterday, until tomorrow. */
 const running = { startsAt: '2027-01-09T12:00:00.000Z', endsAt: '2027-01-11T12:00:00.000Z' };
 
@@ -19,6 +19,7 @@ describe('show state', () => {
     [{ salesEndAt: now }, 'Sales closed'],
     [{ ...running, endsAt: '2027-01-09T23:59:00.000Z' }, 'Over'],
     [{ status: 'closed' as const, available: 0 }, 'Sales closed'],
+    [{ status: 'closed' as const, stoppedBecause: 'We are asking the venue.' }, 'Sales stopped'],
     [{ status: 'closed' as const, salesOpenAt: '2027-01-12T06:30:00.000Z' }, 'Sales closed'],
     [{ salesOpenAt: '2027-01-12T06:30:00.000Z', available: 0 }, 'Opens 12 Jan, 12 noon'],
     [{ salesOpenAt: now }, 'On sale'],

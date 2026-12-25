@@ -36,6 +36,9 @@ export const publicReads = (published: SQL) =>
     using: sql`current_setting('app.audience', true) = 'public' and ${published}`,
   });
 
+/** Lets Kataar's own commands read across organizations, in the few tables that hold what waits for somebody here (`TenantDb.asOperator`). Read only. */
+export const operatorReads = () => pgPolicy('operator_reads', { for: 'select', to: appRole, using: sql`current_setting('app.audience', true) = 'operator'` });
+
 /**
  * Tenant isolation: a row is visible and writable only inside a transaction whose
  * `app.org_id` setting matches the row's org. With the setting absent or empty, nothing matches (fail closed).

@@ -1,13 +1,14 @@
-import { cityNamed, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, MAX_SEARCH, TYPE_NAMES } from '@kataar/shared';
+import { cityNamed, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, LANGUAGES, MAX_SEARCH, startOfIndiaDay, TYPE_NAMES, weekendOf } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
 import { addDays, type DayRange, rangeInWords, readRange, todayIn, weekday } from '@/common/helpers/calendar';
+import { languageName } from '@/common/helpers/languages';
 import { type Filters, NAMED_DAYS, type NamedDays, type Price, PRICES } from '@/modules/explore/types';
 
 const PAGE_SIZE = 24;
-/** India has one timezone and no summer time. */
-const INDIA = '+05:30';
+/** Of one day, before a button leads to all of them. */
+export const EVENTS_OF_DAY = 6;
 
-export const NO_FILTERS: Filters = { q: '', category: null, type: null, city: null, when: null, price: null, sort: 'soonest' };
+export const NO_FILTERS: Filters = { q: '', category: null, type: null, city: null, when: null, price: null, language: null, sort: 'soonest' };
 
 export type Asked = Record<string, string | string[] | undefined>;
 
@@ -25,6 +26,7 @@ export function parseFilters(address: Asked): Filters {
     city: read('city') || null,
     when: known(NAMED_DAYS, read('when')) ?? readRange(read('from'), read('to')),
     price: known(PRICES, read('price')),
+    language: known(LANGUAGES, read('language')),
     sort: known(DISCOVER_SORTS, read('sort')) ?? 'soonest',
   };
 }
@@ -32,7 +34,7 @@ export function parseFilters(address: Asked): Filters {
 const known = <T extends string>(list: readonly T[], value: string): T | null => list.find((item) => item === value) ?? null;
 
 /** The other way round. Defaults are left out. */
-export function writeFilters({ q, category, type, city, when, price, sort }: Filters): URLSearchParams {
+export function writeFilters({ q, category, type, city, when, price, language, sort }: Filters): URLSearchParams {
   const address = new URLSearchParams();
   if (q) address.set('q', q);
   if (category) address.set('category', category);
@@ -44,27 +46,41 @@ export function writeFilters({ q, category, type, city, when, price, sort }: Fil
     address.set('to', when.to);
   }
   if (price) address.set('price', price);
+  if (language) address.set('language', language);
   if (sort !== 'soonest') address.set('sort', sort);
   return address;
 }
 
 /** The same question for `GET /v1/discover`, without the cursor. */
-export function discoverQuery({ q, category, type, city, when, price, sort }: Filters, now: number): string {
+export function discoverQuery({ q, category, type, city, when, price, language, sort }: Filters, now: number): string {
   const query = new URLSearchParams({ limit: String(PAGE_SIZE), sort });
   if (q) query.set('q', q);
   if (category) query.set('category', category);
   if (type) query.set('type', type);
   if (city) query.set('city', city);
-  if (when) {
-    const { from, to } = typeof when === 'string' ? daysOf(when, now) : when;
-    query.set('from', startOf(from));
-    query.set('to', startOf(addDays(to, 1)));
+  const days = daysAsked(when, now);
+  if (days) {
+    query.set('from', startOfIndiaDay(days.from).toISOString());
+    query.set('to', startOfIndiaDay(days.to, 1).toISOString());
   }
-  if (price) query.set('maxPriceMinor', String(price === 'free' ? 0 : Number(price) * 100));
+  // A list of one day is where the rest of that day stands
+  const isOneDay = days !== null && days.from === days.to;
+  if (sort === 'soonest' && !isOneDay) query.set('perDay', String(EVENTS_OF_DAY));
+  if (price) query.set('maxPriceMinor', String(mostMinor(price)));
+  if (language) query.set('language', language);
   return query.toString();
 }
 
-const startOf = (day: string) => new Date(`${day}T00:00:00${INDIA}`).toISOString();
+/** The most a ticket may cost then. */
+export const mostMinor = (price: Price): number => (price === 'free' ? 0 : Number(price) * 100);
+
+const daysAsked = (when: Filters['when'], now: number): DayRange | null => (typeof when === 'string' ? daysOf(when, now) : when);
+
+/** Today, or the first day asked for when that is still to come. */
+export function firstDay({ when }: Filters, now: number): string {
+  const [today, days] = [todayIn('Asia/Kolkata', now), daysAsked(when, now)];
+  return days && days.from > today ? days.from : today;
+}
 
 const SUNDAY = 6;
 export function daysOf(when: NamedDays, now: number): DayRange {
@@ -75,8 +91,8 @@ export function daysOf(when: NamedDays, now: number): DayRange {
     case 'tomorrow':
       return { from: addDays(today, 1), to: addDays(today, 1) };
     case 'weekend': {
-      const sunday = addDays(today, SUNDAY - weekday(today));
-      return { from: weekday(today) === SUNDAY ? sunday : addDays(sunday, -1), to: sunday };
+      const days = weekendOf(today);
+      return { from: days[0]!, to: days.at(-1)! };
     }
     case 'next-weekend': {
       const saturday = addDays(today, SUNDAY - weekday(today) + 6);
@@ -107,7 +123,7 @@ export interface SetFilter {
 
 /** What narrows the list, in the order of the page. The sort does not: it hides nothing. */
 export function setFilters(filters: Filters): SetFilter[] {
-  const { q, category, type, city, when, price } = filters;
+  const { q, category, type, city, when, price, language } = filters;
   return named(filters, [
     ['q', q ? `"${q}"` : null],
     ['category', category && CATEGORIES[category].many],
@@ -115,14 +131,16 @@ export function setFilters(filters: Filters): SetFilter[] {
     ['city', city],
     ['when', whenName(when)],
     ['price', price && PRICE_NAMES[price]],
+    ['language', language && languageName(language)],
   ]);
 }
 
 /** What is set, and seen neither in the title nor in the search. */
 export function extras(filters: Filters): SetFilter[] {
-  const { price, sort } = filters;
+  const { price, language, sort } = filters;
   return named(filters, [
     ['price', price && PRICE_NAMES[price]],
+    ['language', language && languageName(language)],
     ['sort', sort === NO_FILTERS.sort ? null : SORT_NAMES[sort]],
   ]);
 }

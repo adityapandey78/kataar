@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsUUID, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsUUID, Min, ValidateNested } from 'class-validator';
 
 // Shape and size limits only. Hold rules (ticket limit, duplicates) live in domain/hold-request.ts.
 
@@ -25,4 +25,9 @@ export class PlaceHoldDto {
   @ValidateNested({ each: true })
   @Type(() => GeneralAdmissionLineDto)
   generalAdmission?: GeneralAdmissionLineDto[];
+
+  /** The buyer had been on Explore. Only counted. */
+  @IsOptional()
+  @IsBoolean()
+  fromExplore?: boolean;
 }

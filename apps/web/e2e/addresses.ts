@@ -5,5 +5,7 @@ export const WEB_URL = `http://localhost:${3110 + up}`;
 export const GATE_URL = `http://localhost:${4210 + up}`;
 export const FAKE_PORT = String(4610 + up);
 export const MAILPIT_PORT = String(8040 + up);
+export const OPERATOR_PORT = String(4710 + up);
+export const OPERATOR_URL = `http://localhost:${OPERATOR_PORT}`;
 export const MAILPIT_URL = `http://localhost:${MAILPIT_PORT}`;
 export const FAKE_URL = `http://localhost:${FAKE_PORT}`;

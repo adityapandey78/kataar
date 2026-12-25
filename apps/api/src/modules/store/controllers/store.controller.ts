@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
-import type { FastifyReply } from 'fastify';
-import { ADMISSION_HEADER, CHECK_HEADER, type StoreHome } from '@kataar/shared';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { ADMISSION_HEADER, CHECK_HEADER, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Buyer } from '@/common/types/principal.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
@@ -11,11 +11,16 @@ import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 import { BuyerGuard, CurrentBuyer } from '@/modules/store/guards/buyer.guard.js';
 import { StoreService } from '@/modules/store/services/store.service.js';
+import { ReportEventDto } from '@/modules/trust/dto/report-event.dto.js';
+import { ReportsService } from '@/modules/trust/services/reports.service.js';
 
 /** What anyone can see of an organizer's store. */
 @Controller('v1/store/:store')
 export class StoreController {
-  constructor(private readonly stores: StoreService) {}
+  constructor(
+    private readonly stores: StoreService,
+    private readonly reports: ReportsService,
+  ) {}
 
   @Get()
   async home(@Param('store') slug: string): Promise<StoreHome> {
@@ -27,6 +32,19 @@ export class StoreController {
   async event(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string) {
     const { orgId } = await this.stores.find(slug);
     return this.stores.event(orgId, eventId);
+  }
+
+  @Get('series/:seriesId')
+  async series(@Param('store') slug: string, @Param('seriesId', UuidPipe) seriesId: string): Promise<SeriesDates> {
+    const { orgId } = await this.stores.find(slug);
+    return this.stores.series(orgId, seriesId);
+  }
+
+  /** From anybody, without an account. The answer has nothing in it, so that nobody learns what others have sent. */
+  @Post('events/:eventId/reports')
+  @HttpCode(204)
+  async report(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string, @Body() body: ReportEventDto, @Req() request: FastifyRequest): Promise<void> {
+    await this.reports.add(await this.stores.orgOfEvent(slug, eventId), eventId, body, request.ip);
   }
 }
 

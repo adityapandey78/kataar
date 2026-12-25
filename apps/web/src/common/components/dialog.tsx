@@ -14,12 +14,14 @@ interface Props {
   busy?: boolean;
   error?: string | null;
   onConfirm(): void;
-  /** Also Escape and a press beside it. Not called while busy. */
+  /** Also Escape and a press beside it, unless there is `onLeave`. Not called while busy. */
   onCancel(): void;
+  /** For a question with two answers that both do something: the way out of it, which does nothing. */
+  onLeave?(): void;
 }
 
 /** Asks before something that cannot be taken back. The browser keeps the keyboard inside, and gives it back afterwards. */
-export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, danger = false, busy = false, error, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, danger = false, busy = false, error, onConfirm, onCancel, onLeave }: Props) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -32,6 +34,9 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, da
   const cancel = () => {
     if (!busy) onCancel();
   };
+  const leave = () => {
+    if (!busy) (onLeave ?? onCancel)();
+  };
   return (
     <dialog
       ref={dialog}
@@ -42,10 +47,10 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, da
       closedby="any"
       onCancel={(event) => {
         event.preventDefault();
-        cancel();
+        leave();
       }}
       // A browser may close it after a second Escape without asking
-      onClose={() => open && cancel()}
+      onClose={() => open && leave()}
     >
       <div className="ask-panel">
         <h2 id={`${id}-title`} className="display text-[2.25rem] !leading-none break-words lg:text-[2.75rem]">
@@ -67,6 +72,11 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, da
             {confirmLabel}
           </Button>
         </div>
+        {onLeave && (
+          <button type="button" className="mt-4 min-h-11 font-bold underline underline-offset-3" onClick={leave}>
+            Cancel
+          </button>
+        )}
       </div>
     </dialog>
   );

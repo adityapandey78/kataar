@@ -1,34 +1,37 @@
-import { createHash } from 'node:crypto';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
-import type { AuditAction, EventSetup, PublicEventStatus } from '@kataar/shared';
-import { auditActorFor } from '@/common/audit/audit-actor.js';
-import { AuditService } from '@/common/audit/audit.service.js';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import type { AddedDates, EventSetup, PublicEventStatus } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
-import { events, eventSections, posterOf, ticketTypes } from '@/common/db/schema/index.js';
+import { eventEnd, moment } from '@/common/db/event-times.js';
+import { events, eventSections, placesOf, ticketTypes, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
-import type { ChangeEventDto, ChangeOpeningDto, ChangeRulesDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
-import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { agesOf, assertCanChange, assertGuessFits, assertNoneStopped, assertNotOpened, assertNotStopped, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, type EventTimes, limited, nextStatusOnPublish, type SectionLimit, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { alongWith, assertDatesFit, assertFitInOneGo, assertHasDates, assertIsDate, assertPassFits, isSameTime, type SharedSection } from '@/modules/catalog/domain/series.js';
+import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
+import type { CreateEventDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { PeopleService } from '@/modules/catalog/services/people.service.js';
+import { PostersService } from '@/modules/catalog/services/posters.service.js';
+import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
-import { PicturesService } from '@/modules/media/services/pictures.service.js';
+import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
+import { ChecksService } from '@/modules/trust/services/checks.service.js';
 
-type EventAction = Extract<AuditAction, `event.${string}`>;
-
+/** From a draft to the end of its sales. What is only said about an event is `DetailsService`'s. */
 @Injectable()
 export class EventsService {
   constructor(
     private readonly tenantDb: TenantDb,
-    private readonly audit: AuditService,
+    private readonly setups: SetupsService,
+    private readonly posters: PostersService,
+    private readonly people: PeopleService,
     private readonly inventory: InventoryService,
     private readonly rooms: RoomsService,
-    private readonly pictures: PicturesService,
+    private readonly checks: ChecksService,
     private readonly storage: MediaStorage,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -39,240 +42,255 @@ export class EventsService {
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      await checkPricing(tx, input);
-      const poster = await this.posterFor(tx, input.posterId ?? null);
-      const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields, ...poster }).returning({ id: events.id }));
-      await priceSections(tx, orgId, id, input.ticketTypes);
-      await this.recordChange(tx, principal, 'event.created', id);
-      return this.find(tx, id);
+      const seriesId = input.passFor === undefined ? null : await this.seriesOf(tx, input.passFor);
+      const { limits, capacity } = await checkPricing(tx, input);
+      const poster = await this.posters.columnsFor(tx, input.posterId ?? null);
+      const ofSeries = seriesId === null ? {} : { id: idIn(seriesId), seriesId, isPass: true };
+      const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields, ...poster, capacity, ...ofSeries }).returning({ id: events.id }));
+      await priceSections(tx, orgId, id, input.ticketTypes, limits);
+      await this.people.replace(tx, orgId, [id], input);
+      await this.setups.record(tx, principal, 'event.created', id);
+      if (input.moreDates?.length) await this.add(tx, principal, id, input.moreDates);
+      return this.setups.find(tx, id);
     });
   }
 
-  /** Replaces a draft with what is sent, prices included. */
-  change(principal: Principal, eventId: string, input: ChangeEventDto): Promise<EventSetup> {
+  /** Replaces a draft with what is sent, prices included. `which` also changes the other drafts of its series: each keeps its day. */
+  change(principal: Principal, eventId: string, input: ChangeEventDto, which: WhichDates): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
-    const fields = this.checked(input);
+    const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, ...fields } = this.checked(input);
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const event = await this.lock(tx, eventId);
+      const { event, others } = await this.setups.lock(tx, eventId, which);
       assertCanChange(event.status);
       assertUnchanged(event.version, input.version);
-      await checkPricing(tx, input);
-      await tx.update(events).set(fields).where(eq(events.id, eventId));
-      // With the storage off a form sees no poster. What it sends back is not a wish to take it off
-      if (input.posterId !== undefined && (input.posterId !== null || this.storage.isOn)) await this.replacePoster(tx, orgId, eventId, input.posterId);
+      const { limits, capacity, timezone } = await checkPricing(tx, input);
+      const drafts = others.filter(({ status }) => status === 'draft');
+      const times = { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt };
+      for (const one of [event, ...drafts]) {
+        const its = one === event ? times : alongWith(one, event, times, timezone);
+        // Whoever keeps the end keeps what is known of it
+        const endIsGuess = isSameTime(one, event) ? fields.endIsGuess && its.endsAt !== null : one.endIsGuess;
+        if (one !== event) this.checkTimes(its, endIsGuess);
+        // Left out by whoever does not know of it, it stays as it is: a private event does not get on Explore by that
+        await tx.update(events).set({ ...fields, ...its, endIsGuess, capacity, onExplore: input.onExplore ?? one.onExplore }).where(eq(events.id, one.id));
+        // With the storage off a form sees no poster. What it sends back is not a wish to take it off
+        if (input.posterId !== undefined && (input.posterId !== null || this.storage.isOn)) await this.posters.replace(tx, orgId, one.id, input.posterId);
+        await this.setups.record(tx, principal, 'event.updated', one.id);
+      }
+      const along = drafts.map(({ id }) => id);
       // Takes the sections' prices with them
-      await tx.delete(ticketTypes).where(eq(ticketTypes.eventId, eventId));
-      await priceSections(tx, orgId, eventId, input.ticketTypes);
-      await this.recordChange(tx, principal, 'event.updated', eventId);
-      return this.find(tx, eventId);
+      await tx.delete(ticketTypes).where(inArray(ticketTypes.eventId, [eventId, ...along]));
+      await priceSections(tx, orgId, eventId, input.ticketTypes, limits);
+      await copyPrices(tx, eventId, along);
+      await this.people.replace(tx, orgId, [eventId, ...along], input);
+      await this.checkSeries(tx, event.seriesId);
+      if (input.moreDates?.length) await this.add(tx, principal, eventId, input.moreDates);
+      return this.setups.find(tx, eventId);
     });
   }
 
-  get(orgId: string, eventId: string) {
-    return this.tenantDb.withTenant(orgId, (tx) => this.find(tx, eventId));
+  get(orgId: string, eventId: string): Promise<EventSetup> {
+    return this.tenantDb.withTenant(orgId, (tx) => this.setups.find(tx, eventId));
   }
 
-  publish(principal: Principal, eventId: string, version?: string) {
+  /** Drafts like the event, with its prices and words. They make it a series, if it is none yet. */
+  addDates(principal: Principal, eventId: string, dates: EventDateDto[]): Promise<AddedDates> {
+    assertCan(principal, 'catalog.write');
+    return this.tenantDb.withTenant(principal.orgId, (tx) => this.add(tx, principal, eventId, dates));
+  }
+
+  async publish(principal: Principal, eventId: string, version: string | undefined, which: WhichDates): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
     const { orgId } = principal;
+    const now = this.clock.now();
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const event = await this.lock(tx, eventId);
+      const { event, others } = await this.setups.lock(tx, eventId, which);
       const status = nextStatusOnPublish(event.status);
+      await assertNothingStopped(tx);
       assertUnchanged(event.version, version);
-      const now = this.clock.now();
-      // A draft may have waited past its own start
-      assertStillToCome(event, now);
-      await tx.update(events).set({ status, publishedAt: now }).where(eq(events.id, eventId));
-      await this.inventory.stockEvent(tx, orgId, eventId);
-
-      await this.recordChange(tx, principal, 'event.published', eventId);
-      return this.find(tx, eventId);
+      const drafts = [event, ...others.filter((other) => other.status === 'draft')];
+      const ids = drafts.map(({ id }) => id);
+      if (drafts.length > 1) assertFitInOneGo(await this.inventory.seatsOf(tx, ids), drafts.length);
+      for (const { id, onExplore, ...times } of drafts) {
+        // A draft may have waited past its own start
+        assertStillToCome(times, now);
+        await tx.update(events).set({ status, publishedAt: now }).where(eq(events.id, id));
+        await this.inventory.stockEvent(tx, orgId, id);
+        if (onExplore) await this.checks.ask(tx, orgId, id);
+        await this.setups.record(tx, principal, 'event.published', id);
+      }
+      if (event.seriesId !== null) assertPassFits(await this.sharedSections(tx, event.seriesId));
+      return this.setups.find(tx, eventId);
     });
   }
 
   /** Closes or reopens the sales of a published event. Holds already placed can still be paid for. */
-  async setSales(principal: Principal, eventId: string, status: PublicEventStatus): Promise<EventSetup> {
+  async setSales(principal: Principal, eventId: string, status: PublicEventStatus, which: WhichDates): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
-
-    const changed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const event = await this.lock(tx, eventId);
-      assertPublished(event.status);
-      if (event.status === status) return event;
-      await tx.update(events).set({ status }).where(eq(events.id, eventId));
-      await this.recordChange(tx, principal, status === 'closed' ? 'event.sales_closed' : 'event.sales_reopened', eventId);
-      return this.find(tx, eventId);
-    });
-    await this.rooms.refresh(principal.orgId, eventId);
-    return changed;
+    const { setup, changed } = await this.setups.each(
+      principal,
+      eventId,
+      which,
+      async (tx, event) => {
+        assertPublished(event.status);
+        // Also to closing it: they would read that it worked, and Kataar would open it again
+        assertNotStopped(event.stoppedBecause);
+        if (event.status === status) return;
+        if (status === 'on_sale') await assertNothingStopped(tx);
+        await tx.update(events).set({ status }).where(eq(events.id, event.id));
+        await this.setups.record(tx, principal, status === 'closed' ? 'event.sales_closed' : 'event.sales_reopened', event.id);
+      },
+      (other) => other.status !== 'draft' && other.stoppedBecause === null,
+    );
+    await this.refresh(principal, changed);
+    return setup;
   }
 
-  async changeOpening(principal: Principal, eventId: string, { salesOpenAt, waitingRoom }: ChangeOpeningDto): Promise<EventSetup> {
+  async changeOpening(principal: Principal, eventId: string, { salesOpenAt, waitingRoom }: ChangeOpeningDto, which: WhichDates): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
-
-    const changed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const event = await this.lock(tx, eventId);
-      assertPublished(event.status);
-      const now = this.clock.now();
-      assertNotOpened(event.salesOpenAt, now);
-      if (salesOpenAt !== null) assertOpensInFuture(new Date(salesOpenAt), now);
-      const opening = salesOpenAt === null ? now : new Date(salesOpenAt);
-      assertTimesFit({ ...event, salesOpenAt: opening });
-      await tx.update(events).set({ salesOpenAt: opening, waitingRoom }).where(eq(events.id, eventId));
-      await this.recordChange(tx, principal, 'event.opening_changed', eventId);
-      return this.find(tx, eventId);
-    });
-    await this.rooms.refresh(principal.orgId, eventId);
-    return changed;
+    const now = this.clock.now();
+    const opening = salesOpenAt === null ? now : new Date(salesOpenAt);
+    const { setup, changed } = await this.setups.each(
+      principal,
+      eventId,
+      which,
+      async (tx, event) => {
+        assertPublished(event.status);
+        assertNotOpened(event.salesOpenAt, now);
+        if (salesOpenAt !== null) assertOpensInFuture(opening, now);
+        assertTimesFit({ ...event, salesOpenAt: opening });
+        await tx.update(events).set({ salesOpenAt: opening, waitingRoom }).where(eq(events.id, event.id));
+        await this.setups.record(tx, principal, 'event.opening_changed', event.id);
+      },
+      (other) => other.status !== 'draft' && other.salesOpenAt !== null && other.salesOpenAt > now,
+    );
+    await this.refresh(principal, changed);
+    return setup;
   }
 
-  describe(principal: Principal, eventId: string, description: string | null): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
-
-    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      await this.lock(tx, eventId);
-      await tx.update(events).set({ description }).where(eq(events.id, eventId));
-      await this.recordChange(tx, principal, 'event.description_changed', eventId);
-      return this.find(tx, eventId);
-    });
+  private async refresh({ orgId }: Principal, ids: string[]): Promise<void> {
+    for (const id of ids) await this.rooms.refresh(orgId, id);
   }
 
-  changeType(principal: Principal, eventId: string, input: ChangeTypeDto): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
-    const kind = classify(input);
-
-    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      await this.lock(tx, eventId);
-      await tx.update(events).set(kind).where(eq(events.id, eventId));
-      await this.recordChange(tx, principal, 'event.type_changed', eventId);
-      return this.find(tx, eventId);
-    });
+  private async seriesOf(tx: Tx, eventId: string): Promise<string> {
+    const { event } = await this.setups.lock(tx, eventId);
+    assertHasDates(event);
+    return event.seriesId;
   }
 
-  changeRules(principal: Principal, eventId: string, { minAge, languages, terms }: ChangeRulesDto): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+  private async add(tx: Tx, principal: Principal, eventId: string, dates: EventDateDto[]): Promise<AddedDates> {
+    const { event } = await this.setups.lock(tx, eventId);
+    assertIsDate(event);
+    const seriesId = event.seriesId ?? event.id;
+    if (event.seriesId === null) await tx.update(events).set({ seriesId }).where(eq(events.id, eventId));
 
-    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const before = await this.lock(tx, eventId);
-      await tx.update(events).set({ minAge, languages, terms }).where(eq(events.id, eventId));
-      // Somebody may have bought under the old ones, so what they were stays on record
-      await this.recordChange(tx, principal, 'event.rules_changed', eventId, { minAge, minAgeBefore: before.minAge, languagesBefore: before.languages, termsBefore: before.terms });
-      return this.find(tx, eventId);
-    });
+    const now = this.clock.now();
+    const salesOpenAt = event.salesOpenAt && event.salesOpenAt > now ? event.salesOpenAt : null;
+    const times = dates.map((date) => ({ ...timesOf(date, event), salesOpenAt })).toSorted((a, b) => Number(a.startsAt) - Number(b.startsAt));
+    for (const one of times) this.checkTimes(one, event.endIsGuess);
+
+    // What Kataar has said about the event is copied too, so that nobody gets around it with one more date
+    const { id: _id, createdAt: _createdAt, ...same } = oneRow(await tx.select().from(events).where(eq(events.id, eventId)));
+    const fresh = { status: 'draft' as const, publishedAt: null, stoppedBecause: null, statusBeforeStop: null };
+    const added = await tx
+      .insert(events)
+      .values(times.map((one) => ({ ...same, ...fresh, ...one, id: idIn(seriesId), endIsGuess: event.endIsGuess && one.endsAt !== null })))
+      .returning({ id: events.id, startsAt: events.startsAt });
+    await this.checkSeries(tx, seriesId);
+    const ids = added.map(({ id }) => id);
+    await copyPrices(tx, eventId, ids);
+    await this.people.copy(tx, eventId, ids);
+    for (const id of ids) await this.setups.record(tx, principal, 'event.created', id);
+    return { seriesId, added };
   }
 
-  changePoster(principal: Principal, eventId: string, pictureId: string | null): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
-
-    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      await this.lock(tx, eventId);
-      const pictureBefore = await this.replacePoster(tx, principal.orgId, eventId, pictureId);
-      await this.recordChange(tx, principal, 'event.poster_changed', eventId, { pictureId, pictureBefore });
-      return this.find(tx, eventId);
-    });
+  /** Asked once everything is written, and with the series locked. */
+  private async checkSeries(tx: Tx, seriesId: string | null): Promise<void> {
+    if (seriesId === null) return;
+    const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), gt(events.startsAt, this.clock.now())));
+    assertDatesFit(coming.map(({ startsAt }) => startsAt));
   }
 
-  /** Answers the picture it had, from the table: with the storage off an event is read as if it had none. */
-  private async replacePoster(tx: Tx, orgId: string, eventId: string, pictureId: string | null): Promise<string | null> {
-    const { before } = oneRow(await tx.select({ before: events.posterId }).from(events).where(eq(events.id, eventId)));
-    if (before === pictureId) return before;
-    await tx.update(events).set(await this.posterFor(tx, pictureId)).where(eq(events.id, eventId));
-    if (before) await this.pictures.letGo(tx, orgId, before);
-    return before;
+  /** The sections that both a pass and a date sell, of all that is published and not over. */
+  private async sharedSections(tx: Tx, seriesId: string): Promise<SharedSection[]> {
+    const ofPasses = sql<number>`sum(${placesOf}) filter (where ${events.isPass})`.mapWith(Number);
+    const ofDate = sql<number>`max(${placesOf}) filter (where not ${events.isPass})`.mapWith(Number);
+    return tx
+      .select({ name: venueSections.name, capacity: venueSections.capacity, ofPasses, ofDate })
+      .from(events)
+      .innerJoin(eventSections, eq(eventSections.eventId, events.id))
+      .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
+      .where(and(eq(events.seriesId, seriesId), ne(events.status, 'draft'), sql`${eventEnd} > ${moment(this.clock.now())}`))
+      .groupBy(venueSections.id)
+      .having(sql`bool_or(${events.isPass}) and not bool_and(${events.isPass})`)
+      .orderBy(venueSections.id);
   }
 
-  private async posterFor(tx: Tx, pictureId: string | null) {
-    const picture = pictureId === null ? null : await this.pictures.take(tx, pictureId);
-    return { posterId: picture?.id ?? null, posterWidth: picture?.width ?? null, posterHeight: picture?.height ?? null };
-  }
-
-  private checked({ venueId, name, description, minAge, languages, terms, type, category, suggestedType, startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
+  private checked({ venueId, name, description, minAge, allAges, languages, terms, type, category, suggestedType, startsAt, endsAt, endIsGuess = false, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, onExplore = true, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: EventDto) {
     const times = { startsAt: new Date(startsAt), endsAt: said(endsAt), doorsAt: said(doorsAt), salesOpenAt: said(salesOpenAt), salesEndAt: said(salesEndAt) };
+    this.checkTimes(times, endIsGuess);
+    return { venueId, name, description: description ?? null, ...agesOf({ minAge, allAges }), languages: languages ?? [], terms: terms ?? null, ...classify({ type, category, suggestedType }), ...times, endIsGuess: endIsGuess && times.endsAt !== null, waitingRoom, onExplore, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
+  }
+
+  private checkTimes(times: EventTimes, endIsGuess: boolean): void {
     assertStillToCome(times, this.clock.now());
     assertTimesFit(times);
-    return { venueId, name, description: description ?? null, minAge: minAge ?? null, languages: languages ?? [], terms: terms ?? null, ...classify({ type, category, suggestedType }), ...times, waitingRoom, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
+    if (endIsGuess) assertGuessFits(times);
   }
+}
 
-  private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string, metadata?: Record<string, unknown>) {
-    return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'event', id }, metadata });
-  }
-
-  /** Locks the event, so that of two people changing or publishing it one waits and then sees what the other did. Not its key: buyers go on holding tickets. */
-  private async lock(tx: Tx, eventId: string): Promise<EventSetup> {
-    await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('no key update');
-    return this.find(tx, eventId);
-  }
-
-  private async find(tx: Tx, eventId: string): Promise<EventSetup> {
-    const [event] = await tx
-      .select({
-        id: events.id,
-        venueId: events.venueId,
-        name: events.name,
-        poster: posterOf(events),
-        description: events.description,
-        category: events.category,
-        type: events.type,
-        suggestedType: events.suggestedType,
-        minAge: events.minAge,
-        languages: events.languages,
-        terms: events.terms,
-        startsAt: events.startsAt,
-        endsAt: events.endsAt,
-        doorsAt: events.doorsAt,
-        status: events.status,
-        holdTtlSeconds: events.holdTtlSeconds,
-        maxTicketsPerHold: events.maxTicketsPerHold,
-        maxTicketsPerPerson: events.maxTicketsPerPerson,
-        salesOpenAt: events.salesOpenAt,
-        salesEndAt: events.salesEndAt,
-        waitingRoom: events.waitingRoom,
-        publishedAt: events.publishedAt,
-        createdAt: events.createdAt,
-      })
-      .from(events)
-      .where(eq(events.id, eventId));
-    if (!event) throw new NotFoundException('Event not found');
-
-    const types = await tx
-      .select({ id: ticketTypes.id, name: ticketTypes.name, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
-      .from(ticketTypes)
-      .where(eq(ticketTypes.eventId, eventId))
-      .orderBy(ticketTypes.id);
-    const pricedSections = await tx
-      .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId })
-      .from(eventSections)
-      .where(eq(eventSections.eventId, eventId))
-      .orderBy(eventSections.sectionId);
-
-    const setup = {
-      ...event,
-      poster: this.storage.picture(event.poster),
-      ticketTypes: types.map((type) => ({
-        ...type,
-        sectionIds: pricedSections.filter((link) => link.ticketTypeId === type.id).map((link) => link.sectionId),
-      })),
-    };
-    return { ...setup, version: createHash('sha256').update(JSON.stringify(setup)).digest('base64url') };
-  }
+/** Of a further date. What is left out is as far from its start as on the `first`; null is said, and means none. */
+function timesOf(date: EventDateDto, first: Pick<EventTimes, 'startsAt' | 'endsAt' | 'doorsAt' | 'salesEndAt'>) {
+  const startsAt = new Date(date.startsAt);
+  const like = (own: string | null | undefined, ofFirst: Date | null) => (own === undefined && ofFirst ? new Date(ofFirst.getTime() - first.startsAt.getTime() + startsAt.getTime()) : said(own));
+  return { startsAt, endsAt: like(date.endsAt, first.endsAt), doorsAt: like(date.doorsAt, first.doorsAt), salesEndAt: like(date.salesEndAt, first.salesEndAt) };
 }
 
 /** Null and not undefined, so that a change can take it away. Who sends back what the API answered sends null. */
 const said = (moment: string | null | undefined) => (moment ? new Date(moment) : null);
 
-async function checkPricing(tx: Tx, { venueId, ticketTypes: types }: CreateEventDto): Promise<void> {
-  const venue = await findVenue(tx, venueId);
-  validateTicketTypes(
-    venue.sections.map((section) => section.id),
-    types,
-  );
+/** A new id for one more event of a series. It ends like that of the first, and the drawn poster is made of that end, so all of them look alike wherever they show. */
+const idIn = (seriesId: string) => sql<string>`(left(uuidv7()::text, 24) || right(${seriesId}::text, 12))::uuid`;
+
+async function assertNothingStopped(tx: Tx): Promise<void> {
+  const [stopped] = await tx.select({ name: events.name }).from(events).where(isNotNull(events.stoppedBecause)).limit(1);
+  assertNoneStopped(stopped?.name ?? null);
 }
 
-async function priceSections(tx: Tx, orgId: string, eventId: string, types: CreateEventDto['ticketTypes']): Promise<void> {
+async function checkPricing(tx: Tx, { venueId, ticketTypes: types, sectionLimits }: EventDto) {
+  const { sections, timezone } = await findVenue(tx, venueId);
+  validateTicketTypes(
+    sections.map((section) => section.id),
+    types,
+  );
+  return { ...limited(sections, sectionLimits ?? []), timezone };
+}
+
+async function priceSections(tx: Tx, orgId: string, eventId: string, types: EventDto['ticketTypes'], limits: SectionLimit[]): Promise<void> {
+  const places = new Map(limits.map((limit) => [limit.sectionId, limit.places]));
   for (const { name, priceMinor, currency, sectionIds } of types) {
     const ticketType = oneRow(await tx.insert(ticketTypes).values({ orgId, eventId, name, priceMinor, currency }).returning({ id: ticketTypes.id }));
-    await tx.insert(eventSections).values(sectionIds.map((sectionId) => ({ orgId, eventId, sectionId, ticketTypeId: ticketType.id })));
+    await tx.insert(eventSections).values(sectionIds.map((sectionId) => ({ orgId, eventId, sectionId, ticketTypeId: ticketType.id, places: places.get(sectionId) ?? null })));
   }
+}
+
+/** Two statements, however many dates there are. A ticket type's name is unique in its event. */
+async function copyPrices(tx: Tx, from: string, to: string[]): Promise<void> {
+  if (to.length === 0) return;
+  await tx.execute(sql`
+    insert into ticket_types (org_id, event_id, name, price_minor, currency)
+    select type.org_id, date.id, type.name, type.price_minor, type.currency
+    from ticket_types type cross join unnest(${sql.param(to)}::uuid[]) date (id)
+    where type.event_id = ${from}
+    order by date.id, type.id`);
+  await tx.execute(sql`
+    insert into event_sections (org_id, event_id, section_id, ticket_type_id, places)
+    select priced.org_id, copy.event_id, priced.section_id, copy.id, priced.places
+    from event_sections priced
+    join ticket_types type on type.id = priced.ticket_type_id
+    join ticket_types copy on copy.name = type.name and copy.event_id = any(${sql.param(to)}::uuid[])
+    where priced.event_id = ${from}`);
 }

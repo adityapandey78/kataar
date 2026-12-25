@@ -108,7 +108,13 @@ export const events = pgTable(
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     orgId: tenantOrgId(),
+    /** The first date of the series this one belongs to. All of them share the last twelve digits of their id, which their drawn poster is made of. */
+    seriesId: uuid('series_id'),
+    /** A ticket for all dates of its series. It is no date of it, and no card of its own. */
+    isPass: boolean('is_pass').notNull().default(false),
     venueId: uuid('venue_id').notNull(),
+    /** Null: all places of the venue. Otherwise the sum of its sections, because buyers' lists may not read those. */
+    capacity: integer('capacity'),
     name: text('name').notNull(),
     /** Null: we draw one. Its size stands here too, so that the lists of buyers need not look it up. */
     posterId: uuid('poster_id'),
@@ -121,13 +127,19 @@ export const events = pgTable(
     type: text('type').$type<EventType>(),
     /** What its organizer calls it when no type fits. Never shown to buyers. */
     suggestedType: text('suggested_type'),
-    /** Null: all ages. */
+    /** Null: all ages, or nobody said (`allAges`). */
     minAge: integer('min_age'),
+    /** Its organizer has said that everybody may come. An age that was said later counts more. */
+    allAges: boolean('all_ages').notNull().default(false),
     languages: text('languages').array().$type<Language[]>().notNull().default(sql`'{}'`),
     terms: text('terms'),
+    /** From `event_people`, in the same transaction: Explore finds events by them, and only by them, without reading that table. */
+    performerNames: text('performer_names').array().notNull().default(sql`'{}'`),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     /** Days later for several days on one ticket. Null: nobody said (`endOf`). */
     endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** A form filled the end in, and nobody has said yet that it is right. */
+    endIsGuess: boolean('end_is_guess').notNull().default(false),
     /** When people may come in. */
     doorsAt: timestamp('doors_at', { withTimezone: true }),
     status: eventStatus('status').notNull().default('draft'),
@@ -140,6 +152,13 @@ export const events = pgTable(
     /** Of online sales. Null: when it starts (`salesEndOf`). */
     salesEndAt: timestamp('sales_end_at', { withTimezone: true }),
     waitingRoom: boolean('waiting_room').notNull().default(false),
+    /** Its organizer wants it there. Whether it is there: `mayBeOnExplore`. */
+    onExplore: boolean('on_explore').notNull().default(true),
+    /** Why Kataar took it off Explore. Null: we did not. */
+    takenOffBecause: text('taken_off_because'),
+    /** Why Kataar stopped its sales, and what they were before. Meanwhile it is closed like any other, so nothing that sells has to know. */
+    stoppedBecause: text('stopped_because'),
+    statusBeforeStop: eventStatus('status_before_stop'),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -148,6 +167,7 @@ export const events = pgTable(
     // By the end of sales, so that Explore passes over everything that was sold before
     index('events_selling_idx').on(sql`coalesce(${table.salesEndAt}, ${table.startsAt})`).where(sql`${table.status} = 'on_sale'`),
     index('events_venue_idx').on(table.venueId),
+    index('events_series_idx').on(table.seriesId, table.startsAt).where(sql`${table.seriesId} is not null`),
     index('events_poster_idx').on(table.posterId).where(sql`${table.posterId} is not null`),
     unique('events_org_id_unique').on(table.orgId, table.id),
     foreignKey({
@@ -156,10 +176,17 @@ export const events = pgTable(
       foreignColumns: [venues.orgId, venues.id],
     }),
     foreignKey({
+      name: 'events_series_same_org_fk',
+      columns: [table.orgId, table.seriesId],
+      foreignColumns: [table.orgId, table.id],
+    }),
+    foreignKey({
       name: 'events_poster_same_org_fk',
       columns: [table.orgId, table.posterId],
       foreignColumns: [mediaFiles.orgId, mediaFiles.id],
     }),
+    check('events_pass_of_series', sql`${table.seriesId} is not null or not ${table.isPass}`),
+    check('events_capacity_positive', sql`${table.capacity} > 0`),
     check('events_poster_with_size', sql`num_nulls(${table.posterId}, ${table.posterWidth}, ${table.posterHeight}) in (0, 3)`),
     check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
     check('events_end_after_start', sql`${table.endsAt} > ${table.startsAt}`),
@@ -170,10 +197,14 @@ export const events = pgTable(
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
     check('events_person_limit_range', sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`),
+    check('events_stopped_is_closed', sql`num_nulls(${table.stoppedBecause}, ${table.statusBeforeStop}) in (0, 2) and (${table.stoppedBecause} is null or ${table.status} = 'closed')`),
     tenantIsolation(table.orgId),
     publicReads(sql`${table.status} <> 'draft'`),
   ],
 );
+
+/** How many places an event sells. Asked of events with their venue. */
+export const capacityOf = sql<number>`coalesce(${events.capacity}, ${venues.capacity})`.mapWith(Number);
 
 /** What the address of an event's poster is made of (`MediaStorage.picture`). */
 export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({ id: posterId, width: posterWidth, height: posterHeight });
@@ -211,14 +242,52 @@ export const eventSections = pgTable(
     ticketTypeId: uuid('ticket_type_id')
       .notNull()
       .references(() => ticketTypes.id, { onDelete: 'cascade' }),
+    /** Of a standing section, when fewer are sold than it holds. */
+    places: integer('places'),
   },
   (table) => [
     primaryKey({ columns: [table.eventId, table.sectionId] }),
+    check('event_sections_places_positive', sql`${table.places} > 0`),
     foreignKey({
       name: 'event_sections_section_same_org_fk',
       columns: [table.orgId, table.sectionId],
       foreignColumns: [venueSections.orgId, venueSections.id],
     }),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+/** How many places an event sells in one section. Asked of its sections with those of the venue. */
+export const placesOf = sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);
+export const personKind = pgEnum('person_kind', ['performer', 'sponsor']);
+
+/** Who is on stage, and who pays for it. Not open to buyers' lists: names of a draft are nobody's business, and Explore has `events.performer_names`. */
+export const eventPeople = pgTable(
+  'event_people',
+  {
+    orgId: tenantOrgId(),
+    eventId: uuid('event_id').notNull(),
+    /** Stays when the list is saved again, and is copied to new dates of a series. A date that had this name already keeps its own, so an id counts for one event only. */
+    id: uuid('id').notNull(),
+    kind: personKind('kind').notNull(),
+    /** From 0, for each kind. */
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    role: text('role'),
+    /** Null: we draw one. With its size, as for posters. */
+    pictureId: uuid('picture_id'),
+    pictureWidth: integer('picture_width'),
+    pictureHeight: integer('picture_height'),
+    /** Of a sponsor. */
+    link: text('link'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.id] }),
+    foreignKey({ name: 'event_people_event_same_org_fk', columns: [table.orgId, table.eventId], foreignColumns: [events.orgId, events.id] }).onDelete('cascade'),
+    foreignKey({ name: 'event_people_picture_same_org_fk', columns: [table.orgId, table.pictureId], foreignColumns: [mediaFiles.orgId, mediaFiles.id] }),
+    index('event_people_picture_idx').on(table.pictureId).where(sql`${table.pictureId} is not null`),
+    check('event_people_picture_with_size', sql`num_nulls(${table.pictureId}, ${table.pictureWidth}, ${table.pictureHeight}) in (0, 3)`),
+    check('event_people_link_of_sponsor', sql`${table.link} is null or (${table.kind} = 'sponsor' and ${table.link} ~* '^https://')`),
     tenantIsolation(table.orgId),
   ],
 );

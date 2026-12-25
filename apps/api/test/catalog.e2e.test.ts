@@ -61,6 +61,7 @@ describe('catalog: venues and events (e2e)', () => {
         id: newer.id,
         name: 'New House',
         city: 'Pune',
+        address: null,
         timezone: 'Asia/Kolkata',
         capacity: 310,
         hasMap: false,
@@ -187,6 +188,16 @@ describe('catalog: venues and events (e2e)', () => {
       expect(await poster()).toBeNull();
       // And the worker deletes it once there is a storage again
       expect(await ownerQuery('select 1 from media_queue where file_id = $1', [file!.id])).toHaveLength(1);
+    });
+
+    it('keeps the picture next to a name while the storage is off: the form saw none, and says what it saw', async () => {
+      const { id } = (await organizer.api('POST', '/v1/events', eventFor(await createVenue(), { performers: [{ name: 'Meera' }] }))).json<EventResponse>();
+      const [file] = await ownerQuery<{ id: string }>("insert into media_files (org_id, status, width, height, created_at) values ($1, 'ready', 800, 1000, now()) returning id", [organizer.orgId]);
+      await ownerQuery('update event_people set picture_id = $1, picture_width = 800, picture_height = 1000 where event_id = $2', [file!.id, id]);
+      const saved = await organizer.api('PUT', `/v1/events/${id}/people`, { performers: [{ name: 'Meera', role: 'Sitar', pictureId: null }], sponsors: [] });
+      expect([saved.statusCode, saved.json()]).toEqual([200, expect.objectContaining({ performers: [expect.objectContaining({ role: 'Sitar', picture: null })] })]);
+      expect(await ownerQuery('select picture_id from event_people where event_id = $1', [id])).toEqual([{ picture_id: file!.id }]);
+      expect(await ownerQuery('select 1 from media_queue where file_id = $1', [file!.id])).toEqual([]);
     });
 
     it('creates a draft event that prices every section', async () => {

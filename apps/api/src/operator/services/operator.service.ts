@@ -1,0 +1,115 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { DB, type Db } from '@/common/db/db.js';
+import { events, organization, organizerProfiles } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { plain } from '@/common/mail/plain.js';
+import { ENV, type Env } from '@/config/env.js';
+import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { FiguresService } from '@/modules/discover/services/figures.service.js';
+import { ChecksService } from '@/modules/trust/services/checks.service.js';
+import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import type { Command } from '@/operator/domain/command.js';
+import { inWords } from '@/operator/helpers/numbers.js';
+
+const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
+
+/**
+ * Does what somebody at Kataar has decided. Reached from the command line of our own server and from nowhere else, so whoever can do this can do
+ * anything with the database already.
+ * ponytail: a command line and no page. A page with its own sign-in when more than one or two people decide.
+ */
+@Injectable()
+export class OperatorService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(ENV) private readonly env: Env,
+    private readonly tenantDb: TenantDb,
+    private readonly checks: ChecksService,
+    private readonly reports: ReportsService,
+    private readonly rulings: RulingsService,
+    private readonly figures: FiguresService,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  /** Answers what to print. */
+  async run(command: Command): Promise<string> {
+    switch (command.name) {
+      case 'list':
+        return this.list();
+      case 'numbers':
+        return this.numbers();
+      case 'approve':
+        await this.checks.decide(await this.orgOf(command.store), { state: 'approved' });
+        return `${command.store} is on Explore within a minute.`;
+      case 'not-yet':
+        await this.checks.decide(await this.orgOf(command.store), { state: 'not_yet', reason: command.reason });
+        return `${command.store} is not on Explore, and has been told why.`;
+      case 'off-explore':
+        await this.rulings.takeOff(command.eventId, command.reason);
+        return 'Off Explore within a minute. Its page and its sales go on.';
+      case 'on-explore':
+        await this.rulings.putBack(command.eventId);
+        return 'Kataar no longer keeps it off Explore.';
+      case 'stop':
+        await this.rulings.stop(command.eventId, command.reason);
+        return 'Stopped. Everybody with a ticket gets an email. Write to them again within 48 hours: that is what it promises.';
+      case 'open':
+        await this.rulings.lift(command.eventId);
+        return 'As it was before the stop. Everybody with a ticket hears that it goes ahead.';
+      case 'take-poster':
+        await this.rulings.takePoster(command.eventId);
+        return 'It has a drawn poster again. No event of theirs can show that picture any more, and its files are deleted in an hour.';
+      case 'take-picture':
+        await this.rulings.takePicture(command.eventId, command.of);
+        return 'No event of theirs shows that picture any more, or can choose it again. Its files are deleted in an hour.';
+      case 'move':
+        await this.rulings.move(command.eventId, command.type);
+        return `It is one of our ${command.type} now.`;
+      case 'answer':
+        await this.reports.answer(command.reportId, command.answer, command.text);
+        return 'Settled. Whoever left an address gets the answer.';
+    }
+  }
+
+  private async numbers(): Promise<string> {
+    const { searches, words, ...figures } = await this.figures.since(new Date(this.clock.now().getTime() - FOUR_WEEKS_MS));
+    return inWords({ ...figures, searches: { ...searches, missing: searches.missing.map(plain) }, words: words.map(plain) });
+  }
+
+  private async list(): Promise<string> {
+    const { WEB_URL: web } = this.env;
+    const waiting = await this.checks.waiting();
+    const reports = await this.reports.open();
+    const stores = await Promise.all(
+      waiting.map(({ orgId, askedAt }) =>
+        this.tenantDb.withTenant(orgId, async (tx) => {
+          const [found] = await tx
+            .select({ name: organization.name, slug: organization.slug, legalName: organizerProfiles.legalName, phone: organizerProfiles.phone })
+            .from(organization)
+            .leftJoin(organizerProfiles, eq(organizerProfiles.orgId, organization.id))
+            .where(eq(organization.id, orgId));
+          const store = found && plain(found);
+          return store && `${store.slug}  ${store.name}, ${store.legalName ?? 'has not said who they are'}${store.phone ? `, ${store.phone}` : ''}, since ${askedAt.toISOString()}\n  ${web}/${store.slug}`;
+        }),
+      ),
+    );
+    const told = await Promise.all(
+      reports.map(plain).map(({ id, orgId, eventId, reason, details, email, createdAt }) =>
+        this.tenantDb.withTenant(orgId, async (tx) => {
+          const [found] = await tx.select({ name: events.name, slug: organization.slug }).from(events).innerJoin(organization, eq(organization.id, events.orgId)).where(eq(events.id, eventId));
+          const event = found && plain(found);
+          return event && `${id}  ${reason}, ${createdAt.toISOString()}, ${email ?? 'wants no answer'}\n  ${event.name}: ${web}/${event.slug}/events/${eventId}${details ? `\n  ${details}` : ''}`;
+        }),
+      ),
+    );
+    return [`Waiting for a check: ${stores.length}`, ...stores, `\nOpen reports: ${told.length}`, ...told].filter(Boolean).join('\n');
+  }
+
+  private async orgOf(slug: string): Promise<string> {
+    const [store] = await this.db.select({ id: organization.id }).from(organization).where(eq(organization.slug, slug));
+    if (!store) throw new NotFoundException(`No store has the address ${this.env.WEB_URL}/${slug}`);
+    return store.id;
+  }
+}

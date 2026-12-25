@@ -48,9 +48,11 @@ export interface AuthDeps {
   storage: SecondaryStorage & Required<Pick<SecondaryStorage, 'increment'>>;
   sendMail: (message: MailMessage) => Promise<void>;
   audit: (orgId: string, event: AuditEventInput) => Promise<void>;
+  /** An organization has another name than the one Kataar may have said yes to. */
+  renamed: (orgId: string) => Promise<void>;
 }
 
-export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
+export function createAuth({ env, db, storage, sendMail, audit, renamed }: AuthDeps) {
   const mailPasswordChanged = (email: string) =>
     sendMail({
       to: email,
@@ -113,6 +115,7 @@ export function createAuth({ env, db, storage, sendMail, audit }: AuthDeps) {
         webUrl: env.WEB_URL,
         sendMail,
         audit,
+        renamed,
         roleOf: async (userId, orgId) => {
           const [found] = await db
             .select({ role: schema.member.role })

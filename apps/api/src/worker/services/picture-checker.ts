@@ -1,14 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import type { PictureProblem } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { UNUSED_FILE_MS } from '@/common/constants/media.js';
 import { DB, type Db } from '@/common/db/db.js';
-import { events, mediaFiles, mediaQueue } from '@/common/db/schema/index.js';
+import { eventPeople, events, mediaFiles, mediaQueue } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
-import { retryDelayMs } from '@/worker/domain/picture-retry.js';
+import { retryDelayMs } from '@/worker/domain/retry.js';
 import { drawPicture } from '@/worker/helpers/draw-picture.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
 
@@ -52,7 +52,8 @@ export class PictureChecker {
     const [queued] = await this.db
       .update(mediaQueue)
       .set({ dueAt: this.later(LEASE_MS), tries: sql`${mediaQueue.tries} + 1` })
-      .where(inArray(mediaQueue.fileId, due))
+      // Not `in`: with that, Postgres may look for the one that is due again and again, and take them all
+      .where(eq(mediaQueue.fileId, due))
       .returning();
     return queued;
   }
@@ -94,10 +95,15 @@ export class PictureChecker {
     const isUsed = await this.tenantDb.withTenant(orgId, async (tx) => {
       // From here on no event can take it
       await tx.select({ id: mediaFiles.id }).from(mediaFiles).where(eq(mediaFiles.id, fileId)).for('update');
-      const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.posterId, fileId)).limit(1);
-      if (event) await tx.delete(mediaQueue).where(eq(mediaQueue.fileId, fileId));
+      const [user] = await tx
+        .select({ id: events.id })
+        .from(events)
+        .where(eq(events.posterId, fileId))
+        .unionAll(tx.select({ id: eventPeople.eventId }).from(eventPeople).where(eq(eventPeople.pictureId, fileId)))
+        .limit(1);
+      if (user) await tx.delete(mediaQueue).where(eq(mediaQueue.fileId, fileId));
       else await tx.update(mediaFiles).set({ status: 'removed', problem: null }).where(eq(mediaFiles.id, fileId));
-      return event !== undefined;
+      return user !== undefined;
     });
     if (isUsed) return;
     await this.storage.removePublished(fileId);

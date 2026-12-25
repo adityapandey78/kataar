@@ -4,7 +4,9 @@ import type { EventCategory, EventStatus, SectionKind } from '../constants/event
 import type { EventType } from '../constants/event-types.ts';
 import type { OrderStatus } from '../constants/order.ts';
 import type { PaymentProviderName } from '../constants/payments.ts';
+import type { ExploreStanding } from './catalog.ts';
 import type { Picture } from './media.ts';
+import type { EventPeople } from './people.ts';
 
 // What the organizer app shows about shows, orders and money. Amounts are in the currency's smallest unit.
 
@@ -24,6 +26,12 @@ export interface ShowRow extends Places {
   startsAt: Date;
   /** Null: it does not say. */
   endsAt: Date | null;
+  /** Null: it has only one date. */
+  seriesId: string | null;
+  /** One ticket for all dates of the series. */
+  isPass: boolean;
+  /** So many dates this row stands for: the numbers are of all of them, and the rest is of this one. */
+  dates: number;
   status: EventStatus;
   publishedAt: Date | null;
   /** Null: as soon as it was published. */
@@ -31,6 +39,9 @@ export interface ShowRow extends Places {
   /** Of online sales. Null: when it starts. */
   salesEndAt: Date | null;
   waitingRoom: boolean;
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
+  explore: ExploreStanding;
   venue: { name: string; timezone: string };
   soldLastHour: number;
   /** Every booking that still stands, box office included. Null for someone who may not see orders. */
@@ -42,6 +53,9 @@ export interface ShowList {
   shows: ShowRow[];
   nextCursor: string | null;
 }
+
+/** All dates of an event, and its passes, by when they start. */
+export type ShowDates = Pick<ShowList, 'now' | 'shows'>;
 
 export interface SectionSales extends Places {
   id: string;
@@ -62,15 +76,19 @@ export interface Receipt {
   yoursMinor: number;
 }
 
-export interface ShowSales {
+export interface ShowSales extends EventPeople {
   now: Date;
   show: ShowRow;
   doorsAt: Date | null;
+  /** A form filled the end in, and nobody has said yet that it is right. */
+  endIsGuess: boolean;
   description: string | null;
   category: EventCategory;
   type: EventType | null;
   suggestedType: string | null;
   minAge: number | null;
+  /** Somebody has said that everybody may come. */
+  allAges: boolean;
   languages: Language[];
   terms: string | null;
   holdTtlSeconds: number;
@@ -78,6 +96,9 @@ export interface ShowSales {
   /** For all orders of one buyer together. Null: no limit. */
   maxTicketsPerPerson: number | null;
   sections: SectionSales[];
+  place: { venueId: string; city: string | null; address: string | null };
+  /** Of the tickets sold, those whose buyers had been on Explore first. */
+  fromExplore: number;
   /** Null for someone who may not see orders, and before the first paid sale. */
   money: Receipt | null;
 }

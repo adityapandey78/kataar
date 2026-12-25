@@ -31,7 +31,7 @@ export function whyNothing(filters: Filters, city: string | null, { cities }: Pi
   if (q && filters.city && elsewhere > 0) return { title: `Nothing for "${q}"${inCity}`, text: `But ${plural(elsewhere, 'event')} in other cities.`, ways: [{ ...everyCity, label: 'Look in every city' }] };
   const kind = category ?? type;
   if (q && (kind || when || price)) return { title: `Nothing for "${q}" with these filters`, text: 'Tap one to take it away.', ways: [everything], pickOne: true };
-  if (q) return { title: `Nothing for "${q}"`, text: 'Check the spelling, or try one word less. The name of an event, a venue or a city works too.', ways: [everything] };
+  if (q) return { title: `Nothing for "${q}"`, text: 'Check the spelling, or try one word less. An artist, an event, a venue or a city works too.', ways: [everything] };
   if (price || (kind && when)) return { title: 'Nothing with these filters', text: 'Tap one to take it away.', ways: [everything], pickOne: true };
   if (type) {
     const { many } = TYPE_NAMES[type];

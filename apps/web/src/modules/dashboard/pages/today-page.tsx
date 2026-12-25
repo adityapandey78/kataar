@@ -30,8 +30,8 @@ import { AlsoSelling, LeadSale } from '@/modules/dashboard/components/selling-no
 const ROWS = 5;
 const MOST_SELLING = 3;
 
-const upcomingShows = () => fetchShows('upcoming');
-const draftShows = () => fetchShows('draft');
+const upcomingShows = () => fetchShows('upcoming', { group: 'series' });
+const draftShows = () => fetchShows('draft', { group: 'series' });
 const lastOver = () => fetchShows('over', { limit: 1 });
 const latestOrders = () => fetchOrders({ limit: ROWS });
 const refusedRefunds = () => fetchOrders({ refundRefused: 'true', limit: ROWS });
@@ -83,14 +83,14 @@ export function TodayPage() {
       {[refused, drafts, team].every(isAnswered) && (
         <div className={`grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_19rem] ${lead || noneYet ? 'mt-14 lg:mt-20' : ''}`}>
           <div className="grid min-w-0 gap-14">
-            <NeedsYou now={drafts.data?.now ?? ''} refused={refused.data?.orders ?? []} drafts={can('catalog.write') ? (drafts.data?.shows ?? []) : []} invitations={team.data?.invitations ?? []} />
+            <NeedsYou upcoming={shows} now={drafts.data?.now ?? ''} refused={refused.data?.orders ?? []} drafts={can('catalog.write') ? (drafts.data?.shows ?? []) : []} invitations={team.data?.invitations ?? []} />
             {upcoming.data && !noneYet && <NextShows {...upcoming.data} />}
             {readsOrders && !noneYet && !isMissing(orders) && <LatestOrders data={orders.data} />}
-            {alone && <YourStore />}
+            {alone && <YourStore beingChecked={shows.some(({ explore }) => explore.state === 'waiting')} />}
           </div>
           <div className="grid min-w-0 gap-14">
             {readsOrders && !noneYet && !isMissing(money) && <YoursAfterFees data={money.data} />}
-            {!alone && <YourStore />}
+            {!alone && <YourStore beingChecked={shows.some(({ explore }) => explore.state === 'waiting')} />}
           </div>
         </div>
       )}
@@ -237,7 +237,7 @@ function YoursAfterFees({ data }: { data: Money | null | undefined }) {
   );
 }
 
-function YourStore() {
+function YourStore({ beingChecked }: { beingChecked: boolean }) {
   const { active } = useAccount();
   const address = `${window.location.origin}/${active.slug}`;
   return (
@@ -252,6 +252,7 @@ function YourStore() {
           Copy link
         </CopyButton>
       </div>
+      {beingChecked && <p className="mt-3 text-mute">We are checking your store. It is on Explore within a working day, and your link works meanwhile.</p>}
     </Panel>
   );
 }

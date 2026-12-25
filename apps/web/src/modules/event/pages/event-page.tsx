@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isFreeAt } from '@kataar/shared';
+import { formatDay } from '@/common/helpers/format';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { placeSections } from '@/common/helpers/seat-geometry';
 import { isOver } from '@/common/helpers/show-state';
@@ -9,20 +10,22 @@ import { signInPath } from '@/common/helpers/sign-in-path';
 import { play } from '@/common/helpers/sound';
 import { ApiError, messageOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
-import type { EventDetails } from '@/common/types/event';
+import type { EventDetails, SeriesDates } from '@/common/types/event';
+import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
 import { EventScreen } from '@/modules/event/components/event-screen';
-import { EMPTY_SELECTION, findSeat, letGoInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { carriedTo, elsewhereInWords, EMPTY_SELECTION, fewerInWords, findSeat, fittedTo, letGoInWords, type Selection, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { mineAt } from '@/modules/event/helpers/mine';
 import { placesLeft } from '@/modules/event/helpers/places-left';
-import { holdSays, whyNotHeld } from '@/modules/event/helpers/says';
+import { dateSays, holdSays, whyNotHeld } from '@/modules/event/helpers/says';
 import { useCheck } from '@/modules/event/hooks/use-check';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
-import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services/event-api';
+import { getEvent, getSeatMap, getSectionSeats, getSeries, placeHold, reportEvent } from '@/modules/event/services/event-api';
 import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
@@ -31,18 +34,79 @@ const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.ev
 const TURN_OVER: ReadonlySet<string> = new Set(['hold.not_admitted', 'hold.admission_used']);
 /** What the toast is about: a hold that worked takes the place of one that did not. */
 const HOLDING = {};
+const CHOOSING = {};
 const anySeat = () => true;
 /** After a hold has run out, for the API to say so too. */
 const A_MOMENT_MS = 1_000;
 
-export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: string; storeName: string; event: EventDetails }) {
+interface PageProps {
+  storeSlug: string;
+  storeName: string;
+  event: EventDetails;
+  /** Null for an event with one date, and when the dates did not come. */
+  series: SeriesDates | null;
+}
+
+/** An event, and for a series the dates it is on. Another date is another event, which takes the place of this one without a new page. */
+export function EventPage({ storeSlug, storeName, event: opened, series: loaded }: PageProps) {
+  const [event, setEvent] = useState(opened);
+  const [series, setSeries] = useState(loaded);
+  const [going, setGoing] = useState<string | null>(null);
+  const [carried, setCarried] = useState({ selection: EMPTY_SELECTION, wasPicked: false });
+  const pressed = useRef<string | null>(null);
+
+  const askDates = () => {
+    if (event.seriesId) getSeries(storeSlug, event.seriesId).then(setSeries, () => {});
+  };
+  const choose = async (id: string, selection: Selection) => {
+    pressed.current = id;
+    setGoing(id === event.id ? null : id);
+    if (id === event.id) return;
+    try {
+      const next = await getEvent(storeSlug, id);
+      if (pressed.current !== id) return; // they have pressed another one since
+      setCarried({ selection: carriedTo(selection, event, next), wasPicked: ticketCount(selection) > 0 });
+      setEvent(next);
+      window.history.replaceState(null, '', `/${storeSlug}/events/${id}`);
+      askDates(); // places may have gone since the page was opened
+    } catch (failure) {
+      if (pressed.current === id) announceFailed(CHOOSING, dateSays(event), failure);
+    }
+    if (pressed.current === id) setGoing(null);
+  };
+
+  return (
+    <OneDate
+      key={event.id}
+      storeSlug={storeSlug}
+      storeName={storeName}
+      event={event}
+      carried={carried}
+      dates={event.seriesId ? { series, going, isNext: event !== opened, onRetry: askDates } : null}
+      onChoose={(id, selection) => void choose(id, selection)}
+    />
+  );
+}
+
+interface OneDateProps extends Omit<PageProps, 'series'> {
+  /** What was picked on the date before. */
+  carried: { selection: Selection; wasPicked: boolean };
+  dates: Omit<DatesOfEvent, 'onChoose'> | null;
+  onChoose(id: string, selection: Selection): void;
+}
+
+function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose }: OneDateProps) {
   const router = useRouter();
   const { viewer, signedOut } = useViewer();
   const { data: seatMap = null, error: mapError, reload: reloadMap } = useLoaded(useCallback(() => getSeatMap(storeSlug, loaded.id), [storeSlug, loaded.id]));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
-  const [selection, setSelection] = useState(EMPTY_SELECTION);
+  const [selection, setSelection] = useState(carried.selection);
+  /** Not yet compared with what this date has left. */
+  const [isCarried, setIsCarried] = useState(ticketCount(carried.selection) > 0);
+  // ponytail: whoever opens the event in a new tab, or comes back tomorrow by its link, counts as not from Explore. A note that lasts longer would have to be asked for
+  const fromExplore = useLastExplore() !== null;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Problem | null>(null);
+  const [error, setError] = useState<Problem | null>(() => (carried.wasPicked && !isCarried ? elsewhereInWords(formatDay(loaded.startsAt, loaded.venue.timezone)) : null));
   /** What the API said when they turned out to hold tickets already, for example from another tab. */
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -90,7 +154,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   }, [isCalled, event.name]);
 
   // While a hold is being placed the buyer's own seats turn up as taken, which must not empty their selection.
-  const stillFree = availability && !busy ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index)) : null;
+  const stillFree = availability && !busy && !isCarried ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index)) : null;
   if (stillFree) {
     setSelection(stillFree);
     setError(takenInWords(selection, stillFree, seatMap));
@@ -112,6 +176,15 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
       ),
     [availability, seatMap, mapError, live, event.sections],
   );
+
+  if (isCarried && availability && (seatMap || mapError)) {
+    const fitted = fittedTo(selection, { isFree: (index) => isFreeAt(availability.seats, index), left: Object.fromEntries(Object.entries(left).map(([id, section]) => [id, section.left ?? 0])) });
+    setIsCarried(false);
+    if (fitted) {
+      setSelection(fitted);
+      setError(fewerInWords(ticketCount(selection), ticketCount(fitted), formatDay(event.startsAt, event.venue.timezone)));
+    }
+  }
 
   const seatIsFree = useCallback((index: number) => availability !== null && isFreeAt(availability.seats, index), [availability]);
   // Which seats are free is not known from the queue, so the map shows none as taken
@@ -138,7 +211,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         .filter(([, quantity]) => quantity > 0)
         .map(([sectionId, quantity]) => ({ sectionId, quantity }));
       const seatIds = await seatIdsOf([...selection.seats]);
-      const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission }, { admission: waitingRoom.admission, check: solved }));
+      const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission, ...(fromExplore && { fromExplore }) }, { admission: waitingRoom.admission, check: solved }));
       announceDone(HOLDING, holdSays(event, ticketCount(selection)), expiresAt);
       router.push(`/${storeSlug}/checkout/${id}`); // stays busy until the page changes
     } catch (failure) {
@@ -183,6 +256,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         storeSlug={storeSlug}
         storeName={storeName}
         event={shown}
+        dates={dates && { ...dates, onChoose: (id) => onChoose(id, selection) }}
         signedOut={signedOut}
         // Whoever was about to choose comes back to the seats
         signInHref={signInPath(storeSlug, opensAt === null && room === null ? `${here}#sections` : here)}
@@ -191,6 +265,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
         room={room && step === 'over' && viewer && !own && !ownError ? { ...room, step: { name: 'asking' } } : room}
         over={over ? { had: mine?.tickets.length ?? 0 } : null}
+        email={viewer?.email ?? null}
         going={going}
         live={live}
         availability={left}
@@ -212,6 +287,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         }}
         onQuantity={(sectionId, quantity) => change(setQuantity(selection, sectionId, quantity, event.maxTicketsPerHold))}
         onHold={() => void hold()}
+        onReport={(report) => reportEvent(storeSlug, event.id, report)}
       />
       {check}
     </>

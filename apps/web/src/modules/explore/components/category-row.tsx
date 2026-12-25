@@ -1,8 +1,6 @@
-import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { exploreHref } from '@/modules/explore/helpers/address';
+import { ListLink } from '@/modules/explore/components/list-link';
 import { ANY, categoryRow, ofCategory } from '@/modules/explore/helpers/choices';
-import { isForSearchEngines } from '@/modules/explore/helpers/search-engines';
 import type { Counts, Filters } from '@/modules/explore/types';
 
 interface Props {
@@ -27,30 +25,14 @@ export function CategoryRow({ filters, counts, onChange }: Props) {
   return (
     <nav aria-label="Kinds of events">
       <ul ref={row} className="explore-kinds">
-        {kinds.map(({ value, label, Icon }) => {
-          const next = ofCategory(filters, value);
-          return (
-            <li key={value}>
-              <Link
-                href={exploreHref(next)}
-                prefetch={false}
-                // Else a crawler asks for every kind of every search
-                rel={isForSearchEngines(next, null) ? undefined : 'nofollow'}
-                aria-current={value === chosen ? 'page' : undefined}
-                className="explore-kind"
-                // A change of this page, which shows at once, and not a way to another one, which `Going` would announce
-                onClick={(event) => event.stopPropagation()}
-                onNavigate={(event) => {
-                  event.preventDefault();
-                  onChange(next);
-                }}
-              >
-                {Icon && <Icon className="size-6" />}
-                {label}
-              </Link>
-            </li>
-          );
-        })}
+        {kinds.map(({ value, label, Icon }) => (
+          <li key={value}>
+            <ListLink to={ofCategory(filters, value)} isChosen={value === chosen} className="explore-kind" onChange={onChange}>
+              {Icon && <Icon className="size-6" />}
+              {label}
+            </ListLink>
+          </li>
+        ))}
       </ul>
     </nav>
   );

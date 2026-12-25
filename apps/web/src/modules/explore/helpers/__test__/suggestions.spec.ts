@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { suggestionGroups } from '@/modules/explore/helpers/suggestions';
 
-const NOTHING: Json<Suggestions> = { city: null, kinds: [], cities: [], events: [], stores: [] };
+const NOTHING: Json<Suggestions> = { city: null, kinds: [], cities: [], events: [], performers: [], stores: [] };
 const filters = { ...NO_FILTERS, city: 'Mumbai', price: 'free' as const, sort: 'price' as const };
 const groups = (typed: string, found: Partial<Json<Suggestions>>, city: string | null = 'Mumbai') => suggestionGroups(typed, { to: typed, found: { ...NOTHING, ...found } }, filters, city);
 
@@ -14,12 +14,15 @@ describe('what stands under the search box', () => {
       kinds: [{ category: 'festival', type: 'garba', events: 1 }],
       cities: [{ name: 'Pune', events: 25 }],
       events: [{ id: 'e1', name: 'Garba Night', poster: null, startsAt: '2027-01-10T14:00:00.000Z', venue: { city: 'Pune', timezone: 'Asia/Kolkata' }, store: { slug: 'thali' } }],
+      performers: [{ name: 'Garba Queen & Co', events: 3 }],
       stores: [{ name: 'Garba Group', slug: 'garba-group', events: 2 }],
     });
     expect(found.map(({ title, options }) => [title, ...options.map(({ href, label, note }) => [href, label, note])])).toEqual([
       ['Kinds of events', ['/explore/pune/garba', 'Garba and dandiya in Pune', '1 event']],
       ['Cities', ['/explore/pune', 'Pune', '25 events']],
       ['Events', ['/thali/events/e1', 'Garba Night', expect.stringMatching(/10 Jan.*, Pune$/)]],
+      // Nobody on stage has a page yet: it looks for the name, wherever they play
+      ['Artists', ['/explore?q=Garba+Queen+%26+Co', 'Garba Queen & Co', '3 events']],
       ['Organizers', ['/garba-group', 'Garba Group', '2 events']],
       // The words are looked for in the list as it is
       ['Search', ['/explore/mumbai/free?q=garba+pune&sort=price', 'Search for "garba pune"', undefined]],

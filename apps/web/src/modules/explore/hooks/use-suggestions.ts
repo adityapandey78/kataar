@@ -6,7 +6,7 @@ import type { SuggestionsAnswer } from '@/modules/explore/types';
 /** Somebody who types fast is asked about once per word, and not once per letter. */
 const PAUSE_MS = 150;
 
-const NOTHING: Json<Suggestions> = { city: null, kinds: [], cities: [], events: [], stores: [] };
+const NOTHING: Json<Suggestions> = { city: null, kinds: [], cities: [], events: [], performers: [], stores: [] };
 
 /** The last answer stays until the next is there, so that the list does not flicker. */
 export function useSuggestions(q: string, city: string | null, wanted: boolean): SuggestionsAnswer {

@@ -1,4 +1,31 @@
+@keyframes stand {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+@keyframes settle {
+  from {
+    transform: scaleY(var(--from));
+  }
+}
+
 @layer components {
+  /* The drawing of a category, stroke by stroke. `helpers/drawing.ts` says from where and when */
+  @media (prefers-reduced-motion: no-preference) {
+    .explore-drawing rect {
+      transform-box: view-box;
+      animation: stand 480ms var(--ease-out) backwards;
+    }
+    /* A curtain that is closed, a crowd that sits. Slow at first, or nobody would see it so */
+    .explore-drawing rect[data-there] {
+      animation-name: settle;
+      animation-timing-function: var(--ease-in-out);
+    }
+    .explore-drawing[data-waiting] rect {
+      animation-play-state: paused;
+    }
+  }
   /* A sentence whose words can be pressed */
   .explore-title {
     /* The second keeps the longest word on one line of a phone */
@@ -94,6 +121,87 @@
       grid: auto / repeat(auto-fill, minmax(5.5rem, 1fr));
       margin: 1rem 0 0;
       padding: 0;
+    }
+  }
+  /* Beside its events on a wide screen, where the day stays in view as long as they do */
+  .explore-day {
+    padding: 1.75rem 0 2.25rem;
+    border-top: 1px solid var(--color-line);
+  }
+  .explore-date {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  @media (min-width: 64rem) {
+    .explore-day {
+      display: grid;
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: 1.75rem;
+      padding: 2rem 0 3rem;
+    }
+    .explore-date {
+      position: sticky;
+      top: 1.5rem;
+      margin: 0;
+      align-self: start;
+    }
+  }
+  /* A shelf: on a phone a row to push, which goes on behind the edge of the screen */
+  .explore-row,
+  .explore-weekend,
+  .explore-types {
+    display: grid;
+    grid: auto / auto-flow 12.5rem;
+    gap: 1rem;
+    margin: 0 -1.25rem;
+    padding: 0 1.25rem 0.5rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  @media (min-width: 64rem) {
+    .explore-row,
+    .explore-weekend {
+      grid: auto / repeat(5, minmax(0, 1fr));
+      gap: 1.75rem;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    /* The first is large, and the others stand beside it */
+    .explore-weekend {
+      grid: repeat(3, auto) 1fr / minmax(0, 10fr) minmax(0, 11fr);
+      gap: 1.5rem 1.25rem;
+    }
+    .explore-weekend > :first-child {
+      grid-row: 1 / -1;
+    }
+  }
+  .explore-types {
+    grid: auto / auto-flow max-content;
+    gap: 1.5rem;
+  }
+  .explore-type {
+    display: block;
+    padding: 0.5rem 0;
+    color: var(--color-mute);
+    font-weight: 600;
+  }
+  .explore-type[aria-current] {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.4em;
+  }
+  .explore-type:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .explore-type:hover {
+      color: var(--color-ink);
     }
   }
   .explore-results {

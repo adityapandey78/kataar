@@ -6,14 +6,15 @@ so CI refuses a change that breaks them.
 ## API (`apps/api/src`)
 
 ```
-main.ts, worker.ts     the two entry points
+main.ts, worker.ts     the two processes that always run
+operator.ts            commands for whoever works at Kataar, `pnpm operator`: runs one and ends
 app.module.ts          puts the modules together
 config/                the environment, validated once at start
 common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ storage/ validation/ webhooks/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, webhooks
+modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, trust, webhooks
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
@@ -22,6 +23,7 @@ modules/<area>/        account, audit, auth, catalog, checkout, discover, health
   dto/ guards/ decorators/ helpers/ providers/
 openapi/               the public API described in types the compiler checks against the controllers
 worker/                outbox relay, emails, webhooks to organizers and the check of pictures, the second process
+operator/              what those commands do, with the services of the modules
 ```
 
 A module has only the folders it needs. Tests of one file sit in a `__test__` folder beside it; tests that need a real
@@ -95,19 +97,19 @@ pnpm --filter @kataar/sdk generate
 flowchart LR
   realtime --> store & inventory
   rooms --> store & inventory & shield & auth
-  store --> checkout & inventory & tickets & auth & discover
+  store --> checkout & inventory & tickets & auth & discover & trust
   checkout --> inventory & ledger & payments & auth
-  catalog --> rooms & inventory & media & auth
+  catalog --> rooms & inventory & media & trust & auth
   inventory --> tickets & shield & auth
   media --> auth
   audit --> auth
   account --> auth & tickets
-  sales --> shield & auth
+  sales --> discover & shield & auth
   payouts --> auth & payments & ledger
   webhooks --> auth
 ```
 
-`discover`, `health`, `ledger`, `payments`, `shield` and `tickets` use no other module.
+`discover`, `health`, `ledger`, `payments`, `shield`, `tickets` and `trust` use no other module.
 
 ## Adding code
 
@@ -127,6 +129,7 @@ flowchart LR
 | API `modules/<area>` | `common`, `config`, and other modules as long as no loop forms |
 | any `domain/` | itself, Node, `@kataar/shared`, and `common`'s constants, types and domain errors |
 | `worker` | `common`, `config` |
+| `operator` | `modules`, `common`, `config`. Nothing imports it |
 | `openapi` | everything of the API but `worker`; only `app.module.ts` imports it |
 | `apps/gate` | itself, packages and `@kataar/shared` |
 | `packages/shared`, `packages/sdk` | itself only |
@@ -135,10 +138,12 @@ flowchart LR
 - Everything is imported from the source root (`@/common/db/db.js`), never with `./` or `../`, except in files plain Node
   runs. The build turns `@/` into plain
   relative imports, so nothing extra runs in production.
-- A module changes only its own tables, and may read others' in its queries. `sales` and `discover` only read: how shows, orders and
-  money look to an organizer, and what every store has on sale. Only `discover` reads across organizations, through
-  `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own.
-- One exception: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
+- A module changes only its own tables, and may read others' in its queries. `sales` only reads: how shows, orders and
+  money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. It never reads `event_people`: `catalog` writes the names on stage into the event as well, where Explore's rules about who may be seen hold for them. Only `discover` reads across organizations, through
+  `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
+- Two exceptions. The first: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
+- The other: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
+- **Kataar's own decisions have no route.** Whoever may decide about every organizer works on the server, with `pnpm operator`. So there is no account whose password would open all of them.
 - The diagram above, and every path these documents name, must match the code.
 
 The rules are in `scripts/boundaries.ts` and `scripts/docs.ts`, with tests beside them. `CLAUDE.md` and `.claude` tell coding

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysOf, discoverQuery, extras, knownCity, NO_FILTERS, parseFilters, setFilters, writeFilters } from '@/modules/explore/helpers/filters';
+import { daysOf, discoverQuery, extras, firstDay, knownCity, NO_FILTERS, parseFilters, setFilters, writeFilters } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
 
 /** Wednesday 23 December 2026, half past midnight in India, where it is still Tuesday in UTC. */
@@ -13,7 +13,7 @@ describe('parseFilters', () => {
   });
 
   it.each<[string, Parameters<typeof parseFilters>[0]]>([
-    ['a word that is no choice', { category: 'opera', type: 'polka', when: 'someday', price: '7', sort: 'random' }],
+    ['a word that is no choice', { category: 'opera', type: 'polka', when: 'someday', price: '7', language: 'xx', sort: 'random' }],
     ['a repeated value', { q: ['a', 'b'], city: ['Pune', 'Goa'] }],
     ['a day that does not exist', { from: '2027-02-31', to: '2027-03-02' }],
     ['days in the wrong order', { from: '2027-01-12', to: '2027-01-10' }],
@@ -48,7 +48,7 @@ describe('writeFilters', () => {
   });
 
   it.each<Filters>([
-    { q: 'rock & roll', category: 'music', type: null, city: 'Jaipur', when: 'weekend', price: '500', sort: 'price' },
+    { q: 'rock & roll', category: 'music', type: null, city: 'Jaipur', when: 'weekend', price: '500', language: 'mr', sort: 'price' },
     { ...NO_FILTERS, type: 'stand-up' },
     { ...NO_FILTERS, when: { from: '2027-01-10', to: '2027-01-12' } },
   ])('is read back as it was written: $when', (filters) => {
@@ -73,9 +73,22 @@ describe('daysOf', () => {
   });
 });
 
+describe('firstDay', () => {
+  it('is today, or the first day of a time that is still to come', () => {
+    const first = (when: Filters['when']) => firstDay({ ...NO_FILTERS, when }, WEDNESDAY);
+    expect([first(null), first('week'), first('weekend'), first({ from: '2026-12-01', to: '2026-12-30' })]).toEqual(['2026-12-23', '2026-12-23', '2026-12-26', '2026-12-23']);
+  });
+});
+
 describe('discoverQuery', () => {
   it('asks for the soonest events when nothing is set', () => {
-    expect(asked({})).toEqual({ limit: '24', sort: 'soonest' });
+    expect(asked({})).toEqual({ limit: '24', sort: 'soonest', perDay: '6' });
+  });
+
+  it('asks for a few events of each day, and for all of them when it is about one day or not by date', () => {
+    const { language, perDay } = asked({ language: 'mr', when: 'week' });
+    expect([language, perDay]).toEqual(['mr', '6']);
+    for (const filters of [{ when: 'today' }, { when: { from: '2027-01-10', to: '2027-01-10' } }, { sort: 'price' }] as const) expect(asked(filters)).not.toHaveProperty('perDay');
   });
 
   it('ends a range at the start of the day after, in India', () => {

@@ -199,6 +199,24 @@
       0 30px 60px -20px var(--shade, rgb(0 0 0 / 0.8));
   }
 
+  /* A series is a pile: up to two more sheets of the same print look out behind the one on top */
+  .poster-pile {
+    position: relative;
+    isolation: isolate;
+  }
+  .poster-pile > i {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 0.25rem;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+    transform: translate(5px, 5px);
+  }
+  .poster-pile > i + i {
+    z-index: -2;
+    transform: translate(10px, 10px);
+  }
+
   /* Somebody's own picture on it, whole and with a little room around it. One of the sheet's own shape is the sheet. */
   .poster-picture {
     position: absolute;
@@ -428,16 +446,17 @@
     opacity: 0;
   }
 
+  .poster-link .poster {
+    transition: transform 260ms var(--ease-out);
+  }
   @media (hover: hover) and (pointer: fine) {
-    .poster-link .poster {
-      transition: transform 260ms var(--ease-out);
-    }
     .poster-link:hover .poster {
       transform: translateY(-6px) rotate(-0.6deg);
     }
   }
   .poster-link:is(:active, [data-going]) .poster {
     transform: scale(0.98);
+    transition-duration: 140ms;
   }
 
   .ticket {

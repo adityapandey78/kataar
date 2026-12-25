@@ -1,4 +1,4 @@
-import { formatMoney } from '@/common/helpers/format';
+import { formatMoney, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { type Message, toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
@@ -84,10 +84,30 @@ export const posterSaved = (name: string): Says => ({
   unsure: unsureIfSaved(`the poster of ${name}`),
 });
 
+export const peopleSaved = (name: string): Says => ({
+  done: { words: `Saved: who is on stage at ${name}`, spoken: `Saved. Buyers see who is on stage at ${name} within a minute.` },
+  failed: { words: `Not saved: who is on stage at ${name}`, spoken: `Who is on stage at ${name} was not saved.` },
+  unsure: unsureIfSaved(`who is on stage at ${name}`),
+});
+
 export const typeSaved = (name: string): Says => ({
   done: { words: `Saved: what ${name} is`, spoken: `Saved. Buyers find ${name} in its new place within a minute.` },
   failed: { words: `Not saved: what ${name} is`, spoken: `What ${name} is was not saved.` },
   unsure: unsureIfSaved(`what ${name} is`),
+});
+
+export const exploreSaved = (name: string, on: boolean): Says => ({
+  done: on
+    ? { words: `Saved: ${name} may be on Explore`, spoken: `Saved. Explore shows ${name} within a minute, once your store is checked.` }
+    : { words: `Off Explore: ${name}`, spoken: `${name} is off Explore within a minute. Your link and all tickets keep working.` },
+  failed: { words: `Not changed: ${name} on Explore`, spoken: `Whether Explore shows ${name} was not changed.` },
+  unsure: unsureIfWorked(name),
+});
+
+export const endSaved = (name: string): Says => ({
+  done: { words: `Saved: when ${name} ends`, spoken: `Saved. Buyers read when ${name} ends within a minute.` },
+  failed: { words: `Not saved: when ${name} ends`, spoken: `When ${name} ends was not saved.` },
+  unsure: unsureIfSaved(`when ${name} ends`),
 });
 
 export const rulesSaved = (name: string): Says => ({
@@ -150,10 +170,24 @@ const backAtOnce = (putBack: () => void, { words, ...rest }: Message): Message['
   },
 });
 
-export function sectionRemoved(typedName: string, number: number, putBack: () => void): Message {
-  const name = typedName.trim();
-  const words = `Removed: ${name || `section ${number}`}`;
-  return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: 'It is back', spoken: `${name || `Section ${number}`} is back` }) };
+function removed(called: string, putBack: () => void): Message {
+  const words = `Removed: ${called}`;
+  return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: 'It is back', spoken: `${called.charAt(0).toUpperCase()}${called.slice(1)} is back` }) };
+}
+
+export const sectionRemoved = (typedName: string, number: number, putBack: () => void) => removed(typedName.trim() || `section ${number}`, putBack);
+export const personRemoved = (what: 'performer' | 'sponsor', typedName: string, number: number, putBack: () => void) => removed(typedName.trim() || `${what} ${number}`, putBack);
+export const datesAdded = (name: string, count: number): Says => ({
+  done: { words: `Added: ${plural(count, 'date')} of ${name}`, spoken: `Added: ${plural(count, 'date')} of ${name}. They are drafts until you put them on sale.` },
+  failed: { words: `No dates added: ${name}`, spoken: `No dates were added to ${name}.` },
+  // Dates that are there already are refused, so nothing is there twice
+  unsure: unsureIfSaved(`more dates of ${name}`),
+});
+
+/** `date` as in "Sat 23 Jan". */
+export function dateTakenOut(date: string, putBack: () => void): Message {
+  const words = `${date} is taken out`;
+  return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: `${date} is back` }) };
 }
 
 /** `price` as it was typed, so it may be none. */

@@ -4,7 +4,7 @@ import type { Discovery, Json, OnSaleOverview, Suggestions } from '@kataar/share
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { publishedEvent, smallTheatre, standingClub } from '@test/fixtures.js';
-import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
+import { approve, Client, createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
 type Found = Json<Discovery>;
 
@@ -51,6 +51,7 @@ describe('discovering events (e2e)', () => {
     anyone = new Client(t.http);
     first = await createOrganizer(t, 'lantern');
     second = await createOrganizer(t, 'paperboat');
+    await approve(first, second);
     await show(first, 'Raga Dawn', PUNE, 50_000, { category: 'music', startsAt: '2030-03-01T03:30:00.000Z' });
     await show(first, 'Open Lab', PUNE, 0, { category: 'workshop', startsAt: '2030-03-02T03:30:00.000Z' });
     await show(second, 'Loud 100% Night', PUNE.toLowerCase(), 90_000, { category: 'music', startsAt: '2030-03-03T03:30:00.000Z' });
@@ -83,6 +84,7 @@ describe('discovering events (e2e)', () => {
       cheapest: { priceMinor: 51_770, currency: 'INR' },
       store: { name: 'lantern org', slug: expect.any(String) },
       left: 'many',
+      series: null,
     });
   });
 
@@ -112,6 +114,8 @@ describe('discovering events (e2e)', () => {
     ['a date that is no moment', { from: '2027-W05' }],
     ['the year 0', { to: '0000-01-01' }],
     ['the last day there is, which has no next one', { from: '9999-12-31T19:00:00Z' }],
+    ['a language we do not know', { language: 'xx' }],
+    ['no event of a day at all', { perDay: '0' }],
     ['a price no database column holds', { maxPriceMinor: '1e300' }],
   ])('refuses %s with 400', async (_what, query) => {
     expect((await anyone.request('GET', `/v1/discover?${new URLSearchParams(query)}`)).statusCode).toBe(400);
@@ -267,6 +271,61 @@ describe('discovering events (e2e)', () => {
     expect(await allPages(weekend)).toEqual(ordered);
   });
 
+  it('says which day each event stands on, and shows a few of a full day', async () => {
+    const place = 'Chanderi-discover';
+    await show(first, 'Six Weeks', place, 0, { startsAt: '2030-08-01T06:30:00Z', endsAt: '2030-09-14T12:30:00Z', salesEndAt: '2030-09-14T12:30:00Z' });
+    // The last one begins at half past midnight in India, so it is Sunday there
+    for (const [name, startsAt] of [['Sat 1', '08-10T04:30'], ['Sat 2', '08-10T05:30'], ['Sat 3', '08-10T06:30'], ['Sun 1', '08-10T19:00']] as const) await show(first, name, place, 0, { startsAt: `2030-${startsAt}:00Z` });
+    const weekend = { city: place, from: '2030-08-10T00:00:00+05:30', to: '2030-08-12T00:00:00+05:30' };
+    const all = await discover(weekend);
+    expect(all.events.map(({ name }) => name)).toEqual(['Sat 1', 'Sat 2', 'Sat 3', 'Six Weeks', 'Sun 1']);
+    expect(all.days).toEqual([{ day: '2030-08-10', shown: 3, events: 3 }, { day: null, shown: 1, events: 1 }, { day: '2030-08-11', shown: 1, events: 1 }]);
+
+    const few = await discover({ ...weekend, perDay: '2', limit: '3' });
+    expect([few.events.map(({ name }) => name), few.days, few.counts?.total]).toEqual([['Sat 1', 'Sat 2', 'Six Weeks'], [{ day: '2030-08-10', shown: 2, events: 3 }, { day: null, shown: 1, events: 1 }], 5]);
+    const rest = await discover({ ...weekend, perDay: '2', limit: '3', cursor: few.nextCursor! });
+    expect([rest.events.map(({ name }) => name), rest.days, rest.nextCursor]).toEqual([['Sun 1'], [{ day: '2030-08-11', shown: 1, events: 1 }], null]);
+    expect(await allPages({ ...weekend, perDay: '2' })).toEqual(['Sat 1', 'Sat 2', 'Six Weeks', 'Sun 1']);
+    // Only a list by date has days, and only there a full one is shortened
+    expect(await discover({ ...weekend, sort: 'price', perDay: '1' })).toMatchObject({ days: null, events: { length: 5 } });
+  });
+
+  it('leaves a place for everybody on a full day before one organizer has a third', async () => {
+    const place = 'Mandawa-discover';
+    const at = (hour: number) => ({ startsAt: `2030-08-10T0${hour}:30:00Z` });
+    for (const [hour, name] of ['First 1', 'First 2', 'First 3', 'First 4'].entries()) await show(first, name, place, 0, at(hour));
+    await show(second, 'Second 1', place, 0, at(6));
+    const few = await discover({ city: place, perDay: '3' });
+    expect([few.events.map(({ name }) => name), few.days]).toEqual([['First 1', 'First 2', 'Second 1'], [{ day: '2030-08-10', shown: 3, events: 5 }]]);
+    // With places to spare the third one has one too
+    expect((await discover({ city: place, perDay: '4' })).events.map(({ name }) => name)).toEqual(['First 1', 'First 2', 'First 3', 'Second 1']);
+  });
+
+  it('shortens what runs already in the same way', async () => {
+    const place = 'Bidar-discover';
+    for (const nth of [1, 2, 3]) await show(first, `Runs ${nth}`, place, 0, { startsAt: `2030-08-0${nth}T06:30:00Z`, endsAt: '2030-09-14T12:30:00Z', salesEndAt: '2030-09-14T12:30:00Z' });
+    const { events, days } = await discover({ city: place, from: '2030-08-10T00:00:00+05:30', perDay: '2' });
+    expect([events.map(({ name }) => name), days]).toEqual([['Runs 1', 'Runs 2'], [{ day: null, shown: 2, events: 3 }]]);
+  });
+
+  it('finds one language, and says which languages and prices there are to choose from', async () => {
+    const place = 'Gaya-discover';
+    await show(first, 'Kavita', place, 10_000, { languages: ['hi'], type: 'poetry-and-storytelling' });
+    await show(first, 'Both', place, 30_000, { languages: ['hi', 'en'], type: 'stand-up' });
+    await show(first, 'Nobody Says', place, 0, { type: 'stand-up' });
+    const { events, counts } = await discover({ city: place, language: 'en' });
+    expect(events.map(({ name }) => name)).toEqual(['Both']);
+    // Each choice is counted without itself
+    expect(counts).toMatchObject({ total: 1, languages: [{ language: 'hi', events: 2 }, { language: 'en', events: 1 }], prices: { lowestMinor: 31_062, highestMinor: 31_062 }, types: [{ type: 'stand-up', events: 1 }] });
+    expect((await discover({ city: place, maxPriceMinor: '0' })).counts).toMatchObject({ total: 1, languages: [], prices: { lowestMinor: 0, highestMinor: 31_062 } });
+    // With the booking fee, as the price of the dearer one is shown
+    const languagesUpTo = async (maxPriceMinor: string) => (await discover({ city: place, maxPriceMinor })).counts?.languages;
+    expect(await languagesUpTo('31062')).toEqual([{ language: 'hi', events: 2 }, { language: 'en', events: 1 }]);
+    expect(await languagesUpTo('31061')).toEqual([{ language: 'hi', events: 1 }]);
+    expect((await discover({ city: place, category: 'comedy' })).counts?.types).toEqual([{ type: 'stand-up', events: 2 }, { type: 'poetry-and-storytelling', events: 1 }]);
+    expect((await discover({ city: place, q: 'zither' })).counts?.prices).toBeNull();
+  });
+
   it('leaves out an event whose sale is closed', async () => {
     const place = 'Leh-discover';
     const { event } = await show(first, 'Closed Door', place, 0);
@@ -297,7 +356,7 @@ describe('discovering events (e2e)', () => {
     await show(second, 'Ring of Lamps', place, 0, { type: 'garba' });
     const { events, counts } = await discover({ city: place, type: 'treks' });
     expect(events.map(({ name }) => name)).toEqual(['Fort Trek']);
-    expect(counts).toMatchObject({ total: 1, cities: [{ name: place, events: 1 }], categories: [{ category: 'outdoors', events: 2 }, { category: 'dance', events: 1 }, { category: 'festival', events: 1 }] });
+    expect(counts).toMatchObject({ total: 1, cities: expect.arrayContaining([{ name: place, events: 1 }]), categories: [{ category: 'outdoors', events: 2 }, { category: 'dance', events: 1 }, { category: 'festival', events: 1 }] });
     // Garba stands under dance as well
     expect((await discover({ city: place, category: 'dance' })).counts?.total).toBe(1);
     expect((await discover({ city: place, category: 'dance', type: 'treks' })).counts?.total).toBe(0);
@@ -319,6 +378,7 @@ describe('discovering events (e2e)', () => {
       await show(second, 'Leh Quasar', 'Kargil', 0, { type: 'stand-up', startsAt: '2030-07-09T03:30:00.000Z' });
       // Has sold what it had to sell, and has nothing else
       const over = await createOrganizer(t, 'paperback');
+      await approve(over);
       const { event } = await show(over, 'Quasar Past', 'Leh', 0, { type: 'treks', startsAt: '2030-06-01T03:30:00.000Z' });
       await ownerQuery(`UPDATE events SET status = 'closed' WHERE id = $1`, [event.id]);
       for (const [city, type] of [['Zunheboto-discover', 'treks'], ['zunheboto-discover', 'camping']] as const) await show(first, 'Hill Walk', city, 0, { type });
@@ -362,7 +422,7 @@ describe('discovering events (e2e)', () => {
     });
 
     it('says what to try before anything is typed, and nothing for signs alone', async () => {
-      expect(await suggest({ city: 'Dibrugarh' })).toEqual({ city: 'Dibrugarh', kinds: [{ category: 'outdoors', type: 'treks', events: 2 }, { category: 'outdoors', type: 'camping', events: 1 }], cities: [], events: [], stores: [] });
+      expect(await suggest({ city: 'Dibrugarh' })).toEqual({ city: 'Dibrugarh', kinds: [{ category: 'outdoors', type: 'treks', events: 2 }, { category: 'outdoors', type: 'camping', events: 1 }], cities: [], events: [], stores: [], performers: [] });
       expect((await suggest({ q: '?!' })).events).toEqual([]);
     });
 
@@ -404,7 +464,8 @@ describe('discovering events (e2e)', () => {
     const times = asked.mock.calls.length;
     asked.mockRestore();
 
-    expect(times).toBe(1);
+    // The list, and what is counted beside it
+    expect(times).toBe(2);
     for (const answer of answers) expect(answer).toEqual(answers[0]);
 
     await show(first, 'Newcomer', place, 0);

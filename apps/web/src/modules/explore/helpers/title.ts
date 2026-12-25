@@ -44,6 +44,12 @@ const daysInWords = ({ from, to }: DayRange) => (from === to ? dayInWords(from) 
 
 const ORDER: Readonly<Record<DiscoverSort, string>> = { soonest: 'soonest first', price: 'lowest price first', new: 'newest first' };
 
+/** Above a handful, where the rest of the page is about other cities. */
+export function fewInWords(total: number, city: string, hasOthers: boolean): string {
+  if (total === 1) return `One event in ${city} right now. New ones show here as soon as they go on sale.`;
+  return `${total} events in ${city}, soonest first.${hasOthers ? ' More from other cities below.' : ''}`;
+}
+
 /** "588 events in 62 cities, soonest first" */
 export function countInWords({ total, cities }: Counts, { city, sort }: Pick<Filters, 'city' | 'sort'>): string {
   if (total === 0) return 'No events';

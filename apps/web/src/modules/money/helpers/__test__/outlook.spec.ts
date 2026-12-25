@@ -3,7 +3,7 @@ import { outlook } from '@/modules/money/helpers/outlook';
 import type { Account } from '@/modules/money/services/payouts-api';
 
 const now = '2027-01-10T04:00:00.000Z';
-const owed = (amountMinor: number, payableAt = '2027-01-09T04:00:00.000Z') => ({ amountMinor, payableAt, event: { id: 'e', name: 'E', startsAt: payableAt, timezone: 'Asia/Kolkata' } });
+const owed = (amountMinor: number, payableAt = '2027-01-09T04:00:00.000Z') => ({ amountMinor, payableAt, stopped: false, event: { id: 'e', name: 'E', startsAt: payableAt, timezone: 'Asia/Kolkata' } });
 const later = (amountMinor: number) => owed(amountMinor, '2027-01-16T04:00:00.000Z');
 const account = (status: Account['status'], changedAt = '2027-01-01T04:00:00.000Z'): Account => ({ status, changedAt, holderName: 'Meera', accountLast4: '5678' });
 
@@ -21,6 +21,12 @@ describe('outlook', () => {
     ['nothing at all', account('active'), [], /^Nothing is due yet\.$/],
   ])('%s', (_name, to, upcoming, text) => {
     expect(outlook({ now, account: to, upcoming }).text).toMatch(text);
+  });
+
+  it('does not promise what Kataar holds back', () => {
+    const held = { ...owed(50_000), stopped: true };
+    expect(outlook({ now, account: account('active'), upcoming: [held, owed(20_000)] })).toEqual({ amountMinor: 70_000, text: '₹200 goes with the next payout. They are made every morning.' });
+    expect(outlook({ now, account: account('active'), upcoming: [held] }).text).toBe('Nothing is due yet.');
   });
 
   it('adds up everything not paid out, due or not', () => {

@@ -41,7 +41,7 @@ export function ShowsPage() {
 
 function ShowList({ when }: { when: ShowListName }) {
   const { can } = useAccount();
-  const { pages, error, reload, hasMore, more, busy, moreError } = usePages(useCallback((cursor: string | null) => fetchShows(when, { cursor }), [when]));
+  const { pages, error, reload, hasMore, more, busy, moreError } = usePages(useCallback((cursor: string | null) => fetchShows(when, { cursor, group: 'series' }), [when]));
   const [first] = pages;
   const shows = pages.flatMap((page) => page.shows);
   return (

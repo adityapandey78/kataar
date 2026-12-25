@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { BlankPoster, Poster } from '@/common/components/poster';
+import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
 import { labelOf } from '@/common/helpers/event-label';
-import { eventDays } from '@/common/helpers/event-days';
+import { cardDays } from '@/common/helpers/event-days';
 import { formatDateTime, formatFrom } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
@@ -14,30 +14,53 @@ interface Props {
   now: string;
   /** Where events of several stores stand together. */
   storeName?: string;
+  shape?: keyof typeof SHAPES;
+  /** Instead of its day and time, where some of that is said already. */
+  when?: string;
+  /** One below the heading it stands under. */
+  as?: 'h3' | 'h4';
 }
 
+/** Where its words stand, and how large. A row of standing posters is for strolling, and lying ones are for reading what is on. */
+const SHAPES = {
+  standing: { card: 'block', poster: '', words: 'mt-3.5', name: 'leading-tight font-bold lg:text-lg' },
+  lying: { card: 'flex gap-4 lg:gap-5', poster: 'w-26 shrink-0 self-start', words: 'min-w-0', name: 'leading-tight font-bold lg:text-lg' },
+  /** With the day to itself. */
+  large: { card: 'flex gap-4 lg:gap-7', poster: 'w-26 shrink-0 self-start lg:w-44', words: 'min-w-0', name: 'leading-tight font-bold lg:display lg:text-4xl' },
+  /** Beside a larger one, where there is room for that. */
+  beside: { card: 'block lg:flex lg:gap-5', poster: 'lg:w-26 lg:shrink-0 lg:self-start', words: 'min-w-0 max-lg:mt-3.5', name: 'leading-tight font-bold lg:text-lg' },
+};
+
 /** An event as a store or Explore sells it: its poster, when, where and from what price. */
-export function ShowCard({ slug, event, now, storeName }: Props) {
-  const { timezone, name, city } = event.venue;
+export function ShowCard({ slug, event, now, storeName, shape = 'standing', when, as: Name = 'h3' }: Props) {
+  const { name, city } = event.venue;
   const grey = event.status === 'closed' || event.left === 'none';
   const { dark, paper } = paletteFor(event.id);
+  const look = SHAPES[shape];
   return (
-    <Link href={`/${slug}/events/${event.id}`} className="poster-link block">
-      <Poster seed={event.id} name={event.name} picture={event.poster} className={`aspect-[4/5] ${grey ? 'opacity-55 grayscale' : ''}`} />
-      <p className="label mt-3.5 inline-block rounded-[3px] px-1.5 pt-1 pb-0.5" style={grey ? { background: 'var(--color-lifted)' } : { background: paper, color: dark }}>
-        {labelOf(event)}
-      </p>
-      <h3 className="mt-2 line-clamp-2 leading-tight font-bold text-balance lg:text-lg">{event.name}</h3>
-      <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
-        {eventDays(event, timezone, now)}
-        <br />
-        {city ? `${name}, ${city}` : name}
-      </p>
-      {event.status === 'on_sale' && <Price {...event} />}
-      {storeName && <p className="mt-1 text-[0.9375rem] leading-snug text-faint">by {storeName}</p>}
+    <Link href={`/${slug}/events/${event.id}`} className={`poster-link ${look.card}`}>
+      <PosterPile seed={event.id} more={moreOf(event)} className={`${look.poster} ${grey ? 'opacity-55 grayscale' : ''}`}>
+        <Poster seed={event.id} name={event.name} picture={event.poster} className="aspect-[4/5]" />
+      </PosterPile>
+      <div className={look.words}>
+        <p className="label inline-block rounded-[3px] px-1.5 pt-1 pb-0.5" style={grey ? { background: 'var(--color-lifted)' } : { background: paper, color: dark }}>
+          {labelOf(event)}
+        </p>
+        <Name className={`mt-2 line-clamp-2 text-balance ${look.name}`}>{event.name}</Name>
+        <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
+          {when ?? cardDays(event, now)}
+          <br />
+          {city ? `${name}, ${city}` : name}
+        </p>
+        {event.status === 'on_sale' && <Price {...event} />}
+        {storeName && <p className="mt-1 text-[0.9375rem] leading-snug text-faint">by {storeName}</p>}
+      </div>
     </Link>
   );
 }
+
+/** Dates besides the one that stands there. */
+export const moreOf = ({ series }: Pick<ListedEvent, 'series'>): number => (series ? series.dates + series.times : 0);
 
 function Price({ cheapest, left, salesOpenAt, venue }: ListedEvent) {
   if (left === 'none') return <p className="mt-2 font-bold text-mute">Sold out</p>;
@@ -51,22 +74,24 @@ function Price({ cheapest, left, salesOpenAt, venue }: ListedEvent) {
 }
 
 /** The same card before its event is known. Each line has the height it will have. */
-export const BlankShowCard = ({ title, venue }: { title: string; venue: string }) => (
-  <>
-    <BlankPoster className="aspect-[4/5]" />
-    <p className="label mt-3.5 inline-block pt-1 pb-0.5">
-      <Strokes w="12ch" />
-    </p>
-    <p className="mt-2 leading-tight font-bold lg:text-lg">
-      <Strokes w={title} />
-    </p>
-    <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
-      <Strokes w="18ch" />
-      <br />
-      <Strokes w={venue} />
-    </p>
-    <p className="mt-2 font-bold">
-      <Strokes w="8ch" />
-    </p>
-  </>
+export const BlankShowCard = ({ title, venue, shape = 'standing' }: { title: string; venue: string; shape?: keyof typeof SHAPES }) => (
+  <div className={SHAPES[shape].card}>
+    <BlankPoster className={`aspect-[4/5] ${SHAPES[shape].poster}`} />
+    <div className={`grow ${SHAPES[shape].words}`}>
+      <p className="label inline-block pt-1 pb-0.5">
+        <Strokes w="12ch" />
+      </p>
+      <p className={`mt-2 ${SHAPES[shape].name}`}>
+        <Strokes w={title} />
+      </p>
+      <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
+        <Strokes w="18ch" />
+        <br />
+        <Strokes w={venue} />
+      </p>
+      <p className="mt-2 font-bold">
+        <Strokes w="8ch" />
+      </p>
+    </div>
+  </div>
 );

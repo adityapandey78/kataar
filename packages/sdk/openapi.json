@@ -49,6 +49,16 @@
                               }
                             ]
                           },
+                          "address": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "timezone": {
                             "type": "string",
                             "description": "IANA, such as Asia/Kolkata."
@@ -96,6 +106,7 @@
                           "id",
                           "name",
                           "city",
+                          "address",
                           "timezone",
                           "capacity",
                           "hasMap",
@@ -439,6 +450,18 @@
                 "over"
               ]
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "description": "One row for all dates of a series that are on this list. Left out: one for each date.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "series"
+              ]
+            }
           }
         ],
         "responses": {
@@ -575,6 +598,18 @@
             }
           },
           {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -605,6 +640,192 @@
         }
       }
     },
+    "/v1/events/{id}/dates": {
+      "get": {
+        "operationId": "events.dates",
+        "tags": [
+          "events"
+        ],
+        "summary": "List all dates of an event and how each sells",
+        "description": "Drafts and passes too. An event with one date is the only one on its list.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List all dates of an event and how each sells",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "now": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "shows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventRow"
+                      }
+                    }
+                  },
+                  "required": [
+                    "now",
+                    "shows"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "events.addDates",
+        "tags": [
+          "events"
+        ],
+        "summary": "Put the same event on more dates",
+        "description": "As drafts, with its details, sections and prices. An event with one date becomes a series.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startsAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "endsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "This and the two below, left out: as far from the start as on the first date. Null: none."
+                        },
+                        "doorsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "salesEndAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "startsAt"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 59
+                  }
+                },
+                "required": [
+                  "dates"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Put the same event on more dates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seriesId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "startsAt"
+                        ]
+                      },
+                      "description": "Drafts, by when they start."
+                    }
+                  },
+                  "required": [
+                    "seriesId",
+                    "added"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/publish": {
       "post": {
         "operationId": "events.publish",
@@ -621,6 +842,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -681,6 +914,18 @@
             }
           },
           {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -716,6 +961,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -755,6 +1012,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -809,6 +1078,76 @@
         }
       }
     },
+    "/v1/events/{id}/end": {
+      "put": {
+        "operationId": "events.changeEnd",
+        "tags": [
+          "events"
+        ],
+        "summary": "Say when an event ends, also while on sale",
+        "description": "Once: for an event that does not say it, or whose end was only a guess (`endIsGuess`). Send the same end to say that it is right.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "endsAt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Say when an event ends, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/type": {
       "put": {
         "operationId": "events.changeType",
@@ -825,6 +1164,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -885,6 +1236,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -954,6 +1317,18 @@
             }
           },
           {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -1001,6 +1376,484 @@
         }
       }
     },
+    "/v1/events/{id}/people": {
+      "put": {
+        "operationId": "events.changePeople",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change who is on stage and who pays for it, also while on sale",
+        "description": "Send both lists whole: whoever is not in them is gone. Send the `id` of each entry back, and it stays the same one under another name.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "performers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "In your own words, such as \"Tabla\"."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "pictureId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    },
+                    "maxItems": 30,
+                    "description": "Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture."
+                  },
+                  "sponsors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "In your own words, such as \"Tabla\"."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "pictureId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                        },
+                        "link": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "Their page, with https://."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    },
+                    "maxItems": 12,
+                    "description": "Who pays for it. They stand at the end of the page."
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now."
+                  }
+                },
+                "required": [
+                  "performers",
+                  "sponsors"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change who is on stage and who pays for it, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/explore": {
+      "put": {
+        "operationId": "events.changeExplore",
+        "tags": [
+          "events"
+        ],
+        "summary": "Show an event on Explore or not, also while on sale",
+        "description": "Its page and its link stay as they are.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "onExplore": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "onExplore"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Show an event on Explore or not, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "get": {
+        "operationId": "events.onExplore",
+        "tags": [
+          "events"
+        ],
+        "summary": "Where people find an event on Explore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where people find an event on Explore",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "place": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "city": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "top": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "shelf": {
+                                      "type": "string",
+                                      "enum": [
+                                        "weekend",
+                                        "fresh"
+                                      ]
+                                    },
+                                    "miss": {
+                                      "anyOf": [
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "why": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "few_events"
+                                                  ]
+                                                },
+                                                "events": {
+                                                  "type": "integer",
+                                                  "description": "On sale in this city."
+                                                }
+                                              },
+                                              "required": [
+                                                "why",
+                                                "events"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "why": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "sold_out"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "why"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "why": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "missing"
+                                                  ]
+                                                },
+                                                "parts": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "poster",
+                                                      "about",
+                                                      "address"
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "why",
+                                                "parts"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "why": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "yours"
+                                                  ]
+                                                },
+                                                "events": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "id": {
+                                                        "type": "string",
+                                                        "format": "uuid"
+                                                      },
+                                                      "name": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "id",
+                                                      "name"
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "why",
+                                                "events"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "why": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "full"
+                                                  ]
+                                                },
+                                                "events": {
+                                                  "type": "integer",
+                                                  "description": "Others that start earlier."
+                                                }
+                                              },
+                                              "required": [
+                                                "why",
+                                                "events"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "why": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "short"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "why"
+                                              ]
+                                            }
+                                          ],
+                                          "description": "Why it is not there. `yours`: two of your events are. `short`: too few would stand there, so there is no such shelf."
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "shelf",
+                                    "miss"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "At the top of the city's page. Null: it fits no shelf at the moment."
+                            }
+                          },
+                          "required": [
+                            "city",
+                            "top"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null while Explore does not show it. `explore` of the event says why."
+                    }
+                  },
+                  "required": [
+                    "place"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/rules": {
       "put": {
         "operationId": "events.changeRules",
@@ -1017,6 +1870,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -1042,6 +1907,10 @@
                       }
                     ],
                     "description": "Null: all ages."
+                  },
+                  "allAges": {
+                    "type": "boolean",
+                    "description": "Somebody has said that everybody may come. Left out, with no age: as it was."
                   },
                   "languages": {
                     "type": "array",
@@ -1140,6 +2009,103 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "performers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Stays when you send it back with the list."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "picture": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/Picture"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null: we draw one."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "picture"
+                        ]
+                      }
+                    },
+                    "sponsors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Stays when you send it back with the list."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "picture": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/Picture"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null: we draw one."
+                          },
+                          "link": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "picture",
+                          "link"
+                        ]
+                      }
+                    },
                     "show": {
                       "$ref": "#/components/schemas/EventRow"
                     },
@@ -1153,6 +2119,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "endIsGuess": {
+                      "type": "boolean"
                     },
                     "description": {
                       "anyOf": [
@@ -1211,6 +2180,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "allAges": {
+                      "type": "boolean"
                     },
                     "languages": {
                       "type": "array",
@@ -1322,6 +2294,44 @@
                         ]
                       }
                     },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "venueId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "city": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "address": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "venueId",
+                        "city",
+                        "address"
+                      ]
+                    },
+                    "fromExplore": {
+                      "type": "integer",
+                      "description": "Of the tickets sold, those whose buyers had been on Explore first."
+                    },
                     "money": {
                       "anyOf": [
                         {
@@ -1335,19 +2345,25 @@
                   },
                   "required": [
                     "now",
+                    "performers",
+                    "sponsors",
                     "show",
                     "doorsAt",
+                    "endIsGuess",
                     "description",
                     "category",
                     "type",
                     "suggestedType",
                     "minAge",
+                    "allAges",
                     "languages",
                     "terms",
                     "holdTtlSeconds",
                     "maxTicketsPerHold",
                     "maxTicketsPerPerson",
                     "sections",
+                    "place",
+                    "fromExplore",
                     "money"
                   ]
                 }
@@ -2607,6 +3623,10 @@
             "maximum": 99,
             "description": "Left out: all ages."
           },
+          "allAges": {
+            "type": "boolean",
+            "description": "Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking."
+          },
           "languages": {
             "type": "array",
             "items": {
@@ -2642,6 +3662,115 @@
             "maxLength": 4000,
             "description": "House rules in your own words. Buyers see them before they pay."
           },
+          "performers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 30,
+            "description": "Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture."
+          },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                },
+                "link": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300,
+                      "description": "Their page, with https://."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 12,
+            "description": "Who pays for it. They stand at the end of the page."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time",
@@ -2651,6 +3780,10 @@
             "type": "string",
             "format": "date-time",
             "description": "On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start."
+          },
+          "endIsGuess": {
+            "type": "boolean",
+            "description": "Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start."
           },
           "doorsAt": {
             "type": "string",
@@ -2681,6 +3814,10 @@
           "waitingRoom": {
             "type": "boolean",
             "description": "Buyers queue for their turn instead of all choosing seats at once."
+          },
+          "onExplore": {
+            "type": "boolean",
+            "description": "Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it."
           },
           "ticketTypes": {
             "type": "array",
@@ -2719,6 +3856,79 @@
               ]
             },
             "maxItems": 50
+          },
+          "sectionLimits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "places": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "sectionId",
+                "places"
+              ]
+            },
+            "maxItems": 100,
+            "description": "Standing sections that sell fewer places than they have."
+          },
+          "moreDates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "endsAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "This and the two below, left out: as far from the start as on the first date. Null: none."
+                },
+                "doorsAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "salesEndAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "startsAt"
+              ]
+            },
+            "maxItems": 59,
+            "description": "The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them."
           },
           "version": {
             "type": "string",
@@ -3182,6 +4392,10 @@
             ],
             "description": "Null: all ages."
           },
+          "allAges": {
+            "type": "boolean",
+            "description": "Somebody has said so."
+          },
           "languages": {
             "type": "array",
             "items": {
@@ -3219,6 +4433,103 @@
               }
             ]
           },
+          "performers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stays when you send it back with the list."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Picture"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null: we draw one."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role",
+                "picture"
+              ]
+            }
+          },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stays when you send it back with the list."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Picture"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null: we draw one."
+                },
+                "link": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role",
+                "picture",
+                "link"
+              ]
+            }
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -3233,6 +4544,10 @@
                 "type": "null"
               }
             ]
+          },
+          "endIsGuess": {
+            "type": "boolean",
+            "description": "The end was filled in, and nobody has said yet that it is right."
           },
           "doorsAt": {
             "anyOf": [
@@ -3294,6 +4609,50 @@
           "waitingRoom": {
             "type": "boolean"
           },
+          "onExplore": {
+            "type": "boolean"
+          },
+          "explore": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "shown",
+                  "waiting",
+                  "not_yet",
+                  "off",
+                  "taken_off"
+                ]
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "description": "`waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason."
+          },
+          "stoppedBecause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Kataar has stopped its sales. Null: we have not."
+          },
           "publishedAt": {
             "anyOf": [
               {
@@ -3349,6 +4708,41 @@
                 "sectionIds"
               ]
             }
+          },
+          "sectionLimits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "places": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sectionId",
+                "places"
+              ]
+            }
+          },
+          "seriesId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for all dates of one event. Null: it has only one."
+          },
+          "isPass": {
+            "type": "boolean",
+            "description": "One ticket for all dates of its series."
           }
         },
         "required": [
@@ -3361,10 +4755,14 @@
           "type",
           "suggestedType",
           "minAge",
+          "allAges",
           "languages",
           "terms",
+          "performers",
+          "sponsors",
           "startsAt",
           "endsAt",
+          "endIsGuess",
           "doorsAt",
           "status",
           "holdTtlSeconds",
@@ -3373,10 +4771,16 @@
           "salesOpenAt",
           "salesEndAt",
           "waitingRoom",
+          "onExplore",
+          "explore",
+          "stoppedBecause",
           "publishedAt",
           "createdAt",
           "version",
-          "ticketTypes"
+          "ticketTypes",
+          "sectionLimits",
+          "seriesId",
+          "isPass"
         ]
       },
       "EventRow": {
@@ -3427,6 +4831,26 @@
               }
             ]
           },
+          "seriesId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it has only one date."
+          },
+          "isPass": {
+            "type": "boolean",
+            "description": "One ticket for all dates of its series."
+          },
+          "dates": {
+            "type": "integer",
+            "description": "So many dates this row stands for: the numbers are of all of them, and the rest is of this one."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -3470,6 +4894,47 @@
           },
           "waitingRoom": {
             "type": "boolean"
+          },
+          "stoppedBecause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Kataar has stopped its sales. Null: we have not."
+          },
+          "explore": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "shown",
+                  "waiting",
+                  "not_yet",
+                  "off",
+                  "taken_off"
+                ]
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "description": "`waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason."
           },
           "venue": {
             "type": "object",
@@ -3525,11 +4990,16 @@
           "poster",
           "startsAt",
           "endsAt",
+          "seriesId",
+          "isPass",
+          "dates",
           "status",
           "publishedAt",
           "salesOpenAt",
           "salesEndAt",
           "waitingRoom",
+          "stoppedBecause",
+          "explore",
           "venue",
           "soldLastHour",
           "sales"
@@ -3742,6 +5212,10 @@
             "maximum": 99,
             "description": "Left out: all ages."
           },
+          "allAges": {
+            "type": "boolean",
+            "description": "Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking."
+          },
           "languages": {
             "type": "array",
             "items": {
@@ -3777,6 +5251,115 @@
             "maxLength": 4000,
             "description": "House rules in your own words. Buyers see them before they pay."
           },
+          "performers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 30,
+            "description": "Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture."
+          },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                },
+                "link": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300,
+                      "description": "Their page, with https://."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 12,
+            "description": "Who pays for it. They stand at the end of the page."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time",
@@ -3786,6 +5369,10 @@
             "type": "string",
             "format": "date-time",
             "description": "On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start."
+          },
+          "endIsGuess": {
+            "type": "boolean",
+            "description": "Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start."
           },
           "doorsAt": {
             "type": "string",
@@ -3816,6 +5403,10 @@
           "waitingRoom": {
             "type": "boolean",
             "description": "Buyers queue for their turn instead of all choosing seats at once."
+          },
+          "onExplore": {
+            "type": "boolean",
+            "description": "Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it."
           },
           "ticketTypes": {
             "type": "array",
@@ -3854,6 +5445,84 @@
               ]
             },
             "maxItems": 50
+          },
+          "sectionLimits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "places": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "sectionId",
+                "places"
+              ]
+            },
+            "maxItems": 100,
+            "description": "Standing sections that sell fewer places than they have."
+          },
+          "moreDates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "endsAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "This and the two below, left out: as far from the start as on the first date. Null: none."
+                },
+                "doorsAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "salesEndAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "startsAt"
+              ]
+            },
+            "maxItems": 59,
+            "description": "The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them."
+          },
+          "passFor": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One date of a series. This event is then a ticket for all of them: it stands beside the dates to choose from, and on no list. Set places aside for it with `sectionLimits`, here and on the dates."
           }
         },
         "required": [
@@ -3894,6 +5563,10 @@
               ]
             },
             "maxItems": 20
+          },
+          "fromExplore": {
+            "type": "boolean",
+            "description": "Only for buyers, and only counted: they had been on Explore."
           }
         },
         "required": []
@@ -4616,12 +6289,17 @@
                 "payableAt": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "stopped": {
+                  "type": "boolean",
+                  "description": "It waits until Kataar has settled a matter with the event."
                 }
               },
               "required": [
                 "event",
                 "amountMinor",
-                "payableAt"
+                "payableAt",
+                "stopped"
               ]
             }
           },

@@ -10,27 +10,35 @@ import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Poster } from '@/common/components/poster';
 import { ActionLink } from '@/common/components/text-button';
-import { formatDateTime, formatDayTime } from '@/common/helpers/format';
+import { formatDateTime, formatDay, formatDayTime } from '@/common/helpers/format';
 import { announceDone, announceFailed, reasonFor } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { ApiError, isUnanswered, messageOf } from '@/common/services/api';
 import { DetailsStep } from '@/modules/shows/components/details-step';
+import { ListingCheck } from '@/modules/shows/components/listing-check';
 import { NewVenue } from '@/modules/shows/components/new-venue';
+import { PeopleFields } from '@/modules/shows/components/people-fields';
 import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
 import { VenueStep } from '@/modules/shows/components/venue-step';
 import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, type Step, STEPS, toBody, zoneOf } from '@/modules/shows/helpers/event-form';
-import { startOf } from '@/modules/shows/helpers/form-times';
+import { endTimeOf, startOf } from '@/modules/shows/helpers/form-times';
+import { datesOf } from '@/modules/shows/helpers/series-form';
+import { cardOfForm } from '@/modules/shows/helpers/listing-card';
+import { listingOfForm } from '@/modules/shows/helpers/listing-check';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
+import { type PeopleForm, withPicture } from '@/modules/shows/helpers/people-form';
 import { type News, tell } from '@/modules/shows/helpers/news';
 import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
-import { usePictureUpload } from '@/modules/shows/hooks/use-picture-upload';
-import { changeShow, createShow, createVenue, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
+import { usePictureUpload, usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
+import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
+import type { StepProps } from '@/modules/shows/types';
+import { changeShow, createShow, createVenue, fetchVenues, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
 
 export const HEADINGS: Readonly<Record<Step, string>> = { details: 'Your event', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
 /** A pause in typing this long, and the drawing follows the name. */
@@ -81,13 +89,17 @@ interface Props {
   title: string;
   initial: EventForm;
   /** The draft that is changed, as it was opened; null for a new event. */
-  draft: Pick<Setup, 'id' | 'version'> | null;
+  draft: Pick<Setup, 'id' | 'version' | 'startsAt' | 'seriesId' | 'isPass'> | null;
+  /** So many coming dates of its series are drafts, this one included. */
+  drafts?: number;
+  /** One date of the series that this event will be a pass for. */
+  passFor?: string;
   venues: Venue[] | undefined;
   venuesError: string | null;
   onRetryVenues(): unknown;
 }
 
-export function EventWizard({ title, initial, draft, venues: loaded, venuesError, onRetryVenues }: Props) {
+export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues: loaded, venuesError, onRetryVenues }: Props) {
   const router = useRouter();
   const asked = useSearchParams().get('step');
   const { account } = useAccount();
@@ -108,6 +120,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
 
   const venues = loaded || added.length > 0 ? [...added, ...(loaded ?? []).filter(({ id }) => !added.some((venue) => venue.id === id))] : undefined;
   const venue = venues?.find(({ id }) => id === form.venueId) ?? null;
+  const whichDates = useWhichDates(draft ? formatDay(draft.startsAt, zoneOf(venue)) : '', drafts);
   const step = reachable(asked, form, venue, now);
   const last = reachable('review', form, venue, now);
   const at = STEPS.indexOf(step);
@@ -115,9 +128,12 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
 
   const venueDirty = JSON.stringify(venueForm) !== JSON.stringify(EMPTY_VENUE);
   const eventDirty = JSON.stringify(form) !== JSON.stringify(initial);
-  const change = (part: Partial<EventForm>) => setForm((current) => ({ ...current, ...part }));
+  const change: StepProps['change'] = (part) => setForm((current) => ({ ...current, ...(typeof part === 'function' ? part(current) : part) }));
   const upload = usePictureUpload((poster) => change({ poster }));
-  const guard = useLeaveGuard(eventDirty || venueDirty || upload.progress !== null);
+  const changePeople = (next: (now: PeopleForm) => PeopleForm) => setForm((current) => ({ ...current, people: next(current.people) }));
+  const pictures = usePictureUploads((key, picture) => changePeople((now) => withPicture(now, key, picture)));
+  const onTheWay = upload.progress !== null || pictures.onTheWay;
+  const guard = useLeaveGuard(eventDirty || venueDirty || onTheWay);
 
   // The address may ask for a step that cannot be shown yet. Left alone, it would jump there once it can.
   useEffect(() => {
@@ -152,6 +168,18 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
     if (step === 'venue' && formOpen) flushSync(() => leaveField('new-venue'));
     showErrors(step);
   };
+
+  // Its address is added in another tab, and is here as soon as they are back
+  const waitsForAddress = step === 'review' && venue?.address === null;
+  useEffect(() => {
+    if (!waitsForAddress) return;
+    const back = () => {
+      // Without an answer the check goes on asking for the address, which is no harm
+      if (document.visibilityState === 'visible') fetchVenues().then(setAdded, () => undefined);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [waitsForAddress]);
 
   const saveVenue = async () => {
     if (!isEmpty(venueErrors(venueForm))) return showErrors('new-venue');
@@ -190,13 +218,13 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
       return leaveField(unfinished);
     }
     setRefusal(null);
-    await saving.run(async (): Promise<{ id: string; news: News }> => {
-      let saved = draft;
+    await saving.run(() => whichDates.ask(async (which): Promise<{ id: string; news: News }> => {
+      let saved: Pick<Setup, 'id' | 'version'> | null = draft;
       const says = isNew ? draftSaved(name) : changesSaved(name);
       try {
         const sent = toBody(form, venue);
-        if (saved === null) saved = await createShow(sent);
-        else if (eventDirty) saved = await changeShow(saved, sent);
+        if (saved === null) saved = await createShow({ ...sent, passFor });
+        else if (eventDirty) saved = await changeShow(saved, sent, which);
       } catch (error) {
         setAsking(false);
         if (error instanceof ApiError && error.code === 'event.starts_in_past') {
@@ -215,14 +243,14 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
       }
       const sale = onSale(name, opening === null ? null : formatDayTime(new Date(opening).toISOString(), venue.timezone));
       try {
-        await publishShow(saved.id, saved.version);
+        await publishShow(saved.id, saved.version, dates > 1 ? 'coming' : undefined);
         announceDone(about, sale, saved);
         return { id: saved.id, news: { kind: 'on_sale' } };
       } catch (error) {
         announceFailed(about, sale, error);
         return { id: saved.id, news: { kind: 'not_on_sale', error } };
       }
-    }, undefined, { leave: finish });
+    }), undefined, { leave: finish });
   };
 
   const name = form.name.trim();
@@ -230,7 +258,9 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
   const posterSeed = draft?.id ?? seed;
   const opening = venue && openingOf(form, venue.timezone);
   const isNew = draft === null;
+  const isPass = passFor !== undefined || draft?.isPass === true;
   const drawnLater = isNew && form.poster === null;
+  const dates = form.shape === 'series' ? datesOf(form).length : 1;
   return (
     <>
       <WizardPage
@@ -249,7 +279,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
-          {step === 'details' && <DetailsStep form={form} seed={posterSeed} upload={upload} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} people={<PeopleFields people={form.people} pictures={pictures} errors={errors} onChange={changePeople} leaveField={leaveField} />} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
           {step === 'venue' && (
             <VenueStep
               venues={venues}
@@ -289,7 +319,29 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
             />
           )}
           {step === 'tickets' && venue && <TicketsStep form={form} setForm={setForm} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
-          {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} note={drawnLater && <ArtworkNote />} onChange={goTo} />}
+          {step === 'review' && venue && (
+            <ReviewStep
+              form={form}
+              isPass={isPass}
+              venue={venue}
+              seed={posterSeed}
+              note={drawnLater && <ArtworkNote />}
+              onChange={goTo}
+              check={
+                <ListingCheck
+                  as="h3"
+                  listing={listingOfForm(form, venue)}
+                  card={cardOfForm(form, venue, posterSeed)}
+                  now={new Date(now).toISOString()}
+                  hourCycle={account.preferences.hourCycle}
+                  // In another tab, so that what was typed stays here
+                  wayTo={(point) => (point === 'address' ? { href: `/dashboard/shows/venues/${venue.id}`, newTab: true } : { press: () => goTo('details') })}
+                  onEnd={async (time) => change({ endTime: time ?? endTimeOf(form) })}
+                  onAllAges={async () => change({ allAges: true, minAge: '' })}
+                />
+              }
+            />
+          )}
         </div>
         {refusal && (
           <div className="mt-8">
@@ -313,6 +365,8 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
             {upload.progress ? 'Your poster is still on its way. You can save as soon as it is here.' : 'Your poster did not arrive. Choose it again under Details, or go on without it.'}
           </output>
         )}
+        {step === 'review' && pictures.onTheWay && <output className="mt-8 block text-lg">A picture for the names on stage is still on its way. You can save as soon as it is here.</output>}
+        {step === 'review' && pictures.failed && <output className="mt-8 block text-lg">A picture for the names on stage did not arrive. Choose it again under Details, or go on without it.</output>}
         <div className="step-buttons flex-wrap">
           {at > 0 && (
             <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
@@ -321,13 +375,16 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
           )}
           {step === 'review' ? (
             <>
-              <Button tone="quiet" className="ml-auto" busy={saving.busy && !asking} disabled={upload.progress !== null} onClick={() => void save(false)}>
+              <Button tone={drafts > 1 ? 'plain' : 'quiet'} className="ml-auto" busy={saving.busy && !asking} disabled={onTheWay} onClick={() => void save(false)}>
                 {isNew ? 'Save as draft' : 'Save changes'}
               </Button>
-              <Button className="max-sm:grow" disabled={saving.busy || upload.progress !== null} onClick={() => setAsking(true)}>
-                <People />
-                Put on sale
-              </Button>
+              {/* Of several drafts it would be unclear what goes on sale, and with which changes. They go from the event's page. */}
+              {drafts === 1 && (
+                <Button className="max-sm:grow" disabled={saving.busy || onTheWay} onClick={() => setAsking(true)}>
+                  <People />
+                  Put on sale
+                </Button>
+              )}
             </>
           ) : (
             <Button className="ml-auto max-sm:grow" onClick={goOn}>
@@ -338,13 +395,13 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
       </WizardPage>
       <ConfirmDialog
         open={asking}
-        {...putOnSale(name, venue && opening !== null ? formatDateTime(new Date(opening).toISOString(), venue.timezone) : null)}
-        confirmLabel="Put on sale"
+        {...putOnSale(name, venue && opening !== null ? formatDateTime(new Date(opening).toISOString(), venue.timezone) : null, form.onExplore ? null : 'off', dates)}
         cancelLabel="Not yet"
         busy={saving.busy}
         onConfirm={() => void save(true)}
         onCancel={() => setAsking(false)}
       />
+      {whichDates.question}
       <ConfirmDialog
         open={guard.asking}
         danger
@@ -370,7 +427,14 @@ const keepField = (event: MouseEvent) => {
   if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
 };
 
-const addressOf = (step: Step) => (step === 'details' ? window.location.pathname : `${window.location.pathname}?step=${step}`);
+/** With what else it says: which event a pass is for. */
+function addressOf(step: Step): string {
+  const { pathname, search } = window.location;
+  const says = new URLSearchParams(search);
+  if (step === 'details') says.delete('step');
+  else says.set('step', step);
+  return says.size > 0 ? `${pathname}?${says}` : pathname;
+}
 
 /** The value once it has stopped changing. */
 function useSettled(value: string): string {

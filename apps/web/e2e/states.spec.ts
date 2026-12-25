@@ -131,6 +131,21 @@ test.describe('an event whose seat map is slow', () => {
     expect(await firstRow(page)).toBe(before);
   });
 
+  test('stays where a buyer back from signing in has scrolled to, when its code comes', async ({ page }) => {
+    const show = await showOnSale({ venue: theatreWithMap });
+    const release = await holdBackCode(page);
+    await page.goto(`${show.path}#sections`, { waitUntil: 'commit' });
+    const where = () => page.evaluate(() => Math.round(window.scrollY));
+    await expect.poll(where).toBeGreaterThan(0); // the browser itself goes to the seats
+    const seats = await where();
+    await page.mouse.move(200, 400);
+    await page.mouse.wheel(0, 150);
+    await expect.poll(where).toBe(seats + 150);
+    release();
+    await expect(page.locator('canvas')).toBeVisible();
+    expect(await where()).toBe(seats + 150);
+  });
+
   test('opens the seats that were pressed before the page could answer', async ({ page }) => {
     const show = await showOnSale();
     await openEventSignedIn(page, show);
@@ -250,7 +265,7 @@ test('Explore opens with its search and filters, and a filter never brings blank
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' }).click();
   await expect(page.getByText('Loading events')).toBeAttached();
   // To be seen, but not to be typed into: the page that comes would lose it
-  const waiting = page.locator('[inert]').getByPlaceholder('Event, place or trek');
+  const waiting = page.locator('[inert]').getByPlaceholder('Artist, event or place');
   await expect(waiting).toBeVisible();
   release();
   await expect(page.getByText('Loading events')).toHaveCount(0);
@@ -270,7 +285,7 @@ test('no to an invitation is asked about first, because it cannot be taken back'
   const { organizer } = await showOnSale();
   const email = uniqueEmail('invited');
   expect((await organizer.post('/v1/auth/organization/invite-member', { data: { email, role: 'gate_staff' } })).ok()).toBe(true);
-  await page.goto(linkIn(await lastMailTo(email)));
+  await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
   await page.getByRole('link', { name: 'Create an account' }).click();
   // Too many requests is no answer about the invitation
   await page.route('**/organization/get-invitation**', (route) => route.fulfill({ status: 429, json: { message: 'Too many requests' } }), { times: 1 });
@@ -297,7 +312,7 @@ test('an invitation for somebody else offers to change accounts', async ({ page 
   await page.goto('/tickets');
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
-  await page.goto(linkIn(await lastMailTo(email)));
+  await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
   await expect(page.getByRole('heading', { level: 1, name: 'This invitation is for someone else' })).toBeVisible();
   await page.getByRole('button', { name: 'Use another account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'You are invited' })).toBeVisible();

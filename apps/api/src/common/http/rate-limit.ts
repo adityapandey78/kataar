@@ -3,19 +3,19 @@ import type { Redis } from 'ioredis';
 import { assertConnected, incrementWithExpiry } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
 
-const WINDOW_SECONDS = 60;
+const MINUTE = 60;
 const logger = new Logger('RateLimit');
 
 /**
- * Counts one request under `key`, and answers how many seconds the caller has to wait: 0 while it is within `limit` per minute
- * (0: no limit).
+ * Counts one request under `key`, and answers how many seconds the caller has to wait: 0 while it is within `limit` in a
+ * window of so many seconds (0: no limit).
  * ponytail: one fixed window, so around its end a caller can send twice the limit; a sliding one if that ever hurts.
  */
-export async function countRequest(valkey: Redis, key: string, limit: number): Promise<number> {
+export async function countRequest(valkey: Redis, key: string, limit: number, windowSeconds = MINUTE): Promise<number> {
   if (limit === 0) return 0;
   try {
     assertConnected(valkey);
-    const count = await incrementWithExpiry(valkey, key, WINDOW_SECONDS);
+    const count = await incrementWithExpiry(valkey, key, windowSeconds);
     if (count <= limit) return 0;
     return Math.max(1, await valkey.ttl(key));
   } catch (error) {

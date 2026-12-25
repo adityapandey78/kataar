@@ -11,6 +11,16 @@ export const MAX_LANGUAGES = 5;
 export const MAX_SUGGESTED_TYPE = 40;
 /** From the start of an event to its end. The organizer's money waits that long. */
 export const MAX_EVENT_DAYS = 366;
+/** Of the dates of a series that are still to come. More than a year of Saturdays, or two weeks of a play every afternoon and evening. */
+export const MAX_SERIES_DATES = 60;
+/** Who is on stage, and who pays for it. */
+export const MAX_PERFORMERS = 30;
+export const MAX_SPONSORS = 12;
+/** Of a sponsor too. */
+export const MAX_PERFORMER_NAME = 80;
+/** "Tabla", or "Associate partner" for a sponsor. */
+export const MAX_PERFORMER_ROLE = 80;
+export const MAX_WEB_ADDRESS = 300;
 export const MAX_TICKET_NAME = 80;
 export const MAX_TICKET_TYPES = 50;
 export const MAX_TICKETS_PER_HOLD = 50;

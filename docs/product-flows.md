@@ -15,10 +15,11 @@ belongs to them: the business tools, part 3 of Phase 4.
   When news stops it becomes an amber sign for no connection and "Reconnecting". Nothing shows until the first answer.
 - **The mouse over a venue map** shows what a click does: a hand on a seat that can be picked and on a standing section, a magnifier where it goes closer, an open hand
   where the map can be moved, and "not allowed" on a seat that is taken.
-- **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. No others. The house line is
+- **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. The listing check (3.3) counts its points with the same strokes. No others. The house line is
   the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
   beside it as text. A house with more places than strokes is drawn in proportion. In the organizer app it stands up once, when it arrives.
 - **The line picture** (2.4.2) is made of the same strokes, for buyers who wait. It is no chart: each stroke is a person ahead of them.
+- **The category drawing** is their third use: a sound level for music, a ridge for outdoors, above the list of one category on Explore. It moves into its shape once, the way that thing does. It means nothing and says nothing to a screen reader. Never beside a number, and never on an event, an order or in the waiting room.
 - **Words:** the interface says **event** on both sides, because it now covers workshops and matches too. Change "show" to "event" (the noun
   only) wherever a screen still says it. Addresses stay as they are: `/dashboard/shows`.
 - **Words for waiting:** the **waiting room** is the feature, the **line** the order in it, a **turn** the time to choose. Never queue, slot or admission.
@@ -83,6 +84,7 @@ On one event the label is its type in the singular: Trek, Garba night. Without a
 |---|---|---|---|
 | `/` | both | First page | rebuilt |
 | `/explore` | buyer | All events on sale | new |
+| `/explore/how` | buyer | How we order events | new |
 | `/tickets` | buyer | My tickets | exists |
 | `/sign-in` | buyer | Sign in | exists |
 | `/<store>`, `/<store>/events/<id>`, `/<store>/checkout/<holdId>`, `/<store>/tickets/<id>` | buyer | One organizer's store, and buying | exists, new header |
@@ -200,12 +202,18 @@ rendered on the server, so links and search engines work.
 |---|---|---|
 | 1 | Title | A sentence whose words can be pressed: "What's on across India, any day", "Comedy in Pune, this weekend", "This weekend in Pune, all events". What is not set stands last, in grey. Under it one sentence about the category, or the dates that "this weekend" means |
 | 2 | What a word opens | "What would you like to do?": the categories with events here, the fullest first, each with its count. "Which city?": a box "City or suburb", then the cities with events. "When?": the usual days, or a calendar. On a phone a sheet from below |
-| 3 | Search and "Filters" | Box with the placeholder "Event, place or trek". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
+| 3 | Search and "Filters" | Box with the placeholder "Artist, event or place". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Artists" (a name searches for it, because nobody on stage has a page yet), "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
 | 4 | Kinds | "All events", then the categories with events here, each with its picture, always in the same order. One row to push on a phone. Left out when nothing is on |
-| 5 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
-| 6 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
-| 7 | Results | Cards, 4 to a row on wide, 3 on medium, 2 on a phone. 24 at a time |
-| 8 | More | "Show more" while `nextCursor` is set |
+| 5 | Types | Only in a category, once two of its types have three events: "All outdoors", "Treks and hikes", "Camping" as words. Beside them the category's drawing |
+| 6 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
+| 7 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
+| 8 | Shelves | Only when nothing is set but a city. "This weekend", a column for each day, with "See all 71". "New this week", with "See the newest". A shelf with fewer than four events is left out |
+| 9 | Results | By date: under their days, "Today", "Tomorrow", then "19 Saturday January". Six for each day, then "See all 38 on Saturday". By price or newest: cards, 4 to a row on wide, 3 on medium, 2 on a phone |
+| 10 | More | "Show more" while `nextCursor` is set |
+| 11 | Foot | "How we order events", to `/explore/how` |
+
+**A city with 1 to 7 events** has only the city in its title, and under it "5 events in Guwahati, soonest first. More from other cities below." No search, kinds or shelves. The next event stands large, the others under their days, and at the end "Elsewhere in India" with
+"See every city". "Filters" shows from 12 events on, or when one is set. The rules of the shelves are in `docs/decisions/phase-5.5.md`, D20.
 
 **Primary action:** opening an event. No pink button on the page except "Finish paying".
 
@@ -219,7 +227,8 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 | Kind | No choice in the title. From a suggestion or a link | `/garba` for festivals, else `type=treks` | `type` |
 | City | "Across India", then `counts.cities` from the answer. Typing finds every city we know, also by a suburb, another name or its state | `/jaipur`; a city that only its organizer knows `city=Hampi+Bazaar` | `city` |
 | When | Any day, Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates | `/today`, `/tomorrow`, `/this-weekend`, `/next-weekend`, `/next-7-days`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
-| Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500 | `/free`, or `price=500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
+| Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500. Only those that leave something out here | `/free`, or `price=500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
+| Language | Any language, then those spoken at something here. Left out when there is only one | `language=mr` | `language` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `new` | `sort` |
 
 - Days are days in India (`Asia/Kolkata`), whatever the device says. The weekend is Saturday and Sunday; on a Sunday it is what is left of today.
@@ -251,7 +260,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 | No events at all | "Nothing on sale right now", "An empty stage. New events show up here as organizers add them." |
 | Error | The message and "Try again" where the results were. Filters stay as set |
 | No suggestions come | Only "Search for "{word}"", without a word about it |
-| Block 4 fails | Left out without a word |
+| "Yours" or the shelves fail | Left out without a word |
 | "Show more" fails | Message beside the button, results stay |
 
 **Phone order:** 1 to 7. Every word of the title and "Filters" open as sheets from below. The search and "Filters" stay at the top while scrolling.
@@ -264,11 +273,18 @@ does not exist. Every other way to write a list leads to its one address (`docs/
   tab. It goes back in the browser's history where it can, so the list opens at the same place, with every page that was opened.
 - Under the title: category, then "{venue}, {city}".
 - After date and venue: "About", with `description`, line breaks kept, plain text only, folded after 6 lines with "Read more". No description, no heading.
+- **An event on several dates** has "Choose your date" under the one date, or "Choose your Saturday" when all of them are one: a small ticket for each, "Sat 2 Jan", with what is left on it, in a row that can be pushed sideways, and "All {n} dates" for a long one. The page belongs to the date in its address, and choosing another changes it in place, with the tickets
+  that were picked. If the other date has fewer places, it says so: "Sat 9 Jan has fewer places left", "1 of your 3 places is still picked. Choose others, or another date." Two times on one day are chosen after the day, under "Choose a time". A date that does not load leaves the page as it was.
+  A date at another venue says "Tue 22 Jan is at another venue", and nothing is picked. Under the dates stand the season passes, each an event with a page of its own. `/<store>/series/<id>` leads to the next date with places: the address for a printed poster.
 - Under them, if the organizer gave either: "From 18 years. In Hindi and English", in one line, because it decides whether to read on.
+- After about: **"On stage"**, the performers in the order of the bill, each with a picture or a small drawn sheet, the name, and what they do. From seven names on six stand there, and "Show all 12 names" opens the rest. Left out when nobody is named.
 - After the sections: **"Good to know"**. Age ("From {n} years" or "All ages"), language, "Getting there" (venue, address, "Open in Google Maps") and "Gates", each with whom it lets in, its note and its own link.
   Then "Terms" in the organizer's words, folded after 6 lines like "About".
 - Google Maps opens in a tab of its own, with directions to the coordinates, or to the name and the address when there are none. Google hears nothing before somebody presses it.
+- Then, small: **"Supported by"**, the sponsors. One with a page of its own is a link to it in a new tab, marked as paid for (`rel="sponsored"`).
 - Last on the page: "Sold by {store}. See everything they sell", to `/<store>`, and under it who that is: legal name, address, email, phone and GSTIN, once the organizer has filled them in (Settings, Organization, "Who sells").
+- Below that, quietly: "Report this event". It opens a sheet, "What is wrong with it?", with five reasons, "What did you see?" and "Your email, if you want an answer. The organizer never sees it." Nobody has to sign in. What was typed stays when the sheet is closed or the report does not go out. Then "Thank you. A person reads this."
+- **Stopped by Kataar:** in place of everything about buying stands "You cannot buy tickets here right now. Kataar has stopped the sales of this event while we check something with the organizer.", and "See what's on in {city}". Whoever has a ticket reads "We are checking this event" instead: the ticket stays, the money is not paid out until it is settled, please do not set out before we write. No reason and nobody to blame, on neither. Off Explore, the page says nothing at all.
 - **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". More can be bought as usual.
 - **It is over:** "This one is over" in place of the sections, with where and when it was and "What {store} has on". Who had tickets reads how many, with "My tickets". A page that was left open until then says so as soon as it asks again.
 - **They are holding tickets for it:** in the same place, "You already hold tickets here", with "Finish paying". It goes away by
@@ -494,11 +510,11 @@ stands over its word, so that all five fit.
 | Order | Block | Exact content | Permission |
 |---|---|---|---|
 | 1 | Selling now | Up to 3 events, most `soldLastHour` first: poster strip, "Selling now" (or the state's label once it can no longer be bought, such as "Sold out"), name, house line, "{sold} of {capacity} sold", "{held} being paid for", "{soldLastHour} in the last hour". The whole band opens the event | any |
-| 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`). Payouts (`payout_account.manage`): "Razorpay will not pay your bank account yet", Check details; or, once money is due without an account, "{amount} is ready to be paid out", Set up payouts | as marked |
+| 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Kataar has stopped its sales, or taken it off Explore: which event, with the reason, Open event (any). Not on Explore yet, because something is missing: "Your store is not on Explore yet" with what it is, Open settings (any). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`). Payouts (`payout_account.manage`): "Razorpay will not pay your bank account yet", Check details; or, once money is due without an account, "{amount} is ready to be paid out", Set up payouts | as marked |
 | 3 | Next events | 5 rows, soonest first: poster chip, name, date and venue, house line, "{sold} of {capacity}", state label. Link "All events" | any |
 | 4 | Latest orders | 5 rows: buyer, event, tickets, total, status, time. Link "All orders". While the first sale is the only one: "Your first ticket is out. Somebody is coming." | `order.read` |
 | 5 | Yours after fees | `yoursMinor` per currency, large. "From {n} events". Link "See how it adds up" | `order.read` |
-| 6 | Your store | As today: address, Open store, Copy link | any |
+| 6 | Your store | As today: address, Open store, Copy link. While we check it: "We are checking your store. It is on Explore within a working day, and your link works meanwhile." | any |
 
 The "Your role" panel goes. The account menu already says it, and gate staff see their one-line summary under block 3.
 **Primary action:** none of its own; "+ Create event" is in the header. **Wide:** 1 across, then 2, 3, 4 left and 5, 6 right.
@@ -518,8 +534,9 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 **Question:** how is every event doing? **Permission:** any member. **Data:** `GET /v1/events`.
 
 1. Three words as tabs, kept in the address: Coming up, Drafts, Over (`?when=`).
-2. Rows: poster chip, name, date and venue, house line, "{sold} of {capacity} sold", "{held} being paid for" when above 0, state label, and `grossMinor` with `order.read`.
+2. Rows: poster chip, name, date and venue, house line, "{sold} of {capacity} sold", "{held} being paid for" when above 0, state label, where it stands with Explore ("On Explore", "By link only", "Being checked", or in amber "Answer our email" and "Off Explore") until it starts, and `grossMinor` with `order.read`.
 3. "Show more" when `nextCursor` is set.
+4. An event on several dates is one row, a pile of posters: "Sat 2 Jan, 6:00 am and 11 more dates", with the places and the money of all of them. A pass has its own row. The filters on Orders and Money keep the single dates.
 
 **Primary action:** "+ Create event" in the header. The line about the Kataar API at the end of the page goes.
 **Empty:** Coming up "Nothing coming up", "Events that are on sale stand here until they are over.", with "Create event" for `catalog.write`. Drafts "No drafts", "An event you save without putting it on sale
@@ -538,11 +555,15 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 2a | Opening | Only while `salesOpenAt` is ahead and sales are not closed. "2 Jan, 12 noon" large, "In 9 days", whether there is a waiting room, "Change" and "Open sales now" (`catalog.write`) | any |
 | 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
+| 3a | The listing check | Only with `catalog.write`, and until the event starts, also for a draft. Seven strokes, "4 of 7 done", "Nothing here stops you from selling. Each point brings more people." Then each point that is missing, with what is won by it and one button. The button opens the block below with the keyboard in its first field, and for a draft the form. The end asks "We guessed that it ends at 10:30 pm. Is that right?" with "Yes, that is right" and "It ends at another time", which asks for a time and says which day that is and, once it is on sale, that it can be said only once. The age also offers "All ages may come", and the address leads to the venue. "What is done" is folded. Beside it "How buyers see it": the event as one card in a row, on a phone | `catalog.write` |
+| 3b | Dates | Until the event is over. Of a series: its next six dates and its passes, each with its own sales and state, a link to its page, and "All {n} dates". "Add dates" opens the fields of step 1 (3.7) in place, for drafts like this one: "2 dates are not on sale yet.", "Put them on sale". Under it "Selling a season pass as well?", with the way to a form that is filled in from this event but for the price, with the places its dates leave over. When they leave none: "No places left for a season pass", and what to do about it. For an event with one date: "Does it take place again? Add more dates here." (`catalog.write`) | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 5a | Poster | "Drawn by us" or "Your own picture". "Change" opens the field of step 1 (3.7) in place (`catalog.write`), also while it sells. Not for a draft | any |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
-| 6a | What it is | "Garba night" and "Buyers find it under Festivals and Dance.", or the organizer's own word and "On Explore, but under no category." "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
+| 6.1 | On stage | Who is on stage and who supports it, by name, or "Nobody named yet". "Change" opens the two lists of step 1 (3.7) in place (`catalog.write`), also while it sells. Whoever has a ticket already is not told. Not for a draft | any |
+| 6a | What it is | "Garba night", or the organizer's own word. "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
+| 6aa | Explore | Only while it sells. Where it stands: "On Explore. Buyers find it under Festivals, Dance and Pune." (or "In the full list and under Pune, but under no category."), with whether it is on a shelf of its city and why not ("Not on "This weekend", because it has no poster.") and, after the first ticket, "14 of 40 tickets sold began on Explore.", "Not on Explore yet" while we check the store or with what is missing, "Not on Explore, because you chose so", or "Off Explore for now" with our reason. "Take it off Explore" and "Show it on Explore" (`catalog.write`), but not while we keep it off | any |
 | 6b | Good to know | "From 18 years" or "All ages", "In Hindi and English", and the terms. "Change" opens the three fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
 | 7 | Rules | "Doors open 6:30 pm. It ends Sat 2 Jan, 10:30 pm. Online sales end when it starts.", each only if it is known. Then "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 | 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
@@ -554,9 +575,13 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 and "Change" beside it, to `/edit`. Every other state has none.
 Until the event is over, the heading has "Close sales" or "Reopen sales" (`catalog.write`), which asks first.
 
+**One date or all of them.** Of a series, every change on this page asks when it is saved: "Change only Sat 2 Jan, or all 12 coming dates?", "Every date keeps its own day, its tickets and its sales.", with "Only this date", "All coming dates" and "Cancel".
+Escape is "Cancel": nothing is changed, what was typed stays, and the keyboard is back on the button. "Put on sale" does not ask: all coming dates that are drafts go together, "Put 12 dates on sale?", "Buyers can choose any of them at once. Dates, venue and prices can no longer be changed."
+
 | State | What changes |
 |---|---|
 | Draft | Block 2 says "{capacity} places, not on sale yet". Blocks 4 and 5 are left out |
+| Stopped by Kataar | "Sales stopped by Kataar" at the top, with the reason, what happens to tickets and money, and to answer our email. The label "Sales stopped". No "Reopen sales" |
 | Loading | Its own poster and light, known from the address. The rest in bars |
 | Did not load | The poster stays, with the message, "Try again" and "All events" |
 | Nothing sold | "On sale since {when sales opened}, and no tickets sold yet. Share the link so people can find it." |
@@ -663,7 +688,7 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Event name | text, 160 | needed | Give the event a name. |
 | What is it? | list of the 62 types with a search that knows other words for them, "Something else" always last | needed | Choose what it is, so buyers can find it. |
 | What would you call it? | text, 40, only for "Something else" | needed then | Tell us in a word or two what it is. |
-| When? | two choices side by side, each with a small week in strokes: "One date" (the default) and "Several days, one ticket" | | |
+| When? | three choices side by side, each with the days around it in strokes: "One date" (the default), "Several days, one ticket" and "Several dates, a ticket for each". The last is not there for a date of a series or a pass | | |
 | Date, or First day | date picker, from today to 2 years ahead | needed | Choose a date. |
 | Start time | time picker, steps of 15 minutes, any minute can be typed | needed, and in the future | Choose a start time. / That time has passed. Choose a later one. |
 | Last day, only for several days | date picker, from the day after the first to a year after it | needed | Choose the last day. / The last day has to come after the first. |
@@ -671,11 +696,25 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Doors open, "optional" | time picker, and "Clear" once it is set. A time later than the start's is that of the evening before | at most 12 hours before the start | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
 | Poster, "optional" | a file, chosen or dropped, with the poster as it is beside it. While it is sent: how much of it is gone, then "Checking your picture", and "Stop". It goes on during the next steps, and saving waits for it. Hint "JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.", or that a small one is shown at its own size | JPEG, PNG or WebP, 10 MB | This file is not a picture we can use. Send a JPEG, PNG or WebP. / This file is larger than 10 MB. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
-| Youngest age | a number, hint "Empty means all ages." | 1 to 99 | Use a number from 1 to 99. |
+| Who is on stage?, optional | "Add a performer": name (80), what they do (80), a picture. Buttons move one up or down in the bill, and "Remove" has an "Undo". 30 at most | each name once | Two fields say the same name. / Type the name, or remove it. |
+| Who supports it?, optional | "Add a sponsor": the same, and their page. "https://" is added when it was left out. 12 at most. Under both, once somebody is named: "Add only names and pictures you have permission to use, from the person or whoever speaks for them." | `https` | Use a whole address, such as https://example.com. |
+| Youngest age | a number, hint "Buyers read it before they pay.", and under it the chip "All ages may come", which empties it. With neither, buyers read "All ages" and the listing check goes on asking | 1 to 99 | Use a number from 1 to 99. |
 | In which language? | 19 languages as chips, hint "More than one is fine. For music without words, leave it empty." | 5 at most | |
 | Terms, "optional" | text area, 4,000, hint "What may be brought in, whether people may go out and come back, what happens when it rains." | at most 4,000 | Use at most 4,000 characters. |
+| Show it on Explore | switch, on. Under it "People find it there who do not know you yet. We check each store once, within a working day. Until then your link sells.", or once it is off "Only people with your link can see it. Good for private evenings and presales." | | |
 
 Under date and time: "In the venue's local time."
+
+**Several dates, a ticket for each.** In place of the date:
+
+| Field | Control | Rule | Message |
+|---|---|---|---|
+| On which days? | the seven days of the week as chips. The day of the first date is chosen until somebody chooses | one at least | Choose at least one day of the week. |
+| First date, Last date | two date pickers, a year apart at most | needed | Choose the first date. / Choose the last date. / The last date has to come after the first. |
+| Start time | time picker, and "Add another time" for a second show on the same day. "Ends at" and "Doors open" belong to the first one, and the others last as long | needed, no two alike | Choose a start time. / That start time is there already. |
+| The dates | what comes of it in one sentence, "12 dates: every Saturday, 6:00 am, from 2 January to 20 March.", and each date as a chip that takes it out, with "Undo" in the toast. "Add one more date" for one beside the pattern | 2 to 60, all in the future | in the same box |
+
+Under it: "You type everything once. Each date has its own places and its own sales." Sales cannot end at a set time then: one moment is no end for twelve dates.
 
 **Step 2, Venue.** Heading "Where is it?"
 
@@ -707,7 +746,7 @@ New venue form:
 
 1. Switch "This event is free". On: prices become 0 and their fields go.
 2. One row per section: section name and places, **Ticket name** (filled in with the section's name), **Price** with ₹ in front.
-   Above 1 section, the first row has "Use this price for all".
+   Above 1 section, the first row has "Use this price for all". A standing section has "Sell fewer places", which opens "Places to sell", "Empty: all 5,000.", "Type a number from 1 to 5,000."
 3. "Most tickets in one order": stepper, 1 to 50, starts at 10. Beside it "Most tickets for one person": the same stepper, from the number for one order to 50, starts at 10 and goes up with
    the other when that passes it. Under it the switch "Limit per person", on for a new event; off, the number reads "No limit". Hint "All orders of one account count together. Tickets sold at the box office do not count."
 4. "Time to pay": select of 5, 8, 10, 15, 30 minutes, starts at 8. Hint "Seats go back on sale after this."
@@ -736,12 +775,13 @@ The rupee amount becomes paise by reading the text, never by multiplying a decim
 
 **Step 4, Review.** Heading "Ready?"
 
-1. The event as buyers will see it: poster, name, category, date, time, venue, city, about.
-2. Tickets: name, sections, places, price, and below it "Buyers pay ₹517.18". Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
+1. The event as buyers will see it: poster, name, category, date, time, venue, city, about, who is on stage and who supports it.
+2. Tickets: name, sections, places, price, and below it "Buyers pay ₹517.18". Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", of a series "12 dates with 30 places each." and the amount of all of them, and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
 3. Opening: "Sales open Fri 2 Jan, 12 noon" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
    Buyers stand in line in the order they come." or "No waiting room. Everyone can choose at the same time."
 4. "Change" beside each part, back to its step.
-5. Two buttons: **"Put on sale"** (raised, asks with the modal of section 7) and "Save as draft".
+5. The listing check, as on the event's page (block 3a of 3.3). Its buttons lead back to the step. The venue opens in a new tab, so nothing typed is lost, and its address is here as soon as they are back.
+6. Two buttons: **"Put on sale"** (raised, asks with the modal of section 7) and "Save as draft".
 
 | What happens | What is shown |
 |---|---|
@@ -982,6 +1022,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `event.opening_changed` | changed when sales open for {event} |
 | | `event.description_changed` | changed the description of {event} |
 | | `event.type_changed` | changed what {event} is |
+| | `event.people_changed` | changed who is on stage or supports {event}, or, when Kataar did it, took a picture next to a name off {event} |
 | | `event.rules_changed` | changed the age, the languages or the terms of {event} |
 | | `venue.created` | added the venue {venue}, {capacity} places |
 | | `venue.map_changed` | changed the map of {venue} |
@@ -993,6 +1034,8 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `member.role_updated` | changed {name} from {role} to {role} |
 | | `member.removed` | removed {name}, or left the team when it was themselves |
 | Organization | `organization.created`, `organization.updated` | opened the store, renamed the organization to {name} |
+| Kataar | `organization.checked`, `organization.check_open`, `event.taken_off_explore`, `event.back_on_explore`, `event.sales_stopped`, `event.stop_lifted` | "checked the store. Explore shows its events", "stopped the sales of {event}. {reason}", and so on |
+| | `event.explore_changed` | let Explore show {event}, or took it off |
 | | `organization.profile_changed` | changed what buyers read about who sells |
 | Payouts | `payout.created`, `payout.failed` | made a payout of {amount}, could not send a payout of {amount} |
 | | `payout_account.created`, `payout_account.change_requested`, `payout_account.changed` | set up payouts to the account ending {last4}, asked to change the bank account to the one ending {last4}, changed the bank account to the one ending {last4} |
@@ -1047,14 +1090,16 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 
 | Route | Guard and permission | State |
 |---|---|---|
-| `GET /v1/discover` | public | exists. `q`, `category`, `type`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `counts` (total, cities and categories, with the first page only), `nextCursor`, `now` |
-| `GET /v1/discover/suggestions` | public | exists. `q` (may be empty), `city`; answers `city`, `kinds`, `cities`, `events`, `stores`, three of each at most |
+| `GET /v1/discover` | public | exists. `q`, `category`, `type`, `city`, `from`, `to`, `maxPriceMinor`, `language`, `sort`, `limit` (24), `perDay` (all), `cursor`; answers `events`, `days` (which of them belong to which day, and how many that day has), `counts` (total, cities, categories, types, languages and prices, with the first page only), `nextCursor`, `now` |
+| `GET /v1/discover/shelves` | public | exists. `city`; answers `weekend`, `fresh`, `elsewhere` and `now`. Kept for 15 seconds |
+| `GET /v1/discover/suggestions` | public | exists. `q` (may be empty), `city`; answers `city`, `kinds`, `cities`, `events`, `performers`, `stores`, three of each at most |
 | `GET /v1/discover/overview` | public | exists, for the sitemap. Answers `groups` (how much of each kind is on in each city) and `events` (their addresses) |
 | `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
 | `GET /v1/venues/:id` | Principal, any member | exists. With rows, placements and stage |
 | `PUT /v1/venues/:id/place` | `catalog.write`, writes `venue.place_changed` | exists. Address, coordinates and all gates, whole each time. 422 `venue.duplicate_gate`, `venue.section_two_gates`, `venue.unknown_section` |
 | `PUT /v1/venues/:id/map` | `catalog.write`, writes `venue.map_changed` | Every section's placement and the stage, or no sections for no map. 422 `venue.map_incomplete`, `venue.unknown_section`, `venue.invalid_placement` |
 | `POST /v1/venues`, `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | as today | exist, with `city`, `type` or `suggestedType`, and `description`. `category` alone still works |
+| `PUT /v1/events/:id/people` | `catalog.write`, writes `event.people_changed` | exists, also while on sale. `performers` and `sponsors`, whole each time, in their order. An entry sent with its `id` stays the same one, and one without `pictureId` keeps its picture. `?dates=coming` for a series. With an old `version` 409 `event.changed`. 422 `event.name_twice`, `media.not_ready` |
 | `PUT /v1/events/:id/rules` | `catalog.write`, writes `event.rules_changed` | exists, also while on sale. `minAge`, `languages`, `terms` |
 | `GET`, `PUT /v1/organizer-profile` | any member reads, `organization.update` saves, so no API key can | exists. Legal name, address, email, phone, GSTIN |
 | `PUT /v1/events/:id/type` | `catalog.write` | exists, also while on sale. `type`, or `suggestedType` when none fits; answers the event |
@@ -1345,6 +1390,7 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
 | Explore | What | row of links under the search | the same categories, always in the same order |
 | Explore | When | word of the title, list, then date range | Any day (default), Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates |
 | Explore | Price | one of several, under "Filters" | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
+| Explore | Language | one of several, under "Filters" | Any language (default), then those here |
 | Explore | Sort | one of several, under "Filters" | Soonest first (default), Lowest price first, Newly added |
 | Create event | What is it? | select with search | none chosen |
 | Create event | Date, Start time | date picker, time picker | none chosen |
@@ -1441,7 +1487,6 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 | Organizer | Delete a draft, and copy an event to a new date |
 | Organizer | Keep an unfinished event on this device |
 | Organizer | Change the name of an event on sale, and its date with a message to every buyer |
-| Organizer | Keep an event off Explore, sold by link only |
 | Organizer | A venue's timezone, and changing its name and city |
 | Organizer | Mark a refused refund as paid by hand |
 | Organizer | Who gave a refund, on the order page, from the audit log |

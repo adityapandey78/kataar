@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
-import { buySeat, choose, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, chooseDay, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, pictureOf, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
@@ -22,8 +22,8 @@ async function logOut(page: Page) {
 
 /** Follows the link in the password mail that was just asked for. */
 async function choosePassword(page: Page, email: string, password: string) {
-  await expect.poll(() => lastMailTo(email)).toContain('/reset-password');
-  await page.goto(linkIn(await lastMailTo(email)));
+  await expect.poll(() => lastMailTo(email, 'new Kataar password')).toContain('/reset-password');
+  await page.goto(linkIn(await lastMailTo(email, 'new Kataar password')));
   await fillWhenReady(page.getByLabel('New password'), password);
   await page.getByRole('button', { name: 'Save it' }).click();
   await page.getByRole('link', { name: 'Log in' }).click();
@@ -66,8 +66,8 @@ async function inviteAndJoin(page: Page, browser: Browser, role: string, name: s
   await expect(page.getByRole('heading', { name: 'Invited' })).toBeVisible();
 
   const theirs = await (await browser.newContext()).newPage();
-  await expect.poll(() => lastMailTo(email)).toContain('/invitations/');
-  await theirs.goto(linkIn(await lastMailTo(email)));
+  await expect.poll(() => lastMailTo(email, 'on Kataar')).toContain('/invitations/');
+  await theirs.goto(linkIn(await lastMailTo(email, 'on Kataar')));
   await theirs.getByRole('link', { name: 'Create an account' }).click();
   await signUp(theirs, email, name);
   await expect(theirs.getByText(role, { exact: true })).toBeVisible();
@@ -270,13 +270,6 @@ test('the dashboard lists events on sale, and is closed to strangers', async ({ 
   await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
 });
 
-async function chooseDay(page: Page, label: string, day: number, { nextMonth = false } = {}): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
-  await popupOpened(page);
-  if (nextMonth) await page.getByRole('button', { name: 'Next month' }).click();
-  await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
-}
-
 /** The first step of "Create event": what it is, and an evening of next month. */
 async function describeEvent(page: Page, name: string, day: number): Promise<void> {
   await page.getByRole('textbox', { name: 'Event name' }).fill(name);
@@ -352,14 +345,14 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await expect(page.locator('.toast')).toContainText(`On sale: ${name} again`);
 
   // What it is can be changed while it sells, also to a word of one's own
-  await expect(page.getByText('Buyers find it under Festivals and Dance.')).toBeVisible();
+  await expect(page.getByText('Buyers find it under Festivals, Dance and Hampi.')).toBeVisible();
   await page.getByRole('button', { name: 'Change what this event is' }).click();
   await choose(page, 'What is it?', 'Something else', 'zzz');
   await page.getByRole('textbox', { name: 'What would you call it?' }).fill('Kite flying');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText(`Saved: what ${name} again is`);
-  await expect(page.getByText('Kite flying', { exact: true })).toBeVisible();
-  await expect(page.getByText('On Explore, but under no category.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What it is' })).toContainText('Kite flying');
+  await expect(page.getByText('In the full list and under Hampi, but under no category.', { exact: true })).toBeVisible();
 
   // For the next event there is a venue to choose, also after starting to add another
   await page.goto('/dashboard/shows/new');
@@ -759,27 +752,12 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await page.getByRole('button', { name: 'Change when sales open' }).click();
   await choose(page, 'Opening time', '1:00 pm');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(/^Opens 10 \w+, 1:00 pm$/)).toBeVisible();
+  await expect(page.getByText(/^Opens 10 \w+, 1:00 pm$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Open sales now' }).click();
   await page.getByRole('alertdialog', { name: 'Open sales now?' }).getByRole('button', { name: 'Open sales' }).click();
   await expect(opening).toBeHidden();
   await expect(page.getByText('On sale', { exact: true })).toBeVisible();
 });
-
-/** A picture as a camera would send it, drawn by the browser itself. */
-async function pictureOf(page: Page, width: number, height: number) {
-  const data = await page.evaluate(
-    ([w, h]) => {
-      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-      const paint = canvas.getContext('2d')!;
-      paint.fillStyle = '#0a7';
-      paint.fillRect(0, 0, w!, h!);
-      return canvas.toDataURL('image/png').split(',')[1]!;
-    },
-    [width, height],
-  );
-  return { name: 'poster.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
-}
 
 /** Of the picture that somebody sees now, whether it has come and stands whole. */
 const shownPicture = (page: Page) => page.locator('.poster-picture').filter({ visible: true }).first();
@@ -973,7 +951,7 @@ test('an owner says where the money goes, and sees what is still to come', async
   await expect(page.getByText(/^No payout leaves before/)).toBeVisible();
   await expect(page.locator('.toast')).toContainText('Bank details sent to Razorpay');
   await expect(page.getByText('Indie Nights, account ending 3456')).toBeVisible();
-  await expect.poll(() => lastMailTo(show.email)).toContain('ending in 3456');
+  await expect.poll(() => lastMailTo(show.email, 'New bank account')).toContain('ending in 3456');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('payouts.png'), fullPage: true });
 

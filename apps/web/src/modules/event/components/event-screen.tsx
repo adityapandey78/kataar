@@ -15,9 +15,12 @@ import { linesInWords } from '@/common/helpers/seat-words';
 import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
 import { About } from '@/modules/event/components/about';
+import { DateTickets } from '@/modules/event/components/date-tickets';
 import { EventFacts, EventFrame } from '@/modules/event/components/event-frame';
 import { GoodToKnow } from '@/modules/event/components/good-to-know';
+import { OnStage, SupportedBy } from '@/modules/event/components/on-stage';
 import { Opening } from '@/modules/event/components/opening';
+import { ReportEvent } from '@/modules/event/components/report-event';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
@@ -53,8 +56,9 @@ function whyNotYet({ event, signedOut, opensAt, room, activeHold, error }: Event
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, event, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, onToggleSeat, onRetryMap } = props;
+  const { storeSlug, storeName, event, dates, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, onToggleSeat, onRetryMap, onReport } = props;
   const closed = event.status === 'closed';
+  const stopped = event.stopped && over === null;
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
   const inside = room?.step.name === 'inside';
   const open = !closed && opensAt === null && (room === null || inside);
@@ -66,13 +70,19 @@ export function EventScreen(props: EventScreenProps) {
   const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
   const waits = !closed && (room !== null || showsOpening);
   useEffect(() => {
-    // The router looks for this place while the page still loads, does not find it, and stays at the top
-    if (location.hash === '#sections') document.getElementById('sections')?.scrollIntoView();
+    // The router looks for this place while the page still loads, does not find it, and stays at the top. Whoever is further down has moved
+    // there before this code came, and may be pressing something
+    if (location.hash === '#sections' && window.scrollY === 0) document.getElementById('sections')?.scrollIntoView();
   }, []);
   // Said where someone is looking: at the top while they wait, at the seats once they choose
   const whileWaiting = open || closed ? null : error;
   const glance = atAGlance(event);
-  const about = event.description && <About text={event.description} />;
+  const about = (
+    <>
+      {event.description && <About text={event.description} />}
+      <OnStage performers={event.performers} />
+    </>
+  );
   const holding = activeHold && (
     <Prompt
       text={
@@ -93,6 +103,8 @@ export function EventScreen(props: EventScreenProps) {
     <>
       <EventFrame eventId={event.id} name={event.name} picture={event.poster} low={waits}>
         <Headline max={18}>{event.name}</Headline>
+        {/* Before the facts: without a date there is nothing to decide */}
+        {dates && <DateTickets storeSlug={storeSlug} event={event} dates={dates} />}
         <EventFacts
           icon={categoryOf(event.category).Icon}
           category={labelOf(event)}
@@ -111,9 +123,9 @@ export function EventScreen(props: EventScreenProps) {
         />
         {glance && <p className="mt-4 text-lg font-semibold">{glance}</p>}
 
-        {!holdRefused && holding}
+        {!holdRefused && !stopped && holding}
         {/* Once their turn is over, the waiting room says it in large letters */}
-        {going && room?.step.name !== 'over' && (
+        {going && !stopped && room?.step.name !== 'over' && (
           <Prompt
             text={
               <>
@@ -136,10 +148,11 @@ export function EventScreen(props: EventScreenProps) {
         {room === null && about}
 
         {over && <Over {...props} had={over.had} />}
-        {closed && !over && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
+        {stopped && <Stopped {...props} />}
+        {closed && !stopped && !over && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
         {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." />}
 
-        <section aria-labelledby="sections" hidden={over !== null} className="mt-12">
+        <section aria-labelledby="sections" hidden={over !== null || stopped} className="mt-12">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
             <h2 id="sections" tabIndex={-1} className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
               {headingFor(open && activeHold === null && !hasMost, closed || soldOut)}
@@ -196,14 +209,18 @@ export function EventScreen(props: EventScreenProps) {
           )}
         </section>
 
-        {error && !over && !(hasMost && open) && (open || closed) && openSection === null && (
+        {error && !over && !stopped && !(hasMost && open) && (open || closed) && openSection === null && (
           <div className="mt-6">
             <Notice tone="failed" {...error} />
           </div>
         )}
         {room !== null && about}
         <GoodToKnow event={event} />
+        <SupportedBy sponsors={event.sponsors} />
         <Seller store={{ name: storeName, slug: storeSlug }} seller={event.seller} />
+        <div className="mt-4">
+          <ReportEvent onSend={onReport} />
+        </div>
 
         {canChoose && (inside || selection.count > 0) && openSection === null && (
           <div className="sticky bottom-4 z-20 mt-10 lg:bottom-6">
@@ -244,6 +261,30 @@ const Over = ({ storeSlug, storeName, event, had }: EventScreenProps & { had: nu
       <ButtonLink href={`/${storeSlug}`}>What {storeName} has on</ButtonLink>
     </Verdict>
   );
+
+/** Neither why nor who is to blame: while we are not sure, we accuse nobody. */
+function Stopped({ event, going, email }: EventScreenProps) {
+  if (going) {
+    const { length } = going.lines;
+    return (
+      <Verdict
+        title="We are checking this event"
+        body={`You have ${plural(length, 'ticket')}. ${length === 1 ? 'It stays' : 'They stay'} in My tickets, and the money of this event is not paid to the organizer until this is settled. Please do not set out before you hear from us. We write to ${email}.`}
+      >
+        <ButtonLink href="/tickets">
+          <Ticket />
+          My tickets
+        </ButtonLink>
+      </Verdict>
+    );
+  }
+  const { city } = event.venue;
+  return (
+    <Verdict title="You cannot buy tickets here right now" body="Kataar has stopped the sales of this event while we check something with the organizer.">
+      <ButtonLink href={city ? `/explore?${new URLSearchParams({ city })}` : '/explore'}>See what&apos;s on{city && ` in ${city}`}</ButtonLink>
+    </Verdict>
+  );
+}
 
 function Verdict({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (

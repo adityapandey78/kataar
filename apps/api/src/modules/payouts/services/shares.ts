@@ -34,7 +34,7 @@ export async function owedByEvent(tx: Tx) {
     .groupBy(payoutLines.eventId);
   const paidFor = new Map(paid.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
   const shows = await tx
-    .select({ id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, timezone: venues.timezone })
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, timezone: venues.timezone, stopped: sql<boolean>`${events.stoppedBecause} is not null` })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .where(inArray(events.id, earned.map(({ eventId }) => eventId)))

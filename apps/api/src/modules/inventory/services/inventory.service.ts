@@ -1,9 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { EventAvailability, SeatMap } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
-import { eventSeats, eventSections, events, gaBuckets, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
+import { eventSeats, eventSections, events, gaBuckets, placesOf, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
@@ -25,7 +25,7 @@ export class InventoryService {
       join event_sections priced on priced.section_id = seat.section_id and priced.event_id = ${eventId}::uuid`);
 
     const gaSections = await tx
-      .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, capacity: venueSections.capacity })
+      .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, capacity: placesOf })
       .from(eventSections)
       .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
       .where(and(eq(eventSections.eventId, eventId), eq(venueSections.kind, 'general_admission')));
@@ -33,6 +33,16 @@ export class InventoryService {
       planBuckets(section.capacity).map((capacity, bucketNumber) => ({ orgId, eventId, ...section, bucketNumber, capacity })),
     );
     if (buckets.length > 0) await tx.insert(gaBuckets).values(buckets);
+  }
+
+  /** How many seats `stockEvent` would write for these events together. */
+  async seatsOf(tx: Tx, eventIds: string[]): Promise<number> {
+    const [found] = await tx
+      .select({ seats: sql<number>`count(*)`.mapWith(Number) })
+      .from(eventSections)
+      .innerJoin(venueSeats, eq(venueSeats.sectionId, eventSections.sectionId))
+      .where(inArray(eventSections.eventId, eventIds));
+    return found!.seats;
   }
 
   // For organizers. Buyers watch the live seat map (modules/realtime), which does not count seats per request.

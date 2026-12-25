@@ -1,6 +1,7 @@
 import { addressLine, daysOf } from '@kataar/shared';
 import type { DomainEvent } from '@/common/events/domain-events.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
+import { formatMoney } from '@/worker/domain/words.js';
 
 export interface EmailedBooking {
   to: string;
@@ -77,10 +78,4 @@ function ticketLines(tickets: EmailedBooking['tickets'], valid: boolean): string
     ...tickets.flatMap(({ section, gate, seat }) => (seat ? [`${section}, row ${seat.row}, seat ${seat.number}${enter(gate)}`] : [])),
     ...[...standing].map(([section, places]) => `${places.length} x ${section}${enter(places[0]?.gate)}`),
   ];
-}
-
-/** Minor units to text, with as many decimals as the currency has (2 for INR, 0 for JPY). */
-function formatMoney(minor: number, currency: string): string {
-  const format = new Intl.NumberFormat('en-IN', { style: 'currency', currency });
-  return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }

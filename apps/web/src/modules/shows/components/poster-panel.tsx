@@ -13,22 +13,24 @@ import { usePictureUpload } from '@/modules/shows/hooks/use-picture-upload';
 interface Props {
   event: { id: string; name: string; poster: Picture | null };
   mayChange: boolean;
+  /** Grows when something else on the page asks for the form. */
+  asked?: number;
   onSave(picture: Picture | null): Promise<unknown>;
 }
 
 /** What buyers see first of an event. It can be changed at any time, and no ticket depends on it. */
-export function PosterPanel({ event: { id, name, poster }, mayChange, onSave }: Props) {
+export function PosterPanel({ event: { id, name, poster }, mayChange, asked, onSave }: Props) {
   const [changing, setChanging] = useState(false);
   const [picture, setPicture] = useState(poster);
   const upload = usePictureUpload(setPicture);
   const { busy, error, run, clearError } = useAction();
-  const { form, opener } = useInPlace(changing);
+  const open = () => {
+    setPicture(poster);
+    setChanging(true);
+  };
+  const { form, opener } = useInPlace(changing, { asked, open });
 
   if (!changing) {
-    const open = () => {
-      setPicture(poster);
-      setChanging(true);
-    };
     return (
       <Panel title="Poster" aside={mayChange && <ChangeButton ref={opener} what="the poster" onClick={open} />}>
         {poster ? <p className="border-t border-line pt-4">Your own picture. It also stands on links to this event that people share.</p> : <NothingYet title="Drawn by us">{mayChange && 'With your own picture people see at once what they come for.'}</NothingYet>}
