@@ -902,20 +902,30 @@ test('an organizer sees who got tickets, and what the check for robots did', asy
 test('a filter that has not been answered yet cannot be continued', async ({ page }) => {
   const show = await showOnSale();
   const slow = Promise.withResolvers<void>();
+  const continued: string[] = [];
   // The real, empty list, made to look as if it goes on
   await page.route('**/v1/orders?*', async (route) => {
-    if (route.request().url().includes('status=refunded')) await slow.promise;
-    const response = await route.fetch();
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('cursor')) continued.push(url.searchParams.get('status') ?? 'any');
+    if (url.searchParams.get('status') === 'refunded') await slow.promise;
+    url.searchParams.delete('cursor');
+    const response = await route.fetch({ url: url.href });
     await route.fulfill({ response, json: { ...(await response.json()), nextCursor: 'more' } });
   });
   await openDashboard(page, show, '/orders');
   const more = page.getByRole('button', { name: 'Show more' });
+  // Two pages come by themselves, and the button is for the one after them
+  await expect.poll(() => continued).toEqual(['any', 'any']);
   await expect(more).toBeVisible();
 
   await page.getByRole('link', { name: 'Refunded' }).click();
   await expect(more).toBeHidden();
+  expect(continued).toEqual(['any', 'any']);
   slow.resolve();
   await expect(more).toBeVisible();
+  await expect.poll(() => continued).toEqual(['any', 'any', 'refunded', 'refunded']);
+  // What is still on its way must not be cut off by the end of the test
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('an owner says where the money goes, and sees what is still to come', async ({ page, browser }) => {

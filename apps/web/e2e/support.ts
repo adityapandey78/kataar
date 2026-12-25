@@ -150,7 +150,8 @@ export const queueOf = async ({ organizer, eventId }: Show) => (await (await org
 export const lookAway = (page: Page, away: boolean) =>
   page.evaluate((state) => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-    document.dispatchEvent(new Event('visibilitychange'));
+    // Up to the window too, as the browser's own
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
   }, away ? 'hidden' : 'visible');
 
 /** What this browser has kept of whoever is signed in. */
@@ -228,6 +229,8 @@ export async function signInFromHere(page: Page): Promise<string> {
   const email = await signInWithCode(page);
   // Not a glob: the sign-in page's own address ends with this path too
   await page.waitForURL(({ pathname }) => pathname === from);
+  // The page is loaded anew, and could lose a press until its code is there
+  await canAnswer(page.getByRole('button', { name: 'Account' }));
   return email;
 }
 

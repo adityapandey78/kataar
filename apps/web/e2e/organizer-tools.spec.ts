@@ -139,7 +139,7 @@ test('Undo brings back all that was said about a draft', async ({ page }) => {
   const first = await read(id);
   // Whoever adds a field to an event says it here too, or this test proves less than it says
   const unsaid = Object.entries(first).flatMap(([key, value]) => (value === null || value === false || (Array.isArray(value) && value.length === 0) ? [key] : []));
-  expect(unsaid.toSorted()).toEqual(['allAges', 'cancelledAt', 'isPass', 'poster', 'publishedAt', 'seriesId', 'stoppedBecause', 'suggestedType']);
+  expect(unsaid.toSorted()).toEqual(['allAges', 'cancelledAt', 'isPass', 'poster', 'publishedAt', 'seriesId', 'stoppedBecause', 'suggestedType', 'video']);
 
   await openDashboard(page, show, `/shows/${id}`);
   await page.getByRole('button', { name: 'Delete Night Walk' }).click();
