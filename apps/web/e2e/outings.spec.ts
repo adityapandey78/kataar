@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
-import { canAnswer, choose, chooseDay, kataarDecides, openDashboard, popupOpened, showNewTicket, showOnSale, signInFromHere, titleWord } from '@e2e/support';
+import { canAnswer, choose, chooseDay, holdBackCode, kataarDecides, openDashboard, popupOpened, showNewTicket, showOnSale, signInFromHere, titleWord } from '@e2e/support';
 
 // What people take part in or drop in to: its questions, the pages Outdoors and Festivals, filters, and what a person at Kataar picks
 
@@ -59,10 +59,12 @@ test('a trek says whether somebody can come along: on its card, on its page and 
   await expect(cards).toHaveText([/Lantern Fort/]);
   await expect(page).toHaveURL(/level=fitness/);
   await expect(hard).toBeFocused();
-  await page.reload();
+  const release = await holdBackCode(page);
+  await page.reload({ waitUntil: 'commit' });
   await expect(hard).toHaveAttribute('aria-pressed', 'true');
-  // A level that nothing here has is a dead end with a way out
-  await page.getByRole('group', { name: 'How hard' }).getByRole('button', { name: 'Needs experience' }).press('Enter');
+  // A level that nothing here has is a dead end with a way out. Pressed before the page can answer
+  await page.getByRole('group', { name: 'How hard' }).getByRole('button', { name: 'Needs experience' }).click();
+  release();
   await expect(page.getByText('Nothing with these filters')).toBeVisible();
   await expect(cards).toHaveCount(0);
   await page.getByRole('button', { name: 'Remove Needs experience' }).press('Enter');
@@ -244,6 +246,20 @@ test('children and places are filters where they divide a list, each taken off w
   await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(page.getByText('12 events, soonest first')).toBeVisible();
   await expect(page).not.toHaveURL(/children|setting/);
+});
+
+test('a filter that is taken off before the page can answer goes as soon as it can', async ({ page }) => {
+  const city = own('Town');
+  await showOnSale({ free: true, name: 'Puppet Hour', type: 'childrens-theatre', city });
+  await showOnSale({ free: true, name: 'Open Air Plays', type: 'plays', city, visit: { setting: 'outdoors', forChildren: true } });
+  for (const button of ['Remove Outdoors', 'Clear all']) {
+    const release = await holdBackCode(page);
+    await page.goto(explore('', { city, children: 'yes', setting: 'outdoors' }), { waitUntil: 'commit' });
+    await page.getByRole('button', { name: button }).click();
+    release();
+    await expect(page).not.toHaveURL(/setting/);
+    await expect(results(page).getByRole('link', { name: /Puppet Hour/ }).first()).toBeVisible();
+  }
 });
 
 test('what a person at Kataar picks has a shelf of its own and a list, and a page says how that works', async ({ page }) => {

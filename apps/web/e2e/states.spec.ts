@@ -151,7 +151,7 @@ test.describe('an event whose seat map is slow', () => {
     await openEventSignedIn(page, show);
     const release = await holdBackCode(page);
     await page.reload({ waitUntil: 'commit' });
-    await openSeats(page);
+    await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
     release();
     await expect(page.getByRole('dialog', { name: 'Stalls' }).getByRole('gridcell', { name: 'Row A, seat 1', exact: true })).toBeVisible();
   });

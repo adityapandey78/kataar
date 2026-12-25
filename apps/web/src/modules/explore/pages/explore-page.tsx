@@ -7,6 +7,7 @@ import { SaveOnPoster } from '@/common/components/save-event';
 import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
 import { LoadError } from '@/common/components/waiting';
+import { answerPress } from '@/common/helpers/early-press';
 import { leadOf } from '@/common/helpers/invitation';
 import { rememberExplore } from '@/common/hooks/use-last-explore';
 import { useViewer } from '@/common/services/auth-client';
@@ -98,7 +99,7 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
 
   return (
     <div className="mx-auto max-w-[84rem] px-5 pt-20 lg:px-10 lg:pt-28">
-      {/* The page that brings the events replaces this one, and would close an open list and lose what was typed */}
+      {/* The page that brings the events replaces this one, and would close an open list and lose what was typed or pressed */}
       <div inert={loading} className="contents">
         {category && <CategoryDrawing key={category} category={category} waiting={loading} />}
         <TitleChoice heading={title} filters={filters} city={city} counts={counts} now={now} byMonth={byMonth} onlyCity={small} arriving={loading} onChange={go} />
@@ -126,8 +127,14 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
           {looking && 'Looking'}
           {!looking && results?.counts && (small && city ? fewInWords(results.counts.total, city, (shelves?.elsewhere.length ?? 0) > 0) : countInWords(results.counts, answered))}
         </output>
-        {chips.length > 0 && <SetChips set={chips} onChange={go} />}
-        {chips.length > 1 && <TextButton onClick={() => go(cleared(filters, chips))}>Clear all</TextButton>}
+        <div inert={loading} className="contents">
+          {chips.length > 0 && <SetChips set={chips} onChange={go} />}
+          {chips.length > 1 && (
+            <TextButton ref={answerPress} onClick={() => go(cleared(filters, chips))}>
+              Clear all
+            </TextButton>
+          )}
+        </div>
       </div>
       {viewer && setFilters(filters).length === 0 && !loading && <Yours />}
       <div className="explore-results" aria-busy={looking} data-looking={looking || undefined}>
