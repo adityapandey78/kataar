@@ -56,6 +56,9 @@ const words = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.Dat
 /** "Saturday" */
 export const weekdayName = (day: string) => words(day, { weekday: 'long' });
 
+/** "10", "Saturday", "January", "2027" */
+export const dayParts = (day: string) => ({ date: String(Number(day.slice(8))), weekday: weekdayName(day), month: words(day, { month: 'long' }), year: day.slice(0, 4) });
+
 /** "Sat 10 January 2027" */
 export const dayInWords = (day: string) => `${words(day, { weekday: 'short' })} ${words(day, { day: 'numeric', month: 'long', year: 'numeric' })}`;
 

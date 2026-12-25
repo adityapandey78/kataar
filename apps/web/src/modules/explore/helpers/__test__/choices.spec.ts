@@ -6,6 +6,9 @@ const counts: Counts = {
   total: 9,
   cities: [{ name: 'Mumbai', events: 5 }, { name: 'Bengaluru', events: 1 }, { name: 'Mohenjo', events: 1 }],
   categories: [{ category: 'music', events: 5 }, { category: 'other', events: 3 }, { category: 'comedy', events: 1 }],
+  types: [],
+  languages: [],
+  prices: null,
 };
 const words = (typed: string) => cityChoices(counts, typed).map(({ label, note }) => (note ? `${label}: ${note}` : label));
 

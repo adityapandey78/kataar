@@ -19,6 +19,7 @@ belongs to them: the business tools, part 3 of Phase 4.
   the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
   beside it as text. A house with more places than strokes is drawn in proportion. In the organizer app it stands up once, when it arrives.
 - **The line picture** (2.4.2) is made of the same strokes, for buyers who wait. It is no chart: each stroke is a person ahead of them.
+- **The category drawing** is their third use: a skyline for music, a ridge for outdoors, above the list of one category on Explore. It means nothing and says nothing to a screen reader. Never beside a number, and never on an event, an order or in the waiting room.
 - **Words:** the interface says **event** on both sides, because it now covers workshops and matches too. Change "show" to "event" (the noun
   only) wherever a screen still says it. Addresses stay as they are: `/dashboard/shows`.
 - **Words for waiting:** the **waiting room** is the feature, the **line** the order in it, a **turn** the time to choose. Never queue, slot or admission.
@@ -83,6 +84,7 @@ On one event the label is its type in the singular: Trek, Garba night. Without a
 |---|---|---|---|
 | `/` | both | First page | rebuilt |
 | `/explore` | buyer | All events on sale | new |
+| `/explore/how` | buyer | How we order events | new |
 | `/tickets` | buyer | My tickets | exists |
 | `/sign-in` | buyer | Sign in | exists |
 | `/<store>`, `/<store>/events/<id>`, `/<store>/checkout/<holdId>`, `/<store>/tickets/<id>` | buyer | One organizer's store, and buying | exists, new header |
@@ -202,10 +204,16 @@ rendered on the server, so links and search engines work.
 | 2 | What a word opens | "What would you like to do?": the categories with events here, the fullest first, each with its count. "Which city?": a box "City or suburb", then the cities with events. "When?": the usual days, or a calendar. On a phone a sheet from below |
 | 3 | Search and "Filters" | Box with the placeholder "Event, place or trek". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
 | 4 | Kinds | "All events", then the categories with events here, each with its picture, always in the same order. One row to push on a phone. Left out when nothing is on |
-| 5 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
-| 6 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
-| 7 | Results | Cards, 4 to a row on wide, 3 on medium, 2 on a phone. 24 at a time |
-| 8 | More | "Show more" while `nextCursor` is set |
+| 5 | Types | Only in a category, once two of its types have three events: "All outdoors", "Treks and hikes", "Camping" as words. Beside them the category's drawing |
+| 6 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
+| 7 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
+| 8 | Shelves | Only when nothing is set but a city. "This weekend", a column for each day, with "See all 71". "New this week", with "See the newest". A shelf with fewer than four events is left out |
+| 9 | Results | By date: under their days, "Today", "Tomorrow", then "19 Saturday January". Six for each day, then "See all 38 on Saturday". By price or newest: cards, 4 to a row on wide, 3 on medium, 2 on a phone |
+| 10 | More | "Show more" while `nextCursor` is set |
+| 11 | Foot | "How we order events", to `/explore/how` |
+
+**A city with 1 to 7 events** has only the city in its title, and under it "5 events in Guwahati, soonest first. More from other cities below." No search, kinds or shelves. The next event stands large, the others under their days, and at the end "Elsewhere in India" with
+"See every city". "Filters" shows from 12 events on, or when one is set. The rules of the shelves are in `docs/decisions/phase-5.5.md`, D20.
 
 **Primary action:** opening an event. No pink button on the page except "Finish paying".
 
@@ -219,7 +227,8 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 | Kind | No choice in the title. From a suggestion or a link | `/garba` for festivals, else `type=treks` | `type` |
 | City | "Across India", then `counts.cities` from the answer. Typing finds every city we know, also by a suburb, another name or its state | `/jaipur`; a city that only its organizer knows `city=Hampi+Bazaar` | `city` |
 | When | Any day, Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates | `/today`, `/tomorrow`, `/this-weekend`, `/next-weekend`, `/next-7-days`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
-| Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500 | `/free`, or `price=500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
+| Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500. Only those that leave something out here | `/free`, or `price=500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
+| Language | Any language, then those spoken at something here. Left out when there is only one | `language=mr` | `language` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `new` | `sort` |
 
 - Days are days in India (`Asia/Kolkata`), whatever the device says. The weekend is Saturday and Sunday; on a Sunday it is what is left of today.
@@ -251,7 +260,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 | No events at all | "Nothing on sale right now", "An empty stage. New events show up here as organizers add them." |
 | Error | The message and "Try again" where the results were. Filters stay as set |
 | No suggestions come | Only "Search for "{word}"", without a word about it |
-| Block 4 fails | Left out without a word |
+| "Yours" or the shelves fail | Left out without a word |
 | "Show more" fails | Message beside the button, results stay |
 
 **Phone order:** 1 to 7. Every word of the title and "Filters" open as sheets from below. The search and "Filters" stay at the top while scrolling.
@@ -1047,7 +1056,8 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 
 | Route | Guard and permission | State |
 |---|---|---|
-| `GET /v1/discover` | public | exists. `q`, `category`, `type`, `city`, `from`, `to`, `maxPriceMinor`, `sort`, `limit` (24), `cursor`; answers `events`, `counts` (total, cities and categories, with the first page only), `nextCursor`, `now` |
+| `GET /v1/discover` | public | exists. `q`, `category`, `type`, `city`, `from`, `to`, `maxPriceMinor`, `language`, `sort`, `limit` (24), `perDay` (all), `cursor`; answers `events`, `days` (which of them belong to which day, and how many that day has), `counts` (total, cities, categories, types, languages and prices, with the first page only), `nextCursor`, `now` |
+| `GET /v1/discover/shelves` | public | exists. `city`; answers `weekend`, `fresh`, `elsewhere` and `now`. Kept for 15 seconds |
 | `GET /v1/discover/suggestions` | public | exists. `q` (may be empty), `city`; answers `city`, `kinds`, `cities`, `events`, `stores`, three of each at most |
 | `GET /v1/discover/overview` | public | exists, for the sitemap. Answers `groups` (how much of each kind is on in each city) and `events` (their addresses) |
 | `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
@@ -1344,6 +1354,7 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
 | Explore | What | row of links under the search | the same categories, always in the same order |
 | Explore | When | word of the title, list, then date range | Any day (default), Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates |
 | Explore | Price | one of several, under "Filters" | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
+| Explore | Language | one of several, under "Filters" | Any language (default), then those here |
 | Explore | Sort | one of several, under "Filters" | Soonest first (default), Lowest price first, Newly added |
 | Create event | What is it? | select with search | none chosen |
 | Create event | Date, Start time | date picker, time picker | none chosen |

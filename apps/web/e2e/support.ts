@@ -66,10 +66,13 @@ interface ShowSettings {
   city?: string;
   salesOpenAt?: string;
   waitingRoom?: boolean;
+  startsAt?: string;
+  /** More of their events at the same place, on sale too. */
+  also?: { name: string; startsAt?: string; endsAt?: string; salesEndAt?: string }[];
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', also = [] }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `show-${randomUUID().slice(0, 8)}`;
@@ -84,12 +87,10 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     stage,
     sections: sections.map(({ priceMinor: _price, ...section }) => section),
   });
-  const event = await post<{ id: string }>(api, '/v1/events', {
+  const facts = {
     venueId: venue.id,
-    name,
     category,
     type,
-    startsAt: '2030-01-15T14:30:00.000Z',
     salesOpenAt,
     waitingRoom,
     ticketTypes: [...Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor)].map(([priceMinor, group]) => ({
@@ -98,9 +99,15 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
       currency: 'INR',
       sectionIds: group.map(([i]) => venue.sections[i]?.id),
     })),
-  });
-  await post(api, `/v1/events/${event.id}/publish`);
-  return { organizer: api, email, eventId: event.id, slug, name, path: `/${slug}/events/${event.id}` };
+  };
+  const [event] = await Promise.all(
+    [{ name, startsAt }, ...also].map(async (one) => {
+      const made = await post<{ id: string }>(api, '/v1/events', { startsAt, ...facts, ...one });
+      await post(api, `/v1/events/${made.id}/publish`);
+      return made;
+    }),
+  );
+  return { organizer: api, email, eventId: event!.id, slug, name, path: `/${slug}/events/${event!.id}` };
 }
 
 /** The organizer lets sales open now, or at another time. */

@@ -3,9 +3,10 @@ import { cache } from 'react';
 import { api, messageOf } from '@/common/services/api';
 import { discoverQuery, knownCity, parseFilters } from '@/modules/explore/helpers/filters';
 import { exploreHref } from '@/modules/explore/helpers/address';
+import { isStrolling } from '@/modules/explore/helpers/page';
 import { isForSearchEngines, searchText, searchTitle } from '@/modules/explore/helpers/search-engines';
 import { ExplorePage } from '@/modules/explore/pages/explore-page';
-import type { Results } from '@/modules/explore/types';
+import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types';
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -18,6 +19,10 @@ const ask = cache((query: string) =>
     (error: unknown) => ({ results: null, error: messageOf(error) }),
   ),
 );
+
+/** The page is as good without them. */
+const askShelves = (filters: Filters): Promise<ShelvesAnswer | null> | null =>
+  isStrolling(filters) ? api<ShelvesAnswer>('GET', `/v1/discover/shelves?${new URLSearchParams(filters.city ? { city: filters.city } : {})}`).catch(() => null) : null;
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const filters = parseFilters(await searchParams);
@@ -39,5 +44,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 export default async function Page({ searchParams }: Props) {
   const filters = parseFilters(await searchParams);
   const query = discoverQuery(filters, Date.now());
-  return <ExplorePage filters={filters} query={query} {...await ask(query)} />;
+  const [answer, shelves] = await Promise.all([ask(query), askShelves(filters)]);
+  return <ExplorePage filters={filters} query={query} shelves={shelves} {...answer} />;
 }

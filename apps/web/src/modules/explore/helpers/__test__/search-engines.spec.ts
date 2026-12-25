@@ -45,7 +45,7 @@ describe('what search engines are shown', () => {
 
   it('names only what there is', () => {
     const categories = (['comedy', 'music', 'food', 'talk', 'other'] as const).map((category) => ({ category, events: 2 }));
-    const counts = { total: 8, cities: [], categories };
+    const counts = { total: 8, cities: [], categories, types: [], languages: [], prices: null };
     expect(searchText(filters({ city: 'Pune' }), 'Pune', counts)).toBe('Comedy, music, food and more in Pune. See dates, prices and what is left, and book on Kataar.');
     expect(searchText(filters({ category: 'comedy' }), null, counts)).toBe('Comedy across India, soonest first. See dates, prices and what is left, and book on Kataar.');
   });

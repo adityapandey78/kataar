@@ -60,6 +60,14 @@ function termsOf({ category }: Told): string | null {
   }
 }
 
+/** A shelf of a large city has room for events that say enough about themselves. Only for the demo's own words, never for what somebody typed. */
+export async function sayMore(db: Database, descriptions: string[]): Promise<void> {
+  await db.query('update events set description = description || $2 where description = any($1) and length(description) < 100', [
+    [...new Set(descriptions)],
+    ' Come alone or bring everyone you know. The way there, the times and what to bring stand on this page and on your ticket.',
+  ]);
+}
+
 /** What buyers of the demo's events have to know. At every start, for whatever does not have it yet, so that older databases get it as well. */
 export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
   const { rows: events } = await db.query<Told>(

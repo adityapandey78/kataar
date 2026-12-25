@@ -1,8 +1,9 @@
 import type { DayRange } from '@/common/helpers/calendar';
-import type { Discovery, DiscoveryCounts, DiscoverSort, EventCategory, EventType, Json, Suggestions } from '@kataar/shared';
+import type { Discovery, DiscoveryCounts, DiscoverSort, EventCategory, EventType, Json, Language, Shelves, Suggestions } from '@kataar/shared';
 
 export type Results = Json<Discovery>;
 export type Counts = Json<DiscoveryCounts>;
+export type ShelvesAnswer = Json<Shelves>;
 
 /** `to`: what it is an answer to, which may be a few letters ago. */
 export interface SuggestionsAnswer {
@@ -24,5 +25,6 @@ export interface Filters {
   city: string | null;
   when: NamedDays | DayRange | null;
   price: Price | null;
+  language: Language | null;
   sort: DiscoverSort;
 }
