@@ -338,7 +338,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
       </WizardPage>
       <ConfirmDialog
         open={asking}
-        {...putOnSale(name, venue && opening !== null ? formatDateTime(new Date(opening).toISOString(), venue.timezone) : null)}
+        {...putOnSale(name, venue && opening !== null ? formatDateTime(new Date(opening).toISOString(), venue.timezone) : null, form.onExplore ? null : 'off')}
         confirmLabel="Put on sale"
         cancelLabel="Not yet"
         busy={saving.busy}

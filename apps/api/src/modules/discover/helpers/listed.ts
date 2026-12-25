@@ -2,10 +2,11 @@ import { and, eq, gt, gte, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { stillSelling } from '@/common/db/event-times.js';
+import { mayBeOnExplore } from '@/common/db/explore-state.js';
 import { events, venues } from '@/common/db/schema/index.js';
 
 /** What Explore shows at all. */
-export const listed = (now: Date): SQL | undefined => and(eq(events.status, 'on_sale'), stillSelling(now));
+export const listed = (now: Date): SQL | undefined => and(eq(events.status, 'on_sale'), stillSelling(now), mayBeOnExplore);
 
 const NIGHT_MS = NIGHT_ENDS_HOUR * 60 * 60 * 1000;
 

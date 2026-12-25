@@ -51,6 +51,8 @@ export interface EventSection {
 }
 
 export interface EventDetails extends EventSummary {
+  /** Kataar has stopped its sales, for whatever reason: strangers are not told. It is `closed` too. */
+  stopped: boolean;
   /** When people may come in. */
   doorsAt: Date | null;
   description: string | null;

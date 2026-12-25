@@ -1,7 +1,7 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, desc, eq, inArray } from 'drizzle-orm';
-import { PAYOUT_CURRENCY, type PayoutsView } from '@kataar/shared';
+import { and, desc, eq, gt, inArray, isNotNull } from 'drizzle-orm';
+import { mayLeave, PAYOUT_CURRENCY, type PayoutsView } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db, oneRow, type Tx } from '@/common/db/db.js';
@@ -62,7 +62,7 @@ export class PayoutsService {
     return this.tenantDb.withTenant(principal.orgId, async (tx) => ({
       now: this.clock.now(),
       account: await this.accounts.view(tx),
-      upcoming: (await owedByEvent(tx)).map(({ event: { endsAt, ...event }, amountMinor }) => ({ event, amountMinor, payableAt: payableAt({ ...event, endsAt }) })),
+      upcoming: (await owedByEvent(tx)).map(({ event: { endsAt, stopped, ...event }, amountMinor }) => ({ event, amountMinor, payableAt: payableAt({ ...event, endsAt }), stopped })),
       payouts: await listed(tx),
       elsewhere: await owedElsewhere(tx),
     }));
@@ -109,7 +109,7 @@ export class PayoutsService {
     const [account] = await tx.select().from(payoutAccounts).for('update');
     const now = this.clock.now();
     if (!account || !canReceive(account, now)) return;
-    const due = (await owedByEvent(tx)).filter(({ event }) => isDue(event, now));
+    const due = (await owedByEvent(tx)).filter((owed) => isDue(owed.event, now) && mayLeave(owed.event.stopped, owed.amountMinor));
     const payout = payoutFor(due.map(({ event, amountMinor }) => ({ eventId: event.id, amountMinor })));
     if (!payout) return;
     const { amountMinor, lines } = payout;
@@ -129,13 +129,15 @@ export class PayoutsService {
   private async transfer(orgId: string, payoutId: string): Promise<TransferAnswer> {
     const { route } = this.providers;
     if (!route) throw new Error('Payouts need Razorpay, which is not configured');
-    const { payout, account } = await this.tenantDb.withTenant(orgId, async (tx) => ({
+    const { payout, account, stopped } = await this.tenantDb.withTenant(orgId, async (tx) => ({
       payout: oneRow(await tx.select().from(payouts).where(eq(payouts.id, payoutId))),
       account: oneRow(await tx.select().from(payoutAccounts)),
+      stopped: await tx.select({ id: events.id }).from(payoutLines).innerJoin(events, eq(events.id, payoutLines.eventId)).where(and(eq(payoutLines.payoutId, payoutId), gt(payoutLines.amountMinor, 0), isNotNull(events.stoppedBecause))).limit(1),
     }));
     // A transfer goes to whichever bank account Razorpay has by now. Waits, and does not give up: an earlier try may have
     // moved the money.
     if (isCooling(account, this.clock.now())) throw new Error(`Payout ${payoutId} waits, because the bank account changed`);
+    if (stopped.length > 0) throw new Error(`Payout ${payoutId} waits, because the sales of an event in it are stopped`);
     return route.transfer({ payoutId, accountId: payout.providerAccountId, amountMinor: payout.amountMinor, currency: payout.currency, since: payout.createdAt });
   }
 

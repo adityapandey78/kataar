@@ -11,6 +11,7 @@ interface Deps {
   webUrl: string;
   sendMail: (message: MailMessage) => Promise<void>;
   audit: (orgId: string, event: AuditEventInput) => Promise<void>;
+  renamed: (orgId: string) => Promise<void>;
   /** Undefined when they are not a member. */
   roleOf: (userId: string, orgId: string) => Promise<string | undefined>;
 }
@@ -28,7 +29,7 @@ const libraryRole = (role: OrgRole) =>
   });
 
 /** Organizations, their members and invitations: our roles, our limits, and an audit event for every change. */
-export const organizationPlugin = ({ webUrl, sendMail, audit, roleOf }: Deps) =>
+export const organizationPlugin = ({ webUrl, sendMail, audit, renamed, roleOf }: Deps) =>
   organization({
     roles: Object.fromEntries(ORG_ROLES.map((role) => [role, libraryRole(role)])),
     // Its bookings and ledger must outlive it, so closing an organization is not a button yet.
@@ -79,6 +80,7 @@ export const organizationPlugin = ({ webUrl, sendMail, audit, roleOf }: Deps) =>
           target: { type: 'organization', id: org.id },
           metadata: { name: org.name },
         });
+        await renamed(org.id);
       },
       afterAddMember: ({ member, organization: org }) => audit(org.id, memberAdded(whoeverAsked(), member)),
       afterAcceptInvitation: ({ member, user, organization: org }) => audit(org.id, memberAdded({ type: 'user', id: user.id }, member)),

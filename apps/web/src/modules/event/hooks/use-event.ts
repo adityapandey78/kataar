@@ -40,7 +40,10 @@ export function useEvent(storeSlug: string, loaded: EventDetails) {
 
   /** Asks for the event as it is now, at some moment `withinMs`. */
   const lookAgain = useCallback((withinMs = 0) => setAsking({ withinMs }), []);
-  /** For someone who has just been told so. */
-  const close = useCallback(() => setEvent((current) => ({ ...current, status: 'closed' })), []);
+  /** For someone who has just been told so. Whether its organizer closed it or Kataar did is told by the event itself. */
+  const close = useCallback(() => {
+    setEvent((current) => ({ ...current, status: 'closed' }));
+    lookAgain(CROWD_MS);
+  }, [lookAgain]);
   return { event, lookAgain, close };
 }

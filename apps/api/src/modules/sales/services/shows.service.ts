@@ -4,6 +4,7 @@ import { type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowList, t
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { eventEnd, moment } from '@/common/db/event-times.js';
+import { exploreColumns } from '@/common/db/explore-state.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, posterOf, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -140,6 +141,8 @@ function showRows(tx: Tx, where: SQL | undefined, orderBy: SQL[], limit: number)
       salesOpenAt: events.salesOpenAt,
       salesEndAt: events.salesEndAt,
       waitingRoom: events.waitingRoom,
+      stoppedBecause: events.stoppedBecause,
+      explore: exploreColumns,
       venue: { name: venues.name, timezone: venues.timezone },
     })
     .from(events)

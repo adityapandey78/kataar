@@ -3,7 +3,7 @@ import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 
@@ -60,6 +60,11 @@ export class EventsController {
   @Put(':id/poster')
   changePoster(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangePosterDto) {
     return this.events.changePoster(principal, id, body.pictureId);
+  }
+
+  @Put(':id/explore')
+  changeExplore(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeExploreDto) {
+    return this.events.changeExplore(principal, id, body.onExplore);
   }
 
   /** At any time too: it moves the event to another list and changes nothing that somebody bought. */

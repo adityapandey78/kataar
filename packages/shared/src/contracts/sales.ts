@@ -4,6 +4,7 @@ import type { EventCategory, EventStatus, SectionKind } from '../constants/event
 import type { EventType } from '../constants/event-types.ts';
 import type { OrderStatus } from '../constants/order.ts';
 import type { PaymentProviderName } from '../constants/payments.ts';
+import type { ExploreStanding } from './catalog.ts';
 import type { Picture } from './media.ts';
 
 // What the organizer app shows about shows, orders and money. Amounts are in the currency's smallest unit.
@@ -31,6 +32,9 @@ export interface ShowRow extends Places {
   /** Of online sales. Null: when it starts. */
   salesEndAt: Date | null;
   waitingRoom: boolean;
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
+  explore: ExploreStanding;
   venue: { name: string; timezone: string };
   soldLastHour: number;
   /** Every booking that still stands, box office included. Null for someone who may not see orders. */

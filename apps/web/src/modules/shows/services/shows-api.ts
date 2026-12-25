@@ -36,6 +36,8 @@ export function changeOpening(eventId: string, opening: { salesOpenAt: string | 
 export const changeType = (eventId: string, kind: KindBody) => api('PUT', `${pathOf(eventId)}/type`, kind);
 /** Also for an event on sale. */
 export const changeRules = (eventId: string, rules: RulesForm) => api('PUT', `${pathOf(eventId)}/rules`, rulesBody(rules));
+/** Also for an event on sale. */
+export const changeExplore = (eventId: string, onExplore: boolean) => api('PUT', `${pathOf(eventId)}/explore`, { onExplore });
 export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
 export const fetchFairness = (eventId: string) => api<Json<FairnessReport>>('GET', `${pathOf(eventId)}/fairness`);
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));

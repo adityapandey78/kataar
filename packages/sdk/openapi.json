@@ -1001,6 +1001,63 @@
         }
       }
     },
+    "/v1/events/{id}/explore": {
+      "put": {
+        "operationId": "events.changeExplore",
+        "tags": [
+          "events"
+        ],
+        "summary": "Show an event on Explore or not, also while on sale",
+        "description": "Its page and its link stay as they are.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "onExplore": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "onExplore"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Show an event on Explore or not, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/rules": {
       "put": {
         "operationId": "events.changeRules",
@@ -2682,6 +2739,10 @@
             "type": "boolean",
             "description": "Buyers queue for their turn instead of all choosing seats at once."
           },
+          "onExplore": {
+            "type": "boolean",
+            "description": "Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it."
+          },
           "ticketTypes": {
             "type": "array",
             "items": {
@@ -3294,6 +3355,50 @@
           "waitingRoom": {
             "type": "boolean"
           },
+          "onExplore": {
+            "type": "boolean"
+          },
+          "explore": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "shown",
+                  "waiting",
+                  "not_yet",
+                  "off",
+                  "taken_off"
+                ]
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "description": "`waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason."
+          },
+          "stoppedBecause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Kataar has stopped its sales. Null: we have not."
+          },
           "publishedAt": {
             "anyOf": [
               {
@@ -3373,6 +3478,9 @@
           "salesOpenAt",
           "salesEndAt",
           "waitingRoom",
+          "onExplore",
+          "explore",
+          "stoppedBecause",
           "publishedAt",
           "createdAt",
           "version",
@@ -3471,6 +3579,47 @@
           "waitingRoom": {
             "type": "boolean"
           },
+          "stoppedBecause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Kataar has stopped its sales. Null: we have not."
+          },
+          "explore": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "shown",
+                  "waiting",
+                  "not_yet",
+                  "off",
+                  "taken_off"
+                ]
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "description": "`waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason."
+          },
           "venue": {
             "type": "object",
             "properties": {
@@ -3530,6 +3679,8 @@
           "salesOpenAt",
           "salesEndAt",
           "waitingRoom",
+          "stoppedBecause",
+          "explore",
           "venue",
           "soldLastHour",
           "sales"
@@ -3811,6 +3962,10 @@
           "waitingRoom": {
             "type": "boolean",
             "description": "Buyers queue for their turn instead of all choosing seats at once."
+          },
+          "onExplore": {
+            "type": "boolean",
+            "description": "Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it."
           },
           "ticketTypes": {
             "type": "array",
@@ -4601,12 +4756,17 @@
                 "payableAt": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "stopped": {
+                  "type": "boolean",
+                  "description": "It waits until Kataar has settled a matter with the event."
                 }
               },
               "required": [
                 "event",
                 "amountMinor",
-                "payableAt"
+                "payableAt",
+                "stopped"
               ]
             }
           },

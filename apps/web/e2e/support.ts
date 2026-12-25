@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Locator, type Page, request } from '@playwright/test';
 import type { EventCategory, EventType, Json, RoomFigures, RoomView } from '@kataar/shared';
-import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, WEB_URL } from '@e2e/addresses';
+import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, OPERATOR_URL, WEB_URL } from '@e2e/addresses';
 import { theatre } from '@e2e/venues';
 
 export const uniqueEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
@@ -67,15 +67,17 @@ interface ShowSettings {
   salesOpenAt?: string;
   waitingRoom?: boolean;
   startsAt?: string;
+  /** Kataar has not looked at this organizer yet. */
+  unchecked?: boolean;
   /** More of their events at the same place, on sale too. */
   also?: { name: string; startsAt?: string; endsAt?: string; salesEndAt?: string }[];
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', also = [] }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', unchecked = false, also = [] }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
-  const slug = `show-${randomUUID().slice(0, 8)}`;
+  const slug = `${unchecked ? 'unchecked' : 'show'}-${randomUUID().slice(0, 8)}`;
   await post(api, '/v1/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
   await post(api, '/v1/auth/sign-in/email-otp', { email, otp: await freshCode(email) });
   await post(api, '/v1/auth/update-user', { name: 'Organizer' });
@@ -108,6 +110,12 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     }),
   );
   return { organizer: api, email, eventId: event!.id, slug, name, path: `/${slug}/events/${event!.id}` };
+}
+
+/** Kataar decides something, as with `pnpm operator`. */
+export async function kataarDecides(...words: string[]): Promise<void> {
+  const answer = await fetch(OPERATOR_URL, { method: 'POST', body: JSON.stringify(words) });
+  expect(answer.ok, await answer.text()).toBe(true);
 }
 
 /** The organizer lets sales open now, or at another time. */

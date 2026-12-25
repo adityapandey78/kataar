@@ -24,8 +24,8 @@ export interface Payout {
 export interface PayoutsView {
   now: Date;
   account: PayoutAccount | null;
-  /** What is still owed per event, soonest first. Negative after refunds that came later than its payout. */
-  upcoming: { event: { id: string; name: string; startsAt: Date; timezone: string }; amountMinor: number; payableAt: Date }[];
+  /** What is still owed per event, soonest first. Negative after refunds that came later than its payout. Of a `stopped` event nothing is paid out until Kataar has settled the matter (`mayLeave`). */
+  upcoming: { event: { id: string; name: string; startsAt: Date; timezone: string }; amountMinor: number; payableAt: Date; stopped: boolean }[];
   /** Newest first. */
   payouts: Payout[];
   /** The organizer's share of sales that payouts do not cover: taken through Stripe, or not in rupees. */

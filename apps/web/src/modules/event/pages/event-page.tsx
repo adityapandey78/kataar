@@ -22,7 +22,7 @@ import { useCheck } from '@/modules/event/hooks/use-check';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
-import { getSeatMap, getSectionSeats, placeHold } from '@/modules/event/services/event-api';
+import { getSeatMap, getSectionSeats, placeHold, reportEvent } from '@/modules/event/services/event-api';
 import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
@@ -191,6 +191,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
         room={room && step === 'over' && viewer && !own && !ownError ? { ...room, step: { name: 'asking' } } : room}
         over={over ? { had: mine?.tickets.length ?? 0 } : null}
+        email={viewer?.email ?? null}
         going={going}
         live={live}
         availability={left}
@@ -212,6 +213,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         }}
         onQuantity={(sectionId, quantity) => change(setQuantity(selection, sectionId, quantity, event.maxTicketsPerHold))}
         onHold={() => void hold()}
+        onReport={(report) => reportEvent(storeSlug, event.id, report)}
       />
       {check}
     </>

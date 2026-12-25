@@ -71,6 +71,17 @@ export class TenantDb {
     });
   }
 
+  /** For Kataar's own commands, never for a request: a read-only transaction that sees what waits for somebody here, in every organization (`operatorReads`). */
+  asOperator<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.transaction(
+      async (tx) => {
+        await tx.execute(sql`select set_config('app.audience', 'operator', true)`);
+        return fn(tx);
+      },
+      { accessMode: 'read only' },
+    );
+  }
+
   /** Runs `fn` in a read-only transaction that sees published events of every store, their venues and prices (`publicReads`), and nothing else. */
   async asPublic<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     try {

@@ -9,6 +9,7 @@ import { MailService } from '@/common/mail/mail.service.js';
 import { ENV, type Env } from '@/config/env.js';
 import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
 import { followBookingEvents } from '@/worker/helpers/follow-booking-events.js';
+import { refusalOf } from '@/worker/helpers/mail-refusal.js';
 
 const CONSUMER = 'booking-emails';
 /** Tries for an address the mail server turns away for now (full mailbox); every other buyer waits meanwhile. */
@@ -94,15 +95,4 @@ export class BookingEmails {
       .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
     return { ...details, tickets: booked, ticketsUrl: `${this.env.WEB_URL}/${slug}/tickets` };
   }
-}
-
-/**
- * Whether the mail server turned away this one message: its recipient or its content. Null for everything else, a
- * refused login or sender included, since that would fail every other email too.
- */
-function refusalOf(error: unknown): 'for_good' | 'for_now' | null {
-  const { command, responseCode } = error as { command?: string; responseCode?: number };
-  if (responseCode === undefined || (command !== 'RCPT TO' && command !== 'DATA')) return null;
-  if (responseCode >= 500) return 'for_good';
-  return command === 'RCPT TO' ? 'for_now' : null;
 }

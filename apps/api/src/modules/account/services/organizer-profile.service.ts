@@ -5,6 +5,7 @@ import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { organizerProfiles, profileFields } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { queueMail } from '@/common/mail/queue-mail.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 
@@ -32,6 +33,7 @@ export class OrganizerProfileService {
       await tx.insert(organizerProfiles).values({ orgId, ...row }).onConflictDoUpdate({ target: organizerProfiles.orgId, set: row });
       // Somebody may have bought from whoever it was before
       await this.audit.record(tx, orgId, { actor: auditActorFor(principal), action: 'organization.profile_changed', target: { type: 'organization', id: orgId }, metadata: { before: before ?? null } });
+      if (before && (before.legalName !== legalName || before.phone !== phone)) await queueMail(tx, row.updatedAt, { kind: 'kataar.store_changed', orgId });
       return { profile };
     });
   }

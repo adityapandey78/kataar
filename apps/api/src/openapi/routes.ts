@@ -110,6 +110,13 @@ export const ROUTES: Route[] = [
     body: s.newPoster,
     answer: s.event,
   }),
+  route(EventsController, 'changeExplore', {
+    name: 'events.changeExplore',
+    summary: 'Show an event on Explore or not, also while on sale',
+    description: 'Its page and its link stay as they are.',
+    body: s.newExplore,
+    answer: s.event,
+  }),
   route(EventsController, 'changeRules', {
     name: 'events.changeRules',
     summary: 'Change the youngest age, the languages and the terms, also while on sale',

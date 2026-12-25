@@ -9,6 +9,7 @@ import { ConfigModule } from '@/config/config.module.js';
 import { ENV, type Env } from '@/config/env.js';
 import { retryUntilDone } from '@/worker/helpers/until-stopped.js';
 import { BookingEmails } from '@/worker/services/booking-emails.js';
+import { MailSender } from '@/worker/services/mail-sender.js';
 import { OutboxRelay } from '@/worker/services/outbox-relay.js';
 import { PictureChecker } from '@/worker/services/picture-checker.js';
 import { WebhookFanOut } from '@/worker/services/webhook-fan-out.js';
@@ -29,12 +30,13 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
     private readonly webhookFanOut: WebhookFanOut,
     private readonly webhookSender: WebhookSender,
     private readonly pictures: PictureChecker,
+    private readonly mails: MailSender,
   ) {}
 
   onApplicationBootstrap(): void {
     const { signal } = this.stopping;
-    // Pictures do not wait for Kafka
-    this.running = Promise.all([this.followSales(signal), this.pictures.run(signal)]);
+    // Pictures and our own mails do not wait for Kafka
+    this.running = Promise.all([this.followSales(signal), this.pictures.run(signal), this.mails.run(signal)]);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -63,5 +65,5 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
   }
 }
 
-@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule, StorageModule], providers: [OutboxRelay, BookingEmails, PictureChecker, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
+@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule, StorageModule], providers: [OutboxRelay, BookingEmails, MailSender, PictureChecker, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
 export class WorkerModule {}

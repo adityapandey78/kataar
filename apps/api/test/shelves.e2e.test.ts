@@ -4,7 +4,7 @@ import type { Redis } from 'ioredis';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { indiaDay, type Json, type Shelves, startOfIndiaDay, weekendOf } from '@kataar/shared';
 import { publishedEvent, standingClub } from '@test/fixtures.js';
-import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
+import { approve, Client, createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
 const HOUR_MS = 3_600_000;
 /** Other test files share the database, so this file's shows are all in cities of its own. */
@@ -49,6 +49,7 @@ describe('the shelves of Explore (e2e)', () => {
     const today = new Date(`${indiaDay(t.clock.now())}T00:00:00Z`).getUTCDay();
     t.clock.advance(((3 - today + 7) % 7) * 86_400);
     for (const name of ['one', 'two', 'three', 'four', 'five', 'six']) organizers.push(await createOrganizer(t, `shelf-${name}`));
+    await approve(...organizers);
   });
   afterAll(() => t.app.close());
 

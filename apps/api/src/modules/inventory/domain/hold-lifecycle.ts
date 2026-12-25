@@ -25,6 +25,11 @@ export function assertEventOnSale(status: EventStatus): void {
   }
 }
 
+/** Counts at once, also for those who have their seats and have not begun to pay. */
+export function assertNotStopped(stopped: boolean): void {
+  if (stopped) throw new ConflictError('hold.event_stopped', 'Kataar has stopped the sales of this event for now.');
+}
+
 /** Only buyers wait for the opening. The organizer can sell before it. */
 export function assertSalesOpen(salesOpenAt: Date | null, now: Date): void {
   if (salesOpenAt && now.getTime() < salesOpenAt.getTime()) throw new ConflictError('hold.sales_not_open', 'Sales for this event have not opened yet', { salesOpenAt });

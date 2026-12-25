@@ -1,6 +1,7 @@
 import { type HourCycle, MAX_EVENT_NAME } from '@kataar/shared';
 import { Field } from '@/common/components/field';
 import { AboutField } from '@/modules/shows/components/about-field';
+import { ExploreSwitch } from '@/modules/shows/components/explore-switch';
 import { RulesFields } from '@/modules/shows/components/rules-fields';
 import { TypeFields } from '@/modules/shows/components/type-fields';
 import { WhenFields } from '@/modules/shows/components/when-fields';
@@ -26,6 +27,7 @@ export function DetailsStep({ form, seed, upload, errors, change, leaveField, ho
       <PosterField seed={seed} name={form.name.trim()} picture={form.poster} upload={upload} onTakeAway={() => change({ poster: null })} />
       <AboutField value={form.about} error={errors.about} onChange={(about) => change({ about })} onBlur={() => leaveField('about')} />
       <RulesFields form={form} errors={errors} change={change} leaveField={leaveField} />
+      <ExploreSwitch on={form.onExplore} onChange={(onExplore) => change({ onExplore })} />
     </>
   );
 }

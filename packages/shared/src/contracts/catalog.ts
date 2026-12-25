@@ -1,6 +1,7 @@
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { ExploreState } from '../constants/trust.ts';
 import type { Picture } from './media.ts';
 import type { Coordinates, Gate } from './place.ts';
 import type { Placement, Stage } from './seat-map.ts';
@@ -37,6 +38,13 @@ export interface VenueDetails {
   gates: (Gate & { id: string; sectionIds: string[] })[];
 }
 
+/** Where an event stands with Explore, for its organizer. */
+export interface ExploreStanding {
+  state: ExploreState;
+  /** Why it is `taken_off`, or its organizer `not_yet` there, as Kataar wrote it. */
+  reason: string | null;
+}
+
 /** An event as its organizer set it up: what creating and changing one answers. */
 export interface EventSetup {
   id: string;
@@ -71,6 +79,11 @@ export interface EventSetup {
   /** Of online sales. Null: when it starts. */
   salesEndAt: Date | null;
   waitingRoom: boolean;
+  /** Its organizer wants it on Explore. Whether people find it there: `explore`. */
+  onExplore: boolean;
+  explore: ExploreStanding;
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
   publishedAt: Date | null;
   createdAt: Date;
   /** Differs after every change. Sent back with a change or on publishing, it refuses what was meant for an older state. */

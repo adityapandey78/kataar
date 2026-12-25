@@ -278,6 +278,8 @@ does not exist. Every other way to write a list leads to its one address (`docs/
   Then "Terms" in the organizer's words, folded after 6 lines like "About".
 - Google Maps opens in a tab of its own, with directions to the coordinates, or to the name and the address when there are none. Google hears nothing before somebody presses it.
 - Last on the page: "Sold by {store}. See everything they sell", to `/<store>`, and under it who that is: legal name, address, email, phone and GSTIN, once the organizer has filled them in (Settings, Organization, "Who sells").
+- Below that, quietly: "Report this event". It opens a sheet, "What is wrong with it?", with five reasons, "What did you see?" and "Your email, if you want an answer. The organizer never sees it." Nobody has to sign in. What was typed stays when the sheet is closed or the report does not go out. Then "Thank you. A person reads this."
+- **Stopped by Kataar:** in place of everything about buying stands "You cannot buy tickets here right now. Kataar has stopped the sales of this event while we check something with the organizer.", and "See what's on in {city}". Whoever has a ticket reads "We are checking this event" instead: the ticket stays, the money is not paid out until it is settled, please do not set out before we write. No reason and nobody to blame, on neither. Off Explore, the page says nothing at all.
 - **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". More can be bought as usual.
 - **It is over:** "This one is over" in place of the sections, with where and when it was and "What {store} has on". Who had tickets reads how many, with "My tickets". A page that was left open until then says so as soon as it asks again.
 - **They are holding tickets for it:** in the same place, "You already hold tickets here", with "Finish paying". It goes away by
@@ -503,11 +505,11 @@ stands over its word, so that all five fit.
 | Order | Block | Exact content | Permission |
 |---|---|---|---|
 | 1 | Selling now | Up to 3 events, most `soldLastHour` first: poster strip, "Selling now" (or the state's label once it can no longer be bought, such as "Sold out"), name, house line, "{sold} of {capacity} sold", "{held} being paid for", "{soldLastHour} in the last hour". The whole band opens the event | any |
-| 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`). Payouts (`payout_account.manage`): "Razorpay will not pay your bank account yet", Check details; or, once money is due without an account, "{amount} is ready to be paid out", Set up payouts | as marked |
+| 2 | Needs you | One row each. Refused refund: "{amount} did not reach {email}", Open order (`order.read`). Kataar has stopped its sales, or taken it off Explore: which event, with the reason, Open event (any). Not on Explore yet, because something is missing: "Your store is not on Explore yet" with what it is, Open settings (any). Draft: "{name} is a draft", Open event (`catalog.write`). Invitation: as today (`team.manage`). Payouts (`payout_account.manage`): "Razorpay will not pay your bank account yet", Check details; or, once money is due without an account, "{amount} is ready to be paid out", Set up payouts | as marked |
 | 3 | Next events | 5 rows, soonest first: poster chip, name, date and venue, house line, "{sold} of {capacity}", state label. Link "All events" | any |
 | 4 | Latest orders | 5 rows: buyer, event, tickets, total, status, time. Link "All orders". While the first sale is the only one: "Your first ticket is out. Somebody is coming." | `order.read` |
 | 5 | Yours after fees | `yoursMinor` per currency, large. "From {n} events". Link "See how it adds up" | `order.read` |
-| 6 | Your store | As today: address, Open store, Copy link | any |
+| 6 | Your store | As today: address, Open store, Copy link. While we check it: "We are checking your store. It is on Explore within a working day, and your link works meanwhile." | any |
 
 The "Your role" panel goes. The account menu already says it, and gate staff see their one-line summary under block 3.
 **Primary action:** none of its own; "+ Create event" is in the header. **Wide:** 1 across, then 2, 3, 4 left and 5, 6 right.
@@ -551,7 +553,8 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 5a | Poster | "Drawn by us" or "Your own picture". "Change" opens the field of step 1 (3.7) in place (`catalog.write`), also while it sells. Not for a draft | any |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
-| 6a | What it is | "Garba night" and "Buyers find it under Festivals and Dance.", or the organizer's own word and "On Explore, but under no category." "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
+| 6a | What it is | "Garba night", or the organizer's own word. "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
+| 6aa | Explore | Only while it sells. Where it stands: "On Explore. Buyers find it under Festivals and Dance." (or "In the full list, but under no category."), "Not on Explore yet" while we check the store or with what is missing, "Not on Explore, because you chose so", or "Off Explore for now" with our reason. "Take it off Explore" and "Show it on Explore" (`catalog.write`), but not while we keep it off | any |
 | 6b | Good to know | "From 18 years" or "All ages", "In Hindi and English", and the terms. "Change" opens the three fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
 | 7 | Rules | "Doors open 6:30 pm. It ends Sat 2 Jan, 10:30 pm. Online sales end when it starts.", each only if it is known. Then "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 | 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
@@ -566,6 +569,7 @@ Until the event is over, the heading has "Close sales" or "Reopen sales" (`catal
 | State | What changes |
 |---|---|
 | Draft | Block 2 says "{capacity} places, not on sale yet". Blocks 4 and 5 are left out |
+| Stopped by Kataar | "Sales stopped by Kataar" at the top, with the reason, what happens to tickets and money, and to answer our email. The label "Sales stopped". No "Reopen sales" |
 | Loading | Its own poster and light, known from the address. The rest in bars |
 | Did not load | The poster stays, with the message, "Try again" and "All events" |
 | Nothing sold | "On sale since {when sales opened}, and no tickets sold yet. Share the link so people can find it." |
@@ -683,6 +687,7 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Youngest age | a number, hint "Empty means all ages." | 1 to 99 | Use a number from 1 to 99. |
 | In which language? | 19 languages as chips, hint "More than one is fine. For music without words, leave it empty." | 5 at most | |
 | Terms, "optional" | text area, 4,000, hint "What may be brought in, whether people may go out and come back, what happens when it rains." | at most 4,000 | Use at most 4,000 characters. |
+| Show it on Explore | switch, on. Under it "People find it there who do not know you yet. We check each store once, within a working day. Until then your link sells.", or once it is off "Only people with your link can see it. Good for private evenings and presales." | | |
 
 Under date and time: "In the venue's local time."
 
@@ -1002,6 +1007,8 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `member.role_updated` | changed {name} from {role} to {role} |
 | | `member.removed` | removed {name}, or left the team when it was themselves |
 | Organization | `organization.created`, `organization.updated` | opened the store, renamed the organization to {name} |
+| Kataar | `organization.checked`, `organization.check_open`, `event.taken_off_explore`, `event.back_on_explore`, `event.sales_stopped`, `event.stop_lifted` | "checked the store. Explore shows its events", "stopped the sales of {event}. {reason}", and so on |
+| | `event.explore_changed` | let Explore show {event}, or took it off |
 | | `organization.profile_changed` | changed what buyers read about who sells |
 | Payouts | `payout.created`, `payout.failed` | made a payout of {amount}, could not send a payout of {amount} |
 | | `payout_account.created`, `payout_account.change_requested`, `payout_account.changed` | set up payouts to the account ending {last4}, asked to change the bank account to the one ending {last4}, changed the bank account to the one ending {last4} |
@@ -1451,7 +1458,6 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 | Organizer | Delete a draft, and copy an event to a new date |
 | Organizer | Keep an unfinished event on this device |
 | Organizer | Change the name of an event on sale, and its date with a message to every buyer |
-| Organizer | Keep an event off Explore, sold by link only |
 | Organizer | A venue's timezone, and changing its name and city |
 | Organizer | Mark a refused refund as paid by hand |
 | Organizer | Who gave a refund, on the order page, from the audit log |

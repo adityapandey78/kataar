@@ -1,11 +1,11 @@
 import {
-  type CheckFigures, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, type FairnessReport, HOLD_STATUSES,
+  type CheckFigures, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, EXPLORE_STATES, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
   MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
   REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
 } from '@kataar/shared';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { ChangePlaceDto, type CoordinatesDto, type GateDto } from '@/modules/catalog/dto/change-place.dto.js';
@@ -126,6 +126,7 @@ const eventFields = {
   salesOpenAt: optional(about(moment, 'When buyers can start to buy online. Left out: when the event is published.')),
   salesEndAt: optional(about(moment, 'Until when buyers can buy online, at most until the end of the event. Left out: until it starts.')),
   waitingRoom: optional(about(yesNo, 'Buyers queue for their turn instead of all choosing seats at once.')),
+  onExplore: optional(about(yesNo, 'Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it.')),
   ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }) }), { maxItems: MAX_TICKET_TYPES }),
 };
 export const newEvent = { dto: CreateEventDto, schema: name('NewEvent', object<CreateEventDto>(eventFields)) };
@@ -133,6 +134,7 @@ export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', 
 export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
 export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
 export const newPoster = { dto: ChangePosterDto, schema: object<ChangePosterDto>({ pictureId: about(orNull(id), 'Null: we draw a poster again.') }) };
+export const newExplore = { dto: ChangeExploreDto, schema: object<ChangeExploreDto>({ onExplore: yesNo }) };
 export const newPicture = {
   dto: NewPictureDto,
   schema: name('NewPicture', object<NewPictureDto>({ type: oneOf(PICTURE_TYPES), bytes: about(between(1, MAX_PICTURE_BYTES), 'The size of the file, exactly.') })),
@@ -214,6 +216,9 @@ export const venues = object<VenueList>({
   ),
 });
 
+const explore = about(object<ExploreStanding>({ state: oneOf(EXPLORE_STATES), reason: orNull(text) }), '`waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason.');
+const stoppedBecause = about(orNull(text), 'Why Kataar has stopped its sales. Null: we have not.');
+
 export const event = name(
   'Event',
   object<EventSetup>({
@@ -238,6 +243,9 @@ export const event = name(
     salesOpenAt: orNull(time),
     salesEndAt: orNull(time),
     waitingRoom: yesNo,
+    onExplore: yesNo,
+    explore,
+    stoppedBecause,
     publishedAt: orNull(time),
     createdAt: time,
     version: about(text, 'Differs after every change.'),
@@ -260,6 +268,8 @@ const eventRow = name(
     salesOpenAt: orNull(time),
     salesEndAt: orNull(time),
     waitingRoom: yesNo,
+    stoppedBecause,
+    explore,
     venue: object<ShowRow['venue']>({ name: text, timezone }),
     soldLastHour: whole,
     sales: orNull(object<NonNullable<ShowRow['sales']>>({ grossMinor: money, currency })),
@@ -387,7 +397,7 @@ export const payouts = name(
   object<PayoutsView>({
     now: time,
     account: orNull(object<PayoutAccount>({ status: oneOf(PAYOUT_ACCOUNT_STATUSES), holderName: text, accountLast4: text, changedAt: time })),
-    upcoming: list(object<PayoutsView['upcoming'][number]>({ event: show, amountMinor: money, payableAt: time })),
+    upcoming: list(object<PayoutsView['upcoming'][number]>({ event: show, amountMinor: money, payableAt: time, stopped: about(yesNo, 'It waits until Kataar has settled a matter with the event.') })),
     payouts: list(
       object<Payout>({
         id,

@@ -1,0 +1,12 @@
+/** Mails that the worker writes and sends (`common/mail/queue-mail.ts`), by whom they go to. */
+export const MAIL_KINDS = {
+  /** `SUPPORT_EMAIL`. */
+  kataar: ['kataar.store_waiting', 'kataar.store_changed', 'kataar.report'],
+  owners: ['store.checking', 'store.approved', 'store.not_yet', 'event.taken_off', 'event.back_on', 'event.stopped', 'event.open_again', 'event.moved'],
+  /** One mail for each person. */
+  holder: ['holder.stopped', 'holder.goes_ahead'],
+  reporter: ['report.answered'],
+} as const;
+export type MailKind = (typeof MAIL_KINDS)[keyof typeof MAIL_KINDS][number];
+export type OwnersMailKind = (typeof MAIL_KINDS)['owners'][number];
+export type HolderMailKind = (typeof MAIL_KINDS)['holder'][number];

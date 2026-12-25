@@ -151,6 +151,7 @@ into its own service only when load data says so.
 | **events-bus** | Outbox relay, Kafka topics, outbound webhooks to organizers | Transactional outbox; retries with jitter, DLQ, HMAC signing |
 | **notifications** | Email, SMS, WhatsApp | Consumers on Kafka share groups (queue semantics, GA in Kafka 4.2) |
 | **reporting** | Sales, funnel, queue and fairness reports | Postgres first; ClickHouse only if volume needs it |
+| **trust** | Kataar's yes to an organizer, and reports about events. Used by command (`pnpm operator`), not on a page | Four words of ours that change nothing the organizer has set (`docs/decisions/phase-5.5.md`, D21) |
 | **admin** | Platform admin, audit log, support tools | Every money/inventory mutation writes an audit row in the same transaction |
 
 ### 3.1 Inventory engine (the heart)

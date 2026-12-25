@@ -124,7 +124,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **On the page** (`docs/listing/ux.md` 4): a picture of nearly 4 to 5 is the poster. Any other lies whole on the sheet that we draw for the event, and nothing is printed on it. One with less than 600 pixels on its short side is shown at its own size, and the form says so.
 - **Without `MEDIA_*` settings** there are no pictures: the routes answer 503 `media.off`, the store sends `poster: null`, and everything else works. An event keeps the poster it has: a form that saw none and says so when it saves does not take it off. The same happens to buyers when the storage is down, because the drawn sheet stands under every picture.
 - **No cover picture yet.** The plan had one beside the poster, and no page of ours has a place for it.
-- **Limits:** a file that is replaced quickly in the storage's address within the ten minutes is checked as it is at that moment. We do not look at what is on a picture. Until R1.8 whoever takes one down for Kataar does it in the database: first the three `poster_` columns of its events to null, then its row in `media_queue` with `due_at = now()`. Never its row in `media_files`: the queue goes with it, and the files stay.
+- **Limits:** a file that is replaced quickly in the storage's address within the ten minutes is checked as it is at that moment. We do not look at what is on a picture. Whoever takes one down for Kataar uses `pnpm operator take-poster <event>` (D21): the drawn poster stands there at once, and the files are deleted an hour later.
 - **Proven by:** `apps/api/test/pictures.e2e.test.ts` (a renamed text file, a packed file, somebody else's picture, the eleventh at once, deleting while an event takes it, selling while the storage is gone), the unit tests of `apps/api/src/worker` and `apps/api/src/common/storage`, and a browser test that sends one, refuses one and finds it in the preview of the link.
 
 ### D6. Explore stays on today's tables, with answers kept for 15 seconds
@@ -163,7 +163,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - The email after buying names the gate and the address, and so does the ticket. The store's page tells it before. The email writes both on one line, because an API key can change them and could otherwise put a paragraph of its own into our mail. The email about a refund names no gate.
   - **Age, languages and terms** can be changed while the event sells, and the audit log keeps what all three were before. Activity shows the age. Nobody's ticket ends with it, so the form tells the organizer to write to those who have one.
   - An event that says no age reads "All ages". That was the owner's text (`docs/listing/content.md`), and is also what events from before this step now say.
-  - **Who sells** is one profile for each organization (`organizer_profiles`): legal name, address, email, phone, GSTIN. An owner or admin fills it in, no API key can. Until then the event page shows only the store's name; R1.8 asks for it before Explore shows an organizer.
+  - **Who sells** is one profile for each organization (`organizer_profiles`): legal name, address, email, phone, GSTIN. An owner or admin fills it in, no API key can. Until then the event page shows only the store's name, and Explore shows none of their events (D21).
   - What a profile said before a change stays in the audit log too: somebody may have bought from the name that is gone.
   - Two people who change a venue's gates at the same time: the later one wins, whole. A version, as events have, comes when a venue has several people looking after it.
   - The GSTIN is checked by its shape, not by its check digit, until invoices carry it.
@@ -193,7 +193,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **The type can be changed on sale,** as the description can: nobody bought a ticket for a label. It is written down in Activity.
 - **The search** in "What is it?" runs in the browser over the 62 names and their other words. It compares how words begin, so "rap" finds hip-hop and not photography, and spaces and hyphens do not count: "standup" finds "Stand-up".
 - **Limits:** a new type needs no migration, a new category does. A page that was opened before its release calls such an event "Event" and goes on working.
-  An old API that changes a draft while a release rolls out can leave a type with another category; setting the type again puts it right. A misspelt word finds nothing, only "Something else". Nobody at Kataar has a page yet to read the words organizers send in; until R1.8 it is a query.
+  An old API that changes a draft while a release rolls out can leave a type with another category; setting the type again puts it right. A misspelt word finds nothing, only "Something else". Nobody at Kataar has a page to read the words organizers send in: it is a query.
 - **Migrations never block a sale:** they wait 2 seconds for a busy table, then change nothing and end with code 1, without a reason on the screen (`apps/api/drizzle.config.ts`). Tried with 0025 while somebody was reading `events`: nothing changed. Run again after that, it went through.
 - **Alternative:** two or three types for each event. Organizers would tick the busiest ones, and buyers would meet the same event everywhere.
 
@@ -252,7 +252,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **An empty list says why,** and what there is instead: "Nothing for raga in Pune. But 3 events in other cities." An address with a city nobody knows is never repeated in large letters.
 - **Measured** with 588 events in the demo, one question at a time: 9 to 36 ms. At 10,000 events a search that all of them match takes 187 ms (D20).
 - **Many different questions** are not kept from one another. The public pages have four database connections in each process, so somebody who asks something new all the time, from a few addresses, can slow Explore down until it answers "very busy". Buying has connections of its own and goes on. The bot check and a limit in front of the API (phase 8) are for that.
-- **A city is what its organizer typed.** A made-up one can stand in the title while its event is on sale. Kataar's yes before Explore shows an organizer (R1.8) is what stops that.
+- **A city is what its organizer typed.** A made-up one can stand in the title while its event is on sale. Kataar's yes before Explore shows an organizer (D21) is what stops that.
 - **Limits:** only in the Latin script, and without typing mistakes. Suggestions while typing are D18. The words of the title are plain text until their code is there; a press before that is remembered (`common/helpers/early-press.ts`).
 - **Alternative:** a search service. D6 says when.
 
@@ -310,8 +310,36 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **"Price" and "Language"** offer only what exists here, counted as if the filter were not set: otherwise the one that is chosen would be the only one left. The types of a category stand as words above its list once two of them have three events.
 - **A category has a drawing,** made of the strokes of the queue (`modules/explore/helpers/drawing.ts`): a sound level for music, a ridge for outdoors. Each stroke is an element of its own and moves into the shape the way the thing does: a smile spreads, a curtain opens. It plays when a category is opened and not for a filter, and with reduced motion it stands still. It carries no meaning, stands next to no number, and never on an event, an order or in the waiting room, where the strokes are people.
 - **Changed from the mock-up:** the row of categories (D19) stays, at the owner's word, in place of the tiles "What are you in the mood for?".
-- **Limits:** the filter "for children" waits for the questions of Release 2. `/explore/how` does not yet speak of who may be on Explore and of reports; R1.8 adds both. Two organizations of one person count as two organizers on a shelf, until Kataar says yes to each (R1.8).
+- **Limits:** the filter "for children" waits for the questions of Release 2. Two organizations of one person count as two organizers on a shelf, if Kataar has said yes to both (D21).
 - **Alternative:** a shelf "Popular". It feeds itself: what stands there sells, and what sells stands there.
+
+### D21. Kataar's word on an organizer, an event and its sales
+- **Decision (2026-12-25), from D13:** four things that Kataar can say, each on its own. None of them changes what the organizer has set, so taking one back leaves everything as it was. Two smaller ones do change the event: `move` (its type) and `take-poster`. Activity keeps what was there before.
+
+| Kataar says | What it does | What it does not |
+|---|---|---|
+| Yes to an organizer, once | Explore shows their events, also the later ones | Their own link sells before that, and at once |
+| Not yet, and why | They read the reason, on Today and by mail | Their link goes on selling |
+| An event is off Explore, and why | It leaves the lists, shelves, suggestions, city pages and the sitemap within 15 seconds | Its page, its sales and its tickets go on. Buyers see no notice: a doubt about a listing is no doubt about a ticket |
+| Its sales are stopped, and why | Nobody can hold, claim or begin to pay. Whoever is paying at that moment still gets their tickets, and the same mail as everybody. Its money is left out of payouts. Everybody with a ticket gets a mail | Tickets stay valid. Nobody is told why, only that we check. While we are not sure, we accuse nobody |
+
+- **No status was added.** A stopped event is `closed`, with `stopped_because` and `status_before_stop`. So every place that asks "is it on sale" was right already, also in an API that is still the old one while a release rolls out. Kataar's end of the stop puts back what was there: sales that the organizer had closed stay closed.
+- **Reopening and closing** a stopped event are refused to the organizer with `event.stopped`.
+- **While one event is stopped, nothing else of its organizer goes on sale** (`event.other_stopped`), neither a new event nor one they had closed. Otherwise a fake one is back a minute later as a copy. What is on sale already goes on, because each event is judged for itself. This is an assumption until the owner says otherwise.
+- **A stop and a payment at the same moment:** a booking locks its event with the first row it writes, and only then looks for a stop. A stop waits for bookings that are being written. So one of the two always sees the other, and nobody with a ticket is left untold.
+- **Payouts** leave out what a stopped event is owed, and still take off what its refunds cost (`mayLeave`). Otherwise stopping one would hand money out. A payout that is written down and not sent yet waits as a whole when one of its events is stopped, also the part of the others. That needs a stop within the seconds, or the outage, between the two.
+- **By command, not on a page.** `pnpm operator` on the server lists who waits and which reports are open, and does all of the above. No route in the API can. An account that may decide about every organizer would be worth stealing, and with a few organizers a week a page is not worth its danger. Each command is in the activity of the organization it is about, except the answer to a report, which nobody there may know of.
+  A page comes back when a second person works on this, or with more than about twenty decisions a day.
+- **The yes is for who they are.** When an approved organizer changes their name, legal name or phone number, Kataar gets a mail and looks again. Explore goes on showing them meanwhile: most of these are a new phone.
+- **A poster that Kataar takes down** leaves every event of that organizer that shows it, and its file cannot be chosen again.
+- **The yes needs a legal name** (`organizer_profiles`). Asked for by the first event that is put on sale and wants to be on Explore, so nobody has to apply.
+- **"Show it on Explore"** is the organizer's own wish (`events.on_explore`, yes unless they say no), for a private evening sold by link.
+- **A report** comes from anybody, signed in or not: one of five reasons, their own words, and an address if they want an answer. Five an hour from one visitor address. The organizer never sees that there was one, or reports would stop. For one event and one reason at most five mails an hour go to Kataar, so whoever sends many small reports does not hide a serious one. Every report is kept, and `pnpm operator list` shows them all. There is no limit for all events together: a full mailbox is better than a silent one.
+- **Mails wait in `mail_queue`**, put there in the transaction of the decision, with ids and no text. The worker writes each from what is true when it goes out. So nobody reads a reason that was taken back before the mail went out, and a mail server that is down for an hour changes nothing. It tries for about a day and a half. Names that others chose stand on one line and without control characters, because beside them stand commands that we paste.
+- **The worker takes one mail with `id = (select ... limit 1 for update skip locked)`, never with `in`.** With `in`, Postgres may run the inner query once for each row, depending on what it knows about the table, and take the whole queue. The others then waited a quarter of an hour. The queue of pictures had the same fault, and was put right with it.
+- **Rolling out:** migration 0030 says yes to nobody, and asks for everybody who has published something. An event that the old API publishes after it, while the new one starts, asks for nobody: run its last statement once more with `on conflict do nothing` when the old API is gone. After it, **Explore is empty until `pnpm operator approve <store>`** was run for the organizers that are there. That is on purpose: a yes that nobody gave would be written down as one.
+- **Limits:** the worker sends one mail after the other, about 20 a second, so 5,000 ticket holders wait some minutes. "It does not take place" is not among the four, because it needs refunds for a whole event: R2.3. Nobody is on call at night until the owner names somebody (question 6).
+- **Alternative:** checking every event before it is listed. It holds up everybody for the sake of a few, and a flash sale cannot wait for office hours.
 
 ## 5. Order of work
 
@@ -327,7 +355,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.5 What a buyer has to know: age, languages, terms, gates, who sells (D8) | 8 | Built (2026-12-25) |
 | | R1.6 Pictures: the poster (D5) | 9, 10 | Built (2026-12-25) |
 | | R1.7 The city page, "How we order events" (D20) | new | Built (2026-12-25) |
-| | R1.8 Kataar's yes, reports, off Explore, stop a payout | new | |
+| | R1.8 Kataar's yes, reports, off Explore, stop a payout (D21) | new | Built (2026-12-25) |
 | | R1.9 The listing check | new | |
 | | R1.10 Two counts: where an order began, searches that found nothing | new | |
 | **2. Every weekend** | R2.1 Series · R2.2 fewer places than the venue · R2.3 cancel one date · R2.4 questions for outings and exhibitions · R2.5 performers and sponsors · R2.6 Outdoors and Festivals · R2.7 picked by Kataar | 11, new | |
@@ -391,7 +419,7 @@ API today; the language setting of the production database.
 | 3 | Does "guests" mean people on stage, or free tickets with a name? | The first is step 11, the second waits for the first guest list |
 | 4 | Who takes down a picture, also at night? | A name and a number before the first public picture. Ask a lawyer what the rules ask of us |
 | 5 | Who gives the buyer the GST invoice for a ticket? | The organizer, as the seller. Ask an accountant before step 8 |
-| 6 | Who reads reports about events, also in the evening? | The owner, with one address and one phone number, before R1.8 |
+| 6 | Who reads reports about events, also in the evening? | The owner. Built with one address, `SUPPORT_EMAIL`, that somebody has to read. **Still open: who does, and what the number is** |
 | 7 | Which city opens first, with which kinds of events? | The one where the owner can visit ten organizers. Comedy, music and workshops |
 | 8 | Are garba, festival or club organizers among the first ten? | Plan without them. Otherwise couple tickets and shared passes move up |
 

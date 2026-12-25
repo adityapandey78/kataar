@@ -138,6 +138,11 @@ export class CreateEventDto {
   @IsBoolean()
   waitingRoom?: boolean;
 
+  /** Left out: yes for a new event, and as it was for one that is changed. False: only who has the link finds it. */
+  @IsOptional()
+  @IsBoolean()
+  onExplore?: boolean;
+
   @IsArray()
   @ArrayMaxSize(MAX_TICKET_TYPES)
   @ValidateNested({ each: true })

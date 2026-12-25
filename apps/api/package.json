@@ -11,13 +11,14 @@
     "watch:worker": "OTEL_SERVICE_NAME=kataar-worker node --watch --env-file-if-exists=../../.env --import ./dist/instrumentation.js dist/worker.js",
     "start": "node --import ./dist/instrumentation.js dist/main.js",
     "start:worker": "node --import ./dist/instrumentation.js dist/worker.js",
+    "operator": "node --env-file-if-exists=../../.env dist/operator.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate && node --env-file-if-exists=../../.env scripts/migrate-workflows.ts",
     "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs",
     "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration --project worker"
+    "test:integration": "vitest run --project integration --project worker --project trust"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",

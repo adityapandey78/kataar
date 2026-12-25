@@ -1,0 +1,149 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { DB, type Db, type Tx } from '@/common/db/db.js';
+import { ticketsInHold } from '@/common/db/hold-size.js';
+import { bookings, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, user, venues } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { describeError } from '@/common/errors/describe-error.js';
+import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
+import { plain } from '@/common/mail/plain.js';
+import { ENV, type Env } from '@/config/env.js';
+import { retryDelayMs } from '@/worker/domain/retry.js';
+import { type Told, trustMail } from '@/worker/domain/trust-mail.js';
+import { refusalOf } from '@/worker/helpers/mail-refusal.js';
+import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
+
+const IDLE_MS = 1_000;
+/** Longer than a mail server may take. A worker that dies with one in hand leaves it to the next one after this. */
+const LEASE_MS = 15 * 60 * 1000;
+/** About a day and a half. */
+const MAX_TRIES = 45;
+
+type Queued = typeof mailQueue.$inferSelect;
+
+/**
+ * Sends the mails that wait in the queue. Each is written from what is true now, so a decision that was taken back meanwhile tells nobody anything.
+ * ponytail: one after another, about 20 in a second. An event with 5,000 buyers takes some minutes; send several at once when that is too slow.
+ */
+@Injectable()
+export class MailSender {
+  private readonly logger = new Logger('MailSender');
+
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(DB) private readonly db: Db,
+    private readonly tenantDb: TenantDb,
+    private readonly mail: MailService,
+  ) {}
+
+  run(signal: AbortSignal): Promise<void> {
+    return untilStopped(signal, this.logger, async () => {
+      const queued = await this.claim();
+      if (queued) await this.handle(queued);
+      else await pause(IDLE_MS, signal);
+    });
+  }
+
+  /** Takes what is due by making it due later, so that no other worker gets it. */
+  private async claim(): Promise<Queued | undefined> {
+    const due = this.db.select({ id: mailQueue.id }).from(mailQueue).where(lte(mailQueue.dueAt, this.clock.now())).orderBy(asc(mailQueue.dueAt), asc(mailQueue.id)).limit(1).for('update', { skipLocked: true });
+    const [queued] = await this.db
+      .update(mailQueue)
+      .set({ dueAt: this.later(LEASE_MS), tries: sql`${mailQueue.tries} + 1` })
+      // Not `in`: with that, Postgres may look for the one that is due again and again, and take them all
+      .where(eq(mailQueue.id, due))
+      .returning();
+    return queued;
+  }
+
+  private async handle({ tries, ...queued }: Queued): Promise<void> {
+    try {
+      const message = await this.write(queued);
+      if (message) await this.mail.send(message);
+    } catch (error) {
+      if (refusalOf(error) !== 'for_good' && tries < MAX_TRIES) {
+        this.logger.warn(`Mail ${queued.id} is sent again later: ${describeError(error)}`);
+        await this.db.update(mailQueue).set({ dueAt: this.later(retryDelayMs(tries)) }).where(eq(mailQueue.id, queued.id));
+        return;
+      }
+      this.logger.error(`Mail ${queued.id} (${queued.kind}) is given up: ${describeError(error)}`);
+    }
+    await this.db.delete(mailQueue).where(eq(mailQueue.id, queued.id));
+  }
+
+  /** Null when there is nothing to tell any more, or nobody to tell it to. */
+  private write(queued: Omit<Queued, 'tries'>): Promise<MailMessage | null> {
+    return this.tenantDb.withTenant(queued.orgId, async (tx) => {
+      const told = await this.look(tx, queued);
+      const letter = told && trustMail(queued.kind, told);
+      if (!letter) return null;
+      const { SUPPORT_EMAIL: us } = this.env;
+      const [to, replyTo] = await addresses(tx, queued, told, us);
+      return to ? { to, ...(replyTo && { replyTo }), ...letter } : null;
+    });
+  }
+
+  private async look(tx: Tx, { orgId, eventId, userId, reportId }: Omit<Queued, 'tries'>): Promise<Told | null> {
+    const [store] = await tx.select({ name: organization.name, slug: organization.slug }).from(organization).where(eq(organization.id, orgId));
+    if (!store) return null;
+    const [seller] = await tx.select({ legalName: organizerProfiles.legalName, phone: organizerProfiles.phone, email: organizerProfiles.email }).from(organizerProfiles);
+    const [check] = await tx.select({ state: organizerChecks.state, reason: organizerChecks.reason }).from(organizerChecks);
+    const [event] =
+      eventId === null
+        ? []
+        : await tx
+            .select({
+              id: events.id,
+              name: events.name,
+              type: events.type,
+              startsAt: events.startsAt,
+              timezone: venues.timezone,
+              venue: venues.name,
+              onSale: sql<boolean>`${events.status} = 'on_sale'`,
+              takenOffBecause: events.takenOffBecause,
+              stoppedBecause: events.stoppedBecause,
+            })
+            .from(events)
+            .innerJoin(venues, eq(venues.id, events.venueId))
+            .where(eq(events.id, eventId));
+    const [report] = reportId === null ? [] : await tx.select().from(eventReports).where(eq(eventReports.id, reportId));
+    const holder = userId === null || eventId === null ? null : await ticketsFor(tx, eventId, userId);
+    // Strangers and organizers chose these words, and beside them stand links and commands of ours
+    return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, holder, report: report ? plain(report) : null };
+  }
+
+  private later(ms: number): Date {
+    return new Date(this.clock.now().getTime() + ms);
+  }
+}
+
+/** Who it goes to, and who hears an answer to it. */
+async function addresses(tx: Tx, { kind, orgId, userId }: Omit<Queued, 'tries'>, { report }: Told, us: string): Promise<[to: string | null, replyTo: string | null]> {
+  const [whom] = kind.split('.');
+  switch (whom) {
+    case 'kataar':
+      return [us, report?.email ?? null];
+    case 'report':
+      return [report?.email ?? null, us];
+    case 'holder': {
+      const [person] = userId === null ? [] : await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
+      return [person?.email ?? null, us];
+    }
+    default: {
+      const owners = await tx.select({ email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(and(eq(member.organizationId, orgId), eq(member.role, 'owner')));
+      return [owners.map(({ email }) => email).join(', ') || null, us];
+    }
+  }
+}
+
+/** Null for somebody who has none left. */
+async function ticketsFor(tx: Tx, eventId: string, userId: string): Promise<Told['holder']> {
+  const [has] = await tx
+    .select({ tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number), totalMinor: sql<number>`sum(${bookings.totalMinor})`.mapWith(Number), currency: sql<string>`min(${bookings.currency})` })
+    .from(holds)
+    .innerJoin(bookings, eq(bookings.holdId, holds.id))
+    .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), isNull(bookings.cancelledAt)));
+  return has && has.tickets > 0 ? has : null;
+}

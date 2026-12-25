@@ -358,7 +358,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText(`Saved: what ${name} again is`);
   await expect(page.getByText('Kite flying', { exact: true })).toBeVisible();
-  await expect(page.getByText('On Explore, but under no category.', { exact: true })).toBeVisible();
+  await expect(page.getByText('In the full list, but under no category.', { exact: true })).toBeVisible();
 
   // For the next event there is a venue to choose, also after starting to add another
   await page.goto('/dashboard/shows/new');

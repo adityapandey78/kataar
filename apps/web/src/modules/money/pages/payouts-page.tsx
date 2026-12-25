@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { MIN_PAYOUT_MINOR, PAYOUT_CURRENCY, PAYOUT_DELAY_DAYS } from '@kataar/shared';
+import { mayLeave, MIN_PAYOUT_MINOR, PAYOUT_CURRENCY, PAYOUT_DELAY_DAYS } from '@kataar/shared';
 import { Amount } from '@/common/components/amount';
 import { ButtonLink } from '@/common/components/button';
 import { Help } from '@/common/components/controls';
@@ -117,12 +117,12 @@ function NotPaidYet({ view }: { view: Payouts }) {
       {view.upcoming.length > 0 && (
         <Panel title="Coming up">
           <ul className="divide-y divide-line border-y border-line">
-            {view.upcoming.map(({ event, amountMinor: owed, payableAt }) => (
+            {view.upcoming.map(({ event, amountMinor: owed, payableAt, stopped }) => (
               <li key={event.id}>
                 <Link href={`/dashboard/shows/${event.id}`} className="row-link flex items-baseline justify-between gap-5 py-3.5">
                   <span className="min-w-0">
                     <span className="block text-[1.0625rem] font-bold break-words">{event.name}</span>
-                    <span className="text-mute">{payableAt > view.now ? `Can leave from ${payoutDay(payableAt)}` : `Due since ${payoutDay(payableAt)}`}</span>
+                    <span className="text-mute">{whenPaid(payableAt, mayLeave(stopped, owed), view.now)}</span>
                   </span>
                   <span className="figures shrink-0 text-right font-bold">
                     {formatMoney(owed, PAYOUT_CURRENCY)}
@@ -140,6 +140,11 @@ function NotPaidYet({ view }: { view: Payouts }) {
       )}
     </div>
   );
+}
+
+function whenPaid(payableAt: string, may: boolean, now: string): string {
+  if (!may) return 'Waits until Kataar has settled something with this event';
+  return payableAt > now ? `Can leave from ${payoutDay(payableAt)}` : `Due since ${payoutDay(payableAt)}`;
 }
 
 function Elsewhere({ amounts }: { amounts: Payouts['elsewhere'] }) {

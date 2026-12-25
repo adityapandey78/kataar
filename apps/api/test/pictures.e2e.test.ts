@@ -6,11 +6,12 @@ import type { Discovery, EventDetails, EventSetup, Json, NewPicture, Picture, Pi
 import { DB, type Db } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { PictureChecker } from '@/worker/services/picture-checker.js';
 import { eventually } from '@test/checkout-driver.js';
 import { eventFor, smallTheatre, type VenueResponse } from '@test/fixtures.js';
 import { startStorage } from '@test/storage-container.js';
-import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv } from '@test/support.js';
+import { approve, createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv } from '@test/support.js';
 
 const DAY = 86_400;
 const HOUR = 3_600;
@@ -37,6 +38,7 @@ describe('pictures (e2e)', () => {
     storage = await startStorage();
     t = await createTestApp([], storage.env);
     organizer = await createOrganizer(t, 'pictures');
+    await approve(organizer);
     venue = (await organizer.api('POST', '/v1/venues', { ...smallTheatre, city: 'Pune' })).json<VenueResponse>();
     poster = Buffer.from(await sharp({ create: { width: 800, height: 1_000, channels: 3, background: '#0f7f8c' } }).png().toBuffer());
   });
@@ -206,6 +208,21 @@ describe('pictures (e2e)', () => {
     expect((await read(used)).status).toBe('ready');
     const left = await Promise.all(pictures.map((picture) => Promise.all(filesOf(picture).map(statusOf))));
     expect(left.map((statuses) => [...new Set(statuses)])).toEqual([[404], [200], [404]]);
+  });
+
+  it('leaves every event of its organizer when Kataar takes it down, and cannot be chosen again', async () => {
+    startChecker();
+    const id = await readyPicture();
+    const { shareUrl } = (await read(id)).picture!;
+    const shown = [await newEvent({ posterId: id }), await newEvent({ posterId: id })];
+    for (const event of shown) await publish(event.id);
+    await t.app.get(RulingsService).takePoster(shown[0]!.id);
+    for (const event of shown) {
+      expect((await organizer.api('GET', `/v1/events/${event.id}`)).json<Json<EventSetup>>().poster).toBeNull();
+      expect((await changePoster(event.id, id)).statusCode).toBe(404);
+    }
+    t.clock.advance(HOUR + 60);
+    expect(await eventually(() => statusOf(shareUrl), (status) => status === 404)).toBe(404);
   });
 
   it('stays when an event takes it a moment before the worker would delete it', async () => {
