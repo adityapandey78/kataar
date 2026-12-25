@@ -129,7 +129,7 @@ test.describe('on a slow phone, before the code of a list is there', () => {
   test('only the last press counts', async ({ page }) => {
     const release = await holdBackCode(page);
     await openExplore(page);
-    await page.getByRole('button', { name: 'Filters' }).click();
+    await titleWord(page, "What's on").click();
     await titleWord(page, 'any day').click();
     release();
     await popupOpened(page);
