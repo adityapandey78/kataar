@@ -10,6 +10,9 @@ dist/
 .turbo/
 storybook-static/
 
+# Everybody's own editor settings
+.vscode/
+
 # Prose. Prettier would pad every table to its longest cell
 *.md
 

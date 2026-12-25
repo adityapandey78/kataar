@@ -573,7 +573,7 @@ None of them promises a ticket or "no waiting". A quick search found 1, 2 and "W
 | next in line. / the end of the line | next in the queue. / the end of the queue | `waiting-room.tsx:66, 155, 175`, `checkout/components/checkout-screen.tsx:179` |
 | Buyers stand in line and are let in. / in the order they come | Buyers queue and are let in. / Buyers queue in the order they come | `opening-fields.tsx:91`, `review-step.tsx:84` |
 | the line is in order of arrival | the queue is in order of arrival | `opening-fields.tsx:100` |
-| To buy more, join the line again. | To buy more, join the queue again. | API: `inventory/domain/buyer-limits.ts:36` |
+| To buy more, join the line again. | To buy more, join the queue again. | API: `inventory/domain/buyer-limits.ts:42` |
 | Kataar is Hindi for a line of people. Give yours a seat. | Kataar. Hindi for queue. Our job. (chosen by the owner on 24 December) | `landing/pages/landing-page.tsx:64` |
 
 Tests and stories that quote these change with them.

@@ -242,7 +242,7 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
    exactly once, no unknown sections.
 3. Insert the event as `draft`, each ticket type and its `event_sections` rows. Audit `event.created`.
 
-**Publish and stock** (`EventsService.publish`, `InventoryService.stockEvent`)
+**Publish and stock** (`EventSalesService.publish`, `InventoryService.stockEvent`)
 
 1. Lock the event row `FOR UPDATE`, so two concurrent publishes cannot both see `draft`.
 2. `nextStatusOnPublish`: only `draft` may go `on_sale`, else `409 event.not_draft`.
@@ -376,7 +376,7 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
 - **Alternatives considered:** price per seat (huge payloads, rarely needed); seat geometry now (PLAN.md wants it for
   the PixiJS map in Phase 3, not needed to sell; added there, see `phase-3.md` D23).
 - **Consequences:** a section cannot be split into price zones yet. Validation lives in pure functions
-  (`seat-layout.ts`, `event-rules.ts`) with DTOs checking only shape and size.
+  (`seat-layout.ts`, `event-sections.ts`) with DTOs checking only shape and size.
 - **Revisit when:** organizers ask for price tiers inside a section or presale codes (Phase 5).
 
 ### D2. Same-org composite foreign keys wherever a client sends an id

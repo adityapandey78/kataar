@@ -18,7 +18,7 @@ modules/<area>/        account, audit, auth, catalog, checkout, discover, greeti
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
-  repositories/        queries shared by several services (inventory only, so far)
+  repositories/        queries that several services share, or that are long enough to hide what a service does
   domain/              business rules as plain functions: no framework, database or network
   dto/ guards/ decorators/ helpers/ providers/
   constants/           the fixed words and numbers of this area
@@ -181,8 +181,8 @@ agents the same rules and run the checks as they work.
 - **Status lists are in `packages/shared`, or `common/constants` when only the API uses them**, because a table's check constraint and the rules about it need the same list.
 - **Writing the audit log is in `common/audit`; reading it is a module.** Sign-in writes audit events and the audit route
   needs sign-in, which was a loop.
-- **Checkout is five services**: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
-  provider reports one), `RefundsService` (one order goes back, with its money if Kataar has it), `ReturnsService` (a buyer asks for that
-  after a move) and `EventRefundsService` (every order of a cancelled event). `catalog` cancels the event and starts the last one.
+- **Checkout is six services**: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
+  provider reports one), `RefundRequestsService` (somebody asks for one order to go back, and that is written down), `RefundsService`
+  (its money goes back, if Kataar has it), `ReturnsService` (a buyer asks for that after a move) and `EventRefundsService` (every order of a cancelled event). `catalog` cancels the event and starts the last one.
 - **Holds and bookings are separate services.** `HoldsService` takes and gives back inventory, `BookingsService` sells it
   and takes a sale back. Both use the queries in `inventory/repositories`, so there is one place for each lock.
