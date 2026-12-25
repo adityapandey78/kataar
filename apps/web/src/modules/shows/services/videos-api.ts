@@ -1,5 +1,4 @@
 import {
-  type Greeting,
   HTTP_METHOD,
   type Json,
   MEDIA_FILE_STATUS,
@@ -13,8 +12,10 @@ import {
 } from '@kataar/shared';
 import { refusedVideo } from '@/common/helpers/video-file';
 import { api, ApiError } from '@/common/services/api';
-import { type Progress, sendFile } from '@/common/services/send-file';
-import { partOf, type WhichDates } from '@/modules/shows/services/shows-api';
+import { sendFile } from '@/common/services/send-file';
+import type { Progress } from '@/common/types/services';
+import { partOf } from '@/modules/shows/services/shows-api';
+import type { GreetingRow, VideoChange, WhichDates } from '@/modules/shows/types/services';
 
 /** Sends a video and waits until it was made ready, which takes about as long as the video, and longer when others wait before it. */
 export const sendVideo = (
@@ -47,15 +48,9 @@ export const sendVideo = (
     onProgress,
   );
 
-export interface VideoChange {
-  videoId: string | null;
-  words: string | null;
-}
-
 export const changeVideo = (eventId: string, change: VideoChange, which?: WhichDates) =>
   api(HTTP_METHOD.PUT, partOf(eventId, '/video', which), change);
 
-export type GreetingRow = Json<Greeting>;
 /** `onStage`: who performs. Greetings go with their performers, so they are asked for again when somebody leaves the list or has another name. */
 export const greetingsQuestion = (eventId: string, onStage: string) => ({
   key: ['shows', eventId, 'greetings', onStage],

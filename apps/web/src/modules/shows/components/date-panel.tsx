@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import type { HourCycle } from '@kataar/shared';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
@@ -10,33 +9,13 @@ import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { WhenFields } from '@/modules/shows/components/when-fields';
 import { isEmpty } from '@/modules/shows/helpers/event-form';
-import {
-  timeErrors,
-  type TimesForm,
-  timesFrom,
-  timesToSend,
-} from '@/modules/shows/helpers/form-times';
-import {
-  type Concerned,
-  moveWords,
-  whyNoMove,
-  whyNotMoved,
-} from '@/modules/shows/helpers/move-words';
+import { timeErrors, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
+import { moveWords, whyNoMove, whyNotMoved } from '@/modules/shows/helpers/move-words';
 import { dateMoved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-import type { NewDate, Setup } from '@/modules/shows/services/shows-api';
-
-interface Props {
-  name: string;
-  times: Pick<Setup, 'startsAt' | 'endsAt' | 'endIsGuess' | 'doorsAt' | 'salesEndAt'>;
-  timezone: string;
-  now: number;
-  hourCycle: HourCycle;
-  keepsBatches: boolean;
-  /** Whom a new date concerns, right before they are asked. */
-  onAsk(): Promise<Concerned>;
-  onMove(to: NewDate): Promise<unknown>;
-}
+import type { DatePanelProps } from '@/modules/shows/types/components';
+import type { TimesForm } from '@/modules/shows/types/helpers';
+import type { NewDate } from '@/modules/shows/types/services';
 
 /** The date of an event that is on sale. Everybody with a ticket hears of a new one, so it asks first and says how many they are. */
 export const DatePanel = ({
@@ -48,7 +27,7 @@ export const DatePanel = ({
   keepsBatches,
   onAsk,
   onMove,
-}: Props) => {
+}: DatePanelProps) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<TimesForm | null>(null);
   const [tried, setTried] = useState(false);

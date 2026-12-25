@@ -1,8 +1,6 @@
 import { type ApiKeyList, HTTP_METHOD, type Json, type NewApiKey } from '@kataar/shared';
 import { api, orNull } from '@/common/services/api';
 
-export type ApiKey = Json<ApiKeyList>['data'][number];
-
 export const apiKeysQuestion = {
   key: ['api-keys'],
   ask: () => api<Json<ApiKeyList>>(HTTP_METHOD.GET, '/v1/api-keys').then(({ data }) => data),

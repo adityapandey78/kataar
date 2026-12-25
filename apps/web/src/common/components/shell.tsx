@@ -8,6 +8,7 @@ import { type Icon as IconType, Leave, Search, Swap, Ticket } from '@/common/com
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { ActionLink } from '@/common/components/text-button';
 import { BUTTON_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { SIGNED_OUT } from '@/common/helpers/account-says';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { forgetPerson } from '@/common/helpers/this-device';
@@ -15,9 +16,9 @@ import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { accountQuestion } from '@/common/services/account';
 import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
+import type { ShellProps } from '@/common/types/components';
 
-const EXPLORE = '/explore';
-const TICKETS = '/tickets';
+const TICKETS = ROUTE.MY_TICKETS;
 /** Up to twice as long by chance, so that everyone does not come back at once after an outage. */
 const ASK_AGAIN_MS = 5_000;
 /** Afresh, so that nothing on the next page remembers who was signed in. */
@@ -26,15 +27,8 @@ const leave = () => {
   window.location.assign('/');
 };
 
-interface Props {
-  store?: { name: string; slug: string };
-  /** Whoever has the address of this page can use it, so no other address may carry it. */
-  isSecret?: boolean;
-  children: ReactNode;
-}
-
 /** The frame around every page a buyer sees. In a store it carries the store's name, and is otherwise the same. */
-export const Shell = ({ store, isSecret = false, children }: Props) => {
+export const Shell = ({ store, isSecret = false, children }: ShellProps) => {
   const { viewer, signedOut, failed, refresh } = useViewer();
   useEffect(() => {
     if (!failed) {
@@ -47,8 +41,8 @@ export const Shell = ({ store, isSecret = false, children }: Props) => {
   const query = useSearchParams().toString();
   const name = store?.name ?? 'Kataar';
   const address = query ? `${pathname}?${query}` : pathname;
-  const here = isSecret ? EXPLORE : address;
-  const signingIn = pathname.endsWith('/sign-in');
+  const here = isSecret ? ROUTE.EXPLORE : address;
+  const signingIn = pathname.endsWith(ROUTE.SIGN_IN);
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -60,16 +54,16 @@ export const Shell = ({ store, isSecret = false, children }: Props) => {
       <header className="absolute inset-x-0 top-0 z-30">
         <div className="mx-auto flex h-18 max-w-[84rem] items-center justify-between gap-4 px-5 lg:px-10">
           <Link
-            href={store ? `/${store.slug}` : EXPLORE}
+            href={store ? `/${store.slug}` : ROUTE.EXPLORE}
             className="display flex min-h-11 min-w-0 items-center text-xl drop-shadow-[0_1px_8px_rgb(0_0_0/.8)] lg:text-2xl"
           >
             <span className="truncate py-1">{name}</span>
           </Link>
           <nav aria-label="Main" className="flex shrink-0 items-center gap-4 lg:gap-8">
             <Place
-              href={EXPLORE}
+              href={ROUTE.EXPLORE}
               icon={Search}
-              current={pathname === EXPLORE || pathname.startsWith(`${EXPLORE}/`)}
+              current={pathname === ROUTE.EXPLORE || pathname.startsWith(`${ROUTE.EXPLORE}/`)}
             >
               Explore
             </Place>
@@ -101,7 +95,7 @@ export const Shell = ({ store, isSecret = false, children }: Props) => {
       <footer className="mx-auto flex w-full max-w-[84rem] items-center justify-between gap-6 px-5 pt-16 pb-8 text-[0.9375rem] text-faint lg:px-10">
         {signedOut || failed ? <SoundSwitch /> : <span>{name}</span>}
         {store && (
-          <Link href={EXPLORE} className="flex min-h-11 shrink-0 items-center hover:text-ink">
+          <Link href={ROUTE.EXPLORE} className="flex min-h-11 shrink-0 items-center hover:text-ink">
             Ticketing by Kataar
           </Link>
         )}

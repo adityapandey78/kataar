@@ -14,7 +14,7 @@ import {
 } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
 import { categoryOf } from '@/common/helpers/event-label';
-import type { Option } from '@/common/helpers/listbox';
+import type { Option } from '@/common/types/helpers';
 
 /** For an event that none of our types fits. Its organizer then says what it is. */
 export const SOMETHING_ELSE = 'something-else';

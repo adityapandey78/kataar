@@ -1,18 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { Tx } from '@/common/db/db.js';
 import { tickets } from '@/common/db/schema/index.js';
-
-export interface SoldBooking {
-  orgId: string;
-  eventId: string;
-  bookingId: string;
-  ownerId: string | null;
-  soldAt: Date;
-  /** What each costs, by ticket type. */
-  prices: Map<string, number>;
-  seats: { seatId: string; sectionId: string; ticketTypeId: string }[];
-  generalAdmission: { sectionId: string; ticketTypeId: string; quantity: number }[];
-}
+import type { Tx } from '@/common/types/db.js';
+import type { SoldBooking } from '@/modules/tickets/types/services.js';
 
 /** Issues a booking's tickets inside the transaction that sells it: nobody can have paid and hold no ticket. */
 export const issueTickets = async (tx: Tx, booking: SoldBooking): Promise<void> => {

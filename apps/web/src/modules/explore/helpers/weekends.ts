@@ -1,5 +1,5 @@
 import { addDays, weekday } from '@/common/helpers/calendar';
-import type { DayGroup } from '@/modules/explore/helpers/days';
+import type { DayGroup } from '@/modules/explore/types/helpers';
 
 const [SATURDAY, SUNDAY] = [5, 6];
 

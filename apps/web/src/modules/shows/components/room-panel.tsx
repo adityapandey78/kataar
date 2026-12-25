@@ -1,18 +1,11 @@
-import type { RoomFigures } from '@kataar/shared';
 import { Digits } from '@/common/components/digits';
 import { HouseLine } from '@/common/components/house-line';
 import { NothingYet, Panel } from '@/common/components/panel';
 import { formatCount } from '@/common/helpers/format';
-
-interface Props {
-  figures: RoomFigures;
-  /** Null once sales are open. */
-  opensAt: string | null;
-  now: number;
-}
+import type { RoomPanelProps } from '@/modules/shows/types/components';
 
 /** The people at the door. Before the opening it is how many have come, and after it how many still wait. */
-export const RoomPanel = ({ figures, opensAt, now }: Props) => {
+export const RoomPanel = ({ figures, opensAt, now }: RoomPanelProps) => {
   const { joined, waiting, letIn, choosing } = figures;
   // By the clock, so that it turns at the opening and not with the next answer
   const open = opensAt === null || Date.parse(opensAt) <= now;

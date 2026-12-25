@@ -1,14 +1,5 @@
 import { DISCOVER_SORT, type DiscoverSort } from '@kataar/shared';
-
-/** The last event of a page, by everything that puts it in its place. */
-export interface Place {
-  /** Of the first page. All pages of a list are ordered as at that moment. */
-  now: Date;
-  /** What the list is sorted by: a price in the smallest unit, or a moment in milliseconds. */
-  value: number;
-  startsAt: Date;
-  id: string;
-}
+import type { Place } from '@/modules/discover/types/domain.js';
 
 /** The largest whole number that JavaScript counts exactly has 16 digits. */
 const NUMBER = String.raw`\d{1,15}`;

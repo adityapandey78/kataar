@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OrderDetails } from '@/common/services/sales';
+import type { OrderDetails } from '@/common/types/services';
 import { owedIn, refundRefused, refundSays } from '@/modules/orders/helpers/says';
 
 describe('what is said about a refund', () => {

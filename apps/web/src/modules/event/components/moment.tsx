@@ -1,30 +1,13 @@
-import type { ReactNode, Ref } from 'react';
+import type { Ref } from 'react';
 import { Digits } from '@/common/components/digits';
-import { Notice, type Told } from '@/common/components/notice';
+import { Notice } from '@/common/components/notice';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatCountdown } from '@/common/helpers/format';
 import { fitType } from '@/common/helpers/poster-seed';
 import { secondsUntil } from '@/common/hooks/use-server-time';
-import { LinePicture, type Scene } from '@/modules/event/components/line-picture';
-
-export interface MomentProps {
-  title: string;
-  icon?: ReactNode;
-  figure: ReactNode;
-  /** What the figure counts. */
-  under: ReactNode;
-  scene: Scene;
-  ahead?: number;
-  joined?: boolean;
-  soldOut?: boolean;
-  /** What happens next. */
-  words: string;
-  /** For a screen reader, when it changes. Never something that ticks. */
-  news?: string;
-  /** The same, for what cannot wait. */
-  call?: string;
-  action?: ReactNode;
-}
+import type { Told } from '@/common/types/components';
+import { LinePicture } from '@/modules/event/components/line-picture';
+import type { MomentProps } from '@/modules/event/types/components';
 
 /**
  * The part of an event's page that waits: for the opening, or for one's turn. Always the same parts in the same places,

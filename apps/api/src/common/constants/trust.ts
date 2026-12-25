@@ -1,4 +1,5 @@
 import { type ValueOf, valuesOf } from '@kataar/shared';
+
 /** Whether somebody at Kataar has looked at an organizer. Explore shows nobody before that; their own link sells at once. */
 export const ORGANIZER_CHECK_STATE = {
   WAITING: 'waiting',

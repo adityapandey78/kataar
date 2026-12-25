@@ -1,20 +1,10 @@
 import { useId } from 'react';
-import { ADMISSION_MS, type HourCycle } from '@kataar/shared';
+import { ADMISSION_MS } from '@kataar/shared';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { Switch } from '@/common/components/switch';
 import { todayIn } from '@/common/helpers/calendar';
 import { plural } from '@/common/helpers/format';
-import type { EventForm } from '@/modules/shows/helpers/event-form';
-import type { StepProps } from '@/modules/shows/types';
-
-export type OpeningForm = Pick<EventForm, 'opensLater' | 'opensDate' | 'opensTime' | 'waitingRoom'>;
-
-interface Props extends Pick<StepProps, 'errors' | 'change' | 'leaveField'> {
-  form: OpeningForm;
-  /** The event's own day, the last one possible. */
-  latest: string | null;
-  hourCycle: HourCycle;
-}
+import type { OpeningFieldsProps } from '@/modules/shows/types/components';
 
 const WAYS = [
   { later: false, name: 'As soon as it is on sale' },
@@ -22,7 +12,7 @@ const WAYS = [
 ];
 
 /** When buyers can start to buy, and whether they stand in line for it. */
-export const OpeningFields = (props: Props) => {
+export const OpeningFields = (props: OpeningFieldsProps) => {
   const { form, change } = props;
   const id = useId();
   return (
@@ -57,7 +47,14 @@ export const OpeningFields = (props: Props) => {
   );
 };
 
-export const OpeningTime = ({ form, errors, change, leaveField, latest, hourCycle }: Props) => {
+export const OpeningTime = ({
+  form,
+  errors,
+  change,
+  leaveField,
+  latest,
+  hourCycle,
+}: OpeningFieldsProps) => {
   return (
     <>
       <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

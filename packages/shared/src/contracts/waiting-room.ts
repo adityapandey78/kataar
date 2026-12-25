@@ -1,6 +1,6 @@
 import type { PublicEventStatus } from '../constants/event.ts';
 import type { RoomState } from '../constants/waiting-room.ts';
-import type { Draw } from '../helpers/draw.ts';
+import type { Draw } from '../types/helpers.ts';
 
 /** The same for everybody who waits, so that one copy of it serves them all. */
 export interface RoomView {

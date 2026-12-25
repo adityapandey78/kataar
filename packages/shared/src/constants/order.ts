@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** What became of an order: seats that were sold, or a payment that was taken. */
 export const ORDER_STATUS = {
   SOLD: 'sold',

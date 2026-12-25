@@ -7,26 +7,11 @@ import {
 } from '@kataar/shared';
 import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
 import { PAYMENT_EVENT_ACTION } from '@/modules/checkout/constants/checkout.js';
-
-export type PaymentEventAction =
-  | { action: typeof PAYMENT_EVENT_ACTION.SETTLE }
-  | { action: typeof PAYMENT_EVENT_ACTION.RECORD_FAILURE }
-  | {
-      action: typeof PAYMENT_EVENT_ACTION.REFUND;
-      reason: typeof REFUND_REASON.LATE_PAYMENT | typeof REFUND_REASON.DUPLICATE_PAYMENT;
-    }
-  | { action: typeof PAYMENT_EVENT_ACTION.IGNORE };
-
-interface CheckoutState {
-  status: CheckoutStatus;
-  /** The payment this checkout settled or is refunding, if any. */
-  providerPaymentId: string | null;
-}
-
-interface PaymentEventFacts {
-  kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED | typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED;
-  providerPaymentId: string;
-}
+import type {
+  CheckoutState,
+  PaymentEventAction,
+  PaymentEventFacts,
+} from '@/modules/checkout/types/domain.js';
 
 /**
  * What to do with a payment webhook, given its checkout. Money that cannot become a booking always goes back; a

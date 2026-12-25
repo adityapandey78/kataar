@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type ComingDate, folded, othersOf } from '@/modules/discover/domain/series.js';
+import { folded, othersOf } from '@/modules/discover/domain/series.js';
+import type { ComingDate } from '@/modules/discover/types/domain.js';
 
 const date = (id: string, day: string, hour = 6, more: Partial<ComingDate> = {}): ComingDate => ({
   id,

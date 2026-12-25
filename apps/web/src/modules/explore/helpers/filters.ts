@@ -19,24 +19,19 @@ import {
 } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
 import { LEVEL_WORDS, SETTING_NAMES } from '@/common/constants/visit';
-import {
-  addDays,
-  type DayRange,
-  rangeInWords,
-  readRange,
-  todayIn,
-  weekday,
-} from '@/common/helpers/calendar';
+import { addDays, rangeInWords, readRange, todayIn, weekday } from '@/common/helpers/calendar';
 import { languageName } from '@/common/helpers/languages';
+import type { DayRange } from '@/common/types/helpers';
 import {
-  type Filters,
   NAMED_DAY,
   NAMED_DAYS,
   type NamedDays,
   type Price,
   PRICE,
   PRICES,
-} from '@/modules/explore/types';
+} from '@/modules/explore/constants/filters';
+import { type Filters } from '@/modules/explore/types/explore';
+import type { Asked, Named, SetFilter } from '@/modules/explore/types/helpers';
 
 const PAGE_SIZE = 24;
 /** Of one day, before a button leads to all of them. */
@@ -63,8 +58,6 @@ export const categoryOfPage = ({
   type,
 }: Pick<Filters, 'category' | 'type'>): EventCategory | null =>
   category ?? (type && categoryOfType(type));
-
-export type Asked = Record<string, string | string[] | undefined>;
 
 /** Reads what stands behind the `?`. What it does not know is left out, so an old or mistyped link still opens. */
 export const parseFilters = (address: Asked): Filters => {
@@ -280,13 +273,6 @@ export const SORT_NAMES: Readonly<Record<DiscoverSort, string>> = {
   [DISCOVER_SORT.NEW]: 'Newly added',
 };
 
-export interface SetFilter {
-  key: keyof Filters;
-  name: string;
-  /** The filters with this one taken off. */
-  without: Filters;
-}
-
 /** What narrows the list, in the order of the page. The sort does not: it hides nothing. */
 export const setFilters = (filters: Filters): SetFilter[] => {
   const { q, category, type, city, when, level } = filters;
@@ -300,8 +286,6 @@ export const setFilters = (filters: Filters): SetFilter[] => {
     ...finer(filters),
   ]);
 };
-
-type Named = [keyof Filters, string | null];
 
 const finer = ({ price, language, setting, forChildren, picked }: Filters): Named[] => [
   ['price', price && PRICE_NAMES[price]],

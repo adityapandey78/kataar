@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 export const THEME = { SYSTEM: 'system', LIGHT: 'light', DARK: 'dark' } as const;
 export type Theme = ValueOf<typeof THEME>;
 export const THEMES = valuesOf(THEME);

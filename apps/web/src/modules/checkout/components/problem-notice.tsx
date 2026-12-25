@@ -3,7 +3,7 @@ import { ButtonLink } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { signInPath } from '@/common/helpers/sign-in-path';
-import type { Problem } from '@/modules/checkout/helpers/says';
+import type { Problem } from '@/modules/checkout/types/helpers';
 
 /** Somebody who was signed out meanwhile has a way back in, to this very page. */
 export const ProblemNotice = ({

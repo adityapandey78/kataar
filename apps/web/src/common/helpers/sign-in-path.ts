@@ -1,15 +1,18 @@
+import { ROUTE } from '@/common/constants/routes';
+
 /** A store's sign-in page, or the one of no store in particular, returning to `returnTo` afterwards. */
 export const signInPath = (storeSlug: string | null, returnTo: string) =>
   `${storeSlug ? `/${storeSlug}` : ''}/sign-in?next=${encodeURIComponent(returnTo)}`;
 
 /** The organizers' login page, returning to `returnTo` afterwards. */
-export const loginPath = (returnTo: string) => `/login?next=${encodeURIComponent(returnTo)}`;
+export const loginPath = (returnTo: string) =>
+  `${ROUTE.LOGIN}?next=${encodeURIComponent(returnTo)}`;
 
 /** Where signing in without a store may lead. */
-export const BUYER_HOMES = ['/explore', '/tickets'] as const;
+export const BUYER_HOMES = [ROUTE.EXPLORE, ROUTE.MY_TICKETS] as const;
 
 /** Where logging in may lead: the organizer app first, and the invitation that made someone log in. */
-export const ORGANIZER_HOMES = ['/dashboard', '/invitations'] as const;
+export const ORGANIZER_HOMES = [ROUTE.DASHBOARD, ROUTE.INVITATIONS] as const;
 
 /**
  * `next`, if it is one of `homes` or below it, else the first of them. `next` comes from the address bar, so it could

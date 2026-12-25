@@ -5,34 +5,9 @@ import {
   EXAMPLE_SALE_NEWS,
   EXAMPLE_SALE_STAGE,
   EXAMPLE_SEAT,
-  type ExampleSaleNews,
-  type ExampleSaleStage,
   type ExampleSeat,
 } from '@/modules/landing/constants/sale';
-
-// The example sale on the landing page: what a buyer sees when a popular show opens, with other buyers made up.
-
-export type Seat = ExampleSeat;
-export interface Sale {
-  seats: Seat[];
-  stage: ExampleSaleStage;
-  secondsLeft: number;
-  /** Seats that just went back on sale because the time ran out. */
-  returned: number[];
-  /** What just happened, when it needs saying. */
-  news: ExampleSaleNews | null;
-}
-export type SaleAction =
-  | { type: typeof EXAMPLE_SALE_ACTION.TOGGLE_SEAT; seat: number }
-  | {
-      type:
-        | typeof EXAMPLE_SALE_ACTION.HOLD
-        | typeof EXAMPLE_SALE_ACTION.PAY
-        | typeof EXAMPLE_SALE_ACTION.RELEASE
-        | typeof EXAMPLE_SALE_ACTION.SECOND_PASSED
-        | typeof EXAMPLE_SALE_ACTION.START_AGAIN;
-    }
-  | { type: typeof EXAMPLE_SALE_ACTION.RIVAL_BUYS; random: number };
+import type { Sale, SaleAction } from '@/modules/landing/types/helpers';
 
 export const openSale = (): Sale => {
   const random = randomFrom('opening night');
@@ -47,10 +22,10 @@ export const openSale = (): Sale => {
   };
 };
 
-export const seatsThat = ({ seats }: Sale, state: Seat) =>
+export const seatsThat = ({ seats }: Sale, state: ExampleSeat) =>
   seats.flatMap((seat, i) => (seat === state ? [i] : []));
 
-const give = (sale: Sale, from: Seat, to: Seat) =>
+const give = (sale: Sale, from: ExampleSeat, to: ExampleSeat) =>
   sale.seats.map((seat) => (seat === from ? to : seat));
 
 export const sell = (sale: Sale, action: SaleAction): Sale => {

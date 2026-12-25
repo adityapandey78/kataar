@@ -1,3 +1,5 @@
+import type { DayRange, Limits } from '@/common/types/helpers';
+
 // Days are plain 'YYYY-MM-DD' text, so no timezone can move one. They sort and compare as text.
 
 const DAY_MS = 86_400_000;
@@ -22,12 +24,6 @@ export const addMonths = (day: string, count: number): string => {
 /** 0 for Monday to 6 for Sunday. */
 export const weekday = (day: string): number => (new Date(utc(day)).getUTCDay() + 6) % 7;
 
-/** Whole days, both included. */
-export interface DayRange {
-  from: string;
-  to: string;
-}
-
 /** From an address, which may say anything. */
 export const readRange = (from: string | null, to: string | null): DayRange | null =>
   isDay(from) && isDay(to) && from <= to ? { from, to } : null;
@@ -45,11 +41,6 @@ const isDay = (text: string | null): text is string => {
 
 /** How many days a range has. */
 export const daysIn = ({ from, to }: DayRange): number => (utc(to) - utc(from)) / DAY_MS + 1;
-
-export interface Limits {
-  min?: string;
-  max?: string;
-}
 
 export const clampDay = (day: string, { min, max }: Limits): string => {
   if (min && day < min) {

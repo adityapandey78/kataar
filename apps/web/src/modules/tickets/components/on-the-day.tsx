@@ -1,6 +1,6 @@
 import { VISIT_KIND, visitKindOf } from '@kataar/shared';
 import { goodUntil, outingTimes } from '@/common/helpers/visit-words';
-import type { Ticket } from '@/modules/tickets/types';
+import type { Ticket } from '@/modules/tickets/types/tickets';
 
 /** What somebody who takes part or drops in looks up on the day. Nothing for a concert, whose ticket says all of it. */
 export const OnTheDay = ({ event }: Pick<Ticket, 'event'>) => {

@@ -3,14 +3,7 @@ import { Heart, HeartFull } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { WISH_LIST } from '@/common/constants/progress';
 import { useWish } from '@/common/hooks/use-wishes';
-
-interface Props {
-  event: { id: string; name: string };
-  /** Whose sign-in page asks somebody who is signed out. Null: our own. */
-  storeSlug?: string | null;
-  /** While a crowd waits on this page. */
-  quiet?: boolean;
-}
+import type { SaveEventProps } from '@/common/types/components';
 
 const labelOf = (on: boolean, name: string) =>
   on ? `Saved: ${name}. Take it off your list` : `Save: ${name}`;
@@ -18,7 +11,7 @@ const Sign = ({ on }: { on: boolean }) =>
   on ? <HeartFull className="size-5 text-rani" /> : <Heart />;
 
 /** Keeps an event for later, under My tickets. */
-export const SaveEvent = ({ event, storeSlug = null, quiet }: Props) => {
+export const SaveEvent = ({ event, storeSlug = null, quiet }: SaveEventProps) => {
   const { on, busy, check, press } = useWish(WISH_LIST.SAVED, event, { storeSlug, quiet });
   return (
     <>
@@ -35,7 +28,7 @@ export const SaveEvent = ({ event, storeSlug = null, quiet }: Props) => {
 export const SaveOnPoster = ({
   event,
   className,
-}: Pick<Props, 'event'> & { className: string }) => {
+}: Pick<SaveEventProps, 'event'> & { className: string }) => {
   const { on, busy, check, press } = useWish(WISH_LIST.SAVED, event, { storeSlug: null });
   return (
     <>

@@ -1,12 +1,7 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
-import { BUTTON_SIZE, BUTTON_TONE, type ButtonTone } from '@/common/constants/looks';
-
-type Tone = ButtonTone;
-interface Look {
-  tone?: Tone;
-  size?: typeof BUTTON_SIZE.SMALL;
-}
+import { BUTTON_TONE } from '@/common/constants/looks';
+import type { Look } from '@/common/types/components';
 
 export const Button = ({
   tone = BUTTON_TONE.PLAIN,

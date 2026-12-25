@@ -1,36 +1,25 @@
 'use client';
-
 import { useEffect, useRef } from 'react';
 import { ADMISSION_MS } from '@kataar/shared';
 import { Button, ButtonLink } from '@/common/components/button';
 import { Clock, Ticket } from '@/common/components/icons';
 import { BUTTON_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatCount, formatCountdown, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { secondsUntil } from '@/common/hooks/use-server-time';
-import {
-  BigDigits,
-  BigWords,
-  Countdown,
-  Moment,
-  type MomentProps,
-} from '@/modules/event/components/moment';
+import { BigDigits, BigWords, Countdown, Moment } from '@/modules/event/components/moment';
 import { LAST_MINUTE } from '@/modules/event/components/turn-time';
 import { QUEUE_SCENE, ROOM_STEP } from '@/modules/event/constants/waiting-room';
 import { nextTicketsWords, opensInWords } from '@/modules/event/helpers/batches';
-import type { BuyerRoom, EventScreenProps } from '@/modules/event/types';
-
-type Props = Pick<
-  EventScreenProps,
-  'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'going' | 'error'
-> & { room: BuyerRoom; soldOut: boolean };
+import type { MomentProps, WaitingRoomProps } from '@/modules/event/types/components';
 
 const TURN = plural(ADMISSION_MS / 60_000, 'minute');
 const RECONNECTING =
   'The waiting room does not answer at the moment. This page keeps trying by itself. If you have joined, your place is kept.';
 
 /** From joining to one's turn, one moment after the other. */
-export const WaitingRoom = (props: Props) => {
+export const WaitingRoom = (props: WaitingRoomProps) => {
   const { event, room, error } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   const mayJoin =
@@ -55,7 +44,7 @@ export const WaitingRoom = (props: Props) => {
   );
 };
 
-const momentOf = (props: Props): MomentProps => {
+const momentOf = (props: WaitingRoomProps): MomentProps => {
   const { event, opensAt, now, room, going, soldOut, error } = props;
   const { step } = room;
   if (error?.hasMost) {
@@ -67,7 +56,7 @@ const momentOf = (props: Props): MomentProps => {
       joined: true,
       words: 'Your entry codes are in My tickets.',
       action: (
-        <ButtonLink href="/tickets" tone={BUTTON_TONE.PRIMARY} className="max-lg:w-full">
+        <ButtonLink href={ROUTE.MY_TICKETS} tone={BUTTON_TONE.PRIMARY} className="max-lg:w-full">
           <Ticket />
           My tickets
         </ButtonLink>
@@ -237,10 +226,13 @@ const momentOf = (props: Props): MomentProps => {
 };
 
 /** All tickets of a batch can be taken while the event has more. */
-const moreLater = (event: Props['event']) =>
+const moreLater = (event: WaitingRoomProps['event']) =>
   event.nextTicketsAt ? ` ${opensInWords(event, event.nextTicketsAt)}, with a new draw.` : '';
 
-const beforeOpening = ({ event, now, signedOut }: Props, opensAt: string): MomentProps => {
+const beforeOpening = (
+  { event, now, signedOut }: WaitingRoomProps,
+  opensAt: string,
+): MomentProps => {
   return {
     title: opensInWords(event, opensAt),
     icon: <Clock className="size-6" />,
@@ -258,7 +250,7 @@ const Join = ({
   tone = BUTTON_TONE.PRIMARY,
   className = 'max-lg:w-full',
   children,
-}: Props & {
+}: WaitingRoomProps & {
   tone?: typeof BUTTON_TONE.PRIMARY | typeof BUTTON_TONE.PLAIN;
   className?: string;
   children: string;

@@ -5,7 +5,6 @@ import {
   GREETING_STATE,
   type Json,
   MAX_VIDEO_WORDS,
-  type Preferences,
   type ShownVideo,
 } from '@kataar/shared';
 import { Button } from '@/common/components/button';
@@ -21,30 +20,13 @@ import { BUTTON_NAME } from '@/common/constants/buttons';
 import { BUTTON_SIZE, NOTICE_TONE } from '@/common/constants/looks';
 import { formatWhen } from '@/common/helpers/when';
 import { useAction } from '@/common/hooks/use-action';
-import type { Sales } from '@/common/services/sales';
 import {
   greetingDeleted,
   greetingSaved,
   linkMade,
   linkTakenBack,
 } from '@/modules/shows/helpers/video-says';
-import type { askGreeting, changeGreeting, GreetingRow } from '@/modules/shows/services/videos-api';
-
-type Change = Parameters<typeof changeGreeting>[1];
-interface Props {
-  greetings: GreetingRow[];
-  /** Of the event. Only they can be asked. */
-  performers: Sales['performers'];
-  inSeries: boolean;
-  /** Not once the event is over. */
-  mayAsk: boolean;
-  /** Not once it is cancelled. Taking one away stays possible. */
-  mayChange: boolean;
-  preferences: Preferences;
-  onAsk(performerId: string): ReturnType<typeof askGreeting>;
-  onChange(id: string, change: Change): Promise<unknown>;
-  onRemove(id: string): Promise<unknown>;
-}
+import type { GreetingProps, GreetingsPanelProps } from '@/modules/shows/types/components';
 
 /** What performers send without an account. Buyers see one only after somebody here said so. */
 export const GreetingsPanel = ({
@@ -57,7 +39,7 @@ export const GreetingsPanel = ({
   onAsk,
   onChange,
   onRemove,
-}: Props) => {
+}: GreetingsPanelProps) => {
   return (
     <Panel title="Greetings from performers">
       {greetings.length === 0 && (
@@ -87,9 +69,9 @@ const Ask = ({
   performers,
   onAsk,
   preferences,
-}: Pick<Props, 'performers' | 'onAsk' | 'preferences'>) => {
+}: Pick<GreetingsPanelProps, 'performers' | 'onAsk' | 'preferences'>) => {
   const [chosen, setChosen] = useState('');
-  const [made, setMade] = useState<Awaited<ReturnType<Props['onAsk']>> | null>(null);
+  const [made, setMade] = useState<Awaited<ReturnType<GreetingsPanelProps['onAsk']>> | null>(null);
   const { busy, error, run } = useAction();
   if (made) {
     return (
@@ -147,12 +129,6 @@ const Ask = ({
     </form>
   );
 };
-
-interface GreetingProps extends Pick<Props, 'inSeries' | 'mayChange' | 'preferences'> {
-  greeting: GreetingRow;
-  onChange(change: Change): Promise<unknown>;
-  onRemove(): Promise<unknown>;
-}
 
 const Greeting = ({
   greeting,

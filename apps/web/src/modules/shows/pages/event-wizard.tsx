@@ -1,14 +1,8 @@
 'use client';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import {
-  DATE_SCOPE,
-  EVENT_ERROR,
-  EXPLORE_STATE,
-  LISTING_POINT,
-  type Picture,
-} from '@kataar/shared';
+import { DATE_SCOPE, EVENT_ERROR, EXPLORE_STATE, LISTING_POINT } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { People } from '@/common/components/icons';
@@ -17,6 +11,7 @@ import { Page } from '@/common/components/page';
 import { Poster } from '@/common/components/poster';
 import { ActionLink } from '@/common/components/text-button';
 import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatDateTime, formatDay, formatDayTime } from '@/common/helpers/format';
 import { announceDone, announceFailed, reasonFor } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
@@ -36,7 +31,6 @@ import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { SAVE_OUTCOME } from '@/modules/shows/constants/save-outcome';
 import {
   errorsIn,
-  type EventForm,
   eventKindOf,
   isEmpty,
   only,
@@ -51,17 +45,12 @@ import {
 import { endTimeOf, startOf } from '@/modules/shows/helpers/form-times';
 import { cardOfForm } from '@/modules/shows/helpers/listing-card';
 import { listingOfForm } from '@/modules/shows/helpers/listing-check';
-import { type News, tell } from '@/modules/shows/helpers/news';
-import { type PeopleForm, withPicture } from '@/modules/shows/helpers/people-form';
+import { tell } from '@/modules/shows/helpers/news';
+import { withPicture } from '@/modules/shows/helpers/people-form';
 import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
 import { datesOf } from '@/modules/shows/helpers/series-form';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
-import {
-  EMPTY_VENUE,
-  toVenueBody,
-  venueErrors,
-  type VenueForm,
-} from '@/modules/shows/helpers/venue-form';
+import { EMPTY_VENUE, toVenueBody, venueErrors } from '@/modules/shows/helpers/venue-form';
 import { venueWords } from '@/modules/shows/helpers/visit-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { usePictureUpload, usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
@@ -73,10 +62,11 @@ import {
   createVenue,
   fetchVenues,
   publishShow,
-  type Setup,
-  type Venue,
 } from '@/modules/shows/services/shows-api';
-import type { StepProps } from '@/modules/shows/types';
+import type { News, PeopleForm, VenueForm } from '@/modules/shows/types/helpers';
+import type { EventWizardProps, FrameProps } from '@/modules/shows/types/pages';
+import type { Setup, Venue } from '@/modules/shows/types/services';
+import type { StepProps } from '@/modules/shows/types/shows';
 
 export const HEADINGS: Readonly<Record<Step, string>> = {
   [STEP.DETAILS]: 'Your event',
@@ -87,20 +77,6 @@ export const HEADINGS: Readonly<Record<Step, string>> = {
 /** A pause in typing this long, and the drawing follows the name. */
 const REDRAW_MS = 600;
 const NO_NAME = 'Your event';
-
-interface FrameProps {
-  title: ReactNode;
-  /** What the poster is drawn from, and what it says. */
-  seed: string;
-  name?: string;
-  picture?: Picture | null;
-  /** Under the poster. */
-  caption?: ReactNode;
-  bar: ReactNode;
-  heading: string;
-  headingRef?: Ref<HTMLHeadingElement>;
-  children: ReactNode;
-}
 
 /** The page around every step: the way out, how far along it is, and the poster that comes of it. */
 export const WizardPage = ({
@@ -120,7 +96,7 @@ export const WizardPage = ({
       <div className="min-w-0" onMouseDown={keepField}>
         <div className="mb-4 flex items-center justify-between gap-6">
           <h1 className="min-w-0 truncate text-lg font-bold">{title}</h1>
-          <ActionLink href="/dashboard/shows">Cancel</ActionLink>
+          <ActionLink href={ROUTE.EVENTS}>Cancel</ActionLink>
         </div>
         {bar}
         <h2
@@ -142,22 +118,6 @@ export const WizardPage = ({
   </Page>
 );
 
-interface Props {
-  title: string;
-  /** Over the first step: what is filled in already, and what is not. */
-  note?: string;
-  initial: EventForm;
-  /** The draft that is changed, as it was opened; null for a new event. */
-  draft: Pick<Setup, 'id' | 'version' | 'startsAt' | 'seriesId' | 'isPass'> | null;
-  /** So many coming dates of its series are drafts, this one included. */
-  drafts?: number;
-  /** One date of the series that this event will be a pass for. */
-  passFor?: string;
-  venues: Venue[] | undefined;
-  venuesError: string | null;
-  onRetryVenues(): unknown;
-}
-
 export const EventWizard = ({
   title,
   note,
@@ -168,7 +128,7 @@ export const EventWizard = ({
   venues: loaded,
   venuesError,
   onRetryVenues,
-}: Props) => {
+}: EventWizardProps) => {
   const router = useRouter();
   const asked = useSearchParams().get('step');
   const { account } = useAccount();
@@ -314,7 +274,7 @@ export const EventWizard = ({
   const finish = ({ id, news }: { id: string; news: News }) => {
     tell(id, news);
     guard.release();
-    router.replace(`/dashboard/shows/${id}`);
+    router.replace(`${ROUTE.EVENTS}/${id}`);
   };
   const save = async (publish: boolean) => {
     if (!venue) {
@@ -505,7 +465,7 @@ export const EventWizard = ({
                   // In another tab, so that what was typed stays here
                   wayTo={(point) =>
                     point === LISTING_POINT.ADDRESS
-                      ? { href: `/dashboard/shows/venues/${venue.id}`, newTab: true }
+                      ? { href: `${ROUTE.VENUES}/${venue.id}`, newTab: true }
                       : { press: () => goTo(STEP.DETAILS) }
                   }
                   onEnd={async (time) => change({ endTime: time ?? endTimeOf(form) })}

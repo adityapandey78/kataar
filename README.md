@@ -57,7 +57,8 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 | `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, what stands on "Picked by Kataar", whose sales are stopped, which poster, picture of somebody on stage, video or greeting is taken down, and the answers to reports. `pnpm operator list` shows who waits, open reports, and what is picked with its last change. `pnpm operator numbers` says how many tickets began on Explore, and what people looked for and did not find. Without words it lists its commands. Needs `pnpm build` |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
-| `pnpm lint` | oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |
+| `pnpm format` | Prettier over the whole repository |
+| `pnpm lint` | Prettier, oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |
 | `pnpm test` | Tests of those rules, unit and property tests, then integration and e2e tests against real Postgres, Valkey and Kafka containers |
 | `pnpm test:e2e` | Builds, then buys tickets in Chrome as a phone and a desktop against a throwaway stack (own ports, fake payment provider) |
 | `pnpm --filter @kataar/web test:speed` | Frame rate of the 50,000-seat map; needs a real graphics card and a build ([results](docs/benchmarks/phase-3.md)) |

@@ -2,8 +2,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { ADMISSION_MS, NOTE_PURPOSE, noteKey, readNote, roomKeys } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { describeError } from '@/common/errors/describe-error.js';
+import type { Clock } from '@/common/types/clock.js';
 import { ENV, type Env } from '@/config/env.js';
 
 // KEYS: admitted, places. ARGV: buyer, when the turn ends that they bought in. A place they took after that turn stays, and so

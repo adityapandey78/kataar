@@ -2,7 +2,6 @@ import {
   levelOf,
   LISTING_POINT,
   listingCheck,
-  type ListingFacts,
   type ListingPoint,
   MAX_AGE,
   TELLING_DESCRIPTION,
@@ -13,24 +12,14 @@ import { ageInWords } from '@/common/helpers/age';
 import { categoryOf } from '@/common/helpers/event-label';
 import { eventDate, formatCount, formatDayTime, plural } from '@/common/helpers/format';
 import { languagesInWords } from '@/common/helpers/languages';
-import type { Sales } from '@/common/services/sales';
+import type { Sales } from '@/common/types/services';
 import { LISTING_CHECK, TIMES_SHAPE } from '@/modules/shows/constants/form';
-import { type EventForm, eventKindOf } from '@/modules/shows/helpers/event-form';
-import { endOf, timeErrors, type TimesForm, timesFrom } from '@/modules/shows/helpers/form-times';
+import { eventKindOf } from '@/modules/shows/helpers/event-form';
+import { endOf, timeErrors, timesFrom } from '@/modules/shows/helpers/form-times';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-import type { Venue } from '@/modules/shows/services/shows-api';
-
-/** An event as the listing check sees it, from the form it is typed in or from its page. */
-export interface Listing {
-  facts: ListingFacts;
-  /** By the clock at the venue. An end that is only a guess is missing in it. */
-  times: TimesForm;
-  timezone: string;
-  /** Said or guessed. Null: it has none. */
-  endsAt: string | null;
-  minAge: number | null;
-}
+import type { EventForm, Listing, TimesForm } from '@/modules/shows/types/helpers';
+import type { Venue } from '@/modules/shows/types/services';
 
 /** Only for a form whose details are finished. */
 export const listingOfForm = (form: EventForm, { address, timezone }: Venue): Listing => {

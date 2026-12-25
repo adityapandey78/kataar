@@ -1,4 +1,4 @@
-import { type AuditLog, HTTP_METHOD, type Json } from '@kataar/shared';
+import { HTTP_METHOD } from '@kataar/shared';
 import { momentsOf } from '@/common/helpers/wall-clock';
 import { api } from '@/common/services/api';
 import { query } from '@/common/services/sales';
@@ -9,9 +9,7 @@ import {
   EVERYTHING,
 } from '@/modules/settings/helpers/activity-filters';
 import { apiKeysQuestion } from '@/modules/settings/services/developers-api';
-
-export type Activity = Json<AuditLog>;
-export type Entry = Activity['data'][number];
+import type { Activity } from '@/modules/settings/types/services';
 
 export const activityQuestion = ({ actor, kind, days }: ActivityFilters, timeZone: string) => ({
   key: ['activity', actor, kind, days, timeZone],

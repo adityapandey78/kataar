@@ -5,6 +5,7 @@ import { Field } from '@/common/components/field';
 import { Mail } from '@/common/components/icons';
 import { TextLink } from '@/common/components/text-link';
 import { BUTTON_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
@@ -21,7 +22,7 @@ export const ForgotPasswordPage = () => {
       (sent) => sent && setSentTo(email),
     );
   };
-  const back = <TextLink href="/login">Back to log in</TextLink>;
+  const back = <TextLink href={ROUTE.LOGIN}>Back to log in</TextLink>;
 
   if (sentTo) {
     return (

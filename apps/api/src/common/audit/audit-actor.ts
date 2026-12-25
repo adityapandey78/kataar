@@ -1,6 +1,6 @@
 import { AUDIT_ACTOR_TYPE } from '@kataar/shared';
-import type { AuditActor } from '@/common/audit/audit.types.js';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
+import type { AuditActor } from '@/common/types/audit.js';
 import type { Principal } from '@/common/types/principal.js';
 
 export const auditActorFor = (principal: Principal): AuditActor => {

@@ -1,11 +1,5 @@
 import { daysOf } from '@kataar/shared';
-
-interface When {
-  startsAt: Date;
-  endsAt: Date | null;
-  doorsAt: Date | null;
-  timezone: string;
-}
+import type { When } from '@/worker/types/domain.js';
 
 /** "Tuesday, 15 January 2030 at 8:00 pm". */
 export const inFull = (at: Date, timezone: string): string =>

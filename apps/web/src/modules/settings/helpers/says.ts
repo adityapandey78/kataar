@@ -1,6 +1,6 @@
 import { MOOD, SIGN } from '@/common/constants/moods';
 import { TRY_AGAIN } from '@/common/helpers/account-says';
-import type { Says } from '@/common/helpers/operation';
+import type { Says } from '@/common/types/helpers';
 
 /** A passkey or a key may have no name, and then nothing stands after the colon. */
 const naming = (words: string, name: string) => (name ? `${words}: ${name}` : words);

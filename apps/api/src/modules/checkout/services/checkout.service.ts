@@ -8,22 +8,20 @@ import {
   PAYMENTS_ERROR,
   PERMISSION,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
 import { checkouts, holds, paymentRoutes, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError, UpstreamError } from '@/common/errors/domain-error.js';
+import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
 import { ENV, type Env } from '@/config/env.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
 import { visibleStatus } from '@/modules/checkout/domain/checkout-lifecycle.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
-import {
-  type PaymentProvider,
-  PaymentProviderError,
-  type ProviderPayment,
-} from '@/modules/payments/providers/payment-provider.js';
+import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
+import type { PaymentProvider, ProviderPayment } from '@/modules/payments/types/providers.js';
 
 /**
  * A buyer paying for a hold: opens the payment at the provider while the hold is still active. What the provider then

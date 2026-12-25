@@ -1,8 +1,9 @@
 import { MOOD } from '@/common/constants/moods';
-import type { Says } from '@/common/helpers/operation';
-import { type Message, toast, undo } from '@/common/helpers/toast';
+import { ROUTE } from '@/common/constants/routes';
+import { toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
-import type { WhichDates } from '@/modules/shows/services/shows-api';
+import type { Message, Says } from '@/common/types/helpers';
+import type { WhichDates } from '@/modules/shows/types/services';
 
 // What a toast says after each operation on the video of an event and on the greetings of its performers
 
@@ -42,7 +43,7 @@ export const videoTakenAway = (
               words: isUnanswered(error)
                 ? 'We could not tell whether it was undone.'
                 : `Not undone. ${messageOf(error)}`,
-              way: { words: 'Open the event', go: `/dashboard/shows/${id}` },
+              way: { words: 'Open the event', go: `${ROUTE.EVENTS}/${id}` },
             }),
           })
         : undefined;

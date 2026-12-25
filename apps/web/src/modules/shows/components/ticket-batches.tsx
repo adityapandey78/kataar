@@ -1,26 +1,11 @@
 import { useId } from 'react';
-import type { HourCycle } from '@kataar/shared';
 import { Switch } from '@/common/components/switch';
 import { BatchFields } from '@/modules/shows/components/batch-fields';
-import { type BatchRow, firstRows } from '@/modules/shows/helpers/batch-form';
-
-interface Props {
-  /** What buyers will call it. */
-  ticket: string;
-  /** As typed above, for the last batch. */
-  lastPrice: string;
-  /** Undefined: it sells at one price. */
-  rows: BatchRow[] | undefined;
-  errors: Record<string, string>;
-  leaveField(field: string): void;
-  /** Null: at one price again. */
-  onChange(edit: (rows: BatchRow[] | undefined) => BatchRow[] | null): void;
-  latest: string | null;
-  hourCycle: HourCycle;
-}
+import { firstRows } from '@/modules/shows/helpers/batch-form';
+import type { TicketBatchesProps } from '@/modules/shows/types/components';
 
 /** For one ticket: at one price, or in batches that cost more one after the other. */
-export const TicketBatches = ({ ticket, rows, onChange, ...fields }: Props) => {
+export const TicketBatches = ({ ticket, rows, onChange, ...fields }: TicketBatchesProps) => {
   const id = useId();
   return (
     <div className="mt-3">

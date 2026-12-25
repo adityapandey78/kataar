@@ -4,9 +4,9 @@ import {
   NOTHING_SAID,
   visitBody,
   visitErrors,
-  type VisitForm,
   visitFormOf,
 } from '@/modules/shows/helpers/visit-form';
+import type { VisitForm } from '@/modules/shows/types/helpers';
 
 const TREK = { type: 'treks', category: 'outdoors' } as const;
 const CLASS = { type: 'cooking', category: 'workshop' } as const;

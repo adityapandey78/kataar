@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES, EVENT_CATEGORIES, EVENT_TYPES } from '@kataar/shared';
+import { NAMED_DAYS } from '@/modules/explore/constants/filters';
 import { exploreHref, readAddress, WORDS } from '@/modules/explore/helpers/address';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import { type Filters, NAMED_DAYS } from '@/modules/explore/types';
+import { type Filters } from '@/modules/explore/types/explore';
 
 const read = (href: string) => {
   const { pathname, searchParams } = new URL(href, 'https://kataar.invalid');

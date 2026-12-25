@@ -1,12 +1,7 @@
 import { expect, it } from 'vitest';
 import { HOLD_SECONDS } from '@/modules/landing/constants/example-house';
-import {
-  openSale,
-  type Sale,
-  type SaleAction,
-  seatsThat,
-  sell,
-} from '@/modules/landing/helpers/sale';
+import { openSale, seatsThat, sell } from '@/modules/landing/helpers/sale';
+import type { Sale, SaleAction } from '@/modules/landing/types/helpers';
 
 const after = (sale: Sale, ...actions: SaleAction[]) => actions.reduce(sell, sale);
 const free = seatsThat(openSale(), 'free')[0]!;

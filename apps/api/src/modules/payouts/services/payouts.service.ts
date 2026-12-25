@@ -12,9 +12,9 @@ import {
   PERMISSION,
 } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { JOURNAL_ENTRY_KIND } from '@/common/constants/ledger.js';
-import { DB, type Db, oneRow, type Tx } from '@/common/db/db.js';
+import { DB, oneRow } from '@/common/db/db.js';
 import {
   events,
   organization,
@@ -23,6 +23,8 @@ import {
   payouts,
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db, Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { untilDone } from '@/common/workflows/until-done.js';
 import { WorkflowRuntime } from '@/common/workflows/workflows.module.js';
@@ -30,8 +32,8 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { payoutPostings, payoutReturnedPostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
 import { TRANSFER_OUTCOME } from '@/modules/payments/constants/transfers.js';
-import type { TransferAnswer } from '@/modules/payments/providers/razorpay-route.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
+import type { TransferAnswer } from '@/modules/payments/types/providers.js';
 import {
   canReceive,
   isCooling,
@@ -41,11 +43,7 @@ import {
 } from '@/modules/payouts/domain/payout-rules.js';
 import { PayoutAccountsService } from '@/modules/payouts/services/payout-accounts.service.js';
 import { owedByEvent, owedElsewhere } from '@/modules/payouts/services/shares.js';
-
-interface PayoutOrder {
-  orgId: string;
-  payoutId: string;
-}
+import type { PayoutOrder } from '@/modules/payouts/types/services.js';
 
 const LISTED_PAYOUTS = 50;
 

@@ -1,9 +1,10 @@
 import type { CheckoutView, HoldView, Json, RefundStatus } from '@kataar/shared';
 import type { EventDetails, EventSummary, TicketLine } from '@/common/types/event';
 import type { CheckoutState } from '@/modules/checkout/constants/checkout';
-import type { Problem } from '@/modules/checkout/helpers/says';
+import type { Problem } from '@/modules/checkout/types/helpers';
 
 export type Hold = Json<HoldView>;
+
 export type Checkout = Json<CheckoutView>;
 
 export interface CheckoutScreenProps {

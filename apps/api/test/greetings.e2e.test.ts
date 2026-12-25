@@ -13,9 +13,10 @@ import type {
 } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { VIDEOS_ARE_ON } from '@/common/constants/media.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Db } from '@/common/types/db.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { FileQueue } from '@/worker/services/file-queue.js';

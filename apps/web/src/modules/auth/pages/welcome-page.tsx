@@ -11,6 +11,7 @@ import { Field } from '@/common/components/field';
 import { TextLink } from '@/common/components/text-link';
 import { Waiting } from '@/common/components/waiting';
 import { BUTTON_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
@@ -37,7 +38,7 @@ export const WelcomePage = () => {
   const signedOut = account === null;
   useEffect(() => {
     if (signedOut) {
-      window.location.replace(loginPath('/dashboard'));
+      window.location.replace(loginPath(ROUTE.DASHBOARD));
     }
   }, [signedOut]);
   if (!account) {
@@ -64,7 +65,7 @@ export const WelcomePage = () => {
         await createOrganization(name.trim(), slug);
       },
       storeOpened(name.trim()),
-      { leave: () => window.location.assign('/dashboard') },
+      { leave: () => window.location.assign(ROUTE.DASHBOARD) },
     );
   };
   const first = account.organizations.length === 0;
@@ -73,7 +74,7 @@ export const WelcomePage = () => {
       title={TITLE}
       progress={PROGRESS}
       error={error}
-      footer={first ? <ForBuyers /> : <TextLink href="/dashboard">Back</TextLink>}
+      footer={first ? <ForBuyers /> : <TextLink href={ROUTE.DASHBOARD}>Back</TextLink>}
     >
       <form onSubmit={submit} className="grid gap-5">
         {/* Someone who logged in with a code before signing up has not told us yet */}

@@ -11,7 +11,7 @@ import {
   typeChoices,
   viewOf,
 } from '@/modules/explore/helpers/page';
-import type { Counts, Filters } from '@/modules/explore/types';
+import type { Counts, Filters } from '@/modules/explore/types/explore';
 
 const counts = (more: Partial<Counts> = {}): Counts => ({
   total: 50,

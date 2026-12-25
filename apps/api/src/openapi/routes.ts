@@ -14,35 +14,10 @@ import { EventRoomController } from '@/modules/rooms/controllers/rooms.controlle
 import { OrdersController } from '@/modules/sales/controllers/orders.controller.js';
 import { ReportsController } from '@/modules/sales/controllers/reports.controller.js';
 import { ShowsController } from '@/modules/sales/controllers/shows.controller.js';
-import { csv, id, nothing, type Schema } from '@/openapi/schema.js';
+import { csv, id, nothing } from '@/openapi/schema.js';
 import * as s from '@/openapi/schemas.js';
+import type { About, Route } from '@/openapi/types/openapi.js';
 import { newVisit } from '@/openapi/visit.js';
-
-interface Described {
-  /** The class the request is checked with, and what it says. */
-  dto: abstract new (...args: never[]) => object;
-  schema: Schema<never>;
-}
-interface About<T> {
-  /** `group.method`, as in the SDK. */
-  name: `${string}.${string}`;
-  summary: string;
-  description?: string;
-  /** Ids in the query that a pipe checks instead of a class. */
-  queryIds?: string[];
-  query?: Omit<Described, 'schema'> & { schema: { json: Record<string, unknown> } };
-  body?: Omit<Described, 'schema'> & { schema: { json: Record<string, unknown> } };
-  /** The request may come without a body at all. */
-  bodyIsOptional?: true;
-  /** Statuses besides the usual one, with the same answer. */
-  alsoStatus?: number;
-  answer: Schema<T>;
-}
-export interface Route extends Omit<About<never>, 'answer'> {
-  controller: abstract new (...args: never[]) => object;
-  handler: string;
-  answer: { json: Record<string, unknown> };
-}
 
 /** Its address, method and status come from the controller, and the answer must be exactly what the controller gives. */
 const route = <C extends object, K extends keyof C & string>(

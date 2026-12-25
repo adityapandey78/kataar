@@ -2,11 +2,7 @@ import { daysOf, HOUR_CYCLE, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { addDays } from '@/common/helpers/calendar';
 import { eventDate, formatDay, plural } from '@/common/helpers/format';
 import { isOver } from '@/common/helpers/show-state';
-
-interface Times {
-  startsAt: string;
-  endsAt: string | null;
-}
+import type { Listed, Times } from '@/common/types/helpers';
 
 /** About eleven months. From then on, the same date without its year could be the one that comes first. */
 export const FAR_DAYS = 335;
@@ -73,11 +69,6 @@ export const timeOnDay = (event: Times, timeZone: string): string => {
   const { first, last } = daysOf(event, timeZone);
   const { time } = eventDate(event.startsAt, timeZone);
   return first === last ? time : `${time}, to ${inWords(last, { year: false })}`;
-};
-
-type Listed = Times & {
-  venue: { timezone: string };
-  series: { dates: number; times: number } | null;
 };
 
 /** " and 11 more dates", after when the one is that stands there. */

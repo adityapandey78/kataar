@@ -1,16 +1,4 @@
-export interface Queue {
-  /** Not called yet. */
-  waiting: number;
-  /** Choosing seats now. */
-  inside: number;
-  /** Called a moment ago and not here yet. */
-  expected: number;
-  placesLeft: number;
-  /** People a second, as far as we know what the API can take. */
-  rate: number;
-  /** The p99 of the slowest API process for this event, 0 when nobody is holding seats. Null when no API reports the event. */
-  slowestHoldMs: number | null;
-}
+import type { Queue } from './types/gate.ts';
 
 export const FIRST_RATE = 10;
 /** Buyers who may choose seats for one event at the same time. */

@@ -7,19 +7,17 @@ import { NothingYet, Panel, Rows, RowsBlank } from '@/common/components/panel';
 import { SecretOnce } from '@/common/components/secret-once';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { ROUTE } from '@/common/constants/routes';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { WebhookForm } from '@/modules/settings/components/webhook-form';
 import { addressAdded } from '@/modules/settings/helpers/says';
 import { EVENT_NAMES, howItIsDoing, withoutScheme } from '@/modules/settings/helpers/webhook-words';
-import {
-  createWebhook,
-  webhooksQuestion,
-  type Webhook,
-} from '@/modules/settings/services/webhooks-api';
+import { createWebhook, webhooksQuestion } from '@/modules/settings/services/webhooks-api';
+import type { Webhook } from '@/modules/settings/types/services';
 
-export const webhookPath = (id: string) => `/dashboard/settings/developers/webhooks/${id}`;
+export const webhookPath = (id: string) => `${ROUTE.DEVELOPERS}/webhooks/${id}`;
 
 export const Webhooks = () => {
   const router = useRouter();

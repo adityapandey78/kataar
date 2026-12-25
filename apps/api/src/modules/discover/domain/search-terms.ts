@@ -15,16 +15,7 @@ import {
   wordAt,
   wordsOf,
 } from '@kataar/shared';
-
-/** One thing that an event must have to be found: the text itself in one of its names, or what the text means. */
-export interface SearchTerm {
-  /** Only letters and digits, and a space within the name of a city or state. */
-  text: string;
-  /** What the event's city can be called, in small letters. */
-  places: string[];
-  types: EventType[];
-  categories: EventCategory[];
-}
+import type { Kind, SearchTerm } from '@/modules/discover/types/domain.js';
 
 /** For somebody who pastes a page. Nobody types so many. */
 const MOST_TERMS = 8;
@@ -176,12 +167,6 @@ const kindsOf = (
     ),
   };
 };
-
-export interface Kind {
-  category: EventCategory;
-  /** Null: all of the category. */
-  type: EventType | null;
-}
 
 /** The kinds that somebody may mean who is still typing, the closest first. A whole category stands before its types. */
 export const kindsLike = (words: string[]): Kind[] => {

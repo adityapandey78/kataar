@@ -1,14 +1,5 @@
 import type { AvailabilityDelta } from '../contracts/availability.ts';
-
-/**
- * What is free for one event: a bit per seat (1 = free; seat 0 in the highest bit of the first byte, as Valkey's
- * SETBIT stores them), places left per standing section, and the batches that have no ticket left.
- */
-export interface AvailabilityState {
-  seats: Uint8Array;
-  places: Record<string, number>;
-  fullBatches: string[];
-}
+import type { AvailabilityState } from '../types/helpers.ts';
 
 export const isFreeAt = (seats: Uint8Array, index: number): boolean =>
   ((seats[index >> 3] ?? 0) & bitOf(index)) !== 0;

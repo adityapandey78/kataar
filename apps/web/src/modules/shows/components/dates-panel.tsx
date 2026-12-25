@@ -1,50 +1,33 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { EVENT_STATUS, type HourCycle } from '@kataar/shared';
+import { EVENT_STATUS } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { People, Plus } from '@/common/components/icons';
 import { Panel, Rows } from '@/common/components/panel';
 import { ShowLabel } from '@/common/components/show-label';
 import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
+import { ROUTE } from '@/common/constants/routes';
 import { weekday } from '@/common/helpers/calendar';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCount, plural } from '@/common/helpers/format';
 import { wallClock } from '@/common/helpers/wall-clock';
 import { useAction } from '@/common/hooks/use-action';
-import type { Show } from '@/common/services/sales';
+import type { Show } from '@/common/types/services';
 import { SaveOrCancel } from '@/modules/shows/components/in-place';
 import { SeriesFields } from '@/modules/shows/components/series-fields';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
-import { comingDates, type Dates } from '@/modules/shows/helpers/dates';
+import { comingDates } from '@/modules/shows/helpers/dates';
 import { isEmpty, only } from '@/modules/shows/helpers/event-form';
-import { dateLike, type DateTimes } from '@/modules/shows/helpers/form-times';
+import { dateLike } from '@/modules/shows/helpers/form-times';
 import { datesAdded, onSale } from '@/modules/shows/helpers/says';
-import {
-  type DatesForm,
-  datesErrors,
-  datesOf,
-  momentOf,
-  NO_DATES,
-} from '@/modules/shows/helpers/series-form';
+import { datesErrors, datesOf, momentOf, NO_DATES } from '@/modules/shows/helpers/series-form';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
+import type { DatesPanelProps } from '@/modules/shows/types/components';
+import type { DatesForm } from '@/modules/shows/types/helpers';
 
 /** The next ones and the one that is open. The others are one press away. */
 const ROWS_AT_FIRST = 6;
-
-interface Props {
-  /** The date whose page it is. */
-  show: Show;
-  doorsAt: string | null;
-  /** Null for an event with one date, and until they are here. */
-  dates: Dates | null;
-  now: string;
-  mayChange: boolean;
-  hourCycle: HourCycle;
-  onAdd(dates: DateTimes[]): Promise<unknown>;
-  /** Puts every draft among the coming dates on sale. */
-  onPublish(draftId: string): Promise<unknown>;
-}
 
 /** The dates of an event, each with its own sales, and the way to more of them. */
 export const DatesPanel = ({
@@ -56,7 +39,7 @@ export const DatesPanel = ({
   hourCycle,
   onAdd,
   onPublish,
-}: Props) => {
+}: DatesPanelProps) => {
   const [adding, setAdding] = useState(false);
   const [showsAll, setShowsAll] = useState(false);
   const { form, opener } = useInPlace(adding);
@@ -145,9 +128,7 @@ export const DatesPanel = ({
         <p className="mt-4 text-[0.9375rem] text-mute">
           Selling a season pass as well? Add it as one more event in this series. It has its own
           number of places.{' '}
-          <ActionLink href={`/dashboard/shows/new?passFor=${show.id}`}>
-            Add a season pass
-          </ActionLink>
+          <ActionLink href={`${ROUTE.NEW_EVENT}?passFor=${show.id}`}>Add a season pass</ActionLink>
         </p>
       )}
     </Panel>
@@ -159,7 +140,7 @@ const DateRow = ({ show, now, isOpen }: { show: Show; now: string; isOpen: boole
   return (
     <li>
       <Link
-        href={`/dashboard/shows/${id}`}
+        href={`${ROUTE.EVENTS}/${id}`}
         aria-current={isOpen ? 'page' : undefined}
         className={`row-link grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem] ${isOpen ? 'font-bold' : ''}`}
       >
@@ -190,7 +171,7 @@ const AddDates = ({
   hourCycle,
   onAdd,
   onClose,
-}: Pick<Props, 'show' | 'doorsAt' | 'now' | 'hourCycle' | 'onAdd'> & {
+}: Pick<DatesPanelProps, 'show' | 'doorsAt' | 'now' | 'hourCycle' | 'onAdd'> & {
   ref: ReturnType<typeof useInPlace>['form'];
   onClose(): void;
 }) => {

@@ -8,6 +8,7 @@ import { Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { EMPTY_REASON } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -19,10 +20,10 @@ export const VenuesPage = () => {
   const mayChange = can(PERMISSION.CATALOG_WRITE);
   return (
     <Page>
-      <BackLink href="/dashboard/shows">All events</BackLink>
+      <BackLink href={ROUTE.EVENTS}>All events</BackLink>
       <PageTitle>Venues</PageTitle>
       {mayChange && (
-        <ButtonLink href="/dashboard/shows/venues/new" className="mb-8">
+        <ButtonLink href={ROUTE.NEW_VENUE} className="mb-8">
           Add a venue
         </ButtonLink>
       )}
@@ -54,7 +55,7 @@ export const VenuesPage = () => {
                     .join('. ')}
                   action={
                     <ActionLink
-                      href={`/dashboard/shows/venues/${id}`}
+                      href={`${ROUTE.VENUES}/${id}`}
                       aria-label={`${toDraw ? 'Draw the map of' : 'Open'} ${name}`}
                     >
                       {toDraw ? 'Draw the map' : 'Open'}

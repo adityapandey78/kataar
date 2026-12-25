@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BatchChange } from '@kataar/shared';
 import {
-  type AroundBatches,
   batchErrors,
   batchesInWords,
   batchesToSend,
-  type BatchRow,
   edited,
   firstRows,
   lessInWords,
@@ -14,6 +12,7 @@ import {
   under,
   withRow,
 } from '@/modules/shows/helpers/batch-form';
+import type { AroundBatches, BatchRow } from '@/modules/shows/types/helpers';
 
 const timezone = 'Asia/Kolkata';
 const at = (day: string, time: string) => Date.parse(`2027-01-${day}T${time}:00+05:30`);

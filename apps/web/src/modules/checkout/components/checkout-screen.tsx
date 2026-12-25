@@ -7,6 +7,7 @@ import { Loader } from '@/common/components/loader';
 import { Queue } from '@/common/components/queue';
 import { placeOf, TicketObject } from '@/common/components/ticket';
 import { BUTTON_TONE, TICKET_STOCK } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatCountdown, formatMoney, plural } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { linesInWords } from '@/common/helpers/seat-words';
@@ -19,7 +20,7 @@ import { CHECKOUT_STATE } from '@/modules/checkout/constants/checkout';
 import { LONG_CONFIRMATION_MS, URGENT } from '@/modules/checkout/constants/timing';
 import { refundWords } from '@/modules/checkout/helpers/refund-words';
 import { OFFLINE } from '@/modules/checkout/helpers/says';
-import type { CheckoutScreenProps } from '@/modules/checkout/types';
+import type { CheckoutScreenProps } from '@/modules/checkout/types/checkout';
 
 export const CheckoutScreen = (props: CheckoutScreenProps) => {
   const { event, lines, state } = props;
@@ -122,7 +123,7 @@ const Status = (props: CheckoutScreenProps) => {
     case CHECKOUT_STATE.REFUNDING:
       return (
         <Outcome {...refundWords(props.refund, props.storeName, event.cancelled)}>
-          <ButtonLink href="/tickets">My tickets</ButtonLink>
+          <ButtonLink href={ROUTE.MY_TICKETS}>My tickets</ButtonLink>
         </Outcome>
       );
     case CHECKOUT_STATE.CANCELLED:
@@ -138,7 +139,7 @@ const Status = (props: CheckoutScreenProps) => {
                 body: 'Its tickets no longer work. The refund is under My tickets.',
               })}
         >
-          <ButtonLink href="/tickets">My tickets</ButtonLink>
+          <ButtonLink href={ROUTE.MY_TICKETS}>My tickets</ButtonLink>
         </Outcome>
       );
   }

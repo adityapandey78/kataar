@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { Picture } from '@kataar/shared';
 import { ART } from '@/common/components/poster-art';
 import { PosterPicture } from '@/common/components/poster-picture';
 import { fitType, INK_STRIP, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
+import type { PosterProps } from '@/common/types/components';
 
 const FACES = {
   fat: { className: 'font-display tracking-[-0.03em]', glyph: 0.56, leading: 0.94 },
@@ -13,19 +13,8 @@ const FACES = {
   },
 };
 
-interface Props {
-  seed: string;
-  /** Leave out for art alone. */
-  name?: string;
-  /** The organizer's own. It lies on the artwork, and then nothing is printed on that. */
-  picture?: Picture | null;
-  /** Show only the strip of the poster worth showing in a small or wide space. */
-  strip?: boolean;
-  className?: string;
-}
-
 /** Artwork printed from the event's id: the same event always gets the same poster. */
-export const Poster = ({ seed, name, picture, strip = false, className = '' }: Props) => {
+export const Poster = ({ seed, name, picture, strip = false, className = '' }: PosterProps) => {
   const art = ART[pick(seed, ART.length)]!;
   const ink = paletteFor(seed);
   const face = FACES[art.type.face];

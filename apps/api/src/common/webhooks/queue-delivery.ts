@@ -1,10 +1,6 @@
-import type { Tx } from '@/common/db/db.js';
 import { webhookDeliveries, webhookQueue } from '@/common/db/schema/index.js';
-
-type NewDelivery = Pick<
-  typeof webhookDeliveries.$inferInsert,
-  'orgId' | 'endpointId' | 'eventId' | 'type' | 'isRepeat' | 'body' | 'createdAt'
->;
+import type { Tx } from '@/common/types/db.js';
+import type { NewDelivery } from '@/common/types/webhooks.js';
 
 /** Writes a message down to be sent at once. Null when this address already has this event. */
 export const queueDelivery = async (tx: Tx, delivery: NewDelivery) => {

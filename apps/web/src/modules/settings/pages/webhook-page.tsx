@@ -11,6 +11,7 @@ import { Strokes } from '@/common/components/strokes';
 import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -21,11 +22,11 @@ import { hostOf, withoutScheme } from '@/modules/settings/helpers/webhook-words'
 import {
   removeWebhook,
   updateWebhook,
-  type Webhook,
   webhookQuestion,
 } from '@/modules/settings/services/webhooks-api';
+import type { Webhook } from '@/modules/settings/types/services';
 
-const DEVELOPERS = '/dashboard/settings/developers';
+const DEVELOPERS = ROUTE.DEVELOPERS;
 
 export const WebhookPage = ({ id }: { id: string }) => {
   return useAccount().can(PERMISSION.WEBHOOK_MANAGE) ? (

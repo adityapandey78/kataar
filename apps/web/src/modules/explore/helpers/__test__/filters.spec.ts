@@ -11,7 +11,7 @@ import {
   setFilters,
   writeFilters,
 } from '@/modules/explore/helpers/filters';
-import type { Filters } from '@/modules/explore/types';
+import type { Filters } from '@/modules/explore/types/explore';
 
 /** Wednesday 23 December 2026, half past midnight in India, where it is still Tuesday in UTC. */
 const WEDNESDAY = Date.parse('2026-12-22T19:00:00Z');

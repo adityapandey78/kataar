@@ -1,4 +1,5 @@
 import { TextLink } from '@/common/components/text-link';
+import { ROUTE } from '@/common/constants/routes';
 
 /** What every list can promise, and where its rules stand. */
 export const ListFoot = () => (
@@ -8,7 +9,7 @@ export const ListFoot = () => (
       left&quot; is a count and not a push.
     </p>
     <p>
-      <TextLink href="/explore/how">How we order events</TextLink>
+      <TextLink href={ROUTE.HOW_EXPLORE_WORKS}>How we order events</TextLink>
     </p>
   </footer>
 );

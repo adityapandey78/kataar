@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
 import { EMPTY_REASON, EMPTY_SIZE, type EmptyReason } from '@/common/constants/looks';
 
-/** Why there is nothing: nothing yet, nothing that matches, nothing left to do, or not for this person. */
-type Line = EmptyReason;
-
 const SIZES = {
   page: 'text-[clamp(3.75rem,10vw,9rem)]',
   part: 'text-[clamp(2.75rem,12vw,4rem)] lg:text-[5rem]',
@@ -12,7 +9,7 @@ const SIZES = {
 interface Props {
   title: string;
   /** Says at a glance why it is empty. Left out with a `picture`, and in a panel beside other content. */
-  line?: Line;
+  line?: EmptyReason;
   /** An object of its own, for the first visit to its place. */
   picture?: ReactNode;
   as?: 'h1' | 'h2';
@@ -71,7 +68,7 @@ export const Empty = ({
 const STROKES = Array.from({ length: 40 }, (_, place) => place);
 const inGap = (place: number) => place >= 15 && place < 25;
 
-const stands = (line: Line, place: number): boolean => {
+const stands = (line: EmptyReason, place: number): boolean => {
   switch (line) {
     case EMPTY_REASON.NOTHING_YET:
       return false;
@@ -84,7 +81,7 @@ const stands = (line: Line, place: number): boolean => {
 };
 
 /** The brand's line of 40. Decorative: the title says the same. */
-const Strokes40 = ({ of: line }: { of: Line }) => {
+const Strokes40 = ({ of: line }: { of: EmptyReason }) => {
   return (
     <svg aria-hidden viewBox="0 -3 237 23" className="mb-7 block w-full max-w-md overflow-visible">
       <g fill="currentColor" opacity={line === EMPTY_REASON.NOT_ALLOWED ? 0.5 : 1}>

@@ -2,20 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { UPLOAD_STEP } from '@/common/constants/progress';
 import { messageOf } from '@/common/services/api';
-import type { Progress } from '@/common/services/send-file';
-
-export interface FileUpload {
-  progress: Progress | null;
-  error: string | null;
-  send(file: File): Promise<void>;
-  stop(): void;
-}
-
-interface Way<Result> {
-  /** What can be said against a file before it is sent. At once, if it can be. */
-  problemOf(file: File): string | null | Promise<string | null>;
-  send(file: File, signal: AbortSignal, onProgress: (progress: Progress) => void): Promise<Result>;
-}
+import type { FileUpload, Way } from '@/common/types/hooks';
+import type { Progress } from '@/common/types/services';
 
 /** Files on their way to us, one for each `place` in a form. They go on while the form around them shows another step, and end with the page. */
 export const useFileUploads = <Result>(

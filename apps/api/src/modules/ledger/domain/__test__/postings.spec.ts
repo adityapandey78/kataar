@@ -6,12 +6,12 @@ import {
   bookingFeePostings,
   bookingFeeReversalPostings,
   paymentToRefundPostings,
-  type Posting,
   refundPaidPostings,
   salePostings,
   saleReversalPostings,
   splitSale,
 } from '@/modules/ledger/domain/postings.js';
+import type { Posting } from '@/modules/ledger/types/domain.js';
 
 const anyTotal = fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER });
 const anyFeeBps = fc.integer({ min: 0, max: MAX_PLATFORM_FEE_BPS });

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { AuditEventInput } from '@/common/audit/audit.types.js';
-import type { Tx } from '@/common/db/db.js';
 import { auditEvents } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { AuditEventInput } from '@/common/types/audit.js';
+import type { Tx } from '@/common/types/db.js';
 
 @Injectable()
 export class AuditService {

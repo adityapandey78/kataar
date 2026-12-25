@@ -1,13 +1,12 @@
-import type { BatchTimes } from '@/modules/inventory/domain/batches.js';
+import type {
+  BatchTimes,
+  CountedBatch,
+  Opening,
+  Stretch,
+} from '@/modules/inventory/types/domain.js';
 
 /** A pause this short is none. The gate hears of an opening up to two seconds late, and takes back a draw only while it is more than five away (`CLOCKS_APART_MS`). */
 const SHORT_PAUSE_MS = 10_000;
-
-/** A time in which at least one ticket type is on sale. In milliseconds: the first can begin before all time, and the last has no end. */
-interface Stretch {
-  from: number;
-  to: number;
-}
 
 /**
  * When an event sells something, by the batches of each of its ticket types. Each stretch begins where nothing was on sale, so
@@ -41,18 +40,6 @@ const ofBatches = (opening: number, batches: BatchTimes[]): Stretch[] => {
     return stretch.to > stretch.from ? [stretch] : [];
   });
 };
-
-export interface CountedBatch extends BatchTimes {
-  /** Somebody holds tickets of it, which can come back. Asked only of one that is full. */
-  isHeld: boolean;
-}
-
-interface Opening {
-  /** Null: since the event is on sale. */
-  at: Date | null;
-  /** Nobody can have bought before it. */
-  isFirst: boolean;
-}
 
 /**
  * The opening that counts now, for the waiting room and for whoever wants to hold tickets: of the stretch we are in, or of the next one. While somebody holds

@@ -3,27 +3,7 @@ import { Poster } from '@/common/components/poster';
 import { randomFrom } from '@/common/helpers/poster-seed';
 import { QUEUE_SCENE, type QueueScene } from '@/modules/event/constants/waiting-room';
 import { STROKES, strokesFor } from '@/modules/event/helpers/line';
-
-/**
- * `crowd`: nobody has a place yet, and the show is behind them. `line`: everyone in order, the show at the far end. `open`:
- * nobody is left in between.
- */
-export type Scene = QueueScene;
-
-interface Props {
-  seed: string;
-  scene: Scene;
-  /** People between the buyer and the show. */
-  ahead?: number;
-  /** The buyer is one of them, in pink. */
-  joined?: boolean;
-  soldOut?: boolean;
-}
-
-interface Place {
-  x: number;
-  size: number;
-}
+import type { LinePictureProps, Place } from '@/modules/event/types/components';
 
 // The drawing is 600 by 200. Everything in it shrinks towards one point: eye level, on the right edge
 const WIDTH = 600;
@@ -64,7 +44,7 @@ const crowdOf = (seed: string): Place[] => {
 const moveTo = ({ x, size }: Place) =>
   `translate(${round(x)}px, ${round(EYE_LEVEL * (1 - size))}px) scale(${round(size)})`;
 
-const doorway = (scene: Scene, reach: number): string => {
+const doorway = (scene: QueueScene, reach: number): string => {
   switch (scene) {
     case QUEUE_SCENE.CROWD:
       return `scale(${BEHIND_CROWD})`;
@@ -75,7 +55,7 @@ const doorway = (scene: Scene, reach: number): string => {
   }
 };
 
-const yourPlace = (scene: Scene, joined: boolean): Place => {
+const yourPlace = (scene: QueueScene, joined: boolean): Place => {
   if (!joined) {
     return { x: -30, size: 1 };
   } // just outside, to walk in from there
@@ -87,7 +67,7 @@ const yourPlace = (scene: Scene, joined: boolean): Place => {
  * go in. Only for the eye: what it shows is also written beside it. Redrawn when the line moves, not with every second.
  */
 export const LinePicture = memo(
-  ({ seed, scene, ahead = LONG, joined = false, soldOut = false }: Props) => {
+  ({ seed, scene, ahead = LONG, joined = false, soldOut = false }: LinePictureProps) => {
     const reach = strokesFor(ahead);
     const crowd = crowdOf(seed);
     const you = yourPlace(scene, joined);

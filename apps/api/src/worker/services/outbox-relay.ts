@@ -1,9 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Producer, stringSerializers } from '@platformatic/kafka';
 import { asc, inArray, sql } from 'drizzle-orm';
-import { DB, type Db } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { outboxEvents } from '@/common/db/schema/index.js';
 import { BOOKING_EVENTS_TOPIC } from '@/common/events/domain-events.js';
+import type { Db } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
 

@@ -13,6 +13,7 @@ const VOLUME = 0.047;
 const IDLE_MS = 20_000;
 /** Not under `kataar:`, which signing out clears: this belongs to the device and not to the person. */
 const KEY = 'kataar-sound';
+const SOUND_SETTING = { ON: 'on', OFF: 'off' } as const;
 /** Set by a page while the entry code shows or a payment window is open. */
 const QUIET = '[data-quiet]';
 
@@ -31,7 +32,7 @@ export const soundIsOn = (): boolean => {
   try {
     const chosen = localStorage.getItem(KEY);
     if (chosen !== null) {
-      return chosen === 'on';
+      return chosen === SOUND_SETTING.ON;
     }
   } catch {
     // Storage is switched off, and nobody has chosen yet
@@ -42,7 +43,7 @@ export const soundIsOn = (): boolean => {
 
 export const setSound = (on: boolean): void => {
   try {
-    localStorage.setItem(KEY, on ? 'on' : 'off');
+    localStorage.setItem(KEY, on ? SOUND_SETTING.ON : SOUND_SETTING.OFF);
     unstored = null;
   } catch {
     unstored = on;

@@ -1,8 +1,5 @@
 import type { PeopleList } from '@/modules/shows/constants/form';
-interface Named {
-  name: string;
-  role: string | null;
-}
+import type { Named } from '@/modules/shows/types/components';
 
 const inWords = (people: Named[]) =>
   people

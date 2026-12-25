@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Message } from '@/common/helpers/toast';
 import { ApiError, NoAnswer } from '@/common/services/api';
+import type { Message } from '@/common/types/helpers';
 import { changeSays, noAccountYet, whyNotChanged, whyNotSent } from '@/modules/money/helpers/says';
 
 const refused = (reason?: string) => new ApiError(422, 'payout_account.refused', 'x', { reason });

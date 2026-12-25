@@ -1,13 +1,6 @@
 'use client';
 import { useState } from 'react';
-import {
-  BATCH_CHANGE,
-  type BatchChange,
-  EVENT_ERROR,
-  type HourCycle,
-  type Json,
-  type TicketBatch,
-} from '@kataar/shared';
+import { BATCH_CHANGE, type BatchChange, EVENT_ERROR } from '@kataar/shared';
 import { BatchList } from '@/common/components/batch-list';
 import { Field } from '@/common/components/field';
 import { Notice } from '@/common/components/notice';
@@ -18,16 +11,12 @@ import { formatCount, formatDay } from '@/common/helpers/format';
 import { wallClock } from '@/common/helpers/wall-clock';
 import { useAction } from '@/common/hooks/use-action';
 import { ApiError } from '@/common/services/api';
-import type { Sales } from '@/common/services/sales';
 import { BatchFields } from '@/modules/shows/components/batch-fields';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import {
   asItStays,
   batchErrors,
   batchesToSend,
-  type BatchOnSale,
-  type BatchRow,
-  type ChangedBatch,
   lessInWords,
   onlyTimesInWords,
   onSaleInWords,
@@ -39,20 +28,11 @@ import { isEmpty, only, placesOf } from '@/modules/shows/helpers/event-form';
 import { buyersPay, minorToPrice, priceToMinor } from '@/modules/shows/helpers/price';
 import { batchesSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-
-type BatchSales = Sales['batches'][number];
-type Batch = Json<TicketBatch>;
-
-interface Props {
-  sales: Sales;
-  mayChange: boolean;
-  hourCycle: HourCycle;
-  /** `seen`: as they were when the form was opened. */
-  onSave(ticketType: string, seen: Batch[], batches: ChangedBatch[]): Promise<unknown>;
-}
+import type { BatchesPanelProps, BatchSales, TypedBatches } from '@/modules/shows/types/components';
+import type { BatchOnSale, BatchRow } from '@/modules/shows/types/helpers';
 
 /** What each batch has sold, and a form to change what still can: all of one to come, and the number and end of one that is on sale. */
-export const BatchesPanel = ({ sales, ...rest }: Props) => {
+export const BatchesPanel = ({ sales, ...rest }: BatchesPanelProps) => {
   if (sales.batches.length === 0) {
     return null;
   }
@@ -69,19 +49,13 @@ export const BatchesPanel = ({ sales, ...rest }: Props) => {
   );
 };
 
-interface TypedBatches {
-  rows: BatchRow[];
-  lastPrice: string;
-  seen: BatchSales[];
-}
-
 const TicketType = ({
   batches,
   sales,
   mayChange,
   hourCycle,
   onSave,
-}: Props & { batches: BatchSales[] }) => {
+}: BatchesPanelProps & { batches: BatchSales[] }) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<TypedBatches | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());

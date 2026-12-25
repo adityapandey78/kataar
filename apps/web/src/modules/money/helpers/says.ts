@@ -6,15 +6,17 @@ import {
   PAYOUT_DELAY_DAYS,
   PAYOUTS_ERROR,
 } from '@kataar/shared';
-import type { Told } from '@/common/components/notice';
 import { SIGN } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { formatMoney } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
 import { type ApiError, isUnanswered, messageOf } from '@/common/services/api';
+import type { Told } from '@/common/types/components';
+import type { Says } from '@/common/types/helpers';
 import { coolingEndsText } from '@/modules/money/helpers/outlook';
-import type { Account } from '@/modules/money/services/payouts-api';
+import type { NotTaken } from '@/modules/money/types/helpers';
+import type { Account } from '@/modules/money/types/services';
 
-export const PAYOUTS = '/dashboard/money/payouts';
+export const PAYOUTS = ROUTE.PAYOUTS;
 
 const unsure = {
   words: 'We could not tell if they were sent',
@@ -59,9 +61,6 @@ export const changeSays = (to: string, from: string): Says => {
     unsure,
   };
 };
-
-/** `look`: they have to look at Payouts before they do anything else. */
-export type NotTaken = Told & { look?: boolean };
 
 const UNSURE: NotTaken = { title: 'We could not tell', text: unsure.reason, look: true };
 const theySaid = ({ details: { reason } }: ApiError) =>

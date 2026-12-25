@@ -5,6 +5,7 @@ import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Waiting } from '@/common/components/waiting';
 import { EMPTY_REASON, EMPTY_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { qrPath } from '@/common/helpers/qr';
 import { isOver } from '@/common/helpers/show-state';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -46,7 +47,7 @@ export const TicketPage = ({ storeSlug, ticketId }: { storeSlug: string; ticketI
             size={EMPTY_SIZE.PART}
             line={EMPTY_REASON.NOT_ALLOWED}
             title="This ticket is not in your account"
-            action={<ButtonLink href="/tickets">All your tickets</ButtonLink>}
+            action={<ButtonLink href={ROUTE.MY_TICKETS}>All your tickets</ButtonLink>}
           >
             It may be under another email address. You are signed in as{' '}
             <strong className="break-words text-ink">{wallet.email}</strong>.

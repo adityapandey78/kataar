@@ -10,13 +10,12 @@ import {
   assertStillToCome,
   assertTimesFit,
   classify,
-  type EventTimes,
   limited,
   nextStatusOnPublish,
-  type TicketTypeSpec,
   validateEventSettings,
   validateTicketTypes,
 } from '@/modules/catalog/domain/event-rules.js';
+import type { EventTimes, TicketTypeSpec } from '@/modules/catalog/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
 const tt = (

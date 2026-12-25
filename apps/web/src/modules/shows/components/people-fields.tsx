@@ -11,23 +11,19 @@ import {
 import { Field } from '@/common/components/field';
 import { Back, Trash } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
-import type { FileUpload } from '@/common/hooks/use-file-upload';
 import { PosterField } from '@/modules/shows/components/poster-field';
 import { PEOPLE_LIST } from '@/modules/shows/constants/form';
-import type { Errors } from '@/modules/shows/helpers/event-form';
 import {
   changePerson,
   movePerson,
   newPerson,
-  type PeopleForm,
-  type PeopleKind,
-  type PersonForm,
   putPersonBack,
   withoutPerson,
 } from '@/modules/shows/helpers/people-form';
 import { personRemoved } from '@/modules/shows/helpers/says';
-import type { PictureUploads } from '@/modules/shows/hooks/use-picture-upload';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
+import type { PeopleFieldsProps, PersonProps } from '@/modules/shows/types/components';
+import type { PeopleKind, PersonForm } from '@/modules/shows/types/helpers';
 
 const LISTS = {
   performers: {
@@ -48,18 +44,8 @@ const LISTS = {
   },
 } as const;
 
-interface Props {
-  people: PeopleForm;
-  /** By the key of an entry. */
-  pictures: PictureUploads;
-  errors: Errors;
-  /** Takes a function, because "Undo" comes back to what was typed meanwhile. */
-  onChange(change: (now: PeopleForm) => PeopleForm): void;
-  leaveField?(field: string): void;
-}
-
 /** Who is on stage, in the order of the bill, and who pays for it. */
-export const PeopleFields = (props: Props) => {
+export const PeopleFields = (props: PeopleFieldsProps) => {
   const { performers, sponsors } = props.people;
   return (
     <>
@@ -85,7 +71,7 @@ const PeopleList = ({
   errors,
   onChange,
   leaveField,
-}: Props & { kind: PeopleKind }) => {
+}: PeopleFieldsProps & { kind: PeopleKind }) => {
   const { title, hint, one, most } = LISTS[kind];
   const list = people[kind];
   const entries = useRef<HTMLUListElement>(null);
@@ -154,19 +140,6 @@ const PeopleList = ({
 };
 
 const calledOr = ({ name }: PersonForm, number: string) => name.trim() || number;
-
-interface PersonProps extends Pick<Props, 'errors' | 'leaveField'> {
-  kind: PeopleKind;
-  person: PersonForm;
-  /** The name, or a number until there is one. */
-  called: string;
-  place: number;
-  isLast: boolean;
-  upload: FileUpload;
-  onChange(part: Partial<PersonForm>): void;
-  onMove(by: -1 | 1): void;
-  onRemove(): void;
-}
 
 const Person = ({
   kind,

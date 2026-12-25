@@ -2,24 +2,9 @@
 
 import { createContext, type CSSProperties, type ReactNode, use, useMemo, useState } from 'react';
 import { onGround, paletteFor } from '@/common/helpers/poster-seed';
+import type { Seat, Show } from '@/modules/landing/types/components';
 
 export const FIRST_SHOW = 'Midnight Qawwali';
-
-export interface Seat {
-  section: string;
-  row: string;
-  number: number;
-}
-interface Show {
-  /** As shown: what the visitor typed, or an example. */
-  name: string;
-  /** What the poster is drawn from. */
-  seed: string;
-  seat: Seat;
-  setName(name: string): void;
-  setSeed(seed: string): void;
-  setSeat(seat: Seat): void;
-}
 
 const ShowContext = createContext<Show | null>(null);
 

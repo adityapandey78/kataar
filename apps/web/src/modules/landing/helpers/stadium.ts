@@ -1,5 +1,6 @@
-import { type PlacedSection, placeSections } from '@/common/helpers/seat-geometry';
+import { placeSections } from '@/common/helpers/seat-geometry';
 import { stadiumBlocks } from '@/common/helpers/stadium';
+import type { PlacedSection } from '@/common/types/helpers';
 
 /** The example ground, placed for drawing. */
 export const stadium = (): { seatCount: number; sections: PlacedSection[] } => {

@@ -4,12 +4,12 @@ import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { LoadError, Waiting } from '@/common/components/waiting';
 import { BUTTON_TONE, EMPTY_REASON } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { howSoon, sortShows } from '@/common/helpers/my-shows';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { useServerTime } from '@/common/hooks/use-server-time';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
-import type { MyTickets } from '@/common/services/my-tickets';
 import { EventTickets } from '@/modules/tickets/components/event-tickets';
 import { HeldSeats } from '@/modules/tickets/components/held-seats';
 import { MoneyBack } from '@/modules/tickets/components/money-back';
@@ -20,6 +20,7 @@ import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
 import { TicketsBlank } from '@/modules/tickets/components/tickets-blank';
 import { WishedEvents } from '@/modules/tickets/components/wished-events';
 import { stillMatters } from '@/modules/tickets/helpers/refund-words';
+import type { HomePageProps } from '@/modules/tickets/types/pages';
 
 const MOST_STORES = 3;
 
@@ -52,16 +53,13 @@ export const HomePage = () => {
   );
 };
 
-interface Props {
-  email: string | null;
-  mine: MyTickets;
-  offset: number;
-  reload(): Promise<unknown>;
-  /** Said above them when they could not be asked for again. */
-  outdated: ReactNode;
-}
-
-const Home = ({ email, mine: { holds, tickets, refunds }, offset, reload, outdated }: Props) => {
+const Home = ({
+  email,
+  mine: { holds, tickets, refunds },
+  offset,
+  reload,
+  outdated,
+}: HomePageProps) => {
   const now = useServerTime(offset);
   const { coming, gone } = sortShows(tickets, now);
   const [next, ...later] = coming;
@@ -145,7 +143,7 @@ const Home = ({ email, mine: { holds, tickets, refunds }, offset, reload, outdat
 
 const Nothing = ({ before }: { before: boolean }) => {
   const explore = (
-    <ButtonLink href="/explore" tone={BUTTON_TONE.PRIMARY}>
+    <ButtonLink href={ROUTE.EXPLORE} tone={BUTTON_TONE.PRIMARY}>
       Explore events
     </ButtonLink>
   );

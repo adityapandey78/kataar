@@ -3,8 +3,9 @@ import type { HourCycle } from '@kataar/shared';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { todayIn } from '@/common/helpers/calendar';
 import { SALES_END, type SalesEnd, TIMES_SHAPE } from '@/modules/shows/constants/form';
-import { salesEndOf, type TimesForm } from '@/modules/shows/helpers/form-times';
-import type { StepProps } from '@/modules/shows/types';
+import { salesEndOf } from '@/modules/shows/helpers/form-times';
+import type { TimesForm } from '@/modules/shows/types/helpers';
+import type { StepProps } from '@/modules/shows/types/shows';
 
 const WAYS: { end: SalesEnd; name: string }[] = [
   { end: SALES_END.AT_START, name: 'When it starts' },

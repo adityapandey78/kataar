@@ -1,14 +1,13 @@
 import { parseAbsolute } from '@internationalized/date';
-import { batchNow, EVENT_STATUS, type EventDetails, isBatchOpen, type Json } from '@kataar/shared';
+import { batchNow, EVENT_STATUS, isBatchOpen } from '@kataar/shared';
 import { WEB_URL } from '@/common/constants/web-url';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatFrom } from '@/common/helpers/format';
-
-type Details = Json<EventDetails>;
-type Shown = NonNullable<Details['video']>;
+import type { EventDetails } from '@/common/types/event';
+import type { Section, Shown } from '@/modules/event/types/helpers';
 
 /** Under the name, where somebody sends the link to a friend: when, where and from what price. */
-export const eventInOneLine = (event: Details): string => {
+export const eventInOneLine = (event: EventDetails): string => {
   const { timezone, name, city } = event.venue;
   const [cheapest] = byPrice(sellsNow(event));
   const parts = [
@@ -20,18 +19,16 @@ export const eventInOneLine = (event: Details): string => {
   return parts.filter(Boolean).join('. ');
 };
 
-type Section = Details['sections'][number];
-
 const byPrice = (sections: Section[]) => sections.toSorted((a, b) => a.priceMinor - b.priceMinor);
 
-const batchOf = ({ batches, now }: Details, { ticketTypeId }: Section) =>
+const batchOf = ({ batches, now }: EventDetails, { ticketTypeId }: Section) =>
   batchNow(
     batches.filter((batch) => batch.ticketTypeId === ticketTypeId),
     new Date(now),
   );
 
 /** What somebody can buy at this moment, or everything while that is nothing. */
-const sellsNow = (event: Details): Section[] => {
+const sellsNow = (event: EventDetails): Section[] => {
   const open = event.sections.filter((section) => {
     const batch = batchOf(event, section);
     return !batch || isBatchOpen(batch, new Date(event.now));
@@ -43,7 +40,7 @@ const sellsNow = (event: Details): Section[] => {
  * What search engines read to show an event with its date and price (schema.org). Everything in it stands on the page too, or they stop trusting it,
  * and it does not say whether tickets are left: they keep it for days.
  */
-export const eventData = (event: Details, store: { name: string; slug: string }): string => {
+export const eventData = (event: EventDetails, store: { name: string; slug: string }): string => {
   const { timezone, name, city, address, coordinates } = event.venue;
   const url = `${WEB_URL}/${store.slug}/events/${event.id}`;
   const at = (iso: string | null) => (iso ? withOffset(iso, timezone) : undefined);
@@ -128,7 +125,7 @@ export const eventData = (event: Details, store: { name: string; slug: string })
 };
 
 /** What can be played on the page. */
-const videosOf = ({ name, video, greetings }: Details) => {
+const videosOf = ({ name, video, greetings }: EventDetails) => {
   const all = [
     ...(video ? [aboutVideo(video, name)] : []),
     ...(greetings ?? []).map((greeting) =>

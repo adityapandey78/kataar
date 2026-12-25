@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nextCall, type Queue } from '../calling.ts';
+import { nextCall } from '../calling.ts';
+import type { Queue } from '../types/gate.ts';
 
 const queue: Queue = {
   waiting: 10_000,

@@ -21,6 +21,8 @@ modules/<area>/        account, audit, auth, catalog, checkout, discover, greeti
   repositories/        queries shared by several services (inventory only, so far)
   domain/              business rules as plain functions: no framework, database or network
   dto/ guards/ decorators/ helpers/ providers/
+  constants/           the fixed words and numbers of this area
+  types/               its types, in one file for each folder that uses them
 openapi/               the public API described in types the compiler checks against the controllers
 worker/                outbox relay, emails, webhooks to organizers, the check of pictures, the making of videos and places that came back, the second process
 operator/              what those commands do, with the services of the modules
@@ -44,7 +46,8 @@ modules/<area>/        landing, explore, store, event, greeting, checkout, ticke
   components/          what it looks like; no fetching
   helpers/             plain functions
   hooks/ services/     state shared by components; calls to the API, to Razorpay and to Cloudflare
-  constants.ts types.ts
+  constants/           the fixed words and numbers of this area
+  types/               its types, in one file for each folder that uses them
 ```
 
 What a page asks for in the browser goes through `useAnswer`, and a list with a cursor through `useList` and `LongList`. Both take a **question**: its key and its request, side by side in a `services` file
@@ -82,9 +85,10 @@ the passes and tells the gate about the event, and `inventory` checks the admiss
 ## Shared (`packages/shared/src`)
 
 ```
-constants/             closed lists and numbers both sides use (statuses, providers, code length)
+constants/             closed lists, error codes and numbers both sides use (statuses, providers, code length)
 contracts/             what the API and the gate answer, and what they tell each other
 helpers/               formats both sides compute (one bit per seat)
+types/                 what the helpers take and give
 ```
 
 Imported as `@kataar/shared`. The API returns these types; the storefront reads them as `Json<T>`, in which dates are strings.
@@ -138,7 +142,7 @@ flowchart LR
 |---|---|
 | `common`, `config` | each other, never a module |
 | API `modules/<area>` | `common`, `config`, and other modules as long as no loop forms |
-| any `domain/` | itself, Node, `@kataar/shared`, and `common`'s constants, types and domain errors |
+| any `domain/` | itself, Node, `@kataar/shared`, the `constants` and `types` of its own module, and `common`'s constants, types and domain errors |
 | `worker` | `common`, `config` |
 | `operator` | `modules`, `common`, `config`. Nothing imports it |
 | `openapi` | everything of the API but `worker`; only `app.module.ts` imports it |
@@ -149,6 +153,8 @@ flowchart LR
 - Everything is imported from the source root (`@/common/db/db.js`), never with `./` or `../`, except in files plain Node
   runs. The build turns `@/` into plain
   relative imports, so nothing extra runs in production.
+- Fixed words come from `constants/` and types stand in `types/`. `scripts/boundaries.ts` refuses `=== 'paid'`, `case 'paid':` and a type elsewhere, except one that is read off a value beside it. Words of the browser,
+  Node and the language (`'click'`, `'ENOENT'`) are on a short list there.
 - A module changes only its own tables, and may read others' in its queries. `sales` only reads: how shows, orders and
   money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. It never reads `event_people`: `catalog` writes the names on stage into the event as well, where Explore's rules about who may be seen hold for them. `discover` reads across organizations, through
   `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. So does `wishes`, over the same few: when Explore is crowded, Save and "Tell me" may be answered with 503 as well. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.

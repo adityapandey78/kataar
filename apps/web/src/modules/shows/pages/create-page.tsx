@@ -10,6 +10,7 @@ import { FieldsBlank } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { EMPTY_REASON, EMPTY_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { forgetEventName, keptEventName } from '@/common/helpers/named-event';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -63,7 +64,7 @@ const CreatePass = ({ eventId }: { eventId: string }) => {
   if (!setup || !dates) {
     return (
       <Page>
-        <Missing what="event" href="/dashboard/shows">
+        <Missing what="event" href={ROUTE.EVENTS}>
           All events
         </Missing>
       </Page>
@@ -78,7 +79,7 @@ const CreatePass = ({ eventId }: { eventId: string }) => {
           size={EMPTY_SIZE.PART}
           line={EMPTY_REASON.ALL_DONE}
           title="No places left for a season pass"
-          action={<ActionLink href={`/dashboard/shows/${eventId}`}>Back to the dates</ActionLink>}
+          action={<ActionLink href={`${ROUTE.EVENTS}/${eventId}`}>Back to the dates</ActionLink>}
         >
           Whoever has a pass comes on every date, so a pass needs places that no date sells. Your
           dates sell all of them. Change a date that is not on sale yet, and sell fewer places of a

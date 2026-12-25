@@ -1,16 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react';
-
-interface Props {
-  glow: string;
-  /** What hangs from the slot. */
-  ticket: ReactNode;
-  /** On a phone it is only in the way of the words once there is no ticket to come. */
-  hideTicket?: boolean;
-  children: ReactNode;
-}
+import type { CSSProperties } from 'react';
+import type { CheckoutFrameProps } from '@/modules/checkout/types/components';
 
 /** The two halves of every checkout: how it stands, and the ticket in the machine. */
-export const CheckoutFrame = ({ glow, ticket, hideTicket = false, children }: Props) => (
+export const CheckoutFrame = ({
+  glow,
+  ticket,
+  hideTicket = false,
+  children,
+}: CheckoutFrameProps) => (
   <div className="ambient" style={{ '--glow': glow, '--glow-x': '72%' } as CSSProperties}>
     <div className="mx-auto grid max-w-[84rem] gap-10 px-5 pt-24 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-24 lg:px-10 lg:pt-32">
       {children}

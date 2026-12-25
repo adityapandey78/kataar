@@ -1,12 +1,9 @@
 import {
   type AddedDates,
   DATE_SCOPE,
-  type DateScope,
   EVENT_ERROR,
   EVENT_STATUS,
-  type EventCancellation,
   type EventPeople,
-  type EventSetup,
   type ExploreAnswer,
   type FairnessReport,
   HTTP_METHOD,
@@ -15,37 +12,32 @@ import {
   type RoomFigures,
   type ShowDates,
   type TicketBatch,
-  type VenueDetails,
   type VenueList,
   type Visit,
 } from '@kataar/shared';
 import { api, ApiError, orNull } from '@/common/services/api';
-import { type ChangedBatch, sameBatches, START_AGAIN } from '@/modules/shows/helpers/batch-form';
-import {
-  type EventBody,
-  type KindBody,
-  rulesBody,
-  rulesOf,
-  type RulesForm,
-} from '@/modules/shows/helpers/event-form';
-import type { DateTimes } from '@/modules/shows/helpers/form-times';
-import {
-  peopleBody,
-  type PeopleForm,
-  peopleFrom,
-  samePeople,
-} from '@/modules/shows/helpers/people-form';
-import { type PlaceForm, toPlaceBody } from '@/modules/shows/helpers/place-form';
-import type { VenueBody } from '@/modules/shows/helpers/venue-form';
+import { sameBatches, START_AGAIN } from '@/modules/shows/helpers/batch-form';
+import { rulesBody, rulesOf } from '@/modules/shows/helpers/event-form';
+import { peopleBody, peopleFrom, samePeople } from '@/modules/shows/helpers/people-form';
+import { toPlaceBody } from '@/modules/shows/helpers/place-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
-
-export type Venue = Json<VenueList>['venues'][number];
-export type VenueWithMap = Json<VenueDetails>;
-export type Setup = Json<EventSetup>;
-export type Cancellation = Json<EventCancellation>;
-
-/** With `DATE_SCOPE.ALL_COMING` also for every other date of its series that is still to come and that the change fits. */
-export type WhichDates = DateScope | undefined;
+import type {
+  ChangedBatch,
+  DateTimes,
+  EventBody,
+  KindBody,
+  PeopleForm,
+  PlaceForm,
+  RulesForm,
+  VenueBody,
+} from '@/modules/shows/types/helpers';
+import type {
+  Cancellation,
+  NewDate,
+  Setup,
+  VenueWithMap,
+  WhichDates,
+} from '@/modules/shows/types/services';
 
 const pathOf = (eventId: string) => `/v1/events/${encodeURIComponent(eventId)}`;
 /** What is changed about an event, for one date or for all that are coming. */
@@ -162,7 +154,6 @@ export const sayEnd = async (
   }
   await api(HTTP_METHOD.PUT, partOf(eventId, '/end', which), { endsAt });
 };
-export type NewDate = Pick<Setup, 'startsAt' | 'doorsAt'> & { endsAt?: string };
 /** Of an event on sale. Everybody with a ticket is written to once, also when this is sent twice. */
 export const moveShow = async (
   eventId: string,

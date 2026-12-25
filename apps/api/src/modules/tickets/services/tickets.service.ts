@@ -2,7 +2,7 @@ import type { KeyObject } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
 import { returnBy, TICKET_ERROR, type TicketCodes, type TicketView } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { paidFor } from '@/common/db/booking-payment.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { movesSince } from '@/common/db/event-moves.js';
@@ -20,6 +20,7 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Clock } from '@/common/types/clock.js';
 import { ENV, type Env } from '@/config/env.js';
 import { signTicketCodes, ticketKeyPair } from '@/modules/tickets/domain/ticket-code.js';
 import { eventOfTicket } from '@/modules/tickets/helpers/event-of-ticket.js';

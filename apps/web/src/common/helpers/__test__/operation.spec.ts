@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { announceDone, announceFailed, reasonFor, type Says } from '@/common/helpers/operation';
+import { announceDone, announceFailed, reasonFor } from '@/common/helpers/operation';
 import { play } from '@/common/helpers/sound';
 import { allToasts, forgetToasts, toastFailed } from '@/common/helpers/toast';
 import { ApiError, messageOf, NoAnswer } from '@/common/services/api';
+import type { Says } from '@/common/types/helpers';
 
 vi.mock('@/common/helpers/sound');
 

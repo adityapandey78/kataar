@@ -7,7 +7,7 @@ import {
 } from '@kataar/shared';
 import { formatDayTime, formatMoney } from '@/common/helpers/format';
 import { PAYOUT_ZONE, payoutDay } from '@/common/helpers/payout-day';
-import type { Account, Payouts } from '@/modules/money/services/payouts-api';
+import type { Account, Payouts } from '@/modules/money/types/services';
 
 const HOUR_MS = 3_600_000;
 

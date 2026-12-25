@@ -1,4 +1,5 @@
 import type { Placement, SeatMap, SeatMapRow, Stage } from '@/common/types/event';
+import type { Box, PlacedSection, Point } from '@/common/types/helpers';
 
 // Works out where every seat is from the few numbers an organizer gives per section, and which seat is under a point.
 // One unit is the width of a seat; y grows downward.
@@ -8,17 +9,6 @@ export const SEAT_DRAWING = {
   strokes: 'M2.5 8.75v5h15v-5M5 15v3.75M15 15v3.75',
   solid: 'M6.25 10V3.75a2.5 2.5 0 0 1 2.5-2.5h2.5a2.5 2.5 0 0 1 2.5 2.5V10z',
 };
-
-export interface Point {
-  x: number;
-  y: number;
-}
-export interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
 
 /** From one row to the next. */
 export const ROW_PITCH = 1.2;
@@ -67,15 +57,6 @@ export const seatPosition = (
 ): Point & { rotation: number } => {
   return pointIn(placement, seat - ((rows[row]?.seats ?? 1) - 1) / 2, row * ROW_PITCH);
 };
-
-export interface PlacedSection {
-  id: string;
-  placement: Placement;
-  rows: SeatMapRow[];
-  outline: Point[];
-  centre: Point;
-  box: Box;
-}
 
 /** The sections of a venue that has a map; null when it has none. */
 export const placeSections = ({ sections }: SeatMap): PlacedSection[] | null => {

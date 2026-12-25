@@ -1,16 +1,19 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, inArray, lte, notInArray } from 'drizzle-orm';
 import { DELIVERY_STATE } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { DB } from '@/common/db/db.js';
 import { webhookDeliveries, webhookEndpoints, webhookQueue } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
 import { signedHeaders, signingSecret } from '@/common/webhooks/signature.js';
 import { ENV, type Env } from '@/config/env.js';
 import { nextTryAt } from '@/worker/domain/webhook-retry.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
 import { WebhookTransport } from '@/worker/services/webhook-transport.js';
+import type { WebhookSenderQueued } from '@/worker/types/services.js';
 
 const IDLE_MS = 250;
 const BATCH = 20;
@@ -23,13 +26,11 @@ const MAX_TO_ONE_ADDRESS = 20;
 /** Longer than any try takes. A worker that dies with a message in hand leaves it to the next one after this. */
 const LEASE_MS = 60_000;
 
-type Queued = typeof webhookQueue.$inferSelect;
-
 /** Sends what is due, and decides after each try whether it arrived, is tried again, or is given up. */
 @Injectable()
 export class WebhookSender {
   private readonly logger = new Logger('WebhookSender');
-  private readonly onTheWay = new Map<Promise<void>, Queued>();
+  private readonly onTheWay = new Map<Promise<void>, WebhookSenderQueued>();
 
   constructor(
     @Inject(ENV) private readonly env: Env,
@@ -52,7 +53,7 @@ export class WebhookSender {
     await Promise.all(this.onTheWay.keys());
   }
 
-  private start(queued: Queued): void {
+  private start(queued: WebhookSenderQueued): void {
     const trying = this.tryOnce(queued)
       .catch((error: unknown) =>
         this.logger.error(
@@ -64,7 +65,7 @@ export class WebhookSender {
   }
 
   /** Takes messages that are due by making them due later: no other worker gets them, and a crash only delays them. */
-  private claim(): Promise<Queued[]> {
+  private claim(): Promise<WebhookSenderQueued[]> {
     const now = this.clock.now();
     const fullAddresses = this.withAtLeast(MAX_TO_ONE_ADDRESS, ({ endpointId }) => endpointId);
     const fullOrganizations = this.withAtLeast(MAX_FOR_ONE_ORGANIZATION, ({ orgId }) => orgId);
@@ -88,13 +89,13 @@ export class WebhookSender {
       .returning();
   }
 
-  private withAtLeast(many: number, whose: (queued: Queued) => string): string[] {
+  private withAtLeast(many: number, whose: (queued: WebhookSenderQueued) => string): string[] {
     return [...Map.groupBy(this.onTheWay.values(), whose)]
       .filter(([, sending]) => sending.length >= many)
       .map(([id]) => id);
   }
 
-  private async tryOnce({ deliveryId, orgId }: Queued): Promise<void> {
+  private async tryOnce({ deliveryId, orgId }: WebhookSenderQueued): Promise<void> {
     const [message] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({

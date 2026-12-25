@@ -1,12 +1,14 @@
 import { AUTH_ERROR } from '@kataar/shared';
 import { SIGN } from '@/common/constants/moods';
 import { ROLES } from '@/common/constants/roles';
+import { ROUTE } from '@/common/constants/routes';
 import { explainAuth } from '@/common/helpers/auth-message';
-import type { Says } from '@/common/helpers/operation';
-import { type Message, undo } from '@/common/helpers/toast';
+import { undo } from '@/common/helpers/toast';
 import { ApiError, isUnanswered } from '@/common/services/api';
+import type { Message, Says } from '@/common/types/helpers';
 import { ROLE_OVERTAKEN } from '@/modules/team/constants/team';
-import { Overtaken, type RoleChange } from '@/modules/team/services/team-api';
+import { Overtaken } from '@/modules/team/services/team-api';
+import type { RoleChange } from '@/modules/team/types/services';
 
 /** The invited person reads other words for an invitation that is over. */
 export const explainTeam = (error: unknown, person?: string): string =>
@@ -74,7 +76,7 @@ export const roleSays = (change: RoleChange, putBack: () => Promise<void>): Says
 
 const notUndone = (error: unknown, { name, to }: RoleChange): Message => {
   // It may be read on any page
-  const way = { words: 'Open Team', go: '/dashboard/team' };
+  const way = { words: 'Open Team', go: ROUTE.TEAM };
   if (error instanceof Overtaken) {
     switch (error.by) {
       case ROLE_OVERTAKEN.ELSEWHERE:

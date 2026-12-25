@@ -15,11 +15,11 @@ import {
   oneOf,
   optional,
   orNull,
-  type Schema,
   short,
   text,
   yesNo,
 } from '@/openapi/schema.js';
+import type { Schema } from '@/openapi/types/openapi.js';
 
 const level = oneOf(LEVELS);
 const weather = oneOf(WEATHER_PLANS);

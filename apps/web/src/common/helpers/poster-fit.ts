@@ -1,10 +1,10 @@
+import type { Size } from '@/common/types/helpers';
+
 /** A poster stands, 4 to 5. */
 const SHAPE = 4 / 5;
 const NEARLY = 0.05;
 /** Of the short side. Less than this is blurred when it fills a page. */
 export const SHARP_FROM = 600;
-
-type Size = Record<'width' | 'height', number>;
 
 export const isSmall = ({ width, height }: Size): boolean => Math.min(width, height) < SHARP_FROM;
 

@@ -17,8 +17,6 @@ import {
   bendOf,
   bent,
   changedStage,
-  type DrawnSection,
-  type MapDrawing,
   maxBend,
   moved,
   resized,
@@ -28,22 +26,16 @@ import {
   upright,
   withStage,
 } from '@/modules/shows/helpers/venue-map';
+import type { MapFieldsProps, NumberProps } from '@/modules/shows/types/components';
+import type { DrawnSection } from '@/modules/shows/types/helpers';
 
 const SHAPES: Readonly<Record<StageShape, string>> = {
   [STAGE_SHAPE.RECTANGLE]: 'Rectangle',
   [STAGE_SHAPE.ELLIPSE]: 'Oval or circle',
 };
 
-interface Props {
-  sections: DrawnSection[];
-  drawing: MapDrawing;
-  chosen: string;
-  onChoose(part: string): void;
-  onChange(drawing: MapDrawing, what: string): void;
-}
-
 /** Everything the map can do, as fields: exact, and without a pointer. */
-export const MapFields = ({ sections, drawing, chosen, onChoose, onChange }: Props) => {
+export const MapFields = ({ sections, drawing, chosen, onChoose, onChange }: MapFieldsProps) => {
   const section = sections.find(({ id }) => id === chosen);
   const placement = section && drawing.placements[section.id];
   const { stage } = drawing;
@@ -118,7 +110,10 @@ const SectionFields = ({
   placement,
   drawing,
   onChange,
-}: { section: DrawnSection; placement: Placement } & Pick<Props, 'drawing' | 'onChange'>) => {
+}: { section: DrawnSection; placement: Placement } & Pick<
+  MapFieldsProps,
+  'drawing' | 'onChange'
+>) => {
   const { id, rows } = section;
   const bend = bendOf(section, placement);
   /** From before the width is typed: on the way to 12 it is 1, which cannot be bent as far. */
@@ -172,7 +167,7 @@ const StageFields = ({
   stage,
   drawing,
   onChange,
-}: { stage: Stage } & Pick<Props, 'drawing' | 'onChange'>) => {
+}: { stage: Stage } & Pick<MapFieldsProps, 'drawing' | 'onChange'>) => {
   const set = (part: Partial<Stage>, what: string) =>
     onChange(changedStage(drawing, part), `stage ${what}`);
   return (
@@ -212,16 +207,6 @@ const StageFields = ({
     </>
   );
 };
-
-interface NumberProps {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  onFocus?(): void;
-  onChange(value: number): void;
-}
 
 /** Follows the typing as soon as it is a number in range, and shows what counts once it is left. */
 const NumberField = ({ label, value, min, max, step = 1, onFocus, onChange }: NumberProps) => {

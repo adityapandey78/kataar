@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { outlook } from '@/modules/money/helpers/outlook';
-import type { Account } from '@/modules/money/services/payouts-api';
+import type { Account } from '@/modules/money/types/services';
 
 const now = '2027-01-10T04:00:00.000Z';
 const owed = (amountMinor: number, payableAt = '2027-01-09T04:00:00.000Z') => ({

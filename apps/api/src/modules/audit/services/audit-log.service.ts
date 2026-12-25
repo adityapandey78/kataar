@@ -12,15 +12,13 @@ import {
   PERMISSION,
   referenceOf,
 } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { apikey, auditEvents, checkouts, events, user, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { type AuditQueryDto, SYSTEM } from '@/modules/audit/dto/audit-query.dto.js';
+import type { Row, Target } from '@/modules/audit/types/services.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-
-type Row = typeof auditEvents.$inferSelect;
-type Target = NonNullable<AuditEntry['target']>;
 
 /** What was done in an organization and by whom, newest first, in names instead of ids. */
 @Injectable()

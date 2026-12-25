@@ -12,6 +12,7 @@ import { Filter } from '@/common/components/icons';
 import { SETTING_NAMES } from '@/common/constants/visit';
 import { plural } from '@/common/helpers/format';
 import { languageName } from '@/common/helpers/languages';
+import type { Price } from '@/modules/explore/constants/filters';
 import { AUDIENCE } from '@/modules/explore/constants/page';
 import { extras, PRICE_NAMES, SORT_NAMES } from '@/modules/explore/helpers/filters';
 import {
@@ -20,19 +21,10 @@ import {
   priceChoices,
   settingChoices,
 } from '@/modules/explore/helpers/page';
-import type { Counts, Filters, Price } from '@/modules/explore/types';
-
-interface Props {
-  filters: Filters;
-  /** What there is to choose from. Null while nobody knows. */
-  counts: Counts | null;
-  /** How many events there are now. Null while nobody knows. */
-  total: number | null;
-  onChange(next: Filters): void;
-}
+import type { FilterMenuProps } from '@/modules/explore/types/components';
 
 /** What is about the person and not about the list, so it does not stand in the title. */
-export const FilterMenu = ({ filters, counts, total, onChange }: Props) => {
+export const FilterMenu = ({ filters, counts, total, onChange }: FilterMenuProps) => {
   const set = extras(filters).length;
   const prices = priceChoices(counts, filters.price);
   const languages = languageChoices(counts, filters);

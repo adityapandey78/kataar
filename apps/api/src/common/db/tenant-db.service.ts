@@ -2,8 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import { BUSY_ERROR } from '@kataar/shared';
-import { DB, PUBLIC_DB, REPORT_DB, type Db, type Tx } from '@/common/db/db.js';
+import { DB, PUBLIC_DB, REPORT_DB } from '@/common/db/db.js';
 import { ConflictError, UnavailableError } from '@/common/errors/domain-error.js';
+import type { Db, Tx } from '@/common/types/db.js';
 
 /** Postgres codes for "this transaction lost a race and was rolled back": deadlock, serialization failure, lock timeout. */
 const LOST_RACE_CODES = new Set(['40P01', '40001', '55P03']);

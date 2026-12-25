@@ -1,48 +1,37 @@
 'use client';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { Button } from '@/common/components/button';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
+import { ROUTE } from '@/common/constants/routes';
 import { SIGNED_IN, SIGNED_OUT } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath, signInPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
-import {
-  type Account,
-  accountQuestion,
-  signInWithPassword,
-  signOut,
-} from '@/common/services/account';
+import { accountQuestion, signInWithPassword, signOut } from '@/common/services/account';
+import type { Account } from '@/common/types/services';
 import { SeatsArt, TicketArt } from '@/modules/landing/components/choice-art';
-import { VISITOR_SIDE, type VisitorSide } from '@/modules/landing/constants/sale';
-import type { DemoPeople } from '@/modules/landing/types';
+import { VISITOR_SIDE } from '@/modules/landing/constants/sale';
+import type { DemoPeople } from '@/modules/landing/types/landing';
+import type { ChoiceProps, DemoEntry, Way } from '@/modules/landing/types/pages';
 import '@/modules/landing/first-page.css';
-
-interface Way {
-  href: string;
-  label: string;
-}
-
-const EXPLORE = '/explore';
-const OFFICE = '/dashboard';
 
 const buyerWay = (account: Account | null): Way => {
   if (!account) {
-    return { href: signInPath(null, EXPLORE), label: 'Continue as a buyer' };
+    return { href: signInPath(null, ROUTE.EXPLORE), label: 'Continue as a buyer' };
   }
-  return { href: EXPLORE, label: `Continue as ${account.user.name || account.user.email}` };
+  return { href: ROUTE.EXPLORE, label: `Continue as ${account.user.name || account.user.email}` };
 };
 
 const organizerWay = (account: Account | null): Way => {
   if (!account) {
-    return { href: loginPath(OFFICE), label: 'Continue as an organizer' };
+    return { href: loginPath(ROUTE.DASHBOARD), label: 'Continue as an organizer' };
   }
   const organization = account.active ?? account.organizations[0];
   return organization
-    ? { href: OFFICE, label: `Open ${organization.name}` }
+    ? { href: ROUTE.DASHBOARD, label: `Open ${organization.name}` }
     : { href: '/organizers', label: 'Start selling tickets' };
 };
 
@@ -90,7 +79,7 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
               demo.buyer,
               'Enter as Asha, demo buyer',
               'Tickets, a refund and seats on hold are already there.',
-              EXPLORE,
+              ROUTE.EXPLORE,
             )
           }
         />
@@ -107,7 +96,7 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
               demo.organizer,
               'Enter as Meera, demo organizer',
               'Owner of Rang Bhavan Presents, with events, orders and money.',
-              OFFICE,
+              ROUTE.DASHBOARD,
             )
           }
         />
@@ -141,28 +130,6 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
     </main>
   );
 };
-
-interface DemoEntry {
-  label: string;
-  note: string;
-  href: string;
-  /** Already signed in as this person, so there is only a page to open. */
-  isMe: boolean;
-  busy: boolean;
-  disabled: boolean;
-  error: string | null;
-  onEnter(): void;
-}
-
-interface ChoiceProps {
-  side: VisitorSide;
-  title: string;
-  text: string;
-  art: ReactNode;
-  way: Way;
-  signedIn: boolean;
-  demo: DemoEntry | null;
-}
 
 /** One large target: its button reaches over all of it. */
 const Choice = ({ side, title, text, art, way, signedIn, demo }: ChoiceProps) => {

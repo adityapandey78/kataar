@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { ButtonLink } from '@/common/components/button';
 import { SoundSwitch } from '@/common/components/sound-switch';
+import { ROUTE } from '@/common/constants/routes';
 
 export const metadata: Metadata = { title: 'Not found' };
 
@@ -12,7 +13,7 @@ const NotFound = () => {
         The link may be old, or have a letter missing. If it was an event, it may not be public yet.
       </p>
       <div className="flex flex-wrap gap-3.5">
-        <ButtonLink href="/explore">Explore events</ButtonLink>
+        <ButtonLink href={ROUTE.EXPLORE}>Explore events</ButtonLink>
         <ButtonLink href="/">Go to Kataar</ButtonLink>
       </div>
       <div className="mt-16">

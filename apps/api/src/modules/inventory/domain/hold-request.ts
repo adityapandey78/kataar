@@ -1,23 +1,10 @@
 import { HOLD_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
-
-export interface GeneralAdmissionLine {
-  sectionId: string;
-  quantity: number;
-}
-
-export interface HoldRequestInput {
-  seatIds?: string[];
-  generalAdmission?: GeneralAdmissionLine[];
-}
-
-export interface NormalizedHoldRequest {
-  /** Sorted, so every transaction locks seat rows in the same order. */
-  seatIds: string[];
-  /** By section id, for the same reason: two buyers who name the same sections in opposite order would stop each other. */
-  generalAdmission: GeneralAdmissionLine[];
-  totalTickets: number;
-}
+import type {
+  GeneralAdmissionLine,
+  HoldRequestInput,
+  NormalizedHoldRequest,
+} from '@/modules/inventory/types/domain.js';
 
 export const normalizeHoldRequest = (
   input: HoldRequestInput,

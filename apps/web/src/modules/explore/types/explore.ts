@@ -1,22 +1,23 @@
-import {
-  type AskedSetting,
-  type DiscoverSort,
-  type Discovery,
-  type DiscoveryCounts,
-  type EventCategory,
-  type EventType,
-  type Json,
-  type Language,
-  type OutingLevel,
-  type Shelves,
-  type Suggestions,
-  type ValueOf,
-  valuesOf,
+import type {
+  AskedSetting,
+  DiscoverSort,
+  Discovery,
+  DiscoveryCounts,
+  EventCategory,
+  EventType,
+  Json,
+  Language,
+  OutingLevel,
+  Shelves,
+  Suggestions,
 } from '@kataar/shared';
-import type { DayRange } from '@/common/helpers/calendar';
+import type { DayRange } from '@/common/types/helpers';
+import type { NamedDays, Price } from '@/modules/explore/constants/filters';
 
 export type Results = Json<Discovery>;
+
 export type Counts = Json<DiscoveryCounts>;
+
 export type ShelvesAnswer = Json<Shelves>;
 
 /** `to`: what it is an answer to, which may be a few letters ago. */
@@ -24,25 +25,6 @@ export interface SuggestionsAnswer {
   to: string;
   found: Json<Suggestions>;
 }
-
-export const NAMED_DAY = {
-  TODAY: 'today',
-  TOMORROW: 'tomorrow',
-  WEEKEND: 'weekend',
-  NEXT_WEEKEND: 'next-weekend',
-  WEEK: 'week',
-} as const;
-export type NamedDays = ValueOf<typeof NAMED_DAY>;
-export const NAMED_DAYS = valuesOf(NAMED_DAY);
-
-export const PRICE = {
-  FREE: 'free',
-  UP_TO_500: '500',
-  UP_TO_1000: '1000',
-  UP_TO_2500: '2500',
-} as const;
-export type Price = ValueOf<typeof PRICE>;
-export const PRICES = valuesOf(PRICE);
 
 export interface Filters {
   q: string;

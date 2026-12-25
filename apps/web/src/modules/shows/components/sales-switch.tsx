@@ -1,21 +1,13 @@
 import { EVENT_STATUS } from '@kataar/shared';
 import { People, Rope } from '@/common/components/icons';
 import { ConfirmButton } from '@/common/components/text-button';
-import type { Show } from '@/common/services/sales';
 import { salesClosed, salesReopened } from '@/modules/shows/helpers/says';
 import { salesEndWords } from '@/modules/shows/helpers/times-words';
-import type { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
 import { closeSales, reopenSales } from '@/modules/shows/services/shows-api';
-
-interface Props {
-  show: Show;
-  /** Finds out which dates of a series it is for. */
-  change: ReturnType<typeof useWhichDates>['ask'];
-  onChanged(): Promise<unknown>;
-}
+import type { SalesSwitchProps } from '@/modules/shows/types/components';
 
 /** Closes the sales of an event, at the door too, or opens them again. */
-export const SalesSwitch = ({ show, change, onChanged }: Props) => {
+export const SalesSwitch = ({ show, change, onChanged }: SalesSwitchProps) => {
   const { id, name, status } = show;
   switch (status) {
     case EVENT_STATUS.DRAFT:

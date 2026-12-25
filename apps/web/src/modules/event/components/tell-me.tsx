@@ -4,18 +4,10 @@ import { Mail } from '@/common/components/icons';
 import { WISH_LIST } from '@/common/constants/progress';
 import { useWish } from '@/common/hooks/use-wishes';
 import { Prompt } from '@/modules/event/components/prompt';
-
-interface Props {
-  event: { id: string; name: string };
-  storeSlug: string;
-  /** Null for whoever is signed out: pressing asks them to sign in first. */
-  email: string | null;
-  /** While a crowd waits on this page. */
-  quiet: boolean;
-}
+import type { TellMeProps } from '@/modules/event/types/components';
 
 /** Under a sold out event: one press, and we write when places come back. */
-export const TellMe = ({ event, storeSlug, email, quiet }: Props) => {
+export const TellMe = ({ event, storeSlug, email, quiet }: TellMeProps) => {
   const { on, busy, check, press } = useWish(WISH_LIST.WAITS, event, { storeSlug, quiet });
   return (
     <Prompt

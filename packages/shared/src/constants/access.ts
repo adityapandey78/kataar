@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** What someone may do in an organization. A person has exactly one role in each. */
 export const ORG_ROLE = {
   OWNER: 'owner',

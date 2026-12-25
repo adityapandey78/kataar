@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { announceDone } from '@/common/helpers/operation';
-import { allToasts, forgetToasts, type Toast } from '@/common/helpers/toast';
-import type { Account } from '@/common/services/account';
+import { allToasts, forgetToasts } from '@/common/helpers/toast';
 import { ApiError } from '@/common/services/api';
+import type { Toast } from '@/common/types/helpers';
+import type { Account } from '@/common/types/services';
 import { explainTeam, roleSays } from '@/modules/team/helpers/says';
 import { undoRole } from '@/modules/team/services/team-api';
 

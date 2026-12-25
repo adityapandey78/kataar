@@ -1,25 +1,7 @@
-import type { EventType } from '../constants/event-types.ts';
-import type { EventCategory } from '../constants/event.ts';
 import { TELLING_DESCRIPTION } from '../constants/explore.ts';
-import type { Language } from '../constants/languages.ts';
 import { LISTING_POINT, LISTING_POINTS, type ListingPoint } from '../constants/listing.ts';
-import type { Visit } from '../contracts/visit.ts';
+import type { ListingFacts } from '../types/helpers.ts';
 import { isOuting, levelOf } from './visit.ts';
-
-export interface ListingFacts extends Pick<Visit, 'level' | 'weather'> {
-  type: EventType | null;
-  category: EventCategory;
-  suggestedType: string | null;
-  hasPoster: boolean;
-  /** Letters of its description. */
-  aboutLength: number;
-  address: string | null;
-  /** It has an end that somebody has said, and no form has guessed. */
-  endIsSaid: boolean;
-  /** An age, or that all may come. */
-  ageIsSaid: boolean;
-  languages: Language[];
-}
 
 /** Which points a listing has, and which are missing. A point that nobody can reach helps nobody, so each is asked only where it has an answer. */
 export const listingCheck = (facts: ListingFacts): { point: ListingPoint; isDone: boolean }[] =>

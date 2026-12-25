@@ -6,7 +6,7 @@ import { placeOf, sectionOf, stockStyle } from '@/common/components/ticket';
 import { TICKET_STOCK } from '@/common/constants/looks';
 import { eventDays } from '@/common/helpers/event-days';
 import { MovedNotice } from '@/modules/tickets/components/moved-notice';
-import type { Ticket } from '@/modules/tickets/types';
+import type { Ticket } from '@/modules/tickets/types/tickets';
 
 /** All of a person's tickets for one show. `storeName` where shows of several stores stand together. */
 export const EventTickets = ({

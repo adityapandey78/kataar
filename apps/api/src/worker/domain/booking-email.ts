@@ -1,37 +1,9 @@
 import { addressLine, WEBHOOK_EVENT } from '@kataar/shared';
 import type { DomainEvent } from '@/common/events/domain-events.js';
-import type { MailMessage } from '@/common/mail/mail.service.js';
-import { PAID_TO, type PaidTo } from '@/worker/constants/worker.js';
+import type { MailMessage } from '@/common/types/mail.js';
+import { PAID_TO } from '@/worker/constants/worker.js';
 import { dayAndMonth, formatMoney, whenLines } from '@/worker/domain/words.js';
-
-export interface EmailedBooking {
-  to: string;
-  organizer: string;
-  event: string;
-  venue: string;
-  city: string | null;
-  address: string | null;
-  timezone: string;
-  startsAt: Date;
-  endsAt: Date | null;
-  doorsAt: Date | null;
-  /** All that the buyer paid, and which part of it was Kataar's. */
-  paidMinor: number;
-  bookingFeeMinor: number;
-  /** The organizer has called off the whole event, and not only refunded this order. */
-  isEventOff: boolean;
-  /** Its buyer has given it back, and nobody else decided it. */
-  isGivenBack: boolean;
-  currency: string;
-  /** Null: the tickets were free. */
-  paidTo: PaidTo | null;
-  tickets: { section: string; gate: string | null; seat: { row: string; number: number } | null }[];
-  ticketsUrl: string;
-  /** Opens the calendar of a phone or a computer. Null for a pass, which is for several days. */
-  calendarUrl: string | null;
-  /** Set for a sale at the box office. Its buyer has no account to show a code from, so this is what they say at the door. */
-  reference: string | null;
-}
+import type { EmailedBooking } from '@/worker/types/domain.js';
 
 export const bookingEmail = (type: DomainEvent['type'], booking: EmailedBooking): MailMessage => {
   const paid = formatMoney(booking.paidMinor, booking.currency);

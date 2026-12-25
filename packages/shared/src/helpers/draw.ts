@@ -1,10 +1,4 @@
-import type { NoteKey } from './signed-note.ts';
-
-/** `size` is how many had joined when sales opened: the numbers 1 to `size` are drawn, later ones queue behind them. */
-export interface Draw {
-  seed: string;
-  size: number;
-}
+import type { Draw, NoteKey } from '../types/helpers.ts';
 
 const ROUNDS = 6;
 const encoder = new TextEncoder();

@@ -1,27 +1,12 @@
 import {
   MAX_SEATS_PER_ROW,
   MAX_VENUE_CAPACITY,
-  type Placement,
   SECTION_KIND,
   type Stage,
   VENUE_ERROR,
 } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
-
-export interface RowSpec {
-  label: string;
-  seats: number;
-}
-
-export type SectionSpec = { name: string; placement?: Placement | undefined } & (
-  | { kind: typeof SECTION_KIND.RESERVED; rows: RowSpec[] }
-  | { kind: typeof SECTION_KIND.GENERAL_ADMISSION; capacity: number }
-);
-
-export interface PlannedSeat {
-  rowLabel: string;
-  seatNumber: number;
-}
+import type { PlannedSeat, RowSpec, SectionSpec } from '@/modules/catalog/types/domain.js';
 
 const normalizeName = (name: string) => name.trim().toLowerCase();
 

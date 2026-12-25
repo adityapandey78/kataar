@@ -3,21 +3,14 @@ import { ConfirmButton } from '@/common/components/text-button';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { SIGN } from '@/common/constants/moods';
 import { formatDayTime, formatMoney, plural } from '@/common/helpers/format';
-import { type MovedOrder, movedOrders } from '@/modules/tickets/helpers/moved';
+import { movedOrders } from '@/modules/tickets/helpers/moved';
 import { givenBack } from '@/modules/tickets/helpers/says';
 import { giveBack } from '@/modules/tickets/services/tickets-api';
-import type { Ticket } from '@/modules/tickets/types';
-
-interface Props {
-  storeSlug: string;
-  /** Of one event. */
-  tickets: Ticket[];
-  now: number;
-  onReturned(): Promise<unknown>;
-}
+import type { MovedNoticeProps } from '@/modules/tickets/types/components';
+import type { MovedOrder } from '@/modules/tickets/types/helpers';
 
 /** For whoever bought tickets before the event was moved: the old date, and the way out for those who cannot come. */
-export const MovedNotice = ({ storeSlug, tickets, now, onReturned }: Props) => {
+export const MovedNotice = ({ storeSlug, tickets, now, onReturned }: MovedNoticeProps) => {
   const orders = movedOrders(tickets, now);
   if (orders.length === 0) {
     return null;

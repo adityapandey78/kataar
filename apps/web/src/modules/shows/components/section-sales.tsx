@@ -1,8 +1,9 @@
 import { SECTION_KIND } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { formatCount, formatPrice } from '@/common/helpers/format';
-import type { SectionSales } from '@/common/services/sales';
-import { byPrice, type PriceGroup } from '@/modules/shows/helpers/sections';
+import type { SectionSales } from '@/common/types/services';
+import { byPrice } from '@/modules/shows/helpers/sections';
+import type { PriceGroup } from '@/modules/shows/types/helpers';
 
 /** Past this many sections, a list says less than its sums do. */
 const LONG = 12;

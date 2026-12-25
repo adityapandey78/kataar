@@ -10,10 +10,9 @@ import {
   UPLOAD_SECONDS,
 } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
-import { type Progress, sendFile } from '@/common/services/send-file';
+import { sendFile } from '@/common/services/send-file';
+import type { Progress } from '@/common/types/services';
 import { refusedWords } from '@/modules/shows/helpers/picture-file';
-
-export type { Progress } from '@/common/services/send-file';
 
 /** Sends a picture and waits until it was checked. */
 export const sendPicture = (

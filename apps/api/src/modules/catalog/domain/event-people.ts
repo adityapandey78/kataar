@@ -1,10 +1,6 @@
 import { EVENT_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
-
-interface Entry {
-  id?: string | undefined;
-  name: string;
-}
+import type { Entry } from '@/modules/catalog/types/domain.js';
 
 const key = ({ name }: Entry) => name.toLowerCase();
 

@@ -7,10 +7,13 @@ import {
 } from '@nestjs/common';
 import { desc, eq, gte, lt, sql, sum } from 'drizzle-orm';
 import { indiaDay } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { DB } from '@/common/db/db.js';
 import { emptySearches, searchDays } from '@/common/db/schema/index.js';
-import type { SearchKept } from '@/modules/discover/domain/worth-keeping.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
+import type { SearchKept } from '@/modules/discover/types/domain.js';
+import type { SearchReport } from '@/modules/discover/types/services.js';
 
 /** However many people search, the database hears of it once in this time. What a process has not written when it dies is lost, and nobody misses it. */
 const WRITE_MS = 10_000;
@@ -19,13 +22,6 @@ const MOST_AT_ONCE = 200;
 const MOST_A_DAY = 2_000;
 const KEPT_MS = 90 * 24 * 60 * 60 * 1000;
 const TOLD = 25;
-
-export interface SearchReport {
-  asked: number;
-  foundNothing: number;
-  /** What was missing most often. */
-  missing: (SearchKept & { times: number })[];
-}
 
 /** Counts how often Explore finds nothing, and what was looked for then. */
 @Injectable()

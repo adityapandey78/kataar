@@ -5,24 +5,15 @@ import { Alert } from '@/common/components/icons';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { ROLES } from '@/common/constants/roles';
+import { ROUTE } from '@/common/constants/routes';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatMoney } from '@/common/helpers/format';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
-import type { Order, Show } from '@/common/services/sales';
-import type { Team } from '@/common/services/team';
-
-interface Props {
-  refused: Order[];
-  drafts: Show[];
-  /** What is ahead. Some of it Kataar may have stopped, or taken off Explore. */
-  upcoming: Show[];
-  now: string;
-  invitations: Team['invitations'];
-}
+import type { NeedsYouProps } from '@/modules/dashboard/types/components';
 
 /** Everything that waits for a person, each with the one thing that settles it. Nothing at all when nothing waits. */
-export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }: Props) => {
+export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }: NeedsYouProps) => {
   const { account } = useAccount();
   const until = useCallback(
     (iso: string) => formatWhen(iso, account.preferences),
@@ -63,7 +54,7 @@ export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }:
             detail={`The refund for ${event.name} was refused.`}
             action={
               <ActionLink
-                href={`/dashboard/orders/${id}`}
+                href={`${ROUTE.ORDERS}/${id}`}
                 aria-label={`Open the order of ${buyer?.email ?? 'the buyer'}`}
               >
                 Open order
@@ -91,7 +82,7 @@ export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }:
           <Row
             title="Your store is not on Explore yet"
             detail={`${notYet.explore.reason ?? ''} Answer our email once that is done.`.trim()}
-            action={<ActionLink href="/dashboard/settings">Open settings</ActionLink>}
+            action={<ActionLink href={ROUTE.SETTINGS}>Open settings</ActionLink>}
           />
         )}
         {drafts.map(({ id, name, venue, ...times }) => (
@@ -107,7 +98,7 @@ export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }:
             key={id}
             title={`${email} has not joined yet`}
             detail={`${ROLES[role].name}. The invitation ends ${until(expiresAt)}.`}
-            action={<ActionLink href="/dashboard/team">Open team</ActionLink>}
+            action={<ActionLink href={ROUTE.TEAM}>Open team</ActionLink>}
           />
         ))}
       </Rows>
@@ -116,7 +107,7 @@ export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }:
 };
 
 const OpenEvent = ({ id, name }: { id: string; name: string }) => (
-  <ActionLink href={`/dashboard/shows/${id}`} aria-label={`Open ${name}`}>
+  <ActionLink href={`${ROUTE.EVENTS}/${id}`} aria-label={`Open ${name}`}>
     Open event
   </ActionLink>
 );

@@ -6,6 +6,7 @@ import { Key, Mail } from '@/common/components/icons';
 import { TextLink } from '@/common/components/text-link';
 import { BUTTON_NAME } from '@/common/constants/buttons';
 import { BUTTON_SIZE, BUTTON_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { LOGGED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
@@ -67,7 +68,9 @@ export const LoginPage = ({ returnTo }: { returnTo: string }) => {
       footer={
         <>
           New to Kataar?{' '}
-          <TextLink href={`/signup?next=${encodeURIComponent(returnTo)}`}>Open a store</TextLink>
+          <TextLink href={`${ROUTE.SIGNUP}?next=${encodeURIComponent(returnTo)}`}>
+            Open a store
+          </TextLink>
         </>
       }
     >

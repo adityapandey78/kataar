@@ -9,12 +9,12 @@ import { Waiting } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { PASSKEY_ADDED } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
-import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { passkeysQuestion } from '@/common/services/passkeys';
+import type { Says } from '@/common/types/helpers';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { deviceName } from '@/modules/settings/helpers/device-name';
 import {

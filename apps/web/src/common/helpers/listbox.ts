@@ -1,12 +1,4 @@
-import type { Icon } from '@/common/components/icons';
-
-export interface Option {
-  value: string;
-  label: string;
-  note?: string;
-  /** Only where the choices stand as tiles. */
-  Icon?: Icon;
-}
+import type { Option } from '@/common/types/helpers';
 
 /** As it is compared: without accents, capitals and spaces around it. */
 export const plain = (text: string) =>

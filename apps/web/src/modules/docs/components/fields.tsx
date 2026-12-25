@@ -1,4 +1,4 @@
-import type { FieldLine } from '@/modules/docs/helpers/reference';
+import type { FieldLine } from '@/modules/docs/types/helpers';
 
 /** Names, types and meanings. What is inside a field opens under it. */
 export const Fields = ({ title, lines }: { title: string; lines: FieldLine[] }) => {

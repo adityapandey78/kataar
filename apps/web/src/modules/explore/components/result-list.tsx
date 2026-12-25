@@ -7,27 +7,18 @@ import { DayList } from '@/modules/explore/components/day-list';
 import { MonthList } from '@/modules/explore/components/month-list';
 import { LIST_LAYOUT } from '@/modules/explore/constants/page';
 import { dayGroups } from '@/modules/explore/helpers/days';
-import type { View } from '@/modules/explore/helpers/page';
 import { byWeekend } from '@/modules/explore/helpers/weekends';
 import { resultsQuestion } from '@/modules/explore/services/explore-api';
-import type { Filters, Results } from '@/modules/explore/types';
+import type { ResultListProps } from '@/modules/explore/types/components';
+import type { Results } from '@/modules/explore/types/explore';
 
 export const RESULT_GRID =
   'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12';
 
 export const ROWS = 'grid gap-x-7 gap-y-8 lg:grid-cols-2';
 
-interface Props {
-  view: View;
-  filters: Filters;
-  query: string;
-  first: Results;
-  /** This one stands above the list already. */
-  without?: string;
-}
-
 /** One question's answer, by its days or in another order. Back from an event finds the pages that were opened. */
-export const ResultList = ({ view, filters, query, first, without }: Props) => {
+export const ResultList = ({ view, filters, query, first, without }: ResultListProps) => {
   const list = useList(resultsQuestion(query, first.now), { first });
   const { pages } = list;
   return (
@@ -56,7 +47,7 @@ const Laid = ({
   isCut,
   now,
   without,
-}: Pick<Props, 'view' | 'filters' | 'without'> & {
+}: Pick<ResultListProps, 'view' | 'filters' | 'without'> & {
   pages: Results[];
   isCut: boolean;
   now: string;

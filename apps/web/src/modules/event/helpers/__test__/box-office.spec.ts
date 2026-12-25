@@ -5,7 +5,6 @@ import { atThisMoment, batchLists } from '@/modules/event/helpers/batches';
 import {
   atTheDoor,
   firstPick,
-  type Held,
   inTill,
   mayBeSold,
   soldSays,
@@ -13,6 +12,7 @@ import {
   typeDigit,
 } from '@/modules/event/helpers/box-office';
 import { sellAtDoor } from '@/modules/event/services/box-office-api';
+import type { Held } from '@/modules/event/types/helpers';
 
 const section = (id: string, kind: EventSection['kind']) =>
   ({

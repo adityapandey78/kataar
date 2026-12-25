@@ -17,17 +17,8 @@ import {
   PERMISSION,
   storeSlugProblem,
 } from '@kataar/shared';
-import type { AuditActor, AuditEventInput } from '@/common/audit/audit.types.js';
-import type { MailMessage } from '@/common/mail/mail.service.js';
-
-interface Deps {
-  webUrl: string;
-  sendMail: (message: MailMessage) => Promise<void>;
-  audit: (orgId: string, event: AuditEventInput) => Promise<void>;
-  renamed: (orgId: string) => Promise<void>;
-  /** Undefined when they are not a member. */
-  roleOf: (userId: string, orgId: string) => Promise<string | undefined>;
-}
+import type { AuditActor, AuditEventInput } from '@/common/types/audit.js';
+import type { Deps } from '@/modules/auth/types/services.js';
 
 // The API key plugin asks for its own permission on top of ours.
 const accessControl = createAccessControl({

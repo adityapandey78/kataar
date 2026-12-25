@@ -1,11 +1,17 @@
-import { isTooLong, VIDEO_PROBLEM, type VideoProblem } from '@kataar/shared';
+import { isTooLong, VIDEO_PROBLEM } from '@kataar/shared';
 import {
   MAX_VIDEO_DOTS,
   MAX_VIDEO_PIXELS,
   MAX_VIDEO_SIDE,
   MIN_VIDEO_SIDE,
 } from '@/common/constants/media.js';
-import { STREAM_KIND, VIDEO_CONTAINER, type VideoContainer } from '@/worker/constants/worker.js';
+import {
+  HDR_TRANSFERS,
+  STREAM_KIND,
+  VIDEO_CONTAINER,
+  type VideoContainer,
+} from '@/worker/constants/worker.js';
+import type { Judged, Probe, Stream } from '@/worker/types/domain.js';
 
 const EBML = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
 /** The kinds of box an MP4 or a MOV begins with. */
@@ -19,25 +25,6 @@ export const containerOf = (bytes: Uint8Array): VideoContainer | null => {
   }
   return FIRST_BOXES.has(start.toString('latin1', 4, 8)) ? VIDEO_CONTAINER.MOV : null;
 };
-
-/** The part of ffprobe's answer that we ask for. */
-export interface Probe {
-  streams?: Stream[];
-  format?: { duration?: string };
-}
-interface Stream {
-  index: number;
-  codec_type?: string;
-  codec_name?: string;
-  width?: number;
-  height?: number;
-  color_transfer?: string;
-  /** "30000/1001" */
-  avg_frame_rate?: string;
-  /** Only some kinds of file count them. */
-  nb_frames?: string;
-  disposition?: { attached_pic?: number };
-}
 
 const PICTURE_CODECS = new Set(['h264', 'hevc', 'vp8', 'vp9', 'av1', 'mpeg4']);
 const SOUND_CODECS = new Set([
@@ -58,15 +45,6 @@ export const DECODERS = [
   ...SOUND_CODECS,
   'mp3float',
 ].join(',');
-
-/** HLG, as phones film, and PQ. */
-export const HDR_TRANSFERS = ['arib-std-b67', 'smpte2084'] as const;
-export type HdrTransfer = (typeof HDR_TRANSFERS)[number];
-
-/** Which tracks to use. `light` when there is more of it than an ordinary screen shows. */
-export type Judged =
-  | { problem: VideoProblem }
-  | { problem: null; picture: number; sound: number | null; light: HdrTransfer | null };
 
 const NOT_A_VIDEO: Judged = { problem: VIDEO_PROBLEM.NOT_A_VIDEO };
 

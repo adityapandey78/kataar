@@ -1,12 +1,15 @@
-import { type CSSProperties, Fragment, type Ref } from 'react';
+import { type CSSProperties, Fragment } from 'react';
 import { WordChoice, WordDays } from '@/common/components/controls';
-import { type DayRange, todayIn } from '@/common/helpers/calendar';
+import { todayIn } from '@/common/helpers/calendar';
+import type { DayRange } from '@/common/types/helpers';
+import { NAMED_DAYS, type NamedDays } from '@/modules/explore/constants/filters';
 import { TITLE_PART } from '@/modules/explore/constants/page';
 import { ANY, categoryChoices, cityChoices, ofCategory } from '@/modules/explore/helpers/choices';
 import { WHEN_NAMES } from '@/modules/explore/helpers/filters';
 import { monthChoices, monthOf, wholeMonth } from '@/modules/explore/helpers/months';
-import { type TitlePart, titleParts } from '@/modules/explore/helpers/title';
-import { type Counts, type Filters, NAMED_DAYS, type NamedDays } from '@/modules/explore/types';
+import { titleParts } from '@/modules/explore/helpers/title';
+import type { TitleChoiceProps } from '@/modules/explore/types/components';
+import type { TitlePart } from '@/modules/explore/types/helpers';
 
 const WHEN_OPTIONS = [
   { value: ANY, label: 'Any day' },
@@ -15,22 +18,6 @@ const WHEN_OPTIONS = [
 
 /** Beyond this it takes a smaller size, or it would fill a phone. */
 const LONG = 30;
-
-interface Props {
-  heading?: Ref<HTMLHeadingElement>;
-  filters: Filters;
-  /** The name we know for the chosen city. */
-  city: string | null;
-  counts: Counts | null;
-  now: number;
-  /** Its days are chosen by the month. */
-  byMonth?: boolean;
-  /** With a handful of events only another city is worth a press. */
-  onlyCity?: boolean;
-  /** The page is on its way. The one that replaces it must not do this again. */
-  arriving?: boolean;
-  onChange(next: Filters): void;
-}
 
 /** What this list is, in a sentence. Its words are also what changes it. */
 export const TitleChoice = ({
@@ -43,7 +30,7 @@ export const TitleChoice = ({
   onlyCity = false,
   arriving = false,
   onChange,
-}: Props) => {
+}: TitleChoiceProps) => {
   const parts = titleParts(filters, city, now, byMonth).filter(
     ({ part }) => !onlyCity || part !== TITLE_PART.WHEN,
   );

@@ -1,23 +1,13 @@
 import { Button, ButtonLink } from '@/common/components/button';
 import { Clock } from '@/common/components/icons';
 import { BUTTON_TONE } from '@/common/constants/looks';
-import { BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
+import { BigWords, Countdown, Moment } from '@/modules/event/components/moment';
 import { QUEUE_SCENE } from '@/modules/event/constants/waiting-room';
 import { nextTicketsWords, opensInWords } from '@/modules/event/helpers/batches';
-import type { EventScreenProps } from '@/modules/event/types';
-
-type Props = Pick<
-  EventScreenProps,
-  'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'error'
-> & {
-  soldOut: boolean;
-  /** Something is chosen, so the way to the seats is known. */
-  choosing: boolean;
-  onLook(): void;
-};
+import type { MomentProps, OpeningProps } from '@/modules/event/types/components';
 
 /** Before sales open, for an event without a waiting room. It stays in its place afterwards, so that the seats do not move just when people reach for them. */
-export const Opening = ({ event, error, ...rest }: Props) => {
+export const Opening = ({ event, error, ...rest }: OpeningProps) => {
   return <Moment seed={event.id} error={error} {...momentOf({ event, ...rest })} />;
 };
 
@@ -30,7 +20,7 @@ const momentOf = ({
   soldOut,
   choosing,
   onLook,
-}: Omit<Props, 'error'>): MomentProps => {
+}: Omit<OpeningProps, 'error'>): MomentProps => {
   if (opensAt !== null) {
     return {
       title: opensInWords(event, opensAt),

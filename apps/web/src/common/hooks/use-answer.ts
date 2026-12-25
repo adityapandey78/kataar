@@ -4,52 +4,10 @@ import { use, useCallback, useState } from 'react';
 import { AccountContext } from '@/common/hooks/use-account';
 import { WHO } from '@/common/services/account';
 import { messageOf } from '@/common/services/api';
-
-/**
- * Something a page asks the API for. It stands in a `services` file, its key beside its request, so that two pages that ask the same
- * share one answer. What belongs to a buyer has `{ person }` first in its key; inside the dashboard the hooks put that there.
- */
-export interface Question<T> {
-  key: readonly unknown[];
-  ask(): Promise<T>;
-  /** Asked once, and again only by `reload`: nothing but the person changes it. */
-  once?: boolean;
-}
+import type { Answer, Options, Question, UseAnswer } from '@/common/types/hooks';
 
 /** For numbers that change while somebody looks at them. */
 export const REFRESH_MS = 15_000;
-
-/** Milliseconds, or false for not now. It may depend on what was answered last. */
-export type Rhythm<T> = number | false | ((data: T | undefined) => number | false);
-
-interface Options<T> {
-  /** Asks again in this rhythm while someone is looking, and at once when they come back to the tab. */
-  every?: Rhythm<T>;
-  /** In that rhythm also while nobody looks, for what has to be in hand when the connection is lost. */
-  unseen?: boolean;
-  /** Under another question the last answer stays until the new one is there, and is `outdated`. */
-  keep?: boolean;
-  /** Never out of memory. For whatever copies the answer into a form: it would save the old values over newer ones. */
-  fresh?: boolean;
-}
-
-interface Answer<T> {
-  /** Undefined until there is one. */
-  data: T | undefined;
-  /** Stays until an answer comes. The data from before is still there. */
-  error: string | null;
-  /** The data answers the question before this one. */
-  outdated: boolean;
-  /** Being asked right now, so what comes out of memory may be wrong. */
-  readonly asking: boolean;
-  /** Asks again, after changing something. What is on screen stays until the answer is there. Never throws. */
-  reload(): Promise<void>;
-}
-
-interface UseAnswer {
-  <T>(question: Question<T>, options?: Options<T>): Answer<T>;
-  <T>(question: Question<T> | null, options?: Options<T>): Answer<T | null>;
-}
 
 const useAnyAnswer = <T>(
   question: Question<T> | null,

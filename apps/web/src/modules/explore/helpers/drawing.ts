@@ -1,11 +1,5 @@
-import { EVENT_CATEGORY, type EventCategory } from '@kataar/shared';
 import { STROKE_FOOT, type StrokeFoot } from '@/modules/explore/constants/page';
-
-// The queue takes the shape of what it is for, and moves into it the way that thing does. A shape says which pieces, [top, height] on a field
-// 40 high, stroke `i` of `n` has.
-
-type Pieces = [top: number, height: number][];
-type Shape = (i: number, n: number) => Pieces;
+import type { Drawing, DrawnCategory, Pieces, Stroke, Turn } from '@/modules/explore/types/helpers';
 
 export const FIELD = 40;
 const standing = (height: number): Pieces => [[FIELD - height, height]];
@@ -15,22 +9,6 @@ const pace = (n: number) => (n === STROKES.phone ? 28 : 26);
 const chatter = (i: number) => 6 + Math.abs(Math.sin(i * 1.7) * 13);
 /** 1 in the middle, 0 at both ends. */
 const arch = (i: number, n: number) => 1 - ((2 * i) / (n - 1) - 1) ** 2;
-
-/** "Other" has no shape. */
-export type DrawnCategory = Exclude<EventCategory, typeof EVENT_CATEGORY.OTHER>;
-
-/** From which height of the field a stroke grows. */
-type Foot = StrokeFoot;
-/** When a stroke comes, from 0 for the first to 1 for the last. */
-type Turn = (i: number, n: number) => number;
-
-interface Drawing {
-  shape: Shape;
-  foot: Foot;
-  turn: Turn;
-  /** How high all strokes stand before it starts. Without it they are not there yet. */
-  before?: number;
-}
 
 const across: Turn = (i, n) => i / (n - 1);
 const inGroupsOf =
@@ -167,17 +145,6 @@ export const widthOf = (strokes: number): number => strokes * APART - STROKE;
 /** From the first stroke's start to the last one's, in ms. Each takes 480 ms, so all of them stand within a second. */
 const SPREAD = 420;
 
-export interface Stroke {
-  x: number;
-  top: number;
-  height: number;
-  /** Where on the field it grows from. */
-  origin: number;
-  delay: number;
-  /** How much taller it is before it starts. Without it, it is not there yet. */
-  from?: number;
-}
-
 export const strokesOf = (category: DrawnCategory, count: number): Stroke[] => {
   const { shape, foot, turn, before } = DRAWINGS[category];
   return Array.from({ length: count }, (_, i) =>
@@ -197,7 +164,7 @@ export const strokesOf = (category: DrawnCategory, count: number): Stroke[] => {
 
 const round = (value: number, steps = 10) => Math.floor(value * steps) / steps;
 
-const originOf = (foot: Foot, top: number, height: number): number => {
+const originOf = (foot: StrokeFoot, top: number, height: number): number => {
   switch (foot) {
     case STROKE_FOOT.FLOOR:
       return FIELD;

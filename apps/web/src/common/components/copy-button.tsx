@@ -8,8 +8,6 @@ import '@/common/components/messages.css';
 
 const SAID_MS = 2_000;
 
-type Outcome = CopyResult;
-
 /**
  * Copies `value` and says so for a moment. When the browser does not allow it, the value opens under the button, selected, to be copied by hand.
  * `label` names it for those who do not see what it stands next to, and begins with the words on the button.
@@ -25,11 +23,11 @@ export const CopyButton = ({
 }) => {
   const button = useRef<HTMLButtonElement>(null);
   // Each press counts, so a second one stamps again and has its full time
-  const [{ outcome, turn }, setSaid] = useState<{ outcome: Outcome | null; turn: number }>({
+  const [{ outcome, turn }, setSaid] = useState<{ outcome: CopyResult | null; turn: number }>({
     outcome: null,
     turn: 0,
   });
-  const say = (next: Outcome | null) =>
+  const say = (next: CopyResult | null) =>
     setSaid((before) => ({ outcome: next, turn: before.turn + 1 }));
 
   useEffect(() => {
@@ -92,7 +90,7 @@ export const CopyButton = ({
   );
 };
 
-const Sign = ({ outcome }: { outcome: Outcome | null }) => {
+const Sign = ({ outcome }: { outcome: CopyResult | null }) => {
   switch (outcome) {
     case COPY_RESULT.COPIED:
       return (

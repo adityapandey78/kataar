@@ -1,12 +1,13 @@
 import { NotFoundException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { HOLD_STATUS } from '@kataar/shared';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { stands, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
-import type { BuyerRecord } from '@/modules/inventory/domain/buyer-limits.js';
+import type { Tx } from '@/common/types/db.js';
+import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
 
 export const findActiveHold = async (tx: Tx, eventId: string, buyerId: string) => {
   const [active] = await tx

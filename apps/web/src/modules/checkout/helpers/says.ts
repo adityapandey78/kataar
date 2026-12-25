@@ -1,13 +1,10 @@
 import { PAYMENTS_ERROR } from '@kataar/shared';
-import type { Told } from '@/common/components/notice';
 import { MOOD, SIGN } from '@/common/constants/moods';
 import { SOUND } from '@/common/constants/sounds';
 import { plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
 import { type ApiError, isUnanswered, messageOf } from '@/common/services/api';
-
-/** Why it does not go on. `signIn`: only signing in again helps. */
-export type Problem = Told & { signIn?: boolean };
+import type { Says } from '@/common/types/helpers';
+import type { Problem } from '@/modules/checkout/types/helpers';
 
 const SIGNED_OUT: Problem = {
   title: 'You have been signed out',

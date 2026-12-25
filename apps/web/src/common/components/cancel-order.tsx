@@ -1,7 +1,8 @@
 import { Return } from '@/common/components/icons';
 import { ConfirmButton } from '@/common/components/text-button';
-import { cancelBody, type CancellableOrder, cancelSays } from '@/common/helpers/order-words';
+import { cancelBody, cancelSays } from '@/common/helpers/order-words';
 import { cancelOrder } from '@/common/services/sales';
+import type { CancellableOrder } from '@/common/types/helpers';
 
 /** For an order that was not paid through Kataar: sold at the box office, or free. `onDone` runs only once it is certain. */
 export const CancelOrder = ({

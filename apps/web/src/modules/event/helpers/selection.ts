@@ -1,15 +1,10 @@
-import type { Told } from '@/common/components/notice';
 import { MOOD } from '@/common/constants/moods';
 import { formatCount, plural } from '@/common/helpers/format';
 import { seatName } from '@/common/helpers/seat-words';
 import { standingLines } from '@/common/helpers/standing-lines';
+import type { Told } from '@/common/types/components';
 import type { EventDetails, SeatMap, SeatMapRow, TicketLine } from '@/common/types/event';
-
-/** What a buyer has picked: seats by index, and places per standing section. */
-export interface Selection {
-  seats: ReadonlySet<number>;
-  quantities: Record<string, number>;
-}
+import type { Sections, Selection } from '@/modules/event/types/helpers';
 
 export const EMPTY_SELECTION: Selection = { seats: new Set(), quantities: {} };
 
@@ -47,8 +42,6 @@ export const withoutTakenSeats = (
   const seats = new Set([...selection.seats].filter(isFree));
   return seats.size === selection.seats.size ? null : { ...selection, seats };
 };
-
-type Sections = Pick<EventDetails, 'sections'>;
 
 /** What goes along to another date: everything where that date has the same sections, and nothing in another venue, whose seats only have the same numbers. */
 export const carriedTo = (selection: Selection, from: Sections, to: Sections): Selection =>

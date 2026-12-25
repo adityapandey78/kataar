@@ -1,13 +1,8 @@
 import { Fields } from '@/modules/docs/components/fields';
-import {
-  anchorOf,
-  type Call,
-  type FieldLine,
-  fieldLines,
-  schemaIn,
-  typeInWords,
-} from '@/modules/docs/helpers/reference';
-import type { Schema } from '@/modules/docs/types';
+import { PARAMETER_PLACE } from '@/modules/docs/constants/openapi';
+import { anchorOf, fieldLines, schemaIn, typeInWords } from '@/modules/docs/helpers/reference';
+import type { Schema } from '@/modules/docs/types/docs';
+import type { Call, FieldLine } from '@/modules/docs/types/helpers';
 
 /** One call: what it is for, what it takes and what it answers. */
 export const CallSection = ({ call, named }: { call: Call; named: Record<string, Schema> }) => {
@@ -23,7 +18,7 @@ export const CallSection = ({ call, named }: { call: Call; named: Record<string,
   } = call;
   const asked: FieldLine[] = parameters.flatMap(
     ({ name, in: place, required, schema, description: about }) =>
-      place === 'query'
+      place === PARAMETER_PLACE.QUERY
         ? [
             {
               name,

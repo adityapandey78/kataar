@@ -1,24 +1,21 @@
 'use client';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DateRangePicker } from '@/common/components/aria/date-picker';
 import { Select } from '@/common/components/aria/select';
 import { DROP_LOOK } from '@/common/constants/looks';
-import type { DayRange, Limits } from '@/common/helpers/calendar';
-import type { Option } from '@/common/helpers/listbox';
+import type { DaysFilterProps } from '@/common/types/components';
 
 const DATES = 'dates';
 
-interface Props extends Limits {
-  label: string;
-  icon?: ReactNode;
-  /** The usual days. The first is what an empty calendar goes back to. */
-  options: Option[];
-  value: string | DayRange;
-  onChange(value: string | DayRange): void;
-}
-
 /** A list of the usual days. "Choose dates" turns it into a calendar, and a calendar without dates turns back. */
-export const DaysFilter = ({ label, icon, options, value, onChange, ...limits }: Props) => {
+export const DaysFilter = ({
+  label,
+  icon,
+  options,
+  value,
+  onChange,
+  ...limits
+}: DaysFilterProps) => {
   const place = useRef<HTMLDivElement>(null);
   const usual = options[0]?.value ?? '';
   const [open, setOpen] = useState(false);

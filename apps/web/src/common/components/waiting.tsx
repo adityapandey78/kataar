@@ -3,26 +3,16 @@ import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useState
 import { Loader } from '@/common/components/loader';
 import { Notice } from '@/common/components/notice';
 import { TextButton } from '@/common/components/text-button';
-import { LOADER_BOX, type LoaderBox, NOTICE_TONE } from '@/common/constants/looks';
+import { LOADER_BOX, NOTICE_TONE } from '@/common/constants/looks';
 import { beginWait, endWait, NONE, waitSoFar } from '@/common/helpers/wait-clock';
 import { useAction } from '@/common/hooks/use-action';
 import { useAfter } from '@/common/hooks/use-after';
+import type { LoadingProps } from '@/common/types/components';
 
 /** A fast answer shows nothing at all. globals.css has the same number. */
 const SHOWN_MS = 400;
 const WORDS_MS = 2_000;
 const SLOW_MS = 8_000;
-
-interface LoadingProps {
-  /** What is on its way, as it is read out: "your orders". */
-  what: string;
-  /** The page's most important part. Only this one speaks when it takes long. */
-  lead?: boolean;
-  /** Where the layout is known: the same layout in quiet bars, each in the exact place of what will stand there. Without it the loader stands in the middle of the page. */
-  children?: ReactNode;
-  /** The loader for one box that waits, in the middle of it. The box is `relative`. `code` is the white square of an entry code. */
-  box?: LoaderBox;
-}
 
 /** The place of something that has not arrived yet. */
 export const Loading = ({ what, lead = false, children, box }: LoadingProps) => {

@@ -1,15 +1,10 @@
 'use client';
 import { useState } from 'react';
-import type { MapDrawing } from '@/modules/shows/helpers/venue-map';
+import type { MapDrawing } from '@/modules/shows/types/helpers';
+import type { Step } from '@/modules/shows/types/hooks';
 
 /** More than anyone takes back. */
 const KEPT_STEPS = 100;
-
-interface Step {
-  drawing: MapDrawing;
-  /** What was changed. Several changes of the same thing in a row are one step: a slider sends dozens. */
-  what: string;
-}
 
 /** The map while it is drawn, with a way back. */
 export const useDrawing = (initial: MapDrawing) => {

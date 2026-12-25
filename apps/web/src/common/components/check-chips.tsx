@@ -1,19 +1,7 @@
 import { type ReactNode, useId } from 'react';
 import { Beneath } from '@/common/components/field';
+import type { CheckChipsProps, RadioProps } from '@/common/types/components';
 import '@/common/components/controls.css';
-
-interface Props<Value extends string> {
-  legend: ReactNode;
-  hint?: string;
-  options: readonly Value[];
-  chosen: readonly Value[];
-  /** No more than this many. */
-  most?: number;
-  name(value: Value): string;
-  /** What else to say of one, quietly. */
-  note?(value: Value): string | undefined;
-  onChange(chosen: Value[]): void;
-}
 
 /** One thing that is so or not. */
 export const Chip = ({
@@ -49,7 +37,7 @@ export const CheckChips = <Value extends string>({
   name,
   note,
   onChange,
-}: Props<Value>) => {
+}: CheckChipsProps<Value>) => {
   const id = useId();
   return (
     <fieldset className="min-w-0" aria-describedby={hint ? id : undefined}>
@@ -77,15 +65,6 @@ export const CheckChips = <Value extends string>({
     </fieldset>
   );
 };
-
-interface RadioProps<Value extends string> extends Pick<
-  Props<Value>,
-  'legend' | 'hint' | 'options' | 'name'
-> {
-  /** Null: none yet. */
-  value: Value | null;
-  onChange(value: Value): void;
-}
 
 /** One out of a few, all of them in sight. Below others it keeps its distance. */
 export const RadioChips = <Value extends string>({

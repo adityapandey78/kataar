@@ -1,16 +1,5 @@
-import type { SectionSales } from '@/common/services/sales';
-
-export interface PriceGroup {
-  /** What people call it, with what it costs: no two groups share both. */
-  ticketType: string;
-  priceMinor: number;
-  currency: string;
-  capacity: number;
-  sold: number;
-  held: number;
-  available: number;
-  sections: SectionSales[];
-}
+import type { SectionSales } from '@/common/types/services';
+import type { PriceGroup } from '@/modules/shows/types/helpers';
 
 const sum = (group: SectionSales[], key: 'capacity' | 'sold' | 'held' | 'available') =>
   group.reduce((total, section) => total + section[key], 0);

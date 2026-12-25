@@ -6,13 +6,14 @@ import {
   PERMISSION,
   type PictureFile,
 } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { NewPictureDto } from '@/modules/media/dto/new-picture.dto.js';
-import { FilesService, type MediaRow } from '@/modules/media/services/files.service.js';
+import { FilesService } from '@/modules/media/services/files.service.js';
+import type { MediaRow } from '@/modules/media/types/services.js';
 
 /** Pictures on their way in. The file goes from the browser straight to the storage and never through this process; the worker checks it. */
 @Injectable()

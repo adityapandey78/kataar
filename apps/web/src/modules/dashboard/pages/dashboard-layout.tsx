@@ -10,17 +10,14 @@ import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
+import { ROUTE } from '@/common/constants/routes';
 import { LOGGED_OUT } from '@/common/helpers/account-says';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { AccountContext } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer, useForget } from '@/common/hooks/use-answer';
-import {
-  type Account,
-  accountQuestion,
-  signOut,
-  switchOrganization,
-} from '@/common/services/account';
+import { accountQuestion, signOut, switchOrganization } from '@/common/services/account';
+import type { Account } from '@/common/types/services';
 import { BlankTopBar, TopBar } from '@/modules/dashboard/components/top-bar';
 import { switched } from '@/modules/dashboard/helpers/says';
 import '@/modules/dashboard/workspace.css';
@@ -85,16 +82,16 @@ export const DashboardLayout = ({ children }: { children: ReactNode }) => {
 
 /** Places whose title stands at the top of the page and is known from the address. */
 const TITLES = {
-  '/dashboard/shows': 'Events',
-  '/dashboard/orders': 'Orders',
-  '/dashboard/money': 'Money',
-  '/dashboard/money/payouts': 'Money',
-  '/dashboard/money/report': 'Money',
-  '/dashboard/team': 'Team',
+  [ROUTE.EVENTS]: 'Events',
+  [ROUTE.ORDERS]: 'Orders',
+  [ROUTE.MONEY]: 'Money',
+  [ROUTE.PAYOUTS]: 'Money',
+  [ROUTE.MONEY_REPORT]: 'Money',
+  [ROUTE.TEAM]: 'Team',
 };
 
 const PlaceTitle = ({ pathname }: { pathname: string }) => {
-  const title = pathname.startsWith('/dashboard/settings')
+  const title = pathname.startsWith(ROUTE.SETTINGS)
     ? 'Settings'
     : TITLES[pathname as keyof typeof TITLES];
   return title && <PageTitle>{title}</PageTitle>;
@@ -138,7 +135,7 @@ const ChooseOrganization = ({ organizations }: { organizations: Account['organiz
                   onClick={() =>
                     void run(() => switchOrganization(id), switched(name), {
                       button: id,
-                      leave: () => window.location.assign('/dashboard'),
+                      leave: () => window.location.assign(ROUTE.DASHBOARD),
                     })
                   }
                 >
@@ -157,7 +154,7 @@ const detourFor = (account: Account | null | undefined, pathname: string): strin
   if (account === null) {
     return loginPath(pathname);
   }
-  return account?.organizations.length === 0 ? '/welcome' : null;
+  return account?.organizations.length === 0 ? ROUTE.WELCOME : null;
 };
 
 const Workspace = ({

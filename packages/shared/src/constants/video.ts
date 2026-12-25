@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** What phones, cameras and editing programs make. Only a hint for the storage: what a file really is, the worker finds out. */
 export const VIDEO_TYPE = {
   MP4: 'video/mp4',

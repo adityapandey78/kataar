@@ -3,6 +3,7 @@ import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
 import { ActionLink } from '@/common/components/text-button';
 import { EMPTY_REASON, EMPTY_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 
 export const metadata: Metadata = { title: 'Not found' };
 
@@ -15,7 +16,7 @@ const NowherePage = () => {
         size={EMPTY_SIZE.PART}
         line={EMPTY_REASON.NO_MATCH}
         title="We could not find this page"
-        action={<ActionLink href="/dashboard">Back to today</ActionLink>}
+        action={<ActionLink href={ROUTE.DASHBOARD}>Back to today</ActionLink>}
       >
         The link may be old, or have a letter missing.
       </Empty>

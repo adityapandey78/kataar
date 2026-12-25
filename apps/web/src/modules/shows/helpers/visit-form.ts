@@ -1,32 +1,15 @@
 import {
   type EventKind,
   isOuting,
-  type Level,
   levelOf,
   levelsOf,
   MAX_THING,
   MAX_THINGS,
-  type Setting,
   type Visit,
   VISIT_KIND,
   visitKindOf,
-  type WeatherPlan,
 } from '@kataar/shared';
-import type { Errors } from '@/modules/shows/helpers/event-form';
-
-/** What somebody has to know who takes part or drops in, as it is typed. */
-export interface VisitForm {
-  level: Level | null;
-  /** Separated with commas. */
-  included: string;
-  notIncluded: string;
-  bring: string;
-  weather: WeatherPlan | null;
-  openingHours: string;
-  /** Null: as usual for its type. */
-  setting: Setting | null;
-  forChildren: boolean | null;
-}
+import type { Errors, VisitForm } from '@/modules/shows/types/helpers';
 
 export const EMPTY_VISIT: VisitForm = {
   level: null,

@@ -1,17 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { CheckNeeded } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { BUTTON_TONE } from '@/common/constants/looks';
 import { checkLeft } from '@/common/helpers/check';
 import { solveTurnstile } from '@/common/services/turnstile';
+import type { CheckProps } from '@/common/types/components';
 import '@/common/components/controls.css';
-
-export interface CheckProps {
-  needed: CheckNeeded;
-  onSolved(token: string): void;
-  onUnsolved(why: Error): void;
-}
 
 /** The check for bots. It works unseen, and turns into a dialog only when it wants something of this person: over the seats, too. */
 export const Check = ({ needed, onSolved, onUnsolved }: CheckProps) => {

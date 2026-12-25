@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** Where an event stands with Explore. `off`: its organizer does not want it there. `taken_off`: Kataar does not. */
 export const EXPLORE_STATE = {
   SHOWN: 'shown',

@@ -4,6 +4,7 @@ import { Button, ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Notice } from '@/common/components/notice';
 import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { useAction } from '@/common/hooks/use-action';
 import { NO_MORE_MAILS, whyNotStopped } from '@/modules/tickets/helpers/says';
 import { stopWaiting } from '@/modules/tickets/services/tickets-api';
@@ -21,7 +22,7 @@ export const StopPage = () => {
         <Empty
           as="h1"
           title="No more of these"
-          action={<ButtonLink href="/tickets">My tickets</ButtonLink>}
+          action={<ButtonLink href={ROUTE.MY_TICKETS}>My tickets</ButtonLink>}
         >
           We do not write to you about this event any more. If you change your mind, ask again on
           its page.

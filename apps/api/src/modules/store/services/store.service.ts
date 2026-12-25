@@ -12,9 +12,9 @@ import {
   type ShownGreeting,
   type StoreHome,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
-import { DB, type Db, type Tx } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
@@ -43,9 +43,12 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db, Tx } from '@/common/types/db.js';
 import { folded, othersOf } from '@/modules/discover/domain/series.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import type { Store } from '@/modules/store/types/services.js';
 
 /** How many upcoming events a store page lists. */
 const LISTED_EVENTS = 100;
@@ -53,12 +56,6 @@ const LISTED_EVENTS = 100;
 const READ_EVENTS = 600;
 /** Every query here filters by this, so `publicStatus` holds. */
 const isPublished = ne(events.status, EVENT_STATUS.DRAFT);
-
-export interface Store {
-  orgId: string;
-  name: string;
-  slug: string;
-}
 
 /** What an organizer's store shows anyone: published events only, never drafts. */
 @Injectable()

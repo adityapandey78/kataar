@@ -1,22 +1,10 @@
 import type { NotePurpose } from '../constants/waiting-room.ts';
-
-// Written with the web's own crypto, which Node, browsers and edge workers all have.
-
-export interface Note {
-  purpose: NotePurpose;
-  eventId: string;
-  buyerId: string;
-  /** Order of arrival, in a place. */
-  number: number | null;
-  /** In milliseconds since 1970. */
-  until: number;
-}
+import type { Note, NoteKey } from '../types/helpers.ts';
 
 const MAX_LENGTH = 1024;
 const ALGORITHM = { name: 'HMAC', hash: 'SHA-256' };
 const encoder = new TextEncoder();
 
-export type NoteKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
 export const noteKey = (secret: string): Promise<NoteKey> =>
   crypto.subtle.importKey('raw', encoder.encode(secret), ALGORITHM, false, ['sign', 'verify']);
 

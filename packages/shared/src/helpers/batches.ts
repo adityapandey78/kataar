@@ -1,15 +1,4 @@
-/** What of a batch decides whether it sells. Moments as they come: from the database, or in an answer of the API. */
-export interface BatchTimes {
-  opensAt: Date | string | null;
-  endsAt: Date | string | null;
-  soldOut: boolean;
-}
-
-/** To a buyer in full, with the fee in it named. To an organizer their own, without one. */
-interface Price {
-  priceMinor: number;
-  bookingFeeMinor?: number;
-}
+import type { BatchTimes, Price } from '../types/helpers.ts';
 
 const isPast = (at: Date | string | null, now: Date) => at !== null && new Date(at) <= now;
 

@@ -24,17 +24,10 @@ import {
   NO_FILTERS,
   readActivity,
 } from '@/modules/settings/helpers/activity-filters';
-import {
-  dayHeading,
-  type Named,
-  whatWasDone,
-  whoDid,
-} from '@/modules/settings/helpers/activity-words';
-import {
-  activityQuestion,
-  actorsQuestion,
-  type Entry,
-} from '@/modules/settings/services/activity-api';
+import { dayHeading, whatWasDone, whoDid } from '@/modules/settings/helpers/activity-words';
+import { activityQuestion, actorsQuestion } from '@/modules/settings/services/activity-api';
+import type { Named } from '@/modules/settings/types/helpers';
+import type { Entry } from '@/modules/settings/types/services';
 
 const EVERYONE = { value: '', label: 'Everyone' };
 const go = (filters: ActivityFilters) =>

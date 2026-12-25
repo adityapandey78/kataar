@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { useId } from 'react';
 import {
   type EventKind,
   isForChildren,
@@ -12,22 +12,8 @@ import { RadioChips } from '@/common/components/check-chips';
 import { Beneath, Field, TextArea } from '@/common/components/field';
 import { LEVEL_WORDS, SETTING_NAMES, WEATHER_WORDS } from '@/common/constants/visit';
 import { YES_NO } from '@/modules/shows/constants/form';
-import type { Errors } from '@/modules/shows/helpers/event-form';
-import {
-  questionsFor,
-  THINGS,
-  venueWords,
-  type VisitForm,
-} from '@/modules/shows/helpers/visit-form';
-
-interface Props {
-  /** What the event is, because each type has questions of its own. */
-  event: EventKind;
-  form: VisitForm;
-  errors: Errors;
-  change(part: Partial<VisitForm>): void;
-  leaveField?(field: string): void;
-}
+import { questionsFor, THINGS, venueWords } from '@/modules/shows/helpers/visit-form';
+import type { OptionProps, VisitFieldsProps } from '@/modules/shows/types/components';
 
 const THING_WORDS: Readonly<Record<(typeof THINGS)[number], { label: string; hint: string }>> = {
   included: { label: 'What is included?', hint: 'Separate with commas: bus, breakfast, guide.' },
@@ -42,7 +28,7 @@ const THING_WORDS: Readonly<Record<(typeof THINGS)[number], { label: string; hin
 };
 
 /** What somebody has to know who takes part or drops in. For everything else only where it is held, and whether it is for children. */
-export const VisitFields = ({ event, form, errors, change, leaveField }: Props) => {
+export const VisitFields = ({ event, form, errors, change, leaveField }: VisitFieldsProps) => {
   const asked = questionsFor(event);
   return (
     <>
@@ -121,16 +107,6 @@ export const VenueHint = ({ event }: { event: EventKind }) => {
   const { hint } = venueWords(event);
   return hint && <p className="-mt-3 text-lg text-mute">{hint}</p>;
 };
-
-interface OptionProps<Value extends string> {
-  legend: string;
-  hint?: ReactNode;
-  options: readonly Value[];
-  /** Null: none yet. */
-  value: Value | null;
-  words: Readonly<Record<Value, { name: string; means: string }>>;
-  onChange(value: Value): void;
-}
 
 /** One of a few, each with the sentence that buyers will read. */
 const OptionCards = <Value extends string>({

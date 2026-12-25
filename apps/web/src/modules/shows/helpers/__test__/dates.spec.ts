@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Sales, Show } from '@/common/services/sales';
+import type { Sales, Show } from '@/common/types/services';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
 import { cardOfSales } from '@/modules/shows/helpers/listing-card';

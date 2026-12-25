@@ -1,23 +1,21 @@
 import { MAX_SUGGESTED_TYPE } from '@kataar/shared';
 import { Choice } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
-import type { Errors, TypeForm } from '@/modules/shows/helpers/event-form';
 import {
   choiceLabel,
   SOMETHING_ELSE,
   type TypeChoice,
   typesFor,
 } from '@/modules/shows/helpers/type-choice';
-
-interface Props {
-  form: TypeForm;
-  errors: Errors;
-  change(part: Partial<TypeForm>): void;
-  leaveField(field: string): void;
-}
+import type { TypeFieldsProps } from '@/modules/shows/types/components';
 
 /** What an event is: one of our types, or a word of the organizer's own. */
-export const TypeFields = ({ form: { type, ownType }, errors, change, leaveField }: Props) => (
+export const TypeFields = ({
+  form: { type, ownType },
+  errors,
+  change,
+  leaveField,
+}: TypeFieldsProps) => (
   <>
     <Choice
       label="What is it?"

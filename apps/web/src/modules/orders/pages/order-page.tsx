@@ -6,10 +6,12 @@ import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { LoadError, Waiting } from '@/common/components/waiting';
 import { SIGN } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { toastFailed, withdraw } from '@/common/helpers/toast';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
-import { type OrderDetails, orderQuestion } from '@/common/services/sales';
+import { orderQuestion } from '@/common/services/sales';
+import type { OrderDetails } from '@/common/types/services';
 import { AllOrders, BlankOrder, OrderScreen } from '@/modules/orders/components/order-screen';
 import { owedIn } from '@/modules/orders/helpers/says';
 import { refundOrder, retryRefund } from '@/modules/orders/services/orders-api';
@@ -52,7 +54,7 @@ const OneOrder = ({ orderId }: { orderId: string }) => {
   if (order === null) {
     return (
       <Page>
-        <Missing what="order" href="/dashboard/orders">
+        <Missing what="order" href={ROUTE.ORDERS}>
           All orders
         </Missing>
       </Page>

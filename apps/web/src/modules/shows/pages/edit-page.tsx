@@ -11,6 +11,7 @@ import { Strokes } from '@/common/components/strokes';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { EMPTY_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
@@ -45,7 +46,7 @@ export const SavedForm = ({ eventId, copy = false }: { eventId: string; copy?: b
   if (!setup) {
     return (
       <Page>
-        <Missing what="event" href="/dashboard/shows">
+        <Missing what="event" href={ROUTE.EVENTS}>
           All events
         </Missing>
       </Page>
@@ -53,7 +54,7 @@ export const SavedForm = ({ eventId, copy = false }: { eventId: string; copy?: b
   }
   if (!copy && setup.status !== EVENT_STATUS.DRAFT) {
     return (
-      <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
+      <Refused title={setup.name} href={`${ROUTE.EVENTS}/${eventId}`} link="Open the event">
         Its venue and prices can no longer be changed, because it has been put on sale. You can
         still change its date, poster and description on its page, the opening until sales open, and
         every batch of tickets that has not opened.
@@ -62,7 +63,7 @@ export const SavedForm = ({ eventId, copy = false }: { eventId: string; copy?: b
   }
   if (setup.ticketTypes.some(({ currency }) => currency !== CURRENCY)) {
     return (
-      <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
+      <Refused title={setup.name} href={`${ROUTE.EVENTS}/${eventId}`} link="Open the event">
         Its prices are not in rupees, and this form only knows rupees. For now it can only be{' '}
         {copy ? 'copied' : 'changed'} through the Kataar API. Nothing has changed.
       </Refused>

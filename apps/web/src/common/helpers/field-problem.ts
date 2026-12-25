@@ -1,7 +1,4 @@
-type Checked = Pick<
-  HTMLInputElement,
-  'type' | 'value' | 'title' | 'minLength' | 'validationMessage' | 'validity'
->;
+import type { Checked } from '@/common/types/helpers';
 
 /** What the browser found wrong with a field, in our words. */
 export const fieldProblem = ({

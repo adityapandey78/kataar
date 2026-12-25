@@ -10,26 +10,9 @@ import { priceColours } from '@/common/helpers/price-colours';
 import type { EventSection } from '@/common/types/event';
 import { Stepper } from '@/modules/event/components/stepper';
 import { mostInWords } from '@/modules/event/helpers/selection';
-import type { EventScreenProps } from '@/modules/event/types';
+import type { SectionListProps } from '@/modules/event/types/components';
 
 const FEW = 20;
-
-type Props = Pick<
-  EventScreenProps,
-  | 'event'
-  | 'batches'
-  | 'availability'
-  | 'quantities'
-  | 'selection'
-  | 'busy'
-  | 'onOpenSection'
-  | 'onQuantity'
-> & {
-  canChoose: boolean;
-  closed: boolean;
-  /** Whether it is known which places are free. For someone in the waiting room it is not. */
-  known: boolean;
-};
 
 export const SectionList = ({
   event,
@@ -43,7 +26,7 @@ export const SectionList = ({
   known,
   onOpenSection,
   onQuantity,
-}: Props) => {
+}: SectionListProps) => {
   const colours = event.hasMap && priceColours(event.sections); // the map's legend
   const roomLeft = event.maxTicketsPerHold - selection.count;
   const feePaid = event.sections.some(({ bookingFeeMinor }) => bookingFeeMinor > 0);

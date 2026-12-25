@@ -9,6 +9,7 @@ import {
 import { SEAT_STATUS, type SeatStatus } from '@/common/constants/inventory.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { RELEASE_ACTION, type ReleaseAction } from '@/modules/inventory/constants/inventory.js';
+import type { SalesEnd } from '@/modules/inventory/types/domain.js';
 
 /** A seat held by a hold that has passed its expiry is free again: correctness never waits on a cleanup job. */
 export const isSeatFree = (
@@ -83,13 +84,6 @@ export const assertAdmitted = (
     );
   }
 };
-
-/** Moments as they are in the table, or as numbers, as the gate is told them. */
-export interface SalesEnd {
-  startsAt: Date | number;
-  /** Null: when the event starts. */
-  salesEndAt?: Date | number | null;
-}
 
 /** Only buyers stop here. The organizer can go on selling at the door. */
 export const assertStillSelling = (event: SalesEnd, now: Date): void => {

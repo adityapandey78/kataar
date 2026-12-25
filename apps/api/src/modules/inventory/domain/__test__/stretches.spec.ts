@@ -1,10 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  type CountedBatch,
-  openingAt as openingWith,
-  stretchesOf,
-} from '@/modules/inventory/domain/stretches.js';
+import { openingAt as openingWith, stretchesOf } from '@/modules/inventory/domain/stretches.js';
+import type { CountedBatch } from '@/modules/inventory/types/domain.js';
 
 const at = (hour: number) => new Date(Date.UTC(2027, 0, 1, hour));
 const orNull = (hour: number | null) => (hour === null ? null : at(hour));

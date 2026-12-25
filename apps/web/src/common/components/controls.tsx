@@ -1,7 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { type ComponentType, createContext, use, useDeferredValue } from 'react';
-import type { WordProps } from '@/common/components/aria/word';
+import type { WordProps } from '@/common/types/components';
 
 // The controls that stand on React Aria. The library weighs half as much as a page, and nobody needs it before the first press,
 // so it comes after the page. The server still draws the controls. Until the library is here on a later page, their place is kept.

@@ -11,17 +11,19 @@ import {
 } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
-import type { AuditActor } from '@/common/audit/audit.types.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { SEAT_STATUS } from '@/common/constants/inventory.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { bookings, eventSeats, gaBuckets, holds } from '@/common/db/schema/index.js';
 import { changedSince } from '@/common/db/series-beside.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import { recordEvent } from '@/common/events/record-event.js';
 import { queueMail } from '@/common/mail/queue-mail.js';
+import type { AuditActor } from '@/common/types/audit.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { HELD_TICKETS_BECOME } from '@/modules/inventory/constants/inventory.js';
@@ -42,10 +44,9 @@ import {
 } from '@/modules/inventory/repositories/held-inventory.js';
 import { haltOf, lockHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
+import type { Door } from '@/modules/inventory/types/services.js';
 import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
 
-/** What somebody at the box office said about the buyer. */
-type Door = Required<Pick<typeof bookings.$inferSelect, 'paidBy' | 'buyerName' | 'buyerEmail'>>;
 const NOBODY_SAID: Door = { paidBy: null, buyerName: null, buyerEmail: null };
 
 /** Turns holds into sold bookings, and cancelled bookings back into inventory on sale. */

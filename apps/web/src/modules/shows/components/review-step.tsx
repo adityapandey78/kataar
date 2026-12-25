@@ -12,7 +12,6 @@ import { VisitSaid } from '@/modules/shows/components/visit-said';
 import { TIMES_SHAPE } from '@/modules/shows/constants/form';
 import { batchesInWords, batchesToSend } from '@/modules/shows/helpers/batch-form';
 import {
-  type EventForm,
   eventKindOf,
   ifAllSell,
   limitWords,
@@ -30,23 +29,21 @@ import { salesEndWords } from '@/modules/shows/helpers/times-words';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import { NOTHING_SAID, visitBody } from '@/modules/shows/helpers/visit-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-import type { Venue } from '@/modules/shows/services/shows-api';
+import type { ReviewStepProps } from '@/modules/shows/types/components';
+import type { EventForm } from '@/modules/shows/types/helpers';
+import type { Venue } from '@/modules/shows/types/services';
 
 const SECTIONS_NAMED = 4;
 
-interface Props {
-  form: EventForm;
-  isPass: boolean;
-  venue: Venue;
-  seed: string;
-  /** Said under the poster. */
-  note: ReactNode;
-  /** What its listing still misses. */
-  check: ReactNode;
-  onChange(step: Step): void;
-}
-
-export const ReviewStep = ({ form, isPass, venue, seed, note, check, onChange }: Props) => {
+export const ReviewStep = ({
+  form,
+  isPass,
+  venue,
+  seed,
+  note,
+  check,
+  onChange,
+}: ReviewStepProps) => {
   const types = ticketTypes(form, venue);
   const dates = form.shape === TIMES_SHAPE.SERIES ? datesOf(form).length : 1;
   const places = plural(placesOf(types.flatMap(({ sections }) => sections)), 'place');

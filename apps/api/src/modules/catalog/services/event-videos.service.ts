@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { AUDIT_ACTION, type EventSetup, MEDIA_ERROR, PERMISSION } from '@kataar/shared';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { eventGreetings, events } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { ChangeVideoDto } from '@/modules/catalog/dto/change-event.dto.js';
-import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
+import { SetupsService } from '@/modules/catalog/services/setups.service.js';
+import type { WhichDates } from '@/modules/catalog/types/services.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 
 /** Which video an event shows, and what is said in it. Like its poster it can change at any time. */

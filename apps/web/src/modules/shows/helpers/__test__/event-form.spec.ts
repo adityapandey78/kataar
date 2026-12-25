@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { momentAt, wallClock } from '@/common/helpers/wall-clock';
-import { type BatchRow, firstRows } from '@/modules/shows/helpers/batch-form';
+import { firstRows } from '@/modules/shows/helpers/batch-form';
 import {
   copyOf,
   EMPTY_EVENT,
   errorsIn,
-  type EventBody,
-  type EventForm,
   fromSetup,
   ifAllSell,
   leftForPass,
@@ -25,7 +23,8 @@ import { newPerson } from '@/modules/shows/helpers/people-form';
 import { minorToPrice, priceToMinor } from '@/modules/shows/helpers/price';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { NOTHING_SAID } from '@/modules/shows/helpers/visit-form';
-import type { Setup } from '@/modules/shows/services/shows-api';
+import type { BatchRow, EventBody, EventForm } from '@/modules/shows/types/helpers';
+import type { Setup } from '@/modules/shows/types/services';
 
 const section = (id: string, name: string, capacity: number) => ({
   id,

@@ -10,9 +10,10 @@ import {
   TELLING_DESCRIPTION,
   weekendOf,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { capacityOf, events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
 import { placeOnShelves } from '@/modules/discover/domain/standing.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
 import { cityKey, countOfSeries, firstOnSale, listed } from '@/modules/discover/helpers/listed.js';

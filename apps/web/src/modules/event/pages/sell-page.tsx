@@ -19,7 +19,7 @@ import { Field } from '@/common/components/field';
 import { Headline } from '@/common/components/headline';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
-import { Notice, type Told } from '@/common/components/notice';
+import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { PrintTickets } from '@/common/components/print-tickets';
@@ -30,6 +30,7 @@ import { BUTTON_NAME } from '@/common/constants/buttons';
 import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { MOOD } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { eventDate, formatPrice, plural } from '@/common/helpers/format';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
 import { placeSections } from '@/common/helpers/seat-geometry';
@@ -39,20 +40,14 @@ import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { ApiError, isUnanswered } from '@/common/services/api';
+import type { Told } from '@/common/types/components';
 import type { EventDetails } from '@/common/types/event';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { VenueMap } from '@/modules/event/components/venue-map';
-import {
-  batchesShown,
-  batchLists,
-  dearerInWords,
-  type Quote,
-  totalNow,
-} from '@/modules/event/helpers/batches';
+import { batchesShown, batchLists, dearerInWords, totalNow } from '@/modules/event/helpers/batches';
 import {
   firstPick,
-  type Held,
   heldAtDoorSays,
   letGoSays,
   mayBeSold,
@@ -75,18 +70,17 @@ import {
   doorQuestion,
   holdAtDoor,
   letGoAtDoor,
-  type Sale,
   sellAtDoor,
 } from '@/modules/event/services/box-office-api';
 import { seatIdsAt, seatMapQuestion } from '@/modules/event/services/event-api';
+import type { Held, Quote } from '@/modules/event/types/helpers';
+import type { PaymentProps, Sold } from '@/modules/event/types/pages';
+import type { Sale } from '@/modules/event/types/services';
 
-const BOX_OFFICE = '/dashboard/shows/box-office';
 /** The latest of this visit. All of them are under Orders. */
 const LISTED = 5;
 /** The places are no longer held, so the sale starts over. */
 const GONE: ReadonlySet<string | null> = new Set([HOLD_ERROR.EXPIRED, HOLD_ERROR.NOT_ACTIVE]);
-
-type Sold = Held & { paidBy: PaidBy; cancelled?: true };
 
 export const SellPage = ({ eventId }: { eventId: string }) => {
   return useAccount().can(PERMISSION.SALE_OPERATE) ? (
@@ -115,7 +109,7 @@ const Loaded = ({ eventId }: { eventId: string }) => {
   return (
     <Page>
       {found === null ? (
-        <Missing what="event" href={BOX_OFFICE}>
+        <Missing what="event" href={ROUTE.BOX_OFFICE}>
           Box office
         </Missing>
       ) : (
@@ -309,7 +303,7 @@ const Counter = ({
   const onHold = () => void hold();
   return (
     <Page showId={event.id}>
-      <BackLink href={BOX_OFFICE} className="-mt-4 mb-4">
+      <BackLink href={ROUTE.BOX_OFFICE} className="-mt-4 mb-4">
         Box office
       </BackLink>
       <Headline max={18}>{event.name}</Headline>
@@ -486,7 +480,7 @@ const Counter = ({
                 />
               ))}
             </Rows>
-            <ActionLink href={`/dashboard/orders?eventId=${event.id}`} className="mt-3">
+            <ActionLink href={`${ROUTE.ORDERS}?eventId=${event.id}`} className="mt-3">
               All orders of this event
             </ActionLink>
           </Panel>
@@ -495,15 +489,6 @@ const Counter = ({
     </Page>
   );
 };
-
-interface PaymentProps {
-  held: Held;
-  timezone: string;
-  usual: PaidBy;
-  onSold(paidBy: PaidBy): void;
-  onLetGo(): void;
-  onGone(why: Told): void;
-}
 
 /** The places are safe, so the money can be taken. Enter sells, the arrow keys choose how it was paid. */
 const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProps) => {

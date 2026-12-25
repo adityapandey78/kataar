@@ -1,13 +1,14 @@
 import { salesEndOf } from '@kataar/shared';
 import { MOOD, SIGN } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { SOUND } from '@/common/constants/sounds';
 import { formatMoney, plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
-import { type Message, toast, undo } from '@/common/helpers/toast';
+import { toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
+import type { Message, Says } from '@/common/types/helpers';
 import type { PersonWord } from '@/modules/shows/constants/form';
 import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
-import type { Setup } from '@/modules/shows/services/shows-api';
+import type { Setup } from '@/modules/shows/types/services';
 
 // What a toast says after each operation on events, venues and maps, and what the page says when no answer came
 
@@ -83,7 +84,7 @@ export const draftDeleted = (
           run: () =>
             putBack(before).then(({ id }) => ({
               words: `It is back: ${name}`,
-              way: { words: 'Open it', go: `/dashboard/shows/${id}` },
+              way: { words: 'Open it', go: `${ROUTE.EVENTS}/${id}` },
             })),
           refused: (error) => ({
             words: isUnanswered(error)
@@ -336,7 +337,7 @@ export const mapTakenAway = (
         words: isUnanswered(error)
           ? 'We could not tell whether it was undone.'
           : `Not undone. ${messageOf(error)}`,
-        way: { words: 'Open the map', go: `/dashboard/shows/venues/${id}` },
+        way: { words: 'Open the map', go: `${ROUTE.VENUES}/${id}` },
       }),
     }),
   },

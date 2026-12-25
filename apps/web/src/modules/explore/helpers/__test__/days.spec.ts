@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type DayGroup,
-  dayGroups,
-  dayTitle,
-  onlyDay,
-  whenOnDay,
-} from '@/modules/explore/helpers/days';
+import { dayGroups, dayTitle, onlyDay, whenOnDay } from '@/modules/explore/helpers/days';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import type { Results } from '@/modules/explore/types';
+import type { Results } from '@/modules/explore/types/explore';
+import type { DayGroup } from '@/modules/explore/types/helpers';
 
 /** Thursday morning in India. */
 const NOW = '2026-12-24T04:00:00.000Z';

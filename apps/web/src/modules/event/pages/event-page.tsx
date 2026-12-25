@@ -17,8 +17,6 @@ import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { ApiError, messageOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
-import type { EventDetails, SeriesDates } from '@/common/types/event';
-import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
 import { EventScreen } from '@/modules/event/components/event-screen';
 import { PICKED_BEFORE } from '@/modules/event/constants/seats';
 import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
@@ -27,7 +25,6 @@ import {
   batchLists,
   dearerInWords,
   overSince,
-  type Quote,
   totalNow,
 } from '@/modules/event/helpers/batches';
 import { mineAt } from '@/modules/event/helpers/mine';
@@ -40,7 +37,6 @@ import {
   fewerInWords,
   fittedTo,
   letGoInWords,
-  type Selection,
   setQuantity,
   summarize,
   takenInWords,
@@ -60,7 +56,9 @@ import {
   seatIdsAt,
   seatMapQuestion,
 } from '@/modules/event/services/event-api';
-import type { Problem } from '@/modules/event/types';
+import type { Problem } from '@/modules/event/types/event';
+import type { Quote, Selection } from '@/modules/event/types/helpers';
+import type { OneDateProps, PageProps, Picked } from '@/modules/event/types/pages';
 
 /** The event has changed since this page asked for it. */
 const CHANGED: ReadonlySet<string> = new Set([
@@ -81,24 +79,8 @@ const CHOOSING = {};
 const anySeat = () => true;
 /** What somebody had picked when they were asked to sign in. */
 const PICKED = 'picked';
-interface Picked {
-  eventId: string;
-  seats: number[];
-  quantities: Selection['quantities'];
-  /** What it cost then, and the batches it was from. */
-  totalMinor: number;
-  seen: string[];
-}
 /** After a hold has run out, for the API to say so too. */
 const A_MOMENT_MS = 1_000;
-
-interface PageProps {
-  storeSlug: string;
-  storeName: string;
-  event: EventDetails;
-  /** Null for an event with one date, and when the dates did not come. */
-  series: SeriesDates | null;
-}
 
 /** An event, and for a series the dates it is on. Another date is another event, which takes the place of this one without a new page. */
 export const EventPage = ({ storeSlug, storeName, event: opened, series: loaded }: PageProps) => {
@@ -153,13 +135,6 @@ export const EventPage = ({ storeSlug, storeName, event: opened, series: loaded 
     />
   );
 };
-
-interface OneDateProps extends Omit<PageProps, 'series'> {
-  /** What was picked on the date before. */
-  carried: { selection: Selection; wasPicked: boolean };
-  dates: Omit<DatesOfEvent, 'onChoose'> | null;
-  onChoose(id: string, selection: Selection): void;
-}
 
 const OneDate = ({
   storeSlug,

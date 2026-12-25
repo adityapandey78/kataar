@@ -3,28 +3,13 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PLACES_LEFT } from '@kataar/shared';
 import { TextButton } from '@/common/components/text-button';
 import { eventDate, formatFrom, plural } from '@/common/helpers/format';
-import type { EventDetails, SeriesDates } from '@/common/types/event';
+import type { EventDetails } from '@/common/types/event';
 import { DAY_NOTE } from '@/modules/event/constants/dates';
-import {
-  dateOn,
-  daysToChoose,
-  daysToShow,
-  type DayToChoose,
-  wordsToChoose,
-} from '@/modules/event/helpers/dates';
+import { dateOn, daysToChoose, daysToShow, wordsToChoose } from '@/modules/event/helpers/dates';
+import type { DatesOfEvent, TicketProps } from '@/modules/event/types/components';
+import type { DayToChoose } from '@/modules/event/types/helpers';
 import '@/common/components/controls.css';
 import '@/modules/event/event.css';
-
-export interface DatesOfEvent {
-  /** Null: they did not come. */
-  series: SeriesDates | null;
-  /** The date that was pressed and is on its way. */
-  going: string | null;
-  /** This page is one that a press has just brought, so the keyboard has to be put back where it was. */
-  isNext: boolean;
-  onChoose(id: string): void;
-  onRetry(): void;
-}
 
 /** The dates of a series as small tickets. One of them is what the rest of the page is about. */
 export const DateTickets = ({
@@ -148,15 +133,6 @@ export const DateTickets = ({
     </div>
   );
 };
-
-interface TicketProps {
-  name: string;
-  day: DayToChoose;
-  timezone: string;
-  isChosen: boolean;
-  isGoing: boolean;
-  onChoose(): void;
-}
 
 const DateTicket = ({
   name,

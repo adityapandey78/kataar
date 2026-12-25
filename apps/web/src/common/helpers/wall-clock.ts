@@ -1,5 +1,6 @@
 import type { Preferences } from '@kataar/shared';
-import { addDays, type DayRange } from '@/common/helpers/calendar';
+import { addDays } from '@/common/helpers/calendar';
+import type { DayRange } from '@/common/types/helpers';
 
 /** What a clock on the wall there shows at a moment. */
 export const wallClock = (

@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 export const EVENT_STATUS = { DRAFT: 'draft', ON_SALE: 'on_sale', CLOSED: 'closed' } as const;
 export type EventStatus = ValueOf<typeof EVENT_STATUS>;
 export const EVENT_STATUSES = valuesOf(EVENT_STATUS);

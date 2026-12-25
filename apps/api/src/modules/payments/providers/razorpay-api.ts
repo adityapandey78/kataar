@@ -1,11 +1,6 @@
 import { HTTP_METHOD, PAYMENT_PROVIDER } from '@kataar/shared';
 import { callProvider } from '@/modules/payments/providers/payment-provider.js';
-
-export interface RazorpayCredentials {
-  apiUrl: string;
-  keyId: string;
-  keySecret: string;
-}
+import type { RazorpayCredentials } from '@/modules/payments/types/providers.js';
 
 export const callRazorpay = (
   { apiUrl, keyId, keySecret }: RazorpayCredentials,

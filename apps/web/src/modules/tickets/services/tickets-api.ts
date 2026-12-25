@@ -1,7 +1,7 @@
 import { HTTP_METHOD, type Json, type StoreHome } from '@kataar/shared';
 import { clockOffset } from '@/common/hooks/use-server-time';
 import { api, ApiError, isUnanswered } from '@/common/services/api';
-import type { Ticket, TicketCodes } from '@/modules/tickets/types';
+import type { Ticket, TicketCodes } from '@/modules/tickets/types/tickets';
 
 /** One person's tickets in this store. */
 export const walletQuestion = (email: string, storeSlug: string) => ({

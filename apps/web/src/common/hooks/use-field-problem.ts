@@ -1,7 +1,6 @@
 import { type SyntheticEvent, useState } from 'react';
 import { fieldProblem } from '@/common/helpers/field-problem';
-
-type Control = HTMLInputElement | HTMLTextAreaElement;
+import type { Control } from '@/common/types/hooks';
 
 /**
  * Says what the browser finds wrong when a form is sent, in the field's own place instead of the browser's box. It goes once it is no longer true,

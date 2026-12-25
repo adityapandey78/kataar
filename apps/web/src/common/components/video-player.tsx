@@ -1,37 +1,27 @@
 'use client';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import type { Json, ShownVideo } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { SeekBar } from '@/common/components/controls';
 import { Pause, Play, SoundOff, SoundOn, Whole } from '@/common/components/icons';
 import { BUTTON_SIZE } from '@/common/constants/looks';
 import { PLAYER_STATE, type PlayerState } from '@/common/constants/progress';
 import { clockOf } from '@/common/helpers/video-file';
+import type { VideoPlayerProps } from '@/common/types/components';
 import '@/common/components/video-player.css';
 
 /** The one that plays. A second one would talk over it. */
 let playing: HTMLVideoElement | null = null;
-
-type State = PlayerState;
-
-interface Props {
-  video: Json<Omit<ShownVideo, 'words'>>;
-  /** What is said in it, for whoever cannot hear it. */
-  words: string | null;
-  /** To stand after "Play": "the video of Opening Night". */
-  name: string;
-}
 
 /** A video that nobody hears or loads before they press play, and that stops when it leaves the screen. */
 export const VideoPlayer = ({
   video: { url, stillUrl, width, height, seconds },
   words,
   name,
-}: Props) => {
+}: VideoPlayerProps) => {
   const frame = useRef<HTMLFieldSetElement>(null);
   const film = useRef<HTMLVideoElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const [state, setState] = useState<State>(PLAYER_STATE.UNTOUCHED);
+  const [state, setState] = useState<PlayerState>(PLAYER_STATE.UNTOUCHED);
   const [at, setAt] = useState(0);
   const [muted, setMuted] = useState(false);
   const [filling, setFilling] = useState(false);

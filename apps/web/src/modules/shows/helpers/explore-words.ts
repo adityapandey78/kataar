@@ -3,7 +3,6 @@ import {
   EVENTS_FOR_TOOLS,
   EXPLORE_STATE,
   type ExplorePlace,
-  type ExploreStanding,
   type ExploreState,
   type Json,
   LISTING_PART,
@@ -14,8 +13,7 @@ import {
   TELLING_DESCRIPTION,
 } from '@kataar/shared';
 import { formatCount } from '@/common/helpers/format';
-
-type Standing = Json<ExploreStanding>;
+import type { Standing } from '@/modules/shows/types/helpers';
 
 /** Where an event on sale stands with Explore, and what its organizer can do about it. `places`: the categories people find it under. `city`: null when its venue names none. */
 export const exploreWords = (

@@ -5,25 +5,13 @@ import { BUTTON_SIZE, BUTTON_TONE, CARD_SHAPE } from '@/common/constants/looks';
 import { formatCount } from '@/common/helpers/format';
 import { relOf } from '@/modules/explore/components/list-link';
 import { exploreHref } from '@/modules/explore/helpers/address';
-import {
-  cardWords,
-  type DayGroup,
-  type DayTitle,
-  dayTitle,
-  onlyDay,
-} from '@/modules/explore/helpers/days';
+import { cardWords, dayTitle, onlyDay } from '@/modules/explore/helpers/days';
 import { firstDay } from '@/modules/explore/helpers/filters';
-import type { Filters } from '@/modules/explore/types';
-
-interface Props {
-  filters: Filters;
-  groups: DayGroup[];
-  now: string;
-  without?: string;
-}
+import type { DayListProps } from '@/modules/explore/types/components';
+import type { DayTitle } from '@/modules/explore/types/helpers';
 
 /** Events under the day they are on, because people ask what is on that day. */
-export const DayList = ({ filters, groups, now, without }: Props) => {
+export const DayList = ({ filters, groups, now, without }: DayListProps) => {
   return groups.map((group) => {
     const { day, events, all } = group;
     const shown = events.filter(({ id }) => id !== without);

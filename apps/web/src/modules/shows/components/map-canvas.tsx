@@ -4,19 +4,12 @@ import { type Placement, STAGE_SHAPE } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Minus, Plus } from '@/common/components/icons';
 import { BUTTON_SIZE } from '@/common/constants/looks';
-import { type Camera, fit, keepInside, toMap, toScreen, type View } from '@/common/helpers/camera';
-import {
-  type Box,
-  centreOf,
-  placeSection,
-  type Point,
-  pointIn,
-} from '@/common/helpers/seat-geometry';
+import { fit, keepInside, toMap, toScreen } from '@/common/helpers/camera';
+import { centreOf, placeSection, pointIn } from '@/common/helpers/seat-geometry';
+import type { Box, Camera, Point, View } from '@/common/types/helpers';
 import { MAP_GESTURE } from '@/modules/shows/constants/form';
 import {
   boxOf,
-  type DrawnSection,
-  type MapDrawing,
   moved,
   rowsPath,
   STAGE,
@@ -24,6 +17,8 @@ import {
   turned,
   turnToward,
 } from '@/modules/shows/helpers/venue-map';
+import type { Gesture, MapCanvasProps } from '@/modules/shows/types/components';
+import type { DrawnSection, MapDrawing } from '@/modules/shows/types/helpers';
 import '@/modules/shows/venue-map.css';
 
 /** The map's frame, which stands there before the map does. */
@@ -52,28 +47,8 @@ const ARROWS: Readonly<Record<string, Point>> = {
   ArrowDown: { x: 0, y: 1 },
 };
 
-export interface Editing {
-  chosen: string | null;
-  onChoose(part: string): void;
-  onDrag(drawing: MapDrawing | null): void;
-  onChange(drawing: MapDrawing, what: string): void;
-}
-interface Props {
-  sections: DrawnSection[];
-  drawing: MapDrawing;
-  /** Without what is being dragged, so that the map stands still under it. */
-  settled: MapDrawing;
-  /** Null: only to look at. */
-  editing: Editing | null;
-}
-type Gesture = { from: Point; moved: boolean } & (
-  | { kind: typeof MAP_GESTURE.MOVE; part: string; offset: Point }
-  | { kind: typeof MAP_GESTURE.TURN; section: DrawnSection; middle: Point }
-  | { kind: typeof MAP_GESTURE.LOOK; camera: Camera }
-);
-
 /** The venue from above. What is done here with a pointer can also be done with the fields beside it. */
-export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
+export const MapCanvas = ({ sections, drawing, settled, editing }: MapCanvasProps) => {
   const host = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [view, setView] = useState<View | null>(null);

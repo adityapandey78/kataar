@@ -2,13 +2,8 @@ import { daysOf, TICKET_STATUS } from '@kataar/shared';
 import { DAY_NAME } from '@/common/constants/day-names';
 import { todayIn } from '@/common/helpers/calendar';
 import { isOver } from '@/common/helpers/show-state';
-import type { MyTicket } from '@/common/services/my-tickets';
-
-export interface MyShow {
-  store: MyTicket['store'];
-  event: MyTicket['event'];
-  tickets: MyTicket[];
-}
+import type { MyShow } from '@/common/types/helpers';
+import type { MyTicket } from '@/common/types/services';
 
 /** One person's tickets by show: what is still to come, soonest first, what has run for days after today's, and what is done with, latest first. */
 export const sortShows = (

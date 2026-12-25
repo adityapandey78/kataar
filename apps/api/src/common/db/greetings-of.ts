@@ -1,7 +1,7 @@
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { PERSON_KIND } from '@/common/constants/people.js';
-import type { Tx } from '@/common/db/db.js';
 import { eventGreetings, eventPeople, events } from '@/common/db/schema/index.js';
+import type { Tx } from '@/common/types/db.js';
 
 /** Joins a greeting with its performer, who has the name. */
 export const isFrom = and(

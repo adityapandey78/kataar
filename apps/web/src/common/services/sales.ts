@@ -1,27 +1,14 @@
-import {
-  GROUP_EVENTS_BY,
-  HTTP_METHOD,
-  type Json,
-  type MoneyView,
-  type OrderList,
-  type OrderView,
-  type ShowList,
-  type ShowListName,
-  type ShowNames,
-  type ShowSales,
-} from '@kataar/shared';
+import { HTTP_METHOD, type Json, type ShowListName, type ShowNames } from '@kataar/shared';
 import { api, orNull } from '@/common/services/api';
-
-export type Shows = Json<ShowList>;
-export type Show = Shows['shows'][number];
-export type ShowName = Json<ShowNames>['shows'][number];
-export type Sales = Json<ShowSales>;
-export type SectionSales = Sales['sections'][number];
-export type Orders = Json<OrderList>;
-export type Order = Orders['orders'][number];
-export type OrderDetails = Json<OrderView>;
-export type Money = Json<MoneyView>;
-export type Receipt = NonNullable<Sales['money']>;
+import type {
+  Money,
+  OrderDetails,
+  OrderQuery,
+  Orders,
+  Sales,
+  ShowQuery,
+  Shows,
+} from '@/common/types/services';
 
 /** Leaves out what is not set, so an empty filter is no filter. */
 export const query = (values: Record<string, string | number | null | undefined>) =>
@@ -29,11 +16,6 @@ export const query = (values: Record<string, string | number | null | undefined>
     Object.entries(values).flatMap(([key, value]) => (value ? [[key, String(value)]] : [])),
   ).toString();
 
-interface ShowQuery {
-  limit?: number;
-  /** One row for all dates of a series. */
-  group?: typeof GROUP_EVENTS_BY.SERIES;
-}
 const fetchShows = (when: ShowListName, page: ShowQuery & { cursor?: string | null } = {}) =>
   api<Shows>(HTTP_METHOD.GET, `/v1/events?${query({ when, ...page })}`);
 export const showsQuestion = (when: ShowListName, page: ShowQuery = {}) => ({
@@ -56,17 +38,6 @@ export const salesQuestion = (eventId: string) => ({
   ask: () => orNull(api<Sales>(HTTP_METHOD.GET, `/v1/events/${encodeURIComponent(eventId)}/sales`)),
 });
 
-interface OrderQuery {
-  /** Moments, and not days. */
-  from?: string;
-  to?: string;
-  eventId?: string | null;
-  status?: string | null;
-  refundRefused?: 'true' | null;
-  q?: string | null;
-  cursor?: string | null;
-  limit?: number;
-}
 export const fetchOrders = (filters: OrderQuery) =>
   api<Orders>(HTTP_METHOD.GET, `/v1/orders?${query({ ...filters })}`);
 /** The newest of them. */

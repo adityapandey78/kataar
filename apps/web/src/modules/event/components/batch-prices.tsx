@@ -1,5 +1,5 @@
 import { BatchList } from '@/common/components/batch-list';
-import type { BatchList as Batches } from '@/modules/event/helpers/batches';
+import type { BatchList as Batches } from '@/modules/event/types/helpers';
 
 /** What each batch costs and when, so that nobody finds out about the next price by paying it. */
 export const BatchPrices = ({ lists }: { lists: Batches[] }) =>

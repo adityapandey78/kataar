@@ -1,17 +1,7 @@
-import type { JournalEntryKind } from '@/common/constants/ledger.js';
-import type { Tx } from '@/common/db/db.js';
 import { journalEntries, ledgerLines } from '@/common/db/schema/index.js';
-import { assertBalanced, type Posting } from '@/modules/ledger/domain/postings.js';
-
-export interface JournalEntry {
-  orgId: string;
-  kind: JournalEntryKind;
-  referenceId: string;
-  /** Which time, for what can happen again to the same reference. Left out: the first. */
-  attempt?: number;
-  currency: string;
-  postings: Posting[];
-}
+import type { Tx } from '@/common/types/db.js';
+import { assertBalanced } from '@/modules/ledger/domain/postings.js';
+import type { JournalEntry } from '@/modules/ledger/types/services.js';
 
 /**
  * Records a journal entry inside the caller's transaction, so it commits or rolls back with the change it records.

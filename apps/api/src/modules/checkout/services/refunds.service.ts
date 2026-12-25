@@ -7,30 +7,33 @@ import {
   CHECKOUT_ERROR,
   CHECKOUT_STATUS,
   type CheckoutStatus,
-  type PaymentProviderName,
   PERMISSION,
   REFUND_REASON,
   REFUND_STATUS,
-  type RefundReason,
 } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
-import type { AuditActor, AuditEventInput } from '@/common/audit/audit.types.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { JOURNAL_ENTRY_KIND } from '@/common/constants/ledger.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { bookings, checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import type { AuditActor } from '@/common/types/audit.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { untilDone } from '@/common/workflows/until-done.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { REFUND_CHANGE } from '@/modules/checkout/constants/checkout.js';
-import {
-  type RefundAttempt,
-  refundChange,
-  refundRef,
-} from '@/modules/checkout/domain/refund-attempts.js';
+import { refundChange, refundRef } from '@/modules/checkout/domain/refund-attempts.js';
+import type { RefundAttempt } from '@/modules/checkout/types/domain.js';
+import type {
+  By,
+  PaidOrder,
+  ProviderAnswer,
+  RefundOrder,
+} from '@/modules/checkout/types/services.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import {
   bookingFeeReversalPostings,
@@ -43,37 +46,8 @@ import { postEntry } from '@/modules/ledger/services/ledger.js';
 import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 
-export interface RefundOrder {
-  orgId: string;
-  checkoutId: string;
-  provider: PaymentProviderName;
-  providerPaymentId: string;
-  amountMinor: number;
-  currency: string;
-  reason: RefundReason;
-  /** Which time it is sent to the provider. Optional, because workflows saved before retries existed do not have it. */
-  attempt?: number;
-}
-
-export interface PaidOrder {
-  bookingId: string;
-  /** Null: free, or paid to the organizer. */
-  checkoutId: string | null;
-}
-
-/** Who takes an order back, and what that is called in the activity. */
-type By = Pick<AuditEventInput, 'actor' | 'action'> & { reason?: RefundReason };
-
 const workflowIdOf = ({ provider, providerPaymentId, attempt = 1 }: RefundOrder) =>
   `refund:${provider}:${refundRef(providerPaymentId, attempt)}`;
-
-/** What the provider said to a refund request. A refusal is an answer, not an error: only a person tries again. */
-type ProviderAnswer =
-  | {
-      outcome: typeof REFUND_STATUS.SUCCEEDED | typeof REFUND_STATUS.PENDING;
-      providerRefundId: string;
-    }
-  | { outcome: typeof REFUND_STATUS.FAILED; providerRefundId: null };
 
 /**
  * Returns one payment to its buyer, as a durable workflow: it survives a crash or restart at any point and carries on

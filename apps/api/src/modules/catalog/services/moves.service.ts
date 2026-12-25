@@ -8,22 +8,23 @@ import {
   MAX_MOVES_A_DAY,
   PERMISSION,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { waitBriefly } from '@/common/db/lock-wait.js';
 import { eventMoves, events } from '@/common/db/schema/index.js';
 import { passesFor } from '@/common/db/series-beside.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { queueMailToHolders } from '@/common/mail/queue-mail.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
   assertStillToCome,
   assertTimesFit,
   assertUnchanged,
-  type EventTimes,
 } from '@/modules/catalog/domain/event-rules.js';
 import {
   assertCanMove,
@@ -36,6 +37,7 @@ import {
 } from '@/modules/catalog/domain/move.js';
 import type { ChangeDateDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
+import type { EventTimes } from '@/modules/catalog/types/domain.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
 /** Gives an event that is on sale another date: a single one, or one date of a series while the others stay. */

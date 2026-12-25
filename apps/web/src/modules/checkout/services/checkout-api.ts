@@ -1,7 +1,7 @@
 import { HTTP_METHOD, PAYMENT_PROVIDER, type PaymentProviderName } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
-import type { Checkout, Hold } from '@/modules/checkout/types';
+import type { Checkout, Hold } from '@/modules/checkout/types/checkout';
 
 /** The only provider the storefront can open a payment window for. */
 const PROVIDER: PaymentProviderName = PAYMENT_PROVIDER.RAZORPAY;

@@ -10,7 +10,7 @@ import { formatCountdown, plural } from '@/common/helpers/format';
 import { sortShows } from '@/common/helpers/my-shows';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
-import type { MyTickets } from '@/common/services/my-tickets';
+import type { MyTickets } from '@/common/types/services';
 
 /** The one thing of their own a person may be looking for. An extra: when it does not load, nobody is told. */
 export const Yours = () => {

@@ -1,14 +1,9 @@
-import type { OutingLevel } from '@kataar/shared';
 import { LevelBars } from '@/common/components/level-bars';
 import { outingLine } from '@/common/helpers/visit-words';
-
-interface Props {
-  event: Parameters<typeof outingLine>[0] & { level: OutingLevel | null };
-  className?: string;
-}
+import type { OutingFactsProps } from '@/common/types/components';
 
 /** How hard, how long, from which age: what decides whether somebody can come along. Nothing for an event that says no level. */
-export const OutingFacts = ({ event, className = '' }: Props) => {
+export const OutingFacts = ({ event, className = '' }: OutingFactsProps) => {
   const [level, ...rest] = outingLine(event);
   if (event.level === null) {
     return null;

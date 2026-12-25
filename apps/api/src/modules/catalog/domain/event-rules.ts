@@ -4,9 +4,7 @@ import {
   EVENT_CATEGORY,
   EVENT_ERROR,
   EVENT_STATUS,
-  type EventCategory,
   type EventStatus,
-  type EventType,
   MAX_EVENT_DAYS,
   MAX_TICKETS_PER_HOLD,
   salesEndOf,
@@ -15,20 +13,14 @@ import {
   SHOW_OVER_AFTER_HOURS,
 } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
-
-export interface TicketTypeSpec {
-  name: string;
-  priceMinor: number;
-  currency: string;
-  sectionIds: string[];
-}
-
-export interface EventSettings {
-  holdTtlSeconds: number;
-  maxTicketsPerHold: number;
-  /** Null: no limit. */
-  maxTicketsPerPerson: number | null;
-}
+import type {
+  End,
+  EventSettings,
+  EventTimes,
+  Kind,
+  SectionLimit,
+  TicketTypeSpec,
+} from '@/modules/catalog/types/domain.js';
 
 const DEFAULT_SETTINGS: EventSettings = {
   holdTtlSeconds: 480,
@@ -115,11 +107,6 @@ const validatePrice = (type: TicketTypeSpec): void => {
   }
 };
 
-export interface SectionLimit {
-  sectionId: string;
-  places: number;
-}
-
 /** Where fewer places are sold than there are: the rest is for guests, or for whoever has a pass. `capacity` is what the event sells in all, or null for the whole venue. */
 export const limited = (
   sections: { id: string; kind: SectionKind; capacity: number }[],
@@ -163,12 +150,6 @@ export const limited = (
     capacity: sections.reduce((sum, { id, capacity }) => sum + (places.get(id) ?? capacity), 0),
   };
 };
-
-interface Kind {
-  type?: EventType;
-  category?: EventCategory;
-  suggestedType?: string;
-}
 
 /** What an event is and where it stands. The type decides the category. Without one, the category counts alone, as it did before there were types. */
 export const classify = ({ type, category, suggestedType }: Kind) => {
@@ -347,15 +328,6 @@ export const assertUnchanged = (version: string, seen: string | undefined): void
   }
 };
 
-export interface EventTimes {
-  startsAt: Date;
-  /** Null, like the others: it does not say. */
-  endsAt: Date | null;
-  doorsAt: Date | null;
-  salesOpenAt: Date | null;
-  salesEndAt: Date | null;
-}
-
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 /** No evening is guessed to be longer. */
@@ -411,8 +383,6 @@ export const assertGuessFits = ({
     );
   }
 };
-
-type End = Pick<EventTimes, 'endsAt' | 'startsAt'> & { endIsGuess: boolean };
 
 export const isEndOpen = ({ endsAt, endIsGuess, startsAt }: End, now: Date): boolean =>
   startsAt > now && (endsAt === null || endIsGuess);

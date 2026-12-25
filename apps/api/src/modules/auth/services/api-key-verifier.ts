@@ -1,17 +1,15 @@
 import { defaultKeyHasher } from '@better-auth/api-key';
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { DB } from '@/common/db/db.js';
 import { apikey } from '@/common/db/schema/index.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
+import type { VerifiedKey } from '@/modules/auth/types/services.js';
 
 /** How long a verified key is trusted without another database read. */
 const CACHE_TTL_MS = 10_000;
-
-interface VerifiedKey {
-  keyId: string;
-  orgId: string;
-}
 
 /**
  * Verifies organization API keys on the hot path. The auth library writes `last_request` on every verification,

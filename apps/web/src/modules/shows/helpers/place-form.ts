@@ -1,23 +1,6 @@
 import type { Coordinates } from '@kataar/shared';
-import type { Errors } from '@/modules/shows/helpers/event-form';
-import type { VenueWithMap } from '@/modules/shows/services/shows-api';
-
-export interface GateForm {
-  key: number;
-  name: string;
-  note: string;
-  /** As it was pasted. */
-  point: string;
-}
-
-export interface PlaceForm {
-  address: string;
-  /** Both numbers in one field, as Google Maps copies them. */
-  point: string;
-  gates: GateForm[];
-  /** The key of the gate of each section. Not in it: any gate. */
-  gateOf: Record<string, number>;
-}
+import type { Errors, GateForm, PlaceForm } from '@/modules/shows/types/helpers';
+import type { VenueWithMap } from '@/modules/shows/types/services';
 
 const POINT = /^\(?\s*(-?\d{1,3}(?:\.\d+)?)(?:\s*,\s*|\s+)(-?\d{1,3}(?:\.\d+)?)\s*\)?$/;
 export const POINT_RULE = 'Use the two numbers from Google Maps, such as 12.97883, 77.59962.';

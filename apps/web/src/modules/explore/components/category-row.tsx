@@ -1,16 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { ListLink } from '@/modules/explore/components/list-link';
 import { ANY, categoryRow, ofCategory } from '@/modules/explore/helpers/choices';
-import type { Counts, Filters } from '@/modules/explore/types';
-
-interface Props {
-  filters: Filters;
-  counts: Counts | null;
-  onChange(next: Filters): void;
-}
+import type { CategoryRowProps } from '@/modules/explore/types/components';
 
 /** Every kind that is on, a press away. The title offers the same, but not everybody thinks of pressing a title. */
-export const CategoryRow = ({ filters, counts, onChange }: Props) => {
+export const CategoryRow = ({ filters, counts, onChange }: CategoryRowProps) => {
   const row = useRef<HTMLUListElement>(null);
   // A type is none of them
   const chosen = filters.type ? null : (filters.category ?? ANY);

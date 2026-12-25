@@ -1,21 +1,11 @@
 import type { ComponentType } from 'react';
 import { Alert, Clock, Info, Mail, People, Return, Rope, Rupee } from '@/common/components/icons';
 import { MOOD, type Mood, SIGN, type Sign } from '@/common/constants/moods';
+import type { Face, Mark } from '@/common/types/components';
 import '@/common/components/messages.css';
 
 /** A whole ticket, 24 by 24, with a bite in either side where the mouth is. */
 const TICKET = 'M2.25 1.5h19.5v11.25a2.25 2.25 0 0 0 0 4.5v5.25H2.25v-5.25a2.25 2.25 0 0 0 0-4.5z';
-
-interface Face {
-  /** Eyes and mouth. They are holes, so what lies behind the ticket shows through. */
-  holes: string;
-  /** Left out: a whole ticket. */
-  paper?: string;
-  /** Degrees. */
-  lean?: number;
-  /** A piece that has come off and moves by itself. */
-  piece?: string;
-}
 
 /**
  * The ticket's own faces. The eyes are two strokes of the house line, and the mouth lies between the two bites.
@@ -83,9 +73,6 @@ const SIGNS: Readonly<Record<Sign, ComponentType<{ className?: string }>>> = {
   [SIGN.SALES]: Rope,
   [SIGN.TIME]: Clock,
 };
-
-/** What stands on the stub of a message: a face, or a plain sign where a face would be wrong. */
-export type Mark = Mood | Sign;
 
 const isMood = (mark: Mark): mark is Mood => mark in FACES;
 

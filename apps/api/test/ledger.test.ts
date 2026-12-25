@@ -3,7 +3,8 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { salePostings } from '@/modules/ledger/domain/postings.js';
-import { type JournalEntry, postEntry } from '@/modules/ledger/services/ledger.js';
+import { postEntry } from '@/modules/ledger/services/ledger.js';
+import type { JournalEntry } from '@/modules/ledger/types/services.js';
 import {
   createOrganizer,
   createTestApp,

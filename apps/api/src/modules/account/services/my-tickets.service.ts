@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
 import { HOLD_STATUS, type MyTickets, REFUND_STATUS } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import {
   checkouts,
@@ -12,6 +12,7 @@ import {
   venues,
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
 import { eventOfTicket } from '@/modules/tickets/helpers/event-of-ticket.js';
 import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 

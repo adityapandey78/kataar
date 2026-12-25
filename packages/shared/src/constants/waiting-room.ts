@@ -1,4 +1,4 @@
-import type { ValueOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
 
 /** What each signed note between the API, the gate and the buyer's browser is good for. */
 export const NOTE_PURPOSE = { PASS: 'pass', PLACE: 'place', ADMISSION: 'admission' } as const;

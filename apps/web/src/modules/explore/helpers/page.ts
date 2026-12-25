@@ -11,9 +11,10 @@ import {
   SECOND_CATEGORY,
   TYPE_NAMES,
 } from '@kataar/shared';
+import { type Price, PRICES } from '@/modules/explore/constants/filters';
 import { LIST_LAYOUT, type ListLayout } from '@/modules/explore/constants/page';
 import { categoryOfPage, extras, mostMinor, NO_FILTERS } from '@/modules/explore/helpers/filters';
-import { type Counts, type Filters, type Price, PRICES } from '@/modules/explore/types';
+import type { Counts, Filters } from '@/modules/explore/types/explore';
 
 // What a page of Explore shows beside its events. All of it depends on how much there is.
 
@@ -31,11 +32,8 @@ export const isSmall = (filters: Filters, counts: Counts | null): boolean =>
   counts.total > 0 &&
   counts.total < EVENTS_FOR_TOOLS;
 
-/** How a list is laid out. */
-export type View = ListLayout;
-
 /** While nobody knows how many festivals there are, there are enough. */
-export const viewOf = (filters: Filters, counts: Counts | null): View => {
+export const viewOf = (filters: Filters, counts: Counts | null): ListLayout => {
   // On a poster in a row nobody reads how hard it is
   if (filters.sort !== NO_FILTERS.sort) {
     return isListOfOutings(filters) ? LIST_LAYOUT.ROWS : LIST_LAYOUT.POSTERS;

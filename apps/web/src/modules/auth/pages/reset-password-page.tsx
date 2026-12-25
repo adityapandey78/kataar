@@ -5,6 +5,7 @@ import { Button, ButtonLink } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { TextLink } from '@/common/components/text-link';
 import { BUTTON_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
@@ -28,7 +29,7 @@ export const ResetPasswordPage = () => {
         <p className="mb-6 text-lg leading-snug">
           Every device is signed out. Log in with the new one.
         </p>
-        <ButtonLink href="/login" tone={BUTTON_TONE.PRIMARY} className="w-full">
+        <ButtonLink href={ROUTE.LOGIN} tone={BUTTON_TONE.PRIMARY} className="w-full">
           Log in
         </ButtonLink>
       </Entrance>

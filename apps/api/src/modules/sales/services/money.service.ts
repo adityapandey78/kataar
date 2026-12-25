@@ -1,16 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { sum } from 'drizzle-orm';
 import { type MoneyView, PERMISSION } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { bookings } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { receiptsByShow, showsOf, soldOutside } from '@/modules/sales/services/receipts.js';
+import type { Total } from '@/modules/sales/types/services.js';
 
 const LISTED_SHOWS = 100;
-
-type Total = MoneyView['totals'][number];
 
 @Injectable()
 export class MoneyService {

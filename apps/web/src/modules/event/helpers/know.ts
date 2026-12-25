@@ -1,8 +1,6 @@
-import type { EventDetails, Json } from '@kataar/shared';
 import { ageInWords } from '@/common/helpers/age';
 import { languagesInWords } from '@/common/helpers/languages';
-
-type Known = Pick<Json<EventDetails>, 'minAge' | 'languages' | 'venue' | 'sections'>;
+import type { Known } from '@/modules/event/types/helpers';
 
 const NAMED = 3;
 

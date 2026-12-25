@@ -1,16 +1,10 @@
 import { ListLink } from '@/modules/explore/components/list-link';
 import { categoryOfPage } from '@/modules/explore/helpers/filters';
 import { typeChoices } from '@/modules/explore/helpers/page';
-import type { Counts, Filters } from '@/modules/explore/types';
-
-interface Props {
-  filters: Filters;
-  counts: Counts | null;
-  onChange(next: Filters): void;
-}
+import type { TypeWordsProps } from '@/modules/explore/types/components';
 
 /** What there is within a category, when there is enough of it. */
-export const TypeWords = ({ filters, counts, onChange }: Props) => {
+export const TypeWords = ({ filters, counts, onChange }: TypeWordsProps) => {
   const types = typeChoices(filters, counts);
   if (types.length === 0) {
     return null;

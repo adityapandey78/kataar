@@ -11,17 +11,18 @@ import {
   type WebhookDelivery,
   type WebhookMessage,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { oneRow } from '@/common/db/db.js';
 import { webhookDeliveries, webhookEndpoints } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { queueDelivery } from '@/common/webhooks/queue-delivery.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { DeliveriesQueryDto } from '@/modules/webhooks/dto/webhook.dto.js';
-
-type Delivery = typeof webhookDeliveries.$inferSelect;
+import type { Delivery } from '@/modules/webhooks/types/services.js';
 
 /** What was sent to an address, and sending something to it by hand. The worker does the sending. */
 @Injectable()

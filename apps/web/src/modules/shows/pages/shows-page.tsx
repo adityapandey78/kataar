@@ -20,6 +20,7 @@ import { Tabs } from '@/common/components/tabs';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { EMPTY_REASON } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 import { useList } from '@/common/hooks/use-list';
 import { allShowsQuestion } from '@/common/services/sales';
@@ -71,12 +72,12 @@ export const ShowsPage = () => {
     <Page>
       <PageTitle>Events</PageTitle>
       <div className="mb-4 flex flex-wrap gap-x-6">
-        <ActionLink href="/dashboard/shows/venues">
+        <ActionLink href={ROUTE.VENUES}>
           <Pin />
           Venues
         </ActionLink>
         {can(PERMISSION.ORDER_READ) && (
-          <ActionLink href="/dashboard/shows/box-office">
+          <ActionLink href={ROUTE.BOX_OFFICE}>
             <Ticket />
             Box office
           </ActionLink>
@@ -86,7 +87,7 @@ export const ShowsPage = () => {
         label="Which events"
         tabs={SHOW_LISTS.map((list) => ({
           name: LISTS[list].name,
-          href: list === SHOW_LIST.UPCOMING ? '/dashboard/shows' : `/dashboard/shows?when=${list}`,
+          href: list === SHOW_LIST.UPCOMING ? ROUTE.EVENTS : `${ROUTE.EVENTS}?when=${list}`,
           current: list === when,
         }))}
       />
@@ -130,7 +131,7 @@ const ShowList = ({ when }: { when: ShowListName }) => {
                   can(PERMISSION.CATALOG_WRITE) &&
                   !show.isPass && (
                     <ActionLink
-                      href={`/dashboard/shows/new?from=${show.id}`}
+                      href={`${ROUTE.NEW_EVENT}?from=${show.id}`}
                       aria-label={`Make a copy of ${show.name}`}
                       title="Make a copy"
                       className="size-11 shrink-0 justify-center"

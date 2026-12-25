@@ -1,8 +1,9 @@
 import { REFUND_STATUS } from '@kataar/shared';
 import { SIGN } from '@/common/constants/moods';
 import { formatMoney, plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
-import type { OrderDetails } from '@/common/services/sales';
+import type { Says } from '@/common/types/helpers';
+import type { OrderDetails } from '@/common/types/services';
+import type { About } from '@/modules/orders/types/helpers';
 
 /** What the payment company would not send back. */
 export const owedIn = ({ refunds, currency }: Pick<OrderDetails, 'refunds' | 'currency'>): string =>
@@ -12,12 +13,6 @@ export const owedIn = ({ refunds, currency }: Pick<OrderDetails, 'refunds' | 'cu
       .reduce((sum, { amountMinor }) => sum + amountMinor, 0),
     currency,
   );
-
-interface About {
-  money: string;
-  buyer: string;
-  tickets: number;
-}
 
 const unsure = (money: string) => ({
   words: `We could not tell if it was refunded: ${money}`,

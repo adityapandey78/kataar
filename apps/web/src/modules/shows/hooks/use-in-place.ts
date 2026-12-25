@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useEffectEvent, useRef } from 'react';
+import type { Asked } from '@/modules/shows/types/hooks';
 
 /** The code of some controls comes after the page. Until the first one is here, the keyboard waits, instead of going to the button at the end. */
 const focusFirst = (form: HTMLFormElement) => {
@@ -19,12 +20,6 @@ const focusFirst = (form: HTMLFormElement) => {
   arrival.observe(form, { childList: true, subtree: true });
   return () => arrival.disconnect();
 };
-
-interface Asked {
-  /** Grows each time something else on the page asks for the form. */
-  asked?: number;
-  open(): void;
-}
 
 /** What had the keyboard is gone, and nobody has taken it elsewhere in the meantime: saving takes a while, and they may be typing in the next form. */
 export const isKeyboardLost = () => document.activeElement === document.body;

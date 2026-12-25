@@ -1,14 +1,5 @@
 'use client';
-import {
-  EVENT_CATEGORY,
-  type EventCategory,
-  type EventType,
-  EXPLORE_STATE,
-  type ExplorePlace,
-  type ExploreStanding,
-  type Json,
-  type Visit,
-} from '@kataar/shared';
+import { EVENT_CATEGORY, EXPLORE_STATE } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
 import { TextButton } from '@/common/components/text-button';
@@ -17,24 +8,7 @@ import { useAction } from '@/common/hooks/use-action';
 import { exploreWords, fromExploreWords, shelfWords } from '@/modules/shows/helpers/explore-words';
 import { exploreSaved } from '@/modules/shows/helpers/says';
 import { standsIn } from '@/modules/shows/helpers/type-choice';
-
-interface Props {
-  /** The event's name. */
-  name: string;
-  event: { type: EventType | null; category: EventCategory; suggestedType: string | null } & Pick<
-    Visit,
-    'level' | 'weather'
-  >;
-  explore: Json<ExploreStanding>;
-  /** Null while nobody can find it, and until that is known. */
-  place: Json<ExplorePlace> | null;
-  /** "Sat 2 Jan", or null once it has begun: some shelves are about certain days. */
-  starts: string | null;
-  sold: number;
-  fromExplore: number;
-  mayChange: boolean;
-  onSave(onExplore: boolean): Promise<unknown>;
-}
+import type { ExplorePanelProps } from '@/modules/shows/types/components';
 
 /** Whether strangers find an event, and why not. Its page and its sales do not depend on it. */
 export const ExplorePanel = ({
@@ -47,7 +21,7 @@ export const ExplorePanel = ({
   fromExplore,
   mayChange,
   onSave,
-}: Props) => {
+}: ExplorePanelProps) => {
   const { busy, error, run } = useAction();
   const { title, text } = exploreWords(
     explore,

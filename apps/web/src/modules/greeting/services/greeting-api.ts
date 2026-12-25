@@ -9,17 +9,11 @@ import {
 } from '@kataar/shared';
 import { refusedVideo } from '@/common/helpers/video-file';
 import { api, isRefusal } from '@/common/services/api';
-import { type Progress, sendFile } from '@/common/services/send-file';
+import { sendFile } from '@/common/services/send-file';
+import type { Progress } from '@/common/types/services';
+import type { Link } from '@/modules/greeting/types/services';
 
 const pathOf = (token: string) => `/v1/greeting-links/${encodeURIComponent(token)}`;
-
-export interface Link {
-  invitation: Json<GreetingInvitation> | null;
-  /** The link is over, and stays so. What only failed to load is asked for again. */
-  refusal: string | null;
-  /** When. It tells two answers apart that say the same. */
-  answered: number;
-}
 
 export const linkQuestion = (token: string) => ({
   key: ['greeting', token],

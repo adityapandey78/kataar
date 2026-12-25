@@ -1,20 +1,5 @@
 import { addressLine } from '@kataar/shared';
-
-/** An event as somebody's own calendar has it. */
-export interface CalendarEntry {
-  id: string;
-  name: string;
-  startsAt: string;
-  /** Null: nobody has said. */
-  endsAt: string | null;
-  /** Filled in by a form. The event's page shows it, because it helps to plan. In a calendar it would stand beside other plans as a fact. */
-  endIsGuess: boolean;
-  venue: string;
-  address: string | null;
-  city: string | null;
-  /** The event's page. */
-  url: string;
-}
+import type { CalendarEntry } from '@/common/types/helpers';
 
 /** RFC 5545, 3.1. In octets, not in letters. */
 const LINE_OCTETS = 75;

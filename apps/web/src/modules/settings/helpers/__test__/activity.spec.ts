@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUDIT_ACTIONS, AUDIT_KINDS } from '@kataar/shared';
 import { activityPath, readActivity } from '@/modules/settings/helpers/activity-filters';
 import { dayHeading, whatWasDone, whoDid } from '@/modules/settings/helpers/activity-words';
-import type { Entry } from '@/modules/settings/services/activity-api';
+import type { Entry } from '@/modules/settings/types/services';
 
 const ID = '0197b7a2-0000-7000-8000-00009f2c41ab';
 const entry = (action: string, part: Partial<Entry> = {}): Entry => ({

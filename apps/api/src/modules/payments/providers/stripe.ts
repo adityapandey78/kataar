@@ -9,28 +9,25 @@ import {
 } from '@/modules/payments/constants/stripe.js';
 import {
   callProvider,
-  type CapturedPaymentPage,
-  type CreatePaymentRequest,
   InvalidWebhookError,
   LIST_PAGE_SIZE,
-  type PaymentEvent,
-  type PaymentProvider,
   PaymentProviderError,
-  type ProviderPayment,
-  type ProviderRefund,
   readResponse,
-  type RefundRequest,
   signaturesMatch,
   singleHeader,
-  type WebhookHeaders,
   webhookJson,
 } from '@/modules/payments/providers/payment-provider.js';
-
-export interface StripeConfig {
-  apiUrl: string;
-  secretKey: string;
-  webhookSecret: string;
-}
+import type {
+  CapturedPaymentPage,
+  CreatePaymentRequest,
+  PaymentEvent,
+  PaymentProvider,
+  ProviderPayment,
+  ProviderRefund,
+  RefundRequest,
+  StripeConfig,
+  WebhookHeaders,
+} from '@/modules/payments/types/providers.js';
 
 /** Stripe refuses signatures older (or newer) than this, so a captured delivery cannot be replayed later. */
 const SIGNATURE_TOLERANCE_SECONDS = 300;

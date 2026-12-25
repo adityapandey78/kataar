@@ -1,5 +1,5 @@
 import { TICKET_STATUS } from '@kataar/shared';
-import type { MyHold, MyTicket, MyTickets } from '@/common/services/my-tickets';
+import type { MyHold, MyTicket, MyTickets } from '@/common/types/services';
 
 /** What someone already has of an event: tickets, and seats they are holding. */
 export const mineAt = (

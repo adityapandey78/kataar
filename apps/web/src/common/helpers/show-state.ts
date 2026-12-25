@@ -1,7 +1,8 @@
 import { endOf, EVENT_STATUS, FEW_LEFT, salesEndOf, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
 import { SHOW_STATE, type ShowState } from '@/common/constants/show-state';
 import { formatCount, formatDateTime } from '@/common/helpers/format';
-import type { Show } from '@/common/services/sales';
+import type { Told } from '@/common/types/helpers';
+import type { Show } from '@/common/types/services';
 
 const OVER_AFTER_MS = SHOW_OVER_AFTER_HOURS * 3_600_000;
 
@@ -11,19 +12,6 @@ export const isOver = (event: { startsAt: string; endsAt: string | null }, now: 
 /** Nothing more is sold, and nobody goes there any more. */
 export const hasEnded = (state: ShowState) =>
   state === SHOW_STATE.CANCELLED || state === SHOW_STATE.OVER;
-
-type Told = Pick<
-  Show,
-  | 'status'
-  | 'cancelledAt'
-  | 'startsAt'
-  | 'endsAt'
-  | 'salesOpenAt'
-  | 'salesEndAt'
-  | 'capacity'
-  | 'held'
-  | 'available'
->;
 
 /** How a show is doing, in one word. The first rule that fits wins. */
 export const showState = (show: Told, now: string): ShowState => {

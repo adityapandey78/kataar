@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import type { Picture } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel } from '@/common/components/panel';
 import { NOTICE_TONE } from '@/common/constants/looks';
@@ -10,17 +9,15 @@ import { PosterField } from '@/modules/shows/components/poster-field';
 import { posterSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 import { usePictureUpload } from '@/modules/shows/hooks/use-picture-upload';
-
-interface Props {
-  event: { id: string; name: string; poster: Picture | null };
-  mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
-  onSave(picture: Picture | null): Promise<unknown>;
-}
+import type { PosterPanelProps } from '@/modules/shows/types/components';
 
 /** What buyers see first of an event. It can be changed at any time, and no ticket depends on it. */
-export const PosterPanel = ({ event: { id, name, poster }, mayChange, asked, onSave }: Props) => {
+export const PosterPanel = ({
+  event: { id, name, poster },
+  mayChange,
+  asked,
+  onSave,
+}: PosterPanelProps) => {
   const [changing, setChanging] = useState(false);
   const [picture, setPicture] = useState(poster);
   const upload = usePictureUpload(setPicture);

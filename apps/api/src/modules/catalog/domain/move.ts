@@ -1,7 +1,6 @@
 import {
   endOf,
   EVENT_ERROR,
-  type EventStatus,
   MAX_EVENT_DAYS,
   MAX_MOVES_A_DAY,
   MOVE_NOTICE_HOURS,
@@ -12,16 +11,8 @@ import {
   assertNotCancelled,
   assertNotStopped,
   assertPublished,
-  type EventTimes,
 } from '@/modules/catalog/domain/event-rules.js';
-
-/** What is left out moves along with the start. */
-export interface NewDate {
-  startsAt: Date;
-  endsAt?: Date;
-  /** Null: not said any more. */
-  doorsAt?: Date | null;
-}
+import type { EventTimes, Movable, NewDate } from '@/modules/catalog/types/domain.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -57,13 +48,6 @@ export const isSameDate = (one: EventTimes, other: EventTimes): boolean =>
   one.startsAt.getTime() === other.startsAt.getTime() &&
   one.endsAt?.getTime() === other.endsAt?.getTime() &&
   one.doorsAt?.getTime() === other.doorsAt?.getTime();
-
-type Movable = Pick<EventTimes, 'startsAt'> & {
-  status: EventStatus;
-  cancelledAt: Date | null;
-  stoppedBecause: string | null;
-  isPass: boolean;
-};
 
 /** Every buyer is written to, and may give the tickets back. A draft has no buyers, and is changed like any other draft. */
 export const assertCanMove = (

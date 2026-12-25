@@ -11,8 +11,8 @@ import {
 } from '@kataar/shared';
 import { SIGN } from '@/common/constants/moods';
 import { formatPrice, plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
-import type { Order } from '@/common/services/sales';
+import type { CancellableOrder, Says } from '@/common/types/helpers';
+import type { Order } from '@/common/types/services';
 
 // How orders, payments and refunds are named to people who work with them.
 
@@ -72,12 +72,6 @@ export const PAID_BY_NAMES: Readonly<Record<PaidBy, string>> = {
   [PAID_BY.CARD]: 'Card',
   [PAID_BY.FREE]: 'Free',
 };
-
-/** Sold for money that Kataar never saw, or for nothing. */
-export type CancellableOrder = Pick<
-  Order,
-  'id' | 'reference' | 'tickets' | 'totalMinor' | 'currency'
->;
 
 export const cancelSays = ({
   reference,

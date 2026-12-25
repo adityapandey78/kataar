@@ -1,10 +1,11 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { BUSY_ERROR } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
 import { ticketBatches, ticketTypes } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
-import type { Batch } from '@/modules/inventory/domain/batches.js';
+import type { Tx } from '@/common/types/db.js';
+import type { Batch } from '@/modules/inventory/types/domain.js';
+import type { BatchLine } from '@/modules/inventory/types/repositories.js';
 
 /** The batches of each ticket type of the event, in the order they sell. None for a type that has one price. */
 export const batchesByType = async (
@@ -42,14 +43,6 @@ export const batchesByType = async (
   const types = Map.groupBy(rows, ({ ticketTypeId }) => ticketTypeId);
   return new Map([...types].map(([id, own]) => [id, own.flatMap(({ batch }) => batch ?? [])]));
 };
-
-export interface BatchLine {
-  batchId: string;
-  /** Null for a batch without a number. */
-  bucketId: string | null;
-  quantity: number;
-  priceMinor: number;
-}
 
 /** Writes down what a hold costs and which places of a batch it has, one line for each ticket type with batches. */
 export const keepPrices = async (

@@ -5,11 +5,13 @@ import { ShowCard } from '@/common/components/show-card';
 import { CARD_SHAPE } from '@/common/constants/looks';
 import { dayParts, rangeInWords } from '@/common/helpers/calendar';
 import { formatCount } from '@/common/helpers/format';
+import { NAMED_DAY } from '@/modules/explore/constants/filters';
 import { exploreHref } from '@/modules/explore/helpers/address';
-import { type FoundEvent, whenOnDay } from '@/modules/explore/helpers/days';
+import { whenOnDay } from '@/modules/explore/helpers/days';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { PICKED_ABOUT } from '@/modules/explore/helpers/title';
-import { type Filters, NAMED_DAY, type ShelvesAnswer } from '@/modules/explore/types';
+import type { Filters, ShelvesAnswer } from '@/modules/explore/types/explore';
+import type { FoundEvent } from '@/modules/explore/types/helpers';
 
 /** What somebody who strolls sees first: a few events for this weekend, and a few that nobody has seen yet. */
 export const TopShelves = ({

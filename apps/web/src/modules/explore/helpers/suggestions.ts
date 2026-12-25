@@ -6,7 +6,7 @@ import type { SuggestionGroup } from '@/common/types/suggestion';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
 import { exploreHref } from '@/modules/explore/helpers/address';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import type { Filters, SuggestionsAnswer } from '@/modules/explore/types';
+import type { Filters, SuggestionsAnswer } from '@/modules/explore/types/explore';
 
 /** We understood the word, and say so also when nothing of it is on. */
 const howMany = (events: number) => (events > 0 ? plural(events, 'event') : 'Nothing on right now');

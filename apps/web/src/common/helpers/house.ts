@@ -1,15 +1,5 @@
 import { PLACE_STATE } from '@/common/constants/progress';
-interface Places {
-  capacity: number;
-  sold: number;
-  held: number;
-}
-
-export interface Strokes {
-  sold: number;
-  held: number;
-  free: number;
-}
+import type { Places, Strokes } from '@/common/types/helpers';
 
 /**
  * A house drawn as at most `most` strokes: one per place while they fit, in proportion after that. A single ticket in

@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** What is spoken or sung at an event: the languages of India's constitution that have a two-letter code, a few more that fill halls, and English. */
 export const LANGUAGE = {
   ENGLISH: 'en',

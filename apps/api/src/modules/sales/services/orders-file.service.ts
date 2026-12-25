@@ -15,8 +15,9 @@ import {
 } from '@/modules/sales/domain/csv.js';
 import { periodOf } from '@/modules/sales/domain/period.js';
 import type { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
-import { type FoundOrder, orderRows } from '@/modules/sales/services/orders.service.js';
+import { orderRows } from '@/modules/sales/services/orders.service.js';
 import { receiptsByCheckout } from '@/modules/sales/services/receipts.js';
+import type { FoundOrder } from '@/modules/sales/types/services.js';
 
 const PAGE = 1_000;
 const COLUMNS = [

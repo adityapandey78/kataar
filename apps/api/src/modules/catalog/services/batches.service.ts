@@ -8,9 +8,10 @@ import {
   salesEndOf,
   type TicketBatch,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { ticketTypes } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
+import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {

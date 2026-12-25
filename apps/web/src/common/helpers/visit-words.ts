@@ -11,15 +11,9 @@ import {
 import { LEVEL_WORDS, OPEN_TERM, WEATHER_WORDS } from '@/common/constants/visit';
 import { ageInWords } from '@/common/helpers/age';
 import { eventDate, formatCount, formatDay, plural } from '@/common/helpers/format';
+import type { Passable, VisitFact, VisitWordsTimes } from '@/common/types/helpers';
 
 const HOUR_MS = 3_600_000;
-
-export interface VisitFact {
-  term: string;
-  /** In a word, before the sentence that says what it means. */
-  name?: string;
-  words: string;
-}
 
 /** A trek is hard or not, and a class is for beginners or not. */
 export const levelTerm = (event: EventKind): string =>
@@ -55,18 +49,8 @@ export const visitFacts = (event: EventKind & Visit): VisitFact[] => {
 const said = (facts: (Omit<VisitFact, 'words'> & { words: string | null })[]): VisitFact[] =>
   facts.flatMap(({ words, ...fact }) => (words ? [{ ...fact, words }] : []));
 
-interface Times {
-  startsAt: string;
-  endsAt: string | null;
-}
-
-/** A pass begins with the first of its dates and ends with the last, so its times say nothing about any of them. */
-interface Passable {
-  isPass: boolean;
-}
-
 /** From the meeting point and back to it. A tent for the night counts in days. Null: it does not say when it ends. */
-export const hoursOf = ({ startsAt, endsAt }: Times, timeZone: string): string | null => {
+export const hoursOf = ({ startsAt, endsAt }: VisitWordsTimes, timeZone: string): string | null => {
   if (endsAt === null) {
     return null;
   }
@@ -82,7 +66,10 @@ export const hoursOf = ({ startsAt, endsAt }: Times, timeZone: string): string |
 };
 
 /** When an outing leaves and comes back. Nothing for anything else, whose times say enough. */
-export const outingTimes = (event: EventKind & Times & Passable, timeZone: string): VisitFact[] => {
+export const outingTimes = (
+  event: EventKind & VisitWordsTimes & Passable,
+  timeZone: string,
+): VisitFact[] => {
   if (!isOuting(event) || event.isPass) {
     return [];
   }
@@ -98,7 +85,10 @@ export const outingTimes = (event: EventKind & Times & Passable, timeZone: strin
 };
 
 /** Until when a ticket for an exhibition is good for one visit. Null: it is for one day, or a pass, or nothing that people drop in to. */
-export const goodUntil = (event: EventKind & Times & Passable, timeZone: string): string | null => {
+export const goodUntil = (
+  event: EventKind & VisitWordsTimes & Passable,
+  timeZone: string,
+): string | null => {
   const { first, last } = daysOf(event, timeZone);
   return visitKindOf(event) === VISIT_KIND.DROP_IN && first !== last && !event.isPass
     ? formatDay(`${last}T00:00:00Z`, 'UTC')
@@ -116,7 +106,7 @@ export const outingLine = ({
   venue,
   isPass,
   ...times
-}: Times &
+}: VisitWordsTimes &
   Passable & {
     level: Level | null;
     minAge: number | null;

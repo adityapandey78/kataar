@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cardWords, type DayGroup, dayTitle } from '@/modules/explore/helpers/days';
+import { cardWords, dayTitle } from '@/modules/explore/helpers/days';
 import { byWeekend } from '@/modules/explore/helpers/weekends';
+import type { DayGroup } from '@/modules/explore/types/helpers';
 
 /** Thursday morning in India. */
 const NOW = '2026-12-24T04:00:00.000Z';

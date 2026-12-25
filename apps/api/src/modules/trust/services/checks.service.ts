@@ -2,18 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { AUDIT_ACTION, AUDIT_ACTOR_TYPE, AUDIT_TARGET_TYPE, CHECK_ERROR } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { ORGANIZER_CHECK_STATE } from '@/common/constants/trust.js';
-import type { Tx } from '@/common/db/db.js';
 import { organizerChecks, organizerProfiles } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { queueMail } from '@/common/mail/queue-mail.js';
-
-export type Decision =
-  | { state: typeof ORGANIZER_CHECK_STATE.APPROVED }
-  | { state: typeof ORGANIZER_CHECK_STATE.NOT_YET; reason: string };
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
+import type { Decision } from '@/modules/trust/types/services.js';
 
 /** Kataar's one yes for each organizer. Until then they sell by their link, and Explore does not show them. */
 @Injectable()

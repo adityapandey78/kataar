@@ -5,28 +5,14 @@
  */
 
 import { GST_ON_FEES_BPS } from '@kataar/shared';
-import {
-  LEDGER_ACCOUNT,
-  type LedgerAccount,
-  MAX_PLATFORM_FEE_BPS,
-} from '@/common/constants/ledger.js';
-
-export interface Posting {
-  account: LedgerAccount;
-  amountMinor: number;
-}
+import { LEDGER_ACCOUNT, MAX_PLATFORM_FEE_BPS } from '@/common/constants/ledger.js';
+import type { Posting, SaleSplit } from '@/modules/ledger/types/domain.js';
 
 const GST_BPS = BigInt(GST_ON_FEES_BPS);
 const BPS = 10_000n;
 
 /** `amount × bps / whole`, rounded half up. */
 const percentOf = (amount: bigint, bps: bigint, whole = BPS) => (amount * bps + whole / 2n) / whole;
-
-export interface SaleSplit {
-  feeMinor: number;
-  gstMinor: number;
-  payableMinor: number;
-}
 
 /** How the price of a sale divides: Kataar's fee and the GST on it come out of the organizer's share. */
 export const splitSale = (totalMinor: number, feeBps: number): SaleSplit => {

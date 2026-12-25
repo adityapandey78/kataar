@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** What an organizer's software can hear about. */
 export const WEBHOOK_EVENT = {
   BOOKING_CONFIRMED: 'booking.confirmed',

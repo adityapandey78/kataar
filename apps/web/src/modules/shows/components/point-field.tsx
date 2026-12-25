@@ -4,23 +4,14 @@ import { Field } from '@/common/components/field';
 import { Pin } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { pointInWords } from '@/modules/shows/helpers/place-form';
-
-interface Props {
-  label: string;
-  /** Whose point it is: "Gate 4". */
-  of: string;
-  value: string;
-  hint?: string;
-  error?: string;
-  onChange(typed: string): void;
-}
+import type { PointFieldProps } from '@/modules/shows/types/components';
 
 /** About a metre. A phone does not know it better than that. */
 const DIGITS = 5;
 const GIVE_UP_MS = 15_000;
 
 /** Both numbers of a place in one field, pasted from Google Maps or taken from the phone at the place itself. */
-export const PointField = ({ label, of, value, hint, error, onChange }: Props) => {
+export const PointField = ({ label, of, value, hint, error, onChange }: PointFieldProps) => {
   const [looking, setLooking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const takeHere = () => {

@@ -1,25 +1,9 @@
 'use client';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Button } from '@/common/components/button';
 import { BUTTON_TONE } from '@/common/constants/looks';
+import type { DialogProps } from '@/common/types/components';
 import '@/common/components/controls.css';
-
-interface Props {
-  open: boolean;
-  title: string;
-  body: ReactNode;
-  confirmLabel: string;
-  cancelLabel: string;
-  /** Something is lost: the button that does it is amber. */
-  danger?: boolean;
-  busy?: boolean;
-  error?: string | null;
-  onConfirm(): void;
-  /** Also Escape and a press beside it, unless there is `onLeave`. Not called while busy. */
-  onCancel(): void;
-  /** For a question with two answers that both do something: the way out of it, which does nothing. */
-  onLeave?(): void;
-}
 
 /** Asks before something that cannot be taken back. The browser keeps the keyboard inside, and gives it back afterwards. */
 export const ConfirmDialog = ({
@@ -34,7 +18,7 @@ export const ConfirmDialog = ({
   onConfirm,
   onCancel,
   onLeave,
-}: Props) => {
+}: DialogProps) => {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);

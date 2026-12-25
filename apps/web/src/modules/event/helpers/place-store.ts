@@ -1,11 +1,4 @@
-import type { RoomPlace } from '@kataar/shared';
-
-// So that a buyer who closes the page, or the browser, comes back to the same place. Another account on this device has none.
-
-export interface KeptPlace extends RoomPlace {
-  /** The commitment of the draw it is for, once known. Another one means that the queue was started anew. */
-  draw?: string;
-}
+import type { KeptPlace } from '@/modules/event/types/helpers';
 
 const keyOf = (eventId: string) => `kataar:place:${eventId}`;
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NoAnswer } from '@/common/services/api';
-import { type Progress, sendFile } from '@/common/services/send-file';
+import { sendFile } from '@/common/services/send-file';
+import type { Progress } from '@/common/types/services';
 
 type Answer = { status: 'checking' | 'ready' | 'refused' };
 

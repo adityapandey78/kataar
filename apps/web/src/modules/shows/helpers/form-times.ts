@@ -8,28 +8,14 @@ import {
   type TimesShape,
 } from '@/modules/shows/constants/form';
 import {
-  type DatesForm,
   datesErrors,
   datesOf,
   momentOf,
   NO_DATES,
   PASSED,
 } from '@/modules/shows/helpers/series-form';
-import type { Setup } from '@/modules/shows/services/shows-api';
-
-/** Days as 'YYYY-MM-DD' and times as 'HH:MM', by the clock at the venue. What belongs to another shape is kept while this one is chosen. */
-export interface TimesForm extends DatesForm {
-  shape: TimesShape;
-  /** Of several days on one ticket. */
-  lastDay: string | null;
-  /** Null: nobody has said. */
-  endTime: string | null;
-  doorsTime: string | null;
-  /** Null: nobody has said. */
-  salesEnd: SalesEnd | null;
-  salesEndDate: string | null;
-  salesEndTime: string | null;
-}
+import type { DateTimes, TimesForm } from '@/modules/shows/types/helpers';
+import type { Setup } from '@/modules/shows/types/services';
 
 export const NO_TIMES: TimesForm = {
   ...NO_DATES,
@@ -199,13 +185,6 @@ export const salesEndErrors = (
 };
 
 const iso = (moment: number) => new Date(moment).toISOString();
-
-export interface DateTimes {
-  startsAt: string;
-  endsAt?: string;
-  doorsAt?: string;
-  salesEndAt?: string;
-}
 
 /** Another date with the same length, doors and end of sales. */
 export const dateLike = (

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Toast } from '@/common/helpers/toast';
+import type { Toast } from '@/common/types/helpers';
 import '@/common/components/messages.css';
 
 /** A toast that lies still, to be looked at. The living one is in `common/components/toasts.tsx`. */

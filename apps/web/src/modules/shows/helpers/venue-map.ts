@@ -7,32 +7,17 @@ import {
   type VenueDetails,
 } from '@kataar/shared';
 import {
-  type Box,
   boxAround,
   centreOf,
   cornersOf,
   placeSection,
-  type Point,
   pointIn,
   ROW_PITCH,
   stageBox,
 } from '@/common/helpers/seat-geometry';
 import type { SeatMapRow } from '@/common/types/event';
-
-// The rules of the map editor. A drawing is never changed in place, so that each step can be taken back.
-
-export interface DrawnSection {
-  id: string;
-  name: string;
-  capacity: number;
-  /** None for a standing section, whose size is part of its placement. */
-  rows: SeatMapRow[];
-}
-
-export interface MapDrawing {
-  stage: Stage | null;
-  placements: Record<string, Placement>;
-}
+import type { Box, Point } from '@/common/types/helpers';
+import type { DrawnSection, Edge, MapDrawing, Shape } from '@/modules/shows/types/helpers';
 
 /** What can be chosen besides a section, whose id is a UUID. */
 export const STAGE = 'stage';
@@ -262,13 +247,6 @@ export const toMapBody = ({ stage, placements }: MapDrawing) => {
 
 export const stageName = ({ label }: Stage): string => label.trim() || 'Stage';
 
-interface Shape {
-  name: string;
-  outline: Point[];
-  centre: Point;
-  box: Box;
-}
-
 const shapeOf = (stage: Stage): Shape => {
   const { left, right, top, bottom } = stageBox(stage);
   const outline =
@@ -329,7 +307,6 @@ const overlap = (a: Shape, b: Shape): boolean => {
   );
 };
 
-type Edge = readonly [Point, Point];
 const edgesOf = (outline: Point[]): Edge[] =>
   outline.map((point, i) => [point, outline[(i + 1) % outline.length]!]);
 const edgesIn = (outline: Point[], { left, right, top, bottom }: Box) =>

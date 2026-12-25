@@ -5,11 +5,11 @@ import {
   salesEndErrors,
   salesEndOf,
   timeErrors,
-  type TimesForm,
   timesFrom,
   timesToSend,
 } from '@/modules/shows/helpers/form-times';
-import type { Setup } from '@/modules/shows/services/shows-api';
+import type { TimesForm } from '@/modules/shows/types/helpers';
+import type { Setup } from '@/modules/shows/types/services';
 
 const zone = 'Asia/Kolkata';
 const now = Date.parse('2026-12-23T10:00:00Z');

@@ -1,20 +1,5 @@
 import type { StreamableFile } from '@nestjs/common';
-
-/**
- * A JSON schema that knows the TypeScript type it stands for. The types are compared exactly, so an answer or a request
- * that changes without its description fails the typecheck.
- */
-export interface Schema<T> {
-  json: Record<string, unknown>;
-  /** Only for the compiler. A function of T both ways, so neither a wider nor a narrower type fits. */
-  readonly type?: (value: T) => T;
-}
-interface Optional<T> extends Schema<T> {
-  isOptional: true;
-}
-/** A field that may be left out in TypeScript must be described as such. One with a default may be. */
-type FieldOf<V> = undefined extends V ? Optional<Exclude<V, undefined>> : Schema<V> | Optional<V>;
-type FieldsOf<T> = { [K in keyof T]-?: FieldOf<T[K]> };
+import type { FieldsOf, Optional, Schema } from '@/openapi/types/openapi.js';
 
 export const text: Schema<string> = { json: { type: 'string' } };
 export const id: Schema<string> = { json: { type: 'string', format: 'uuid' } };

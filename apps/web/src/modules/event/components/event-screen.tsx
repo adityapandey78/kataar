@@ -1,5 +1,4 @@
 'use client';
-
 import { useEffect, useState } from 'react';
 import { EVENT_STATUS, outingLevelOf } from '@kataar/shared';
 import { AddToCalendar } from '@/common/components/add-to-calendar';
@@ -12,6 +11,7 @@ import { SaveEvent } from '@/common/components/save-event';
 import { TextLink } from '@/common/components/text-link';
 import { WhenLines } from '@/common/components/when-lines';
 import { BUTTON_SIZE, BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { wasWhen } from '@/common/helpers/event-days';
 import { categoryOf, labelOf } from '@/common/helpers/event-label';
 import { eventDate, formatDay, plural } from '@/common/helpers/format';
@@ -40,7 +40,10 @@ import { LONG_LIST } from '@/modules/event/constants/seat-map';
 import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
 import { opensInWords } from '@/modules/event/helpers/batches';
 import { atAGlance } from '@/modules/event/helpers/know';
-import type { EventScreenProps } from '@/modules/event/types';
+import type { EventScreenProps } from '@/modules/event/types/event';
+
+/** Links lead here with `#`. */
+const SECTIONS_ID = 'sections';
 
 const scrolling = () =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -57,7 +60,7 @@ const showInList = (sectionId: string) => {
 
 /** To the seats, with the keyboard as well. */
 const lookAtSeats = () => {
-  const heading = document.getElementById('sections');
+  const heading = document.getElementById(SECTIONS_ID);
   heading?.scrollIntoView({ behavior: scrolling() });
   heading?.focus({ preventScroll: true });
 };
@@ -134,8 +137,8 @@ export const EventScreen = (props: EventScreenProps) => {
   useEffect(() => {
     // The router looks for this place while the page still loads, does not find it, and stays at the top. Whoever is further down has moved
     // there before this code came, and may be pressing something
-    if (location.hash === '#sections' && window.scrollY === 0) {
-      document.getElementById('sections')?.scrollIntoView();
+    if (location.hash === `#${SECTIONS_ID}` && window.scrollY === 0) {
+      document.getElementById(SECTIONS_ID)?.scrollIntoView();
     }
   }, []);
   // Said where someone is looking: at the top while they wait, at the seats once they choose
@@ -180,7 +183,7 @@ export const EventScreen = (props: EventScreenProps) => {
           date={<WhenLines event={event} timezone={event.venue.timezone} night />}
           venue={
             <>
-              <TextLink href={`/explore?${new URLSearchParams({ q: event.venue.name })}`}>
+              <TextLink href={`${ROUTE.EXPLORE}?${new URLSearchParams({ q: event.venue.name })}`}>
                 {event.venue.name}
               </TextLink>
               {event.venue.city && (
@@ -283,7 +286,7 @@ export const EventScreen = (props: EventScreenProps) => {
         >
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
             <h2
-              id="sections"
+              id={SECTIONS_ID}
               tabIndex={-1}
               className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl"
             >
@@ -306,7 +309,7 @@ export const EventScreen = (props: EventScreenProps) => {
                 tone={NOTICE_TONE.FAILED}
                 {...error}
                 action={
-                  <ButtonLink href="/tickets" size={BUTTON_SIZE.SMALL}>
+                  <ButtonLink href={ROUTE.MY_TICKETS} size={BUTTON_SIZE.SMALL}>
                     <Ticket />
                     My tickets
                   </ButtonLink>
@@ -385,7 +388,7 @@ const Over = ({ storeSlug, storeName, event, had }: EventScreenProps & { had: nu
       title="This one is over"
       body={`You had ${plural(had, 'ticket')}. We hope it was a good one. Your order is under My tickets.`}
     >
-      <ButtonLink href="/tickets">
+      <ButtonLink href={ROUTE.MY_TICKETS}>
         <Ticket />
         My tickets
       </ButtonLink>
@@ -425,7 +428,7 @@ const Cancelled = ({ storeSlug, storeName, event, dates }: EventScreenProps) => 
       )}
       {!isFree && (
         <p className="mt-6 text-mute">
-          Had a ticket? <TextLink href="/tickets">See where your money is</TextLink>
+          Had a ticket? <TextLink href={ROUTE.MY_TICKETS}>See where your money is</TextLink>
         </p>
       )}
     </Verdict>
@@ -441,7 +444,7 @@ const Stopped = ({ event, going, email }: EventScreenProps) => {
         title="We are checking this event"
         body={`You have ${plural(length, 'ticket')}. ${length === 1 ? 'It stays' : 'They stay'} in My tickets, and the money of this event is not paid to the organizer until this is settled. Please do not set out before you hear from us. We write to ${email}.`}
       >
-        <ButtonLink href="/tickets">
+        <ButtonLink href={ROUTE.MY_TICKETS}>
           <Ticket />
           My tickets
         </ButtonLink>
@@ -454,7 +457,7 @@ const Stopped = ({ event, going, email }: EventScreenProps) => {
       title="You cannot buy tickets here right now"
       body="Kataar has stopped the sales of this event while we check something with the organizer."
     >
-      <ButtonLink href={city ? `/explore?${new URLSearchParams({ city })}` : '/explore'}>
+      <ButtonLink href={city ? `${ROUTE.EXPLORE}?${new URLSearchParams({ city })}` : ROUTE.EXPLORE}>
         See what&apos;s on{city && ` in ${city}`}
       </ButtonLink>
     </Verdict>

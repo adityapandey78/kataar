@@ -3,21 +3,10 @@ import { CATEGORIES } from '@/common/constants/categories';
 import { todayIn, weekdayName } from '@/common/helpers/calendar';
 import { plural } from '@/common/helpers/format';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
+import { NAMED_DAY } from '@/modules/explore/constants/filters';
 import { daysOf, NO_FILTERS } from '@/modules/explore/helpers/filters';
-import { type Counts, type Filters, NAMED_DAY } from '@/modules/explore/types';
-
-export interface WayOut {
-  label: string;
-  next: Filters;
-}
-
-export interface Nothing {
-  title: string;
-  text: string;
-  ways: WayOut[];
-  /** Several things stand in the way, and each can be taken off by itself. */
-  pickOne?: true;
-}
+import type { Counts, Filters } from '@/modules/explore/types/explore';
+import type { Nothing, WayOut } from '@/modules/explore/types/helpers';
 
 /** Why there is nothing, and what there is instead. `city` is the name we know for the chosen one. */
 export const whyNothing = (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { movedOrders } from '@/modules/tickets/helpers/moved';
-import type { Ticket } from '@/modules/tickets/types';
+import type { Ticket } from '@/modules/tickets/types/tickets';
 
 const now = Date.parse('2027-01-10T12:00:00.000Z');
 const moved = {

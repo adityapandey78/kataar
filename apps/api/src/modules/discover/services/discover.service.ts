@@ -33,19 +33,21 @@ import {
   PLACES_LEFT,
   SETTING,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { oneRow } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
 import { cheapestNow } from '@/common/db/on-sale-now.js';
 import { capacityOf, events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BadRequestError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import { DISCOVER_FILTER, type DiscoverFilter } from '@/modules/discover/constants/filters.js';
-import { type Place, readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
+import { readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
 import { daysOfPage } from '@/modules/discover/domain/days.js';
 import { whereRunningStands } from '@/modules/discover/domain/running.js';
-import { type SearchTerm, searchTerms } from '@/modules/discover/domain/search-terms.js';
+import { searchTerms } from '@/modules/discover/domain/search-terms.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
 import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
@@ -71,6 +73,8 @@ import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.ser
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import { SearchTally } from '@/modules/discover/services/search-tally.js';
+import type { Place, SearchTerm } from '@/modules/discover/types/domain.js';
+import type { Asked } from '@/modules/discover/types/services.js';
 
 /** When it went on sale, to the millisecond, which is all that a cursor can say. For a series it is its first date: one more Saturday makes it no news. */
 const publishedAt =
@@ -261,9 +265,6 @@ const isFound = ({ text, places, types, categories }: SearchTerm): SQL | undefin
     ...(types.length > 0 ? [inArray(events.type, types)] : []),
     ...(categories.length > 0 ? [inArray(events.category, categories)] : []),
   );
-
-/** What was asked for, in parts, because every choice is counted without itself. */
-type Asked = Record<'others' | DiscoverFilter, SQL | undefined>;
 
 const isAsked = (asked: Asked) => and(...Object.values(asked));
 

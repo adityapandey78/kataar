@@ -1,15 +1,15 @@
 'use client';
 import { type ReactNode, useId, useRef, useState } from 'react';
-import { type HourCycle, LISTING_POINT, type ListingPoint } from '@kataar/shared';
+import { LISTING_POINT, type ListingPoint } from '@kataar/shared';
 import { TimePicker } from '@/common/components/controls';
 import { Notice } from '@/common/components/notice';
 import { BlankShowCard, ShowCard } from '@/common/components/show-card';
 import { ActionLink, TextButton } from '@/common/components/text-button';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatDayTime } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
 import type { ListedEvent } from '@/common/types/event';
+import type { Says } from '@/common/types/helpers';
 import { SaveOrCancel } from '@/modules/shows/components/in-place';
 import { endTimeOf } from '@/modules/shows/helpers/form-times';
 import {
@@ -17,33 +17,12 @@ import {
   doneWords,
   endAt,
   endProblem,
-  type Listing,
   missingWords,
   pointName,
   totalWords,
 } from '@/modules/shows/helpers/listing-check';
 import { isKeyboardLost, useInPlace } from '@/modules/shows/hooks/use-in-place';
-
-/** Where a point is put right: on another page, or by opening its form on this one. */
-export type Way = { href: string; newTab?: boolean } | { press(): void };
-
-interface Props {
-  listing: Listing;
-  /** As buyers will see it. */
-  card: ListedEvent;
-  now: string;
-  hourCycle: HourCycle;
-  /** One below the heading it stands under. */
-  as?: 'h2' | 'h3';
-  wayTo(point: Exclude<ListingPoint, typeof LISTING_POINT.END>): Way;
-  /** Buyers read it already, so an end is said once and then stays. */
-  isFinal?: boolean;
-  /** By the clock at the venue, or null when our guess is right. */
-  onEnd(time: string | null): Promise<unknown>;
-  onAllAges(): Promise<unknown>;
-  /** Left out where nothing is saved yet. */
-  says?: { end: Says; allAges: Says };
-}
+import type { ListingCheckProps, Way } from '@/modules/shows/types/components';
 
 const BUTTONS: Readonly<Record<Exclude<ListingPoint, typeof LISTING_POINT.END>, string>> = {
   type: 'Say what it is',
@@ -68,7 +47,7 @@ export const ListingCheck = ({
   onEnd,
   onAllAges,
   says,
-}: Props) => {
+}: ListingCheckProps) => {
   const id = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -207,7 +186,7 @@ const End = ({
   isFinal,
   onEnd,
   onDone,
-}: Pick<Props, 'listing' | 'hourCycle' | 'isFinal' | 'onEnd'> & {
+}: Pick<ListingCheckProps, 'listing' | 'hourCycle' | 'isFinal' | 'onEnd'> & {
   says?: Says;
   onDone(): void;
 }) => {

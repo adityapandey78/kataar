@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  calendarFile,
-  type CalendarEntry,
-  googleCalendarLink,
-} from '@/common/helpers/add-to-calendar';
+import { calendarFile, googleCalendarLink } from '@/common/helpers/add-to-calendar';
+import type { CalendarEntry } from '@/common/types/helpers';
 
 const entry: CalendarEntry = {
   id: '0190c2a8-7a31-7cc5-8f0e-6f1f0e4b8a11',

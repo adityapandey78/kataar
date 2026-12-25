@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Place, readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
+import { readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
+import type { Place } from '@/modules/discover/types/domain.js';
 
 const place: Place = {
   now: new Date(1_800_000_000_000),

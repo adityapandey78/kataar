@@ -1,4 +1,4 @@
-import { type Json, MAX_VIDEO_WORDS, type Video, VIDEO_TYPES } from '@kataar/shared';
+import { MAX_VIDEO_WORDS, VIDEO_TYPES } from '@kataar/shared';
 import { TextArea } from '@/common/components/field';
 import { FileField } from '@/common/components/file-field';
 import { Trash } from '@/common/components/icons';
@@ -6,19 +6,12 @@ import { TextButton } from '@/common/components/text-button';
 import { VideoPlayer } from '@/common/components/video-player';
 import { UPLOAD_STEP } from '@/common/constants/progress';
 import { VIDEO_LIMITS } from '@/common/helpers/video-file';
-import type { FileUpload } from '@/common/hooks/use-file-upload';
 import { videoLeftOut } from '@/modules/shows/helpers/video-says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
-
-interface Props {
-  video: Json<Video> | null;
-  words: string;
-  upload: FileUpload;
-  onChange(change: { video?: Json<Video> | null; videoWords?: string }): void;
-}
+import type { VideoFieldProps } from '@/modules/shows/types/components';
 
 /** The one video of an event, and what is said in it. */
-export const VideoField = ({ video, words, upload, onChange }: Props) => {
+export const VideoField = ({ video, words, upload, onChange }: VideoFieldProps) => {
   const offerUndo = useUndoOffer();
   return (
     <div className="grid min-w-0 gap-4">

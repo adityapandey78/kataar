@@ -5,10 +5,11 @@ import { LeadEvent } from '@/common/components/lead-event';
 import { BlankPoster } from '@/common/components/poster';
 import { ShowCard } from '@/common/components/show-card';
 import { EMPTY_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
 import { shelvesOf } from '@/modules/store/helpers/shelves';
-import type { Store } from '@/modules/store/types';
+import type { Store } from '@/modules/store/types/store';
 
 export const StorePage = ({ store }: { store: Store }) => {
   const { lead, more, closed } = shelvesOf(store.events);
@@ -74,7 +75,7 @@ const NothingOnSale = ({ storeName }: { storeName: string }) => (
     <Empty
       title="Nothing on sale right now"
       size={EMPTY_SIZE.PAGE}
-      action={<ButtonLink href="/explore">See what else is on</ButtonLink>}
+      action={<ButtonLink href={ROUTE.EXPLORE}>See what else is on</ButtonLink>}
       picture={<BlankPoster className="aspect-[4/5]" />}
     >
       When {storeName} adds an event, it shows up here.

@@ -1,12 +1,13 @@
 import { type BeforeApplicationShutdown, Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import type { AvailabilityState, LiveMessages } from '@kataar/shared';
+import type { LiveMessages } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
 import { deltaBetween, packSeats } from '@/modules/realtime/domain/availability-delta.js';
+import type { Channel, ViewerStream } from '@/modules/realtime/types/services.js';
 
 /** Half the one-second promise: a change waits for the next tick, then has to be written to every viewer. */
 const TICK_MS = 500;
@@ -17,25 +18,6 @@ const HEARTBEAT_TICKS = 30;
 const WRITES_PER_TURN = 500;
 /** A viewer this far behind is dropped; it reconnects and starts from a snapshot. */
 const MAX_BUFFERED_BYTES = 256 * 1024;
-
-/** The part of a response stream this needs (Node's ServerResponse). */
-export interface ViewerStream {
-  readonly writableLength: number;
-  write(chunk: Buffer | string): unknown;
-  end(): unknown;
-  destroy(): unknown;
-}
-
-interface Channel {
-  orgId: string;
-  eventId: string;
-  viewers: Set<ViewerStream>;
-  state: AvailabilityState | null;
-  timer: NodeJS.Timeout;
-  ticks: number;
-  /** The tick in progress, so ticks never overlap and shutdown can wait for it. */
-  current: Promise<void> | null;
-}
 
 /**
  * Streams what is free to everyone looking at an event. Each process compares the shared copy in Valkey with what it

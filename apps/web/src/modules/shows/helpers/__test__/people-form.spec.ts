@@ -6,14 +6,13 @@ import {
   NOBODY,
   peopleBody,
   peopleErrors,
-  type PeopleForm,
   peopleFrom,
-  type PersonForm,
   putPersonBack,
   samePeople,
   withoutPerson,
   withPicture,
 } from '@/modules/shows/helpers/people-form';
+import type { PeopleForm, PersonForm } from '@/modules/shows/types/helpers';
 
 const PICTURE = { id: 'p1', width: 600, height: 800, sizes: [], shareUrl: '' };
 const person = (name: string, more: Partial<PersonForm> = {}): PersonForm => ({

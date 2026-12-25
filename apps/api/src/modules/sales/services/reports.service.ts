@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import { PERMISSION, type Receipt, type SalesDay, type SalesReport } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, holds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { type Period, periodOf } from '@/modules/sales/domain/period.js';
+import { periodOf } from '@/modules/sales/domain/period.js';
 import type { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
 import {
   receiptsByDay,
@@ -15,16 +15,8 @@ import {
   showsOf,
   soldOutside,
 } from '@/modules/sales/services/receipts.js';
-
-/** What one show did on one day in one currency: everything in the report is a sum of these. */
-type Part = Receipt & {
-  day: string;
-  eventId: string;
-  tickets: number;
-  refundedTickets: number;
-  outsideMinor: number;
-};
-type Counts = Omit<Part, 'day' | 'eventId' | 'currency'>;
+import type { Period } from '@/modules/sales/types/domain.js';
+import type { Counts, Part } from '@/modules/sales/types/services.js';
 
 const NOTHING: Counts = {
   tickets: 0,

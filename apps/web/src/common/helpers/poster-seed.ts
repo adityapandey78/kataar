@@ -1,10 +1,4 @@
-export interface Palette {
-  ground: string;
-  a: string;
-  b: string;
-  paper: string;
-  dark: string;
-}
+import type { Palette } from '@/common/types/helpers';
 
 /** Flat print inks. Every pair used for type (paper on dark, dark on paper) passes AA. */
 const PALETTES = [

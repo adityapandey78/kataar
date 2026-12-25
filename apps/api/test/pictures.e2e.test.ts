@@ -16,9 +16,10 @@ import {
   type StoreHome,
 } from '@kataar/shared';
 import { MAX_FILES_PER_ORGANIZATION } from '@/common/constants/media.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Db } from '@/common/types/db.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { FileQueue } from '@/worker/services/file-queue.js';
 import { PictureChecker } from '@/worker/services/picture-checker.js';

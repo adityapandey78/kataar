@@ -1,8 +1,11 @@
 import { QUERY_FLAG } from '@kataar/shared';
 import { EMPTY_REASON } from '@/common/constants/looks';
-import { type DayRange, readRange } from '@/common/helpers/calendar';
+import { ROUTE } from '@/common/constants/routes';
+import { readRange } from '@/common/helpers/calendar';
 import { momentsOf } from '@/common/helpers/wall-clock';
+import type { DayRange } from '@/common/types/helpers';
 import { ORDER_FILTER } from '@/modules/orders/constants/order-filter';
+import type { Nothing } from '@/modules/orders/types/helpers';
 
 /** The words above the list. A refused refund is a kind of `refunding`, but the one that needs a person. */
 export const STATUS_FILTERS = [
@@ -51,7 +54,7 @@ export const ordersPath = ({ days, ...filters }: Filters): string => {
       Boolean(entry[1]),
     ),
   ).toString();
-  return `/dashboard/orders${query && `?${query}`}`;
+  return `${ROUTE.ORDERS}${query && `?${query}`}`;
 };
 
 export const toQuery = ({ eventId, status, q, days }: Filters, timeZone: string) => ({
@@ -67,14 +70,6 @@ export const countNew = (newest: { id: string }[], shown: { id: string }[]): num
   const known = new Set(shown.map(({ id }) => id));
   return newest.filter(({ id }) => !known.has(id)).length;
 };
-
-interface Nothing {
-  filtered: boolean;
-  line:
-    typeof EMPTY_REASON.NOTHING_YET | typeof EMPTY_REASON.NO_MATCH | typeof EMPTY_REASON.ALL_DONE;
-  title: string;
-  text?: string;
-}
 
 /** Why the list is empty. To have no refused refund is good news, and to find nothing is not. */
 export const nothingFound = ({ q, eventId, status, days }: Filters): Nothing => {

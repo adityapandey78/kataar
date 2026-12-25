@@ -11,14 +11,8 @@ import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { useServerClock } from '@/common/hooks/use-server-time';
 import { ApiError } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
-import type { Viewer } from '@/common/types/viewer';
 import { ENTRY_REFUSAL, ROOM_STEP } from '@/modules/event/constants/waiting-room';
-import {
-  forgetPlace,
-  keepPlace,
-  type KeptPlace,
-  keptPlace,
-} from '@/modules/event/helpers/place-store';
+import { forgetPlace, keepPlace, keptPlace } from '@/modules/event/helpers/place-store';
 import {
   askAgainIn,
   isGone,
@@ -29,7 +23,6 @@ import {
   peopleAMinute,
   placeIn,
   roomStep,
-  type Sample,
   SLOWED_MS,
   whenRefused,
 } from '@/modules/event/helpers/room';
@@ -37,22 +30,9 @@ import { joinSays, whyNotJoined } from '@/modules/event/helpers/says';
 import { CROWD_MS } from '@/modules/event/hooks/use-event';
 import { getRoomPass } from '@/modules/event/services/event-api';
 import { enterRoom, getRoom, takePlace } from '@/modules/event/services/gate-api';
-import type { Problem, RoomStep } from '@/modules/event/types';
-
-interface Options {
-  running: boolean;
-  viewer: Viewer;
-  /** Whether it is known who is looking. */
-  asked: boolean;
-  onClosed(): void;
-  /** Something is not as the event says: asks for it again. */
-  lookAgain(withinMs?: number): void;
-  onSignedOut(): void;
-  /** Null once it is no longer true. */
-  onError(problem: Problem | null): void;
-  /** Sends a request, and once more with a solved check when the API asks for one. */
-  passing<Answer>(send: (check?: string) => Promise<Answer>): Promise<Answer>;
-}
+import type { RoomStep } from '@/modules/event/types/event';
+import type { KeptPlace, Sample } from '@/modules/event/types/helpers';
+import type { UseRoomOptions } from '@/modules/event/types/hooks';
 
 /** What the toast is about: joining again takes the place of having failed to. */
 const JOINING = {};
@@ -64,7 +44,7 @@ const statusOf = (failure: unknown) => (failure instanceof ApiError ? failure.st
 export const useRoom = (
   storeSlug: string,
   event: EventDetails,
-  { running, viewer, asked, onClosed, lookAgain, onSignedOut, onError, passing }: Options,
+  { running, viewer, asked, onClosed, lookAgain, onSignedOut, onError, passing }: UseRoomOptions,
 ) => {
   const eventId = event.id;
   const email = viewer?.email ?? null;

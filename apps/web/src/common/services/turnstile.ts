@@ -1,14 +1,10 @@
 import type { CheckNeeded } from '@kataar/shared';
 import { checkBlocked, checkFailed } from '@/common/helpers/check';
 import { loadScript } from '@/common/helpers/load-script';
+import type { Turnstile } from '@/common/types/services';
 
 /** For the script and an unseen check together. A person who is asked something may take their time. */
 const GIVE_UP_MS = 20_000;
-
-interface Turnstile {
-  render(container: HTMLElement, options: Record<string, unknown>): string | undefined;
-  remove(widgetId: string): void;
-}
 
 declare global {
   interface Window {

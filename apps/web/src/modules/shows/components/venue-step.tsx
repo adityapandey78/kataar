@@ -1,28 +1,16 @@
 'use client';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { SearchField } from '@/common/components/field';
 import { Strokes } from '@/common/components/strokes';
 import { Waiting } from '@/common/components/waiting';
 import { plural } from '@/common/helpers/format';
 import { matching } from '@/common/helpers/listbox';
-import type { Venue } from '@/modules/shows/services/shows-api';
+import type { VenueStepProps } from '@/modules/shows/types/components';
+import type { Venue } from '@/modules/shows/types/services';
 
 /** From here on, reading the list takes longer than typing a name. */
 const MANY = 6;
 const NAMED = 3;
-
-interface Props {
-  /** Undefined while they load. */
-  venues: Venue[] | undefined;
-  loadError: string | null;
-  onRetry(): unknown;
-  chosen: string | null;
-  error: string | undefined;
-  onChoose(venueId: string): void;
-  onAdd(): void;
-  /** The form for a new venue. While it is open it stands in place of the list. */
-  adding: ReactNode;
-}
 
 export const VenueStep = ({
   venues,
@@ -33,7 +21,7 @@ export const VenueStep = ({
   onChoose,
   onAdd,
   adding,
-}: Props) => {
+}: VenueStepProps) => {
   const [typed, setTyped] = useState('');
   const found = new Set(
     matching(

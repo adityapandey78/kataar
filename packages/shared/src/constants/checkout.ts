@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 export const CHECKOUT_STATUS = {
   // The checkout exists; its payment is being opened at the provider.
   OPENING: 'opening',

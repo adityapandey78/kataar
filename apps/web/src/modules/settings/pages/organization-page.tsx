@@ -3,6 +3,7 @@ import { MAX_ORGANIZATION_NAME, PERMISSION } from '@kataar/shared';
 import { Field } from '@/common/components/field';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ConfirmButton } from '@/common/components/text-button';
+import { ROUTE } from '@/common/constants/routes';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAccount } from '@/common/hooks/use-account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
@@ -62,7 +63,7 @@ export const OrganizationPage = () => {
                 explain={explainAuth}
                 says={left(active.name)}
                 onConfirm={() => leaveOrganization(active.id)}
-                leave={() => window.location.assign('/dashboard')}
+                leave={() => window.location.assign(ROUTE.DASHBOARD)}
               >
                 Leave
               </ConfirmButton>

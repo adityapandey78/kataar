@@ -18,14 +18,12 @@ import { unionAll } from 'drizzle-orm/pg-core';
 import {
   CHECKOUT_STATUS,
   type OrderList,
-  type OrderRow,
   type OrderStatus,
   type OrderView,
   PERMISSION,
   QUERY_FLAG,
   REFUND_STATUS,
 } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { reference } from '@/common/db/reference.js';
 import {
@@ -43,10 +41,12 @@ import {
   venueSections,
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { OrdersQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { atBoxOffice, saleSplit } from '@/modules/sales/services/receipts.js';
+import type { FoundOrder, Wanted } from '@/modules/sales/types/services.js';
 
 const status = sql<OrderStatus>`case when ${checkouts.status} = 'refunding' then 'refunding' when ${checkouts.status} = 'refunded' then 'refunded' when ${bookings.cancelledAt} is not null then 'cancelled' else 'sold' end`;
 
@@ -106,22 +106,6 @@ export class OrdersService {
       };
     });
   }
-}
-
-export type FoundOrder = OrderRow &
-  Pick<OrderView, 'checkoutId' | 'venue'> & { providerPaymentId: string | null };
-
-interface Wanted {
-  eventId?: string | undefined;
-  /** Placed at this moment or later. */
-  from?: Date | undefined;
-  /** Placed before this moment. */
-  to?: Date | undefined;
-  /** Only orders older than this one. */
-  before?: string | undefined;
-  /** Anything else, about the order and what belongs to it. */
-  where?: SQL | undefined;
-  limit: number;
 }
 
 export const orderRows = async (

@@ -4,9 +4,8 @@ import {
   PAYMENT_WINDOW,
   type PaymentWindow,
 } from '@/modules/checkout/constants/checkout';
-import type { Checkout, CheckoutScreenProps, Hold } from '@/modules/checkout/types';
-
-type CheckoutState = CheckoutScreenProps['state'];
+import type { Checkout, Hold } from '@/modules/checkout/types/checkout';
+import type { CheckoutState } from '@/modules/checkout/types/helpers';
 
 export const checkoutState = (
   hold: Hold,

@@ -1,8 +1,9 @@
 'use client';
-
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Poster } from '@/common/components/poster';
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
+import { ROUTE } from '@/common/constants/routes';
 import { keepEventName } from '@/common/helpers/named-event';
 import { useEvery } from '@/common/hooks/use-every';
 import { FIRST_SHOW, useShow } from '@/modules/landing/components/show';
@@ -78,12 +79,12 @@ export const Opening = () => {
           className="flex min-w-0 items-center gap-4 font-bold sm:gap-7 sm:text-lg [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-4"
         >
           {organization ? (
-            <Link href="/dashboard" className="min-w-0">
+            <Link href={ROUTE.DASHBOARD} className="min-w-0">
               <span className="truncate">Open {organization.name}</span>
             </Link>
           ) : (
             <>
-              {!visitor && <Link href="/login">Log in</Link>}
+              {!visitor && <Link href={ROUTE.LOGIN}>Log in</Link>}
               <OpenStore />
             </>
           )}
@@ -112,7 +113,9 @@ export const Opening = () => {
                 value={typed ?? ''}
                 placeholder={name}
                 onFocus={() => setTyped((value) => value ?? '')}
-                onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                onKeyDown={(event) =>
+                  event.key === KEYBOARD_KEY.ENTER && event.currentTarget.blur()
+                }
                 onChange={({ target }) => {
                   setTyped(target.value);
                   setName(target.value.trim() || seed);

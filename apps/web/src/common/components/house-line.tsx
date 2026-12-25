@@ -3,9 +3,7 @@ import { Help } from '@/common/components/controls';
 import { PLACE_STATE, type PlaceState } from '@/common/constants/progress';
 import { formatCount } from '@/common/helpers/format';
 import { houseStrokes } from '@/common/helpers/house';
-import type { Show } from '@/common/services/sales';
-
-type Counted = Pick<Show, 'capacity' | 'sold' | 'held' | 'available'>;
+import type { Counted } from '@/common/types/components';
 
 /**
  * The queue motif as the one chart organizers read: a stroke per place, tall when sold, pink and half way up while

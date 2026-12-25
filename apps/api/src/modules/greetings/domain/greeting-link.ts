@@ -9,6 +9,7 @@ import {
   VIDEO_PROBLEM,
 } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
+import type { GreetedEvent } from '@/modules/greetings/types/domain.js';
 
 export const LINK_MS = GREETING_DAYS * 24 * 60 * 60 * 1000;
 /** Files that were asked for through one link, whether they came or not. */
@@ -58,14 +59,6 @@ export const usesLinkUp = (
       return file.problem === VIDEO_PROBLEM.TOO_SLOW;
   }
 };
-
-interface GreetedEvent {
-  startsAt: Date;
-  endsAt: Date | null;
-  cancelledAt: Date | null;
-  /** By Kataar. */
-  stoppedBecause: string | null;
-}
 
 /** Whether performers can still send something for it. A draft takes greetings too: they are there when it goes on sale. */
 export const assertTakesGreetings = (event: GreetedEvent, now: Date): void => {

@@ -7,6 +7,7 @@ import {
   TELLING_DESCRIPTION,
 } from '@kataar/shared';
 import { TextLink } from '@/common/components/text-link';
+import { ROUTE } from '@/common/constants/routes';
 
 /** What the API does in `modules/discover`. A rule that changes there changes here on the same day, with this date. */
 const LAST_CHANGED = '25 December 2026';
@@ -117,7 +118,7 @@ export const HowPage = () => {
           day.
         </p>
         <p>
-          <TextLink href="/explore">Back to Explore</TextLink>
+          <TextLink href={ROUTE.EXPLORE}>Back to Explore</TextLink>
         </p>
       </div>
     </article>

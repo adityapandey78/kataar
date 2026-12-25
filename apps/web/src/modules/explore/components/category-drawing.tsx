@@ -1,22 +1,11 @@
 import type { CSSProperties } from 'react';
-import { EVENT_CATEGORY, type EventCategory } from '@kataar/shared';
-import {
-  type DrawnCategory,
-  FIELD,
-  STROKE,
-  STROKES,
-  strokesOf,
-  widthOf,
-} from '@/modules/explore/helpers/drawing';
-
-interface Props {
-  category: EventCategory;
-  /** The page that brings the events replaces this one, and only there it moves. */
-  waiting: boolean;
-}
+import { EVENT_CATEGORY } from '@kataar/shared';
+import { FIELD, STROKE, STROKES, strokesOf, widthOf } from '@/modules/explore/helpers/drawing';
+import type { CategoryDrawingProps } from '@/modules/explore/types/components';
+import type { DrawnCategory } from '@/modules/explore/types/helpers';
 
 /** The queue in the shape of what this list is about. Never beside a count: there the strokes stand for people. */
-export const CategoryDrawing = ({ category, waiting }: Props) => {
+export const CategoryDrawing = ({ category, waiting }: CategoryDrawingProps) => {
   if (category === EVENT_CATEGORY.OTHER) {
     return null;
   }

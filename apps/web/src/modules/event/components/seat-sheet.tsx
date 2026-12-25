@@ -10,28 +10,9 @@ import { priceColours } from '@/common/helpers/price-colours';
 import { SeatGrid } from '@/modules/event/components/seat-grid';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
 import { limitInWords } from '@/modules/event/helpers/selection';
-import type { EventScreenProps, OpenSection } from '@/modules/event/types';
+import type { SeatSheetProps } from '@/modules/event/types/components';
 
-type Props = Pick<
-  EventScreenProps,
-  | 'event'
-  | 'signedOut'
-  | 'mapError'
-  | 'onRetryMap'
-  | 'availability'
-  | 'selection'
-  | 'quantities'
-  | 'busy'
-  | 'error'
-  | 'live'
-  | 'room'
-  | 'now'
-  | 'onOpenSection'
-  | 'onToggleSeat'
-  | 'onHold'
-> & { openSection: OpenSection };
-
-export const SeatSheet = (props: Props) => {
+export const SeatSheet = (props: SeatSheetProps) => {
   const {
     event,
     mapError,

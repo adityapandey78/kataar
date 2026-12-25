@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import type { Json, ShownVideo, Video } from '@kataar/shared';
+import type { Json, Video } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel } from '@/common/components/panel';
 import { VideoPlayer } from '@/common/components/video-player';
@@ -11,17 +11,7 @@ import { VideoField } from '@/modules/shows/components/video-field';
 import { videoSaved, videoTakenAway } from '@/modules/shows/helpers/video-says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 import { useVideoUpload } from '@/modules/shows/hooks/use-video-upload';
-import type { WhichDates } from '@/modules/shows/services/shows-api';
-import type { VideoChange } from '@/modules/shows/services/videos-api';
-
-interface Props {
-  event: { id: string; name: string; video: Json<ShownVideo> | null };
-  mayChange: boolean;
-  /** Answers for which dates it was saved. */
-  onSave(change: VideoChange): Promise<WhichDates>;
-  /** For this date only. */
-  onPutBack(before: VideoChange): Promise<unknown>;
-}
+import type { VideoPanelProps } from '@/modules/shows/types/components';
 
 /** The video of an event that is on sale. It can be changed at any time, and no ticket depends on it. */
 export const VideoPanel = ({
@@ -29,7 +19,7 @@ export const VideoPanel = ({
   mayChange,
   onSave,
   onPutBack,
-}: Props) => {
+}: VideoPanelProps) => {
   const [changing, setChanging] = useState(false);
   const [draft, setDraft] = useState<{ video: Json<Video> | null; videoWords: string }>({
     video: null,

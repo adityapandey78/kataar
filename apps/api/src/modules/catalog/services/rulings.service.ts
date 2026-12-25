@@ -12,24 +12,24 @@ import {
   type EventType,
 } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND, type OwnersMailKind } from '@/common/constants/mails.js';
-import type { Tx } from '@/common/db/db.js';
 import { stillSelling } from '@/common/db/event-times.js';
 import { events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { plain } from '@/common/mail/plain.js';
 import { queueMail, queueMailToHolders } from '@/common/mail/queue-mail.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import { asRead } from '@/modules/catalog/domain/event-people.js';
 import { classify } from '@/modules/catalog/domain/event-rules.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { lockSeries } from '@/modules/catalog/services/setups.service.js';
+import type { Event } from '@/modules/catalog/types/services.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
-
-type Event = typeof events.$inferSelect;
 
 /**
  * What only Kataar does with an organizer's event, and with its whole series: otherwise the next Saturday takes the place of the one that

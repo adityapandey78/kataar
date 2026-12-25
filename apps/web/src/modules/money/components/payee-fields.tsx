@@ -1,24 +1,14 @@
 import { BUSINESS_TYPES } from '@kataar/shared';
 import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
-import {
-  type BankForm,
-  BUSINESS_NAMES,
-  type PayeeForm,
-  type Problems,
-} from '@/modules/money/helpers/payee-form';
+import { type BankForm, BUSINESS_NAMES, type PayeeForm } from '@/modules/money/helpers/payee-form';
+import type { PayeeFieldsProps } from '@/modules/money/types/components';
 
 const BUSINESS_OPTIONS = BUSINESS_TYPES.map((value) => ({ value, label: BUSINESS_NAMES[value] }));
 /** These are nobody's business but the bank's: the browser is not to remember or correct them. */
 const PRIVATE = { autoComplete: 'off', autoCorrect: 'off', spellCheck: false } as const;
 
-interface Props<T> {
-  form: T;
-  problems: Problems<T>;
-  change(part: Partial<T>): void;
-}
-
-export const WhoFields = ({ form, problems, change }: Props<PayeeForm>) => {
+export const WhoFields = ({ form, problems, change }: PayeeFieldsProps<PayeeForm>) => {
   return (
     <>
       <Select
@@ -53,7 +43,7 @@ export const WhoFields = ({ form, problems, change }: Props<PayeeForm>) => {
   );
 };
 
-export const BankFields = ({ form, problems, change }: Props<BankForm>) => {
+export const BankFields = ({ form, problems, change }: PayeeFieldsProps<BankForm>) => {
   return (
     <>
       <Field

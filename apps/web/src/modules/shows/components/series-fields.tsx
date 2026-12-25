@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { HourCycle } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { Cross, Plus } from '@/common/components/icons';
@@ -8,11 +7,9 @@ import { TextButton } from '@/common/components/text-button';
 import { BUTTON_SIZE } from '@/common/constants/looks';
 import { addDays, addMonths, todayIn } from '@/common/helpers/calendar';
 import { formatDay, plural } from '@/common/helpers/format';
-import type { Errors } from '@/modules/shows/helpers/event-form';
 import { dateTakenOut } from '@/modules/shows/helpers/says';
 import {
   clockWords,
-  type DatesForm,
   datesInWords,
   datesOf,
   dayOf,
@@ -27,23 +24,21 @@ import {
   withTime,
 } from '@/modules/shows/helpers/series-form';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
+import type { SeriesFieldsProps } from '@/modules/shows/types/components';
 
 const MONTHS_AHEAD = 24;
 const YEAR = 365;
 /** So many stand there at first: enough for a season of Saturdays, and on a phone no wall. */
 const DATES_AT_FIRST = 14;
 
-interface Props {
-  form: DatesForm;
-  errors: Errors;
-  /** From what the form is by then: Undo comes after more has been typed. */
-  change(part: (now: DatesForm) => Partial<DatesForm>): void;
-  leaveField(field: string): void;
-  hourCycle: HourCycle;
-}
-
 /** On which days a series takes place, and at which times. */
-export const SeriesFields = ({ form, errors, change, leaveField, hourCycle }: Props) => {
+export const SeriesFields = ({
+  form,
+  errors,
+  change,
+  leaveField,
+  hourCycle,
+}: SeriesFieldsProps) => {
   const id = useId();
   const today = todayIn();
   const from = form.date ?? today;
@@ -162,7 +157,7 @@ const Dates = ({
   error,
   change,
   hourCycle,
-}: Pick<Props, 'form' | 'change' | 'hourCycle'> & { error?: string }) => {
+}: Pick<SeriesFieldsProps, 'form' | 'change' | 'hourCycle'> & { error?: string }) => {
   const [showsAll, setShowsAll] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const offerUndo = useUndoOffer();
@@ -222,7 +217,11 @@ const Dates = ({
 };
 
 /** A date beside the pattern: a holiday, an extra show. */
-const OneMore = ({ form, change, hourCycle }: Pick<Props, 'form' | 'change' | 'hourCycle'>) => {
+const OneMore = ({
+  form,
+  change,
+  hourCycle,
+}: Pick<SeriesFieldsProps, 'form' | 'change' | 'hourCycle'>) => {
   const [adding, setAdding] = useState<{ day: string | null; time: string | null } | null>(null);
   const box = useRef<HTMLFieldSetElement>(null);
   const opener = useRef<HTMLButtonElement>(null);

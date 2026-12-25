@@ -18,18 +18,13 @@ import {
   HOLD_STATUS,
   type TicketBatch,
 } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { batchBuckets, holdBatches, holds, ticketBatches } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Tx } from '@/common/types/db.js';
 import { changesOf } from '@/modules/inventory/domain/batches.js';
 import { BATCH_BUCKET_SIZE, planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { resizeBatch } from '@/modules/inventory/repositories/batch-buckets.js';
-
-export interface TypeOfEvent {
-  orgId: string;
-  eventId: string;
-  ticketTypeId: string;
-}
+import type { Moment, TypeOfEvent } from '@/modules/inventory/types/services.js';
 
 /** What `catalog` has checked, behind the `from` batches that the type has already. */
 export const insertBatches = async (
@@ -57,11 +52,6 @@ export const copyBatches = async (tx: Tx, from: string, to: string[]): Promise<v
     join ticket_types copy on copy.event_id = date.id and copy.name = type.name
     where batch.event_id = ${from}`);
 };
-
-interface Moment {
-  salesOpenAt: Date | null;
-  now: Date;
-}
 
 /** The batches that `are` meant, in the order they sell, each with what of it can still change. A hold that was let go takes nothing. */
 const withChanges = async (tx: Tx, are: SQL, { salesOpenAt, now }: Moment) => {

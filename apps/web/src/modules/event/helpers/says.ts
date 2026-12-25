@@ -1,16 +1,13 @@
 import { HOLD_ERROR, ROOM_ERROR } from '@kataar/shared';
 import { MOOD, SIGN } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { SOUND } from '@/common/constants/sounds';
 import { eventDate, formatDay, plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
-import type { Message } from '@/common/helpers/toast';
 import { ApiError, isUnanswered, messageOf } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
-import type { Problem } from '@/modules/event/types';
-
-type About = Pick<EventDetails, 'name' | 'venue'> & {
-  sections: Pick<EventDetails['sections'][number], 'id' | 'name'>[];
-};
+import type { Message, Says } from '@/common/types/helpers';
+import type { Problem } from '@/modules/event/types/event';
+import type { About } from '@/modules/event/types/helpers';
 
 /** Somebody else was a moment faster. */
 const TOO_LATE: ReadonlySet<string | null> = new Set([
@@ -26,7 +23,7 @@ const hasMost = ({ code, details }: ApiError): boolean =>
 const seeTickets = (words: string): Message => ({
   words,
   mark: SIGN.NOTE,
-  way: { words: 'My tickets', go: '/tickets' },
+  way: { words: 'My tickets', go: ROUTE.MY_TICKETS },
 });
 
 /** Another date of the series did not come, so the page is still about this one. */

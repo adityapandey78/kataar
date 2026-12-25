@@ -1,9 +1,10 @@
+import type { Route } from '@/openapi/types/openapi.js';
 import 'reflect-metadata';
 import { MODULE_METADATA, PARAMTYPES_METADATA } from '@nestjs/common/constants.js';
 import { describe, expect, it } from 'vitest';
 import { AppModule } from '@/app.module.js';
 import { addressOf, OPENAPI_DOCUMENT } from '@/openapi/document.js';
-import { type Route, ROUTES } from '@/openapi/routes.js';
+import { ROUTES } from '@/openapi/routes.js';
 
 /** Not for API keys: people, buyers, payment providers and our own machinery use these. */
 const PRIVATE = [

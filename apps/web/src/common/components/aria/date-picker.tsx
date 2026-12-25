@@ -1,6 +1,6 @@
 'use client';
 import { type CalendarDate, parseDate } from '@internationalized/date';
-import { type ReactNode, useContext, useId, useRef } from 'react';
+import { useContext, useId, useRef } from 'react';
 import { Button } from 'react-aria-components/Button';
 import {
   Calendar,
@@ -13,28 +13,17 @@ import {
 } from 'react-aria-components/Calendar';
 import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
 import { RangeCalendar, RangeCalendarStateContext } from 'react-aria-components/RangeCalendar';
-import {
-  DropButton,
-  type DropLabels,
-  DropNote,
-  DropPopup,
-  labelClass,
-  Ours,
-} from '@/common/components/aria/drop';
+import { DropButton, DropNote, DropPopup, labelClass, Ours } from '@/common/components/aria/drop';
 import { Next } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
-import {
-  clampDay,
-  dayInWords,
-  type DayRange,
-  type Limits,
-  rangeInWords,
-  todayIn,
-} from '@/common/helpers/calendar';
-
-interface PickerProps extends DropLabels, Limits {
-  placeholder?: string;
-}
+import { clampDay, dayInWords, rangeInWords, todayIn } from '@/common/helpers/calendar';
+import type {
+  CalendarDropProps,
+  DaysProps,
+  PickerProps,
+  RangeProps,
+} from '@/common/types/components';
+import type { DayRange, Limits } from '@/common/types/helpers';
 
 const dated = (day: string | undefined) => (day ? parseDate(day) : undefined);
 
@@ -74,14 +63,6 @@ export const DatePicker = ({
   );
 };
 
-interface RangeProps extends PickerProps {
-  value: DayRange | null;
-  onChange(range: DayRange | null): void;
-  /** Left out: it opens and closes by itself. */
-  open?: boolean;
-  onOpen?(open: boolean): void;
-}
-
 /** A first and a last day, in any order. One day alone counts as both. */
 export const DateRangePicker = ({ value, min, max, onChange, ...rest }: RangeProps) => {
   return (
@@ -92,12 +73,6 @@ export const DateRangePicker = ({ value, min, max, onChange, ...rest }: RangePro
     </CalendarDrop>
   );
 };
-
-interface DaysProps extends Limits {
-  value: DayRange | null;
-  onChange(range: DayRange | null): void;
-  onDone(): void;
-}
 
 /** Its calendar, for whoever opens one in a place of their own. */
 export const DaysCalendar = ({ value, min, max, onChange, onDone }: DaysProps) => (
@@ -152,14 +127,6 @@ const RangeAnswers = ({
     </div>
   );
 };
-
-interface CalendarDropProps extends PickerProps {
-  shown: string | null;
-  set?: boolean;
-  open?: boolean;
-  onOpen?(open: boolean): void;
-  children(close: () => void): ReactNode;
-}
 
 const CalendarDrop = ({
   children,

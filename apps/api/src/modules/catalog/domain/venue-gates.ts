@@ -1,10 +1,6 @@
 import { VENUE_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
-
-export interface GateSpec {
-  name: string;
-  sectionIds: string[];
-}
+import type { GateSpec } from '@/modules/catalog/types/domain.js';
 
 /** Every gate has a name of its own, and a section has one way in at most: a ticket names one gate. */
 export const validateGates = (venueSectionIds: string[], gates: GateSpec[]): void => {

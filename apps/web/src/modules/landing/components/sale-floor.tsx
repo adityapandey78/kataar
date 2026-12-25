@@ -14,7 +14,7 @@ import { formatCountdown, formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import { boxAround, placeSections, seatPosition } from '@/common/helpers/seat-geometry';
 import { useEvery } from '@/common/hooks/use-every';
-import { type Seat, useShow } from '@/modules/landing/components/show';
+import { useShow } from '@/modules/landing/components/show';
 import {
   HOLD_SECONDS,
   HOUSE,
@@ -27,8 +27,10 @@ import {
   EXAMPLE_SALE_STAGE,
   EXAMPLE_SEAT,
 } from '@/modules/landing/constants/sale';
-import { openSale, type Sale, seatsThat, sell } from '@/modules/landing/helpers/sale';
+import { openSale, seatsThat, sell } from '@/modules/landing/helpers/sale';
 import { useVisible } from '@/modules/landing/hooks/use-visible';
+import type { Seat } from '@/modules/landing/types/components';
+import type { Sale } from '@/modules/landing/types/helpers';
 
 const RIVAL_MS = 850;
 const PLACED = placeSections(HOUSE)!;
@@ -302,7 +304,7 @@ const News = ({ sale, count }: { sale: Sale; count: number }) => {
   if (sale.news === EXAMPLE_SALE_NEWS.TIME_RAN_OUT) {
     return 'Time ran out, so your seats went back. The next buyer is already on them.';
   }
-  if (sale.news === 'beaten') {
+  if (sale.news === EXAMPLE_SALE_NEWS.SOMEBODY_WAS_FASTER) {
     return 'Someone just took a seat you picked. Hold them sooner.';
   }
   if (count === MOST_SEATS) {

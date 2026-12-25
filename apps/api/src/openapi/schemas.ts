@@ -158,8 +158,6 @@ import {
 } from '@/modules/catalog/dto/event-people.dto.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
-import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
-import type { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
 import { ConfirmHoldDto } from '@/modules/inventory/dto/confirm-hold.dto.js';
 import {
   type GeneralAdmissionLineDto,
@@ -188,16 +186,14 @@ import {
   oneOf,
   optional,
   orNull,
-  type Schema,
   short,
   text,
   time,
   whole,
   yesNo,
 } from '@/openapi/schema.js';
+import type { Booking, Hold, Miss, Schema, Seats } from '@/openapi/types/openapi.js';
 import { visit, visitFields } from '@/openapi/visit.js';
-
-type Answer<C, K extends keyof C> = C[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 
 const currency = about(text, 'ISO 4217, such as INR.');
 const timezone = about(text, 'IANA, such as Asia/Kolkata.');
@@ -1196,7 +1192,6 @@ export const retriedRefunds = object<RetriedRefunds>({
   refunds: about(whole, 'How many were refused, and are tried again.'),
 });
 
-type Miss<W extends ShelfMiss['why']> = Extract<ShelfMiss, { why: W }>;
 const miss: Schema<ShelfMiss> = {
   json: {
     anyOf: [
@@ -1280,7 +1275,6 @@ export const availability = object<EventAvailability>({
     }),
   ),
 });
-type Seats = Answer<EventInventoryController, 'seats'>;
 export const seats = object<Seats>({
   seats: list(
     object<Seats['seats'][number]>({
@@ -1296,7 +1290,6 @@ const bookingFee = about(
   money,
   'What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales.',
 );
-type Hold = Answer<EventInventoryController, 'placeHold'>;
 export const hold: Schema<Hold> = name(
   'Hold',
   object<Hold>({
@@ -1313,7 +1306,6 @@ export const hold: Schema<Hold> = name(
     expiresAt: time,
   }),
 );
-type Booking = Answer<HoldsController, 'confirm'>;
 export const booking: Schema<Booking> = name(
   'Booking',
   object<Booking>({

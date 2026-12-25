@@ -1,6 +1,6 @@
-import { type Dispatch, type SetStateAction, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
+import { MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
@@ -15,9 +15,7 @@ import { TicketBatches } from '@/modules/shows/components/ticket-batches';
 import { edited, under } from '@/modules/shows/helpers/batch-form';
 import {
   canSellFewer,
-  type EventForm,
   pricesBack,
-  type TicketRow,
   ticketRows,
   ticketTypes,
   withMaxTickets,
@@ -26,18 +24,10 @@ import { firstDayOf } from '@/modules/shows/helpers/form-times';
 import { buyersPay } from '@/modules/shows/helpers/price';
 import { samePrice } from '@/modules/shows/helpers/says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
-import type { Venue } from '@/modules/shows/services/shows-api';
-import type { StepProps } from '@/modules/shows/types';
+import type { TicketsStepProps } from '@/modules/shows/types/components';
+import type { TicketRow } from '@/modules/shows/types/helpers';
 
 const PAY_MINUTES = [5, 8, 10, 15, 30];
-
-interface Props extends StepProps {
-  form: EventForm;
-  /** From what the form is by then: Undo comes after more has been typed. */
-  setForm: Dispatch<SetStateAction<EventForm>>;
-  venue: Venue;
-  hourCycle: HourCycle;
-}
 
 export const TicketsStep = ({
   form,
@@ -47,7 +37,7 @@ export const TicketsStep = ({
   change,
   leaveField,
   hourCycle,
-}: Props) => {
+}: TicketsStepProps) => {
   const id = useId();
   const offerUndo = useUndoOffer();
   const rows = ticketRows(form, venue);

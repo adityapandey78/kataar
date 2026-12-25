@@ -1,19 +1,15 @@
 import { asBuyerPays, EVENT_STATUS, MAX_AGE, outingLevelOf, PLACES_LEFT } from '@kataar/shared';
 import { wallClock } from '@/common/helpers/wall-clock';
-import type { Sales, Show } from '@/common/services/sales';
 import type { ListedEvent } from '@/common/types/event';
+import type { Sales, Show } from '@/common/types/services';
 import { TIMES_SHAPE } from '@/modules/shows/constants/form';
-import {
-  type EventForm,
-  eventKindOf,
-  openingOf,
-  ticketTypes,
-} from '@/modules/shows/helpers/event-form';
+import { eventKindOf, openingOf, ticketTypes } from '@/modules/shows/helpers/event-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
 import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
 import { datesOf, dayOf } from '@/modules/shows/helpers/series-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-import type { Venue } from '@/modules/shows/services/shows-api';
+import type { EventForm } from '@/modules/shows/types/helpers';
+import type { Venue } from '@/modules/shows/types/services';
 
 /** Of the organizer's prices, as a buyer sees it: with the booking fee. */
 const cheapestOf = (

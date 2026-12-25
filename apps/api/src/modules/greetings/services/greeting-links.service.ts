@@ -14,8 +14,7 @@ import {
 } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import {
   eventGreetings,
   eventPeople,
@@ -26,6 +25,8 @@ import {
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { countRequest, tooManyRequests } from '@/common/http/rate-limit.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
 import {
   assertLinkWorks,
@@ -34,6 +35,7 @@ import {
   orgOfToken,
   usesLinkUp,
 } from '@/modules/greetings/domain/greeting-link.js';
+import type { Row } from '@/modules/greetings/types/services.js';
 import type { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 
@@ -158,7 +160,6 @@ export class GreetingLinksService {
 
 const NO_LINK = 'This link does not work any more. Ask the organizer for a new one.';
 
-type Row = typeof eventGreetings.$inferSelect;
 type Found = { greeting: Row } & Awaited<ReturnType<typeof eventOf>>;
 
 const eventOf = async (tx: Tx, { eventId, personId }: Row) => {

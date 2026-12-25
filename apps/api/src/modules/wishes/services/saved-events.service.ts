@@ -1,11 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { MAX_SAVED_EVENTS, WISH_ERROR } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { isOver } from '@/common/db/event-times.js';
 import { events, savedEvents } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Clock } from '@/common/types/clock.js';
 import { roomForOne } from '@/modules/wishes/helpers/room-for-one.js';
 import { WishesService } from '@/modules/wishes/services/wishes.service.js';
 

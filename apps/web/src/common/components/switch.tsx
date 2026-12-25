@@ -1,16 +1,8 @@
-import type { ReactNode } from 'react';
+import type { SwitchProps } from '@/common/types/components';
 import '@/common/components/controls.css';
 
-interface Props {
-  on: boolean;
-  onChange(on: boolean): void;
-  /** The id of what explains it. */
-  describedBy?: string;
-  children: ReactNode;
-}
-
 /** For something that is on or off, with its name beside it. */
-export const Switch = ({ on, onChange, describedBy, children }: Props) => {
+export const Switch = ({ on, onChange, describedBy, children }: SwitchProps) => {
   return (
     <label className="flex min-h-11 items-center gap-4 text-[1.125rem] font-bold">
       <input

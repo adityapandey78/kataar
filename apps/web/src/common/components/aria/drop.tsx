@@ -2,7 +2,6 @@
 import {
   type CSSProperties,
   type ReactNode,
-  type RefObject,
   useCallback,
   useEffect,
   useRef,
@@ -14,27 +13,16 @@ import { I18nProvider } from 'react-aria-components/I18nProvider';
 import { Popover } from 'react-aria-components/Popover';
 import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider';
 import { Beneath } from '@/common/components/field';
-import { DROP_LOOK, type DropLook } from '@/common/constants/looks';
+import { DROP_LOOK } from '@/common/constants/looks';
 import { placeUnder } from '@/common/helpers/drop-place';
 import { answerPress } from '@/common/helpers/early-press';
+import type { ControlProps, DropLabels, PopupProps } from '@/common/types/components';
 import '@/common/components/controls.css';
 
 /** Between a control and what opens at it. */
 const GAP = 6;
 /** Over the control, it also stays clear of the control's name. */
 const GAP_ABOVE = 36;
-
-export interface DropLabels {
-  label: string;
-  hideLabel?: boolean;
-  hint?: ReactNode;
-  error?: string | null;
-  disabled?: boolean;
-  /** `pill` is a compact button for a row of filters. */
-  look?: DropLook;
-  /** Says what a `pill` is about. A field has its label over it. */
-  icon?: ReactNode;
-}
 
 /** Inside the organizer's pages, whose colours it has. The library would put it at the end of the body. */
 const container = () => document.querySelector<HTMLElement>('.workspace') ?? document.body;
@@ -45,17 +33,6 @@ export const Ours = ({ children }: { children: ReactNode }) => (
     <UNSAFE_PortalProvider getContainer={container}>{children}</UNSAFE_PortalProvider>
   </I18nProvider>
 );
-
-interface PopupProps {
-  /** The control it opens at. */
-  button: RefObject<HTMLButtonElement | null>;
-  /** Said at the top of the sheet on a phone, where the control is far away. */
-  title: string;
-  /** In line with the right edge of its control. */
-  atEnd?: boolean;
-  className?: string;
-  children: ReactNode;
-}
 
 /** What opens at a control: under it, and on a phone a sheet from below. It stands in the library's `Select` or `DialogTrigger`, which opens and closes it. */
 export const DropPopup = ({
@@ -138,16 +115,6 @@ export const DropMenu = ({
     </Ours>
   );
 };
-
-interface ControlProps extends Pick<DropLabels, 'look' | 'icon' | 'error' | 'hint'> {
-  id: string;
-  button: RefObject<HTMLButtonElement | null>;
-  /** What is chosen, in words. */
-  shown: string | null;
-  placeholder?: string;
-  /** Marks a filter that is set. */
-  set?: boolean;
-}
 
 /** A button that shows what is chosen. */
 export const DropButton = ({

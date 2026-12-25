@@ -2,13 +2,8 @@
 import { type ComponentProps, type ReactNode, type Ref, useId } from 'react';
 import { Cross, Info, Search } from '@/common/components/icons';
 import { useFieldProblem } from '@/common/hooks/use-field-problem';
+import type { Around } from '@/common/types/components';
 import '@/common/components/controls.css';
-
-interface Around {
-  label: string;
-  hint?: ReactNode;
-  error?: string | null;
-}
 
 /** A labelled input. The hint and any error are read out with it. Without an `error` of the page's own it says what the browser finds wrong. `before` stands inside it, like a currency sign. */
 export const Field = ({

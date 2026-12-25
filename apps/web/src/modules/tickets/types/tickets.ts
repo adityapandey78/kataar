@@ -1,7 +1,9 @@
 import type * as shared from '@kataar/shared';
 
 export type Ticket = shared.Json<shared.TicketView>;
+
 export type TicketCode = shared.Json<shared.TicketCode>;
+
 export type TicketCodes = shared.Json<shared.TicketCodes>;
 
 export interface TicketScreenProps {

@@ -10,15 +10,16 @@ import {
 } from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { VIDEOS_ARE_ON } from '@/common/constants/media.js';
-import type { Tx } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { UnavailableError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
-import { FilesService, type MediaRow } from '@/modules/media/services/files.service.js';
+import { FilesService } from '@/modules/media/services/files.service.js';
+import type { MediaRow } from '@/modules/media/types/services.js';
 
 /** Videos on their way in, as pictures are. The worker makes each anew, if it has the programs for it. */
 @Injectable()
