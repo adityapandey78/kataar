@@ -54,7 +54,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 |---|---|
 | `pnpm dev` | Stack up, migrate, then API, worker, gate and storefront in watch mode |
 | `pnpm demo` | `pnpm dev` plus filled stores, more than 500 events all over India, a test payment window, and buyers who keep buying. http://localhost:3100 logs you in as a buyer or an organizer. The first start takes a minute or two longer. Stop `pnpm dev` first |
-| `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, whose sales are stopped, and the answers to reports. `pnpm operator numbers` says how many tickets began on Explore, and what people looked for and did not find. Without words it lists its commands. Needs `pnpm build` |
+| `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, what stands on "Picked by Kataar", whose sales are stopped, and the answers to reports. `pnpm operator list` shows who waits, open reports, and what is picked with its last change. `pnpm operator numbers` says how many tickets began on Explore, and what people looked for and did not find. Without words it lists its commands. Needs `pnpm build` |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
 | `pnpm lint` | oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |
@@ -88,7 +88,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/events`, `GET /v1/events/:id/sales`, `GET /v1/events/:id/dates` | session or API key | How events sell, in all, by section and by date. `?group=series` makes one row of an event's dates. Money only with `order.read` |
 | `GET /v1/orders`, `GET /v1/orders/:id`, `GET /v1/money` | session or API key (`order.read`) | Orders with buyer, tickets and refunds; what was sold, taken and is owed |
 | `GET /v1/team` | session (`team.manage`) | Members and open invitations |
-| `GET /v1/discover` | public | Events on sale in every store: search, category, city, dates, price, sort, and whether places are left |
+| `GET /v1/discover` | public | Events on sale in every store: search, category, type, city, dates, price, language, indoors or outdoors, for children, how hard, what Kataar has picked, sort, and whether places are left |
 | `GET /v1/me` | session or API key | The caller and their organization |
 | `GET/POST /v1/api-keys`, `DELETE /v1/api-keys/:id` | session (`api_key.manage`) | Org API keys (`Authorization: Bearer kt_...`) |
 | `GET /v1/audit-events` | session (`audit.read`) | Who did what in the organization |
@@ -96,6 +96,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
 | `POST /v1/events/:id/dates`, and `?dates=coming` on every change below | session or API key (`catalog.write`) | One event on many dates: `moreDates` when it is created, or more of them later, as drafts. With `?dates=coming` a change, putting on sale and closing are for all dates to come. `passFor` makes a season pass, whose places and those of a date together are at most what a section holds |
 | `PUT /v1/events/:id/description`, `PUT /v1/events/:id/type` | session or API key (`catalog.write`) | What buyers read about an event, and what it is (a `type`, or a `suggestedType` of your own when none fits). At any time, also while it is on sale |
+| `PUT /v1/events/:id/visit` | session or API key (`catalog.write`) | What somebody has to know who takes part or drops in: how hard, what is included, what to bring, bad weather, opening hours, indoors or outdoors, for children. At any time, also while it is on sale |
 | `PUT /v1/events/:id/explore` | session or API key (`catalog.write`) | Whether Explore may show an event. Whether it does: `explore` in the event |
 | `PUT /v1/events/:id/opening` | session or API key (`catalog.write`) | Moves the opening of sales, or opens them now, and switches the waiting room, as long as sales have not opened |
 | `POST /v1/events/:id/cancel` | session (`catalog.write` and `order.refund`), no API key | Calls an event off for good: sales and tickets end at once, and every order is refunded in full in the background (202). Of a series only this date, and the last one only after the season pass |

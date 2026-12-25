@@ -19,6 +19,15 @@ describe('what a listing is missing', () => {
     expect(missing(listingOfSales(sales))).toEqual(['poster', 'about', 'address', 'end', 'age', 'language']);
   });
 
+  it('is, for a trek, how hard it is and what happens in bad weather, or it is not on the page of outings', () => {
+    const trek = { ...sales, category: 'outdoors', type: 'treks', level: null, weather: null } as Sales;
+    expect(checkOf(listingOfSales(trek)).missing).toEqual(['poster', 'about', 'address', 'end', 'age', 'level', 'weather']);
+    expect(checkOf(listingOfForm({ ...form, type: 'treks' }, venue)).missing).toEqual(['poster', 'about', 'address', 'end', 'age', 'level', 'weather']);
+    for (const point of ['level', 'weather'] as const) expect(missingWords(point, listingOfSales(trek))).toContain('without it this event is not on the page Outdoor activities');
+    const said = listingOfSales({ ...trek, level: 'fitness', weather: 'goes_ahead' });
+    expect((['level', 'weather'] as const).map((point) => doneWords(point, said))).toEqual(['Needs fitness', 'It goes ahead']);
+  });
+
   it('says of each point what it is good for', () => {
     const words = (change: Partial<Sales>) => checkOf(listingOfSales({ ...sales, ...change })).missing.map((point) => missingWords(point, listingOfSales({ ...sales, ...change })));
     expect(words({ type: null })).toEqual([

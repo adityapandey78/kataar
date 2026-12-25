@@ -37,6 +37,10 @@ export function HowPage() {
           <p>A shelf with fewer than {EVENTS_FOR_SHELF} events is not shown.</p>
         </Part>
 
+        <Part title="Picked by Kataar">
+          <p>These lists are made by a person who thinks the events are worth your evening. Nobody pays for it, and no organizer appears twice in a row in one city. What is over, sold out or no longer on Explore leaves the list by itself.</p>
+        </Part>
+
         <Part title="What does not count">
           <Points>
             <li>
@@ -58,6 +62,7 @@ export function HowPage() {
         <Part title="If you run events">
           <Points>
             <li>Three things get you onto shelves: a poster, a description of at least {TELLING_DESCRIPTION} characters, and the address.</li>
+            <li>A trek, a run or anything else out there stands under Outdoor activities once it says how hard it is and what happens in bad weather. Everywhere else it shows without that.</li>
             <li>Putting an event on sale earlier does not move it up. The date decides.</li>
           </Points>
         </Part>

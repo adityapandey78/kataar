@@ -35,7 +35,7 @@ interface Props {
   says?: { end: Says; allAges: Says };
 }
 
-const BUTTONS: Readonly<Record<Exclude<ListingPoint, 'end'>, string>> = { type: 'Say what it is', poster: 'Add a poster', about: 'Write about it', address: 'Add the address', age: 'Say from which age', language: 'Choose the language' };
+const BUTTONS: Readonly<Record<Exclude<ListingPoint, 'end'>, string>> = { type: 'Say what it is', poster: 'Add a poster', about: 'Write about it', address: 'Add the address', age: 'Say from which age', language: 'Choose the language', level: 'Say how hard it is', weather: 'Say what happens then' };
 
 /** What a listing still misses. No gate, and no colour: nothing here stops anybody from selling. */
 export function ListingCheck({ listing, card, now, hourCycle, as: Title = 'h2', wayTo, isFinal = false, onEnd, onAllAges, says }: Props) {

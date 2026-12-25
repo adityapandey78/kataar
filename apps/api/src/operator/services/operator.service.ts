@@ -1,8 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
-import { events, organization, organizerProfiles } from '@/common/db/schema/index.js';
+import { stillSelling } from '@/common/db/event-times.js';
+import { auditEvents, events, organization, organizerProfiles, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { plain } from '@/common/mail/plain.js';
 import { ENV, type Env } from '@/config/env.js';
@@ -67,6 +68,12 @@ export class OperatorService {
       case 'move':
         await this.rulings.move(command.eventId, command.type);
         return `It is one of our ${command.type} now.`;
+      case 'pick':
+        await this.rulings.pick(command.eventId);
+        return 'Picked. It stands on the shelf within a minute, as long as it is on Explore and has places, and once its city has four picks.';
+      case 'unpick':
+        await this.rulings.unpick(command.eventId);
+        return 'No longer picked.';
       case 'answer':
         await this.reports.answer(command.reportId, command.answer, command.text);
         return 'Settled. Whoever left an address gets the answer.';
@@ -104,7 +111,37 @@ export class OperatorService {
         }),
       ),
     );
-    return [`Waiting for a check: ${stores.length}`, ...stores, `\nOpen reports: ${told.length}`, ...told].filter(Boolean).join('\n');
+    const picks = await this.picks();
+    return [`Waiting for a check: ${stores.length}`, ...stores, `\nOpen reports: ${told.length}`, ...told, `\nPicked by Kataar: ${picks.length}`, ...picks].filter(Boolean).join('\n');
+  }
+
+  /** Each series once, with the last thing done to it since. An organizer can change what somebody liked, and only whoever looks again notices. */
+  private async picks(): Promise<string[]> {
+    const dates = await this.tenantDb.asPublic((tx) =>
+      tx
+        .select({ id: events.id, orgId: events.orgId, seriesId: events.seriesId, name: events.name, city: venues.city, store: organization.name, slug: organization.slug })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .innerJoin(organization, eq(organization.id, events.orgId))
+        .where(and(isNotNull(events.pickedAt), stillSelling(this.clock.now())))
+        .orderBy(asc(events.startsAt), asc(events.id)),
+    );
+    return Promise.all(
+      [...Map.groupBy(dates.map(plain), ({ id, seriesId }) => seriesId ?? id).values()].map(async (theirs) => {
+        const [{ id, orgId, name, store, slug }] = theirs as [(typeof theirs)[number]];
+        const [last] = await this.tenantDb.withTenant(orgId, (tx) =>
+          tx
+            .select({ action: auditEvents.action, at: auditEvents.createdAt })
+            .from(auditEvents)
+            .where(inArray(auditEvents.targetId, theirs.map((date) => date.id)))
+            .orderBy(desc(auditEvents.id))
+            .limit(1),
+        );
+        const cities = [...new Set(theirs.map(({ city }) => city ?? 'no city'))].join(' and ');
+        const since = !last || last.action === 'event.picked' ? 'Not changed since' : `Changed since: ${last.action}, ${last.at.toISOString()}`;
+        return `${id}  ${name}, ${cities}, ${theirs.length === 1 ? '1 date' : `${theirs.length} dates`}, by ${store}\n  ${this.env.WEB_URL}/${slug}/events/${id}\n  ${since}`;
+      }),
+    );
   }
 
   private async orgOf(slug: string): Promise<string> {

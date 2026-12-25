@@ -1,4 +1,4 @@
-import type { AddedDates, EventCancellation, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList } from '@kataar/shared';
+import type { AddedDates, EventCancellation, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList, Visit } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
 import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
 import type { DateTimes } from '@/modules/shows/helpers/form-times';
@@ -49,6 +49,8 @@ export function changeOpening(eventId: string, opening: { salesOpenAt: string | 
 export const changeType = (eventId: string, kind: KindBody, which?: WhichDates) => api('PUT', partOf(eventId, '/type', which), kind);
 /** Also for an event on sale. */
 export const changeRules = (eventId: string, rules: RulesForm, which?: WhichDates) => api('PUT', partOf(eventId, '/rules', which), rulesBody(rules));
+/** Also for an event on sale. */
+export const changeVisit = (eventId: string, visit: Partial<Visit>, which?: WhichDates) => api('PUT', partOf(eventId, '/visit', which), visit);
 const changedMeanwhile = (then = 'This is how it is now.') => new ApiError(409, 'event.changed', `Somebody has changed this event meanwhile. ${then}`);
 /** Also for an event on sale. Whoever is not in the lists is gone, so it is refused when the lists are no longer those that were `seen`. */
 export async function changePeople(eventId: string, seen: Json<EventPeople>, people: PeopleForm, which?: WhichDates): Promise<void> {

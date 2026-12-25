@@ -7,6 +7,7 @@ import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, Change
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
+import { VisitDto } from '@/modules/catalog/dto/visit.dto.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
@@ -111,5 +112,11 @@ export class EventsController {
   @Put(':id/rules')
   changeRules(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeRulesDto) {
     return this.details.changeRules(principal, id, body, dates);
+  }
+
+  /** How hard it is, what to bring, opening hours. Also at any time, and only what is sent. */
+  @Put(':id/visit')
+  changeVisit(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: VisitDto) {
+    return this.details.changeVisit(principal, id, body, dates);
   }
 }

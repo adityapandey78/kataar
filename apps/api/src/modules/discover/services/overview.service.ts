@@ -4,7 +4,8 @@ import type { OnSaleGroup, OnSaleOverview } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { cityKey, countOfSeries, listed, nthOfSeries } from '@/modules/discover/helpers/listed.js';
+import { cityKey, countOfSeries, listed, nthOfSeries, seriesKey } from '@/modules/discover/helpers/listed.js';
+import { tellsEnough } from '@/modules/discover/helpers/visits.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 
 // ponytail: a sitemap holds 50,000 addresses, so with more events than this there have to be several. Explore gets a table of its own long before.
@@ -25,7 +26,7 @@ export class OverviewService {
     return this.keptAnswers.of({ all: 'groups' }, () =>
       this.tenantDb.asPublic((tx) =>
         tx
-          .select({ city: sql<string | null>`min(${venues.city})`, category: events.category, type: events.type, events: countOfSeries })
+          .select({ city: sql<string | null>`min(${venues.city})`, category: events.category, type: events.type, events: countOfSeries, outings: sql<number>`(count(distinct ${seriesKey}) filter (where ${tellsEnough}))::int` })
           .from(events)
           .innerJoin(venues, eq(venues.id, events.venueId))
           .where(listed(this.clock.now()))

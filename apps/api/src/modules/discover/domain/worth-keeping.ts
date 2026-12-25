@@ -17,6 +17,9 @@ interface Asked {
   to?: string;
   maxPriceMinor?: number;
   language?: string;
+  setting?: string;
+  forChildren?: string;
+  level?: string;
 }
 
 /** Six digits without a letter between them, in any script. Nobody looks for an event by it, and it could be a phone number or a card. */
@@ -24,7 +27,8 @@ const LONG_NUMBER = /(?:\p{N}[^\p{L}\p{N}]*){6}/u;
 const MOST_LETTERS = 60;
 
 /** Whoever chose nothing sees everything, which is no search. */
-export const isSearch = ({ q, city, category, type, from, to, maxPriceMinor, language }: Asked): boolean => [q, city, category, type, from, to, maxPriceMinor, language].some((part) => part !== undefined);
+export const isSearch = ({ q, city, category, type, from, to, maxPriceMinor, language, setting, forChildren, level }: Asked): boolean =>
+  [q, city, category, type, from, to, maxPriceMinor, language, setting, forChildren, level].some((part) => part !== undefined);
 
 /** People type all sorts of things into a search. What could tell who somebody is does not get into the table, and the search is still counted. */
 export function worthKeeping({ q = '', city = '', category, type }: Asked): SearchKept {

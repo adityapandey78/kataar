@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES } from '@kataar/shared';
-import { placesOf, SOMETHING_ELSE, typesFor } from '@/modules/shows/helpers/type-choice';
+import { placesOf, SOMETHING_ELSE, standsIn, typesFor } from '@/modules/shows/helpers/type-choice';
 
 const found = (typed: string) => typesFor(typed).map(({ value }) => value);
 
@@ -42,6 +42,14 @@ describe('"What is it?"', () => {
     expect(placesOf({ type: 'garba', category: 'festival' })).toEqual(['Festivals', 'Dance']);
     expect(placesOf({ type: 'treks', category: 'outdoors' })).toEqual(['Outdoors']);
     expect(placesOf({ type: null, category: 'music' })).toEqual(['Music']);
+  });
+
+  it('leaves out Outdoors while an outing does not say what that page asks of it', () => {
+    const said = { level: 'easy', weather: 'may_move' } as const;
+    const [trek, run] = [{ type: 'treks', category: 'outdoors' }, { type: 'runs-and-rides', category: 'sports' }] as const;
+    expect([standsIn({ ...trek, ...said }), standsIn({ ...run, ...said })]).toEqual([['Outdoors'], ['Sports', 'Outdoors']]);
+    expect([standsIn({ ...trek, ...said, weather: null }), standsIn({ ...run, ...said, level: null })]).toEqual([[], ['Sports']]);
+    expect(standsIn({ type: 'garba', category: 'festival', level: null, weather: null })).toEqual(['Festivals', 'Dance']);
   });
 
   it('says where each will stand, and leaves a way when nothing fits', () => {

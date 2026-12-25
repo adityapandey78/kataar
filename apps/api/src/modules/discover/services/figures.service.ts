@@ -46,6 +46,8 @@ export class FiguresService {
           endIsSaid: sql<boolean>`${events.endsAt} is not null and not ${events.endIsGuess}`,
           ageIsSaid: sql<boolean>`${events.minAge} is not null or ${events.allAges}`,
           languages: events.languages,
+          level: events.level,
+          weather: events.weather,
           nth: nthOfSeries(),
         })
         .from(events)

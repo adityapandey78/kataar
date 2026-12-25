@@ -1,4 +1,4 @@
-import { CITIES, cityNamed, type EventCategory, type EventType, TYPES_BY_CATEGORY } from '@kataar/shared';
+import { CITIES, cityNamed, type EventCategory, type EventType, isListOfOutings, TYPES_BY_CATEGORY } from '@kataar/shared';
 import { type Asked, parseFilters, writeFilters } from '@/modules/explore/helpers/filters';
 import type { Filters, NamedDays } from '@/modules/explore/types';
 
@@ -70,6 +70,8 @@ export function exploreHref(filters: Filters): string {
     type: type && TYPES_IN_PATH.includes(type) ? null : type,
     when: typeof when === 'string' ? null : when,
     price: price === FREE ? null : price,
+    // Nothing else has one, so it would find nothing
+    level: isListOfOutings(filters) ? filters.level : null,
   });
   return ['/explore', ...words].join('/') + (finer.size > 0 ? `?${finer}` : '');
 }

@@ -11,6 +11,7 @@ import { ReportsController } from '@/modules/sales/controllers/reports.controlle
 import { ShowsController } from '@/modules/sales/controllers/shows.controller.js';
 import { csv, id, nothing, type Schema } from '@/openapi/schema.js';
 import * as s from '@/openapi/schemas.js';
+import { newVisit } from '@/openapi/visit.js';
 
 interface Described {
   /** The class the request is checked with, and what it says. */
@@ -77,7 +78,7 @@ export const ROUTES: Route[] = [
   route(ShowsController, 'list', { name: 'events.list', summary: 'List your events and how they sell', query: s.eventsQuery, answer: s.events }),
   route(EventsController, 'create', { name: 'events.create', summary: 'Create a draft event', body: s.newEvent, answer: s.event }),
   route(EventsController, 'get', { name: 'events.get', summary: 'Read one event as it is set up', answer: s.event }),
-  route(EventsController, 'change', { name: 'events.change', summary: 'Replace a draft', query: s.whichDates, body: s.changedEvent, answer: s.event }),
+  route(EventsController, 'change', { name: 'events.change', summary: 'Replace a draft', description: 'What is left out is taken back, except what `PUT /v1/events/{id}/visit` takes: that stays as it is, and null takes it back.', query: s.whichDates, body: s.changedEvent, answer: s.event }),
   route(ShowsController, 'dates', { name: 'events.dates', summary: 'List all dates of an event and how each sells', description: 'Drafts and passes too. An event with one date is the only one on its list.', answer: s.eventDates }),
   route(EventsController, 'addDates', {
     name: 'events.addDates',
@@ -151,6 +152,14 @@ export const ROUTES: Route[] = [
     description: 'People who already have tickets are not told, so tell them when it matters to them.',
     query: s.whichDates,
     body: s.newRules,
+    answer: s.event,
+  }),
+  route(EventsController, 'changeVisit', {
+    name: 'events.changeVisit',
+    summary: 'Say how hard an event is, what is included, what to bring and what happens in bad weather, or when it is open, also while on sale',
+    description: 'People who already have tickets are not told, so tell them when it matters to them.',
+    query: s.whichDates,
+    body: newVisit,
     answer: s.event,
   }),
   route(ShowsController, 'sales', { name: 'events.sales', summary: 'How one event sells, section by section', answer: s.eventSales }),

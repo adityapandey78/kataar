@@ -267,7 +267,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **The sitemap** has these lists, the stores with something on sale and every event on sale. It is made per request from `GET /v1/discover/overview`. When the API does not answer it fails too, because an empty one would say that everything is gone. The answer may be kept for five minutes by whatever stands in front of the API.
 - **An event tells search engines** its name, times on the clock of the venue, place, organizer and lowest and highest price (schema.org, JSON-LD). It does not say whether tickets are left, because they keep it for days. A link sent to a friend shows the name, "Sat 10 Jan, 7:30 pm", the place and "From ₹900".
 - **`WEB_URL` is now read by the website as well,** for whole addresses in all of these. A deployment without it tells everybody `localhost`.
-- **Limits:** a sitemap holds 50,000 addresses, and with more than 45,000 events on sale there have to be several. A list for a weekend or for free events is not in it, only the lists that are always there. A festival without events is not kept between its seasons (Release 2). At 45,000 events the overview is about 3 MB, and one address may ask for it 20 times a second: before that it needs a limit of its own or a CDN in front (phase 8).
+- **Limits:** a sitemap holds 50,000 addresses, and with more than 45,000 events on sale there have to be several. A list for a weekend or for free events is not in it, only the lists that are always there. A festival without events is not kept between its seasons (D25). At 45,000 events the overview is about 3 MB, and one address may ask for it 20 times a second: before that it needs a limit of its own or a CDN in front (phase 8).
 - **Alternative:** the query alone, as before. Search engines treat it as one page with many faces, and nobody sends `?city=Pune&category=comedy` to a friend.
 
 ### D18. Suggestions while typing
@@ -292,7 +292,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Proven by:** `choices.spec.ts` (what is in it, and in which order) and three tests in `explore.spec.ts`, on a desktop and a phone.
 
 ### D20. The city page: shelves that nobody bought, and a list by day
-- **Decision (2026-12-25):** what is on in a city opens with "This weekend", a column for each day, and "New this week". Below them stands everything, under its day. Both shelves follow rules that anybody can read on `/explore/how`. Nobody pays for a place on them, and nobody at Kataar picks.
+- **Decision (2026-12-25):** what is on in a city opens with "This weekend", a column for each day, and "New this week". Below them stands everything, under its day. Both shelves follow rules that anybody can read on `/explore/how`. Nobody pays for a place on them. A third shelf, for what a person at Kataar has picked, came with D25.
 - **The rules of a shelf** (`modules/discover/domain/shelf.ts`): it has places left, soonest first, two of one organizer at most, and nothing with fewer than four events. In a place with 50 events or more it needs a poster, an address and a description of 100 characters. Below that those only go first, so a small city is not left without a shelf.
   Of one organizer, and for "Elsewhere in India" of one city, three at most are even looked at. Otherwise somebody with 22 good events at midnight would leave no candidates for anybody else.
 - **Which page a city gets** depends on how much is on, so a small city never looks like an empty large one:
@@ -310,7 +310,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **"Price" and "Language"** offer only what exists here, counted as if the filter were not set: otherwise the one that is chosen would be the only one left. The types of a category stand as words above its list once two of them have three events.
 - **A category has a drawing,** made of the strokes of the queue (`modules/explore/helpers/drawing.ts`): a sound level for music, a ridge for outdoors. Each stroke is an element of its own and moves into the shape the way the thing does: a smile spreads, a curtain opens. It plays when a category is opened and not for a filter, and with reduced motion it stands still. It carries no meaning, stands next to no number, and never on an event, an order or in the waiting room, where the strokes are people.
 - **Changed from the mock-up:** the row of categories (D19) stays, at the owner's word, in place of the tiles "What are you in the mood for?".
-- **Limits:** the filter "for children" waits for the questions of Release 2. Two organizations of one person count as two organizers on a shelf, if Kataar has said yes to both (D21).
+- **Limits:** two organizations of one person count as two organizers on a shelf, if Kataar has said yes to both (D21).
 - **Alternative:** a shelf "Popular". It feeds itself: what stands there sells, and what sells stands there.
 
 ### D21. Kataar's word on an organizer, an event and its sales
@@ -343,7 +343,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 
 ### D22. The listing check, and two counts that say whether listing is worth it
 - **Decision (2026-12-25):** an event's page and the step "Review" show how much of its listing is there ("4 of 7 done"), and for each point that is missing one line on what is won by it and one button that puts it right. **Nothing in it stops a sale.** No colour, no percent, no "Good" or "Excellent": seven strokes of the queue.
-- **Seven points, in this order:** type, poster, about (from 100 characters), address, end, youngest age, language. An outing is not asked for a language, so it has six. The rule is one function, `listingCheck` in `packages/shared/src/helpers/listing-check.ts`, for the form, the event's page and Kataar's own figures.
+- **Seven points, in this order:** type, poster, about (from 100 characters), address, end, youngest age, language. An outing is asked for its level and for bad weather in place of the language, so it has eight (D25). The rule is one function, `listingCheck` in `packages/shared/src/helpers/listing-check.ts`, for the form, the event's page and Kataar's own figures.
 - **Some answers were never given, only filled in.** So two of them now say whether somebody has said them:
   - `events.end_is_guess`: the form fills in three hours after the start. The check asks "We guessed that it ends at 10:30 pm. Is that right?", and one press answers. A guess lies at most six hours after the start (`event.guess_too_long`), because it can still move and the payout waits for the end: nobody sells a festival of three days with a "guessed" end and then has it end on the first evening.
   - `events.all_ages`: nothing typed and "All ages may come" were the same. Buyers read "All ages" in both cases, as before (D8); only the organizer is asked.
@@ -454,6 +454,44 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternatives:** one job that refunds all orders in one transaction (a failure at order 900 would undo 899, and the locks would last for minutes), and leaving the refunds to the organizer, one by one, with the "Refund" that is there.
 - **Not checked:** a real provider's limits. The tests run against one of our own that refuses and fails on demand.
 - **Proven by:** `apps/api/test/cancel-event.e2e.test.ts`, 60 orders with a provider that fails for some and a process that is killed halfway (`chaos.e2e.test.ts`, once with 1,000 orders: `docs/benchmarks/phase-5.5.md`), a payout beside it (`payouts.e2e.test.ts`), the email (`worker.test.ts`), and `apps/web/e2e/cancel.spec.ts`.
+### D25. Outings, exhibitions, festivals, and what Kataar picks (R2.4, R2.6, R2.7)
+- **Decision (2026-12-25), the questions:** what a visitor does decides what is asked (`visitKindOf` in `packages/shared/src/helpers/visit.ts`): somebody watches a concert, takes part in a trek or a class, and drops in to an exhibition. It follows from the type, so nobody has to answer a question about questions.
+  - **Take part:** how hard, what is included and what is not, what to bring, and for outings what happens in bad weather. The venue is the meeting point, the start is "Be there at" and the end is "Back by": no second place and no second time that could contradict the first. **Drop in:** opening hours, as text. **Everything:** indoors, outdoors or both, and whether it is made for children.
+  - **Four words for an outing** ("For everyone", "Easy", "Needs fitness", "Needs experience") and three for a class. Each says in a sentence what it asks of somebody. An organizer reads the same sentence as the buyer, so "Easy" cannot mean something else to each.
+  - **Columns on `events`,** like the rules of D8, and not a table: every new date of a series copies the row, and a list can ask for them without a join. Text and arrays of text, so a new word needs no migration.
+  - `PUT /v1/events/:id/visit` changes them at any time, for all dates with `?dates=coming`. What is left out stays and null takes back, so software that knows only the level does not wipe the rest.
+  - **An answer that does not fit the type is kept and not read.** Somebody who corrects "Trek" to "Pottery" and back has lost nothing, and nobody reads "Needs fitness" at a concert. Our own form therefore leaves out what the type is not asked: sending it as empty would take it back.
+  - **An event that says none of it keeps the version it had** (`EventSetup.version`), as with performers and fewer places. So a page that was open during the release can still put it on sale.
+  - **A pass** says how hard and from which age, and no hours, no "Be there at" and no "Back by", on its page and on the ticket: it begins with the first of its dates and ends with the last.
+- **What is usual need not be said.** A concert in a club is indoors, a trek outdoors, a children's play for children. This is worked out when somebody asks and not stored, so nothing had to be filled in for the events that were there, and a changed type changes it too. The rule stands twice, for pages and for queries (`modules/discover/helpers/visits.ts`), and `explore-filters.e2e.test.ts` holds the two against each other for every type, and for each category without one, each with five sets of answers.
+- **Outdoors asks for two answers.** An outing without a level or without a word about the weather is on Explore, in its city, in searches, in the suggestions and in the sitemap of its city, and not on the Outdoors page nor under a type of it, nor in the counts of those two. What such a list is stands once (`isListOfOutings`): a list of runs is none, because runs stand under Sports. The listing check (D22) has these two points for outings, so eight in all, and says why. **Alternative:** showing it there with "not said". Then the page says "Please believe it" over cards that say nothing.
+  - **One card is counted once,** whatever its dates say: a series of which one Saturday has lost its word about the weather, or is of another type, is one event in every number.
+- **Filters** for language, place, children and level stand behind the `?` (D17), and `noindex` with them: search engines keep the lists of D17 and no more. Each is offered only where it leaves something out, and counted without itself. "Indoors" finds what is held in both places as well.
+- **Outdoors by weekend:** Saturday and Sunday stand under one heading, what is on in the week under its day. By price it is a list of lying cards, because nobody reads five facts under a poster.
+- **Festivals by month** from six on, across India: that is when somebody plans a train and not an evening. Before that it is a page like every other category, because three festivals in three months look like nothing is on. A month is drawn as its days, 28 to 31 strokes, with those of the festival tall. One that goes on into the next month counts in both, stands under the first, and has a strip for each, three at most.
+  A month is chosen as `?from=2030-02-01&to=2030-02-28`, so no new word had to be found for it. `counts.months` and `dates` of a card are only in the answers to festivals.
+- **Picked by Kataar** is `events.picked_at`, set with `pnpm operator pick <event>` and `unpick`. It has no route, like all of Kataar's decisions (D21), and is written down in the organizer's Activity.
+  - **It leaves by itself,** because the shelf asks for what is listed, still sells and has places. Nobody has to remember to take it down. The first place that comes back brings it back.
+  - **For all dates of a series that are published, and for no date that is added later:** a new date can be renamed and moved to another city before it is published, and it would stand on the shelf without anybody having seen it. `pick` again takes in what was added since. **Changed after the review:** first every new date inherited it, like what Kataar has forbidden.
+  - **`pnpm operator list` shows what is picked,** each with the last thing that was done to it since. An organizer can change an event after it was picked, and whoever picks has to see that without asking for each.
+  - **One of each organizer in one city at a time** (`event.organizer_is_picked`), since `/explore/how` promises it. Two commands at the same moment could still get past that, and one person types them.
+  - From four picks on and up to five, in cities with at least eight events, like the other shelves. The organizer reads on the event's page that it stands there. "Chosen by a person. Nobody paid for it." stands over it, and `/explore/how` says how it works.
+  - **Changed from D20,** which said that nobody at Kataar picks.
+- **Measured** with 10,000 events on sale: median of nine, before and after, on a computer that was busy: all of India 170 and 186 ms, one city 130 and 140, a search 181 and 196, by price 173 and 190, outdoors 120 and 136, festivals 119 and 140 (with their months), a language 128 and 142, shelves 87 and 95. The new filters: a level 108, for children and indoors 114, outdoors in one city 118, what is picked 21.
+  Every list became 8 to 21 ms slower. The likely reason is that more choices are counted in the same look at the events, but nobody took a query apart to see. An index for the picks was tried and left out (18 ms with it, 20 without); others were not tried. D6 allows 150 ms: three of these lists were over that before and still are, so its table comes first at 10,000 events.
+  The numbers showed something else: a series whose dates are of several types was counted once for each type already before this step (8,750 events where there are 8,250). It counts once now.
+- **Migration 0037** only adds columns, each with a default or empty. The API before it goes on working. It refuses the new fields, so the API is replaced before the website, as with 0031 (D22).
+  - **On the day of the release Outdoors is empty,** and `/explore/outdoors` leaves the sitemap, until organizers of outings have answered the two questions. The listing check asks each of them on the event's page, and nobody gets a mail about it. **Before the release** somebody has to write to the organizers with treks, camps and other outings on sale, those with the next dates first.
+  - A date that an API process from before adds to a series copies every column it knows, and these it does not know. Such a date has no answers until its organizer gives them. That can only happen while both run side by side.
+- **Limits:**
+  - "The season is over" under Festivals is not built: Explore reads only what is on sale, and that section needs what was.
+  - A weekend without an outing offers "See the next ones" and does not name the next outing.
+  - The words for how hard an outing is were written with care and not by a trek leader. **One has to read them before the first trek is sold.**
+  - Nobody is told when a picked event changes. `pnpm operator list` says so to whoever looks.
+  - One address can keep Explore's database connections busy with endless different questions. That is older than these filters, which add more ways to ask, and D6's table comes before anything else against it.
+  - A comma inside an answer makes two of it ("1,000 rupees in cash").
+- **With what is around it:** every price in these lists and filters is the full one, booking fee included (D36 in `phase-5.md`). A cancelled date (D24) keeps its answers, and nobody can change them any more. `pick` passes over it, its page does not ask whether somebody is fit enough, and it stands on no list.
+- **Proven by:** `visit.spec.ts` in the shared package, `visit.e2e.test.ts`, `explore-filters.e2e.test.ts` and `picks.e2e.test.ts` in the API, and `outings.spec.ts` in the browser, by keyboard and at 360 px.
 
 ## 5. Order of work
 
@@ -477,8 +515,8 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R2.3 Cancel one date, or the whole event, with all refunds (D24) | new | Built (2026-12-25) |
 | | R2.4 Questions for outings and exhibitions | new | |
 | | R2.5 Performers and sponsors (D26) | 11 | Built (2026-12-25) |
-| | R2.6 Outdoors and Festivals | new | |
-| | R2.7 Picked by Kataar | new | |
+| | R2.6 Outdoors and Festivals (D25) | new | Built (2026-12-25) |
+| | R2.7 Picked by Kataar (D25) | new | Built (2026-12-25) |
 | **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |
 | **4. Videos** | From the organizer, and by a performer's link | 13, 14 | |
 
@@ -542,6 +580,7 @@ API today; the language setting of the production database.
 | 6 | Who reads reports about events, also in the evening? | The owner. Built with one address, `SUPPORT_EMAIL`, that somebody has to read. **Still open: who does, and what the number is** |
 | 7 | Which city opens first, with which kinds of events? | The one where the owner can visit ten organizers. Comedy, music and workshops |
 | 8 | Are garba, festival or club organizers among the first ten? | Plan without them. Otherwise couple tickets and shared passes move up |
+| 9 | Which trek leader reads the four words for how hard an outing is (`LEVEL_WORDS` in `apps/web/src/common/constants/visit.ts`)? | One who has led beginners. Before the first trek is sold, because people decide by them whether to come (D25) |
 
 ## 8. Not checked
 

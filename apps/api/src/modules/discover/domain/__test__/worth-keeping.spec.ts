@@ -30,6 +30,6 @@ describe('what is kept of a search', () => {
   });
 
   it('needs a question', () => {
-    expect([isSearch({}), isSearch({ q: 'jazz' }), isSearch({ maxPriceMinor: 0 })]).toEqual([false, true, true]);
+    expect([isSearch({}), isSearch({ q: 'jazz' }), isSearch({ maxPriceMinor: 0 }), isSearch({ level: 'easy' })]).toEqual([false, true, true, true]);
   });
 });

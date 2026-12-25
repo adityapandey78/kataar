@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, bigint, boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Language, MAX_AGE, MIN_AGE, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
+import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Language, type Level, MAX_AGE, MIN_AGE, type Placement, SECTION_KINDS, type Setting, type Stage, type WeatherPlan } from '@kataar/shared';
 import { mediaFiles } from '@/common/db/schema/media.js';
 import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
@@ -103,6 +103,8 @@ export const eventStatus = pgEnum('event_status', EVENT_STATUSES);
 
 export const eventCategory = pgEnum('event_category', EVENT_CATEGORIES);
 
+const things = (name: string) => text(name).array().notNull().default(sql`'{}'`);
+
 export const events = pgTable(
   'events',
   {
@@ -135,6 +137,15 @@ export const events = pgTable(
     terms: text('terms'),
     /** From `event_people`, in the same transaction: Explore finds events by them, and only by them, without reading that table. */
     performerNames: text('performer_names').array().notNull().default(sql`'{}'`),
+    // What `Visit` says of each. Text like the type, so that a new word needs no migration
+    level: text('level').$type<Level>(),
+    included: things('included'),
+    notIncluded: things('not_included'),
+    bring: things('bring'),
+    weather: text('weather').$type<WeatherPlan>(),
+    openingHours: text('opening_hours'),
+    setting: text('setting').$type<Setting>(),
+    forChildren: boolean('for_children'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     /** Days later for several days on one ticket. Null: nobody said (`endOf`). */
     endsAt: timestamp('ends_at', { withTimezone: true }),
@@ -156,6 +167,8 @@ export const events = pgTable(
     onExplore: boolean('on_explore').notNull().default(true),
     /** Why Kataar took it off Explore. Null: we did not. */
     takenOffBecause: text('taken_off_because'),
+    /** Somebody at Kataar has put it on the shelf "Picked by Kataar". Whether it stands there: `ShelvesService`. */
+    pickedAt: timestamp('picked_at', { withTimezone: true }),
     /** Why Kataar stopped its sales, and what they were before. Meanwhile it is closed like any other, so nothing that sells has to know. */
     stoppedBecause: text('stopped_because'),
     statusBeforeStop: eventStatus('status_before_stop'),
@@ -209,6 +222,9 @@ export const events = pgTable(
 
 /** How many places an event sells. Asked of events with their venue. */
 export const capacityOf = sql<number>`coalesce(${events.capacity}, ${venues.capacity})`.mapWith(Number);
+
+/** What people read who take part in an event or drop in to it (`Visit`). */
+export const visitOf = ({ level, included, notIncluded, bring, weather, openingHours, setting, forChildren }: typeof events) => ({ level, included, notIncluded, bring, weather, openingHours, setting, forChildren });
 
 /** What the address of an event's poster is made of (`MediaStorage.picture`). */
 export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({ id: posterId, width: posterWidth, height: posterHeight });

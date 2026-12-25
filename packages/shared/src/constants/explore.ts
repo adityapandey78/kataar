@@ -4,6 +4,8 @@
 export const EVENTS_FOR_TOOLS = 8;
 /** Filters are worth their press from here on. */
 export const EVENTS_FOR_FILTERS = 12;
+/** Festivals stand by month from here on. Fewer are an ordinary list. */
+export const FESTIVALS_FOR_MONTHS = 6;
 /** A shorter shelf looks like a mistake. */
 export const EVENTS_FOR_SHELF = 4;
 /** From here on there is enough to choose from, and a shelf leaves out what has no poster, description or address. */

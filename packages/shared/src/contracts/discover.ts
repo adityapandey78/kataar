@@ -1,6 +1,7 @@
 import type { EventCategory } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { AskedSetting } from '../constants/visit.ts';
 import type { ListingPoint } from '../helpers/listing-check.ts';
 import type { Picture } from './media.ts';
 import type { ListedEvent } from './store.ts';
@@ -8,6 +9,8 @@ import type { ListedEvent } from './store.ts';
 /** An event on sale, and the store that sells it. */
 export interface DiscoveredEvent extends ListedEvent {
   store: { name: string; slug: string };
+  /** 'YYYY-MM-DD' of every date to come of a series. Only in lists of festivals, which draw them. */
+  dates?: string[];
 }
 
 export interface DiscoveryCounts {
@@ -21,6 +24,12 @@ export interface DiscoveryCounts {
   types: { type: EventType; events: number }[];
   /** Whatever language was asked for. The fullest first. An event in two languages counts in both, and one that names none in none. */
   languages: { language: Language; events: number }[];
+  /** Whatever setting was asked for. One that is both counts in both, and one of which nobody can tell in none. */
+  settings: { setting: AskedSetting; events: number }[];
+  /** Made for children, whether that was asked for or not. */
+  forChildren: number;
+  /** 'YYYY-MM' in India, the soonest first, whatever days were asked for. Only for festivals, and only when there are enough to stand by month. One over two months counts in both. */
+  months: { month: string; events: number }[];
   /** What the cheapest tickets cost, whatever price was asked for. Null without an event. */
   prices: { lowestMinor: number; highestMinor: number } | null;
 }
@@ -49,6 +58,8 @@ export interface Discovery {
 export interface Shelves {
   /** What begins on Saturday and on Sunday, a few of each. `events` is how many there are in all, and what runs over the weekend counts too. */
   weekend: { days: { day: string; events: DiscoveredEvent[] }[]; events: number } | null;
+  /** Chosen by a person at Kataar, never for money. What is over, sold out or off Explore leaves by itself. */
+  picked: DiscoveredEvent[];
   /** Went on sale in the last seven days, and does not stand above. */
   fresh: DiscoveredEvent[];
   /** Of other cities, for one that has only a few. */
@@ -56,8 +67,8 @@ export interface Shelves {
   now: Date;
 }
 
-/** The shelves that an event can reach by itself. */
-export type ShelfName = 'weekend' | 'fresh';
+/** The shelves of a city. Nothing reaches "picked" by itself. */
+export type ShelfName = 'weekend' | 'picked' | 'fresh';
 
 /** What a shelf asks of an event where there is enough to choose from. */
 export type ListingPart = Extract<ListingPoint, 'poster' | 'about' | 'address'>;
@@ -100,6 +111,8 @@ export interface OnSaleGroup {
   category: EventCategory;
   type: EventType | null;
   events: number;
+  /** As many of them stand in a list of outings. */
+  outings: number;
 }
 
 /** Everything on sale, for whoever has to know all addresses. */

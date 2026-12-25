@@ -8,7 +8,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
-import { events, eventSections, posterOf, ticketTypes } from '@/common/db/schema/index.js';
+import { events, eventSections, posterOf, ticketTypes, visitOf } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -93,6 +93,7 @@ export class SetupsService {
         allAges: events.allAges,
         languages: events.languages,
         terms: events.terms,
+        visit: visitOf(events),
         startsAt: events.startsAt,
         endsAt: events.endsAt,
         endIsGuess: events.endIsGuess,
@@ -128,7 +129,7 @@ export class SetupsService {
     const typesOf = Map.groupBy(types, ({ eventId }) => eventId);
     const sectionsOf = Map.groupBy(sections, ({ eventId }) => eventId);
 
-    return found.map(({ explore, stoppedBecause, cancelledAt, seriesId, isPass, ...ours }) => {
+    return found.map(({ explore, stoppedBecause, cancelledAt, seriesId, isPass, visit, ...ours }) => {
       const priced = sectionsOf.get(ours.id) ?? [];
       const sectionLimits = priced.flatMap(({ sectionId, places }) => (places === null ? [] : [{ sectionId, places }]));
       const setup = {
@@ -142,8 +143,10 @@ export class SetupsService {
       // What Kataar decides meanwhile is no change of the event, and neither is one more date. A cancelled event cannot be changed. So they are not in its version
       const people = peopleIn(ours.id);
       const named = people.performers.length + people.sponsors.length > 0;
-      const said = { ...setup, ...(sectionLimits.length > 0 && { sectionLimits }), ...(named && people) };
-      return { ...setup, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, cancelledAt, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
+      // An event that says none of it keeps the version it had before there were these questions. False is an answer
+      const isAnswered = Object.values(visit).some((answer) => answer !== null && !(Array.isArray(answer) && answer.length === 0));
+      const said = { ...setup, ...(sectionLimits.length > 0 && { sectionLimits }), ...(named && people), ...(isAnswered && visit) };
+      return { ...setup, ...visit, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, cancelledAt, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
     });
   }
 }

@@ -324,7 +324,7 @@ test('a category with enough of two types offers them as words, under its own dr
   const treks = types.filter({ hasText: 'Treks and hikes' });
   await canAnswer(treks);
   await treks.press('Enter');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Treks and hikes in ${city}, any day`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Treks and hikes near ${city}, any day`);
   await expect(page.getByText('3 events, soonest first')).toBeVisible();
   // They stay, so that the next one is one press away
   await expect(types).toHaveCount(3);
@@ -430,7 +430,7 @@ test('while somebody types, kinds, cities and events are suggested, each a press
   await page.keyboard.press('Enter');
   // A new list, without what was set before
   await expect(page).toHaveURL('/explore/pune?type=treks');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Treks and hikes in Pune, any day');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Treks and hikes near Pune, any day');
   await expect(box).toHaveValue('');
   await expect(suggested(page)).toHaveCount(0);
   // One step back, however many letters were typed

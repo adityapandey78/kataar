@@ -10,6 +10,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { ENV, type Env } from '@/config/env.js';
 import { signTicketCodes, ticketKeyPair } from '@/modules/tickets/domain/ticket-code.js';
+import { eventOfTicket } from '@/modules/tickets/helpers/event-of-ticket.js';
 
 /** Five minutes of codes per request. */
 const CODES_PER_REQUEST = 10;
@@ -40,7 +41,7 @@ export class TicketsService {
           ticketType: ticketTypes.name,
           section: venueSections.name,
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
-          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, endIsGuess: events.endIsGuess, isPass: events.isPass, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone, cancelled: isCancelled },
+          event: eventOfTicket,
           gate: { name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note },
         })
         .from(tickets)

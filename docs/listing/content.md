@@ -295,7 +295,7 @@ For *watch* and *drop in* the first label is "Venue", and the start "Starts at",
 **Bad weather, one of three** (what the organizer picks, then what the buyer reads)
 - It goes ahead: "Goes ahead in rain. Dress for it."
 - It may move: "May move to another date if the weather is dangerous. You hear from the organizer by email."
-- It may be called off: "May be called off if the weather is dangerous." **From R2.3 on also:** "Then you get all your money back."
+- It may be called off: "May be called off if the weather is dangerous. Then whoever has paid gets all their money back." (Not "you get": some outings are free.)
 
 ## 7. The organizer's form
 Tone: we ask one thing at a time and say why. Labels are questions only where a word is not enough.

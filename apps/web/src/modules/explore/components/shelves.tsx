@@ -7,10 +7,11 @@ import { exploreHref } from '@/modules/explore/helpers/address';
 import { whenOnDay } from '@/modules/explore/helpers/days';
 import type { FoundEvent } from '@/modules/explore/helpers/days';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
+import { PICKED_ABOUT } from '@/modules/explore/helpers/title';
 import type { Filters, ShelvesAnswer } from '@/modules/explore/types';
 
 /** What somebody who strolls sees first: a few events for this weekend, and a few that nobody has seen yet. */
-export function TopShelves({ filters, shelves: { weekend, fresh, now } }: { filters: Filters; shelves: ShelvesAnswer }) {
+export function TopShelves({ filters, shelves: { weekend, picked, fresh, now } }: { filters: Filters; shelves: ShelvesAnswer }) {
   return (
     <>
       {weekend && (
@@ -29,6 +30,11 @@ export function TopShelves({ filters, shelves: { weekend, fresh, now } }: { filt
               </section>
             ))}
           </div>
+        </Shelf>
+      )}
+      {picked.length > 0 && (
+        <Shelf title="Picked by Kataar" more={PICKED_ABOUT} all={{ href: exploreHref({ ...filters, picked: true }), words: 'See the list' }}>
+          <Row events={picked} now={now} />
         </Shelf>
       )}
       {fresh.length > 0 && (

@@ -7,6 +7,11 @@ export const MAX_TERMS = 4_000;
 export const MIN_AGE = 1;
 export const MAX_AGE = 99;
 export const MAX_LANGUAGES = 5;
+/** Things that are included, or that people should bring. */
+export const MAX_THINGS = 20;
+export const MAX_THING = 80;
+/** Weekdays, hours and closed days, in the organizer's own words. */
+export const MAX_OPENING_HOURS = 200;
 /** What an organizer calls an event when none of our types fits. */
 export const MAX_SUGGESTED_TYPE = 40;
 /** From the start of an event to its end. The organizer's money waits that long. */

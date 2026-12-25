@@ -34,7 +34,7 @@ export function stockStyle(eventId: string, stock: Stock): CSSProperties {
 }
 
 /** The product's one hero object. The stub below the perforation is the caller's. */
-export function TicketObject({ event, stock, children, className = '' }: { event: TicketEvent; stock: Stock; children: ReactNode; className?: string }) {
+export function TicketObject({ event, stock, venueTerm, children, className = '' }: { event: TicketEvent; stock: Stock; /** Left out: "Venue". */ venueTerm?: string; children: ReactNode; className?: string }) {
   const printed = stock === 'printed';
   return (
     <Paper
@@ -45,6 +45,7 @@ export function TicketObject({ event, stock, children, className = '' }: { event
       name={event.name}
       date={<WhenLines event={event} timezone={event.timezone} />}
       venue={event.venue}
+      venueTerm={venueTerm}
     >
       {children}
     </Paper>
@@ -80,11 +81,12 @@ interface PaperProps {
   name: ReactNode;
   date: ReactNode;
   venue: ReactNode;
+  venueTerm?: string;
   /** What stands on the stub. */
   children: ReactNode;
 }
 
-const Paper = ({ style, sheen = false, className = '', band, name, date, venue, children }: PaperProps) => (
+const Paper = ({ style, sheen = false, className = '', band, name, date, venue, venueTerm = 'Venue', children }: PaperProps) => (
   <div className={`ticket ${className}`} style={style}>
     <div className={`ticket-top ${sheen ? 'sheen' : ''}`}>
       {band}
@@ -92,7 +94,7 @@ const Paper = ({ style, sheen = false, className = '', band, name, date, venue, 
         <p className="display text-[2.125rem]">{name}</p>
         <dl className="mt-4 grid grid-cols-[fit-content(62%)_1fr] gap-x-6">
           <Fact term="Date">{date}</Fact>
-          <Fact term="Venue">{venue}</Fact>
+          <Fact term={venueTerm}>{venue}</Fact>
         </dl>
       </div>
     </div>

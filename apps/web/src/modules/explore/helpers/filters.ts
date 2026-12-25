@@ -1,5 +1,6 @@
-import { cityNamed, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, LANGUAGES, MAX_SEARCH, startOfIndiaDay, TYPE_NAMES, weekendOf } from '@kataar/shared';
+import { ASKED_SETTINGS, categoryOfType, cityNamed, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, isListOfOutings, LANGUAGES, MAX_SEARCH, OUTING_LEVELS, startOfIndiaDay, TYPE_NAMES, weekendOf } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
+import { LEVEL_WORDS, SETTING_NAMES } from '@/common/constants/visit';
 import { addDays, type DayRange, rangeInWords, readRange, todayIn, weekday } from '@/common/helpers/calendar';
 import { languageName } from '@/common/helpers/languages';
 import { type Filters, NAMED_DAYS, type NamedDays, type Price, PRICES } from '@/modules/explore/types';
@@ -8,7 +9,10 @@ const PAGE_SIZE = 24;
 /** Of one day, before a button leads to all of them. */
 export const EVENTS_OF_DAY = 6;
 
-export const NO_FILTERS: Filters = { q: '', category: null, type: null, city: null, when: null, price: null, language: null, sort: 'soonest' };
+export const NO_FILTERS: Filters = { q: '', category: null, type: null, city: null, when: null, price: null, language: null, setting: null, forChildren: false, level: null, picked: false, sort: 'soonest' };
+
+/** The category that this list is about, also when it is about one type of it. */
+export const categoryOfPage = ({ category, type }: Pick<Filters, 'category' | 'type'>): EventCategory | null => category ?? (type && categoryOfType(type));
 
 export type Asked = Record<string, string | string[] | undefined>;
 
@@ -27,14 +31,19 @@ export function parseFilters(address: Asked): Filters {
     when: known(NAMED_DAYS, read('when')) ?? readRange(read('from'), read('to')),
     price: known(PRICES, read('price')),
     language: known(LANGUAGES, read('language')),
+    setting: known(ASKED_SETTINGS, read('setting')),
+    forChildren: read('children') === YES,
+    level: known(OUTING_LEVELS, read('level')),
+    picked: read('picked') === YES,
     sort: known(DISCOVER_SORTS, read('sort')) ?? 'soonest',
   };
 }
 
+const YES = 'yes';
 const known = <T extends string>(list: readonly T[], value: string): T | null => list.find((item) => item === value) ?? null;
 
 /** The other way round. Defaults are left out. */
-export function writeFilters({ q, category, type, city, when, price, language, sort }: Filters): URLSearchParams {
+export function writeFilters({ q, category, type, city, when, price, language, setting, forChildren, level, picked, sort }: Filters): URLSearchParams {
   const address = new URLSearchParams();
   if (q) address.set('q', q);
   if (category) address.set('category', category);
@@ -47,12 +56,16 @@ export function writeFilters({ q, category, type, city, when, price, language, s
   }
   if (price) address.set('price', price);
   if (language) address.set('language', language);
+  if (setting) address.set('setting', setting);
+  if (forChildren) address.set('children', YES);
+  if (level) address.set('level', level);
+  if (picked) address.set('picked', YES);
   if (sort !== 'soonest') address.set('sort', sort);
   return address;
 }
 
 /** The same question for `GET /v1/discover`, without the cursor. */
-export function discoverQuery({ q, category, type, city, when, price, language, sort }: Filters, now: number): string {
+export function discoverQuery({ q, category, type, city, when, price, language, setting, forChildren, level, picked, sort }: Filters, now: number): string {
   const query = new URLSearchParams({ limit: String(PAGE_SIZE), sort });
   if (q) query.set('q', q);
   if (category) query.set('category', category);
@@ -65,9 +78,15 @@ export function discoverQuery({ q, category, type, city, when, price, language, 
   }
   // A list of one day is where the rest of that day stands
   const isOneDay = days !== null && days.from === days.to;
-  if (sort === 'soonest' && !isOneDay) query.set('perDay', String(EVENTS_OF_DAY));
+  // Outings stand by weekend and festivals by month, which have all of them
+  const isByDay = !isListOfOutings({ category, type }) && category !== 'festival';
+  if (sort === 'soonest' && isByDay && !isOneDay) query.set('perDay', String(EVENTS_OF_DAY));
   if (price) query.set('maxPriceMinor', String(mostMinor(price)));
   if (language) query.set('language', language);
+  if (setting) query.set('setting', setting);
+  if (forChildren) query.set('forChildren', 'true');
+  if (level) query.set('level', level);
+  if (picked) query.set('picked', 'true');
   return query.toString();
 }
 
@@ -123,30 +142,42 @@ export interface SetFilter {
 
 /** What narrows the list, in the order of the page. The sort does not: it hides nothing. */
 export function setFilters(filters: Filters): SetFilter[] {
-  const { q, category, type, city, when, price, language } = filters;
+  const { q, category, type, city, when, level } = filters;
   return named(filters, [
     ['q', q ? `"${q}"` : null],
     ['category', category && CATEGORIES[category].many],
     ['type', type && TYPE_NAMES[type].many],
     ['city', city],
     ['when', whenName(when)],
-    ['price', price && PRICE_NAMES[price]],
-    ['language', language && languageName(language)],
+    ['level', level && LEVEL_WORDS[level].name],
+    ...finer(filters),
   ]);
 }
 
-/** What is set, and seen neither in the title nor in the search. */
+type Named = [keyof Filters, string | null];
+
+const finer = ({ price, language, setting, forChildren, picked }: Filters): Named[] => [
+  ['price', price && PRICE_NAMES[price]],
+  ['language', language && languageName(language)],
+  ['setting', setting && SETTING_NAMES[setting]],
+  ['forChildren', forChildren ? 'For children' : null],
+  ['picked', picked ? 'Picked by Kataar' : null],
+];
+
+/** What is set, and seen neither in the title nor in the search nor in the buttons of the page. */
 export function extras(filters: Filters): SetFilter[] {
-  const { price, language, sort } = filters;
+  const { sort } = filters;
   return named(filters, [
-    ['price', price && PRICE_NAMES[price]],
-    ['language', language && languageName(language)],
+    ...finer(filters),
     ['sort', sort === NO_FILTERS.sort ? null : SORT_NAMES[sort]],
   ]);
 }
 
-const named = (filters: Filters, names: [keyof Filters, string | null][]): SetFilter[] =>
+const named = (filters: Filters, names: Named[]): SetFilter[] =>
   names.flatMap(([key, name]) => (name ? [{ key, name, without: { ...filters, [key]: NO_FILTERS[key] } }] : []));
+
+/** The same list with none of these. */
+export const cleared = (filters: Filters, set: SetFilter[]): Filters => set.reduce((next, { key }) => ({ ...next, [key]: NO_FILTERS[key] }), filters);
 
 export function whenName(when: Filters['when']): string | null {
   if (when === null) return null;

@@ -5,9 +5,10 @@ import { AboutField } from '@/modules/shows/components/about-field';
 import { ExploreSwitch } from '@/modules/shows/components/explore-switch';
 import { RulesFields } from '@/modules/shows/components/rules-fields';
 import { TypeFields } from '@/modules/shows/components/type-fields';
+import { VisitFields } from '@/modules/shows/components/visit-fields';
 import { WhenFields } from '@/modules/shows/components/when-fields';
 import { PosterField } from '@/modules/shows/components/poster-field';
-import type { EventForm } from '@/modules/shows/helpers/event-form';
+import { type EventForm, eventKindOf } from '@/modules/shows/helpers/event-form';
 import type { PictureUpload } from '@/modules/shows/hooks/use-picture-upload';
 import type { StepProps } from '@/modules/shows/types';
 
@@ -32,6 +33,7 @@ export function DetailsStep({ form, seed, upload, people, errors, change, leaveF
       <WhenFields form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={hourCycle} inSeries={inSeries} />
       <PosterField seed={seed} name={form.name.trim()} picture={form.poster} upload={upload} onTakeAway={() => change({ poster: null })} />
       <AboutField value={form.about} error={errors.about} onChange={(about) => change({ about })} onBlur={() => leaveField('about')} />
+      <VisitFields event={eventKindOf(form)} form={form.visit} errors={errors} change={(part) => change({ visit: { ...form.visit, ...part } })} leaveField={leaveField} />
       {people}
       <RulesFields form={form} errors={errors} change={change} leaveField={leaveField} />
       {!isPass && <ExploreSwitch on={form.onExplore} onChange={(onExplore) => change({ onExplore })} />}

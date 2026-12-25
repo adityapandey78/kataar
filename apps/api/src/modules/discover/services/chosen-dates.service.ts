@@ -45,7 +45,7 @@ export class ChosenDatesService {
       const counted = shown.map(({ id, seriesId }): [string, Counted] => {
         const theirs = (ofSeries.get(seriesId) ?? []).map((date): ComingDate => ({ ...date, hasPlaces: !isGone(date) }));
         const own = theirs.find((date) => date.id === id);
-        return [id, { left: left.get(id)!, series: seriesId && own ? { id: seriesId, ...othersOf(own, theirs) } : null }];
+        return [id, { left: left.get(id)!, series: seriesId && own ? { id: seriesId, ...othersOf(own, theirs) } : null, days: [...new Set(theirs.map(({ day }) => day))] }];
       });
       return { answer, counted: new Map(counted) };
     }

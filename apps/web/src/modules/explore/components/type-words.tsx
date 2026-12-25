@@ -1,5 +1,6 @@
 import { ListLink } from '@/modules/explore/components/list-link';
-import { categoryOfPage, typeChoices } from '@/modules/explore/helpers/page';
+import { categoryOfPage } from '@/modules/explore/helpers/filters';
+import { typeChoices } from '@/modules/explore/helpers/page';
 import type { Counts, Filters } from '@/modules/explore/types';
 
 interface Props {

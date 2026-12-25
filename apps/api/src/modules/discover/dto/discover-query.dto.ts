@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
-import { DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_CITY, MAX_SEARCH } from '@kataar/shared';
+import { ASKED_SETTINGS, type AskedSetting, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_CITY, MAX_SEARCH, OUTING_LEVELS, type OutingLevel } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
@@ -51,6 +51,25 @@ export class DiscoverQueryDto {
   @IsOptional()
   @IsIn(LANGUAGES)
   language?: Language;
+
+  /** One that is both is found by either. */
+  @IsOptional()
+  @IsIn(ASKED_SETTINGS)
+  setting?: AskedSetting;
+
+  @IsOptional()
+  @IsIn(['true'])
+  forChildren?: 'true';
+
+  /** How hard an outing is. Nothing else is found by it. */
+  @IsOptional()
+  @IsIn(OUTING_LEVELS)
+  level?: OutingLevel;
+
+  /** What a person at Kataar chose. */
+  @IsOptional()
+  @IsIn(['true'])
+  picked?: 'true';
 
   /** Of each day, the first so many. Only for a list by date. */
   @IsOptional()

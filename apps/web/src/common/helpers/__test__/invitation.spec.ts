@@ -3,7 +3,7 @@ import { invitation, leadOf } from '@/common/helpers/invitation';
 import type { ListedEvent } from '@/common/types/event';
 
 const event = (more: Partial<ListedEvent> = {}): ListedEvent => ({
-  id: 'a', name: 'a', poster: null, startsAt: '2030-01-15T14:30:00.000Z', endsAt: null, status: 'on_sale', category: 'music', type: null, salesOpenAt: null,
+  id: 'a', name: 'a', poster: null, startsAt: '2030-01-15T14:30:00.000Z', endsAt: null, status: 'on_sale', category: 'music', type: null, level: null, minAge: null, salesOpenAt: null,
   venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' }, cheapest: { priceMinor: 60_000, currency: 'INR' }, left: 'many', series: null, ...more,
 });
 

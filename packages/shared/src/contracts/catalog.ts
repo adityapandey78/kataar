@@ -6,6 +6,7 @@ import type { Picture } from './media.ts';
 import type { EventPeople } from './people.ts';
 import type { Coordinates, Gate } from './place.ts';
 import type { Placement, Stage } from './seat-map.ts';
+import type { Visit } from './visit.ts';
 
 /** An organizer's own venues, to choose from. */
 export interface VenueList {
@@ -49,7 +50,7 @@ export interface ExploreStanding {
 }
 
 /** An event as its organizer set it up: what creating and changing one answers. */
-export interface EventSetup extends EventPeople {
+export interface EventSetup extends EventPeople, Visit {
   id: string;
   /** Null: it stands alone. Otherwise the id of the first date of its series. */
   seriesId: string | null;

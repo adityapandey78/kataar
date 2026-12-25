@@ -56,7 +56,7 @@ export class StandingService {
     if (!found) return null;
 
     const { event, city, eventsThere } = found;
-    const { weekend, fresh } = await this.shelves.for(city ?? undefined);
+    const { weekend, picked, fresh } = await this.shelves.for(city ?? undefined);
     const left = await this.placesLeft.of([event]);
     const isAhead = event.startsAt > now;
     return {
@@ -68,7 +68,7 @@ export class StandingService {
         hasPlaces: left.get(event.id) !== 'none',
         missing: missingIn(event),
         eventsThere,
-        shelves: { weekend: weekend?.days.flatMap((day) => day.events) ?? [], fresh },
+        shelves: { weekend: weekend?.days.flatMap((day) => day.events) ?? [], picked, fresh },
       }),
     };
   }

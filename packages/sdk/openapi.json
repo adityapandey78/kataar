@@ -587,6 +587,7 @@
           "events"
         ],
         "summary": "Replace a draft",
+        "description": "What is left out is taken back, except what `PUT /v1/events/{id}/visit` takes: that stays as it is, and null takes it back.",
         "parameters": [
           {
             "name": "id",
@@ -1675,6 +1676,7 @@
                                       "type": "string",
                                       "enum": [
                                         "weekend",
+                                        "picked",
                                         "fresh"
                                       ]
                                     },
@@ -1979,6 +1981,175 @@
         }
       }
     },
+    "/v1/events/{id}/visit": {
+      "put": {
+        "operationId": "events.changeVisit",
+        "tags": [
+          "events"
+        ],
+        "summary": "Say how hard an event is, what is included, what to bring and what happens in bad weather, or when it is open, also while on sale",
+        "description": "People who already have tickets are not told, so tell them when it matters to them.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "everyone",
+                          "easy",
+                          "fitness",
+                          "experience",
+                          "beginners",
+                          "practice",
+                          "advanced"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How hard it is. `everyone`, `easy`, `fitness` and `experience` are for outings, the other three for classes; buyers read only a word that fits the type. An outing stands under Outdoor activities once this and `weather` are said."
+                  },
+                  "included": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "maxItems": 20
+                  },
+                  "notIncluded": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "maxItems": 20
+                  },
+                  "bring": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "maxItems": 20,
+                    "description": "What people should bring. It stands on their tickets too."
+                  },
+                  "weather": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "goes_ahead",
+                          "may_move",
+                          "may_be_off"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What happens in bad weather."
+                  },
+                  "openingHours": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "In your own words, closed days too: \"Tue to Sun, 11:00 am to 7:00 pm. Closed on Mondays.\""
+                  },
+                  "setting": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "indoors",
+                          "outdoors",
+                          "both"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null: as usual for its type."
+                  },
+                  "forChildren": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Made for them, not only allowed. Null: as usual for its type."
+                  }
+                },
+                "required": [],
+                "description": "What is left out stays as it is. Null, or an empty list, takes an answer back."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Say how hard an event is, what is included, what to bring and what happens in bad weather, or when it is open, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/sales": {
       "get": {
         "operationId": "events.sales",
@@ -2221,6 +2392,95 @@
                         }
                       ]
                     },
+                    "level": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "everyone",
+                            "easy",
+                            "fitness",
+                            "experience",
+                            "beginners",
+                            "practice",
+                            "advanced"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "notIncluded": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "bring": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "weather": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "goes_ahead",
+                            "may_move",
+                            "may_be_off"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "openingHours": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "setting": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "indoors",
+                            "outdoors",
+                            "both"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: nobody said."
+                    },
+                    "forChildren": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: nobody said."
+                    },
                     "holdTtlSeconds": {
                       "type": "integer"
                     },
@@ -2362,6 +2622,14 @@
                     "allAges",
                     "languages",
                     "terms",
+                    "level",
+                    "included",
+                    "notIncluded",
+                    "bring",
+                    "weather",
+                    "openingHours",
+                    "setting",
+                    "forChildren",
                     "holdTtlSeconds",
                     "maxTicketsPerHold",
                     "maxTicketsPerPerson",
@@ -3992,6 +4260,110 @@
             "maxItems": 12,
             "description": "Who pays for it. They stand at the end of the page."
           },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "everyone",
+                  "easy",
+                  "fitness",
+                  "experience",
+                  "beginners",
+                  "practice",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How hard it is. `everyone`, `easy`, `fitness` and `experience` are for outings, the other three for classes; buyers read only a word that fits the type. An outing stands under Outdoor activities once this and `weather` are said."
+          },
+          "included": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20
+          },
+          "notIncluded": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20
+          },
+          "bring": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20,
+            "description": "What people should bring. It stands on their tickets too."
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "goes_ahead",
+                  "may_move",
+                  "may_be_off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What happens in bad weather."
+          },
+          "openingHours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In your own words, closed days too: \"Tue to Sun, 11:00 am to 7:00 pm. Closed on Mondays.\""
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "indoors",
+                  "outdoors",
+                  "both"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: as usual for its type."
+          },
+          "forChildren": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Made for them, not only allowed. Null: as usual for its type."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time",
@@ -4751,6 +5123,95 @@
               ]
             }
           },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "everyone",
+                  "easy",
+                  "fitness",
+                  "experience",
+                  "beginners",
+                  "practice",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "included": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notIncluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bring": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "goes_ahead",
+                  "may_move",
+                  "may_be_off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openingHours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "indoors",
+                  "outdoors",
+                  "both"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: nobody said."
+          },
+          "forChildren": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: nobody said."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -4993,6 +5454,14 @@
           "terms",
           "performers",
           "sponsors",
+          "level",
+          "included",
+          "notIncluded",
+          "bring",
+          "weather",
+          "openingHours",
+          "setting",
+          "forChildren",
           "startsAt",
           "endsAt",
           "endIsGuess",
@@ -5606,6 +6075,110 @@
             },
             "maxItems": 12,
             "description": "Who pays for it. They stand at the end of the page."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "everyone",
+                  "easy",
+                  "fitness",
+                  "experience",
+                  "beginners",
+                  "practice",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How hard it is. `everyone`, `easy`, `fitness` and `experience` are for outings, the other three for classes; buyers read only a word that fits the type. An outing stands under Outdoor activities once this and `weather` are said."
+          },
+          "included": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20
+          },
+          "notIncluded": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20
+          },
+          "bring": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20,
+            "description": "What people should bring. It stands on their tickets too."
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "goes_ahead",
+                  "may_move",
+                  "may_be_off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What happens in bad weather."
+          },
+          "openingHours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In your own words, closed days too: \"Tue to Sun, 11:00 am to 7:00 pm. Closed on Mondays.\""
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "indoors",
+                  "outdoors",
+                  "both"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: as usual for its type."
+          },
+          "forChildren": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Made for them, not only allowed. Null: as usual for its type."
           },
           "startsAt": {
             "type": "string",

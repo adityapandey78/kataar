@@ -14,6 +14,7 @@ import { alongWith, assertDatesFit, assertFitInOneGo, assertHasDates, assertIsDa
 import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
+import { saidIn } from '@/modules/catalog/dto/visit.dto.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
@@ -192,9 +193,10 @@ export class EventsService {
     const times = dates.map((date) => ({ ...timesOf(date, event), salesOpenAt })).toSorted((a, b) => Number(a.startsAt) - Number(b.startsAt));
     for (const one of times) this.checkTimes(one, event.endIsGuess);
 
-    // What Kataar has said about the event is copied too, so that nobody gets around it with one more date
+    // What Kataar has said against the event is copied too, so that nobody gets around it with one more date. That somebody picked it is not:
+    // nobody has seen this one, and it can become anything before it is published
     const { id: _id, createdAt: _createdAt, ...same } = oneRow(await tx.select().from(events).where(eq(events.id, eventId)));
-    const fresh = { status: 'draft' as const, publishedAt: null, stoppedBecause: null, statusBeforeStop: null, cancelledAt: null };
+    const fresh = { status: 'draft' as const, publishedAt: null, stoppedBecause: null, statusBeforeStop: null, cancelledAt: null, pickedAt: null };
     const added = await tx
       .insert(events)
       .values(times.map((one) => ({ ...same, ...fresh, ...one, id: idIn(seriesId), endIsGuess: event.endIsGuess && one.endsAt !== null })))
@@ -229,10 +231,10 @@ export class EventsService {
       .orderBy(venueSections.id);
   }
 
-  private checked({ venueId, name, description, minAge, allAges, languages, terms, type, category, suggestedType, startsAt, endsAt, endIsGuess = false, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, onExplore = true, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: EventDto) {
+  private checked({ venueId, name, description, minAge, allAges, languages, terms, type, category, suggestedType, startsAt, endsAt, endIsGuess = false, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, onExplore = true, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson, ...rest }: EventDto) {
     const times = { startsAt: new Date(startsAt), endsAt: said(endsAt), doorsAt: said(doorsAt), salesOpenAt: said(salesOpenAt), salesEndAt: said(salesEndAt) };
     this.checkTimes(times, endIsGuess);
-    return { venueId, name, description: description ?? null, ...agesOf({ minAge, allAges }), languages: languages ?? [], terms: terms ?? null, ...classify({ type, category, suggestedType }), ...times, endIsGuess: endIsGuess && times.endsAt !== null, waitingRoom, onExplore, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
+    return { venueId, name, description: description ?? null, ...agesOf({ minAge, allAges }), languages: languages ?? [], terms: terms ?? null, ...saidIn(rest), ...classify({ type, category, suggestedType }), ...times, endIsGuess: endIsGuess && times.endsAt !== null, waitingRoom, onExplore, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
   }
 
   private checkTimes(times: EventTimes, endIsGuess: boolean): void {

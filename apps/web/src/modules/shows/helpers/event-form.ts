@@ -1,9 +1,10 @@
-import { type EventType, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture } from '@kataar/shared';
+import { categoryOfType, type EventKind, type EventType, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture, type Visit } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
 import { PASSED } from '@/modules/shows/helpers/series-form';
 import { NO_TIMES, salesEndErrors, startOf, timeErrors, type DateTimes, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
 import { NOBODY, type PeopleBody, peopleBody, peopleErrors, type PeopleForm, peopleFrom } from '@/modules/shows/helpers/people-form';
 import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
+import { EMPTY_VISIT, visitBody, visitErrors, type VisitForm, visitFormOf, venueWords } from '@/modules/shows/helpers/visit-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup, Venue } from '@/modules/shows/services/shows-api';
@@ -39,6 +40,7 @@ export interface EventForm extends TimesForm, RulesForm {
   poster: Picture | null;
   about: string;
   people: PeopleForm;
+  visit: VisitForm;
   venueId: string | null;
   free: boolean;
   /** By section. A section nobody has touched yet is not in it. */
@@ -64,7 +66,7 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', people: NOBODY, venueId: null, free: false, tickets: {}, places: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', people: NOBODY, visit: EMPTY_VISIT, venueId: null, free: false, tickets: {}, places: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -184,7 +186,7 @@ function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors
   Object.assign(errors, timeErrors(form, zoneOf(venue), now));
   const tooLong = aboutProblem(form.about);
   if (tooLong) errors.about = tooLong;
-  return { ...errors, ...peopleErrors(form.people), ...rulesErrors(form) };
+  return { ...errors, ...visitErrors(form.visit, eventKindOf(form)), ...peopleErrors(form.people), ...rulesErrors(form) };
 }
 
 function ticketErrors(form: EventForm, venue: Venue | null, now: number): Errors {
@@ -213,7 +215,7 @@ export function errorsIn(step: Step, form: EventForm, venue: Venue | null, now: 
     case 'details':
       return detailErrors(form, venue, now);
     case 'venue':
-      return venue ? {} : { venue: 'Choose a venue, or add one.' };
+      return venue ? {} : { venue: venueWords(eventKindOf(form)).missing };
     case 'tickets':
       return ticketErrors(form, venue, now);
     case 'review':
@@ -230,7 +232,7 @@ export function reachable(asked: string | null, form: EventForm, venue: Venue | 
 /** What an event is, as the API takes it. The category follows from it. */
 export type KindBody = { type: EventType } | { suggestedType: string };
 
-export interface EventBody extends PeopleBody {
+export interface EventBody extends PeopleBody, Partial<Visit> {
   venueId: string;
   name: string;
   posterId: string | null;
@@ -262,6 +264,9 @@ export interface EventBody extends PeopleBody {
 /** Only for a form without errors. */
 export const kindOf = ({ type, ownType }: TypeForm): KindBody => (type && type !== SOMETHING_ELSE ? { type } : { suggestedType: ownType.trim() });
 
+/** Nothing is asked of an event before it says what it is, or when none of our types fits. */
+export const eventKindOf = ({ type }: Pick<TypeForm, 'type'>): EventKind => (type && type !== SOMETHING_ELSE ? { type, category: categoryOfType(type) } : { type: null, category: 'other' });
+
 /** The other way round. Nothing is chosen for an event that was made before there were types. */
 export const typeOf = ({ type, suggestedType }: Pick<Setup, 'type' | 'suggestedType'>): TypeForm => ({ type: type ?? (suggestedType ? SOMETHING_ELSE : ''), ownType: suggestedType ?? '' });
 
@@ -286,6 +291,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     languages,
     ...(terms !== null && { terms }),
     ...peopleBody(form.people),
+    ...visitBody(form.visit, eventKindOf(form)),
     ...timesToSend(form, venue.timezone),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
@@ -314,6 +320,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     poster: setup.poster,
     about: setup.description ?? '',
     people: peopleFrom(setup),
+    visit: visitFormOf(setup),
     venueId: setup.venueId,
     free: types.every(({ priceMinor }) => priceMinor === 0),
     tickets: Object.fromEntries(types.flatMap(({ name, priceMinor, sectionIds }) => sectionIds.map((id) => [id, { name, price: minorToPrice(priceMinor) }]))),

@@ -1,12 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, isNull, min, ne, not, type SQL, sql } from 'drizzle-orm';
-import { asBuyerPays, type EventDetails, type SeriesDates, type StoreHome } from '@kataar/shared';
+import { asBuyerPays, type EventDetails, outingLevelOf, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
+import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections, visitOf } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import { folded, othersOf } from '@/modules/discover/domain/series.js';
@@ -107,6 +107,8 @@ export class StoreService {
           cancelled: isCancelled,
           category: events.category,
           type: events.type,
+          level: events.level,
+          minAge: events.minAge,
           salesOpenAt: openingAhead(now),
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           // One currency per event, so its smallest is simply its currency
@@ -125,7 +127,7 @@ export class StoreService {
     return found.map(({ capacity: _capacity, ...event }) => {
       const word = left.get(event.id)!;
       const cheapest = { ...event.cheapest, priceMinor: asBuyerPays(event.cheapest.priceMinor).priceMinor };
-      return { ...event, cheapest, poster: this.storage.picture(event.poster), left: word, hasPlaces: word !== 'none' && event.status === 'on_sale' };
+      return { ...event, level: outingLevelOf(event), cheapest, poster: this.storage.picture(event.poster), left: word, hasPlaces: word !== 'none' && event.status === 'on_sale' };
     });
   }
 
@@ -151,6 +153,7 @@ export class StoreService {
           minAge: events.minAge,
           languages: events.languages,
           terms: events.terms,
+          ...visitOf(events),
           category: events.category,
           type: events.type,
           maxTicketsPerHold: events.maxTicketsPerHold,

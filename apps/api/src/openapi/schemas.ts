@@ -19,6 +19,7 @@ import { NewPictureDto } from '@/modules/media/dto/new-picture.dto.js';
 import { OrdersQueryDto, ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
 import { about, anything, atLeast, between, byKey, day, decimal, decimalBetween, id, list, long, moment, money, name, object, oneOf, optional, orNull, type Schema, short, text, time, whole, yesNo } from '@/openapi/schema.js';
+import { visit, visitFields } from '@/openapi/visit.js';
 
 type Answer<C, K extends keyof C> = C[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 
@@ -138,6 +139,7 @@ const eventFields = {
   terms: optional(about(short(MAX_TERMS), 'House rules in your own words. Buyers see them before they pay.')),
   performers: optional(performersRequest),
   sponsors: optional(sponsorsRequest),
+  ...visitFields,
   startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
   endsAt: optional(about(moment, 'On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start.')),
   endIsGuess: optional(about(yesNo, 'Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start.')),
@@ -270,6 +272,7 @@ export const event = name(
     languages: list(oneOf(LANGUAGES)),
     terms: orNull(text),
     ...people,
+    ...visit,
     startsAt: time,
     endsAt: orNull(time),
     endIsGuess: about(yesNo, 'The end was filled in, and nobody has said yet that it is right.'),
@@ -342,6 +345,7 @@ export const eventSales = object<ShowSales>({
   allAges: yesNo,
   languages: list(oneOf(LANGUAGES)),
   terms: orNull(text),
+  ...visit,
   holdTtlSeconds: whole,
   maxTicketsPerHold: whole,
   maxTicketsPerPerson: orNull(whole),
@@ -390,7 +394,7 @@ export const explorePlace = object<ExploreAnswer>({
     orNull(
       object<ExplorePlace>({
         city: orNull(text),
-        top: about(orNull(object<ShelfPlace>({ shelf: oneOf(['weekend', 'fresh']), miss: orNull(miss) })), "At the top of the city's page. Null: it fits no shelf at the moment."),
+        top: about(orNull(object<ShelfPlace>({ shelf: oneOf(['weekend', 'picked', 'fresh']), miss: orNull(miss) })), "At the top of the city's page. Null: it fits no shelf at the moment."),
       }),
     ),
     'Null while Explore does not show it. `explore` of the event says why.',

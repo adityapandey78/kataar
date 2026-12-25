@@ -8,12 +8,14 @@ import { ageInWords } from '@/common/helpers/age';
 import { languagesInWords } from '@/common/helpers/languages';
 import { formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import { PeopleLines } from '@/modules/shows/components/people-lines';
-import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { VisitSaid } from '@/modules/shows/components/visit-said';
+import { CURRENCY, type EventForm, eventKindOf, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
 import { peopleBody } from '@/modules/shows/helpers/people-form';
 import { datesInWords, datesOf } from '@/modules/shows/helpers/series-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
 import { salesEndWords } from '@/modules/shows/helpers/times-words';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
+import { NOTHING_SAID, visitBody } from '@/modules/shows/helpers/visit-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
@@ -52,6 +54,9 @@ export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }:
         <p className="text-lg">{whereBought(form, isPass)}</p>
         {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
         <PeopleLines {...peopleBody(form.people)} />
+        <div className="mt-4">
+          <VisitSaid event={{ ...eventKindOf(form), ...NOTHING_SAID, ...visitBody(form.visit, eventKindOf(form)) }} />
+        </div>
         {form.terms.trim() && (
           <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">
             <strong className="block text-ink">Terms</strong>

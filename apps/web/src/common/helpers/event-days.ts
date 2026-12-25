@@ -67,13 +67,13 @@ export function moreDates({ series }: Pick<Listed, 'series'>): string {
   return series.times > 0 ? ` and ${plural(series.times, 'more time')}` : '';
 }
 
-/** For a card, which stands for all dates of a series. How many more there are is said, and their times are on the event's page. `dayIsSaid`: the day it begins on stands beside it. */
-export function cardDays(event: Listed, now: string | number, { dayIsSaid = false } = {}): string {
+/** For a card, which stands for all dates of a series. How many more there are is said, and their times are on the event's page. `dayIsSaid`, `timeIsSaid`: the day it begins on, or its time, stands beside it. */
+export function cardDays(event: Listed, now: string | number, { dayIsSaid = false, timeIsSaid = false } = {}): string {
   const { series, venue } = event;
   const dates = series?.dates ?? 0;
   const more = moreDates(event);
   if (dayIsSaid) return `${timeOnDay(event, venue.timezone)}${more}`;
-  return `${dates > 0 ? daysAlone(event, venue.timezone, now) : eventDays(event, venue.timezone, now)}${more}`;
+  return `${dates > 0 || timeIsSaid ? daysAlone(event, venue.timezone, now) : eventDays(event, venue.timezone, now)}${more}`;
 }
 
 /** After "It was". */

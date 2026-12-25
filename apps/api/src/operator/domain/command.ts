@@ -8,12 +8,12 @@ export type Command =
   | { name: 'approve'; store: string }
   | { name: 'not-yet'; store: string; reason: string }
   | { name: 'off-explore' | 'stop'; eventId: string; reason: string }
-  | { name: 'on-explore' | 'open' | 'take-poster'; eventId: string }
   | { name: 'take-picture'; eventId: string; of: string }
+  | { name: 'on-explore' | 'open' | 'take-poster' | 'pick' | 'unpick'; eventId: string }
   | { name: 'move'; eventId: string; type: EventType }
   | { name: 'answer'; reportId: string; answer: ReportAnswer; text: string | null };
 
-export const HELP = `pnpm operator list                                  who waits for a check, and open reports
+export const HELP = `pnpm operator list                                  who waits for a check, open reports, and what is picked
 pnpm operator numbers                               the last four weeks of Explore: tickets, searches, listings
 pnpm operator approve <store>                       Explore shows this organizer from now on
 pnpm operator not-yet <store> "<what is missing>"   they read this sentence
@@ -24,6 +24,8 @@ pnpm operator open <event>                          the end of that
 pnpm operator take-poster <event>                   the drawn poster again
 pnpm operator take-picture <event> "<name>"         no picture next to that performer or sponsor. Also takes the id of the entry
 pnpm operator move <event> <type>                   such as: move <event> treks
+pnpm operator pick <event>                          onto the shelf "Picked by Kataar", with all dates on sale. Again for dates added since. Never for money
+pnpm operator unpick <event>
 pnpm operator answer <report> <answer> ["<more>"]   ${REPORT_ANSWERS.join(' | ')}
 
 <store> is the end of its address, and "<why>" is one or two whole sentences that the organizer reads as they are.
@@ -50,6 +52,8 @@ export function readCommand([name, about = '', ...rest]: string[]): Command | nu
     case 'on-explore':
     case 'open':
     case 'take-poster':
+    case 'pick':
+    case 'unpick':
       return isEvent && !words ? { name, eventId: about } : null;
     case 'take-picture':
       return isEvent && words ? { name, eventId: about, of: words } : null;

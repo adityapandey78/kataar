@@ -42,6 +42,7 @@ import { RoomPanel } from '@/modules/shows/components/room-panel';
 import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
 import { TypePanel } from '@/modules/shows/components/type-panel';
+import { VisitPanel } from '@/modules/shows/components/visit-panel';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
 import { limitWords } from '@/modules/shows/helpers/event-form';
@@ -52,7 +53,7 @@ import { newsNotice } from '@/modules/shows/helpers/notices';
 import { endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, fetchDates, fetchFairness, fetchPlace, fetchRoom, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, fetchDates, fetchFairness, fetchPlace, fetchRoom, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
@@ -215,6 +216,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={mayChange} asked={asked.about} onSave={(words) => which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)} />}
           {!draft && <PeoplePanel name={show.name} event={sales} mayChange={mayChange} onSave={(people, seen) => which.ask((dates) => changePeople(show.id, seen, people, dates)).finally(reloadAll)} />}
           {!draft && <TypePanel name={show.name} event={sales} mayChange={mayChange} asked={asked.type} onSave={(kind) => which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)} />}
+          {!draft && <VisitPanel name={show.name} event={sales} mayChange={mayChange} asked={(asked.level ?? 0) + (asked.weather ?? 0)} onSave={(visit) => which.ask((dates) => changeVisit(show.id, visit, dates)).then(reloadAll)} />}
           {!draft && <RulesPanel name={show.name} event={sales} mayChange={mayChange} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
           {selling && <CancelEvent show={show} onChanged={reloadAll} />}

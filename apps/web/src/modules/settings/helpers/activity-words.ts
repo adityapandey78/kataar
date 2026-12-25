@@ -79,6 +79,12 @@ export function whatWasDone(entry: Entry): Sentence {
       return metadata.endsAt === metadata.endsAtBefore ? ['said that ', target, ' ends when we guessed'] : ['said when ', target, ' ends'];
     case 'event.rules_changed':
       return ['changed the age, the languages or the terms of ', target, metadata.minAgeBefore === metadata.minAge ? '' : `. Before: ${ageInWords(counted('minAgeBefore') || null)}`];
+    case 'event.visit_changed':
+      return ['changed what visitors of ', target, ' have to know'];
+    case 'event.picked':
+      return ['picked ', target, ' for a list on Explore'];
+    case 'event.unpicked':
+      return ['took ', target, ' off the list of picks on Explore'];
     case 'venue.created':
       return ['added the venue ', target, `, ${plural(counted('capacity'), 'place')}`];
     case 'venue.map_changed':

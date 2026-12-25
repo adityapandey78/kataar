@@ -21,6 +21,9 @@ describe('the address of a list', () => {
     [{ city: 'Pune', type: 'treks', price: '500', sort: 'price' }, '/explore/pune?type=treks&price=500&sort=price'],
     [{ q: 'raga & roll', city: 'Pune' }, '/explore/pune?q=raga+%26+roll'],
     [{ when: { from: '2027-01-10', to: '2027-01-12' } }, '/explore?from=2027-01-10&to=2027-01-12'],
+    [{ city: 'Pune', category: 'outdoors', level: 'easy', forChildren: true }, '/explore/pune/outdoors?children=yes&level=easy'],
+    [{ category: 'festival', when: { from: '2027-01-01', to: '2027-01-31' } }, '/explore/festivals?from=2027-01-01&to=2027-01-31'],
+    [{ city: 'Pune', setting: 'outdoors', picked: true }, '/explore/pune?setting=outdoors&picked=yes'],
     // No word of ours, so it does not look like one
     [{ city: 'Hampi Bazaar', category: 'other' }, '/explore?category=other&city=Hampi+Bazaar'],
   ])('of %o', (filters, expected) => {
@@ -31,6 +34,8 @@ describe('the address of a list', () => {
   it('is found by every other way to write it', () => {
     const same = ['/explore/bangalore/comedy/this-weekend', '/explore/this-weekend/Comedy/bengaluru', '/explore?city=bangalore&category=comedy&when=weekend', '/explore/comedy?when=weekend&city=Bengaluru&utm_source=x'];
     expect(new Set(same.map((other) => exploreHref(read(other)!)))).toEqual(new Set(['/explore/bengaluru/comedy/this-weekend']));
+    // Only an outing says how hard it is
+    expect(exploreHref(read('/explore/pune/comedy?level=easy')!)).toBe('/explore/pune/comedy');
     // A type says more than its category
     expect(exploreHref(read('/explore/pune/comedy?type=stand-up')!)).toBe('/explore/pune?type=stand-up');
   });

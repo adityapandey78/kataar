@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysOf, discoverQuery, extras, firstDay, knownCity, NO_FILTERS, parseFilters, setFilters, writeFilters } from '@/modules/explore/helpers/filters';
+import { cleared, daysOf, discoverQuery, extras, firstDay, knownCity, NO_FILTERS, parseFilters, setFilters, writeFilters } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
 
 /** Wednesday 23 December 2026, half past midnight in India, where it is still Tuesday in UTC. */
@@ -48,7 +48,7 @@ describe('writeFilters', () => {
   });
 
   it.each<Filters>([
-    { q: 'rock & roll', category: 'music', type: null, city: 'Jaipur', when: 'weekend', price: '500', language: 'mr', sort: 'price' },
+    { q: 'rock & roll', category: 'music', type: null, city: 'Jaipur', when: 'weekend', price: '500', language: 'mr', setting: 'outdoors', forChildren: true, level: 'easy', picked: true, sort: 'price' },
     { ...NO_FILTERS, type: 'stand-up' },
     { ...NO_FILTERS, when: { from: '2027-01-10', to: '2027-01-12' } },
   ])('is read back as it was written: $when', (filters) => {
@@ -100,6 +100,15 @@ describe('discoverQuery', () => {
     expect(asked({ category: 'comedy' })).toMatchObject({ category: 'comedy' });
   });
 
+  it('asks for what is about the person: a place, children, how hard', () => {
+    expect(asked({ setting: 'indoors', forChildren: true, level: 'fitness', picked: true })).toMatchObject({ setting: 'indoors', forChildren: 'true', level: 'fitness', picked: 'true' });
+  });
+
+  it('asks for all outings and all festivals, which stand by weekend and by month', () => {
+    for (const filters of [{ category: 'outdoors' }, { type: 'camping' }, { category: 'festival' }] as const) expect(asked(filters)).not.toHaveProperty('perDay');
+    expect(asked({ type: 'garba' })).toHaveProperty('perDay');
+  });
+
   it('sends prices in paise, and free as 0', () => {
     expect(asked({ price: '2500' })).toMatchObject({ maxPriceMinor: '250000' });
     expect(asked({ price: 'free' })).toMatchObject({ maxPriceMinor: '0' });
@@ -121,5 +130,10 @@ describe('extras', () => {
     expect(extras(filters).map(({ name }) => name)).toEqual(['Free', 'Newly added']);
     expect(extras(filters)[1]!.without).toEqual({ ...filters, sort: 'soonest' });
     expect(extras({ ...filters, price: null, sort: 'soonest' })).toEqual([]);
+    // How hard an outing is stands on the page itself
+    const finer: Filters = { ...NO_FILTERS, category: 'outdoors', setting: 'outdoors', forChildren: true, picked: true, level: 'easy' };
+    expect(extras(finer).map(({ name }) => name)).toEqual(['Outdoors', 'For children', 'Picked by Kataar']);
+    expect(cleared(finer, extras(finer))).toEqual({ ...NO_FILTERS, category: 'outdoors', level: 'easy' });
+    expect(setFilters(finer).map(({ name }) => name)).toContain('Easy');
   });
 });

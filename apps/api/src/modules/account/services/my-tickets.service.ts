@@ -2,19 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
 import type { MyTickets } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { coordinatesOf } from '@/common/db/coordinates.js';
-import { isCancelled } from '@/common/db/event-times.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { checkouts, events, holds, organization, refunds, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { eventOfTicket } from '@/modules/tickets/helpers/event-of-ticket.js';
 import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 
 /** A settled refund is news for this long. */
 const REFUND_NEWS_MS = 30 * 24 * 60 * 60 * 1000;
 // ponytail: the 20 stores bought from last, read one after another; page by store when buyers have more.
 const STORES = 20;
-
-const eventView = { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, endIsGuess: events.endIsGuess, isPass: events.isPass, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone, cancelled: isCancelled };
 
 /** What one person has bought or is buying, whichever store sold it. */
 @Injectable()
@@ -55,7 +52,7 @@ export class MyTicketsService {
   private unfinished(orgId: string, userId: string, now: Date) {
     return this.tenantDb.withTenant(orgId, async (tx) => ({
       holds: await tx
-        .select({ id: holds.id, event: eventView, tickets: ticketsInHold, totalMinor: holds.totalMinor, bookingFeeMinor: holds.bookingFeeMinor, currency: holds.currency, heldAt: holds.createdAt, expiresAt: holds.expiresAt })
+        .select({ id: holds.id, event: eventOfTicket, tickets: ticketsInHold, totalMinor: holds.totalMinor, bookingFeeMinor: holds.bookingFeeMinor, currency: holds.currency, heldAt: holds.createdAt, expiresAt: holds.expiresAt })
         .from(holds)
         .innerJoin(events, eq(events.id, holds.eventId))
         .innerJoin(venues, eq(venues.id, events.venueId))
@@ -64,7 +61,7 @@ export class MyTicketsService {
       refunds: await tx
         .select({
           id: refunds.id,
-          event: eventView,
+          event: eventOfTicket,
           reason: refunds.reason,
           status: refunds.status,
           amountMinor: refunds.amountMinor,

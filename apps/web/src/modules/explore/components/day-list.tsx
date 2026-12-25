@@ -4,7 +4,7 @@ import { formatCount } from '@/common/helpers/format';
 import { relOf } from '@/modules/explore/components/list-link';
 import { exploreHref } from '@/modules/explore/helpers/address';
 import { firstDay } from '@/modules/explore/helpers/filters';
-import { type DayGroup, type DayTitle, dayTitle, onlyDay, whenOnDay } from '@/modules/explore/helpers/days';
+import { cardWords, type DayGroup, type DayTitle, dayTitle, onlyDay } from '@/modules/explore/helpers/days';
 import type { Filters } from '@/modules/explore/types';
 
 interface Props {
@@ -16,10 +16,11 @@ interface Props {
 
 /** Events under the day they are on, because people ask what is on that day. */
 export function DayList({ filters, groups, now, without }: Props) {
-  return groups.map(({ day, events, all }) => {
+  return groups.map((group) => {
+    const { day, events, all } = group;
     const shown = events.filter(({ id }) => id !== without);
     if (shown.length === 0) return null;
-    const title = dayTitle({ day, events, all }, now);
+    const title = dayTitle(group, now);
     const whole = onlyDay(filters, day ?? firstDay(filters, Date.parse(now)), now);
     return (
       <section key={day ?? 'now'} className="explore-day">
@@ -28,7 +29,7 @@ export function DayList({ filters, groups, now, without }: Props) {
           <ul className="grid gap-x-7 gap-y-8 lg:grid-cols-2">
             {shown.map((event) => (
               <li key={event.id} className={`min-w-0 ${shown.length === 1 ? 'lg:col-span-2' : ''}`}>
-                <ShowCard canSave as="h4" shape={shown.length === 1 ? 'large' : 'lying'} slug={event.store.slug} event={event} now={now} when={whenOnDay(event, day, now)} storeName={event.store.name} />
+                <ShowCard canSave as="h4" shape={shown.length === 1 ? 'large' : 'lying'} slug={event.store.slug} event={event} now={now} {...cardWords(event, group, now)} storeName={event.store.name} />
               </li>
             ))}
           </ul>

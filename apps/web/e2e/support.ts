@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Locator, type Page, request } from '@playwright/test';
-import type { EventCategory, EventType, Json, RoomFigures, RoomView } from '@kataar/shared';
+import { categoryOfType, type EventCategory, type EventType, isOuting, type Json, type RoomFigures, type RoomView, type Visit } from '@kataar/shared';
 import { API_URL, FAKE_URL, GATE_URL, MAILPIT_URL, OPERATOR_URL, WEB_URL } from '@e2e/addresses';
 import { theatre } from '@e2e/venues';
 
@@ -64,6 +64,9 @@ interface ShowSettings {
   category?: EventCategory;
   type?: EventType;
   city?: string;
+  /** What its visitors have to know. Left out: just enough for an outing to stand under Outdoors. */
+  visit?: Partial<Visit>;
+  endsAt?: string;
   salesOpenAt?: string;
   waitingRoom?: boolean;
   startsAt?: string;
@@ -79,8 +82,10 @@ interface ShowSettings {
   also?: { name: string; startsAt?: string; endsAt?: string; salesEndAt?: string }[];
 }
 
+const asOuting = (type: EventType | undefined, category: EventCategory = type ? categoryOfType(type) : 'other'): Partial<Visit> => (isOuting({ type: type ?? null, category }) ? { level: 'easy', weather: 'goes_ahead' } : {});
+
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, floorPlaces, also = [] }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, visit = asOuting(type, category), endsAt, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, floorPlaces, also = [] }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `${unchecked ? 'unchecked' : 'show'}-${randomUUID().slice(0, 8)}`;
@@ -101,6 +106,8 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     type,
     salesOpenAt,
     waitingRoom,
+    ...visit,
+    endsAt,
     ...(guessedEnd && { endsAt: guessedEnd, endIsGuess: true }),
     ...(floorPlaces && { sectionLimits: [{ sectionId: venue.sections.find((section) => section.name === 'Floor')?.id, places: floorPlaces }] }),
     ticketTypes: [...Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor)].map(([priceMinor, group]) => ({
