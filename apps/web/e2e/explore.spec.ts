@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Discovery, EventCategory } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
-import { canAnswer, fillWhenReady, holdSeat, keptKeys, openEventSignedIn, popupOpened, sayInTitle, showOnSale, titleWord } from '@e2e/support';
+import { canAnswer, fillWhenReady, holdBack, holdSeat, keptKeys, openEventSignedIn, popupOpened, sayInTitle, showOnSale, titleWord } from '@e2e/support';
 
 test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
   // Every other test puts events on sale too, so these two have a city of their own
@@ -172,6 +173,68 @@ test('on a narrow phone the way to pay for held tickets stands under their name'
   const pay = (await yours.getByRole('link', { name: 'Finish paying' }).boundingBox())!;
   expect(pay.y).toBeGreaterThan(name.y + name.height);
   expect(pay.x).toBeCloseTo(name.x, 0);
+});
+
+/** A town of its own, with one event of each of these kinds. */
+async function townWith(page: Page, ...kinds: EventCategory[]): Promise<string> {
+  const city = `Town ${randomUUID().slice(0, 8)}`;
+  await Promise.all(kinds.map((category) => showOnSale({ category, city })));
+  const counted = async () => ((await (await page.request.get(`${API_URL}/v1/discover?${new URLSearchParams({ city })}`)).json()) as Discovery).counts?.total;
+  await expect.poll(counted, { timeout: 20_000 }).toBe(kinds.length);
+  return city;
+}
+const kindsIn = (page: Page) => page.getByRole('navigation', { name: 'Kinds of events' }).getByRole('link');
+const chosenKind = (page: Page) => kindsIn(page).and(page.locator('[aria-current=page]'));
+
+test('every kind that is on stands in a row, a press away', async ({ page }) => {
+  const city = await townWith(page, 'talk', 'music');
+  const set = { q: 'Monsoon', city, from: '2030-01-15', to: '2030-01-15' };
+  await page.goto(`/explore?${new URLSearchParams({ ...set, type: 'treks' })}`);
+  await expect(kindsIn(page)).toHaveText(['All events', 'Music', 'Talks']);
+  await expect(chosenKind(page)).toHaveCount(0);
+  const talks = kindsIn(page).filter({ hasText: 'Talks' });
+  const { pathname, searchParams } = new URL((await talks.getAttribute('href'))!, page.url());
+  expect([pathname, Object.fromEntries(searchParams)]).toEqual(['/explore/talks', set]);
+  // A list of a search is nothing for search engines
+  await expect(talks).toHaveAttribute('rel', 'nofollow');
+
+  // It shows before the answer is here, and nobody is told that another page opens
+  await canAnswer(talks);
+  const answer = await holdBack(page, /\/explore[?/]/);
+  await talks.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Talks and poetry/);
+  await expect(chosenKind(page)).toHaveText('Talks');
+  await expect(page.locator('[data-going]')).toHaveCount(0);
+  answer();
+  await expect(page).toHaveURL(`${pathname}?${searchParams}`);
+});
+
+test('the row of kinds keeps the keyboard when only one kind is on', async ({ page }) => {
+  await page.goto(`/explore/exhibitions?${new URLSearchParams({ city: await townWith(page, 'exhibition') })}`);
+  const all = kindsIn(page).filter({ hasText: 'All events' });
+  await canAnswer(all);
+  await all.press('Enter');
+  await expect(page).toHaveURL(/\/explore\?/);
+  await expect(page.getByRole('main').locator('[data-looking]')).toHaveCount(0);
+  await expect(all).toBeFocused();
+});
+
+test('the chosen kind is in sight, also at the end of the row on a phone', async ({ page }) => {
+  await townWith(page, 'music', 'comedy', 'theatre', 'dance');
+  const city = await townWith(page, 'exhibition');
+  await page.goto(`/explore/exhibitions?${new URLSearchParams({ city })}`);
+  await expect(kindsIn(page)).toHaveCount(2);
+  // More kinds come before it now
+  await sayInTitle(page, city, 'Across India');
+  await expect.poll(() => kindsIn(page).count()).toBeGreaterThan(5);
+  await expect(chosenKind(page)).toHaveText('Exhibitions');
+  await expect(chosenKind(page)).toBeInViewport({ ratio: 1 });
+  await expect(kindsIn(page).first()).not.toHaveAttribute('rel');
+
+  await sayInTitle(page, 'Exhibitions', 'All events');
+  await expect(chosenKind(page)).toHaveText('All events');
+  await expect(chosenKind(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollY === 0)).toBe(true);
 });
 
 const suggested = (page: Page) => page.getByRole('listbox', { name: 'Suggestions' });

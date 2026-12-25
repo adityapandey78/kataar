@@ -256,6 +256,15 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Text typed before the code of the page is there** stays, and the next Enter searches for it. An Enter from before is lost. The login still loses the text.
 - **Limits:** a last word that is not finished is left out when nothing fits ("garba pu" suggests garba, and no city). "This weekend" and "Free" are not among what to try, because nobody has counted them. Each new word looks through the names of all events on sale, on the four connections that Explore has: many people typing different words slow Explore down, and not the buying.
 
+### D19. A row of categories under the search
+- **Decision (2026-12-25, owner):** every category that is on stands under the search box, with its picture, one press away. The title stays as it is.
+- **Why:** the title offers the same behind "What's on", and the owner could not find the categories there. Somebody who comes for the first time will not either.
+- **The title and the row say the same,** because both show the one filter. A press in the row does what a choice in the title does: the city, the days, the search and the filters stay, and a type is taken away. When only a type is chosen ("Treks in Pune"), nothing in the row is marked.
+- **Always in the same order,** so that nothing moves under a finger. The menu of the title has the fullest first and says how many there are. A category with nothing on is left out, and "Other" too. One category alone still stands beside "All events": without it, a press on "All events" would take the row away, and the keyboard's place with it.
+- **Each is a link** to the address of D17, so it opens in a new tab as well, and search engines find the lists. Where the list is finer than they should keep (D17), the link says `nofollow`, or a crawler would ask for every category of every search. On a phone it is one row to push, and the chosen one is brought into sight.
+- **Alternatives:** putting the row in place of the title's menu (then the sentence has a word that cannot be pressed), and counts on the tiles (a second line on each, for what the line below the row says).
+- **Proven by:** `choices.spec.ts` (what is in it, and in which order) and three tests in `explore.spec.ts`, on a desktop and a phone.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -266,6 +275,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.2 End times (D15) | 2 | Built (2026-12-24) |
 | | R1.3 Search, cities with their other names and suburbs, the title as control (D16) | 4 | Built (2026-12-25) |
 | | R1.4 Addresses for city, category and period, sitemap, event data (D17), suggestions while typing (D18) | new, part of 10 | Built (2026-12-25) |
+| | The row of categories (D19) | asked for by the owner | Built (2026-12-25) |
 | | R1.5 What a buyer has to know | 8 | |
 | | R1.6 Pictures | 9, 10 | |
 | | R1.7 The city page, "How we order events" | new | |

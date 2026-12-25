@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryChoices, cityChoices } from '@/modules/explore/helpers/choices';
+import { categoryChoices, categoryRow, cityChoices } from '@/modules/explore/helpers/choices';
 import type { Counts } from '@/modules/explore/types';
 
 const counts: Counts = {
@@ -25,6 +25,26 @@ describe('what to do', () => {
 
   it('offers them all while nobody has counted', () => {
     expect(categoryChoices(null, null)).toHaveLength(13);
+  });
+});
+
+describe('the row of kinds', () => {
+  const row = (chosen: Parameters<typeof categoryRow>[1], events: Counts['categories'] = counts.categories) => categoryRow({ ...counts, categories: events }, chosen).map(({ label }) => label);
+
+  it('has the same order on every list, whatever is the fullest', () => {
+    const [music, comedy, food] = [{ category: 'music', events: 1 } as const, { category: 'comedy', events: 9 } as const, { category: 'food', events: 5 } as const];
+    expect(row(null, [comedy, food, music])).toEqual(['All events', 'Music', 'Comedy', 'Food']);
+    expect(row(null, [music, food, comedy])).toEqual(['All events', 'Music', 'Comedy', 'Food']);
+  });
+
+  it('keeps the chosen one, with nothing on', () => {
+    expect(row('dance')).toEqual(['All events', 'Music', 'Comedy', 'Dance']);
+  });
+
+  it('is not there when nothing is on, and stays with one kind, or a press on "All events" would take itself away', () => {
+    expect(row(null, [])).toEqual([]);
+    expect(row(null, [{ category: 'other', events: 3 }])).toEqual([]);
+    expect(row(null, [{ category: 'music', events: 5 }])).toEqual(['All events', 'Music']);
   });
 });
 

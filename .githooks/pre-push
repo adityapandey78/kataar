@@ -1,0 +1,10 @@
+#!/bin/sh
+# To one repository, and never to master. CLAUDE.md, "Where work may happen".
+case "$2" in
+  git@github.com:adityapandey78/kataar.git) ;;
+  *) echo "Refused: only git@github.com:adityapandey78/kataar.git, not $2" >&2; exit 1 ;;
+esac
+while read -r _ _ remote_ref _; do
+  [ "$remote_ref" = refs/heads/master ] && { echo "Refused: master changes through pull requests only." >&2; exit 1; }
+done
+exit 0

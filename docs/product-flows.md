@@ -199,10 +199,11 @@ rendered on the server, so links and search engines work.
 | 1 | Title | A sentence whose words can be pressed: "What's on across India, any day", "Comedy in Pune, this weekend", "This weekend in Pune, all events". What is not set stands last, in grey. Under it one sentence about the category, or the dates that "this weekend" means |
 | 2 | What a word opens | "What would you like to do?": the categories with events here, the fullest first, each with its count. "Which city?": a box "City or suburb", then the cities with events. "When?": the usual days, or a calendar. On a phone a sheet from below |
 | 3 | Search and "Filters" | Box with the placeholder "Event, place or trek". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
-| 4 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
+| 4 | Kinds | "All events", then the categories with events here, each with its picture, always in the same order. One row to push on a phone. Left out when nothing is on |
 | 5 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
-| 6 | Results | Cards, 4 to a row on wide, 3 on medium, 2 on a phone. 24 at a time |
-| 7 | More | "Show more" while `nextCursor` is set |
+| 6 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
+| 7 | Results | Cards, 4 to a row on wide, 3 on medium, 2 on a phone. 24 at a time |
+| 8 | More | "Show more" while `nextCursor` is set |
 
 **Primary action:** opening an event. No pink button on the page except "Finish paying".
 
@@ -242,7 +243,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 
 | State | What is shown |
 |---|---|
-| Loading | On opening: heading, search and filters stand there at once, and eight blank sheets where the posters will be. Nothing can be pressed or typed until the events are there, because the page that brings them would lose it. After a filter: old results stay, dimmed, the count says "Looking", and no blank sheets |
+| Loading | On opening: heading, search, filters and the row with every category stand there at once, and eight blank sheets where the posters will be. Nothing can be pressed or typed until the events are there, because the page that brings them would lose it. After a filter: old results stay, dimmed, the count says "Looking", and no blank sheets |
 | Nothing matches | Why, and the way out: "Nothing for "raga" in Pune", "But 3 events in other cities.", "Look in every city". "Nothing under Food in Pune right now", with what else there is. "A quiet Wednesday in Pune", "See any day". When several things stand in the way: "Nothing with these filters", "Tap one to take it away.", and each with a cross. All of them in `apps/web/src/modules/explore/helpers/nothing.ts` |
 | A city nobody knows | "What's on somewhere", "We do not know this city yet", "See every city". What the address says is not repeated in the title |
 | No events at all | "Nothing on sale right now", "An empty stage. New events show up here as organizers add them." |
@@ -1315,6 +1316,7 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
 |---|---|---|---|
 | Explore | City | word of the title, list with a box | Across India (default), then cities |
 | Explore | What | word of the title, tiles | All events (default), then categories |
+| Explore | What | row of links under the search | the same categories, always in the same order |
 | Explore | When | word of the title, list, then date range | Any day (default), Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates |
 | Explore | Price | one of several, under "Filters" | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
 | Explore | Sort | one of several, under "Filters" | Soonest first (default), Lowest price first, Newly added |
