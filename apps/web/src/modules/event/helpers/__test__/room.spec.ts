@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askAgainIn, isGone, type Known, mayEnter, missesAfter, peopleAMinute, placeIn, roomStep, whenRefused } from '@/modules/event/helpers/room';
+import { askAgainIn, isGone, type Known, mayBeInside, mayEnter, missesAfter, peopleAMinute, placeIn, roomStep, whenRefused } from '@/modules/event/helpers/room';
 
 const NOW = Date.parse('2027-01-02T06:30:00Z');
 const at = (seconds: number) => new Date(NOW + seconds * 1000).toISOString();
@@ -83,6 +83,12 @@ describe('coming in', () => {
     expect(enters({ position: 101 })).toBe(false);
     expect(enters({ position: 101, view: room({ state: 'sold_out' }) })).toBe(false);
     expect(enters({ position: 100, turn: { admission: 'a', expiresAt: at(600) } })).toBe(false);
+  });
+
+  it('may have happened already for whoever comes back: what they had picked is kept until the page knows', () => {
+    const maybe = (change: Partial<Known>) => mayBeInside(step(change), 100);
+    expect([{ asked: false }, { view: null }, { position: null }, { position: 100 }, { position: 100, view: room({ state: 'sold_out' }) }].map(maybe)).toEqual([true, true, true, true, true]);
+    expect([{ position: 101 }, { position: 101, view: room({ state: 'sold_out' }) }, { joined: false }, { turnOver: true }, { view: opensIn(60) }].map(maybe)).toEqual([false, false, false, false, false]);
   });
 
   it.each([

@@ -73,8 +73,8 @@ function Home({ email, mine: { holds, tickets, refunds }, offset }: { email: str
             </div>
           </section>
         )}
-        {email && <WishedEvents email={email} />}
         <MoneyBack refunds={comingBack} />
+        {email && <WishedEvents email={email} />}
         {stores.map((store) => (
           <MoreFrom key={store.slug} store={store} without={theirs} />
         ))}

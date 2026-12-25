@@ -156,6 +156,17 @@ export const rewrite = <Answer>(page: Page, url: string | RegExp, change: (answe
     await route.fulfill({ response, json: change((await response.json()) as Answer) });
   });
 
+/** The first question to this address is refused, and the ones after it go through. Says how many there were. */
+export async function refuseOnce(page: Page, url: string, status: number, json: object): Promise<() => number> {
+  let asked = 0;
+  await page.route(url, (route) => {
+    if (asked++ > 0) return route.fallback();
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' };
+    return route.fulfill({ status, headers, json });
+  });
+  return () => asked;
+}
+
 /** Keeps every answer from these addresses back until the returned function is called. */
 export async function holdBack(page: Page, url: string | RegExp): Promise<() => void> {
   const { promise, resolve } = Promise.withResolvers<void>();

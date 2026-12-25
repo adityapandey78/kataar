@@ -15,7 +15,7 @@ interface Props {
 
 /** Under a sold out event: one press, and we write when places come back. */
 export function TellMe({ event, storeSlug, email, quiet }: Props) {
-  const { on, busy, press } = useWish('waits', event, { storeSlug, quiet });
+  const { on, busy, check, press } = useWish('waits', event, { storeSlug, quiet });
   return (
     <Prompt
       text={
@@ -29,6 +29,7 @@ export function TellMe({ event, storeSlug, email, quiet }: Props) {
         {!on && <Mail />}
         {on ? 'Stop telling me' : 'Tell me if tickets come back'}
       </Button>
+      {check}
     </Prompt>
   );
 }

@@ -22,7 +22,7 @@ import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { mineAt } from '@/modules/event/helpers/mine';
 import { placesLeft } from '@/modules/event/helpers/places-left';
 import { dateSays, holdSays, whyNotHeld } from '@/modules/event/helpers/says';
-import { useCheck } from '@/modules/event/hooks/use-check';
+import { useCheck } from '@/common/hooks/use-check';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
@@ -112,12 +112,13 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   /** Where it was picked, until it is compared with what is left here and now: for another date, or before signing in. */
   const [broughtFrom, setBroughtFrom] = useState<'date' | 'sign-in' | null>(ticketCount(carried.selection) > 0 ? 'date' : null);
   useEffect(() => {
-    const picked = takeAfter<Picked>(PICKED);
-    if (picked?.eventId !== loaded.id) return;
+    // Of another date it stays, until that one is looked at
+    const picked = takeAfter<Picked>(PICKED, ({ eventId }) => eventId === loaded.id);
+    if (!picked || carried.wasPicked) return;
     // oxlint-disable-next-line react/set-state-in-effect -- only this tab knows it, and the server has drawn the page without
     setSelection({ seats: new Set(picked.seats), quantities: picked.quantities });
     setBroughtFrom('sign-in');
-  }, [loaded.id]);
+  }, [loaded.id, carried.wasPicked]);
   // ponytail: whoever opens the event in a new tab, or comes back tomorrow by its link, counts as not from Explore. A note that lasts longer would have to be asked for
   const fromExplore = useLastExplore() !== null;
   const [busy, setBusy] = useState(false);
@@ -180,7 +181,7 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
     setError(takenInWords(selection, stillFree, seatMap));
   }
   // Whoever comes back from signing in may still have their turn, and the room says so in a moment
-  const mayStillBeTheirTurn = broughtFrom !== null && step === 'asking';
+  const mayStillBeTheirTurn = broughtFrom !== null && room !== null && waitingRoom.mayBeInside;
   if ((!mayChoose || !selling) && !mayStillBeTheirTurn && !busy && (selection !== EMPTY_SELECTION || openSectionId !== null)) {
     const lost = ticketCount(selection);
     if (lost > 0) setError(letGoInWords(lost));

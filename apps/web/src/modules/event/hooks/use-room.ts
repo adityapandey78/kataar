@@ -8,7 +8,7 @@ import type { EventDetails } from '@/common/types/event';
 import type { Viewer } from '@/common/types/viewer';
 import { forgetPlace, keepPlace, type KeptPlace, keptPlace } from '@/modules/event/helpers/place-store';
 import { CROWD_MS } from '@/modules/event/hooks/use-event';
-import { askAgainIn, isGone, mayEnter, missesAfter, PACE_MS, peopleAMinute, placeIn, roomStep, type Sample, SLOWED_MS, whenRefused } from '@/modules/event/helpers/room';
+import { askAgainIn, isGone, mayBeInside, mayEnter, missesAfter, PACE_MS, peopleAMinute, placeIn, roomStep, type Sample, SLOWED_MS, whenRefused } from '@/modules/event/helpers/room';
 import { joinSays, whyNotJoined } from '@/modules/event/helpers/says';
 import { getRoomPass } from '@/modules/event/services/event-api';
 import { enterRoom, getRoom, takePlace } from '@/modules/event/services/gate-api';
@@ -209,6 +209,8 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
     opensAt: opensAt !== null && now < Date.parse(opensAt) ? opensAt : null,
     now,
     room: { step, joining, reconnecting, onJoin: () => void join() },
+    /** Not known yet, so what they have picked stays picked. */
+    mayBeInside: mayBeInside(step, view?.called ?? 0),
     admission: name === 'inside' ? (turn?.admission ?? null) : null,
     endTurn,
     /** Back to waiting, with the place they have: sales are not open after all. */

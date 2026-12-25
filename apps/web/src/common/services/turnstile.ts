@@ -1,6 +1,6 @@
 import type { CheckNeeded } from '@kataar/shared';
 import { loadScript } from '@/common/helpers/load-script';
-import { checkBlocked, checkFailed } from '@/modules/event/helpers/check';
+import { checkBlocked, checkFailed } from '@/common/helpers/check';
 
 /** For the script and an unseen check together. A person who is asked something may take their time. */
 const GIVE_UP_MS = 20_000;

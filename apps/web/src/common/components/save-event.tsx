@@ -16,23 +16,29 @@ const Sign = ({ on }: { on: boolean }) => (on ? <HeartFull className="size-5 tex
 
 /** Keeps an event for later, under My tickets. */
 export function SaveEvent({ event, storeSlug = null, quiet }: Props) {
-  const { on, busy, press } = useWish('saved', event, { storeSlug, quiet });
+  const { on, busy, check, press } = useWish('saved', event, { storeSlug, quiet });
   return (
-    <TextButton aria-label={labelOf(on, event.name)} busy={busy} onClick={press}>
-      <Sign on={on} />
-      {on ? 'Saved' : 'Save'}
-    </TextButton>
+    <>
+      <TextButton aria-label={labelOf(on, event.name)} busy={busy} onClick={press}>
+        <Sign on={on} />
+        {on ? 'Saved' : 'Save'}
+      </TextButton>
+      {check}
+    </>
   );
 }
 
 /** The same on the corner of a poster: beside the link of the card and not in it, so that pressing it opens nothing. */
 export function SaveOnPoster({ event, className }: Pick<Props, 'event'> & { className: string }) {
-  const { on, busy, press } = useWish('saved', event, { storeSlug: null });
+  const { on, busy, check, press } = useWish('saved', event, { storeSlug: null });
   return (
-    <button type="button" aria-label={labelOf(on, event.name)} data-name={on ? 'Saved' : 'Save'} aria-busy={busy || undefined} onClick={busy ? undefined : press} className={`absolute top-0 grid size-11 place-items-center ${className}`}>
-      <span className="grid size-8 place-items-center rounded-[3px] bg-canvas/75">
-        <Sign on={on} />
-      </span>
-    </button>
+    <>
+      <button type="button" aria-label={labelOf(on, event.name)} data-name={on ? 'Saved' : 'Save'} aria-busy={busy || undefined} onClick={busy ? undefined : press} className={`absolute top-0 grid size-11 place-items-center ${className}`}>
+        <span className="grid size-8 place-items-center rounded-[3px] bg-canvas/75">
+          <Sign on={on} />
+        </span>
+      </button>
+      {check}
+    </>
   );
 }

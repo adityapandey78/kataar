@@ -79,7 +79,7 @@ test('a seat is picked with a finger before signing in, and stays picked after t
   await page.touchscreen.tap(box.x + box.width * 0.54, box.y + box.height * 0.835);
   await page.waitForTimeout(600);
   await expect(page.getByRole('button', { name: 'Hold 1 ticket' })).toBeVisible();
-  await expect(page.getByText(/^Stalls [AB]\d+$/)).toBeVisible();
+  await expect(page.getByText('Stalls A6', { exact: true })).toBeVisible();
 });
 
 test('two fingers zoom the map, one finger scrolls the page past it', async ({ page }, { project }) => {

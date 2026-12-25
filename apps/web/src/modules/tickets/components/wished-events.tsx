@@ -54,10 +54,13 @@ function Kept({ id, title, now, events, under }: { id: string; title: string; no
 }
 
 function StopTelling({ event }: { event: Wished }) {
-  const { busy, press } = useWish('waits', event, { storeSlug: null });
+  const { busy, check, press } = useWish('waits', event, { storeSlug: null });
   return (
-    <TextButton busy={busy} onClick={press} className="mt-1">
-      Stop telling me<span className="sr-only"> about {event.name}</span>
-    </TextButton>
+    <>
+      <TextButton busy={busy} onClick={press} className="mt-1">
+        Stop telling me<span className="sr-only"> about {event.name}</span>
+      </TextButton>
+      {check}
+    </>
   );
 }

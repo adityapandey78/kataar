@@ -29,8 +29,13 @@ export function SignInPage({ storeName, returnTo }: { storeName: string | null; 
   // False while rendering on the server, which cannot know.
   const passkeysSupported = useSyncExternalStore(neverChanges, () => 'PublicKeyCredential' in window, () => false);
 
+  // Sent here because the API said that the session has ended, which this tab may not know yet. It would send them back at once
+  const [askedAgain, setAskedAgain] = useState(viewer === null);
+  useEffect(() => {
+    if (!askedAgain) void refresh().finally(() => setAskedAgain(true));
+  }, [askedAgain, refresh]);
   // Leaves only once the session has loaded: the next page would otherwise see nobody signed in and send them back here.
-  const signedIn = viewer !== null;
+  const signedIn = viewer !== null && askedAgain;
   useEffect(() => {
     if (signedIn) router.replace(returnTo);
   }, [signedIn, router, returnTo]);
@@ -56,7 +61,7 @@ export function SignInPage({ storeName, returnTo }: { storeName: string | null; 
       step={step}
       email={email}
       // Signed in, the next page is on its way
-      busy={busy || signedIn}
+      busy={busy || viewer !== null}
       pressed={pressed}
       error={error}
       passkeysSupported={passkeysSupported}
