@@ -8,7 +8,7 @@ import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
-import { events, eventSections, posterOf, ticketTypes, visitOf } from '@/common/db/schema/index.js';
+import { events, eventSections, isItsVideo, mediaFiles, posterOf, ticketTypes, videoOf, visitOf } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -85,6 +85,7 @@ export class SetupsService {
         venueId: events.venueId,
         name: events.name,
         poster: posterOf(events),
+        video: videoOf(events),
         description: events.description,
         category: events.category,
         type: events.type,
@@ -113,6 +114,7 @@ export class SetupsService {
         cancelledAt: events.cancelledAt,
       })
       .from(events)
+      .leftJoin(mediaFiles, isItsVideo)
       .where(inArray(events.id, ids))
       .orderBy(events.startsAt, events.id);
     const types = await tx
@@ -129,7 +131,8 @@ export class SetupsService {
     const typesOf = Map.groupBy(types, ({ eventId }) => eventId);
     const sectionsOf = Map.groupBy(sections, ({ eventId }) => eventId);
 
-    return found.map(({ explore, stoppedBecause, cancelledAt, seriesId, isPass, visit, ...ours }) => {
+    return found.map(({ explore, stoppedBecause, cancelledAt, seriesId, isPass, visit, video: shown, ...ours }) => {
+      const video = this.storage.shownVideo(shown);
       const priced = sectionsOf.get(ours.id) ?? [];
       const sectionLimits = priced.flatMap(({ sectionId, places }) => (places === null ? [] : [{ sectionId, places }]));
       const setup = {
@@ -145,8 +148,8 @@ export class SetupsService {
       const named = people.performers.length + people.sponsors.length > 0;
       // An event that says none of it keeps the version it had before there were these questions. False is an answer
       const isAnswered = Object.values(visit).some((answer) => answer !== null && !(Array.isArray(answer) && answer.length === 0));
-      const said = { ...setup, ...(sectionLimits.length > 0 && { sectionLimits }), ...(named && people), ...(isAnswered && visit) };
-      return { ...setup, ...visit, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, cancelledAt, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
+      const said = { ...setup, ...(sectionLimits.length > 0 && { sectionLimits }), ...(video && { video }), ...(named && people), ...(isAnswered && visit) };
+      return { ...setup, video, ...visit, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, cancelledAt, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
     });
   }
 }

@@ -57,6 +57,16 @@ export function whatWasDone(entry: Entry): Sentence {
       return [metadata.pictureId ? 'changed the poster of ' : 'took the picture off the poster of ', target];
     case 'event.people_changed':
       return metadata.pictureId === null ? ['took a picture next to a name off ', target] : ['changed who is on stage or supports ', target];
+    case 'event.video_changed':
+      return [metadata.videoId ? 'changed the video of ' : 'took the video away from ', target];
+    case 'greeting.asked':
+      return ['made a link for a greeting from ', word('performer')];
+    case 'greeting.arrived':
+      return ['received a greeting from ', word('performer')];
+    case 'greeting.changed':
+      return [metadata.shown ? 'showed buyers the greeting from ' : 'hid the greeting from ', word('performer')];
+    case 'greeting.removed':
+      return ['removed the greeting from ', word('performer'), ', or its link'];
     case 'event.type_changed':
       return ['changed what ', target, ' is'];
     case 'event.explore_changed':

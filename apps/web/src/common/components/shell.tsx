@@ -25,8 +25,15 @@ const leave = () => {
   window.location.assign('/');
 };
 
+interface Props {
+  store?: { name: string; slug: string };
+  /** Whoever has the address of this page can use it, so no other address may carry it. */
+  isSecret?: boolean;
+  children: ReactNode;
+}
+
 /** The frame around every page a buyer sees. In a store it carries the store's name, and is otherwise the same. */
-export function Shell({ store, children }: { store?: { name: string; slug: string }; children: ReactNode }) {
+export function Shell({ store, isSecret = false, children }: Props) {
   const { viewer, signedOut, failed, refresh } = useViewer();
   useEffect(() => {
     if (!failed) return;
@@ -36,7 +43,8 @@ export function Shell({ store, children }: { store?: { name: string; slug: strin
   const pathname = usePathname();
   const query = useSearchParams().toString();
   const name = store?.name ?? 'Kataar';
-  const here = query ? `${pathname}?${query}` : pathname;
+  const address = query ? `${pathname}?${query}` : pathname;
+  const here = isSecret ? EXPLORE : address;
   const signingIn = pathname.endsWith('/sign-in');
   return (
     <div className="flex min-h-dvh flex-col">

@@ -3,7 +3,9 @@ import { VenuesController } from '@/modules/catalog/controllers/venues.controlle
 import { CheckoutController } from '@/modules/checkout/controllers/checkout.controller.js';
 import { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
+import { GreetingsController } from '@/modules/greetings/controllers/greetings.controller.js';
 import { PicturesController } from '@/modules/media/controllers/pictures.controller.js';
+import { VideosController } from '@/modules/media/controllers/videos.controller.js';
 import { PayoutsController } from '@/modules/payouts/controllers/payouts.controller.js';
 import { EventRoomController } from '@/modules/rooms/controllers/rooms.controller.js';
 import { OrdersController } from '@/modules/sales/controllers/orders.controller.js';
@@ -75,6 +77,16 @@ export const ROUTES: Route[] = [
   route(PicturesController, 'sent', { name: 'pictures.sent', summary: 'Say that the file is sent, so that we check it', answer: s.pictureFile }),
   route(PicturesController, 'get', { name: 'pictures.get', summary: 'Read whether a picture is ready', answer: s.pictureFile }),
 
+  route(VideosController, 'create', {
+    name: 'videos.create',
+    summary: 'Get an address to send a video to',
+    description: 'As with a picture: send the file, say that it is sent, and read it until it is `ready`, which takes up to some minutes. Answers 503 `media.videos_off` where videos are switched off. A video that nothing shows is deleted after a day.',
+    body: s.newVideo,
+    answer: s.videoToSend,
+  }),
+  route(VideosController, 'sent', { name: 'videos.sent', summary: 'Say that the file is sent, so that we prepare it', answer: s.videoFile }),
+  route(VideosController, 'get', { name: 'videos.get', summary: 'Read whether a video is ready', answer: s.videoFile }),
+
   route(ShowsController, 'list', { name: 'events.list', summary: 'List your events and how they sell', query: s.eventsQuery, answer: s.events }),
   route(EventsController, 'create', { name: 'events.create', summary: 'Create a draft event', body: s.newEvent, answer: s.event }),
   route(EventsController, 'get', { name: 'events.get', summary: 'Read one event as it is set up', answer: s.event }),
@@ -130,6 +142,24 @@ export const ROUTES: Route[] = [
     body: s.newPoster,
     answer: s.event,
   }),
+  route(EventsController, 'changeVideo', {
+    name: 'events.changeVideo',
+    summary: 'Change the video, also while on sale',
+    description: 'With a video that is `ready`. The one before is deleted an hour later unless another event shows it.',
+    query: s.whichDates,
+    body: s.newEventVideo,
+    answer: s.event,
+  }),
+  route(GreetingsController, 'list', { name: 'greetings.list', summary: 'List the greetings of performers for an event', answer: s.greetings }),
+  route(GreetingsController, 'ask', {
+    name: 'greetings.ask',
+    summary: 'Make a link through which a performer sends a video',
+    description: 'They need no account. Buyers see the video only after you said so with `greetings.change`.',
+    body: s.newGreeting,
+    answer: s.greetingToSend,
+  }),
+  route(GreetingsController, 'change', { name: 'greetings.change', summary: 'Show a greeting to buyers, or not', body: s.changedGreeting, answer: s.greeting }),
+  route(GreetingsController, 'remove', { name: 'greetings.remove', summary: 'Take a link back, or delete a greeting', answer: nothing }),
   route(EventsController, 'changePeople', {
     name: 'events.changePeople',
     summary: 'Change who is on stage and who pays for it, also while on sale',

@@ -1,4 +1,4 @@
-import { categoryOfType, type EventKind, type EventType, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture, type Visit } from '@kataar/shared';
+import { categoryOfType, type EventKind, type EventType, type Json, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture, type Video, type Visit } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
 import { PASSED } from '@/modules/shows/helpers/series-form';
 import { NO_TIMES, salesEndErrors, startOf, timeErrors, type DateTimes, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
@@ -38,6 +38,9 @@ export interface EventForm extends TimesForm, RulesForm {
   ownType: string;
   /** Null: we draw one. */
   poster: Picture | null;
+  video: Json<Video> | null;
+  /** What is said in it. */
+  videoWords: string;
   about: string;
   people: PeopleForm;
   visit: VisitForm;
@@ -66,7 +69,7 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', people: NOBODY, visit: EMPTY_VISIT, venueId: null, free: false, tickets: {}, places: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, video: null, videoWords: '', about: '', people: NOBODY, visit: EMPTY_VISIT, venueId: null, free: false, tickets: {}, places: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -236,6 +239,8 @@ export interface EventBody extends PeopleBody, Partial<Visit> {
   venueId: string;
   name: string;
   posterId: string | null;
+  videoId: string | null;
+  videoWords: string | null;
   description?: string;
   type?: EventType;
   suggestedType?: string;
@@ -284,6 +289,8 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     venueId: venue.id,
     name: form.name.trim(),
     posterId: form.poster?.id ?? null,
+    videoId: form.video?.id ?? null,
+    videoWords: form.videoWords.trim() || null,
     ...(description && { description }),
     ...kindOf(form),
     ...(minAge !== null && { minAge }),
@@ -318,6 +325,8 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     ...rulesOf(setup),
     ...timesFrom(setup, timezone),
     poster: setup.poster,
+    video: setup.video,
+    videoWords: setup.video?.words ?? '',
     about: setup.description ?? '',
     people: peopleFrom(setup),
     visit: visitFormOf(setup),

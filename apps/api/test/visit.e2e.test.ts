@@ -39,7 +39,7 @@ describe('questions for outings, classes and exhibitions (e2e)', () => {
   it('make no new version of an event that says none of it, so that what somebody read before there were these questions can still be put on sale', async () => {
     const id = await show({ type: 'treks' });
     // What was hashed then: everything up to its prices
-    const hashOf = ({ version: _version, performers: _performers, sponsors: _sponsors, sectionLimits: _limits, seriesId: _series, isPass: _pass, explore: _explore, stoppedBecause: _stopped, cancelledAt: _cancelled, ...event }: Json<EventSetup>) => {
+    const hashOf = ({ version: _version, performers: _performers, sponsors: _sponsors, sectionLimits: _limits, seriesId: _series, isPass: _pass, explore: _explore, stoppedBecause: _stopped, cancelledAt: _cancelled, video: _video, ...event }: Json<EventSetup>) => {
       const then = Object.entries(event).filter(([name]) => !(name in NOTHING_SAID));
       return createHash('sha256').update(JSON.stringify(Object.fromEntries(then))).digest('base64url');
     };

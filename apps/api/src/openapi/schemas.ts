@@ -4,8 +4,9 @@ import {
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
   REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS, type Performer, type Sponsor,
+  GREETING_STATES, type Greeting, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MAX_VIDEO_WORDS, type NewGreeting, type NewVideo, type ShownVideo, type Video, VIDEO_PROBLEMS, VIDEO_TYPES, type VideoFile,
 } from '@kataar/shared';
-import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type EventDateDto, type SectionLimitDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleDto, type PerformerDto, type SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
@@ -15,7 +16,9 @@ import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import type { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
 import { type GeneralAdmissionLineDto, PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
+import { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
 import { NewPictureDto } from '@/modules/media/dto/new-picture.dto.js';
+import { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
 import { OrdersQueryDto, ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
 import { about, anything, atLeast, between, byKey, day, decimal, decimalBetween, id, list, long, moment, money, name, object, oneOf, optional, orNull, type Schema, short, text, time, whole, yesNo } from '@/openapi/schema.js';
@@ -129,6 +132,8 @@ const eventFields = {
   venueId: id,
   name: short(MAX_EVENT_NAME),
   posterId: optional(about(orNull(id), 'A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays.')),
+  videoId: optional(about(orNull(id), 'A video that is `ready`. Null: none. Left out of a change: it stays.')),
+  videoWords: optional(about(orNull(short(MAX_VIDEO_WORDS)), 'What is said in the video, for whoever cannot hear it.')),
   description: optional(short(MAX_EVENT_DESCRIPTION)),
   type: optional(about(type, 'Decides the category, and where buyers find the event.')),
   suggestedType: optional(suggestedType),
@@ -171,6 +176,23 @@ export const newPicture = {
   dto: NewPictureDto,
   schema: name('NewPicture', object<NewPictureDto>({ type: oneOf(PICTURE_TYPES), bytes: about(between(1, MAX_PICTURE_BYTES), 'The size of the file, exactly.') })),
 };
+export const newVideo = {
+  dto: NewVideoDto,
+  schema: name('NewVideo', object<NewVideoDto>({ type: oneOf(VIDEO_TYPES), bytes: about(between(1, MAX_VIDEO_BYTES), 'The size of the file, exactly.') })),
+};
+export const newEventVideo = {
+  dto: ChangeVideoDto,
+  schema: object<ChangeVideoDto>({ videoId: about(orNull(id), 'Null takes it off.'), words: about(orNull(short(MAX_VIDEO_WORDS)), 'What is said in it. Buyers read it under the video.') }),
+};
+export const newGreeting = { dto: AskGreetingDto, schema: object<AskGreetingDto>({ performerId: about(id, 'One of the `performers` of the event. Buyers read their name beside the video, and whoever leaves the list takes the greeting along.') }) };
+export const changedGreeting = {
+  dto: ChangeGreetingDto,
+  schema: object<ChangeGreetingDto>({
+    shown: about(yesNo, 'Whether buyers see it.'),
+    onAllDates: about(yesNo, 'On every date of the series, and not only on the one it was asked for.'),
+    words: about(orNull(short(MAX_VIDEO_WORDS)), 'What is said in it. Buyers read it under the video.'),
+  }),
+};
 export const newType = { dto: ChangeTypeDto, schema: object<ChangeTypeDto>({ type: optional(type), suggestedType: optional(suggestedType) }) };
 export const newRules = {
   dto: ChangeRulesDto,
@@ -208,6 +230,34 @@ export const pictureToSend = name(
   'PictureToSend',
   object<NewPicture>({ ...pictureFields, upload: about(object<NewPicture['upload']>({ url: text, headers: byKey(text), expiresAt: time }), 'Good for this one file, until `expiresAt`.') }),
 );
+
+const videoFields = { id, width: whole, height: whole, seconds: whole, url: about(text, 'MP4 with H.264 and AAC, at most 1280 by 720 or the other way up.'), stillUrl: about(text, 'WebP of the same size, to show until somebody presses play.') } as const;
+const shownVideo = name('ShownVideo', object<ShownVideo>({ ...videoFields, words: about(orNull(text), 'What is said in it. Null: nobody wrote it down.') }));
+const fileFields = {
+  id,
+  status: oneOf(['waiting', 'checking', 'ready', 'refused']),
+  problem: about(orNull(oneOf(VIDEO_PROBLEMS)), `Why it was refused: at most ${MAX_VIDEO_SECONDS} seconds, and no more pictures than a minute of 4K has at 30 a second. After \`failed\` the same file may work, after \`too_slow\` it will not.`),
+  video: about(orNull(object<Video>(videoFields)), 'Once it is `ready`.'),
+} as const;
+export const videoFile = name('VideoFile', object<VideoFile>(fileFields));
+export const videoToSend = name(
+  'VideoToSend',
+  object<NewVideo>({ ...fileFields, upload: about(object<NewVideo['upload']>({ url: text, headers: byKey(text), expiresAt: time }), 'Good for this one file, until `expiresAt`.') }),
+);
+
+const greetingFields = {
+  id,
+  performerId: about(id, 'Of the `performers` of the event it was asked for.'),
+  performer: text,
+  state: about(oneOf(GREETING_STATES), '`asked`: the link is out. `preparing`: a video came, and we make it ready. `arrived`: look at it. `shown`: buyers see it. `refused`: preparing it took too long, and the link is used up.'),
+  linkExpiresAt: about(orNull(time), 'Null once a video came through the link.'),
+  video: about(orNull(shownVideo), 'Once it is there.'),
+  onAllDates: about(yesNo, 'Every date of the series shows it.'),
+  createdAt: time,
+} as const;
+export const greeting = name('Greeting', object<Greeting>(greetingFields));
+export const greetings = object<{ greetings: Greeting[] }>({ greetings: list(greeting) });
+export const greetingToSend = name('GreetingToSend', object<NewGreeting>({ ...greetingFields, link: about(text, 'Give it to the performer. It takes one video, for seven days, and this is the only answer that has it.') }));
 
 const placement = object<Placement>({ x: decimal, y: decimal, rotation: decimal, curveRadius: optional(decimal), width: optional(decimal), depth: optional(decimal) });
 const stage = object<Stage>({ label: text, shape: oneOf(STAGE_SHAPES), x: decimal, y: decimal, width: decimal, depth: decimal });
@@ -263,6 +313,7 @@ export const event = name(
     venueId: id,
     name: text,
     poster,
+    video: orNull(shownVideo),
     description: orNull(text),
     category,
     type: orNull(type),

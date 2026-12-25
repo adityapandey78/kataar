@@ -7,6 +7,7 @@ import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
 import { ENV } from '@/config/env.js';
+import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
@@ -33,7 +34,7 @@ describe('trust', () => {
     t = await createTestApp([], { RATE_LIMIT_PER_MINUTE: 1_000_000 });
     const the = <T>(token: abstract new (...args: never[]) => T) => t.app.get(token, { strict: false });
     // On the services of this app, since a process can hold the engine for workflows once. `operator.e2e.test.ts` starts the real one
-    operator = new OperatorService(t.app.get(DB), testEnv(), the(TenantDb), the(ChecksService), the(ReportsService), the(RulingsService), the(FiguresService), t.clock);
+    operator = new OperatorService(t.app.get(DB), testEnv(), the(TenantDb), the(ChecksService), the(ReportsService), the(RulingsService), the(GreetingsService), the(FiguresService), t.clock);
     // Without Kafka it sends our own mails and does nothing else
     const start = () => Test.createTestingModule({ imports: [WorkerModule] }).overrideProvider(ENV).useValue(testEnv()).overrideProvider(CLOCK).useValue(t.clock).overrideProvider(MailService).useValue(mail).compile();
     // Two, since what is promised once must hold with several
@@ -510,6 +511,31 @@ describe('trust', () => {
       await quiet(organizer.orgId);
       expect(mail.sent.filter(({ to }) => to === reporter)).toHaveLength(1);
       expect(await kataar('list')).not.toContain(id);
+    });
+
+    it('names each video that the event shows, with the way to take it down, and none that nobody sees', async () => {
+      const { address, event, organizer } = await selling({ name: 'Filmed Night', performers: [{ name: 'Asha' }, { name: 'Ravi' }] });
+      const addVideo = async () =>
+        (
+          await ownerQuery<{ id: string }>(
+            "insert into media_files (org_id, kind, status, published_as, width, height, seconds, created_at) values ($1, 'video', 'ready', gen_random_uuid(), 640, 360, 5, now()) returning id",
+            [organizer.orgId],
+          )
+        )[0]!.id;
+      const greet = async (performer: string, shownAt: Date | null) =>
+        (
+          await ownerQuery<{ id: string }>(
+            'insert into event_greetings (org_id, event_id, person_id, token_hash, link_expires_at, file_id, shown_at, created_at) select $1, $2, id, gen_random_uuid()::text, now(), $4, $5, now() from event_people where event_id = $2 and name = $3 returning id',
+            [organizer.orgId, event.id, performer, await addVideo(), shownAt],
+          )
+        )[0]!.id;
+      await ownerQuery('update events set video_id = $1 where id = $2', [await addVideo(), event.id]);
+      const [shown, hidden] = [await greet('Asha', t.clock.now()), await greet('Ravi', null)];
+      await send(address, { reason: 'my_work' });
+      const { text } = await mailed(HELP, 'Report: Filmed Night');
+      expect(text).toContain(`pnpm operator take-video ${event.id}`);
+      expect(text).toContain(`It shows a greeting from Asha:\npnpm operator take-greeting ${event.id} ${shown}`);
+      expect(text).not.toContain(hidden);
     });
 
     it('is never shown to the organizer', async () => {

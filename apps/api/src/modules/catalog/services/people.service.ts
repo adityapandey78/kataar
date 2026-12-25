@@ -8,10 +8,11 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
+import { asRead, assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
 import { assertNotCancelled, assertUnchanged } from '@/modules/catalog/domain/event-rules.js';
 import type { PeopleDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
+import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
 
 type Row = typeof eventPeople.$inferSelect;
@@ -26,20 +27,20 @@ export class PeopleService {
     private readonly tenantDb: TenantDb,
     private readonly setups: SetupsService,
     private readonly pictures: PicturesService,
+    private readonly greetings: GreetingsService,
     private readonly storage: MediaStorage,
   ) {}
 
   /** At any time, also while it sells: a bill changes until the evening itself. */
   change(principal: Principal, eventId: string, { version, ...lists }: PeopleDto, which: WhichDates): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
-    const { orgId } = principal;
-    return this.tenantDb.withTenant(orgId, async (tx) => {
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const { event, others } = await this.setups.lock(tx, eventId, which);
       assertNotCancelled(event.cancelledAt);
       assertUnchanged(event.version, version);
       const ids = [event, ...others].map(({ id }) => id);
       const before = await onRecord(tx, ids);
-      await this.replace(tx, orgId, ids, lists);
+      await this.replace(tx, principal, ids, lists);
       const after = await onRecord(tx, ids);
       // Somebody may have bought because of a name, or followed a link, so what stood there stays on record
       for (const id of ids) {
@@ -50,12 +51,12 @@ export class PeopleService {
   }
 
   /** Gives all these events the same lists. The first is the one that was addressed: ids belong to its entries, and pictures that nobody speaks of are its pictures. A list left out stays as it is. */
-  async replace(tx: Tx, orgId: string, eventIds: string[], { performers, sponsors }: Partial<PeopleDto>): Promise<void> {
+  async replace(tx: Tx, principal: Principal, eventIds: string[], { performers, sponsors }: Partial<PeopleDto>): Promise<void> {
     if (performers) {
-      await this.replaceKind(tx, orgId, eventIds, 'performer', performers);
+      await this.replaceKind(tx, principal, eventIds, 'performer', performers);
       await tx.update(events).set({ performerNames: performers.map(({ name }) => name) }).where(inArray(events.id, eventIds));
     }
-    if (sponsors) await this.replaceKind(tx, orgId, eventIds, 'sponsor', sponsors);
+    if (sponsors) await this.replaceKind(tx, principal, eventIds, 'sponsor', sponsors);
   }
 
   /** For new dates, one statement for all of them. Everybody keeps the id, and the names in `events` were copied with the event. */
@@ -83,18 +84,24 @@ export class PeopleService {
     return [...new Set(rows.map(({ eventId }) => eventId))];
   }
 
-  private async replaceKind(tx: Tx, orgId: string, eventIds: string[], kind: Kind, sent: SponsorDto[]): Promise<void> {
+  private async replaceKind(tx: Tx, principal: Principal, eventIds: string[], kind: Kind, sent: SponsorDto[]): Promise<void> {
     assertNamesDiffer(sent);
+    const { orgId } = principal;
     const saved = await tx.select().from(eventPeople).where(and(inArray(eventPeople.eventId, eventIds), eq(eventPeople.kind, kind)));
     const savedOf = Map.groupBy(saved, ({ eventId }) => eventId);
     const ofFirst = savedOf.get(eventIds[0]!) ?? [];
     const list = await this.withPictures(tx, withIds(sent, ofFirst, () => randomUUID()), ofFirst);
     const rows = eventIds.flatMap((eventId) => withIds(list, savedOf.get(eventId) ?? [], ({ id }) => id).map((one, position) => ({ ...one, orgId, eventId, kind, position })));
 
-    const kept = new Set(rows.map(({ eventId, id }) => `${eventId} ${id}`));
-    const gone = saved.filter(({ eventId, id }) => !kept.has(`${eventId} ${id}`));
-    for (const [eventId, theirs] of Map.groupBy(gone, (one) => one.eventId)) {
-      await tx.delete(eventPeople).where(and(eq(eventPeople.eventId, eventId), inArray(eventPeople.id, theirs.map(({ id }) => id))));
+    const nameNow = new Map(rows.map(({ eventId, id, name }) => [`${eventId} ${id}`, asRead(name)]));
+    const isGone = ({ eventId, id }: Row) => !nameNow.has(`${eventId} ${id}`);
+    // Another date gave this entry to somebody else, and now it is given back. Nobody sees that on the page of this date, so what they sent goes
+    const nameBefore = new Map(ofFirst.map(({ id, name }) => [id, asRead(name)]));
+    const wasSomebodyElse = ({ eventId, id, name }: Row) => ![nameNow.get(`${eventId} ${id}`), nameBefore.get(id)].includes(asRead(name));
+    for (const [eventId, theirs] of Map.groupBy(saved.filter((one) => isGone(one) || wasSomebodyElse(one)), (one) => one.eventId)) {
+      const idsOf = (those: Row[]) => those.map(({ id }) => id);
+      if (kind === 'performer') await this.greetings.leave(tx, principal, eventId, idsOf(theirs));
+      await tx.delete(eventPeople).where(and(eq(eventPeople.eventId, eventId), inArray(eventPeople.id, idsOf(theirs.filter(isGone)))));
     }
     if (rows.length > 0) {
       const { position, name, role, link, pictureId, pictureWidth, pictureHeight } = eventPeople;

@@ -18,7 +18,7 @@
     "db:migrate": "drizzle-kit migrate && node --env-file-if-exists=../../.env scripts/migrate-workflows.ts",
     "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs",
     "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration --project worker --project trust"
+    "test:integration": "vitest run --project integration --project worker --project trust --project videos"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",
@@ -49,6 +49,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@ffprobe-installer/ffprobe": "2.1.2",
     "@kataar/sdk": "workspace:*",
     "@nestjs/testing": "12.6.3",
     "@swc/cli": "0.8.2",
@@ -61,6 +62,7 @@
     "chokidar": "5.0.0",
     "drizzle-kit": "0.31.11",
     "fast-check": "4.11.0",
+    "ffmpeg-static": "5.3.0",
     "testcontainers": "12.2.3",
     "typescript": "7.0.2",
     "unplugin-swc": "2.0.0",

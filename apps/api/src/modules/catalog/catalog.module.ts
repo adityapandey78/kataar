@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
+import { GreetingsModule } from '@/modules/greetings/greetings.module.js';
 import { InventoryModule } from '@/modules/inventory/inventory.module.js';
 import { MediaModule } from '@/modules/media/media.module.js';
 import { RoomsModule } from '@/modules/rooms/rooms.module.js';
@@ -8,6 +9,7 @@ import { EventsController } from '@/modules/catalog/controllers/events.controlle
 import { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
 import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
+import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
@@ -16,9 +18,9 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { VenuesService } from '@/modules/catalog/services/venues.service.js';
 
 @Module({
-  imports: [InventoryModule, CheckoutModule, RoomsModule, MediaModule, TrustModule],
+  imports: [InventoryModule, CheckoutModule, RoomsModule, MediaModule, GreetingsModule, TrustModule],
   controllers: [VenuesController, EventsController],
-  providers: [VenuesService, SetupsService, PostersService, PeopleService, EventsService, DetailsService, CancellationsService, RulingsService],
+  providers: [VenuesService, SetupsService, PostersService, EventVideosService, PeopleService, EventsService, DetailsService, CancellationsService, RulingsService],
   exports: [RulingsService],
 })
 export class CatalogModule {}

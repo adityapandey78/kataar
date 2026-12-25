@@ -21,6 +21,8 @@ const event: Json<EventDetails> = {
   type: 'indian-classical',
   salesOpenAt: null,
   venue: { name: 'Roof Garden', city: 'Pune', timezone: 'Asia/Kolkata', address: null, coordinates: null, gates: [] },
+  video: null,
+  greetings: [],
   description: 'Bring a shawl.',
   minAge: null,
   languages: [],
@@ -67,9 +69,24 @@ describe('what others are told about an event', () => {
     expect(dataOf(off)).not.toHaveProperty('offers');
   });
 
+  it('is there also while the API is one release older and knows no greetings', () => {
+    expect(dataOf({ greetings: undefined })).toEqual(dataOf({}));
+  });
+
   it('has the poster, once there is one', () => {
     const poster = { id: 'p', width: 800, height: 1000, sizes: [{ width: 320, url: 'http://m/p/320.webp' }, { width: 800, url: 'http://m/p/1280.webp' }], shareUrl: 'http://m/p/share.jpg' };
     expect(dataOf({ poster })).toMatchObject({ image: ['http://m/p/1280.webp', 'http://m/p/share.jpg'] });
+  });
+
+  it('has the videos that are on the page, each with the day it was made', () => {
+    const video = { id: '01a2ab99-28f9-7b2e-99a4-0edcb94973c4', width: 1280, height: 720, seconds: 42, url: 'http://m/v/video.mp4', stillUrl: 'http://m/v/still.webp', words: 'See you there.' };
+    const about = { '@type': 'VideoObject', thumbnailUrl: ['http://m/v/still.webp'], contentUrl: 'http://m/v/video.mp4', uploadDate: '2026-12-25T05:07:51.161Z', duration: 'PT42S', width: 1280, height: 720 };
+    expect(dataOf({ video, greetings: [{ id: 'g', performer: 'Asha', video: { ...video, words: null } }] })).toMatchObject({
+      subjectOf: [
+        { ...about, name: 'Raga at Dawn', description: 'See you there.', transcript: 'See you there.' },
+        { ...about, name: 'Asha greets the guests of Raga at Dawn', description: 'Asha greets the guests of Raga at Dawn' },
+      ],
+    });
   });
 
   it('has the address, the point, the language and the age, once somebody said', () => {

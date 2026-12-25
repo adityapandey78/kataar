@@ -1,0 +1,116 @@
+'use client';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type GreetingInvitation, type Json, VIDEO_TYPES } from '@kataar/shared';
+import { FileField } from '@/common/components/file-field';
+import { Waiting } from '@/common/components/waiting';
+import { formatDateTime } from '@/common/helpers/format';
+import { refusedVideo, VIDEO_LIMITS, videoProblem } from '@/common/helpers/video-file';
+import { useFileUpload } from '@/common/hooks/use-file-upload';
+import { useLoaded } from '@/common/hooks/use-loaded';
+import { useRefresh } from '@/common/hooks/use-refresh';
+import { openLink, sendGreeting } from '@/modules/greeting/services/greeting-api';
+
+const PREPARING_MS = 4_000;
+
+/** Where a performer sends a greeting. The link is all they need. */
+export function GreetingPage({ token }: { token: string }) {
+  const { data: found, error, reload } = useLoaded(useCallback(() => openLink(token), [token]));
+  // What the page knew when the video arrived. Until it hears more, however long that takes, the form must not come back
+  const [knownBefore, setKnownBefore] = useState<typeof found>();
+  const upload = useFileUpload({ problemOf: videoProblem, send: sendGreeting(token) }, () => {
+    setKnownBefore(found);
+    void reload();
+  });
+  const invitation = found && 'invitation' in found ? found.invitation : null;
+  const status = found && found === knownBefore ? 'checking' : invitation?.file?.status;
+  useRefresh(reload, { every: PREPARING_MS, running: status === 'checking' });
+
+  if (!found) {
+    return (
+      <Frame title={error ? 'Your greeting' : null}>
+        <Waiting what="your link" error={error} onRetry={reload} />
+      </Frame>
+    );
+  }
+  if (!invitation) {
+    return (
+      <Frame title="This link is over">
+        <p className="text-lg">{'refusal' in found && found.refusal}</p>
+      </Frame>
+    );
+  }
+  const { performer, organizer, event, file, support } = invitation;
+  if (status === 'checking' || status === 'ready') {
+    return (
+      <Frame title="Thank you">
+        <output className="block text-lg">{status === 'ready' ? `Your video is there, ${performer}.` : `We have your video, ${performer}, and prepare it now. That takes a minute or two, and you can close this page.`}</output>
+        <p className="mt-3 text-mute">
+          {organizer} looks at it first. After that it can stand on the page of {event.name}, and of every other date of it.
+        </p>
+        <p className="mt-3 text-mute">
+          You want it back? Ask {organizer} to delete it. If they do not answer, write to{' '}
+          <a href={`mailto:${support}`} className="underline underline-offset-4">
+            {support}
+          </a>
+          .
+        </p>
+      </Frame>
+    );
+  }
+  if (file?.status === 'refused' && file.problem === 'too_slow') {
+    return (
+      <Frame title="We could not use your video">
+        <p className="text-lg">Preparing it takes longer than we can give it, and this link was good for one video.</p>
+        <p className="mt-3 text-mute">Ask {organizer} for a new link, and save the video in 1080p with 30 pictures a second before you send it.</p>
+      </Frame>
+    );
+  }
+  // Of the last file, until the next one is on its way
+  const refused = file?.status === 'refused' && upload.progress === null ? refusedVideo(file.problem) : null;
+  return (
+    <Frame title={`A greeting for ${event.name}`}>
+      <p className="text-lg leading-snug">
+        {performer}, <strong className="break-words">{organizer}</strong> asks you for a short video. Say hello to the people who are coming.
+      </p>
+      <About event={event} />
+      <ul className="mt-6 mb-8 grid list-disc gap-1.5 pl-5">
+        <li>{organizer} looks at it first. After that anybody can see it on the page of the event, and of every other date of it.</li>
+        <li>Use only your own pictures and music.</li>
+        <li>This link takes one video, until {formatDateTime(invitation.expiresAt, event.timezone)}.</li>
+      </ul>
+      <FileField
+        label="Your video"
+        choose="Choose or film a video"
+        types={VIDEO_TYPES}
+        hint={`${VIDEO_LIMITS}.`}
+        upload={{ ...upload, error: upload.error ?? refused }}
+        doing={{ sending: 'Sending your video. Keep this page open', checking: 'Almost there. Keep this page open' }}
+      />
+    </Frame>
+  );
+}
+
+const About = ({ event: { startsAt, timezone, venue } }: Pick<Json<GreetingInvitation>, 'event'>) => (
+  <p className="mt-2 text-mute">
+    {formatDateTime(startsAt, timezone)}, {venue}
+  </p>
+);
+
+function Frame({ title, children }: { title: string | null; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const before = useRef(title);
+  useEffect(() => {
+    // What had the keyboard went away with the form. The heading says what came instead
+    if (before.current && before.current !== title && document.activeElement === document.body) heading.current?.focus();
+    before.current = title;
+  }, [title]);
+  if (title === null) return children;
+  return (
+    <div className="mx-auto w-full max-w-[42rem] px-5 pt-28 lg:pt-36">
+      <h1 ref={heading} tabIndex={-1} className="display mb-7 text-[clamp(2.75rem,10vw,4.5rem)] break-words outline-none">
+        {title}
+      </h1>
+      {children}
+    </div>
+  );
+}

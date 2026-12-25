@@ -1,12 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, isNull, min, ne, not, type SQL, sql } from 'drizzle-orm';
-import { asBuyerPays, type EventDetails, outingLevelOf, type SeriesDates, type StoreHome } from '@kataar/shared';
+import { and, asc, eq, isNotNull, isNull, min, ne, not, type SQL, sql } from 'drizzle-orm';
+import { asBuyerPays, type EventDetails, outingLevelOf, type SeriesDates, type ShownGreeting, type StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { DB, type Db, type Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections, visitOf } from '@/common/db/schema/index.js';
+import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
+import { capacityOf, eventGreetings, eventPeople, events, eventSections, isItsVideo, mediaFiles, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections, videoFile, videoOf, visitOf } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import { folded, othersOf } from '@/modules/discover/domain/series.js';
@@ -142,6 +143,7 @@ export class StoreService {
           venueId: events.venueId,
           name: events.name,
           poster: posterOf(events),
+          video: videoOf(events),
           startsAt: events.startsAt,
           endsAt: events.endsAt,
           endIsGuess: events.endIsGuess,
@@ -166,6 +168,7 @@ export class StoreService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .leftJoin(organizerProfiles, eq(organizerProfiles.orgId, events.orgId))
+        .leftJoin(mediaFiles, isItsVideo)
         .where(and(eq(events.id, eventId), isPublished));
       if (!found) throw new NotFoundException('Event not found');
       const { venueId, ...event } = found;
@@ -199,11 +202,28 @@ export class StoreService {
         // Nobody is led on from an event that may not be real
         sponsors: event.stopped ? sponsors.map((one) => ({ ...one, link: null })) : sponsors,
         poster: this.storage.picture(event.poster),
+        video: this.storage.shownVideo(event.video),
+        greetings: await this.greetings(tx, event),
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),
         sections: rows.map(({ placement: _placement, ...section }) => ({ ...section, ...asBuyerPays(section.priceMinor) })),
         now,
       };
+    });
+  }
+
+  /** Only those its organizer has said yes to. */
+  private async greetings(tx: Tx, event: { id: string; seriesId: string | null }): Promise<ShownGreeting[]> {
+    const found = await tx
+      .select({ id: eventGreetings.id, performer: eventPeople.name, words: eventGreetings.words, file: videoFile })
+      .from(eventGreetings)
+      .innerJoin(eventPeople, isFrom)
+      .innerJoin(mediaFiles, and(eq(mediaFiles.id, eventGreetings.fileId), eq(mediaFiles.status, 'ready')))
+      .where(and(greetingsOf(tx, event), isNotNull(eventGreetings.shownAt)))
+      .orderBy(asc(eventGreetings.shownAt));
+    return found.flatMap(({ id, performer, words, file }) => {
+      const video = this.storage.shownVideo({ ...file, words });
+      return video ? [{ id, performer, video }] : [];
     });
   }
 }

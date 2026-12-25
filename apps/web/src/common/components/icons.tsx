@@ -60,6 +60,8 @@ export const Settings = draw('M1.25 6.25h17.5M1.25 13.75h17.5', 'M11.25 2.5h3.75
 export const Swap = draw('M1.25 7.5H15l-5-5M18.75 12.5H5l5 5');
 export const Leave = draw('M9 3.75H3.75v12.5H9M7.5 10h9M12.5 5.25 17.25 10l-4.75 4.75');
 export const Bell = draw('M4.25 14.5V8.75a5.75 5.75 0 0 1 11.5 0v5.75M1.25 15h17.5', 'M8.75 0h2.5v3h-2.5zM7.5 17.5h5V20h-5z');
+export const Play = draw('', 'M4.375 1.25 18.75 10 4.375 18.75z');
+export const Pause = draw('', 'M3.75 2.5h5v15h-5zM11.25 2.5h5v15h-5z');
 export const SoundOn = draw('M13.75 7.5v5M18.75 5v10', 'M0 7.5h3.75L10 2.5v15l-6.25-5H0z');
 export const SoundOff = draw('m13 7.25 5.5 5.5m0-5.5L13 12.75', 'M0 7.5h3.75L10 2.5v15l-6.25-5H0z');
 

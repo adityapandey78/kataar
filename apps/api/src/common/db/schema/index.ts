@@ -4,6 +4,7 @@ export * from '@/common/db/schema/preferences.js';
 export * from '@/common/db/schema/organizer-profile.js';
 export * from '@/common/db/schema/media.js';
 export * from '@/common/db/schema/catalog.js';
+export * from '@/common/db/schema/greetings.js';
 export * from '@/common/db/schema/trust.js';
 export * from '@/common/db/schema/mail.js';
 export * from '@/common/db/schema/idempotency.js';

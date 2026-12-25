@@ -267,6 +267,13 @@
       "when": 1798204246048,
       "tag": "0037_outings",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798209638562,
+      "tag": "0038_short_videos",
+      "breakpoints": true
     }
   ]
 }

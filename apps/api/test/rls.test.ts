@@ -57,7 +57,7 @@ describe('row-level security (tenant isolation)', () => {
          and not (relrowsecurity and exists (select 1 from pg_policy where polrelid = pg_class.oid))
        order by relname`,
     );
-    expect(open.map(({ table }) => table)).toEqual(['mail_queue', 'media_queue', 'outbox_events', 'payment_routes', 'webhook_queue']);
+    expect(open.map(({ table }) => table)).toEqual(['mail_queue', 'media_queue', 'outbox_events', 'payment_routes', 'video_queue', 'webhook_queue']);
   });
 
   it('refuses to write a row for another org', async () => {

@@ -24,6 +24,8 @@ export interface Told {
     /** Its organizer has called it off. */
     cancelled: boolean;
   } | null;
+  /** What the event shows that moves, for whoever has to look at it. Greetings of performers only once buyers see them. */
+  videos: { ofEvent: boolean; greetings: { id: string; performer: string }[] };
   /** What this person has for the event. */
   holder: { tickets: number; totalMinor: number; currency: string } | null;
   /** Null for everybody who is not waiting, and once the places are gone again. */
@@ -40,7 +42,7 @@ const ANSWER_US = 'Questions? Answer this email. A person reads it.';
 
 /** Null when it does not hold any more: whoever decided has decided again since. */
 export function trustMail(kind: MailKind, told: Told): Letter | null {
-  const { web, store, seller, check, event, holder, waiter, report } = told;
+  const { web, store, seller, check, event, videos, holder, waiter, report } = told;
   const page = event ? `${web}/${store.slug}/events/${event.id}` : '';
   // Its sales and its tickets have ended, and its buyers know that from another mail
   if (event?.cancelled && /^(event|holder)\./.test(kind)) return null;
@@ -141,6 +143,7 @@ export function trustMail(kind: MailKind, told: Told): Letter | null {
         `${REASONS[report.reason]}\n${report.email ? `They want an answer: ${report.email}` : 'They want no answer.'}`,
         report.details ? `They wrote: ${report.details}` : 'They wrote nothing more.',
         `${event.name}, ${dayOf(event)}, ${event.venue}, by ${store.name}\n${page}`,
+        ...(videos.ofEvent || videos.greetings.length > 0 ? [takeDowns(event.id, videos)] : []),
         `pnpm operator off-explore ${event.id} "Why"\npnpm operator stop ${event.id} "Why"\npnpm operator answer ${report.id} nothing_found "Why"`,
       ]);
   }
@@ -148,6 +151,13 @@ export function trustMail(kind: MailKind, told: Told): Letter | null {
 
 const contactOf = ({ legalName, phone, email }: NonNullable<Told['seller']>) => [legalName, phone ?? 'No phone number', email].join('\n');
 const letter = (subject: string, paragraphs: string[]): Letter => ({ subject, text: paragraphs.join('\n\n') });
+
+/** What it shows, each with the way to take it down. */
+const takeDowns = (eventId: string, { ofEvent, greetings }: Told['videos']): string =>
+  [
+    ...(ofEvent ? [`It shows a video:\npnpm operator take-video ${eventId}`] : []),
+    ...greetings.map(({ id, performer }) => `It shows a greeting from ${performer}:\npnpm operator take-greeting ${eventId} ${id}`),
+  ].join('\n');
 
 const REASONS: Record<ReportReason, string> = {
   not_real: 'It is not real.',

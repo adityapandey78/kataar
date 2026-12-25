@@ -57,6 +57,9 @@ const envSchema = z
     MEDIA_PUBLIC_BUCKET: z.string().min(1).default('media'),
     /** The public bucket as browsers reach it: a domain of its own, so that no cookie of ours goes there. */
     MEDIA_PUBLIC_URL: z.url().regex(/[^/]$/).optional(),
+    // The programs the worker makes videos with. Without a setting: `ffmpeg` and `ffprobe` as the machine finds them. Without them, videos are off and pictures work.
+    FFMPEG_PATH: z.string().min(1).optional(),
+    FFPROBE_PATH: z.string().min(1).optional(),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === 'production' && env.SUPPORT_EMAIL === LOCAL_SUPPORT_EMAIL) {

@@ -3,7 +3,12 @@ import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
 /** One after the other, with stores of their own: a worker takes the messages and mails of every organization, and our own figures count all of them. */
-const ALONE = { worker: ['test/worker.test.ts'], trust: ['test/trust.e2e.test.ts', 'test/figures.e2e.test.ts', 'test/places-back.e2e.test.ts'] };
+const ALONE = {
+  worker: ['test/worker.test.ts'],
+  trust: ['test/trust.e2e.test.ts', 'test/figures.e2e.test.ts', 'test/places-back.e2e.test.ts'],
+  // Each has a clock of its own, and there is one queue: the worker of the one would delete what the other sends
+  videos: ['test/videos.e2e.test.ts', 'test/greetings.e2e.test.ts', 'test/make-video.test.ts'],
+};
 /** Starting a container takes seconds, and minutes on a machine that is busy with something else. */
 const withContainers = { globalSetup: ['./test/global-setup.ts'], testTimeout: 60_000, hookTimeout: 600_000 };
 

@@ -16,6 +16,7 @@ import { classify } from '@/modules/catalog/domain/event-rules.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { lockSeries } from '@/modules/catalog/services/setups.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
+import { VideosService } from '@/modules/media/services/videos.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
 type Event = typeof events.$inferSelect;
@@ -32,6 +33,7 @@ export class RulingsService {
     private readonly audit: AuditService,
     private readonly rooms: RoomsService,
     private readonly pictures: PicturesService,
+    private readonly videos: VideosService,
     private readonly people: PeopleService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -93,6 +95,17 @@ export class RulingsService {
       const meant = all.filter((one) => one.id === of.toLowerCase() || asRead(one.name) === asRead(of));
       if (meant.length === 0) throw new NotFoundException(all.length === 0 ? 'Nobody on this event has a picture' : `Nobody of this name has a picture on this event. These have one: ${all.map(plain).map((one) => `${one.name} (${one.id})`).join(', ')}`);
       for (const pictureId of new Set(meant.map((one) => one.pictureId))) await this.takeDown(tx, orgId, pictureId);
+    });
+  }
+
+  /** The same for its video. Greetings of performers are taken down one by one (`GreetingsService.takeDown`). */
+  async takeVideo(eventId: string): Promise<void> {
+    await this.rule(eventId, async (tx, { id, orgId, videoId }) => {
+      if (videoId === null || id !== eventId) return;
+      await this.videos.takeDown(tx, orgId, videoId);
+      for (const event of await tx.select().from(events).where(eq(events.videoId, videoId))) {
+        await this.change(tx, event, { videoId: null, videoWords: null }, 'event.video_changed', { videoId: null, videoBefore: videoId });
+      }
     });
   }
 

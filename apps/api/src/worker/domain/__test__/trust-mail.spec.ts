@@ -20,6 +20,7 @@ const told: Told = {
   seller: { legalName: 'Rang Concerts LLP', phone: '+91 98765 43210', email: 'office@rang.test' },
   check: { state: 'waiting', reason: null },
   event,
+  videos: { ofEvent: false, greetings: [] },
   holder: { tickets: 2, totalMinor: 299_900, currency: 'INR' },
   waiter: { places: 2, stopCode: 'c0de' },
   report: { id: 'r1', reason: 'not_real', details: 'The venue does not know it.', email: 'asha@example.test', answer: null, answerText: null },
@@ -116,5 +117,12 @@ describe('a mail about a report', () => {
 
   it('tells us what to type next', () => {
     expect(trustMail('kataar.report', told)?.text).toContain('pnpm operator stop e1');
+  });
+
+  it('names the videos of the event, each with the way to take it down', () => {
+    expect(trustMail('kataar.report', told)?.text).not.toContain('It shows');
+    const text = trustMail('kataar.report', { ...told, videos: { ofEvent: true, greetings: [{ id: 'g1', performer: 'Asha' }] } })?.text;
+    expect(text).toContain('It shows a video:\npnpm operator take-video e1');
+    expect(text).toContain('It shows a greeting from Asha:\npnpm operator take-greeting e1 g1');
   });
 });

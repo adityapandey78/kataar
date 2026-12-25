@@ -9,6 +9,7 @@ import { plain } from '@/common/mail/plain.js';
 import { ENV, type Env } from '@/config/env.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
+import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 import { ReportsService } from '@/modules/trust/services/reports.service.js';
 import type { Command } from '@/operator/domain/command.js';
@@ -30,6 +31,7 @@ export class OperatorService {
     private readonly checks: ChecksService,
     private readonly reports: ReportsService,
     private readonly rulings: RulingsService,
+    private readonly greetings: GreetingsService,
     private readonly figures: FiguresService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -65,6 +67,12 @@ export class OperatorService {
       case 'take-picture':
         await this.rulings.takePicture(command.eventId, command.of);
         return 'No event of theirs shows that picture any more, or can choose it again. Its files are deleted in an hour.';
+      case 'take-video':
+        await this.rulings.takeVideo(command.eventId);
+        return 'Its video is gone from every event of theirs. Nobody can show it any more, and its files are deleted in an hour.';
+      case 'take-greeting':
+        await this.greetings.takeDown(command.eventId, command.greetingId);
+        return 'That greeting is gone from its event, and its files are deleted in an hour.';
       case 'move':
         await this.rulings.move(command.eventId, command.type);
         return `It is one of our ${command.type} now.`;

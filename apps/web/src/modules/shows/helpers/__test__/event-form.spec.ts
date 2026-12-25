@@ -20,6 +20,7 @@ const form: EventForm = {
   tickets: { a: { name: 'Floor', price: '1,800' }, b: { name: 'Sides', price: '900.50' }, c: { name: 'sides ', price: '900.5' } },
 };
 const PICTURE = { id: 'p', width: 800, height: 1000, sizes: [], shareUrl: '' };
+const VIDEO = { id: 'f', width: 1280, height: 720, seconds: 42, url: '', stillUrl: '' };
 const entry = <T extends { name: string; pictureId: string | null }>({ pictureId, ...rest }: T) => ({ ...rest, id: rest.name, picture: pictureId === null ? null : { ...PICTURE, id: pictureId } });
 /** The draft the API keeps of what it was sent. */
 const savedAs = (body: EventBody): Setup => ({
@@ -28,6 +29,7 @@ const savedAs = (body: EventBody): Setup => ({
   performers: body.performers.map(entry),
   sponsors: body.sponsors.map(entry),
   poster: body.posterId === null ? null : { ...PICTURE, id: body.posterId },
+  video: body.videoId === null ? null : { ...VIDEO, id: body.videoId, words: body.videoWords },
   type: body.type ?? null,
   suggestedType: body.suggestedType ?? null,
   category: 'other',
@@ -56,6 +58,18 @@ const savedAs = (body: EventBody): Setup => ({
 });
 const later = (opensDate: string | null, opensTime: string | null) => ({ opensLater: true, opensDate, opensTime });
 const openingWrong = (opening: Parameters<typeof openingErrors>[0]) => openingErrors(opening, startOf(form, 'Asia/Kolkata'), 'Asia/Kolkata', now);
+
+describe('the video of an event', () => {
+  it('is sent with what is said in it, and comes back as it was', () => {
+    const body = toBody({ ...form, video: VIDEO, videoWords: ' See you. ' }, venue);
+    expect(body).toMatchObject({ videoId: 'f', videoWords: 'See you.' });
+    expect(fromSetup(savedAs(body), venue)).toMatchObject({ video: { id: 'f' }, videoWords: 'See you.' });
+  });
+
+  it('is left out by saying so, and not by saying nothing', () => {
+    expect(toBody(form, venue)).toMatchObject({ videoId: null, videoWords: null });
+  });
+});
 
 describe('what a buyer has to know', () => {
   const said = { ...form, minAge: ' 18 ', languages: ['hi', 'en'] as const, terms: ' No re-entry. ' };
@@ -243,6 +257,8 @@ describe('what the API is sent', () => {
       startsAt: '2027-01-10T14:00:00.000Z',
       endsAt: '2027-01-10T17:00:00.000Z',
       posterId: null,
+      videoId: null,
+      videoWords: null,
       holdTtlSeconds: 480,
       maxTicketsPerHold: 10,
       maxTicketsPerPerson: 10,

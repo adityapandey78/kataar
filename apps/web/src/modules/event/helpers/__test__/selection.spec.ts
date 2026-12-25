@@ -19,6 +19,8 @@ const event: EventDetails = {
   cancelled: false,
   category: 'music',
   type: null,
+  video: null,
+  greetings: [],
   description: null,
   minAge: null,
   languages: [],

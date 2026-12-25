@@ -17,7 +17,7 @@ export type WhichDates = 'coming' | undefined;
 
 const pathOf = (eventId: string) => `/v1/events/${encodeURIComponent(eventId)}`;
 /** What is changed about an event, for one date or for all that are coming. */
-const partOf = (eventId: string, part: string, which?: WhichDates) => `${pathOf(eventId)}${part}${which ? `?dates=${which}` : ''}`;
+export const partOf = (eventId: string, part: string, which?: WhichDates) => `${pathOf(eventId)}${part}${which ? `?dates=${which}` : ''}`;
 
 /** Whoever asks again because an answer was lost is refused for what the first try has done. That is what they wanted, and no failure, unless sales were closed since. */
 const unlessOnSale = (eventId: string, code: string) => async (error: unknown) => {

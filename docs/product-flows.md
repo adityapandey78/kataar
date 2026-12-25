@@ -287,6 +287,8 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 - **An event on several dates** has "Choose your date" under the one date, or "Choose your Saturday" when all of them are one: a small ticket for each, "Sat 2 Jan", with what is left on it, in a row that can be pushed sideways, and "All {n} dates" for a long one. The page belongs to the date in its address, and choosing another changes it in place, with the tickets
   that were picked. If the other date has fewer places, it says so: "Sat 9 Jan has fewer places left", "1 of your 3 places is still picked. Choose others, or another date." Two times on one day are chosen after the day, under "Choose a time". A date that does not load leaves the page as it was.
   A date at another venue says "Tue 22 Jan is at another venue", and nothing is picked. Under the dates stand the season passes, each an event with a page of its own. `/<store>/series/<id>` leads to the next date with places: the address for a printed poster.
+- After "About": **the video**, if there is one. Its still picture with one button, "Play, 0:42". Nothing loads and nothing plays before that is pressed. Then our own controls: play and pause, where it is, the time, sound, full screen. It pauses when it leaves the screen, when the tab is hidden and when another one plays. Under it "What is said", folded, if the organizer wrote it down. It does not come: "This video did not load. Check your connection, then try again.", with "Try again".
+- After that: **"A greeting"**, or "Greetings", each with the performer's name and the same player. Greetings of a series stand on every date that names their performer. With a waiting room, video and greetings stand after the places, as "About" does.
 - Under them, if the organizer gave either: "From 18 years. In Hindi and English", in one line, because it decides whether to read on.
 - After about: **"On stage"**, the performers in the order of the bill, each with a picture or a small drawn sheet, the name, and what they do. From seven names on six stand there, and "Show all 12 names" opens the rest. Left out when nobody is named.
 - **Outings, classes and exhibitions** say more. Under date and venue an outing has its level in strokes, how long it takes and the youngest age, and from "Needs fitness" on "Trouble with heart, lungs or knees, or pregnant? Ask your doctor and the organizer before you book." An exhibition has "Open" with its hours and "One ticket, any one day you like."
@@ -431,6 +433,15 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 | Razorpay says it was paid, and its signed message has not reached us | "Confirming your payment", "Razorpay says you have paid, and we are waiting for its confirmation. Do not pay again. This page changes by itself." No button |
 | The same after 30 seconds | "Still waiting for Razorpay. You can close this page. If the payment came in time, your tickets are in My tickets and in your email. If it came too late, you get all of it back." |
 | Any page broke | "This page did not load", "Something went wrong on our side. Tickets you have bought are safe. If you are holding tickets, their clock keeps running, so try again now." |
+
+#### 2.4.5 The page behind a performer's link (`/greeting/<token>`)
+
+For somebody without an account, most often on a phone. In no list and in no search engine.
+
+- "A greeting for {event}", "{performer}, {organizer} asks you for a short video. Say hello to the people who are coming.", when and where it is, that the organizer looks at it first and then anybody can see it, to use only one's own pictures and music, and until when the link is good. One field, "Your video".
+- **Sent:** "Thank you", "We have your video, {performer}, and prepare it now. That takes a minute or two, and you can close this page." Then "Your video is there, {performer}." Opened again, it says the same. Who wants it back asks the organizer, or Kataar's support, whose address stands there. When the page hears nothing after that, "Thank you" stays.
+- **We cannot use the file:** the form is back with the reason, and the link is still good. Only when preparing it took too long is the link used up: "We could not use your video", and to ask for a new link.
+- **The link ran out, was taken back, or the event is over, cancelled or stopped:** "This link is over", with one sentence why.
 
 ### 2.5 My tickets (`/tickets`)
 
@@ -588,6 +599,8 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 5a | Poster | "Drawn by us" or "Your own picture". "Change" opens the field of step 1 (3.7) in place (`catalog.write`), also while it sells. Not for a draft | any |
+| 5b | Video | The player as buyers have it, or "No video yet". "Change" opens the field of step 1 (3.7) in place, also while it sells. Taking it away can be undone from the slip of paper, unless it was taken from all coming dates. Not for a draft | `catalog.write` |
+| 5c | Greetings from performers | Also for a draft. "Who should send a greeting?", a list of who is on stage, and "Make a link", which shows the link once. With nobody on stage: "Name who is on stage first." Then a row for each: "Has a link, good until 1 Jan 2027, 2:10 pm" with "Take back", "Has sent a video. We are preparing it.", or "Asha sent a greeting", "Only you see it so far.", with the player, "What is said in it", "Show it" and "Do not use it", which asks first. Shown ones have "Save" and "Stop showing it". In a series "On every date that names Asha". Once the event is cancelled only "Do not use it" is left | `catalog.write` |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
 | 6.1 | On stage | Who is on stage and who supports it, by name, or "Nobody named yet". "Change" opens the two lists of step 1 (3.7) in place (`catalog.write`), also while it sells. Whoever has a ticket already is not told. Not for a draft | any |
 | 6a | What it is | "Garba night", or the organizer's own word. "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
@@ -727,6 +740,7 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Ends at | time picker. For one date three hours after the start is filled in, until somebody chooses. A time before 6 in the morning belongs to the night of the day before | needed, after the start | Choose when it ends. / It ends before it starts. Check the time. |
 | Doors open, "optional" | time picker, and "Clear" once it is set. A time later than the start's is that of the evening before | at most 12 hours before the start | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
 | Poster, "optional" | a file, chosen or dropped, with the poster as it is beside it. While it is sent: how much of it is gone, then "Checking your picture", and "Stop". It goes on during the next steps, and saving waits for it. Hint "JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.", or that a small one is shown at its own size | JPEG, PNG or WebP, 10 MB | This file is not a picture we can use. Send a JPEG, PNG or WebP. / This file is larger than 10 MB. |
+| Video, "optional" | a file, chosen or dropped. While it is sent: how much of it is gone, then "Being prepared. This takes a minute or two", and "Stop". Then the player, "What is said in it", and "Take the video away" with Undo. Hint "MP4, MOV or WebM, at most 60 seconds and 200 MB. Last year's evening, or a trailer. It never plays by itself." Saving waits for it | MP4, MOV or WebM, 60 seconds, 200 MB | This file is not a video we can use. Send an MP4, MOV or WebM. / This video is longer than 60 seconds. Cut it, and choose it again. / This file is larger than 200 MB. Save it smaller, 1080p is plenty, and choose it again. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
 | How hard is it? | four cards, each with the sentence buyers read: "For everyone", "Easy", "Needs fitness", "Needs experience". For a class "Who is it for?": "Beginners welcome", "Some practice", "Advanced" | only for outings and classes. The listing check asks an outing for it | |
 | What is included? / What is not included? / What should people bring? | text, split at commas | only for outings and classes. 20 things at most, 80 characters each | Use at most 20 of them. / Use at most 80 characters for each. Commas separate them. |
@@ -735,7 +749,7 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Indoors, outdoors or both? | three chips, as usual for its type until somebody chooses | | |
 | Is it for children? | Yes, No, as usual for its type. Hint "Made for them, not only allowed." | | |
 | Who is on stage?, optional | "Add a performer": name (80), what they do (80), a picture. Buttons move one up or down in the bill, and "Remove" has an "Undo". 30 at most | each name once | Two fields say the same name. / Type the name, or remove it. |
-| Who supports it?, optional | "Add a sponsor": the same, and their page. "https://" is added when it was left out. 12 at most. Under both, once somebody is named: "Add only names and pictures you have permission to use, from the person or whoever speaks for them." | `https` | Use a whole address, such as https://example.com. |
+| Who supports it?, optional | "Add a sponsor": the same, and their page. "https://" is added when it was left out. 12 at most. Under both, once somebody is named: "Add only names and pictures you have permission to use, from the person or whoever speaks for them.", and once performers were saved: "A performer who is removed takes their greeting along." | `https` | Use a whole address, such as https://example.com. |
 | Youngest age | a number, hint "Buyers read it before they pay.", and under it the chip "All ages may come", which empties it. With neither, buyers read "All ages" and the listing check goes on asking | 1 to 99 | Use a number from 1 to 99. |
 | In which language? | 19 languages as chips, hint "More than one is fine. For music without words, leave it empty." | 5 at most | |
 | Terms, "optional" | text area, 4,000, hint "What may be brought in, whether people may go out and come back, what happens when it rains." | at most 4,000 | Use at most 4,000 characters. |
@@ -1060,6 +1074,8 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `event.cancelled` | cancelled {event} |
 | | `event.opening_changed` | changed when sales open for {event} |
 | | `event.description_changed` | changed the description of {event} |
+| | `event.video_changed` | changed the video of {event}, or took it away |
+| | `greeting.asked`, `greeting.arrived`, `greeting.changed`, `greeting.removed` | made a link for a greeting from {performer}, received a greeting from {performer} (Kataar), showed or hid it, removed it or its link |
 | | `event.type_changed` | changed what {event} is |
 | | `event.people_changed` | changed who is on stage or supports {event}, or, when Kataar did it, took a picture next to a name off {event} |
 | | `event.rules_changed` | changed the age, the languages or the terms of {event} |
@@ -1144,6 +1160,10 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | `PUT /v1/events/:id/rules` | `catalog.write`, writes `event.rules_changed` | exists, also while on sale. `minAge`, `languages`, `terms` |
 | `PUT /v1/events/:id/visit` | `catalog.write`, writes `event.visit_changed` | exists, also while on sale. `level`, `included`, `notIncluded`, `bring`, `weather`, `openingHours`, `setting`, `forChildren`. What is left out stays, and null takes back |
 | `GET`, `PUT /v1/organizer-profile` | any member reads, `organization.update` saves, so no API key can | exists. Legal name, address, email, phone, GSTIN |
+| `POST /v1/videos`, `POST /v1/videos/:id/sent`, `GET /v1/videos/:id` | `catalog.write` | exist, as for pictures. 503 `media.videos_off` where videos are switched off |
+| `PUT /v1/events/:id/video` | `catalog.write`, writes `event.video_changed` | exists, also while on sale. `videoId`, `words`; `?dates=coming` for a series |
+| `GET`, `POST /v1/events/:id/greetings`, `PUT`, `DELETE /v1/greetings/:id` | `catalog.write` | exist. `POST` answers the link, and no other answer has it. It takes `performerId`, one of the event's `performers`, else 422 `greeting.not_on_stage`. `PUT` takes `shown`, `onAllDates` and `words`, and answers 409 `event.cancelled` after cancelling |
+| `GET /v1/greeting-links/:token`, `POST .../videos`, `POST .../videos/:id/sent` | whoever has the link | exist, and are not in the public description. 404 for a link that is unknown or was taken back. 422 `greeting.link_expired`, `greeting.event_over`, `greeting.event_off`, `greeting.too_many_tries`, 409 `greeting.link_used` |
 | `PUT /v1/events/:id/type` | `catalog.write` | exists, also while on sale. `type`, or `suggestedType` when none fits; answers the event |
 | `POST /v1/events/:id/cancel` | `catalog.write` and `order.refund`, people only, writes `event.cancelled` | exists. 202 with the event. 403 `event.cancel_needs_person`, 409 `event.not_published`, `event.over`, `series.cancel_pass_first` with `details.passId` |
 | `GET /v1/events/:id/cancellation` | `order.read` | exists. Whom it reaches, how far the refunds are, what was paid outside Kataar, and `passFirst` |

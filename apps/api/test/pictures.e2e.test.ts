@@ -8,6 +8,7 @@ import { DB, type Db } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { FileQueue } from '@/worker/services/file-queue.js';
 import { PictureChecker } from '@/worker/services/picture-checker.js';
 import { eventually } from '@test/checkout-driver.js';
 import { eventFor, smallTheatre, type VenueResponse } from '@test/fixtures.js';
@@ -28,7 +29,8 @@ describe('pictures (e2e)', () => {
   /** The part of the worker that checks pictures, on this storage or on one that is down. */
   const startChecker = (env: object = storage.env) => {
     const stopping = new AbortController();
-    const checker = new PictureChecker(t.clock, t.app.get<Db>(DB), t.app.get(TenantDb), new MediaStorage({ ...testEnv(), ...env }));
+    const itsStorage = new MediaStorage({ ...testEnv(), ...env });
+    const checker = new PictureChecker(new FileQueue(t.clock, t.app.get<Db>(DB), t.app.get(TenantDb), itsStorage), itsStorage);
     const run = checker.run(stopping.signal);
     const started = { stop: () => { stopping.abort(); return run; } };
     running.push(started);
@@ -312,7 +314,7 @@ describe('pictures (e2e)', () => {
   it('ends at a number for each organization, which has room for a hundred full bills', async () => {
     expect(MAX_FILES_PER_ORGANIZATION).toBeGreaterThanOrEqual(100 * (1 + MAX_PERFORMERS + MAX_SPONSORS));
     const collector = await createOrganizer(t, 'collector');
-    await ownerQuery('insert into media_files (org_id, created_at) select $1, now() from generate_series(2, $2::int)', [collector.orgId, MAX_FILES_PER_ORGANIZATION]);
+    await ownerQuery('insert into media_files (org_id, created_at) select $1, $3 from generate_series(2, $2::int)', [collector.orgId, MAX_FILES_PER_ORGANIZATION, t.clock.now().toISOString()]);
     expect((await collector.api('POST', '/v1/pictures', { type: 'image/png', bytes: 1 })).statusCode).toBe(201);
     expect(said(await collector.api('POST', '/v1/pictures', { type: 'image/png', bytes: 1 }))).toEqual([422, 'media.too_many']);
   });

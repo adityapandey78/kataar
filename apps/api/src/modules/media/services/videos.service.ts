@@ -1,0 +1,99 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { Redis } from 'ioredis';
+import type { NewVideo, VideoFile } from '@kataar/shared';
+import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
+import { VIDEOS_ARE_ON } from '@/common/constants/media.js';
+import type { Tx } from '@/common/db/db.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { describeError } from '@/common/errors/describe-error.js';
+import { UnavailableError } from '@/common/errors/domain-error.js';
+import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Principal } from '@/common/types/principal.js';
+import { assertCan } from '@/modules/auth/helpers/permissions.js';
+import type { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
+import { FilesService, type MediaRow } from '@/modules/media/services/files.service.js';
+
+/** Videos on their way in, as pictures are. The worker makes each anew, if it has the programs for it. */
+@Injectable()
+export class VideosService {
+  private readonly logger = new Logger('Videos');
+
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly storage: MediaStorage,
+    private readonly files: FilesService,
+    @Inject(VALKEY) private readonly valkey: Redis,
+  ) {}
+
+  /** Before somebody sends 200 MB that nobody could open. */
+  async assertOn(): Promise<void> {
+    this.storage.assertOn();
+    if (!(await this.areOn())) throw new UnavailableError('media.videos_off', 'Videos are switched off here. Pictures and everything else work.');
+  }
+
+  private async areOn(): Promise<boolean> {
+    try {
+      assertConnected(this.valkey);
+      return (await this.valkey.exists(VIDEOS_ARE_ON)) > 0;
+    } catch (error) {
+      this.logger.warn(`Nobody can say whether videos are on: ${describeError(error)}`);
+      throw new UnavailableError('media.videos_unknown', 'We cannot take a video this minute. Nothing was changed. Try again in a moment.');
+    }
+  }
+
+  async create(principal: Principal, input: NewVideoDto): Promise<NewVideo> {
+    assertCan(principal, 'catalog.write');
+    await this.assertOn();
+    return this.expect(await this.tenantDb.withTenant(principal.orgId, (tx) => this.place(tx, principal.orgId)), input);
+  }
+
+  async sent(principal: Principal, id: string): Promise<VideoFile> {
+    assertCan(principal, 'catalog.write');
+    this.storage.assertOn();
+    return this.tenantDb.withTenant(principal.orgId, (tx) => this.arrived(tx, principal.orgId, id));
+  }
+
+  async get(principal: Principal, id: string): Promise<VideoFile> {
+    assertCan(principal, 'catalog.write');
+    this.storage.assertOn();
+    return this.tenantDb.withTenant(principal.orgId, (tx) => this.find(tx, id));
+  }
+
+  // The rest is for other modules, which have checked who asks
+
+  place(tx: Tx, orgId: string): Promise<string> {
+    return this.files.place(tx, orgId, 'video');
+  }
+
+  /** What its sender is told about a place: the address to send the video to. */
+  async expect(id: string, { type, bytes }: NewVideoDto): Promise<NewVideo> {
+    return { id, status: 'waiting', problem: null, video: null, upload: await this.files.upload('video', id, type, bytes) };
+  }
+
+  async arrived(tx: Tx, orgId: string, id: string): Promise<VideoFile> {
+    return this.told(await this.files.arrived(tx, orgId, 'video', id));
+  }
+
+  async find(tx: Tx, id: string): Promise<VideoFile> {
+    return this.told(await this.files.find(tx, 'video', id));
+  }
+
+  /** For somebody who is about to show it. */
+  async take(tx: Tx, id: string): Promise<void> {
+    await this.files.take(tx, 'video', id);
+  }
+
+  letGo(tx: Tx, orgId: string, id: string): Promise<void> {
+    return this.files.letGo(tx, orgId, 'video', id);
+  }
+
+  takeDown(tx: Tx, orgId: string, id: string): Promise<void> {
+    return this.files.takeDown(tx, orgId, 'video', id);
+  }
+
+  private told(file: MediaRow): VideoFile {
+    // `find` leaves out what is removed, and the worker writes only the problems of a video beside one
+    const { id, status, problem } = file as MediaRow & Pick<VideoFile, 'status' | 'problem'>;
+    return { id, status, problem, video: status === 'ready' ? this.storage.video(file) : null };
+  }
+}
