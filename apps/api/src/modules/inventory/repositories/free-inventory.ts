@@ -145,11 +145,9 @@ export const takeFromOneBucket = async (
     return null;
   }
 
-  await tx
-    .update(gaBuckets)
-    .set({ held: sql`${gaBuckets.held} + ${line.quantity}` })
-    .where(eq(gaBuckets.id, bucket.id));
-  return [{ bucketId: bucket.id, quantity: line.quantity }];
+  const allocation = { bucketId: bucket.id, quantity: line.quantity };
+  await addHeldPlaces(tx, allocation);
+  return [allocation];
 };
 
 /**
@@ -182,10 +180,15 @@ export const takeAcrossBuckets = async (
   }
 
   for (const part of allocation) {
-    await tx
-      .update(gaBuckets)
-      .set({ held: sql`${gaBuckets.held} + ${part.quantity}` })
-      .where(eq(gaBuckets.id, part.bucketId));
+    await addHeldPlaces(tx, part);
   }
   return allocation;
+};
+
+/** To a bucket that this transaction has locked. */
+const addHeldPlaces = async (tx: Tx, { bucketId, quantity }: BucketAllocation): Promise<void> => {
+  await tx
+    .update(gaBuckets)
+    .set({ held: sql`${gaBuckets.held} + ${quantity}` })
+    .where(eq(gaBuckets.id, bucketId));
 };

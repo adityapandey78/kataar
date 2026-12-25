@@ -1,8 +1,10 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { sumBy } from 'es-toolkit';
 import {
   type AvailabilityState,
   type EventAvailability,
+  SECOND_MS,
   type SeatMap,
   SECTION_KIND,
 } from '@kataar/shared';
@@ -22,13 +24,14 @@ import {
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
-import { openTickets } from '@/modules/inventory/domain/batches.js';
+import { countOpenTickets } from '@/modules/inventory/domain/batches.js';
 import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { currentOpening } from '@/modules/inventory/domain/sales-windows.js';
-import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
-import { batchesByType } from '@/modules/inventory/repositories/batches.js';
+import { countFreeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
+import { loadBatchesByType } from '@/modules/inventory/repositories/batches.js';
 import { stockBatches } from '@/modules/inventory/services/set-batches.js';
+import type { Opening } from '@/modules/inventory/types/domain.js';
 
 @Injectable()
 export class InventoryService {
@@ -76,82 +79,71 @@ export class InventoryService {
   }
 
   /** The opening that counts now, and how many places are on sale then: of the batches that are open, or of the one that is next. Between two batches nothing is, and then it opens again. */
-  async openingOf(
+  async loadOpening(
     orgId: string,
     eventId: string,
     { salesOpenAt, holdTtlSeconds }: { salesOpenAt: Date | null; holdTtlSeconds: number },
-  ): Promise<{ at: Date | null; isFirst: boolean; placesLeft: number }> {
+  ): Promise<Opening & { placesLeft: number }> {
     const now = this.clock.now();
-    const { sections } = await this.availability(orgId, eventId);
+    const { sections } = await this.loadAvailability(orgId, eventId);
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const types = await batchesByType(tx, eventId, now);
-      const opening = currentOpening(salesOpenAt, [...types.values()], now, holdTtlSeconds * 1000);
-      const isCounted = [...types.values()].flat().some(({ quantity }) => quantity !== null);
-      const free = isCounted ? await freeInBatches(tx, eventId) : new Map<string, number>();
-      const then = opening.at && opening.at > now ? opening.at : now;
-      const typeOf = new Map(
-        (await tx.select().from(eventSections).where(eq(eventSections.eventId, eventId))).map(
-          (section) => [section.sectionId, section.ticketTypeId],
-        ),
-      );
-      const freeOf = (typeId: string) =>
-        sections.reduce(
-          (sum, { sectionId, available }) =>
-            sum + (typeOf.get(sectionId) === typeId ? available : 0),
-          0,
-        );
-      const placesLeft = [...types].reduce(
-        (sum, [id, batches]) =>
-          sum +
-          Math.min(
-            freeOf(id),
-            openTickets(batches, (batch) => free.get(batch.id) ?? 0, then),
-          ),
-        0,
-      );
+      const batchesByType = await loadBatchesByType(tx, eventId, now);
+      const types = [...batchesByType.values()];
+      const opening = currentOpening(salesOpenAt, types, now, holdTtlSeconds * SECOND_MS);
+      const isCounted = types.flat().some(({ quantity }) => quantity !== null);
+      const freeByBatch = isCounted
+        ? await countFreeInBatches(tx, eventId)
+        : new Map<string, number>();
+      const freeByType = await countFreeByType(tx, eventId, sections);
+
+      const sellsAt = opening.at && opening.at > now ? opening.at : now;
+      const placesLeft = sumBy([...batchesByType], ([typeId, batches]) => {
+        const tickets = countOpenTickets(batches, ({ id }) => freeByBatch.get(id) ?? 0, sellsAt);
+        return Math.min(freeByType.get(typeId) ?? 0, tickets);
+      });
       return { ...opening, placesLeft };
     });
   }
 
   /** How many seats `stockEvent` would write for these events together. */
-  async seatsOf(tx: Tx, eventIds: string[]): Promise<number> {
-    const [found] = await tx
+  async countSeats(tx: Tx, eventIds: string[]): Promise<number> {
+    const [counted] = await tx
       .select({ seats: sql<number>`count(*)`.mapWith(Number) })
       .from(eventSections)
       .innerJoin(venueSeats, eq(venueSeats.sectionId, eventSections.sectionId))
       .where(inArray(eventSections.eventId, eventIds));
-    return found!.seats;
+    return counted!.seats;
   }
 
   // For organizers. Buyers watch the live seat map (modules/realtime), which does not count seats per request.
-  availability(orgId: string, eventId: string): Promise<EventAvailability> {
+  loadAvailability(orgId: string, eventId: string): Promise<EventAvailability> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
       await assertEventExists(tx, eventId);
-      const reservedCounts = await tx
+      const reserved = await tx
         .select({
           sectionId: eventSeats.sectionId,
           capacity: sql<number>`count(*)`.mapWith(Number),
-          available: sql<number>`count(*) filter (where ${eventSeats.status} = 'available'
-            or (${eventSeats.status} = 'held' and ${eventSeats.holdExpiresAt} <= ${now}))`.mapWith(
-            Number,
-          ),
+          available: sql<number>`count(*) filter (where ${isFree(now)})`.mapWith(Number),
         })
         .from(eventSeats)
         .where(eq(eventSeats.eventId, eventId))
         .groupBy(eventSeats.sectionId);
-      const standingCounts = await gaCounts(tx, eventId);
+      const generalAdmission = await countPlaces(tx, eventId);
 
       const sections = [
-        ...reservedCounts.map((section) => ({ ...section, kind: SECTION_KIND.RESERVED })),
-        ...standingCounts.map((section) => ({ ...section, kind: SECTION_KIND.GENERAL_ADMISSION })),
+        ...reserved.map((section) => ({ ...section, kind: SECTION_KIND.RESERVED })),
+        ...generalAdmission.map((section) => ({
+          ...section,
+          kind: SECTION_KIND.GENERAL_ADMISSION,
+        })),
       ].toSorted((a, b) => a.sectionId.localeCompare(b.sectionId));
       return { eventId, sections };
     });
   }
 
   /** The venue's sections with their rows by seat index, and where they sit on its map. Only the places on the map can change once the event is published. */
-  seatMap(orgId: string, eventId: string): Promise<SeatMap> {
+  loadSeatMap(orgId: string, eventId: string): Promise<SeatMap> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [venue] = await tx
         .select({ stage: venues.stage })
@@ -178,7 +170,7 @@ export class InventoryService {
         .orderBy(sql`min(${eventSeats.seatIndex})`);
       const rowsBySection = Map.groupBy(rows, (row) => row.sectionId);
       return {
-        seatCount: rows.reduce((sum, row) => sum + row.seats, 0),
+        seatCount: sumBy(rows, (row) => row.seats),
         stage: venue?.stage ?? null,
         sections: sections.map(({ id, placement }) => ({
           id,
@@ -194,7 +186,7 @@ export class InventoryService {
   }
 
   /** The seat ids to hold, for one section in seat index order. */
-  sectionSeatIds(orgId: string, eventId: string, sectionId: string) {
+  loadSeatIds(orgId: string, eventId: string, sectionId: string) {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const seats = await tx
         .select({ seatId: eventSeats.seatId, index: eventSeats.seatIndex })
@@ -210,13 +202,14 @@ export class InventoryService {
   }
 
   /** One character per seat in index order, '1' for free. */
-  freeSeats(orgId: string, eventId: string): Promise<string> {
+  loadFreeSeats(orgId: string, eventId: string): Promise<string> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [row] = await tx
         .select({
-          free: sql<string | null>`string_agg(case when ${eventSeats.status} = 'available'
-            or (${eventSeats.status} = 'held' and ${eventSeats.holdExpiresAt} <= ${now}) then '1' else '0' end, '' order by ${eventSeats.seatIndex})`,
+          free: sql<
+            string | null
+          >`string_agg(case when ${isFree(now)} then '1' else '0' end, '' order by ${eventSeats.seatIndex})`,
         })
         .from(eventSeats)
         .where(eq(eventSeats.eventId, eventId));
@@ -225,10 +218,10 @@ export class InventoryService {
   }
 
   /** Places left per general admission section, and the batches without a ticket left. */
-  remainingPlaces(orgId: string, eventId: string): Promise<Omit<AvailabilityState, 'seats'>> {
+  loadRemainingPlaces(orgId: string, eventId: string): Promise<Omit<AvailabilityState, 'seats'>> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const sections = await gaCounts(tx, eventId);
-      const full = await tx
+      const sections = await countPlaces(tx, eventId);
+      const fullBatches = await tx
         .select({ id: ticketBatches.id })
         .from(ticketBatches)
         .where(and(eq(ticketBatches.eventId, eventId), isNotNull(ticketBatches.fullAt)))
@@ -237,12 +230,12 @@ export class InventoryService {
         places: Object.fromEntries(
           sections.map((section) => [section.sectionId, section.available]),
         ),
-        fullBatches: full.map(({ id }) => id),
+        fullBatches: fullBatches.map(({ id }) => id),
       };
     });
   }
 
-  seats(orgId: string, eventId: string, sectionId: string) {
+  loadSeats(orgId: string, eventId: string, sectionId: string) {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
       await assertEventExists(tx, eventId);
@@ -268,8 +261,12 @@ export class InventoryService {
   }
 }
 
-/** Counts places in expired holds as taken until they are reclaimed. */
-const gaCounts = (tx: Tx, eventId: string) => {
+/** `isSeatFree` of the business rules, as a query asks it. */
+const isFree = (now: Date) =>
+  sql`(${eventSeats.status} = 'available' or (${eventSeats.status} = 'held' and ${eventSeats.holdExpiresAt} <= ${now}))`;
+
+/** Of each general admission section. Counts places in expired holds as taken until they are reclaimed. */
+const countPlaces = (tx: Tx, eventId: string) => {
   return tx
     .select({
       sectionId: gaBuckets.sectionId,
@@ -282,4 +279,23 @@ const gaCounts = (tx: Tx, eventId: string) => {
     .from(gaBuckets)
     .where(eq(gaBuckets.eventId, eventId))
     .groupBy(gaBuckets.sectionId);
+};
+
+/** What is free in the sections of each ticket type together. */
+const countFreeByType = async (
+  tx: Tx,
+  eventId: string,
+  sections: EventAvailability['sections'],
+): Promise<Map<string, number>> => {
+  const typeOfSections = await tx
+    .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId })
+    .from(eventSections)
+    .where(eq(eventSections.eventId, eventId));
+  const freeBySection = new Map(sections.map((section) => [section.sectionId, section.available]));
+  const freeByType = new Map<string, number>();
+  for (const { sectionId, ticketTypeId } of typeOfSections) {
+    const free = freeBySection.get(sectionId) ?? 0;
+    freeByType.set(ticketTypeId, (freeByType.get(ticketTypeId) ?? 0) + free);
+  }
+  return freeByType;
 };

@@ -6,8 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   commitmentTo,
   type Json,
-  noteKey,
-  type NotePurpose,
+  importTokenKey,
+  type TokenPurpose,
   positionOf,
   verifyToken,
   type RoomAdmission,
@@ -22,7 +22,7 @@ import { gateKeys } from '../src/keys.ts';
 import { Rooms } from '../src/rooms.ts';
 import { DRAW } from '../src/scripts.ts';
 
-const key = await noteKey('test-secret-of-at-least-32-characters');
+const key = await importTokenKey('test-secret-of-at-least-32-characters');
 const WEB_URL = 'http://localhost:3100';
 const MINUTE = 60_000;
 
@@ -68,7 +68,7 @@ const report = (change: Partial<RoomEvent> = {}) =>
   );
 
 const sign = (
-  purpose: NotePurpose,
+  purpose: TokenPurpose,
   buyerId: string,
   change: { eventId?: string; number?: number; until?: number } = {},
 ) =>

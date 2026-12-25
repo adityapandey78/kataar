@@ -34,29 +34,29 @@ export const freeHeldInventory = async (
   heldSeats: HeldSeats[],
   now: Date,
 ): Promise<number[]> => {
-  let freed: { seatIndex: number }[] = [];
+  let freedSeats: { seatIndex: number }[] = [];
   if (heldSeats.some((hold) => hold.seatIds.length > 0)) {
-    freed = await tx
+    freedSeats = await tx
       .update(eventSeats)
       .set({ status: SEAT_STATUS.AVAILABLE, holdId: null, holdExpiresAt: null })
       .where(seatsStillHeldBy(eventId, heldSeats))
       .returning({ seatIndex: eventSeats.seatIndex });
   }
   const holdIds = heldSeats.map((hold) => hold.id);
-  const places = await gaItemsOf(tx, holdIds);
+  const places = await loadHeldPlaces(tx, holdIds);
   // After everything that is only read: every buyer wants the few rows that count a batch
   await endBatchHolds(tx, holdIds, HELD_TICKETS_BECOME.FREE, now);
-  for (const item of places) {
+  for (const { bucketId, quantity } of places) {
     await tx
       .update(gaBuckets)
-      .set({ held: sql`${gaBuckets.held} - ${item.quantity}` })
-      .where(eq(gaBuckets.id, item.bucketId));
+      .set({ held: sql`${gaBuckets.held} - ${quantity}` })
+      .where(eq(gaBuckets.id, bucketId));
   }
-  return freed.map((seat) => seat.seatIndex);
+  return freedSeats.map((seat) => seat.seatIndex);
 };
 
-/** General admission places taken by the holds, one row per bucket, by section and then by bucket: the order in which every transaction locks them. */
-export const gaItemsOf = (tx: Tx, holdIds: string[]) => {
+/** The general admission places of these holds, one row per bucket, by section and then by bucket: the order in which every transaction locks them. */
+export const loadHeldPlaces = (tx: Tx, holdIds: string[]) => {
   return tx
     .select({
       bucketId: holdGaItems.bucketId,
@@ -72,7 +72,7 @@ export const gaItemsOf = (tx: Tx, holdIds: string[]) => {
 };
 
 /** What a ticket of each type costs in this hold: the price of the batch it is from, or that of the type. */
-export const pricesOf = async (
+export const loadTicketPrices = async (
   tx: Tx,
   eventId: string,
   holdId: string,

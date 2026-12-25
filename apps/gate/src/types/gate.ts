@@ -1,9 +1,9 @@
 import type { Redis } from 'ioredis';
-import type { NoteKey, RoomEvent } from '@kataar/shared';
+import type { HmacKey, RoomEvent } from '@kataar/shared';
 import type { RoomRefusal } from '../constants/room.ts';
 import type { Rooms } from '../rooms.ts';
 
-export interface Queue {
+export interface QueueState {
   /** Not called yet. */
   waiting: number;
   /** Choosing seats now. */
@@ -30,7 +30,10 @@ export interface Room {
 
 export type Admission = { until: number } | { refused: RoomRefusal };
 
-export interface Options {
+/** How many seconds an account has to wait before it may ask again. 0 when it may ask now, and then this counts as asking. */
+export type RequestLimiter = (buyerId: string) => number;
+
+export interface RoomsOptions {
   valkey: Redis;
   now(): number;
   onError(error: unknown): void;
@@ -38,7 +41,7 @@ export interface Options {
 
 export interface AppOptions {
   rooms: Rooms;
-  key: NoteKey;
+  key: HmacKey;
   webUrl: string;
   now(): number;
   isReady(): Promise<boolean>;

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assertBuyersCanHave,
-  bestBatch,
+  assertBatchOpenToBuyers,
+  findBestBatch,
   allowedChanges,
-  openTickets,
+  changesToCheck,
+  countOpenTickets,
 } from '@/modules/inventory/domain/batches.js';
 import type { Batch } from '@/modules/inventory/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
@@ -27,7 +28,7 @@ const [early, last] = [batch('Early bird', { quantity: 50 }), batch('Regular')];
 describe('how many tickets of a type are on sale', () => {
   const FREE: Record<string, number> = { 'Early bird': 7, Second: 20 };
   const open = (batches: Batch[], hour = 1) =>
-    openTickets(batches, ({ id }) => FREE[id]!, at(hour));
+    countOpenTickets(batches, ({ id }) => FREE[id]!, at(hour));
 
   it.each<[string, Batch[], number]>([
     ['any, without batches', [], Infinity],
@@ -64,13 +65,13 @@ describe('a batch that opens later', () => {
   ];
 
   it('waits, and somebody who wants too many of the open one hears that instead', () => {
-    expect(errorCode(() => assertBuyersCanHave(later, over('sold_out', 0), at(4)))).toBe(
+    expect(errorCode(() => assertBatchOpenToBuyers(later, over('sold_out', 0), at(4)))).toBe(
       'hold.between_batches',
     );
-    expect(errorCode(() => assertBuyersCanHave(later, over('too_few', 3), at(4)))).toBe(
+    expect(errorCode(() => assertBatchOpenToBuyers(later, over('too_few', 3), at(4)))).toBe(
       'hold.too_few_in_batch',
     );
-    expect(errorCode(() => assertBuyersCanHave(later, [], at(5)))).toBe('no-error');
+    expect(errorCode(() => assertBatchOpenToBuyers(later, [], at(5)))).toBe('no-error');
   });
 });
 
@@ -80,8 +81,8 @@ describe('what a type costs at best, before anything is locked', () => {
     batch('Regular', { priceMinor: 300 }),
   ];
   const best = (batches: Batch[], hour: number, isLastTry = false) => {
-    const { batch: found, over } = bestBatch(batches, { now: at(hour), isLastTry });
-    return [found.id, over.map(({ id, because }) => `${id} ${because}`)];
+    const { batch: found, skippedBatches } = findBestBatch(batches, { now: at(hour), isLastTry });
+    return [found.id, skippedBatches.map(({ id, because }) => `${id} ${because}`)];
   };
 
   it('is the first batch that is not over, and those before it say why they are', () => {
@@ -169,6 +170,28 @@ describe('what of a batch can still change', () => {
       'quantity_and_end',
       'times',
       'nothing',
+    ]);
+  });
+});
+
+describe('what of changed batches has to be looked at', () => {
+  const ended = {
+    name: 'Early bird',
+    priceMinor: 100,
+    opensAt: null,
+    endsAt: at(4),
+    quantity: null,
+  };
+
+  it('is not an end that nobody has changed, and nothing is asked of batches that are gone', () => {
+    const saved = [
+      { ...ended, mayChange: 'quantity_and_end' as const },
+      { ...ended, mayChange: 'all' as const },
+    ];
+    expect(changesToCheck(saved, [ended])).toEqual(['nothing', 'all']);
+    expect(changesToCheck(saved, [{ ...ended, endsAt: at(5) }])).toEqual([
+      'quantity_and_end',
+      'all',
     ]);
   });
 });

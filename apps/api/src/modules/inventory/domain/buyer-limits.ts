@@ -1,5 +1,5 @@
 import { subMilliseconds } from 'date-fns';
-import { HOLD_ERROR, HOUR_MS, SECOND_MS } from '@kataar/shared';
+import { HOLD_ERROR, HOUR_MS, plural, SECOND_MS } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
 
@@ -22,10 +22,10 @@ export const assertWithinPersonLimit = (
     return;
   }
   const left = Math.max(0, max - tickets);
-  let message = `You can take ${left} more ${left === 1 ? 'ticket' : 'tickets'} for this event.`;
-  if (left === 0) {
-    message = `You have ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'} for this event, the most for one person.`;
-  }
+  const message =
+    left === 0
+      ? `You have ${plural(tickets, 'ticket')} for this event, the most for one person.`
+      : `You can take ${plural(left, 'more ticket')} for this event.`;
   throw new ConflictError(HOLD_ERROR.PERSON_LIMIT, message, { max, left });
 };
 

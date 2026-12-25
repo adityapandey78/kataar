@@ -1,5 +1,5 @@
 import { Redis } from 'ioredis';
-import { noteKey } from '@kataar/shared';
+import { importTokenKey } from '@kataar/shared';
 import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { Rooms } from './rooms.ts';
@@ -15,7 +15,7 @@ const isReady = () =>
   );
 const app = await buildApp({
   rooms,
-  key: await noteKey(GATE_SECRET),
+  key: await importTokenKey(GATE_SECRET),
   webUrl: WEB_URL,
   now,
   isReady,

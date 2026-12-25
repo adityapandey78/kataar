@@ -36,7 +36,7 @@ export class RealtimeController {
   @Get('seatmap')
   @Header('cache-control', CACHE_MAP)
   async seatMap(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string) {
-    return this.inventory.seatMap(await this.stores.orgOfEvent(slug, eventId), eventId);
+    return this.inventory.loadSeatMap(await this.stores.findOrgOfEvent(slug, eventId), eventId);
   }
 
   @Get('sections/:sectionId/seats')
@@ -46,8 +46,8 @@ export class RealtimeController {
     @Param('eventId', UuidPipe) eventId: string,
     @Param('sectionId', UuidPipe) sectionId: string,
   ) {
-    return this.inventory.sectionSeatIds(
-      await this.stores.orgOfEvent(slug, eventId),
+    return this.inventory.loadSeatIds(
+      await this.stores.findOrgOfEvent(slug, eventId),
       eventId,
       sectionId,
     );
@@ -64,16 +64,17 @@ export class RealtimeController {
     if (this.live.viewerCount >= MAX_VIEWERS) {
       throw new ServiceUnavailableException('Too many viewers here; try again');
     }
-    const orgId = await this.stores.orgOfEvent(slug, eventId);
+    const orgId = await this.stores.findOrgOfEvent(slug, eventId);
     try {
       await this.live.prepare(orgId, eventId);
     } catch (error) {
       this.logger.warn(describeError(error));
       throw new ServiceUnavailableException('Live availability is not ready; try again');
     }
-    if (request.raw.destroyed) {
+    const hasLeftMeanwhile = request.raw.destroyed;
+    if (hasLeftMeanwhile) {
       return;
-    } // left while waiting
+    }
 
     // From here the response is written directly. Headers set so far (CORS) are kept.
     reply.hijack();

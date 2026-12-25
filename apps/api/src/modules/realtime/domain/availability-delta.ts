@@ -27,8 +27,14 @@ export const deltaBetween = (
     }
     for (let bit = 0; bit < 8; bit++) {
       const mask = 0x80 >> bit;
-      if (changed & mask) {
-        (now & mask ? delta.freed : delta.taken).push(byte * 8 + bit);
+      if ((changed & mask) === 0) {
+        continue;
+      }
+      const seatIndex = byte * 8 + bit;
+      if (now & mask) {
+        delta.freed.push(seatIndex);
+      } else {
+        delta.taken.push(seatIndex);
       }
     }
   }
@@ -40,10 +46,10 @@ export const deltaBetween = (
   if (before.fullBatches.join() !== after.fullBatches.join()) {
     delta.fullBatches = after.fullBatches;
   }
-  const unchanged =
-    delta.taken.length === 0 &&
-    delta.freed.length === 0 &&
-    Object.keys(delta.places).length === 0 &&
-    !delta.fullBatches;
-  return unchanged ? null : delta;
+  const hasChanged =
+    delta.taken.length > 0 ||
+    delta.freed.length > 0 ||
+    Object.keys(delta.places).length > 0 ||
+    delta.fullBatches !== undefined;
+  return hasChanged ? delta : null;
 };

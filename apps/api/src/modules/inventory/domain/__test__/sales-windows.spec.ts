@@ -2,6 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   currentOpening as openingWith,
+  openingForAdmission,
   salesWindowsOf,
 } from '@/modules/inventory/domain/sales-windows.js';
 import type { CountedBatch } from '@/modules/inventory/types/domain.js';
@@ -124,5 +125,20 @@ describe('when an event sells something', () => {
         },
       ),
     );
+  });
+});
+
+const openingFor = (types: CountedBatch[][], hour: number) =>
+  openingForAdmission({ salesOpenAt: at(1), holdTtlSeconds: 480 }, types, at(hour));
+
+describe('the opening that a turn has to be from', () => {
+  it('is that of the event without batches', () => {
+    expect(openingFor([], 5)).toEqual(at(1));
+  });
+
+  it('is that of a later batch from the moment it opens, and not before', () => {
+    const types = [[batch(null, 4), batch(8, null)]];
+    expect(openingFor(types, 6)).toEqual(at(1));
+    expect(openingFor(types, 8)).toEqual(at(8));
   });
 });

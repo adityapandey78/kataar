@@ -22,7 +22,7 @@ export class RoomsController {
     @Param('eventId', UuidPipe) eventId: string,
     @Headers(CHECK_HEADER) check?: string,
   ): Promise<RoomPass> {
-    return this.rooms.pass(buyer, eventId, check);
+    return this.rooms.issuePass(buyer, eventId, check);
   }
 }
 
@@ -36,6 +36,6 @@ export class EventRoomController {
     @CurrentPrincipal() principal: Principal,
     @Param('eventId', UuidPipe) eventId: string,
   ): Promise<RoomFigures> {
-    return this.rooms.figures(principal.orgId, eventId);
+    return this.rooms.loadFigures(principal.orgId, eventId);
   }
 }

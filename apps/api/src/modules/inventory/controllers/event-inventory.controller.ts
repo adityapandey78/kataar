@@ -20,7 +20,7 @@ export class EventInventoryController {
     @CurrentPrincipal() principal: Principal,
     @Param('eventId', UuidPipe) eventId: string,
   ) {
-    return this.inventory.availability(principal.orgId, eventId);
+    return this.inventory.loadAvailability(principal.orgId, eventId);
   }
 
   @Get('seats')
@@ -29,7 +29,7 @@ export class EventInventoryController {
     @Param('eventId', UuidPipe) eventId: string,
     @Query('sectionId', UuidPipe) sectionId: string,
   ) {
-    return this.inventory.seats(principal.orgId, eventId, sectionId);
+    return this.inventory.loadSeats(principal.orgId, eventId, sectionId);
   }
 
   @Post('holds')

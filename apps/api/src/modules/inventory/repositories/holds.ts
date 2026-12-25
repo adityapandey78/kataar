@@ -25,22 +25,21 @@ export const findActiveHold = async (tx: Tx, eventId: string, buyerId: string) =
 };
 
 /**
- * What a buyer has done at an event so far, without the hold that is active now. `turn` is when their turn in the waiting room
- * began, null for an event without one. `since` is from when on unpaid holds count.
+ * What a buyer has done at an event so far, without the hold that is active now. `turnBeganAt`: in the waiting room, null for an
+ * event without one.
  */
-export const buyerRecord = async (
+export const loadBuyerRecord = async (
   tx: Tx,
   eventId: string,
   buyerId: string,
-  turn: Date | null,
-  since: Date,
+  { turnBeganAt, countUnpaidSince }: { turnBeganAt: Date | null; countUnpaidSince: Date },
 ): Promise<BuyerRecord> => {
   return oneRow(
     await tx
       .select({
         tickets: sumWhere(ticketsInHold, isSoldAndNotCancelled),
-        boughtInTurn: sql<boolean>`coalesce(bool_or(${holds.status} = 'confirmed' and ${holds.admittedAt} = ${turn?.toISOString() ?? null}::timestamptz), false)`,
-        unpaid: sql<number>`(count(*) filter (where ${holds.status} in ('released', 'expired') and ${holds.createdAt} > ${since.toISOString()}::timestamptz))::int`,
+        boughtInTurn: sql<boolean>`coalesce(bool_or(${holds.status} = 'confirmed' and ${holds.admittedAt} = ${turnBeganAt?.toISOString() ?? null}::timestamptz), false)`,
+        unpaid: sql<number>`(count(*) filter (where ${holds.status} in ('released', 'expired') and ${holds.createdAt} > ${countUnpaidSince.toISOString()}::timestamptz))::int`,
       })
       .from(holds)
       .leftJoin(bookings, eq(bookings.holdId, holds.id))
@@ -49,14 +48,14 @@ export const buyerRecord = async (
 };
 
 /** Another buyer's hold does not match, so it is "not found" rather than "forbidden": ids reveal nothing. */
-export const ownHold = (holdId: string, buyerId: string | null) =>
+export const isHoldOf = (holdId: string, buyerId: string | null) =>
   and(eq(holds.id, holdId), buyerId === null ? undefined : eq(holds.buyerId, buyerId));
 
 /**
  * What counts at once, also for those who have their places already: Kataar has stopped its sales, or its organizer has called it off or
  * given it another date (`moveId`: the latest since the hold was placed).
  */
-export const eventSalesState = async (tx: Tx, eventId: string, holdId: string) =>
+export const loadSalesState = async (tx: Tx, eventId: string, holdId: string) =>
   oneRow(
     await tx
       .select({
@@ -69,8 +68,8 @@ export const eventSalesState = async (tx: Tx, eventId: string, holdId: string) =
       .where(eq(events.id, eventId)),
   );
 
-export const lockHold = async (tx: Tx, holdId: string, buyerId: string | null) => {
-  const hold = firstOrNotFound(
+export const lockHold = async (tx: Tx, holdId: string, buyerId: string | null) =>
+  firstOrNotFound(
     await tx
       .select({
         eventId: holds.eventId,
@@ -85,9 +84,7 @@ export const lockHold = async (tx: Tx, holdId: string, buyerId: string | null) =
         checkoutId: holds.checkoutId,
       })
       .from(holds)
-      .where(ownHold(holdId, buyerId))
+      .where(isHoldOf(holdId, buyerId))
       .for('update'),
     'Hold',
   );
-  return hold;
-};

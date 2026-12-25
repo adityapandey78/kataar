@@ -20,7 +20,7 @@ export const isSeatFree = (
     case SEAT_STATUS.AVAILABLE:
       return true;
     case SEAT_STATUS.HELD:
-      return seat.holdExpiresAt !== null && seat.holdExpiresAt.getTime() <= now.getTime();
+      return seat.holdExpiresAt !== null && seat.holdExpiresAt <= now;
     case SEAT_STATUS.SOLD:
       return false;
   }
@@ -62,7 +62,7 @@ export const assertNotCancelled = (cancelled: boolean): void => {
 
 /** Only buyers wait for the opening. The organizer can sell before it. */
 export const assertSalesOpen = (salesOpenAt: Date | null, now: Date): void => {
-  if (salesOpenAt && now.getTime() < salesOpenAt.getTime()) {
+  if (salesOpenAt && now < salesOpenAt) {
     throw new ConflictError(HOLD_ERROR.SALES_NOT_OPEN, 'Sales for this event have not opened yet', {
       salesOpenAt,
     });
@@ -77,7 +77,12 @@ export const assertAdmitted = (
   event: { waitingRoom: boolean; salesOpenAt: Date | null },
   admittedAt: Date | null,
 ): void => {
-  if (event.waitingRoom && (!admittedAt || admittedAt < (event.salesOpenAt ?? admittedAt))) {
+  if (!event.waitingRoom) {
+    return;
+  }
+  const isFromBeforeOpening =
+    admittedAt !== null && event.salesOpenAt !== null && admittedAt < event.salesOpenAt;
+  if (admittedAt === null || isFromBeforeOpening) {
     throw new ConflictError(
       HOLD_ERROR.NOT_ADMITTED,
       'This event has a waiting room. Wait for your turn there first',
@@ -105,7 +110,7 @@ export const assertConfirmable = (
 ): void => {
   switch (hold.status) {
     case HOLD_STATUS.ACTIVE:
-      if (now.getTime() >= hold.expiresAt.getTime()) {
+      if (now >= hold.expiresAt) {
         throw new ConflictError(
           HOLD_ERROR.EXPIRED,
           'Time ran out, and these tickets went back on sale.',
@@ -124,9 +129,8 @@ export const visibleHoldStatus = (
   hold: { status: HoldStatus; expiresAt: Date },
   now: Date,
 ): HoldStatus => {
-  return hold.status === HOLD_STATUS.ACTIVE && now.getTime() >= hold.expiresAt.getTime()
-    ? HOLD_STATUS.EXPIRED
-    : hold.status;
+  const hasRunOut = hold.status === HOLD_STATUS.ACTIVE && now >= hold.expiresAt;
+  return hasRunOut ? HOLD_STATUS.EXPIRED : hold.status;
 };
 
 /** Releasing twice is safe; releasing sold tickets is not allowed. */
@@ -157,7 +161,7 @@ export const assertNoOpenPayment = (
   if (hold.checkoutId === null || hold.checkoutId === actingCheckoutId) {
     return;
   }
-  if (now.getTime() < hold.expiresAt.getTime()) {
+  if (now < hold.expiresAt) {
     throw new ConflictError(
       HOLD_ERROR.CHECKOUT_IN_PROGRESS,
       'Payment for these tickets has started, so they cannot be let go or sold another way yet. If it is not finished, they go back on sale by themselves when the time runs out.',

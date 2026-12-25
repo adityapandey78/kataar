@@ -7,7 +7,7 @@ const schema = z.object({
   /** The same as the API's: they sign notes for each other with it. */
   GATE_SECRET: z.string().min(32),
 });
-export type Config = z.infer<typeof schema>;
+type Config = z.infer<typeof schema>;
 
 export const loadConfig = (source: NodeJS.ProcessEnv = process.env): Config => {
   const parsed = schema.safeParse(source);
