@@ -1,4 +1,4 @@
-import type { Draw, NoteKey } from '../types/helpers.ts';
+import type { Draw, HmacKey } from '../types/helpers.ts';
 
 const ROUNDS = 6;
 const encoder = new TextEncoder();
@@ -35,7 +35,7 @@ export const commitmentTo = async (seed: string): Promise<string> => {
   ).join('');
 };
 
-const shuffled = async (key: NoteKey, index: number, half: number): Promise<number> => {
+const shuffled = async (key: HmacKey, index: number, half: number): Promise<number> => {
   let [left, right] = [Math.floor(index / half), index % half];
   for (let round = 0; round < ROUNDS; round++) {
     const mixed = new DataView(

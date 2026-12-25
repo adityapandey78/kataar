@@ -10,15 +10,15 @@ import {
   type EventDetails,
   type EventSetup,
   type Json,
-  noteKey,
+  importTokenKey,
   type OrderView,
   type ShowSales,
   signToken,
   type StoreHome,
 } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
-import { batchesByType } from '@/modules/inventory/repositories/batches.js';
+import { countFreeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
+import { loadBatchesByType } from '@/modules/inventory/repositories/batches.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { standingClub, type VenueResponse } from '@test/fixtures.js';
@@ -533,7 +533,7 @@ describe('tickets that go on sale in batches (e2e)', () => {
       const buyerId = (await buyer.request('GET', '/v1/auth/get-session')).json<{
         user: { id: string };
       }>().user.id;
-      const key = await noteKey(testEnv().GATE_SECRET);
+      const key = await importTokenKey(testEnv().GATE_SECRET);
       const turnAt = async (began: number) => ({
         [ADMISSION_HEADER]: await signToken(key, {
           purpose: 'admission',
@@ -992,7 +992,7 @@ describe('tickets that go on sale in batches (e2e)', () => {
     const openingOf = (eventId: string) =>
       t.app
         .get(InventoryService)
-        .openingOf(organizer.orgId, eventId, { salesOpenAt: null, holdTtlSeconds: 480 });
+        .loadOpening(organizer.orgId, eventId, { salesOpenAt: null, holdTtlSeconds: 480 });
 
     it('are counted by their ids, because every event with a room is counted every two seconds', async () => {
       const id = await onSale([quantity(), regular()]);
@@ -1006,8 +1006,8 @@ describe('tickets that go on sale in batches (e2e)', () => {
           ).rows[0]!;
         await tx.execute(sql`set local enable_seqscan = off`);
         const before = await counted();
-        await batchesByType(tx, id, t.clock.now());
-        await freeInBatches(tx, id);
+        await loadBatchesByType(tx, id, t.clock.now());
+        await countFreeInBatches(tx, id);
         const after = await counted();
         return { whole: after.whole - before.whole, isById: after.byId > before.byId };
       });

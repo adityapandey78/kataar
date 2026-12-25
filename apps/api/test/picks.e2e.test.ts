@@ -187,8 +187,12 @@ describe('picked by Kataar (e2e)', () => {
           [id],
         ),
     ],
-    ['is off Explore', 'Barsi-picks', ({ id }) => kataar.takeOff(id, 'We cannot find this venue.')],
-    ['is stopped', 'Latur-picks', ({ id }) => kataar.stop(id, 'The venue does not know it.')],
+    [
+      'is off Explore',
+      'Barsi-picks',
+      ({ id }) => kataar.takeOffExplore(id, 'We cannot find this venue.'),
+    ],
+    ['is stopped', 'Latur-picks', ({ id }) => kataar.stopSales(id, 'The venue does not know it.')],
     ['is cancelled', 'Purna-picks', ({ id }) => callOff(id)],
   ])('leaves by itself when it %s', async (_what, city, end) => {
     const all = await cityWithPicks(city);
@@ -198,7 +202,7 @@ describe('picked by Kataar (e2e)', () => {
     expect(await shelf(city)).toEqual(['Show 0', 'Show 1', 'Show 3', 'Show 4']);
     expect(await list(city)).toEqual(['Show 0', 'Show 1', 'Show 3', 'Show 4']);
     // While one of them is stopped, nothing else of its organizer goes on sale
-    await kataar.lift(all[2]!.event.id);
+    await kataar.liftStop(all[2]!.event.id);
   });
 
   it('shows five at most, nothing where a city has too few events, and also what has begun and still sells', async () => {

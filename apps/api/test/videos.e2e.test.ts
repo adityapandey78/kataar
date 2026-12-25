@@ -467,7 +467,7 @@ describe('videos (e2e)', () => {
     for (const event of shown) {
       await publish(event.id);
     }
-    await t.app.get(ModerationService).takeVideo(shown[0]!.id);
+    await t.app.get(ModerationService).takeDownVideo(shown[0]!.id);
     for (const event of shown) {
       expect((await seen(event.id)).video).toBeNull();
       expect((await changeVideo(event.id, id)).statusCode).toBe(404);

@@ -37,10 +37,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
   async intercept(ctx: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const reply = ctx.switchToHttp().getResponse<FastifyReply>();
-    const header = req.headers['idempotency-key'];
-    const rawKey = Array.isArray(header) ? header[0] : header;
-    const exempt = this.reflector.get<boolean | undefined>(IDEMPOTENCY_EXEMPT, ctx.getHandler());
-    if (rawKey === undefined || exempt || !req.principal || !MUTATING_METHODS.has(req.method)) {
+    const rawKey = readKey(req);
+    const isExempt = this.reflector.get<boolean | undefined>(IDEMPOTENCY_EXEMPT, ctx.getHandler());
+    if (rawKey === undefined || isExempt || !req.principal || !MUTATING_METHODS.has(req.method)) {
       return next.handle();
     }
     if (rawKey.length === 0 || rawKey.length > MAX_KEY_LENGTH) {
@@ -49,12 +48,10 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     const { orgId } = req.principal;
     const key = scopedKey(req.principal, rawKey);
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify([req.method, req.url, req.body ?? null]))
-      .digest('hex');
-
-    const claim = await this.store.claim(orgId, key, requestHash);
+    const claim = await this.store.claim(orgId, key, hashRequest(req));
     switch (claim.kind) {
+      case CLAIM_KIND.CLAIMED:
+        return this.runAndStore(orgId, key, reply, next);
       case CLAIM_KIND.REPLAY:
         reply.status(claim.status).header('idempotent-replayed', 'true');
         return of(claim.body);
@@ -67,10 +64,15 @@ export class IdempotencyInterceptor implements NestInterceptor {
           IDEMPOTENCY_ERROR.IN_PROGRESS,
           'A request with this Idempotency-Key is still in progress',
         );
-      case CLAIM_KIND.CLAIMED:
-        break;
     }
+  }
 
+  private runAndStore(
+    orgId: string,
+    key: string,
+    reply: FastifyReply,
+    next: CallHandler,
+  ): Observable<unknown> {
     return next.handle().pipe(
       mergeMap(async (body: unknown) => {
         await this.store.complete(orgId, key, reply.statusCode, body);
@@ -88,6 +90,16 @@ export class IdempotencyInterceptor implements NestInterceptor {
     );
   }
 }
+
+const readKey = (req: AuthedRequest): string | undefined => {
+  const header = req.headers['idempotency-key'];
+  return Array.isArray(header) ? header[0] : header;
+};
+
+const hashRequest = (req: AuthedRequest): string =>
+  createHash('sha256')
+    .update(JSON.stringify([req.method, req.url, req.body ?? null]))
+    .digest('hex');
 
 /** Buyers share their organizer's key space but not each other's keys, or one buyer could be sent another's response. */
 const scopedKey = (principal: Principal, key: string): string => {

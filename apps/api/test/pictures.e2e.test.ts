@@ -412,7 +412,7 @@ describe('pictures (e2e)', () => {
     for (const event of shown) {
       await publish(event.id);
     }
-    await t.app.get(ModerationService).takePoster(shown[0]!.id);
+    await t.app.get(ModerationService).takeDownPoster(shown[0]!.id);
     for (const event of shown) {
       expect(
         (await organizer.api('GET', `/v1/events/${event.id}`)).json<Json<EventSetup>>().poster,

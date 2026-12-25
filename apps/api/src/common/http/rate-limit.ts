@@ -1,9 +1,11 @@
-import { Logger } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
+import { MINUTE_SECONDS } from '@kataar/shared';
 import { assertConnected, incrementWithExpiry } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
+import type { RequestLimit } from '@/common/types/http.js';
+import type { Env } from '@/config/env.js';
 
-const MINUTE = 60;
 const logger = new Logger('RateLimit');
 
 /**
@@ -15,7 +17,7 @@ export const countRequest = async (
   valkey: Redis,
   key: string,
   limit: number,
-  windowSeconds = MINUTE,
+  windowSeconds = MINUTE_SECONDS,
 ): Promise<number> => {
   if (limit === 0) {
     return 0;
@@ -40,3 +42,18 @@ export const tooManyRequests = (message: string) => ({
   code: 'rate_limited',
   message,
 });
+
+/** Refuses what one caller does too often. Off together with the limit for everything (`RATE_LIMIT_PER_MINUTE=0`). */
+export const assertNotTooOften = async (
+  valkey: Redis,
+  env: Pick<Env, 'RATE_LIMIT_PER_MINUTE'>,
+  { key, limit, windowSeconds, message }: RequestLimit,
+): Promise<void> => {
+  if (env.RATE_LIMIT_PER_MINUTE === 0) {
+    return;
+  }
+  const secondsToWait = await countRequest(valkey, `ratelimit:${key}`, limit, windowSeconds);
+  if (secondsToWait > 0) {
+    throw new HttpException(tooManyRequests(message), 429);
+  }
+};

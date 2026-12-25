@@ -8,6 +8,7 @@ import { MailService } from '@/common/mail/mail.service.js';
 import { ConfigModule } from '@/config/config.module.js';
 import { ENV } from '@/config/env.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { MailContextLoader } from '@/worker/services/mail-context-loader.js';
 import { MailSender } from '@/worker/services/mail-sender.js';
 import { PlacesBack } from '@/worker/services/places-back.js';
 import { eventually } from '@test/checkout-driver.js';
@@ -52,7 +53,7 @@ describe('places that came back', () => {
     const start = () =>
       Test.createTestingModule({
         imports: [ConfigModule, ClockModule, DbModule, MailModule],
-        providers: [MailSender, PlacesBack],
+        providers: [MailContextLoader, MailSender, PlacesBack],
       })
         .overrideProvider(ENV)
         .useValue(testEnv())

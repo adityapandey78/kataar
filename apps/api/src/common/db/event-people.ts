@@ -26,7 +26,7 @@ export const peopleOf = async (
           id,
           name,
           role,
-          picture: storage.picture({ id: pictureId, width: pictureWidth, height: pictureHeight }),
+          picture: storage.toPicture({ id: pictureId, width: pictureWidth, height: pictureHeight }),
         },
       }),
     );

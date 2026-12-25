@@ -19,7 +19,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-interface Sent extends RequestOptions {
+interface RequestInput extends RequestOptions {
   body?: object;
   query?: object;
 }
@@ -82,29 +82,15 @@ export class Client {
     this.#options = { apiKey, baseUrl, maxRetries, timeoutMs, fetch };
   }
 
-  async request<T>(
-    method: string,
-    path: string,
-    { body, query, idempotencyKey, signal }: Sent,
-  ): Promise<T> {
-    const { apiKey, baseUrl, maxRetries, timeoutMs, fetch: send } = this.#options;
-    const url = new URL(path, baseUrl);
-    for (const [name, value] of Object.entries(query ?? {})) {
-      if (value !== undefined) {
-        url.searchParams.set(name, String(value));
-      }
-    }
-    const headers: Record<string, string> = { authorization: `Bearer ${apiKey}` };
-    if (body) {
-      headers['content-type'] = 'application/json';
-    }
-    // The same key on every try, so a lost answer does not sell twice
-    if (method !== READING) {
-      headers['idempotency-key'] = idempotencyKey ?? crypto.randomUUID();
-    }
+  async request<T>(method: string, path: string, input: RequestInput): Promise<T> {
+    const { maxRetries, timeoutMs, fetch: send } = this.#options;
+    const { body, signal } = input;
+    const url = this.#buildUrl(path, input.query);
+    const headers = this.#buildHeaders(method, input);
 
     for (let tries = 0; ; tries++) {
       signal?.throwIfAborted();
+      const isLastTry = tries >= maxRetries;
       const wait = FIRST_WAIT_MS * 2 ** tries * (1 + Math.random());
       const timeout = AbortSignal.timeout(timeoutMs);
       let response: Response;
@@ -119,33 +105,47 @@ export class Client {
         text = await response.text();
       } catch (cause) {
         signal?.throwIfAborted();
-        if (tries >= maxRetries) {
+        if (isLastTry) {
           throw new KataarError('Kataar could not be reached', { status: 0, cause });
         }
         await pause(wait, signal);
         continue;
       }
       if (response.ok) {
-        return (
-          response.headers.get('content-type')?.includes('json')
-            ? JSON.parse(text)
-            : text || undefined
-        ) as T;
+        return parseAnswer(response, text) as T;
       }
 
       const problem = parseErrorBody(text);
-      if (
-        tries >= maxRetries ||
-        !(RETRYABLE_STATUSES.has(response.status) || RETRYABLE_CODES.has(problem.code ?? ''))
-      ) {
-        throw new KataarError(
-          [problem.message ?? `Kataar answered ${response.status}`].flat().join('; '),
-          { status: response.status, ...problem },
-        );
+      const isRetryable =
+        RETRYABLE_STATUSES.has(response.status) || RETRYABLE_CODES.has(problem.code ?? '');
+      if (isLastTry || !isRetryable) {
+        throw refusedError(response.status, problem);
       }
       const askedToWait = Number(response.headers.get('retry-after')) * 1000;
       await pause(askedToWait || wait, signal);
     }
+  }
+
+  #buildUrl(path: string, query: object | undefined): URL {
+    const url = new URL(path, this.#options.baseUrl);
+    for (const [name, value] of Object.entries(query ?? {})) {
+      if (value !== undefined) {
+        url.searchParams.set(name, String(value));
+      }
+    }
+    return url;
+  }
+
+  #buildHeaders(method: string, { body, idempotencyKey }: RequestInput): Record<string, string> {
+    const headers: Record<string, string> = { authorization: `Bearer ${this.#options.apiKey}` };
+    if (body) {
+      headers['content-type'] = 'application/json';
+    }
+    // The same key on every try, so a lost answer does not sell twice
+    if (method !== READING) {
+      headers['idempotency-key'] = idempotencyKey ?? crypto.randomUUID();
+    }
+    return headers;
   }
 }
 
@@ -163,6 +163,11 @@ interface ErrorBody {
   details?: Record<string, unknown>;
 }
 
+const parseAnswer = (response: Response, text: string): unknown => {
+  const isJson = response.headers.get('content-type')?.includes('json');
+  return isJson ? JSON.parse(text) : text || undefined;
+};
+
 /** What a refusal says. A proxy in between may answer with something that is not ours. */
 const parseErrorBody = (text: string): ErrorBody => {
   try {
@@ -172,6 +177,13 @@ const parseErrorBody = (text: string): ErrorBody => {
     return {};
   }
 };
+
+const refusedError = (status: number, { message, code, details }: ErrorBody) =>
+  new KataarError([message ?? `Kataar answered ${status}`].flat().join('; '), {
+    status,
+    code,
+    details,
+  });
 
 const pause = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {

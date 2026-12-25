@@ -2,8 +2,8 @@ import type { ValueOf } from '../types/helpers.ts';
 import { MINUTE_MS } from './durations.ts';
 
 /** What each signed note between the API, the gate and the buyer's browser is good for. */
-export const NOTE_PURPOSE = { PASS: 'pass', PLACE: 'place', ADMISSION: 'admission' } as const;
-export type NotePurpose = ValueOf<typeof NOTE_PURPOSE>;
+export const TOKEN_PURPOSE = { PASS: 'pass', PLACE: 'place', ADMISSION: 'admission' } as const;
+export type TokenPurpose = ValueOf<typeof TOKEN_PURPOSE>;
 
 /** `sold_out` can end again: tickets come back when someone does not pay. */
 export const ROOM_STATE = {

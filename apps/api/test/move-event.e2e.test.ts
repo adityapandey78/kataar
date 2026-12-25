@@ -542,12 +542,12 @@ describe('an event that is moved to another date (e2e)', () => {
       await organizer.api('POST', `/v1/events/${id}/close`);
       expect(await move(id, to)).toMatchObject({ http: 200, body: { status: 'closed' } });
       const rulings = store.t.app.get(ModerationService);
-      await rulings.stop(id, 'We are asking the venue.');
+      await rulings.stopSales(id, 'We are asking the venue.');
       expect(await move(id, { startsAt: inDays(31) })).toMatchObject({
         http: 409,
         code: 'event.stopped',
       });
-      await rulings.lift(id);
+      await rulings.liftStop(id);
       await cancel(id);
       expect(await move(id, { startsAt: inDays(31) })).toMatchObject({
         http: 409,
@@ -1184,8 +1184,8 @@ describe('an event that is moved to another date (e2e)', () => {
       const rulings = store.t.app.get(ModerationService);
       const { pass, buyer } = await halfBooked(({ ids }) => {
         // While it lasts, this organizer can put nothing else on sale
-        onTestFinished(() => rulings.lift(ids[0]));
-        return rulings.stop(ids[0], 'We are asking the venue.');
+        onTestFinished(() => rulings.liftStop(ids[0]));
+        return rulings.stopSales(ids[0], 'We are asking the venue.');
       });
       expect(await changes([pass.id])).toEqual([`${buyer.email} holder.stopped ${pass.id}`]);
     });

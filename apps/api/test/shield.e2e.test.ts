@@ -6,7 +6,7 @@ import {
   CHECK_REQUIRED,
   type FairnessReport,
   type Json,
-  noteKey,
+  importTokenKey,
   roomKeys,
   signToken,
 } from '@kataar/shared';
@@ -108,7 +108,7 @@ describe('the check for bots', () => {
       user: { id: string };
     }>();
     const until = t.clock.now().getTime() + 60_000;
-    const admission = await signToken(await noteKey(testEnv().GATE_SECRET), {
+    const admission = await signToken(await importTokenKey(testEnv().GATE_SECRET), {
       purpose: 'admission',
       eventId: show.event.id,
       buyerId: user.id,

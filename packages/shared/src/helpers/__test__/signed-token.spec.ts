@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Note } from '../../types/helpers.ts';
-import { noteKey, verifyToken, signToken } from '../signed-token.ts';
+import type { TokenPayload } from '../../types/helpers.ts';
+import { importTokenKey, verifyToken, signToken } from '../signed-token.ts';
 
-const key = await noteKey('a-secret-of-at-least-32-characters');
+const key = await importTokenKey('a-secret-of-at-least-32-characters');
 const now = new Date('2027-01-10T12:00:00Z');
-const note: Note = {
+const note: TokenPayload = {
   purpose: 'place',
   eventId: 'event-1',
   buyerId: 'buyer-1',
@@ -23,7 +23,7 @@ describe('signed notes', () => {
     expect(await verifyToken(key, 'place', signed, new Date(note.until))).toBeNull();
     expect(
       await verifyToken(
-        await noteKey('another-secret-of-32-characters-or-more'),
+        await importTokenKey('another-secret-of-32-characters-or-more'),
         'place',
         signed,
         now,

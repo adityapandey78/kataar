@@ -472,7 +472,7 @@ describe('greetings of performers (e2e)', () => {
     const [forOver, forStopped] = [await askFor(over.id), await askFor(stopped.id)];
     const { id, upload } = (await expectVideo(forStopped.token)).json<Json<NewVideo>>();
     await put(upload);
-    await t.app.get(ModerationService).stop(stopped.id, 'We ask the venue.');
+    await t.app.get(ModerationService).stopSales(stopped.id, 'We ask the venue.');
     expect(said(await open(forStopped.token))).toEqual([422, 'greeting.event_off']);
     // Also not one that was on its way
     expect(said(await sayItIsSent(forStopped.token, id))).toEqual([422, 'greeting.event_off']);
@@ -481,7 +481,7 @@ describe('greetings of performers (e2e)', () => {
       'greeting.event_off',
     ]);
     // Until this is settled its organizer puts nothing else on sale
-    await t.app.get(ModerationService).lift(stopped.id);
+    await t.app.get(ModerationService).liftStop(stopped.id);
     expect((await open(forStopped.token)).statusCode).toBe(200);
     t.clock.advance(3 * DAY);
     expect(said(await open(forOver.token))).toEqual([422, 'greeting.event_over']);
@@ -931,7 +931,7 @@ describe('greetings of performers (e2e)', () => {
     const second = await greeted(asked.id, 'Ravi');
     await change(second.id, true);
     await force(second.fileId);
-    await t.app.get(ModerationService).takeVideo(other.id);
+    await t.app.get(ModerationService).takeDownVideo(other.id);
     expect([await videoOn(other.id), await shownOn(asked.id)]).toEqual([null, []]);
     t.clock.advance(3_660);
     expect(

@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { getUnixTime } from 'date-fns';
 
 const PREFIX = 'whsec_';
 
@@ -16,7 +17,7 @@ export const signedHeaders = (
   body: string,
   now: Date,
 ): Record<string, string> => {
-  const timestamp = String(Math.floor(now.getTime() / 1000));
+  const timestamp = String(getUnixTime(now));
   const signature = createHmac('sha256', Buffer.from(secret.slice(PREFIX.length), 'base64'))
     .update(`${id}.${timestamp}.${body}`)
     .digest('base64');

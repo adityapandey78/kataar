@@ -21,6 +21,6 @@ export const auth = createAuth({
     delete: unused,
   },
   sendMail: unused,
-  audit: unused,
-  renamed: unused,
+  recordAudit: unused,
+  onRenamed: unused,
 });

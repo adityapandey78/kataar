@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ADMISSION_HEADER, noteKey, signToken } from '@kataar/shared';
+import { ADMISSION_HEADER, importTokenKey, signToken } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import {
   type Checkout,
@@ -136,7 +136,7 @@ describe('what one buyer may take of an event', () => {
         user: { id: string };
       }>();
       const until = testStore.t.clock.now().getTime() + 60_000;
-      const admission = await signToken(await noteKey(testEnv().GATE_SECRET), {
+      const admission = await signToken(await importTokenKey(testEnv().GATE_SECRET), {
         purpose: 'admission',
         eventId: show.event.id,
         buyerId: user.id,

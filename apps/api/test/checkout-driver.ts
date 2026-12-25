@@ -97,9 +97,9 @@ export const reconcileFor = async (
   { app }: TestApp,
 ): Promise<void> => {
   const refunds = app.get(EventRefundsService);
-  const everybodys = refunds.cancelledSince.bind(refunds);
+  const everybodys = refunds.loadCancelledSince.bind(refunds);
   const found = vi
-    .spyOn(refunds, 'cancelledSince')
+    .spyOn(refunds, 'loadCancelledSince')
     .mockImplementation(async (since) =>
       (await everybodys(since)).filter((event) => event.orgId === orgId),
     );

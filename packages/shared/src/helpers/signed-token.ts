@@ -1,26 +1,27 @@
-import type { NotePurpose } from '../constants/waiting-room.ts';
-import type { Note, NoteKey } from '../types/helpers.ts';
+import type { TokenPurpose } from '../constants/waiting-room.ts';
+import type { TokenPayload, HmacKey } from '../types/helpers.ts';
 
 const MAX_LENGTH = 1024;
 const ALGORITHM = { name: 'HMAC', hash: 'SHA-256' };
 const encoder = new TextEncoder();
 
-export const noteKey = (secret: string): Promise<NoteKey> =>
+export const importTokenKey = (secret: string): Promise<HmacKey> =>
   crypto.subtle.importKey('raw', encoder.encode(secret), ALGORITHM, false, ['sign', 'verify']);
 
-export const signToken = async (key: NoteKey, note: Note): Promise<string> => {
+export const signToken = async (key: HmacKey, note: TokenPayload): Promise<string> => {
   const body = encoder.encode(JSON.stringify(note));
-  return `${toText(body)}.${toText(new Uint8Array(await crypto.subtle.sign('HMAC', key, body)))}`;
+  return `${toBase64Url(body)}.${toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, body)))}`;
 };
 
-/** The note, or null when it is not ours, not for this purpose or over. */
+/** What it says, or null when it is not ours, not for this purpose or over. */
 export const verifyToken = async (
-  key: NoteKey,
-  purpose: NotePurpose,
+  key: HmacKey,
+  purpose: TokenPurpose,
   text: string,
   now: Date,
-): Promise<Note | null> => {
-  const [body, signature, ...rest] = text.length > MAX_LENGTH ? [] : text.split('.').map(toBytes);
+): Promise<TokenPayload | null> => {
+  const [body, signature, ...rest] =
+    text.length > MAX_LENGTH ? [] : text.split('.').map(fromBase64Url);
   if (
     !body ||
     !signature ||
@@ -29,18 +30,18 @@ export const verifyToken = async (
   ) {
     return null;
   }
-  // Only we could have signed it, so it is what signNote was given
-  const note = JSON.parse(new TextDecoder().decode(body)) as Note;
+  // Only we could have signed it, so it is what `signToken` was given
+  const note = JSON.parse(new TextDecoder().decode(body)) as TokenPayload;
   return note.purpose === purpose && now.getTime() < note.until ? note : null;
 };
 
-const toText = (bytes: Uint8Array) =>
+const toBase64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '');
 
-const toBytes = (text: string): Uint8Array<ArrayBuffer> | null => {
+const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> | null => {
   if (!/^[\w-]+$/.test(text)) {
     return null;
   }
