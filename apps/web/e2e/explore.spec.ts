@@ -153,8 +153,9 @@ test('dates can be picked in any order and cleared again, and the keyboard stays
 
 test('opening a list or a calendar leaves the page where it is', async ({ page }) => {
   await page.goto('/explore');
-  // Before that a click does nothing yet, and a bare mouse does not wait
   await expect(page.getByText('Loading events')).toHaveCount(0);
+  // After a press that comes before it, the keyboard is in the list, but not on an entry of it
+  await canAnswer(titleWord(page, 'any day'));
   await page.addStyleTag({ content: 'main { padding-bottom: 200vh }' });
   const scrolled = () => page.evaluate(() => scrollY);
   const open = async (control: Locator) => {
