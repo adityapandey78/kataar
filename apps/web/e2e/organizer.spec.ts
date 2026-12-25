@@ -304,6 +304,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await expect(page.getByRole('radio', { name: /Lamp Court/ })).toBeChecked();
   await goOn.click();
   await page.getByRole('textbox', { name: 'Price' }).fill('499.50');
+  await expect(page.getByText('Buyers pay ₹517.18', { exact: true })).toBeVisible();
   // Whoever may take more in one order may have as many in all, and never fewer
   const inOneOrder = page.getByRole('group', { name: 'Most tickets in one order' });
   const forOnePerson = page.getByRole('group', { name: 'Most tickets for one person' });
@@ -366,7 +367,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await buyer.goto(`/explore?${new URLSearchParams({ q: name })}`);
   await buyer.getByRole('link', { name: new RegExp(`${name} again`) }).click();
   await expect(buyer.getByRole('heading', { level: 1, name: `${name} again` })).toBeVisible();
-  await expect(buyer.getByText('₹499.50').first()).toBeVisible();
+  await expect(buyer.getByText('₹517.18').first()).toBeVisible();
   await expect(buyer.getByText('Kite flying')).toHaveCount(0);
 });
 
@@ -578,8 +579,8 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   await expect(page.getByText('Row B, seat 4')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  await page.getByRole('button', { name: 'Refund ₹2,500' }).click();
-  const question = page.getByRole('alertdialog', { name: 'Refund ₹2,500?' });
+  await page.getByRole('button', { name: 'Refund ₹2,588.50' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Refund ₹2,588.50?' });
   // Until the order has been read again, it cannot be refunded a second time
   const slow = Promise.withResolvers<void>();
   await page.route(`**/v1/orders/*`, async (route) => {
@@ -587,21 +588,26 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
     await route.continue();
   });
   const asked = page.waitForResponse('**/v1/checkouts/*/refund');
-  await question.getByRole('button', { name: 'Refund ₹2,500' }).click();
+  await question.getByRole('button', { name: 'Refund ₹2,588.50' }).click();
   expect((await asked).ok()).toBe(true);
-  for (const answer of ['Refund ₹2,500', 'Keep the order']) await expect(question.getByRole('button', { name: answer })).toBeDisabled();
+  for (const answer of ['Refund ₹2,588.50', 'Keep the order']) await expect(question.getByRole('button', { name: answer })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(question).toBeVisible();
   slow.resolve();
   await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Refund ₹2,500' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Refund ₹2,588.50' })).toHaveCount(0);
 
   await razorpay.refundIs('failed');
   const again = page.getByRole('button', { name: 'Try the refund again' });
-  await expect(page.getByText(/^Razorpay did not send ₹2,500 back, so you still owe it to the buyer\./)).toBeVisible();
+  await expect(page.getByText(/^Razorpay did not send ₹2,588\.50 back, so you still owe it to the buyer\./)).toBeVisible();
+  const inPayment = (term: string) => page.locator('dl > div').filter({ hasText: new RegExp(`^${term}`) }).getByRole('definition');
+  for (const [term, amount] of [['Buyer paid', '₹2,588.50'], ['Booking fee', '₹88.50'], ['Your tickets', '₹2,500']] as const) await expect(inPayment(term)).toHaveText(amount);
+  await page.goto('/dashboard');
+  await page.getByText(`₹2,588.50 did not reach ${buyer}`).waitFor();
+  await page.getByRole('link', { name: `Open the order of ${buyer}` }).click();
   await again.click();
-  await expect(page.locator('.toast')).toContainText('Refund on its way again: ₹2,500');
+  await expect(page.locator('.toast')).toContainText('Refund on its way again: ₹2,588.50');
   await expect(again).toHaveCount(0);
   await theirs.goto('/tickets');
   await expect(theirs.getByRole('heading', { name: 'Money coming back' })).toBeVisible();

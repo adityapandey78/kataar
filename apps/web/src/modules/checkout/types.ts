@@ -15,7 +15,9 @@ export interface CheckoutScreenProps {
   /** Its tickets are chosen in turns, so whoever lets some go may have to wait again. */
   inTurns: boolean;
   lines: TicketLine[];
+  /** All that they pay, booking fee included. */
   totalMinor: number;
+  bookingFeeMinor: number;
   currency: string;
   /** Seconds left to pay. */
   secondsLeft: number;

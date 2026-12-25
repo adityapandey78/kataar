@@ -73,8 +73,9 @@ interface Props {
 
 export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, onRetry }: Props) {
   const { account } = useAccount();
-  const { event, buyer, lines, totalMinor, currency, refunds } = order;
-  const total = formatPrice(totalMinor, currency);
+  const { event, buyer, lines, totalMinor, bookingFeeMinor, currency, refunds } = order;
+  // A buyer gets back all that they paid
+  const paid = formatPrice(totalMinor + bookingFeeMinor, currency);
   const cancelled = lines.length > 0 && lines.every((line) => line.cancelled);
   return (
     <Page showId={event.id}>
@@ -95,7 +96,7 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
               {formatWhen(order.createdAt, account.preferences)}
             </p>
             <p className="mt-8 flex flex-wrap items-end gap-x-5 lg:mt-12">
-              <span className={`figures ${TOTAL}`}>{total}</span>
+              <span className={`figures ${TOTAL}`}>{formatPrice(totalMinor, currency)}</span>
               <span className={`pb-[0.4em] text-xl font-bold ${order.refundRefused ? 'text-alert' : ''}`}>{orderStatus(order)}</span>
             </p>
             <div className="mt-6 grid gap-5">
@@ -107,13 +108,13 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
                     raised
                     danger
                     icon={<Return />}
-                    title={`Refund ${total}?`}
-                    body={`It goes back to ${buyer?.email ?? 'the buyer'}. ${stopWorking(order.tickets)} This cannot be undone.`}
+                    title={`Refund ${paid}?`}
+                    body={`It goes back to ${buyer?.email ?? 'the buyer'}${bookingFeeMinor > 0 ? ', booking fee included' : ''}. ${stopWorking(order.tickets)} This cannot be undone.`}
                     keep="Keep the order"
                     onConfirm={onRefund}
-                    says={refundSays({ money: total, buyer: buyer?.email ?? 'the buyer', tickets: order.tickets })}
+                    says={refundSays({ money: paid, buyer: buyer?.email ?? 'the buyer', tickets: order.tickets })}
                   >
-                    {`Refund ${total}`}
+                    {`Refund ${paid}`}
                   </ConfirmButton>
                 </div>
               )}
@@ -197,7 +198,7 @@ function Refused({ order, onRetry }: { order: OrderDetails; onRetry: Props['onRe
 
 const Sentence = ({ children }: { children: ReactNode }) => <p className="max-w-xl text-lg leading-snug">{children}</p>;
 
-function Payment({ order: { payment, totalMinor, currency, status, lines } }: { order: OrderDetails }) {
+function Payment({ order: { payment, totalMinor, bookingFeeMinor, currency, status, lines } }: { order: OrderDetails }) {
   if (!payment) {
     return (
       <Panel title="Payment">
@@ -218,7 +219,13 @@ function Payment({ order: { payment, totalMinor, currency, status, lines } }: { 
             </span>
           )}
         </Fact>
-        <Fact term="Total">{formatMoney(totalMinor, currency)}</Fact>
+        <Fact term="Buyer paid">{formatMoney(totalMinor + bookingFeeMinor, currency)}</Fact>
+        {bookingFeeMinor > 0 && (
+          <>
+            <Fact term="Booking fee" help={<Help about="the booking fee">{ABOUT_BOOKING_FEE}</Help>}>{formatMoney(bookingFeeMinor, currency)}</Fact>
+            <Fact term="Your tickets">{formatMoney(totalMinor, currency)}</Fact>
+          </>
+        )}
         {/* With nothing sold there was no fee, and nothing to keep */}
         {lines.length > 0 && (
           <>
@@ -233,6 +240,8 @@ function Payment({ order: { payment, totalMinor, currency, status, lines } }: { 
     </Panel>
   );
 }
+
+const ABOUT_BOOKING_FEE = 'What the buyer pays Kataar on top of your price, GST included. It is no part of your sales, and a refund gives it back to them.';
 
 const Fact = ({ term, help, children }: { term: string; help?: ReactNode; children: ReactNode }) => (
   <div className="flex items-baseline justify-between gap-6 py-3">

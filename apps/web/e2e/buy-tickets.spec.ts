@@ -18,10 +18,13 @@ test('a buyer goes from browsing to a ticket with a changing QR code', async ({ 
   const show = await showOnSale();
   await fakeRazorpay(page, { closeFirst: true });
   await openEventSignedIn(page, show);
+  // In full from the first price on, so that nothing is added on the way to paying
+  await expect(page.getByRole('main').getByText('₹2,588.50').first()).toBeVisible();
+  await expect(page.getByText('Prices include a 3% booking fee and GST. Nothing is added later.')).toBeVisible();
   await holdSeat(page, 'B', 4);
-  await expect(page.getByText('₹2,500').first()).toBeVisible();
+  await expect(page.getByText('₹2,500 and a booking fee of ₹88.50, GST included')).toBeVisible();
 
-  const pay = page.getByRole('button', { name: 'Pay ₹2,500' });
+  const pay = page.getByRole('button', { name: 'Pay ₹2,588.50' });
   await pay.click(); // closes Razorpay's window without paying
   await expect(pay).toBeEnabled();
   await pay.click();
@@ -84,7 +87,7 @@ test('a paid order is confirmed even if the API is briefly too busy to say so', 
   await fakeRazorpay(page);
   await openEventSignedIn(page, show);
   await holdSeat(page, 'A', 3);
-  const pay = page.getByRole('button', { name: 'Pay ₹2,500' });
+  const pay = page.getByRole('button', { name: 'Pay ₹2,588.50' });
   await expect(pay).toBeVisible();
 
   const asked = await refuseOnce(page, '**/v1/store/*/holds/*', 429, { code: 'rate_limited', message: 'Too many requests; slow down' });
@@ -153,6 +156,8 @@ test('the event page says which tickets somebody is holding or has, and asks not
   // Back where they were about to choose, and not at the top
   await expect(page.getByRole('heading', { name: 'Choose your place' })).toBeInViewport();
   await holdSeat(page, 'B', 2);
+  await page.goto('/tickets');
+  await expect(page.getByText('1 ticket, ₹2,588.50')).toBeVisible();
   await page.goto(show.path);
   await expect(page.getByText('You already hold tickets here')).toBeVisible();
   await page.getByRole('link', { name: 'Finish paying' }).click();

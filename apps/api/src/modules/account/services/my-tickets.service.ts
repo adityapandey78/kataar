@@ -54,7 +54,7 @@ export class MyTicketsService {
   private unfinished(orgId: string, userId: string, now: Date) {
     return this.tenantDb.withTenant(orgId, async (tx) => ({
       holds: await tx
-        .select({ id: holds.id, event: eventView, tickets: ticketsInHold, totalMinor: holds.totalMinor, currency: holds.currency, heldAt: holds.createdAt, expiresAt: holds.expiresAt })
+        .select({ id: holds.id, event: eventView, tickets: ticketsInHold, totalMinor: holds.totalMinor, bookingFeeMinor: holds.bookingFeeMinor, currency: holds.currency, heldAt: holds.createdAt, expiresAt: holds.expiresAt })
         .from(holds)
         .innerJoin(events, eq(events.id, holds.eventId))
         .innerJoin(venues, eq(venues.id, events.venueId))

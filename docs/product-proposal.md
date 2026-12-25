@@ -166,8 +166,8 @@ Effort: **S** is days, **M** is one to two modules, **L** is a phase of its own.
 
 ### 10. The whole price, early
 - **Idea:** show the full price from the first screen, say that nothing is added, and later show prices and what is left inside the queue.
-- **Evidence:** source [2]. The fee is charged to the organizer, so the promise is already true (`PLAN.md`, section 1).
-- **Effort S.** **Risk:** an organizer later asks to add a booking fee; the answer should be no. **Measure:** drop-off between price and payment.
+- **Evidence:** source [2]. Buyers pay a booking fee since 2026-12-25 (the owner's decision), so every price has it in it from the first screen on (`docs/decisions/phase-5.md`, D36).
+- **Effort S.** **Risk:** a price without the fee somewhere. **Measure:** drop-off between price and payment.
 - **Phase:** wording in 4 part 2, prices in the queue with Phase 5.
 
 ### 11. Public sale report

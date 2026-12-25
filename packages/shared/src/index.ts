@@ -49,6 +49,7 @@ export * from './contracts/store.ts';
 export * from './contracts/ticket.ts';
 export * from './helpers/access.ts';
 export * from './helpers/address.ts';
+export * from './helpers/booking-fee.ts';
 export * from './helpers/cities.ts';
 export * from './helpers/draw.ts';
 export * from './helpers/event-times.ts';

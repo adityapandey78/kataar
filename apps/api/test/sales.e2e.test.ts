@@ -193,25 +193,27 @@ describe('what an organizer and a buyer read (e2e)', () => {
         ['Stalls', { row: 'A', number: 2 }, 250_000, false],
         ['Floor', null, 99_900, false],
       ]);
+      // What the buyer paid on top is no part of the organizer's money
+      expect([sold.totalMinor, sold.bookingFeeMinor]).toEqual([599_900, 2 * 8_850 + 3_536]);
       // 2% of 5,999.00 and 18% GST on that
       expect(sold.payment).toMatchObject({ provider: 'razorpay', feeMinor: 11_998, gstMinor: 2_160, yoursMinor: 599_900 - 11_998 - 2_160 });
 
       await driver.refund(checkout.id);
       await driver.settled(checkout.id, ({ refunds }) => refunds.length === 1);
       const going = await read<OrderView>(organizer, `/v1/orders/${holdId}`);
-      expect([going.status, going.lines.every(({ cancelled }) => cancelled), going.refunds]).toMatchObject(['refunding', true, [{ reason: 'organizer_request', status: 'pending', amountMinor: 599_900 }]]);
+      expect([going.status, going.lines.every(({ cancelled }) => cancelled), going.refunds]).toMatchObject(['refunding', true, [{ reason: 'organizer_request', status: 'pending', amountMinor: 621_136 }]]);
       const { money, show } = await read<ShowSales>(organizer, `/v1/events/${onSale.event.id}/sales`);
       expect(money).toEqual({ currency: 'INR', salesMinor: 599_900, refundedMinor: 599_900, feeMinor: 0, gstMinor: 0, yoursMinor: 0 });
       expect([show.sold, show.available, show.sales?.grossMinor]).toEqual([0, 310, 0]);
     });
 
-    it('lists box office sales without a buyer, and leaves out holds that were only let go', async () => {
+    it('lists box office sales without a buyer or a booking fee, and leaves out holds that were only let go', async () => {
       const onSale = await driver.theatre();
       const boxOffice = await driver.heldSeats(onSale);
       await organizer.api('POST', `/v1/holds/${boxOffice.id}/confirm`);
       await driver.heldSeats(onSale);
       const { orders } = await read<OrderList>(organizer, `/v1/orders?eventId=${onSale.event.id}`);
-      expect(orders).toMatchObject([{ id: boxOffice.id, buyer: null, provider: null, tickets: 2, status: 'sold' }]);
+      expect(orders).toMatchObject([{ id: boxOffice.id, buyer: null, provider: null, tickets: 2, status: 'sold', bookingFeeMinor: 0 }]);
       expect(await read<OrderView>(organizer, `/v1/orders/${boxOffice.id}`)).toMatchObject({ checkoutId: null, payment: null, refunds: [] });
     });
 
@@ -224,10 +226,10 @@ describe('what an organizer and a buyer read (e2e)', () => {
       await driver.deliver(driver.buyerPays(checkout));
       await driver.settled(checkout.id, ({ refunds }) => refunds.length === 1);
       const { orders } = await read<OrderList>(organizer, `/v1/orders?eventId=${onSale.event.id}`);
-      expect(orders).toMatchObject([{ id: holdId, status: 'refunding', tickets: 0, totalMinor: 500_000 }]);
+      expect(orders).toMatchObject([{ id: holdId, status: 'refunding', tickets: 0, totalMinor: 500_000, bookingFeeMinor: 17_700 }]);
       expect((await read<ShowSales>(organizer, `/v1/events/${onSale.event.id}/sales`)).money).toBeNull();
       const mine = await read<MyTickets>(buyer, '/v1/account/tickets');
-      expect([mine.tickets, mine.refunds]).toMatchObject([[], [{ reason: 'late_payment', status: 'pending', amountMinor: 500_000 }]]);
+      expect([mine.tickets, mine.refunds]).toMatchObject([[], [{ reason: 'late_payment', status: 'pending', amountMinor: 517_700 }]]);
     });
 
     it('does not find another organization\'s order or show', async () => {
@@ -270,7 +272,7 @@ describe('what an organizer and a buyer read (e2e)', () => {
     expect((await read<OrderView>(seller, `/v1/orders/${twice.holdId}`)).refunds).toMatchObject([{ reason: 'duplicate_payment' }]);
     const { totals } = await read<MoneyView>(seller, '/v1/money');
     // The refused refund and the second payment are still owed; the one that arrived is not
-    expect(totals).toMatchObject([{ salesMinor: 4 * 500_000, refundedMinor: 2 * 500_000, owedToBuyersMinor: 2 * 500_000 }]);
+    expect(totals).toMatchObject([{ salesMinor: 4 * 500_000, refundedMinor: 2 * 500_000, owedToBuyersMinor: 2 * 517_700 }]);
     expect(totals.every(adds)).toBe(true);
   });
 
@@ -286,7 +288,7 @@ describe('what an organizer and a buyer read (e2e)', () => {
 
     const { totals, shows } = await read<MoneyView>(seller, '/v1/money');
     expect(totals).toEqual([
-      { currency: 'INR', salesMinor: 1_000_000, refundedMinor: 500_000, feeMinor: 10_000, gstMinor: 1_800, yoursMinor: 488_200, owedToBuyersMinor: 500_000, outsideMinor: 199_800 },
+      { currency: 'INR', salesMinor: 1_000_000, refundedMinor: 500_000, feeMinor: 10_000, gstMinor: 1_800, yoursMinor: 488_200, owedToBuyersMinor: 517_700, outsideMinor: 199_800 },
     ]);
     expect(shows.map(({ event }) => event.id)).toEqual([paid.event.id]);
     expect([...totals, ...shows].every(adds)).toBe(true);
@@ -434,7 +436,7 @@ describe('what an organizer and a buyer read (e2e)', () => {
         [organizer.slug, here.event.id, 1],
         [organizer.slug, here.event.id, 2],
       ]);
-      expect(mine.holds).toMatchObject([{ id: waiting, store: { slug: other.slug }, tickets: 3, totalMinor: 2 * 250_000 + 99_900 }]);
+      expect(mine.holds).toMatchObject([{ id: waiting, store: { slug: other.slug }, tickets: 3, totalMinor: 2 * 250_000 + 99_900, bookingFeeMinor: 2 * 8_850 + 3_536 }]);
       const { heldAt, expiresAt } = mine.holds[0]!;
       expect(Date.parse(expiresAt) - Date.parse(heldAt)).toBe(HOLD_TTL_SECONDS * 1000);
       expect((await read<MyTickets>(kabir, '/v1/account/tickets')).tickets.map(({ seat }) => seat?.number)).toEqual([3, 4]);

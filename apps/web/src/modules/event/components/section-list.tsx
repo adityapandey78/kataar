@@ -1,5 +1,6 @@
 import { Button } from '@/common/components/button';
 import { Strokes } from '@/common/components/strokes';
+import { BOOKING_FEE } from '@/common/constants/booking-fee';
 import { answerPress } from '@/common/helpers/early-press';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
@@ -20,6 +21,7 @@ type Props = EventScreenProps & {
 export function SectionList({ event, availability, quantities, selection, busy, canChoose, closed, known, onOpenSection, onQuantity }: Props) {
   const colours = event.hasMap && priceColours(event.sections); // the map's legend
   const roomLeft = event.maxTicketsPerHold - selection.count;
+  const feePaid = event.sections.some(({ bookingFeeMinor }) => bookingFeeMinor > 0);
   return (
     <>
       <ul>
@@ -55,7 +57,8 @@ export function SectionList({ event, availability, quantities, selection, busy, 
           );
         })}
       </ul>
-      {canChoose && <p className="mt-4 text-[0.9375rem] text-faint">{mostInWords(event)}</p>}
+      {feePaid && <p className="mt-4 text-[0.9375rem] text-mute">Prices include a {BOOKING_FEE} booking fee and GST. Nothing is added later.</p>}
+      {canChoose && <p className={`${feePaid ? 'mt-1' : 'mt-4'} text-[0.9375rem] text-faint`}>{mostInWords(event)}</p>}
     </>
   );
 }

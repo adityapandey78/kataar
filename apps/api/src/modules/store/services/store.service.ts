@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, min, ne, type SQL, sql } from 'drizzle-orm';
-import type { EventDetails, SeriesDates, StoreHome } from '@kataar/shared';
+import { asBuyerPays, type EventDetails, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
@@ -122,7 +122,8 @@ export class StoreService {
     const left = await this.placesLeft.of(found.map(({ id, capacity }) => ({ id, orgId, capacity })));
     return found.map(({ capacity: _capacity, ...event }) => {
       const word = left.get(event.id)!;
-      return { ...event, poster: this.storage.picture(event.poster), left: word, hasPlaces: word !== 'none' && event.status === 'on_sale' };
+      const cheapest = { ...event.cheapest, priceMinor: asBuyerPays(event.cheapest.priceMinor).priceMinor };
+      return { ...event, cheapest, poster: this.storage.picture(event.poster), left: word, hasPlaces: word !== 'none' && event.status === 'on_sale' };
     });
   }
 
@@ -193,7 +194,7 @@ export class StoreService {
         poster: this.storage.picture(event.poster),
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),
-        sections: rows.map(({ placement: _placement, ...section }) => section),
+        sections: rows.map(({ placement: _placement, ...section }) => ({ ...section, ...asBuyerPays(section.priceMinor) })),
         now,
       };
     });

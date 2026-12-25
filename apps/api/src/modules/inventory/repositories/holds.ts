@@ -46,6 +46,7 @@ export async function lockHold(tx: Tx, holdId: string, buyerId: string | null) {
       admittedAt: holds.admittedAt,
       expiresAt: holds.expiresAt,
       totalMinor: holds.totalMinor,
+      bookingFeeMinor: holds.bookingFeeMinor,
       currency: holds.currency,
       seatIds: holds.seatIds,
       checkoutId: holds.checkoutId,

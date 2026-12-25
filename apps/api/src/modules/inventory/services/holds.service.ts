@@ -105,6 +105,7 @@ export class HoldsService {
           eventId: holds.eventId,
           status: holds.status,
           totalMinor: holds.totalMinor,
+          bookingFeeMinor: holds.bookingFeeMinor,
           currency: holds.currency,
           seatIds: holds.seatIds,
           checkoutId: holds.checkoutId,
@@ -135,7 +136,7 @@ export class HoldsService {
       assertConfirmable(hold, this.clock.now());
       assertNotStopped(await isStopped(tx, hold.eventId));
     }
-    return { checkoutId: hold.checkoutId, totalMinor: hold.totalMinor, currency: hold.currency, expiresAt: hold.expiresAt };
+    return { checkoutId: hold.checkoutId, totalMinor: hold.totalMinor, bookingFeeMinor: hold.bookingFeeMinor, currency: hold.currency, expiresAt: hold.expiresAt };
   }
 
   /** Until the hold expires, only this checkout can confirm it, and it cannot be released (null frees it again). */
@@ -180,7 +181,7 @@ export class HoldsService {
       // 1. Check everything the buyer asked for is free, and price it.
       const seats = await lockFreeSeats(tx, eventId, request.seatIds, now);
       const gaLines = await gaPriceLines(tx, eventId, request.generalAdmission);
-      const { totalMinor, currency } = holdTotal([...seats.map((seat) => ({ ...seat, quantity: 1 })), ...gaLines]);
+      const { totalMinor, bookingFeeMinor, currency } = holdTotal([...seats.map((seat) => ({ ...seat, quantity: 1 })), ...gaLines]);
 
       // 2. Take it.
       const [hold] = await tx
@@ -190,6 +191,7 @@ export class HoldsService {
           eventId,
           buyerId,
           totalMinor,
+          bookingFeeMinor,
           currency,
           seatIds: request.seatIds,
           admittedAt,
@@ -218,6 +220,7 @@ export class HoldsService {
         ...hold,
         eventId,
         totalMinor,
+        bookingFeeMinor,
         currency,
         seatIds: request.seatIds,
         generalAdmission: request.generalAdmission,

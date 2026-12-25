@@ -2,7 +2,7 @@ import type { EventDetails, Json } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
 import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
 
-const section = { gateId: null, id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketType: 'Standard', priceMinor: 90_000, currency: 'INR' };
+const section = { gateId: null, id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketType: 'Standard', priceMinor: 90_000, bookingFeeMinor: 0, currency: 'INR' };
 const event: Json<EventDetails> = {
   id: 'e1',
   seriesId: null,

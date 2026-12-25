@@ -51,7 +51,7 @@ export async function ledgerFor(...referenceIds: string[]): Promise<Record<strin
 }
 
 export const entriesFor = async (referenceId: string) =>
-  (await ownerQuery<{ kind: string }>('select kind from journal_entries where reference_id = $1 order by created_at', [referenceId])).map(
+  (await ownerQuery<{ kind: string }>('select kind from journal_entries where reference_id = $1 order by created_at, id', [referenceId])).map(
     (row) => row.kind,
   );
 
@@ -74,7 +74,7 @@ export class CheckoutDriver {
 
   theatre = () => publishedEvent(this.organizer.api, smallTheatre);
 
-  heldSeats = async (event: PublishedEvent, count = 2): Promise<{ id: string; totalMinor: number; seatIds: string[] }> => {
+  heldSeats = async (event: PublishedEvent, count = 2): Promise<{ id: string; totalMinor: number; bookingFeeMinor: number; seatIds: string[] }> => {
     const stalls = event.venue.sections[0]?.id ?? '';
     const seats = (await this.organizer.api('GET', `/v1/events/${event.event.id}/seats?sectionId=${stalls}`)).json<{
       seats: { seatId: string; available: boolean }[];

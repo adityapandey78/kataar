@@ -22,8 +22,10 @@ export const checkouts = pgTable(
     provider: paymentProvider('provider').notNull(),
     status: checkoutStatus('status').notNull().default('opening'),
     // Snapshotted when the checkout opens, so later price or fee changes never alter this sale.
+    // All that the buyer pays. What it is more than the hold's total is the booking fee.
     amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
     currency: text('currency').notNull(),
+    // The organizer's fee, which comes out of the total.
     feeBps: integer('fee_bps').notNull(),
     providerOrderRef: text('provider_order_ref'),
     providerPaymentId: text('provider_payment_id'),

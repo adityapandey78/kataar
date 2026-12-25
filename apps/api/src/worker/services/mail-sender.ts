@@ -3,7 +3,7 @@ import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
-import { bookings, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, user, venues } from '@/common/db/schema/index.js';
+import { bookings, checkouts, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, user, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
@@ -138,12 +138,14 @@ async function addresses(tx: Tx, { kind, orgId, userId }: Omit<Queued, 'tries'>,
   }
 }
 
-/** Null for somebody who has none left. */
+/** Null for somebody who has none left. The money is all that they paid, booking fee included. */
 async function ticketsFor(tx: Tx, eventId: string, userId: string): Promise<Told['holder']> {
   const [has] = await tx
-    .select({ tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number), totalMinor: sql<number>`sum(${bookings.totalMinor})`.mapWith(Number), currency: sql<string>`min(${bookings.currency})` })
+    .select({ tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number), totalMinor: sql<number>`sum(coalesce(${checkouts.amountMinor}, ${bookings.totalMinor}))`.mapWith(Number), currency: sql<string>`min(${bookings.currency})` })
     .from(holds)
     .innerJoin(bookings, eq(bookings.holdId, holds.id))
+    // By the hold, which has an index. At most one of its checkouts has the booking
+    .leftJoin(checkouts, and(eq(checkouts.holdId, holds.id), eq(checkouts.bookingId, bookings.id)))
     .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), isNull(bookings.cancelledAt)));
   return has && has.tickets > 0 ? has : null;
 }

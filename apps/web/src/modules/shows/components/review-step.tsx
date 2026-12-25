@@ -1,4 +1,4 @@
-import { MAX_AGE } from '@kataar/shared';
+import { asBuyerPays, MAX_AGE } from '@kataar/shared';
 import type { ReactNode } from 'react';
 import { Edit } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
@@ -74,7 +74,10 @@ export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }:
                   {plural(placesOf(sections), 'place')}
                 </span>
               </span>
-              <span className="figures text-lg font-bold">{formatPrice(priceMinor, CURRENCY)}</span>
+              <span className="shrink-0 text-right">
+                <span className="figures block text-lg font-bold">{formatPrice(priceMinor, CURRENCY)}</span>
+                {priceMinor > 0 && <span className="figures block text-mute">Buyers pay {formatMoney(asBuyerPays(priceMinor).priceMinor, CURRENCY)}</span>}
+              </span>
             </li>
           ))}
         </ul>

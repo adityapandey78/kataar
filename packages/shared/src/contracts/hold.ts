@@ -4,7 +4,10 @@ export interface HoldView {
   id: string;
   eventId: string;
   status: HoldStatus;
+  /** The tickets, at the organizer's prices. */
   totalMinor: number;
+  /** What the buyer pays on top through Kataar, GST included. */
+  bookingFeeMinor: number;
   currency: string;
   seatIds: string[];
   checkoutId: string | null;

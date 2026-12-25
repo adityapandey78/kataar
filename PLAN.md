@@ -30,7 +30,7 @@ scalper bot. Incumbents were built before this; we design for it from day one.
 **Shape:** API-first. Public REST API + hosted organizer dashboard + hosted storefront/checkout. The dashboard uses
 the same public API (we dogfood our own API, the way Stripe does).
 
-**Business model:** per-ticket fee charged to the organizer (numbers TBD). Later: sell Gate (waiting room) and
+**Business model:** both sides pay per ticket. The organizer's fee is 2% and comes out of the price, the buyer's booking fee is 3% and comes on top. GST is added to both. Later: sell Gate (waiting room) and
 Shield (bot defense) standalone to other platforms.
 
 **Market:** India-first (UPI via Razorpay, GST invoices, DPDP Act privacy), Stripe for international.
@@ -304,7 +304,7 @@ Each phase ships only when its Definition of Done (DoD) passes. Order is chosen 
 
 ### Phase 2: Checkout, payments, ledger
 - DBOS checkout workflow, Razorpay + Stripe test mode, webhooks, refunds.
-- Double-entry ledger: buyer payment, platform fee, GST, organizer payable; daily reconciliation job.
+- Double-entry ledger: buyer payment, platform fee, booking fee, GST, organizer payable; daily reconciliation job.
 - **DoD:** chaos suite (duplicate, delayed, out-of-order webhooks; worker killed mid-workflow) leaves zero
   double charges, zero paid-without-ticket, ledger balanced; 1k checkouts/s sustained in a load test.
 - **Status: chaos DoD met; 1k checkouts/s estimated, not shown.** The chaos suite (SIGKILL mid-refund and mid-burst,

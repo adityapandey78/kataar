@@ -6,7 +6,7 @@ import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
-import { checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
+import { bookings, checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -14,7 +14,7 @@ import { untilDone } from '@/common/workflows/until-done.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { type RefundAttempt, refundChange, refundRef } from '@/modules/checkout/domain/refund-attempts.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
-import { paymentToRefundPostings, refundPaidPostings, refundReturnedPostings, saleReversalPostings } from '@/modules/ledger/domain/postings.js';
+import { bookingFeeReversalPostings, paymentToRefundPostings, refundPaidPostings, refundReturnedPostings, saleReversalPostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
 import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
@@ -223,10 +223,16 @@ export class RefundsService {
         await postEntry(tx, { ...entry, kind: 'payment_to_refund', postings: paymentToRefundPostings(order.amountMinor) });
         break;
       case 'organizer_request': {
-        const checkout = oneRow(await tx.select({ feeBps: checkouts.feeBps, bookingId: checkouts.bookingId }).from(checkouts).where(eq(checkouts.id, checkoutId)));
-        if (checkout.bookingId === null) throw new Error(`Checkout ${checkoutId} has no booking to refund`);
-        await postEntry(tx, { ...entry, kind: 'sale_reversal', postings: saleReversalPostings(order.amountMinor, checkout.feeBps) });
-        await this.bookingsService.cancelBooking(tx, checkout.bookingId);
+        const [sold] = await tx
+          .select({ feeBps: checkouts.feeBps, bookingId: bookings.id, totalMinor: bookings.totalMinor })
+          .from(checkouts)
+          .innerJoin(bookings, eq(bookings.id, checkouts.bookingId))
+          .where(eq(checkouts.id, checkoutId));
+        if (!sold) throw new Error(`Checkout ${checkoutId} has no booking to refund`);
+        await postEntry(tx, { ...entry, kind: 'sale_reversal', postings: saleReversalPostings(sold.totalMinor, sold.feeBps) });
+        const bookingFeeMinor = order.amountMinor - sold.totalMinor;
+        if (bookingFeeMinor > 0) await postEntry(tx, { ...entry, kind: 'booking_fee_reversal', postings: bookingFeeReversalPostings(bookingFeeMinor) });
+        await this.bookingsService.cancelBooking(tx, sold.bookingId);
         await this.markRefunding(tx, checkoutId, providerPaymentId, ['completed']);
         break;
       }

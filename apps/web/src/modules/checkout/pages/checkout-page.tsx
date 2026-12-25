@@ -177,7 +177,8 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
         ...hold.seats.map(({ section, row, number }) => ({ section, seat: { row, number } })),
         ...hold.generalAdmission.flatMap(({ sectionId, quantity }) => standingLines(nameOf(sectionId), quantity)),
       ]}
-      totalMinor={hold.totalMinor}
+      totalMinor={hold.totalMinor + hold.bookingFeeMinor}
+      bookingFeeMinor={hold.bookingFeeMinor}
       currency={hold.currency}
       secondsLeft={secondsLeft}
       state={state}

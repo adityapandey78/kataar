@@ -9,7 +9,7 @@ interface StoreName {
 /** Everything one person has bought or is buying, in every store. */
 export interface MyTickets {
   now: Date;
-  holds: { id: string; store: StoreName; event: TicketView['event']; tickets: number; totalMinor: number; currency: string; heldAt: Date; expiresAt: Date }[];
+  holds: { id: string; store: StoreName; event: TicketView['event']; tickets: number; totalMinor: number; bookingFeeMinor: number; currency: string; heldAt: Date; expiresAt: Date }[];
   tickets: (TicketView & { store: StoreName })[];
   refunds: {
     id: string;

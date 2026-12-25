@@ -400,7 +400,7 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 | Kataar does not answer, before the order is known | "We cannot reach Kataar right now. This page keeps trying." |
 | Kataar does not answer, while tickets are held | "No connection right now. This page keeps trying. Your tickets stay held until your time runs out." It says so after the second lost answer, and asks again every 3 to 6 seconds |
 | No such order | The API's message, and "See what this store has on" |
-| Tickets are held | Clock, ticket, and a card with "2 tickets", the seats by name on a phone (it covers the ticket there), the total, "Pay ₹5,000" and "Let these tickets go" |
+| Tickets are held | Clock, ticket, and a card with "2 tickets", the seats by name on a phone (it covers the ticket there), the total, "₹5,000 and a booking fee of ₹177, GST included", "Pay ₹5,177" and "Let these tickets go" |
 | Paying has started | Instead of "Let these tickets go", which the API now refuses: "You have started to pay, so these tickets stay held until the time runs out. If you do not finish, they go back on sale by themselves." |
 | Razorpay's window was closed | "The payment window is closed, and no payment has reached us. If money left your account, wait here and do not pay again." It can be opened again |
 | Paid | "You are in", at the top of the screen wherever they were, with "Show ticket" and "Back to Explore" |
@@ -638,10 +638,10 @@ refunds", "Nothing here needs you." Refund on its way: "No refunds on their way"
 |---|---|---|
 | 1 | Heading | The buyer's name, or "Order {reference}" for a buyer without one, or "Box office". Never an email in display type. Below it the email with "Copy", the order's reference and the time. Then the total, large, and the status |
 | 2 | Tickets | Blank ticket object of the event, then a line per ticket: section, row and seat or "No fixed seat", ticket type, price, "Cancelled" |
-| 3 | Payment | Total, provider, provider payment id with "Copy". Then fee, GST on the fee, yours. "Free tickets, no payment" or "Sold outside Kataar's payments" when `payment` is null |
+| 3 | Payment | "Buyer paid", with the booking fee and "Your tickets" below it when there was one, provider, provider payment id with "Copy". Then fee, GST on the fee, yours. "Free tickets, no payment" or "Sold outside Kataar's payments" when `payment` is null |
 | 4 | Refunds | Per refund: amount, reason, status, asked at, last change, provider refund id |
 
-**Primary action:** "Refund {total}" when `status = sold`, `checkoutId` is set and the person has `order.refund`. It uses the existing
+**Primary action:** "Refund {all the buyer paid, booking fee included}" when `status = sold`, `checkoutId` is set and the person has `order.refund`. It uses the existing
 `POST /v1/checkouts/:id/refund` and asks with the modal of section 7.
 Refunds are always for the whole order. After it: "On its way back to the buyer", tickets stamped, button gone. Ask again every 5 s until the refund settles.
 
@@ -662,11 +662,11 @@ Refunds are always for the whole order. After it: "On its way back to the buyer"
 **Data:** `GET /v1/money`. One receipt per currency, never added together.
 
 1. Receipt: Tickets sold `salesMinor`, Refunded `-refundedMinor`, Kataar's fee `-feeMinor`, GST on the fee `-gstMinor`, dashed line, **Yours** `yoursMinor`.
-2. Two lines below it, each only when above 0: "On its way back to buyers {owedToBuyersMinor}" and "Sold outside Kataar's payments {outsideMinor}, not counted above".
+2. Two lines below it, each only when above 0: "On its way back to buyers, booking fees included {owedToBuyersMinor}" and "Sold outside Kataar's payments {outsideMinor}, not counted above".
 3. By event: poster chip, name, date, sold, refunded, fee with GST, yours. Opens the event.
 
 **Primary action:** none. Under the receipt, with `payout.read`: "See when it is paid", to Payouts. "Yours" is everything earned, paid out or not, so this page never calls it a balance to come.
-**Empty:** "No money yet", "From the first paid ticket, this page shows what buyers paid, Kataar's fee and what is yours.", beside the receipt with ₹0 on every line. **Loading:** the receipt with its words, and bars for the amounts. **Phone:** receipt, extra lines, then events with only "yours" and the date.
+**Empty:** "No money yet", "From the first paid ticket, this page shows what your tickets sold for, Kataar's fee and what is yours.", beside the receipt with ₹0 on every line. **Loading:** the receipt with its words, and bars for the amounts. **Phone:** receipt, extra lines, then events with only "yours" and the date.
 
 ### 3.7 Create event (`/dashboard/shows/new`)
 
@@ -770,13 +770,13 @@ New venue form:
 | Opening in the future | That time has passed. Choose a later one. |
 | Opening before the event starts, also after its date was changed in step 1 | Sales must open before the event starts. |
 
-The price typed is what the buyer pays. Say so once: "Buyers pay exactly this. Kataar's fee comes out of it, never on top."
+The price typed is the organizer's. Under it stands what a buyer pays: "Buyers pay ₹517.18". Say once: "On top of your price, buyers pay a 3% booking fee with GST. What Kataar charges you comes out of your price."
 The rupee amount becomes paise by reading the text, never by multiplying a decimal.
 
 **Step 4, Review.** Heading "Ready?"
 
 1. The event as buyers will see it: poster, name, category, date, time, venue, city, about, who is on stage and who supports it.
-2. Tickets: name, sections, places, price. Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", of a series "12 dates with 30 places each." and the amount of all of them, and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
+2. Tickets: name, sections, places, price, and below it "Buyers pay ₹517.18". Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", of a series "12 dates with 30 places each." and the amount of all of them, and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
 3. Opening: "Sales open Fri 2 Jan, 12 noon" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
    Buyers stand in line in the order they come." or "No waiting room. Everyone can choose at the same time."
 4. "Change" beside each part, back to its step.
@@ -1169,7 +1169,8 @@ interface OrderRow {
   id: string; reference: string; status: OrderStatus; refundRefused: boolean; createdAt: Date;
   event: { id: string; name: string; startsAt: Date; timezone: string };
   buyer: { name: string; email: string } | null; // null: placed by the organizer
-  tickets: number; totalMinor: number; currency: string; provider: PaymentProviderName | null;
+  tickets: number; totalMinor: number; bookingFeeMinor: number; // paid on top of the total, 0 outside Kataar's payments
+  currency: string; provider: PaymentProviderName | null;
 }
 interface OrderList { orders: OrderRow[]; nextCursor: string | null }
 
@@ -1193,7 +1194,7 @@ interface MoneyView {
 interface StoreName { name: string; slug: string }
 interface MyTickets {
   now: Date;
-  holds: { id: string; store: StoreName; event: TicketView['event']; tickets: number; totalMinor: number; currency: string; expiresAt: Date }[];
+  holds: { id: string; store: StoreName; event: TicketView['event']; tickets: number; totalMinor: number; bookingFeeMinor: number; currency: string; expiresAt: Date }[];
   tickets: (TicketView & { store: StoreName })[];
   refunds: { id: string; store: StoreName; event: TicketView['event']; reason: RefundReason; status: RefundStatus;
              amountMinor: number; currency: string; createdAt: Date; updatedAt: Date }[];

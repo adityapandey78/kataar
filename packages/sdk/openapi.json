@@ -4205,7 +4205,7 @@
           },
           "amountMinor": {
             "type": "integer",
-            "description": "In the currency's smallest unit, such as paise."
+            "description": "All that the buyer pays: the hold's `totalMinor` and its `bookingFeeMinor`."
           },
           "currency": {
             "type": "string",
@@ -5097,6 +5097,10 @@
             "type": "integer",
             "description": "In the currency's smallest unit, such as paise."
           },
+          "bookingFeeMinor": {
+            "type": "integer",
+            "description": "What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales."
+          },
           "currency": {
             "type": "string",
             "description": "ISO 4217, such as INR."
@@ -5137,6 +5141,7 @@
           "eventId",
           "status",
           "totalMinor",
+          "bookingFeeMinor",
           "currency",
           "seatIds",
           "generalAdmission",
@@ -5858,6 +5863,10 @@
             "type": "integer",
             "description": "In the currency's smallest unit, such as paise."
           },
+          "bookingFeeMinor": {
+            "type": "integer",
+            "description": "What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales."
+          },
           "currency": {
             "type": "string",
             "description": "ISO 4217, such as INR."
@@ -6068,6 +6077,7 @@
           "buyer",
           "tickets",
           "totalMinor",
+          "bookingFeeMinor",
           "currency",
           "provider",
           "venue",
@@ -6160,6 +6170,10 @@
             "type": "integer",
             "description": "In the currency's smallest unit, such as paise."
           },
+          "bookingFeeMinor": {
+            "type": "integer",
+            "description": "What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales."
+          },
           "currency": {
             "type": "string",
             "description": "ISO 4217, such as INR."
@@ -6189,6 +6203,7 @@
           "buyer",
           "tickets",
           "totalMinor",
+          "bookingFeeMinor",
           "currency",
           "provider"
         ]

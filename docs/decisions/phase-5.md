@@ -426,6 +426,20 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **Waits are written by the gate,** in the same step that lets somebody in, and only for people of the draw: whoever came later has not waited since the opening.
 - **Asked once a minute** by the page, over the connections kept for reports: it reads every sale of the event.
 
+### D36. The buyer pays a booking fee, and sees the full price from the start
+- **Asked for by the owner on 2026-12-25:** 3% of each ticket with 18% GST on it, on top of the organizer's price. The organizer's own fee stays (Phase 2, D3).
+- **Rounded once for each ticket,** half up, with the GST in it: ₹399 costs ₹14.12 more, ₹2,500 costs ₹88.50 more. So the prices on the event's page always add up to what is charged. A free ticket stays free.
+- **No price without it.** Every price a buyer gets from the API, on Explore, in a store and on the event's page, is already the full one, and the fee is named as a part of it. No screen has to add it up, so none can
+  forget it. Only a hold has the two apart, because the checkout names both. "Up to ₹500" means ₹500 with the fee. Adding a fee at the last step is called drip pricing, and India's rules on dark patterns (2023) forbid it.
+- **Cards show it too,** those of a series, of a shelf and of the organizer's own preview, and so does the mail about a stopped sale. The lowest and highest price that a list offers to choose from are full prices as well.
+- **The organizer's numbers do not change.** A hold's `total_minor`, a booking, an order, a webhook and every report are at their own price. The fee stands beside it in `holds.booking_fee_minor`, and
+  `checkouts.amount_minor` is both together: what the payment company is asked for.
+- **An entry and accounts of its own in the ledger,** so sales, refunds, fee and GST still add up to the organizer's share, and payouts did not have to learn about it.
+- **The fee of a payment is what it was over the price,** not today's rate. A hold from before this change, or one placed while an old version still runs, is paid without a fee, and refunding it gives back exactly what was paid.
+- **A refund gives the fee back too.** The buyer gets all they paid, and Kataar bears what the payment company keeps. The other way round, a cancelled show would cost its buyers money. The owner has not decided this yet.
+- **The rate is in the code** (`packages/shared/src/helpers/booking-fee.ts`), not a setting: API and pages have to agree on it, and a change of price deserves a review.
+- **What the box office sells has no booking fee,** because no payment went through Kataar. The API says so in `bookingFeeMinor` of a hold.
+
 ## 5. How it is proven
 
 | Claim | Test |
@@ -477,6 +491,11 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | Everyone of the draw is counted once in the waits, and nobody who came later | `apps/gate/test/gate.test.ts` |
 | The dialog opens above the seats, can be left, and a check that fails or is blocked is said | Browser test, phone and desktop (`apps/web/e2e/buy-tickets.spec.ts`) |
 | An organizer sees who got tickets, and another organization does not | `apps/web/e2e/organizer.spec.ts`, `shield.e2e.test.ts` |
+| The fee is rounded once for each ticket, and the highest price within a limit is the highest that fits with its fee | Example and property tests (`packages/shared/src/helpers/__test__/booking-fee.spec.ts`) |
+| Its ledger entry balances for any amount, and a reversal undoes it exactly | Property tests (`apps/api/src/modules/ledger/domain/__test__/postings.spec.ts`) |
+| The buyer is charged price and fee, the organizer's share and reports do not move, and a refund gives back both | `apps/api/test/checkout.e2e.test.ts`, `apps/api/test/sales.e2e.test.ts` |
+| A buyer sees the same full price on the event's page and at the checkout, and what the fee is | Browser test, phone and desktop (`apps/web/e2e/buy-tickets.spec.ts`) |
+| An organizer sees what buyers will pay while typing a price, and what a refund sends back | Browser test (`apps/web/e2e/organizer.spec.ts`) |
 | 1M people in one queue with a flat load on the API | Not yet: `load/`, on a quiet laptop, part 4 |
 
 ## 6. What `PLAN.md` said before
@@ -492,6 +511,10 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 
 ## 7. Known limits
 
+- **Buyers get no GST invoice for the booking fee yet,** only a line in their mail. A tax adviser has to say what it must contain, and a lawyer whether the way prices are shown is enough.
+- **An API from before the booking fee and this one must not handle the same sale,** neither while it is rolled out nor after going back. The old one knows one amount: it would count the fee as the organizer's sale, take it from the
+  organizer in a refund, or ask Razorpay again for a different amount than ours, and then nobody gets the ticket. Nothing is live yet. If there are real sales by then: first a release with `BOOKING_FEE_BPS = 0`, then one with 300.
+- Prices with the fee in them are rarely round: ₹399 is shown as ₹413.12. The event form shows what buyers will pay while a price is typed, so an organizer can choose one that ends well.
 - Half a minute spreads the questions of a crowd of some thousands. For hundreds of thousands the event's answer has to come from a CDN too.
 - The clocks of two gates may be 5 s apart at most, so an opening that is moved by less than that does not undo the draw.
 - A refund that was refused is tried again for all refunds of an order at once, and the page does not know why the provider refused it.

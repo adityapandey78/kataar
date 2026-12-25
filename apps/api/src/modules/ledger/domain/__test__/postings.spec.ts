@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_PLATFORM_FEE_BPS } from '@/common/constants/ledger.js';
-import { assertBalanced, paymentToRefundPostings, type Posting, refundPaidPostings, salePostings, saleReversalPostings, splitSale } from '@/modules/ledger/domain/postings.js';
+import { assertBalanced, bookingFeePostings, bookingFeeReversalPostings, paymentToRefundPostings, type Posting, refundPaidPostings, salePostings, saleReversalPostings, splitSale } from '@/modules/ledger/domain/postings.js';
 
 const anyTotal = fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER });
 const anyFeeBps = fc.integer({ min: 0, max: MAX_PLATFORM_FEE_BPS });
@@ -23,7 +23,7 @@ describe('splitSale', () => {
     expect(splitSale(99_900, 0)).toEqual({ feeMinor: 0, gstMinor: 0, payableMinor: 99_900 });
   });
 
-  it('accounts for every paisa: fee + GST + payable is always the amount paid, none of them negative', () => {
+  it('accounts for every paisa: fee + GST + payable is always the price of the sale, none of them negative', () => {
     fc.assert(
       fc.property(anyTotal, anyFeeBps, (total, feeBps) => {
         const { feeMinor, gstMinor, payableMinor } = splitSale(total, feeBps);
@@ -72,6 +72,32 @@ describe('salePostings', () => {
   });
 });
 
+describe('bookingFeePostings', () => {
+  it("splits what the buyer paid on top into Kataar's income and the GST in it", () => {
+    // ₹88.50 on a ₹2,500 ticket: ₹75.00 is the fee, ₹13.50 the GST
+    expect(bookingFeePostings(8_850)).toEqual([
+      { account: 'gateway_clearing', amountMinor: 8_850 },
+      { account: 'booking_fee_revenue', amountMinor: -7_500 },
+      { account: 'booking_fee_gst_payable', amountMinor: -1_350 },
+    ]);
+  });
+
+  it('leaves out GST that rounds to nothing', () => {
+    expect(bookingFeePostings(1)).toEqual([
+      { account: 'gateway_clearing', amountMinor: 1 },
+      { account: 'booking_fee_revenue', amountMinor: -1 },
+    ]);
+  });
+
+  it('always balances', () => {
+    fc.assert(
+      fc.property(anyTotal, (fee) => {
+        expect(() => assertBalanced(bookingFeePostings(fee))).not.toThrow();
+      }),
+    );
+  });
+});
+
 /** Each account's balance after posting all the entries. */
 function balances(...entries: Posting[][]): Map<string, number> {
   const totals = new Map<string, number>();
@@ -104,10 +130,16 @@ describe('refund entries', () => {
     ]);
   });
 
-  it('leaves every account at zero after a sale is refunded in full', () => {
+  it('leaves every account at zero after a sale is refunded in full, booking fee included', () => {
     fc.assert(
-      fc.property(anyTotal, anyFeeBps, (total, feeBps) => {
-        const entries = [salePostings(total, feeBps), saleReversalPostings(total, feeBps), refundPaidPostings(total)];
+      fc.property(fc.integer({ min: 1, max: 1_000_000_000_000 }), anyFeeBps, fc.integer({ min: 1, max: 1_000_000_000 }), (total, feeBps, bookingFee) => {
+        const entries = [
+          salePostings(total, feeBps),
+          bookingFeePostings(bookingFee),
+          saleReversalPostings(total, feeBps),
+          bookingFeeReversalPostings(bookingFee),
+          refundPaidPostings(total + bookingFee),
+        ];
         for (const entry of entries) expect(() => assertBalanced(entry)).not.toThrow();
         expect(allZero(balances(...entries))).toBe(true);
       }),

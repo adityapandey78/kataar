@@ -81,7 +81,7 @@ describe('discovering events (e2e)', () => {
       category: 'music',
       type: null,
       venue: { name: 'Raga Dawn Hall', city: PUNE, timezone: 'Asia/Kolkata' },
-      cheapest: { priceMinor: 50_000, currency: 'INR' },
+      cheapest: { priceMinor: 51_770, currency: 'INR' },
       store: { name: 'lantern org', slug: expect.any(String) },
       left: 'many',
       series: null,
@@ -100,7 +100,8 @@ describe('discovering events (e2e)', () => {
     ['a pattern, which is only letters here', { q: '.*a|b' }, []],
     ['signs alone', { q: '%' }, []],
     ['its category', { category: 'music' }, ['Raga Dawn', 'Loud 100% Night']],
-    ['a price it stays under', { maxPriceMinor: '50000' }, ['Raga Dawn', 'Open Lab']],
+    ['a price it stays under, booking fee included', { maxPriceMinor: '51770' }, ['Raga Dawn', 'Open Lab']],
+    ['a price only the booking fee goes over', { maxPriceMinor: '51769' }, ['Open Lab']],
     ['being free', { maxPriceMinor: '0' }, ['Open Lab']],
     ['its date, the end not included', { from: '2030-03-02T03:30:00Z', to: '2030-03-03T03:30:00Z' }, ['Open Lab']],
     ['several of these together', { category: 'music', maxPriceMinor: '60000' }, ['Raga Dawn']],
@@ -315,8 +316,12 @@ describe('discovering events (e2e)', () => {
     const { events, counts } = await discover({ city: place, language: 'en' });
     expect(events.map(({ name }) => name)).toEqual(['Both']);
     // Each choice is counted without itself
-    expect(counts).toMatchObject({ total: 1, languages: [{ language: 'hi', events: 2 }, { language: 'en', events: 1 }], prices: { lowestMinor: 30_000, highestMinor: 30_000 }, types: [{ type: 'stand-up', events: 1 }] });
-    expect((await discover({ city: place, maxPriceMinor: '0' })).counts).toMatchObject({ total: 1, languages: [], prices: { lowestMinor: 0, highestMinor: 30_000 } });
+    expect(counts).toMatchObject({ total: 1, languages: [{ language: 'hi', events: 2 }, { language: 'en', events: 1 }], prices: { lowestMinor: 31_062, highestMinor: 31_062 }, types: [{ type: 'stand-up', events: 1 }] });
+    expect((await discover({ city: place, maxPriceMinor: '0' })).counts).toMatchObject({ total: 1, languages: [], prices: { lowestMinor: 0, highestMinor: 31_062 } });
+    // With the booking fee, as the price of the dearer one is shown
+    const languagesUpTo = async (maxPriceMinor: string) => (await discover({ city: place, maxPriceMinor })).counts?.languages;
+    expect(await languagesUpTo('31062')).toEqual([{ language: 'hi', events: 2 }, { language: 'en', events: 1 }]);
+    expect(await languagesUpTo('31061')).toEqual([{ language: 'hi', events: 1 }]);
     expect((await discover({ city: place, category: 'comedy' })).counts?.types).toEqual([{ type: 'stand-up', events: 2 }, { type: 'poetry-and-storytelling', events: 1 }]);
     expect((await discover({ city: place, q: 'zither' })).counts?.prices).toBeNull();
   });

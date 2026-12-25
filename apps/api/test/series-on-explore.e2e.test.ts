@@ -201,7 +201,7 @@ describe('a series where people look for events (e2e)', () => {
       const pass = (await organizer.api('POST', '/v1/events', { venueId: made.venue.id, name: 'All three nights', passFor: made.id, startsAt: saturday(0, 19), endsAt: saturday(0, 72), ticketTypes: [{ name: 'Pass', priceMinor: 120_000, currency: 'INR', sectionIds: [made.venue.sections[0]!.id] }], sectionLimits: [{ sectionId: made.venue.sections[0]!.id, places: 40 }] })).json<{ id: string }>();
       expect((await datesOf(made.id)).passes).toEqual([]);
       await organizer.api('POST', `/v1/events/${pass.id}/publish`);
-      expect((await datesOf(made.id)).passes).toMatchObject([{ id: pass.id, name: 'All three nights', left: 'many', cheapest: { priceMinor: 120_000, currency: 'INR' } }]);
+      expect((await datesOf(made.id)).passes).toMatchObject([{ id: pass.id, name: 'All three nights', left: 'many', cheapest: { priceMinor: 124_248, currency: 'INR' } }]);
       expect(await cards({ city })).toEqual([{ name: 'Garba Nights', startsAt: saturday(0, 19), left: 'many', series: { id: made.id, dates: 2, times: 0 } }]);
       expect((await ask<StoreHome>(`store/${slug}`)).events.map(({ name }) => name)).not.toContain('All three nights');
       const setup = (await organizer.api('GET', `/v1/events/${pass.id}`)).json<Json<EventSetup>>();

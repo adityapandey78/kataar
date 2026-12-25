@@ -89,7 +89,7 @@ describe('inventory: availability, holds, confirm, release (e2e)', () => {
 
       expect(res.statusCode).toBe(201);
       const hold = res.json<Hold>();
-      expect(hold).toMatchObject({ status: 'active', totalMinor: 2 * 250_000 + 3 * 99_900, currency: 'INR' });
+      expect(hold).toMatchObject({ status: 'active', totalMinor: 2 * 250_000 + 3 * 99_900, bookingFeeMinor: 2 * 8_850 + 3 * 3_536, currency: 'INR' });
       expect(hold.seatIds).toEqual(seats.toSorted());
       expect(hold.generalAdmission).toEqual([{ sectionId: floor(event), quantity: 3 }]);
       expect(new Date(hold.expiresAt).getTime() - Date.now()).toBeGreaterThan(470_000);

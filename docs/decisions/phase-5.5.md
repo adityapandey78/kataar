@@ -94,7 +94,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **On sale already:** a batch that has not opened can still be changed or added, one that has opened cannot.
 
 ### D3. All tickets of one type in one order cost the same
-- **Decision:** the price of the open batch, if it has room for all of them in one bucket. Otherwise that of the next one, if it is open by then. The buyer sends the total they saw. When the real one is higher, nothing is held and they are asked:
+- **Decision:** the price of the open batch, if it has room for all of them in one bucket. Otherwise that of the next one, if it is open by then. The buyer sends the total they saw, booking fee included. When the real one is higher, nothing is held and they are asked:
   "Early bird has just sold out. 4 tickets are ₹11,196 now, not ₹7,996." When it is lower, it goes on.
 - **A hold keeps its price** until it runs out. A hold that runs out gives its place back to the batch. A refund does not, or somebody late would pay less than those who came in time.
 - **Counted like standing places:** the database refuses more than there are. One conditional update takes the places, and waits for a bucket somebody else is using instead of taking it for full.

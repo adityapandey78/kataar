@@ -149,6 +149,7 @@ describe('worker: outbox to Kafka to email', () => {
     const text = mail.sent.find((message) => message.to === earlyBuyer)?.text;
     expect(text).toMatch(/^Rang Bhavan, 12 Fort Road$/m);
     expect(text).toMatch(/^2 x Floor\. Enter by Gate 2$/m);
+    expect(text).toContain("Paid: ₹2,068.72. That includes Kataar's booking fee of ₹70.72, with GST.");
     expect(text).toContain(`/${organizer.slug}/tickets`);
   });
 

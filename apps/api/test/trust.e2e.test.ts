@@ -358,6 +358,22 @@ describe('trust', () => {
       await quiet(show.organizer.orgId);
       expect(mail.sent.filter(({ to }) => to === without.email)).toEqual([]);
     });
+
+    it('name all that was paid, booking fee included, and a failed try to pay counts for nothing', async () => {
+      const show = await selling({ name: 'Paid Moonrise' });
+      const holder = await holderOf(show, 2);
+      expect((await holder.claim()).statusCode).toBe(201);
+      // As if they had cost ₹1,000 together: how a payment gets here is tested with the checkout
+      await ownerQuery('update bookings set total_minor = 100000 where event_id = $1', [show.event.id]);
+      const pay = (status: string, booking: string) =>
+        ownerQuery(`insert into checkouts (org_id, hold_id, provider, status, amount_minor, currency, fee_bps, booking_id) select org_id, hold_id, 'razorpay', $2, 103540, currency, 200, ${booking} from bookings where event_id = $1`, [show.event.id, status]);
+      await pay('failed', 'null');
+      await pay('completed', 'id');
+
+      await kataar('stop', show.event.id, 'It may not be real.');
+      const told = await mailed(holder.email, 'Please read this before you go to Paid Moonrise');
+      expect(told.text).toContain('The ₹1,035.40 you paid is not paid out');
+    });
   });
 
   describe('a type and a poster', () => {

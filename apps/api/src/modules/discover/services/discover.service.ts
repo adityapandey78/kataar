@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, arrayContains, asc, desc, eq, inArray, lte, or, type SQL, sql } from 'drizzle-orm';
-import { alsoShownIn, cityNamed, type Discovery, type DiscoveryCounts, type DiscoverSort, type EventCategory, type EventType, type Language, MOST_OF_ORGANIZER, SECOND_CATEGORY } from '@kataar/shared';
+import { alsoShownIn, asBuyerPays, cityNamed, dearestWithin, type Discovery, type DiscoveryCounts, type DiscoverSort, type EventCategory, type EventType, type Language, MOST_OF_ORGANIZER, SECOND_CATEGORY } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
@@ -51,6 +51,8 @@ export class DiscoverService {
   // ponytail: prices are compared as numbers, which is right while every store sells in one currency.
   private async search({ q, category, type, city, from, to, maxPriceMinor, language, perDay, sort, limit }: DiscoverQueryDto, last: Place | undefined): Promise<Discovery> {
     const now = this.clock.now();
+    // Organizers' prices are kept without the booking fee, and a buyer names the full price
+    const dearestMinor = maxPriceMinor === undefined ? undefined : dearestWithin(maxPriceMinor);
     const since = from === undefined ? undefined : new Date(from);
     const inCity = city === undefined ? undefined : inArray(cityKey, spellingsOf(city));
     const ofKind = and(category && or(eq(events.category, category), inArray(events.type, alsoShownIn(category))), type && eq(events.type, type));
@@ -64,7 +66,7 @@ export class DiscoverService {
       inCity,
       ofKind,
       inLanguage: language && arrayContains(events.languages, [language]),
-      forPrice: maxPriceMinor === undefined ? undefined : lte(cheapest, maxPriceMinor),
+      forPrice: dearestMinor === undefined ? undefined : lte(cheapest, dearestMinor),
     };
     const orderedAt = last?.now ?? now;
     const running = whereRunningStands(since, orderedAt);
@@ -87,7 +89,7 @@ export class DiscoverService {
     const pageOf = <T>(rows: T[]) => rows.slice(0, limit);
     const { answer: found, counted: finished } = await this.chosenDates.of((soldOut) => this.tenantDb.asPublic((tx) => find(tx, soldOut)), pageOf);
     const counts = last ? null : await this.tenantDb.asPublic(async (tx) => {
-      const counted = await count(tx, asked, { category, type, maxPriceMinor });
+      const counted = await count(tx, asked, { category, type, dearestMinor });
       const isKnown = city === undefined || cityNamed(city) !== null || counted.cities.some(({ name }) => name.toLowerCase() === city.toLowerCase());
       if (!isKnown) counted.cities.push(...(await nameOf(tx, and(listed(now), inCity))));
       return counted;
@@ -175,7 +177,7 @@ function chosenByDay(tx: Tx, asked: Asked, soldOut: string[], { running, perDay,
 }
 
 /** Every choice is counted without itself, or a city that is chosen would be the only one left to choose. All of it from one look at the events. */
-async function count(tx: Tx, { others, inCity, ofKind, inLanguage }: Asked, chosen: Pick<DiscoverQueryDto, 'category' | 'type' | 'maxPriceMinor'>): Promise<DiscoveryCounts> {
+async function count(tx: Tx, { others, inCity, ofKind, inLanguage }: Asked, chosen: Pick<DiscoverQueryDto, 'category' | 'type'> & { dearestMinor: number | undefined }): Promise<DiscoveryCounts> {
   const holds = (condition: SQL | undefined) => sql<boolean>`coalesce(${condition ?? sql`true`}, false)`;
   const seen = tx.$with('seen').as(
     tx
@@ -196,7 +198,7 @@ async function count(tx: Tx, { others, inCity, ofKind, inLanguage }: Asked, chos
       .innerJoin(organization, eq(organization.id, events.orgId))
       .where(others),
   );
-  const affordable = chosen.maxPriceMinor === undefined ? sql`true` : sql`price <= ${chosen.maxPriceMinor}`;
+  const affordable = chosen.dearestMinor === undefined ? sql`true` : sql`price <= ${chosen.dearestMinor}`;
   const rowsOf = <T>(query: SQL) => sql<T[]>`(select coalesce(json_agg(found), '[]') from (${query}) found)`;
   const { byCity, byType, byLanguage, prices } = oneRow(
     await tx
@@ -233,7 +235,7 @@ async function count(tx: Tx, { others, inCity, ofKind, inLanguage }: Asked, chos
     categories: fullestFirst(categories).map(([category, number]) => ({ category, events: number })),
     types: fullestFirst(types).map(([type, number]) => ({ type, events: number })),
     languages: fullestFirst(new Map(byLanguage.map(({ language: name, events: number }) => [name, number]))).map(([name, number]) => ({ language: name, events: number })),
-    prices: price?.lowestMinor == null || price.highestMinor == null ? null : { lowestMinor: price.lowestMinor, highestMinor: price.highestMinor },
+    prices: price?.lowestMinor == null || price.highestMinor == null ? null : { lowestMinor: asBuyerPays(price.lowestMinor).priceMinor, highestMinor: asBuyerPays(price.highestMinor).priceMinor },
   };
 }
 

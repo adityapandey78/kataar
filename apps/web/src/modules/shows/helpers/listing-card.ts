@@ -1,4 +1,4 @@
-import { categoryOfType } from '@kataar/shared';
+import { asBuyerPays, categoryOfType } from '@kataar/shared';
 import type { Sales, Show } from '@/common/services/sales';
 import type { ListedEvent } from '@/common/types/event';
 import { CURRENCY, type EventForm, kindOf, openingOf, ticketTypes } from '@/modules/shows/helpers/event-form';
@@ -7,7 +7,11 @@ import { timesToSend } from '@/modules/shows/helpers/form-times';
 import { wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
-const cheapestOf = (tickets: { priceMinor: number; currency: string }[]) => tickets.reduce((lowest, ticket) => (ticket.priceMinor < lowest.priceMinor ? ticket : lowest));
+/** Of the organizer's prices, as a buyer sees it: with the booking fee. */
+function cheapestOf(tickets: { priceMinor: number; currency: string }[]): ListedEvent['cheapest'] {
+  const { priceMinor, currency } = tickets.reduce((lowest, ticket) => (ticket.priceMinor < lowest.priceMinor ? ticket : lowest));
+  return { priceMinor: asBuyerPays(priceMinor).priceMinor, currency };
+}
 
 /** An event as Explore will show it on its card. `id` is what its poster is drawn from. Only for a form without errors. */
 export function cardOfForm(form: EventForm, venue: Venue, id: string): ListedEvent {

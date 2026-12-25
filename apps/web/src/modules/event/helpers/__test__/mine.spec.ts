@@ -7,7 +7,7 @@ const event = (id: string, startsAt = '2027-02-01T12:00:00.000Z') => ({ id, name
 const ticket = (id: string, of: ReturnType<typeof event>, status: 'valid' | 'cancelled' = 'valid') => ({ id, bookingId: id, status, ticketType: 'Gold', section: 'Stalls', seat: null, gate: null, event: of, store });
 const mine: MyTickets = {
   now: '2027-01-10T12:00:00.000Z',
-  holds: [{ id: 'hold', store, event: event('b'), tickets: 2, totalMinor: 100, currency: 'INR', heldAt: '2027-01-10T11:58:00.000Z', expiresAt: '2027-01-10T12:08:00.000Z' }],
+  holds: [{ id: 'hold', store, event: event('b'), tickets: 2, totalMinor: 100, bookingFeeMinor: 4, currency: 'INR', heldAt: '2027-01-10T11:58:00.000Z', expiresAt: '2027-01-10T12:08:00.000Z' }],
   tickets: [ticket('1', event('a')), ticket('2', event('a'), 'cancelled'), ticket('3', event('b')), ticket('4', event('gone', '2027-01-09T12:00:00.000Z'))],
   refunds: [],
 };

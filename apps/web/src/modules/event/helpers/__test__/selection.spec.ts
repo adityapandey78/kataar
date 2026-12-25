@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
 import { carriedTo, EMPTY_SELECTION, fewerInWords, fittedTo, letGoInWords, limitInWords, mostInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
-const section = { gateId: null, capacity: 10, ticketType: 'Entry', currency: 'INR' };
+const section = { gateId: null, capacity: 10, ticketType: 'Entry', bookingFeeMinor: 0, currency: 'INR' };
 const event: EventDetails = {
   id: 'e',
   seriesId: null,

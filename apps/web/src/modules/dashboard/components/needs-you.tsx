@@ -33,10 +33,10 @@ export function NeedsYou({ refused, drafts, upcoming, invitations, now }: Props)
   return (
     <Panel title="Needs you" icon={<Alert className="size-6 text-alert" />} aside={<span className="font-bold text-alert">{count}</span>}>
       <Rows>
-        {refused.map(({ id, buyer, totalMinor, currency, event }) => (
+        {refused.map(({ id, buyer, totalMinor, bookingFeeMinor, currency, event }) => (
           <Row
             key={id}
-            title={<span className="text-alert">{`${formatMoney(totalMinor, currency)} did not reach ${buyer?.email ?? 'the buyer'}`}</span>}
+            title={<span className="text-alert">{`${formatMoney(totalMinor + bookingFeeMinor, currency)} did not reach ${buyer?.email ?? 'the buyer'}`}</span>}
             detail={`The refund for ${event.name} was refused.`}
             action={
               <ActionLink href={`/dashboard/orders/${id}`} aria-label={`Open the order of ${buyer?.email ?? 'the buyer'}`}>

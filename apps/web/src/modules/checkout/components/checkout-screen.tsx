@@ -126,7 +126,7 @@ function Confirming({ eventId }: { eventId: string }) {
   );
 }
 
-function Pay({ storeSlug, inTurns, lines, totalMinor, currency, secondsLeft, state, started, problem, unreachable, release, onPay, onRelease }: CheckoutScreenProps) {
+function Pay({ storeSlug, inTurns, lines, totalMinor, bookingFeeMinor, currency, secondsLeft, state, started, problem, unreachable, release, onPay, onRelease }: CheckoutScreenProps) {
   const [asking, setAsking] = useState(false);
   const urgent = secondsLeft <= URGENT;
   const paying = state === 'paying';
@@ -162,6 +162,11 @@ function Pay({ storeSlug, inTurns, lines, totalMinor, currency, secondsLeft, sta
           </div>
           <p className="display figures shrink-0 text-[2rem] lg:text-5xl">{free ? 'Free' : formatMoney(totalMinor, currency)}</p>
         </div>
+        {bookingFeeMinor > 0 && (
+          <p className="figures mt-1 px-1 leading-snug text-mute lg:mt-2 lg:px-0">
+            {formatMoney(totalMinor - bookingFeeMinor, currency)} and a booking fee of {formatMoney(bookingFeeMinor, currency)}, GST included
+          </p>
+        )}
         <Button tone="rani" busy={paying} onClick={onPay} className="mt-4 w-full lg:mt-7 lg:min-h-16 lg:text-xl">
           {payLabel(paying, free, formatMoney(totalMinor, currency))}
         </Button>

@@ -239,6 +239,13 @@
       "when": 1798189277991,
       "tag": "0033_people",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798195053551,
+      "tag": "0034_booking_fee",
+      "breakpoints": true
     }
   ]
 }

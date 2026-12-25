@@ -26,8 +26,14 @@ describe('a change to one date', () => {
 
 describe('the card in the preview', () => {
   const place = { city: 'Lonavala' };
-  const cardOf = (coming: string[], seriesId: string | null = 'over') =>
-    cardOfSales({ now: dates.now, show: { ...next, seriesId, venue: { name: 'Village', timezone: 'Asia/Kolkata' } }, sections: [{ priceMinor: 100, currency: 'INR' }], place } as unknown as Sales, coming.map((startsAt) => ({ startsAt }))).series;
+  const salesOf = (seriesId: string | null, prices: number[]) =>
+    ({ now: dates.now, show: { ...next, seriesId, venue: { name: 'Village', timezone: 'Asia/Kolkata' } }, sections: prices.map((priceMinor) => ({ priceMinor, currency: 'INR' })), place }) as unknown as Sales;
+  const cardOf = (coming: string[], seriesId: string | null = 'over') => cardOfSales(salesOf(seriesId, [100]), coming.map((startsAt) => ({ startsAt }))).series;
+
+  it('names the cheapest price as buyers see it, booking fee included', () => {
+    expect(cardOfSales(salesOf(null, [250_000, 50_000]), []).cheapest).toEqual({ priceMinor: 51_770, currency: 'INR' });
+    expect(cardOfSales(salesOf(null, [0]), []).cheapest).toEqual({ priceMinor: 0, currency: 'INR' });
+  });
 
   it('says how many more days there are, or how many more times on the only day', () => {
     expect(cardOf(['2027-01-02T00:30:00Z', '2027-01-09T00:30:00Z', '2027-01-09T10:30:00Z'])).toEqual({ id: 'over', dates: 1, times: 0 });

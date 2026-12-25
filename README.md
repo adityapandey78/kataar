@@ -99,7 +99,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
 | `POST /v1/events/:id/holds` | session or API key (`sale.operate`) | Hold seats and general admission places for the event's hold time, all or nothing |
 | `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (`sale.operate`) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), or release it; refused while a checkout's payment is open |
-| `POST /v1/holds/:id/checkout` | session or API key (`sale.operate`) | Open the buyer's payment at Razorpay or Stripe for the hold total; answers with what the provider's checkout script needs (201, or 200 with the checkout already open) |
+| `POST /v1/holds/:id/checkout` | session or API key (`sale.operate`) | Open the buyer's payment at Razorpay or Stripe for the hold's total and booking fee; answers with what the provider's checkout script needs (201, or 200 with the checkout already open) |
 | `GET /v1/checkouts/:id` | session or API key (`order.read`) | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
 | `POST /v1/checkouts/:id/refund` | session or API key (`order.refund`) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
 | `GET /v1/store/:store`, `GET /v1/store/:store/events/:id`, `GET /v1/store/:store/series/:id` | public | An organizer's store (by slug): upcoming events, one event with sections and prices, and the dates of one that has several |
