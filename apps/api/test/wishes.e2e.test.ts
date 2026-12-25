@@ -82,7 +82,15 @@ describe('what a person keeps for later (e2e)', () => {
       const id = await show();
       await save(me, id);
       await organizer.api('POST', `/v1/events/${id}/close`);
-      expect(await kept(me)).toMatchObject([{ id, status: 'closed' }]);
+      expect(await kept(me)).toMatchObject([{ id, status: 'closed', cancelled: false }]);
+    });
+
+    it('stay when they are cancelled, and say so', async () => {
+      const me = await person();
+      const id = await show();
+      await save(me, id);
+      expect((await organizer.owner.request('POST', `/v1/events/${id}/cancel`)).statusCode).toBe(202);
+      expect(await kept(me)).toMatchObject([{ id, status: 'closed', cancelled: true }]);
     });
 
     it('are events that anybody can see', async () => {

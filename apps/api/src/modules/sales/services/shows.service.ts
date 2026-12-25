@@ -4,7 +4,7 @@ import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOUR
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
-import { isOver } from '@/common/db/event-times.js';
+import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, ticketWaits, venues, venueSections } from '@/common/db/schema/index.js';
@@ -177,11 +177,11 @@ type FoundShow = Awaited<ReturnType<typeof showRows>>[number];
 /** Each event for itself. */
 const showRows = (tx: Tx, where: SQL | undefined, orderBy: SQL[], limit: number) => rowsOf(tx, sql<string[]>`array[${events.id}::text]`).where(where).orderBy(...orderBy).limit(limit);
 
-/** One for all dates of a series. A pass is no date, so it stays by itself. */
+/** One for all dates of a series. A pass is no date, so it stays by itself. A cancelled date neither counts nor stands for the others, unless all of them are off. */
 function seriesRows(tx: Tx, which: SQL | undefined, nearest: SQL[], after: SQL | undefined, orderBy: SQL[], limit: number) {
   const ofOne = sql`partition by case when ${events.isPass} then ${events.id} else coalesce(${events.seriesId}, ${events.id}) end`;
   const one = tx
-    .select({ id: events.id, ids: sql<string[]>`array_agg(${events.id}::text) over (${ofOne})`.as('ids'), nth: sql<number>`row_number() over (${ofOne} order by ${sql.join(nearest, sql`, `)})`.as('nth') })
+    .select({ id: events.id, ids: sql<string[]>`coalesce(array_agg(${events.id}::text) filter (where ${events.cancelledAt} is null) over (${ofOne}), array[${events.id}::text])`.as('ids'), nth: sql<number>`row_number() over (${ofOne} order by ${sql.join([isCancelled, ...nearest], sql`, `)})`.as('nth') })
     .from(events)
     .where(which)
     .as('one');
@@ -206,6 +206,7 @@ const rowsOf = (tx: Tx, ids: SQL<string[]> | SQL.Aliased<string[]>) =>
       salesEndAt: events.salesEndAt,
       waitingRoom: events.waitingRoom,
       stoppedBecause: events.stoppedBecause,
+      cancelledAt: events.cancelledAt,
       explore: exploreColumns,
       venue: { name: venues.name, timezone: venues.timezone },
     })

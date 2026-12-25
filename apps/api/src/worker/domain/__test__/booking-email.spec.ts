@@ -14,7 +14,9 @@ const booking: EmailedBooking = {
   doorsAt: null,
   paidMinor: 621_032,
   bookingFeeMinor: 21_232,
+  isEventOff: false,
   currency: 'INR',
+  paidTo: 'kataar',
   tickets: [
     { section: 'Stalls', gate: null, seat: { row: 'A', number: 1 } },
     { section: 'Stalls', gate: null, seat: { row: 'A', number: 2 } },
@@ -84,6 +86,19 @@ describe('bookingEmail', () => {
 
     expect(subject).toBe('Your order for Opening Night is being refunded');
     expect(text).toContain('₹6,210.32 is on its way back');
+    expect(text).not.toContain(booking.ticketsUrl);
+  });
+
+  it.each([
+    ['kataar', booking.paidMinor, 'You get all your money back: ₹6,210.32 is on its way'],
+    ['organizer', 599_800, 'You paid Rang Concerts directly, so please ask them for your ₹5,998.00 back.'],
+    [null, 0, 'Your tickets were free'],
+  ] as const)('says that the event is off, on which day, and where the money is when %s has it', (paidTo, paidMinor, money) => {
+    const { subject, text } = bookingEmail('booking.cancelled', { ...booking, isEventOff: true, paidTo, paidMinor });
+
+    expect(subject).toBe('Opening Night on 15 January is cancelled');
+    expect(text).toContain('Rang Concerts has called it off, so please do not go there.');
+    expect(text).toContain(money);
     expect(text).not.toContain(booking.ticketsUrl);
   });
 

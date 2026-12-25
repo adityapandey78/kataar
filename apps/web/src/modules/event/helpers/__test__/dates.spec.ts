@@ -4,7 +4,7 @@ import { dateOn, daysToChoose, daysToShow, nextDate, wordsToChoose } from '@/mod
 
 const zone = 'Asia/Kolkata';
 type One = SeriesDates['dates'][number];
-const date = (id: string, local: string, more: Partial<One> = {}): One => ({ id, startsAt: new Date(`${local}:00+05:30`).toISOString(), endsAt: null, status: 'on_sale', salesOpenAt: null, left: 'many', ...more });
+const date = (id: string, local: string, more: Partial<One> = {}): One => ({ id, startsAt: new Date(`${local}:00+05:30`).toISOString(), endsAt: null, status: 'on_sale', cancelled: false, salesOpenAt: null, left: 'many', ...more });
 
 describe('the dates of a series', () => {
   it('are days, each with its times', () => {
@@ -21,6 +21,8 @@ describe('the dates of a series', () => {
     ['sold out only when all of it is', [{ left: 'none' }, { left: 'none' }], 'Sold out'],
     ['closed', [{ status: 'closed' }], 'Closed'],
     ['sold out rather than closed', [{ status: 'closed' }, { left: 'none' }], 'Sold out'],
+    ['cancelled only when all of it is', [{ status: 'closed', cancelled: true, left: 'none' }], 'Cancelled'],
+    ['what is so for the times that go ahead', [{ status: 'closed', cancelled: true }, { left: 'few' }], 'Few left'],
     ['when sales open', [{ salesOpenAt: '2026-12-31T06:30:00.000Z' }], 'Opens 31 Dec'],
   ] as [string, Partial<One>[], string | null][])('say %s', (_case, times, says) => {
     const [day] = daysToChoose(times.map((more, i) => date(`t${i}`, `2027-01-02T1${i}:00`, more)), zone);
@@ -40,6 +42,8 @@ describe('the dates of a series', () => {
     expect(from('2027-01-02T19:30')).toBe('evening');
     expect(from('2027-01-02T15:00')).toBe('morning');
     expect(from('2027-01-02T08:00')).toBe('morning');
+    const [left] = daysToChoose([date('off', '2027-01-09T11:00', { status: 'closed', cancelled: true }), date('closed', '2027-01-09T19:30', { status: 'closed' })], zone);
+    expect(dateOn(left!, new Date('2027-01-02T11:00:00+05:30').toISOString(), zone).id).toBe('closed');
   });
 
   it('are twelve at first, and all of them when the chosen one is further on', () => {
@@ -56,6 +60,9 @@ describe('the dates of a series', () => {
     const closed = date('closed', '2027-01-09T19:30', { status: 'closed' });
     expect(nextDate([gone, closed, date('open', '2027-01-16T19:30')])?.id).toBe('open');
     expect(nextDate([gone, closed])?.id).toBe('gone');
+    const off = date('off', '2026-12-26T19:30', { status: 'closed', cancelled: true });
+    expect(nextDate([off, closed])?.id).toBe('closed');
+    expect(nextDate([off])?.id).toBe('off');
     expect(nextDate([])).toBeUndefined();
   });
 });

@@ -223,6 +223,8 @@ export interface Event {
   };
   /** Why Kataar has stopped its sales. Null: we have not. */
   stoppedBecause: string | null;
+  /** When it was called off, for good. It is `closed` too. Null: it goes ahead. */
+  cancelledAt: string | null;
   publishedAt: string | null;
   createdAt: string;
   /** Differs after every change. */
@@ -270,6 +272,8 @@ export interface EventRow {
   waitingRoom: boolean;
   /** Why Kataar has stopped its sales. Null: we have not. */
   stoppedBecause: string | null;
+  /** When it was called off, for good. It is `closed` too. Null: it goes ahead. */
+  cancelledAt: string | null;
   /** `waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason. */
   explore: {
     state: 'shown' | 'waiting' | 'not_yet' | 'off' | 'taken_off';
@@ -456,7 +460,7 @@ export interface Order {
   id: string;
   /** What people read out to each other. */
   reference: string;
-  status: 'sold' | 'refunding' | 'refunded';
+  status: 'sold' | 'refunding' | 'refunded' | 'cancelled';
   /** The payment provider would not send the money back, so it is still owed. */
   refundRefused: boolean;
   createdAt: string;
@@ -466,6 +470,7 @@ export interface Order {
     startsAt: string;
     /** IANA, such as Asia/Kolkata. */
     timezone: string;
+    cancelled: boolean;
   };
   /** Null when you placed it yourself. */
   buyer: {
@@ -522,7 +527,7 @@ export interface OrderRow {
   id: string;
   /** What people read out to each other. */
   reference: string;
-  status: 'sold' | 'refunding' | 'refunded';
+  status: 'sold' | 'refunding' | 'refunded' | 'cancelled';
   /** The payment provider would not send the money back, so it is still owed. */
   refundRefused: boolean;
   createdAt: string;
@@ -532,6 +537,7 @@ export interface OrderRow {
     startsAt: string;
     /** IANA, such as Asia/Kolkata. */
     timezone: string;
+    cancelled: boolean;
   };
   /** Null when you placed it yourself. */
   buyer: {
@@ -1195,6 +1201,58 @@ class Events {
     return this.#client.request('GET', `/v1/events/${part(id)}/sales`, { ...options });
   }
 
+  /**
+   * Whom cancelling an event concerns, and how far its refunds are.
+   * To cancel it, someone on the team signs in: an API key cannot, because it sends back all the money and cannot be undone.
+   */
+  cancellation(id: string, options?: RequestOptions): Promise<{
+    /** When it was called off, for good. It is `closed` too. Null: it goes ahead. */
+    cancelledAt: string | null;
+    /** With an account, and with tickets that still stand. */
+    people: number;
+    /** With a pass for the whole series. Cancelling one date refunds none of them. */
+    passHolders: number;
+    /** The pass that has to be cancelled first, because this is the last date of its series that is not cancelled. */
+    passFirst: string | null;
+    /** Paid orders, one each. */
+    refunds: {
+      total: number;
+      refunded: number;
+      underway: number;
+      /** The payment provider would not send it. Try `refunds.retry` for one, or `events.retryRefunds` for all. */
+      refused: number;
+    };
+    /** Paid outside Kataar, so only you can give the money back. */
+    outside: {
+      count: number;
+      /** In the currency's smallest unit, such as paise. */
+      totalMinor: number;
+      currency: string | null;
+      /** The first hundred. */
+      orders: {
+        id: string;
+        reference: string;
+        createdAt: string;
+        tickets: number;
+        /** In the currency's smallest unit, such as paise. */
+        totalMinor: number;
+      }[];
+    };
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/cancellation`, { ...options });
+  }
+
+  /**
+   * Try every refused refund of an event again.
+   * In the background, one after the other. Asking twice sends each once.
+   */
+  retryRefunds(id: string, options?: RequestOptions): Promise<{
+    /** How many were refused, and are tried again. */
+    refunds: number;
+  }> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/refunds/retry`, { ...options });
+  }
+
   /** The waiting room of an event, in numbers. */
   queue(eventId: string, options?: RequestOptions): Promise<{
     /** Someone who joins again, after their turn, counts again. */
@@ -1340,7 +1398,7 @@ class Orders {
     limit?: number;
     cursor?: string;
     eventId?: string;
-    status?: 'sold' | 'refunding' | 'refunded';
+    status?: 'sold' | 'refunding' | 'refunded' | 'cancelled';
     /** Only orders whose money the payment provider would not send back. */
     refundRefused?: 'true' | 'false';
     /** Part of the buyer's email address, or the order's reference. */

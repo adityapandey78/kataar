@@ -95,6 +95,8 @@ export interface EventSetup extends EventPeople {
   explore: ExploreStanding;
   /** Why Kataar has stopped its sales. Null: we have not. */
   stoppedBecause: string | null;
+  /** When its organizer called it off, for good. It is `closed` too. Null: it goes ahead. */
+  cancelledAt: Date | null;
   publishedAt: Date | null;
   createdAt: Date;
   /** Differs after every change. Sent back with a change or on publishing, it refuses what was meant for an older state. */

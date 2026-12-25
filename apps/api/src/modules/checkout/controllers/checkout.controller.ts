@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
+import type { RetriedRefunds } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -7,6 +8,7 @@ import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import { CheckoutService } from '@/modules/checkout/services/checkout.service.js';
+import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
 
 @Controller('v1')
@@ -15,6 +17,7 @@ export class CheckoutController {
   constructor(
     private readonly checkout: CheckoutService,
     private readonly refunds: RefundsService,
+    private readonly eventRefunds: EventRefundsService,
   ) {}
 
   /** 201 with a new checkout, or 200 with the one already open for this hold. */
@@ -43,6 +46,13 @@ export class CheckoutController {
   @HttpCode(202)
   async retryRefund(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.checkout.get(principal.orgId, await this.refunds.retry(principal, id));
+  }
+
+  /** 202: the same for all of an event that were refused. They go one after the other in the background. */
+  @Post('events/:id/refunds/retry')
+  @HttpCode(202)
+  async retryRefunds(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<RetriedRefunds> {
+    return { refunds: await this.eventRefunds.retryRefused(principal, id) };
   }
 
   @Get('checkouts/:id')

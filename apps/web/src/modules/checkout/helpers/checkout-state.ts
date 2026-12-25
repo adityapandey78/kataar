@@ -2,7 +2,13 @@ import type { Checkout, CheckoutScreenProps, Hold, PaymentWindow } from '@/modul
 
 type CheckoutState = CheckoutScreenProps['state'];
 
-export function checkoutState(hold: Hold, checkout: Checkout | null, payment: PaymentWindow): CheckoutState {
+export function checkoutState(hold: Hold, checkout: Checkout | null, payment: PaymentWindow, isEventOff: boolean): CheckoutState {
+  const state = stateOf(hold, checkout, payment);
+  // With free tickets nothing but the event itself says that they are taken back
+  return isEventOff && (state === 'confirmed' || state === 'ready') ? 'cancelled' : state;
+}
+
+function stateOf(hold: Hold, checkout: Checkout | null, payment: PaymentWindow): CheckoutState {
   switch (checkout?.status) {
     case 'completed':
       return 'confirmed';

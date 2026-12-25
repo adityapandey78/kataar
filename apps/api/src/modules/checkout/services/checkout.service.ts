@@ -122,12 +122,13 @@ export class CheckoutService {
       if (!(error instanceof PaymentProviderError)) throw error;
       if (error.retryable) throw new UpstreamError('payments.provider_unavailable', 'The payment company is not answering right now. Nothing was charged. Your tickets stay held until your time runs out, so try again in a moment.');
       await this.tenantDb.withTenant(orgId, async (tx) => {
-        await tx
+        const [failed] = await tx
           .update(checkouts)
           .set({ status: 'failed', failureReason: error.message, updatedAt: this.clock.now() })
-          .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, 'opening')));
-        // Frees the hold for another try or a direct sale.
-        await this.holdsService.setCheckout(tx, checkout.holdId, null);
+          .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, 'opening')))
+          .returning({ id: checkouts.id });
+        // Frees the hold for another try or a direct sale. Not when another request opened a payment meanwhile, which somebody may be paying
+        if (failed) await this.holdsService.setCheckout(tx, checkout.holdId, null);
       });
       throw new UpstreamError('payments.provider_refused', 'The payment company could not open this payment. Nothing was charged. Try once more.');
     }

@@ -8,4 +8,5 @@ export const MAILPIT_PORT = String(8040 + up);
 export const OPERATOR_PORT = String(4710 + up);
 export const OPERATOR_URL = `http://localhost:${OPERATOR_PORT}`;
 export const MAILPIT_URL = `http://localhost:${MAILPIT_PORT}`;
-export const FAKE_URL = `http://localhost:${FAKE_PORT}`;
+/** Not `localhost`: the fake listens here only, and the demo has a port of the same number on the other address (`::1`). */
+export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;

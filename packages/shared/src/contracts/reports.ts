@@ -16,7 +16,7 @@ export interface SalesReport {
   everSold: boolean;
   /** Free and box office ones included. */
   tickets: number;
-  /** How many of those have been refunded since, on whatever day. */
+  /** How many of those have been cancelled since, on whatever day: refunded, or free and from the box office when the event was called off. */
   refundedTickets: number;
   /** One per currency; never added together. */
   totals: (Receipt & {

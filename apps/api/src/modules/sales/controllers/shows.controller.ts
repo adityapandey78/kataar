@@ -1,10 +1,11 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import type { ExploreAnswer, FairnessReport, ShowDates, ShowList, ShowSales } from '@kataar/shared';
+import type { EventCancellation, ExploreAnswer, FairnessReport, ShowDates, ShowList, ShowSales } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 import { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
+import { RefundProgressService } from '@/modules/sales/services/refund-progress.service.js';
 import { FairnessService } from '@/modules/sales/services/fairness.service.js';
 import { ShowsService } from '@/modules/sales/services/shows.service.js';
 
@@ -15,6 +16,7 @@ export class ShowsController {
   constructor(
     private readonly shows: ShowsService,
     private readonly fairness: FairnessService,
+    private readonly progress: RefundProgressService,
   ) {}
 
   @Get()
@@ -36,6 +38,12 @@ export class ShowsController {
   @Get(':id/explore')
   async explore(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<ExploreAnswer> {
     return { place: await this.shows.onExplore(principal, id) };
+  }
+
+  /** Before it is cancelled: whom that concerns. After: how far the refunds are. */
+  @Get(':id/cancellation')
+  cancellation(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<EventCancellation> {
+    return this.progress.of(principal, id);
   }
 
   @Get(':id/fairness')

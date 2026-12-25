@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne, not, sql } from 'drizzle-orm';
 import { PAYOUT_CURRENCY } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
-import { eventEnd } from '@/common/db/event-times.js';
+import { eventEnd, isCancelled } from '@/common/db/event-times.js';
 import { checkouts, events, holds, journalEntries, ledgerLines, payoutLines, payouts, refunds, venues } from '@/common/db/schema/index.js';
 
 /** Only money Razorpay holds, in rupees, can be sent through Razorpay. */
@@ -34,15 +34,17 @@ export async function owedByEvent(tx: Tx) {
     .groupBy(payoutLines.eventId);
   const paidFor = new Map(paid.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
   const shows = await tx
-    .select({ id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, timezone: venues.timezone, stopped: sql<boolean>`${events.stoppedBecause} is not null` })
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, timezone: venues.timezone, stopped: sql<boolean>`${events.stoppedBecause} is not null`, isCancelled })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .where(inArray(events.id, earned.map(({ eventId }) => eventId)))
     .orderBy(eventEnd, events.id);
   const earnedBy = new Map(earned.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
   return shows
-    .map((event) => ({ event, amountMinor: earnedBy.get(event.id)! - (paidFor.get(event.id) ?? 0) }))
-    .filter(({ amountMinor }) => amountMinor !== 0);
+    .map(({ isCancelled: isOff, ...event }) => ({ event, isOff, amountMinor: earnedBy.get(event.id)! - (paidFor.get(event.id) ?? 0) }))
+    // What a cancelled event has earned is on its way back to the buyers, also while some of its refunds are still to be written down
+    .filter(({ isOff, amountMinor }) => (isOff ? amountMinor < 0 : amountMinor !== 0))
+    .map(({ event, amountMinor }) => ({ event, amountMinor }));
 }
 
 /** The organizer's share of sales that payouts do not cover, per currency. */

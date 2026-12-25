@@ -14,6 +14,8 @@ export function orderStatus({ status, refundRefused }: Pick<Order, 'status' | 'r
       return 'Refund on its way';
     case 'refunded':
       return 'Refunded';
+    case 'cancelled':
+      return 'Cancelled';
   }
 }
 

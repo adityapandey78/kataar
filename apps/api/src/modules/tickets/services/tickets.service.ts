@@ -4,6 +4,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { TicketCodes, TicketView } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
+import { isCancelled } from '@/common/db/event-times.js';
 import { events, tickets, ticketTypes, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
@@ -34,11 +35,12 @@ export class TicketsService {
         .select({
           id: tickets.id,
           bookingId: tickets.bookingId,
-          status: sql<TicketView['status']>`case when ${tickets.cancelledAt} is null then 'valid' else 'cancelled' end`,
+          // With its event, and not only once its order has been given back
+          status: sql<TicketView['status']>`case when ${tickets.cancelledAt} is null and not ${isCancelled} then 'valid' else 'cancelled' end`,
           ticketType: ticketTypes.name,
           section: venueSections.name,
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
-          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, endIsGuess: events.endIsGuess, isPass: events.isPass, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone },
+          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, endIsGuess: events.endIsGuess, isPass: events.isPass, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone, cancelled: isCancelled },
           gate: { name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note },
         })
         .from(tickets)
@@ -59,8 +61,9 @@ export class TicketsService {
   codes(orgId: string, ownerId: string, ticketId: string): Promise<TicketCodes> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [ticket] = await tx
-        .select({ eventId: tickets.eventId, cancelledAt: tickets.cancelledAt })
+        .select({ eventId: tickets.eventId, cancelledAt: sql<Date | null>`coalesce(${tickets.cancelledAt}, ${events.cancelledAt})` })
         .from(tickets)
+        .innerJoin(events, eq(events.id, tickets.eventId))
         .where(and(eq(tickets.id, ticketId), eq(tickets.ownerId, ownerId)));
       if (!ticket) throw new NotFoundException('Ticket not found');
       if (ticket.cancelledAt !== null) throw new ConflictError('ticket.cancelled', 'This ticket was cancelled');

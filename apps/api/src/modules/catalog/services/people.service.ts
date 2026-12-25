@@ -9,7 +9,7 @@ import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
-import { assertUnchanged } from '@/modules/catalog/domain/event-rules.js';
+import { assertNotCancelled, assertUnchanged } from '@/modules/catalog/domain/event-rules.js';
 import type { PeopleDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
@@ -35,6 +35,7 @@ export class PeopleService {
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const { event, others } = await this.setups.lock(tx, eventId, which);
+      assertNotCancelled(event.cancelledAt);
       assertUnchanged(event.version, version);
       const ids = [event, ...others].map(({ id }) => id);
       const before = await onRecord(tx, ids);

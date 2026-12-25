@@ -132,7 +132,7 @@ function Answer({ question, report, period }: { question: Question; report: Repo
         <Panel title="Tickets sold">
           <p className={`figures ${NUMBER}`}>{formatCount(tickets)}</p>
           <p className="mt-4 text-lg">{rangeInWords(question)}, days in India.</p>
-          {refundedTickets > 0 && <p className="text-mute">{formatCount(refundedTickets)} of them refunded since</p>}
+          {refundedTickets > 0 && <p className="text-mute">{formatCount(refundedTickets)} of them cancelled since</p>}
           {outside.map(({ currency, outsideMinor }) => (
             <p key={currency} className="text-mute">
               {formatMoney(outsideMinor, currency)} sold outside Kataar&apos;s payments, not in the receipt

@@ -12,6 +12,7 @@ const event: NonNullable<Told['event']> = {
   onSale: true,
   takenOffBecause: null,
   stoppedBecause: null,
+  cancelled: false,
 };
 const told: Told = {
   web: 'https://kataar.test',
@@ -79,6 +80,12 @@ describe('a mail to whoever has tickets', () => {
 
   it('speaks of no money for free tickets', () => {
     expect(trustMail('holder.stopped', { ...stopped, holder: { tickets: 1, totalMinor: 0, currency: 'INR' } })?.text).not.toMatch(/₹|paid/);
+  });
+
+  it('is not sent for an event that is cancelled, and neither is what we tell its organizer about its sales', () => {
+    const off = { ...stopped, event: { ...stopped.event!, cancelled: true } };
+    expect([trustMail('holder.stopped', off), trustMail('event.stopped', off)]).toEqual([null, null]);
+    expect(trustMail('kataar.report', off)).not.toBeNull();
   });
 
   it('is not sent to somebody who has none left', () => {

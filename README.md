@@ -98,6 +98,9 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `PUT /v1/events/:id/description`, `PUT /v1/events/:id/type` | session or API key (`catalog.write`) | What buyers read about an event, and what it is (a `type`, or a `suggestedType` of your own when none fits). At any time, also while it is on sale |
 | `PUT /v1/events/:id/explore` | session or API key (`catalog.write`) | Whether Explore may show an event. Whether it does: `explore` in the event |
 | `PUT /v1/events/:id/opening` | session or API key (`catalog.write`) | Moves the opening of sales, or opens them now, and switches the waiting room, as long as sales have not opened |
+| `POST /v1/events/:id/cancel` | session (`catalog.write` and `order.refund`), no API key | Calls an event off for good: sales and tickets end at once, and every order is refunded in full in the background (202). Of a series only this date, and the last one only after the season pass |
+| `GET /v1/events/:id/cancellation` | session or API key (`order.read`) | Whom cancelling reaches, how far the refunds are, and which orders were paid outside Kataar |
+| `POST /v1/events/:id/refunds/retry` | session or API key (`order.refund`) | Tries every refund of an event that the payment provider refused again, in the background (202) |
 | `GET /v1/events/:id/room` | session or API key | The waiting room in numbers: who joined, who waits, who was let in, who is choosing |
 | `GET /v1/events/:id/fairness` | session or API key | How fair the sale was: tickets for each buyer, the check for robots, waiting times. Counts, no names |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |

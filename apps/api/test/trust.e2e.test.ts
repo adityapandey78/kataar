@@ -1,7 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AuditLog, Discovery, EventDetails, EventSetup, Json, OnSaleOverview, OrganizerProfile, Shelves, ShowSales, Suggestions } from '@kataar/shared';
+import type { AuditLog, Discovery, EventDetails, EventSetup, Json, OnSaleOverview, OrganizerProfile, Shelves, ShowList, ShowSales, Suggestions } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -373,6 +373,24 @@ describe('trust', () => {
       await kataar('stop', show.event.id, 'It may not be real.');
       const told = await mailed(holder.email, 'Please read this before you go to Paid Moonrise');
       expect(told.text).toContain('The ₹1,035.40 you paid is not paid out');
+    });
+
+    it('are told to the organizer also when they are those of the other dates, and the one that was named is cancelled', async () => {
+      const nextWeek = '2030-01-22T14:30:00.000Z';
+      const { organizer, event } = await selling({ name: 'Weekly Laughs', moreDates: [{ startsAt: nextWeek }] });
+      const { shows } = (await organizer.api('GET', `/v1/events/${event.id}/dates`)).json<Json<ShowList>>();
+      const other = shows.find(({ id }) => id !== event.id)!;
+      await organizer.api('POST', `/v1/events/${other.id}/publish`);
+      expect((await organizer.owner.request('POST', `/v1/events/${event.id}/cancel`)).statusCode).toBe(202);
+      const owner = await emailOf(organizer);
+
+      for (let said = 0; said < 2; said++) await kataar('stop', event.id, 'It may not be real.');
+      expect(await read(organizer, { ...event, id: other.id })).toMatchObject({ status: 'closed', stoppedBecause: 'It may not be real.' });
+      await mailed(owner, 'We have stopped the sales of Weekly Laughs');
+      await kataar('open', event.id);
+      await mailed(owner, 'Weekly Laughs is on sale again');
+      await quiet(organizer.orgId);
+      expect(mail.to(owner).filter((subject) => subject.includes('Weekly Laughs'))).toEqual(['We have stopped the sales of Weekly Laughs', 'Weekly Laughs is on sale again']);
     });
   });
 

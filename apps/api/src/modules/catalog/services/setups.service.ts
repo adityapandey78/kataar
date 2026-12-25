@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, gt, inArray, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import type { AuditAction, EventSetup } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
@@ -12,10 +12,11 @@ import { events, eventSections, posterOf, ticketTypes } from '@/common/db/schema
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
+import { assertNotCancelled } from '@/modules/catalog/domain/event-rules.js';
 import { assertIsDate } from '@/modules/catalog/domain/series.js';
 
 export type EventAction = Extract<AuditAction, `event.${string}`>;
-/** 'coming': also for every other date of its series that is still to come. A pass is no date. */
+/** 'coming': also for every other date of its series that is still to come. A pass is no date, and what is cancelled does not come. */
 export type WhichDates = 'coming' | undefined;
 
 /** Whoever changes a series waits here for the one before. In a statement of its own, so that the next one also sees the dates which that one added. */
@@ -41,6 +42,8 @@ export class SetupsService {
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const { event, others } = await this.lock(tx, eventId, which);
       const all = [event, ...others.filter((other) => goesAlong(other, event))];
+      // Everybody has been told that it is off. Another date that is off goes along with nothing (`others`)
+      assertNotCancelled(event.cancelledAt);
       for (const one of all) await change(tx, one);
       return { setup: await this.find(tx, eventId), changed: all.map(({ id }) => id) };
     });
@@ -56,7 +59,7 @@ export class SetupsService {
     const { seriesId } = found;
     if (seriesId !== null) await lockSeries(tx, seriesId);
     if (which === 'coming') assertIsDate(found);
-    const others = which === undefined || seriesId === null ? undefined : and(eq(events.seriesId, seriesId), eq(events.isPass, false), gt(events.startsAt, this.clock.now()));
+    const others = which === undefined || seriesId === null ? undefined : and(eq(events.seriesId, seriesId), eq(events.isPass, false), isNull(events.cancelledAt), gt(events.startsAt, this.clock.now()));
     const locked = await tx.select({ id: events.id }).from(events).where(or(eq(events.id, eventId), others)).orderBy(events.id).for('no key update');
     const setups = await this.findAll(tx, locked.map(({ id }) => id));
     return { event: setups.find(({ id }) => id === eventId)!, others: setups.filter(({ id }) => id !== eventId) };
@@ -106,6 +109,7 @@ export class SetupsService {
         createdAt: events.createdAt,
         explore: exploreColumns,
         stoppedBecause: events.stoppedBecause,
+        cancelledAt: events.cancelledAt,
       })
       .from(events)
       .where(inArray(events.id, ids))
@@ -124,7 +128,7 @@ export class SetupsService {
     const typesOf = Map.groupBy(types, ({ eventId }) => eventId);
     const sectionsOf = Map.groupBy(sections, ({ eventId }) => eventId);
 
-    return found.map(({ explore, stoppedBecause, seriesId, isPass, ...ours }) => {
+    return found.map(({ explore, stoppedBecause, cancelledAt, seriesId, isPass, ...ours }) => {
       const priced = sectionsOf.get(ours.id) ?? [];
       const sectionLimits = priced.flatMap(({ sectionId, places }) => (places === null ? [] : [{ sectionId, places }]));
       const setup = {
@@ -135,11 +139,11 @@ export class SetupsService {
           sectionIds: priced.filter((link) => link.ticketTypeId === type.id).map((link) => link.sectionId),
         })),
       };
-      // What Kataar decides meanwhile is no change of the event, and neither is one more date, so they are not in its version
+      // What Kataar decides meanwhile is no change of the event, and neither is one more date. A cancelled event cannot be changed. So they are not in its version
       const people = peopleIn(ours.id);
       const named = people.performers.length + people.sponsors.length > 0;
       const said = { ...setup, ...(sectionLimits.length > 0 && { sectionLimits }), ...(named && people) };
-      return { ...setup, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
+      return { ...setup, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, cancelledAt, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
     });
   }
 }

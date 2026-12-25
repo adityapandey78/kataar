@@ -15,6 +15,7 @@ const event: Json<EventDetails> = {
   doorsAt: null,
   status: 'on_sale',
   stopped: false,
+  cancelled: false,
   category: 'music',
   type: 'indian-classical',
   salesOpenAt: null,
@@ -56,6 +57,13 @@ describe('what others are told about an event', () => {
       organizer: { '@type': 'Organization', name: 'Rang Bhavan', url: 'http://localhost:3100/rang' },
       offers: { '@type': 'AggregateOffer', url: 'http://localhost:3100/rang/events/e1', priceCurrency: 'INR', lowPrice: 900, highPrice: 2499.5 },
     });
+  });
+
+  it('says that it is cancelled, still with its date', () => {
+    const off = { status: 'closed' as const, cancelled: true };
+    expect(eventInOneLine({ ...event, ...off })).toBe('Sun 10 Jan, 7:30 pm. Roof Garden, Pune. Cancelled');
+    expect(dataOf(off)).toMatchObject({ eventStatus: 'https://schema.org/EventCancelled', startDate: '2027-01-10T19:30:00+05:30' });
+    expect(dataOf(off)).not.toHaveProperty('offers');
   });
 
   it('has the poster, once there is one', () => {

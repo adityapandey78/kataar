@@ -99,7 +99,7 @@ flowchart LR
   rooms --> store & inventory & shield & auth
   store --> checkout & inventory & tickets & auth & discover & trust
   checkout --> inventory & ledger & payments & auth
-  catalog --> rooms & inventory & media & trust & auth
+  catalog --> rooms & checkout & inventory & media & trust & auth
   inventory --> tickets & shield & auth
   media --> auth
   audit --> auth
@@ -160,7 +160,8 @@ agents the same rules and run the checks as they work.
 - **Status lists are in `packages/shared`, or `common/constants` when only the API uses them**, because a table's check constraint and the rules about it need the same list.
 - **Writing the audit log is in `common/audit`; reading it is a module.** Sign-in writes audit events and the audit route
   needs sign-in, which was a loop.
-- **Checkout is three services**, one per actor: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
-  provider reports one) and `RefundsService` (money goes back).
+- **Checkout is four services**: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
+  provider reports one), `RefundsService` (the money of one order goes back) and `EventRefundsService` (that of every order of a
+  cancelled event). `catalog` cancels the event and starts the last one.
 - **Holds and bookings are separate services.** `HoldsService` takes and gives back inventory, `BookingsService` sells it
   and takes a sale back. Both use the queries in `inventory/repositories`, so there is one place for each lock.

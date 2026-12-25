@@ -57,6 +57,8 @@ export interface SeriesDate {
   startsAt: Date;
   endsAt: Date | null;
   status: PublicEventStatus;
+  /** Its organizer has called this date off. It is `closed` too. */
+  cancelled: boolean;
   /** Null once sales are open. */
   salesOpenAt: Date | null;
   left: PlacesLeft;
@@ -95,6 +97,8 @@ export interface EventDetails extends EventSummary, EventPeople {
   endIsGuess: boolean;
   /** Kataar has stopped its sales, for whatever reason: strangers are not told. It is `closed` too. */
   stopped: boolean;
+  /** Its organizer has called it off, and everybody gets their money back. It is `closed` too. */
+  cancelled: boolean;
   /** When people may come in. */
   doorsAt: Date | null;
   description: string | null;

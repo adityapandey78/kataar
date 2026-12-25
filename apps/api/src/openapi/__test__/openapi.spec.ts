@@ -7,7 +7,7 @@ import { type Route, ROUTES } from '@/openapi/routes.js';
 
 /** Not for API keys: people, buyers, payment providers and our own machinery use these. */
 const PRIVATE = [
-  '/healthz', '/readyz', '/v1/openapi.json', '/v1/me', '/v1/account', '/v1/team', '/v1/organizer-profile', '/v1/api-keys', '/v1/audit-events', '/v1/webhooks', '/v1/payout-account', '/v1/store', '/v1/discover',
+  '/healthz', '/readyz', '/v1/openapi.json', '/v1/me', '/v1/account', '/v1/team', '/v1/organizer-profile', '/v1/api-keys', '/v1/audit-events', '/v1/webhooks', '/v1/payout-account', '/v1/store', '/v1/discover', '/v1/events/{id}/cancel',
 ];
 
 type Controller = Route['controller'];

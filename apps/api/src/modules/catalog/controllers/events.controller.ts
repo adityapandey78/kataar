@@ -6,6 +6,7 @@ import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleDto } from '@/modules/catalog/dto/event-people.dto.js';
+import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
@@ -17,6 +18,7 @@ export class EventsController {
     private readonly events: EventsService,
     private readonly details: DetailsService,
     private readonly people: PeopleService,
+    private readonly cancellations: CancellationsService,
   ) {}
 
   @Post()
@@ -56,6 +58,13 @@ export class EventsController {
   @HttpCode(200)
   reopen(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto) {
     return this.events.setSales(principal, id, 'on_sale', dates);
+  }
+
+  /** For good, and only this one date of a series. The refunds go on in the background: `GET :id/cancellation` tells how far they are. */
+  @Post(':id/cancel')
+  @HttpCode(202)
+  cancel(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
+    return this.cancellations.cancel(principal, id);
   }
 
   /** Until sales have opened. */

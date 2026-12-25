@@ -2,14 +2,15 @@ import type { RefundReason, RefundStatus } from '@kataar/shared';
 
 const LONG_AGO_MS = 30 * 86_400_000;
 
-export function whyRefunded(reason: RefundReason, store: string): string {
+/** `isEventOff`: the organizer has cancelled the event. */
+export function whyRefunded(reason: RefundReason, store: string, isEventOff: boolean): string {
   switch (reason) {
     case 'late_payment':
-      return 'Your payment arrived after the seats were let go. No ticket was sold, and all of it goes back.';
+      return isEventOff ? `${store} cancelled this event. No ticket was sold, and all of it goes back.` : 'Your payment arrived after the seats were let go. No ticket was sold, and all of it goes back.';
     case 'duplicate_payment':
       return 'You were charged twice. The second payment goes back.';
     case 'organizer_request':
-      return `${store} refunded this order.`;
+      return isEventOff ? `${store} cancelled this event. You get back everything you paid.` : `${store} refunded this order.`;
   }
 }
 

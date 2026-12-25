@@ -53,6 +53,7 @@ export function ShowRow({ show, now }: { show: Show; now: string }) {
 function OnExplore({ show, now }: { show: Show; now: string }) {
   switch (showState(show, now)) {
     case 'draft':
+    case 'cancelled':
     case 'over':
     case 'started':
     case 'closed':

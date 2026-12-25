@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongWith as alongIn, assertDatesFit, assertFitInOneGo, assertPassFits, MOST_SEATS_AT_ONCE } from '@/modules/catalog/domain/series.js';
+import { alongWith as alongIn, assertDatesFit, assertFitInOneGo, assertPassFits, assertPassGoesFirst, lastOf, MOST_SEATS_AT_ONCE } from '@/modules/catalog/domain/series.js';
 import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
@@ -39,6 +39,30 @@ describe('a pass and the dates', () => {
 
   it('cannot both sell the same seats', () => {
     expect(() => assertPassFits([{ name: 'Stalls', capacity: 10, ofPasses: 10, ofDate: 10 }])).toThrow('Stalls has 10 places, and the dates sell all of them');
+  });
+});
+
+describe('cancelling a date', () => {
+  const date = { id: 'date', isPass: false };
+  const pass = { id: 'pass', isPass: true };
+
+  it('is fine as long as the pass has another one, or there is no pass', () => {
+    expect(() => assertPassGoesFirst([])).not.toThrow();
+    expect(() => assertPassGoesFirst([date])).not.toThrow();
+    expect(() => assertPassGoesFirst([pass, date])).not.toThrow();
+  });
+
+  it('is refused for the last one while its pass still stands, and names that pass', () => {
+    expect(errorCode(() => assertPassGoesFirst([pass]))).toBe('series.cancel_pass_first');
+    expect(() => assertPassGoesFirst([pass])).toThrow(expect.objectContaining({ details: { passId: 'pass' } }));
+  });
+
+  it('finds the one that ends last, whether they say when they end or not', () => {
+    const forAll = times('2027-01-02', '19:00');
+    const [first, second] = [times('2027-01-02', '19:00', { end: '22:00' }), times('2027-01-09', '19:00')];
+    expect(lastOf([forAll, first, second])).toBe(second);
+    expect(lastOf([forAll, first])).toBe(first);
+    expect(lastOf([forAll])).toBe(forAll);
   });
 });
 

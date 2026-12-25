@@ -376,7 +376,7 @@ Planned 2026-12-24 at the owner's request, first as "Event page and search", the
 ### Phase 6.5: Everyday tools
 - **Buyers:** save an event, "tell me if tickets come back", add to calendar, share, choose seats before signing in.
 - **Organizers:** copy an event, delete a draft, box office sales, change the date of an event on sale with a message to every buyer.
-- **Cancel an event and refund everyone.** Has to come before the first real payment, and uses the same message to every buyer.
+- **Cancel an event and refund everyone:** built with R2.3 (D24 in `docs/decisions/phase-5.5.md`).
 - **DoD:** an event is moved to another day and every buyer hears of it once; a cancelled event of 1,000 orders is refunded in full, also when the provider fails halfway; places that come back reach whoever asked for them.
 
 ### Phase 8: Production (before Phase 7)

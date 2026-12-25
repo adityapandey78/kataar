@@ -74,6 +74,8 @@ export function formatCountdown(seconds: number): string {
   return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 
+export const people = (count: number): string => (count === 1 ? '1 person' : `${formatCount(count)} people`);
+
 export function plural(count: number, one: string): string {
   return `${formatCount(count)} ${one}${count === 1 ? '' : 's'}`;
 }

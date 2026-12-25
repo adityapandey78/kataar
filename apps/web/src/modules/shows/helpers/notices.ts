@@ -1,5 +1,5 @@
 import type { Told } from '@/common/components/notice';
-import { formatCount } from '@/common/helpers/format';
+import { people } from '@/common/helpers/format';
 import { ApiError, isUnanswered } from '@/common/services/api';
 import type { News } from '@/modules/shows/helpers/news';
 
@@ -50,7 +50,7 @@ export function roomOffNotice(joined: number | null): Toned {
   if (joined === 0) return { text: 'Nobody has joined yet, so nobody loses a place.' };
   return {
     tone: 'careful',
-    title: joined === null ? 'People may have joined already' : `${joined === 1 ? '1 person has' : `${formatCount(joined)} people have`} joined already`,
+    title: joined === null ? 'People may have joined already' : `${people(joined)} ${joined === 1 ? 'has' : 'have'} joined already`,
     text: 'They lose their place in the draw when you save. Everyone can choose at the same time once sales open. To keep the places, switch the waiting room on again.',
   };
 }

@@ -20,7 +20,9 @@ const canBuy = ({ status, left }: SeriesDate) => status === 'on_sale' && left !=
 export const daysToChoose = (dates: SeriesDate[], timeZone: string): DayToChoose[] =>
   [...Map.groupBy(dates, ({ startsAt }) => daysOf({ startsAt }, timeZone).first)].map(([day, times]) => ({ day, times, says: saysOf(times, timeZone) }));
 
-function saysOf(times: SeriesDate[], timeZone: string): string | null {
+function saysOf(all: SeriesDate[], timeZone: string): string | null {
+  const times = all.filter(({ cancelled }) => !cancelled);
+  if (times.length === 0) return 'Cancelled';
   const open = times.filter(canBuy);
   if (open.length === 0) return times.some(({ left }) => left === 'none') ? 'Sold out' : 'Closed';
   const [first] = open;
@@ -46,8 +48,8 @@ export function wordsToChoose(days: DayToChoose[]): string {
 export function dateOn({ times }: DayToChoose, like: string, timeZone: string): SeriesDate {
   const { time } = eventDate(like, timeZone);
   const open = times.filter(canBuy);
-  return open.find(({ startsAt }) => eventDate(startsAt, timeZone).time === time) ?? open[0] ?? times[0]!;
+  return open.find(({ startsAt }) => eventDate(startsAt, timeZone).time === time) ?? open[0] ?? times.find(({ cancelled }) => !cancelled) ?? times[0]!;
 }
 
 /** Where the link of a series leads. Nobody is sent to a date that is gone while there is another. */
-export const nextDate = (dates: SeriesDate[]): SeriesDate | undefined => dates.find(canBuy) ?? dates[0];
+export const nextDate = (dates: SeriesDate[]): SeriesDate | undefined => dates.find(canBuy) ?? dates.find(({ cancelled }) => !cancelled) ?? dates[0];

@@ -4,6 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { CheckoutStatus, PaymentProviderName, RefundReason } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
+import type { AuditActor, AuditEventInput } from '@/common/audit/audit.types.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { bookings, checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
@@ -61,52 +62,54 @@ export class RefundsService {
   async refundBooking(principal: Principal, checkoutId: string): Promise<void> {
     assertCan(principal, 'order.refund');
     const { orgId } = principal;
-    const refundOrder = await this.tenantDb.withTenant(orgId, async (tx): Promise<RefundOrder | null> => {
-      const [checkout] = await tx
-        .select({
-          status: checkouts.status,
-          provider: checkouts.provider,
-          providerPaymentId: checkouts.providerPaymentId,
-          amountMinor: checkouts.amountMinor,
-          currency: checkouts.currency,
-          bookingId: checkouts.bookingId,
-        })
-        .from(checkouts)
-        .where(eq(checkouts.id, checkoutId))
-        .for('update');
-      if (!checkout) throw new NotFoundException('Checkout not found');
-      if (checkout.providerPaymentId === null) throw new ConflictError('checkout.not_refundable', 'This order has not been paid, so there is nothing to refund.');
-      const order: RefundOrder = {
-        orgId,
-        checkoutId,
-        provider: checkout.provider,
-        providerPaymentId: checkout.providerPaymentId,
-        amountMinor: checkout.amountMinor,
-        currency: checkout.currency,
-        reason: 'organizer_request',
-      };
-      switch (checkout.status) {
-        case 'completed':
-          await this.record(tx, order);
-          await this.audit.record(tx, orgId, {
-            actor: auditActorFor(principal),
-            action: 'booking.refunded',
-            target: { type: 'booking', id: checkout.bookingId ?? checkoutId },
-            metadata: { checkoutId, amountMinor: checkout.amountMinor, currency: checkout.currency },
-          });
-          return order;
-        case 'refunding':
-          // Already recorded. Starting its workflow again is a no-op, or resumes one that never started.
-          return order;
-        case 'refunded':
-          return null;
-        case 'opening':
-        case 'awaiting_payment':
-        case 'failed':
-          throw new ConflictError('checkout.not_refundable', 'This order has not been paid, so there is nothing to refund.');
-      }
-    });
+    const refundOrder = await this.tenantDb.withTenant(orgId, (tx) => this.giveBack(tx, orgId, checkoutId, { actor: auditActorFor(principal), action: 'booking.refunded' }));
     if (refundOrder) await this.start(refundOrder);
+  }
+
+  /** The part of it that is written down, once, inside the caller's transaction. Answers the refund to start after that, or null when the money has arrived already. */
+  async giveBack(tx: Tx, orgId: string, checkoutId: string, by: Pick<AuditEventInput, 'actor' | 'action'>): Promise<RefundOrder | null> {
+    const [checkout] = await tx
+      .select({
+        status: checkouts.status,
+        provider: checkouts.provider,
+        providerPaymentId: checkouts.providerPaymentId,
+        amountMinor: checkouts.amountMinor,
+        currency: checkouts.currency,
+        bookingId: checkouts.bookingId,
+      })
+      .from(checkouts)
+      .where(eq(checkouts.id, checkoutId))
+      .for('update');
+    if (!checkout) throw new NotFoundException('Checkout not found');
+    if (checkout.providerPaymentId === null) throw new ConflictError('checkout.not_refundable', 'This order has not been paid, so there is nothing to refund.');
+    const order: RefundOrder = {
+      orgId,
+      checkoutId,
+      provider: checkout.provider,
+      providerPaymentId: checkout.providerPaymentId,
+      amountMinor: checkout.amountMinor,
+      currency: checkout.currency,
+      reason: 'organizer_request',
+    };
+    switch (checkout.status) {
+      case 'completed':
+        await this.record(tx, order);
+        await this.audit.record(tx, orgId, {
+          ...by,
+          target: { type: 'booking', id: checkout.bookingId ?? checkoutId },
+          metadata: { checkoutId, amountMinor: checkout.amountMinor, currency: checkout.currency },
+        });
+        return order;
+      case 'refunding':
+        // Already recorded. Starting its workflow again is a no-op, or resumes one that never started.
+        return order;
+      case 'refunded':
+        return null;
+      case 'opening':
+      case 'awaiting_payment':
+      case 'failed':
+        throw new ConflictError('checkout.not_refundable', 'This order has not been paid, so there is nothing to refund.');
+    }
   }
 
   /**
@@ -115,7 +118,13 @@ export class RefundsService {
    */
   async retry(principal: Principal, refundId: string): Promise<string> {
     assertCan(principal, 'order.refund');
-    const { orgId } = principal;
+    const { order, isPending } = await this.tryAgain(principal.orgId, refundId, auditActorFor(principal));
+    if (isPending) await this.start(order);
+    return order.checkoutId;
+  }
+
+  /** The part of it that is written down. `isPending`: it has to be started, also when it was pending already, because whoever asked first may have crashed before that. */
+  async tryAgain(orgId: string, refundId: string, actor: AuditActor): Promise<{ order: RefundOrder; isPending: boolean }> {
     const { status, ...refund } = await this.tenantDb.withTenant(orgId, async (tx) => {
       const [found] = await tx
         .select({
@@ -137,16 +146,14 @@ export class RefundsService {
       const attempt = found.attempt + 1;
       await tx.update(refunds).set({ status: 'pending', attempt, providerRefundId: null, updatedAt: this.clock.now() }).where(eq(refunds.id, refundId));
       await this.audit.record(tx, orgId, {
-        actor: auditActorFor(principal),
+        actor,
         action: 'refund.retried',
         target: { type: 'refund', id: refundId },
         metadata: { checkoutId: found.checkoutId, attempt, amountMinor: found.amountMinor, currency: found.currency },
       });
       return { ...found, status: 'pending' as const, attempt };
     });
-    // Also when it was pending already: whoever asked first may have crashed before starting it.
-    if (status === 'pending') await this.start({ orgId, ...refund });
-    return refund.checkoutId;
+    return { order: { orgId, ...refund }, isPending: status === 'pending' };
   }
 
   /** Starts this attempt at a payment's refund, or does nothing if it has already started. */

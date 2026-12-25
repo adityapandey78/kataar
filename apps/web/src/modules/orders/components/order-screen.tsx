@@ -154,8 +154,8 @@ const stopWorking = (tickets: number) => (tickets === 1 ? '1 ticket stops workin
 
 /** What has become of the order, in a sentence, when its status alone would leave someone guessing. */
 function Standing({ order, onRetry }: { order: OrderDetails; onRetry: Props['onRetry'] | null }) {
-  const { status, lines, payment, totalMinor } = order;
-  const tooLate = lines.length === 0 && <Sentence>The payment arrived after the seats were let go, so nothing was sold and the money goes back.</Sentence>;
+  const { status, lines, payment, totalMinor, event } = order;
+  const tooLate = lines.length === 0 && <Sentence>{event.cancelled ? 'The event is cancelled' : 'The payment arrived after the seats were let go'}, so nothing was sold and the money goes back.</Sentence>;
   if (order.refundRefused) {
     return (
       <>
@@ -171,6 +171,8 @@ function Standing({ order, onRetry }: { order: OrderDetails; onRetry: Props['onR
       return tooLate || <Sentence>On its way back to the buyer. Banks usually take 5 to 7 working days.</Sentence>;
     case 'refunded':
       return tooLate;
+    case 'cancelled':
+      return <Sentence>{totalMinor === 0 ? 'The event is cancelled. The tickets were free, so there is no money to give back.' : 'The event is cancelled. This was paid outside Kataar, so give it back where it was paid.'}</Sentence>;
   }
 }
 

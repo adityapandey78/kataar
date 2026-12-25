@@ -1,5 +1,5 @@
 import type { CheckFigures, FairnessReport } from '@kataar/shared';
-import { formatCount, plural } from '@/common/helpers/format';
+import { formatCount, people, plural } from '@/common/helpers/format';
 
 /** From here on, few buyers have each number, and who has many is what matters. */
 const MANY = 5;
@@ -16,11 +16,10 @@ export function buyerRows(byTickets: FairnessReport['byTickets']): [tickets: str
 }
 
 export function checkWords({ asked, through, unchecked }: CheckFigures): string {
-  const people = asked === 1 ? '1 person' : `${asked < EXACT ? '' : 'About '}${formatCount(asked)} people`;
   const stopped = asked - through;
   const outcome = stopped === 0 ? 'Everyone got through.' : `${formatCount(stopped)} did not get through.`;
   const without = unchecked > 0 ? ` ${formatCount(unchecked)} ${unchecked === 1 ? 'was' : 'were'} let in without it, because it did not answer.` : '';
-  return `${people} came to the check for robots. ${outcome}${without}`;
+  return `${asked < EXACT ? '' : 'About '}${people(asked)} came to the check for robots. ${outcome}${without}`;
 }
 
 export function waitWords(waits: NonNullable<FairnessReport['waits']>): string {

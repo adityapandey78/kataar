@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, inArray, isNotNull, ne, not, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, ne, not, sql } from 'drizzle-orm';
 import type { AddedDates, EventSetup, PublicEventStatus } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
@@ -194,7 +194,7 @@ export class EventsService {
 
     // What Kataar has said about the event is copied too, so that nobody gets around it with one more date
     const { id: _id, createdAt: _createdAt, ...same } = oneRow(await tx.select().from(events).where(eq(events.id, eventId)));
-    const fresh = { status: 'draft' as const, publishedAt: null, stoppedBecause: null, statusBeforeStop: null };
+    const fresh = { status: 'draft' as const, publishedAt: null, stoppedBecause: null, statusBeforeStop: null, cancelledAt: null };
     const added = await tx
       .insert(events)
       .values(times.map((one) => ({ ...same, ...fresh, ...one, id: idIn(seriesId), endIsGuess: event.endIsGuess && one.endsAt !== null })))
@@ -210,11 +210,11 @@ export class EventsService {
   /** Asked once everything is written, and with the series locked. */
   private async checkSeries(tx: Tx, seriesId: string | null): Promise<void> {
     if (seriesId === null) return;
-    const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), gt(events.startsAt, this.clock.now())));
+    const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), isNull(events.cancelledAt), gt(events.startsAt, this.clock.now())));
     assertDatesFit(coming.map(({ startsAt }) => startsAt));
   }
 
-  /** The sections that both a pass and a date sell, of all that is published and not over. */
+  /** The sections that both a pass and a date sell, of all that is published and not over or cancelled. */
   private async sharedSections(tx: Tx, seriesId: string): Promise<SharedSection[]> {
     const ofPasses = sql<number>`sum(${placesOf}) filter (where ${events.isPass})`.mapWith(Number);
     const ofDate = sql<number>`max(${placesOf}) filter (where not ${events.isPass})`.mapWith(Number);
@@ -223,7 +223,7 @@ export class EventsService {
       .from(events)
       .innerJoin(eventSections, eq(eventSections.eventId, events.id))
       .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
-      .where(and(eq(events.seriesId, seriesId), ne(events.status, 'draft'), not(isOver(this.clock.now()))))
+      .where(and(eq(events.seriesId, seriesId), ne(events.status, 'draft'), isNull(events.cancelledAt), not(isOver(this.clock.now()))))
       .groupBy(venueSections.id)
       .having(sql`bool_or(${events.isPass}) and not bool_and(${events.isPass})`)
       .orderBy(venueSections.id);

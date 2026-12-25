@@ -72,6 +72,8 @@ export class FakePaymentProviders {
   refuseTransfers: string | null = null;
   /** The next transfers are made, but the answer is lost on the way. */
   loseTransferAnswers = 0;
+  /** While it is set, nobody hears which payments there were. */
+  listsFail = false;
   /** The next refunds are made, but nobody can read the answer. */
   loseRefundAnswers = 0;
 
@@ -213,6 +215,8 @@ export class FakePaymentProviders {
 
     const failure = this.scriptedFailures.shift();
     if (failure !== undefined) return reply(response, failure, { error: { description: `Scripted failure ${failure}` } });
+
+    if (this.listsFail && method === 'GET' && ['/v1/payments', '/v1/events'].includes(path)) return reply(response, 503, { error: { description: 'No lists tonight' } });
 
     const razorpayRefund = /^\/v1\/payments\/([^/]+)\/refunds?$/.exec(path);
     if (method === 'POST' && path === '/v1/orders') return this.razorpayCreateOrder(request, response, raw);

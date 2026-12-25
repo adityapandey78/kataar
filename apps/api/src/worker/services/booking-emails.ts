@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
+import { paidFor } from '@/common/db/booking-payment.js';
 import type { Tx } from '@/common/db/db.js';
 import { bookings, checkouts, events, holds, organization, processedEvents, tickets, user, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -78,16 +79,18 @@ export class BookingEmails {
         // The box office writes to nobody, but a free ticket has no checkout
         paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(Number),
         bookingFeeMinor: sql<number>`coalesce(${checkouts.amountMinor} - ${bookings.totalMinor}, 0)`.mapWith(Number),
+        // Not for an order that was refunded before that
+        isEventOff: sql<boolean>`coalesce(${bookings.cancelledAt} >= ${events.cancelledAt}, false)`,
+        paidTo: sql<EmailedBooking['paidTo']>`case when ${bookings.totalMinor} = 0 then null when ${checkouts.id} is null then 'organizer' else 'kataar' end`,
         currency: bookings.currency,
       })
       .from(bookings)
       .innerJoin(holds, eq(holds.id, bookings.holdId))
-      // By the hold, which has an index. Only one of its checkouts can have been paid
-      .leftJoin(checkouts, and(eq(checkouts.holdId, bookings.holdId), ne(checkouts.status, 'failed')))
       .innerJoin(user, eq(user.id, holds.buyerId))
       .innerJoin(organization, eq(organization.id, bookings.orgId))
       .innerJoin(events, eq(events.id, bookings.eventId))
       .innerJoin(venues, eq(venues.id, events.venueId))
+      .leftJoin(checkouts, paidFor)
       .where(eq(bookings.id, bookingId));
     if (!booking) return null;
     const { slug, eventId, isPass, ...details } = booking;

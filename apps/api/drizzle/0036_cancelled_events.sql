@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "cancelled_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_cancelled_is_closed" CHECK ("events"."cancelled_at" is null or "events"."status" = 'closed');

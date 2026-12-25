@@ -51,6 +51,8 @@ interface ConfirmProps {
   /** For the one main action of a page. */
   raised?: boolean;
   disabled?: boolean;
+  /** For what the question says and what may have changed since the page was loaded. */
+  onAsk?(): unknown;
   /** The question stays, busy, until this is done, and shows why when it fails. */
   onConfirm(): Promise<unknown>;
   /** Goes to the next page after that. The question stays, busy, until that page is there. */
@@ -61,10 +63,10 @@ interface ConfirmProps {
 }
 
 /** Nothing has the keyboard, because what had it was taken away or switched off. */
-const focusLost = () => document.activeElement === document.body;
+export const focusLost = () => document.activeElement === document.body;
 
 /** Asks once more before something that cannot be taken back. */
-export function ConfirmButton({ children, icon, label, title, body, confirmLabel = children, keep = 'Keep', danger, raised = false, disabled, onConfirm, leave, says, explain }: ConfirmProps) {
+export function ConfirmButton({ children, icon, label, title, body, confirmLabel = children, keep = 'Keep', danger, raised = false, disabled, onAsk, onConfirm, leave, says, explain }: ConfirmProps) {
   const [asking, setAsking] = useState(false);
   const { busy, error, run, clearError } = useAction(explain);
   const confirmed = useRef(false);
@@ -90,6 +92,7 @@ export function ConfirmButton({ children, icon, label, title, body, confirmLabel
         onClick={() => {
           clearError();
           setAsking(true);
+          onAsk?.();
         }}
       >
         {icon}

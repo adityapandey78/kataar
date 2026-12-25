@@ -389,5 +389,23 @@ describe('an event on several dates (e2e)', () => {
       expect(await rows(`/${alone}/dates`)).toEqual([{ id: alone, dates: 1 }]);
       expect((await organizer.api('GET', `/v1/events/${first.id}/dates`)).statusCode).toBe(404);
     });
+
+    it('as one row that counts only the dates that go ahead, and is still there when none does', async () => {
+      const own = await createOrganizer(t, 'calls-off');
+      const club = (await own.api('POST', '/v1/venues', standingClub(10))).json<VenueResponse>();
+      const { id } = (await send('POST', '', { venueId: club.id, name: 'Often', startsAt: saturday(0), moreDates: [{ startsAt: saturday(1) }, { startsAt: saturday(2) }], ticketTypes: [{ name: 'Entry', priceMinor: 0, currency: 'INR', sectionIds: [club.sections[0]!.id] }] }, own)).body;
+      await send('POST', `/${id}/publish?dates=coming`, {}, own);
+      const list = async (path: string) => (await own.api('GET', `/v1/events${path}`)).json<Json<ShowList>>().shows;
+      const row = async () => (await list('?when=upcoming&group=series')).map((show) => [show.id, show.dates, show.capacity, show.cancelledAt !== null]);
+      const [one, two, three] = (await list(`/${id}/dates`)).map((date) => date.id);
+      const cancel = async (date: string) => expect((await own.owner.request('POST', `/v1/events/${date}/cancel`)).statusCode).toBe(202);
+
+      expect(await row()).toEqual([[one, 3, 30, false]]);
+      await cancel(one!);
+      expect(await row()).toEqual([[two, 2, 20, false]]);
+      await cancel(two!);
+      await cancel(three!);
+      expect(await row()).toEqual([[one, 1, 10, true]]);
+    });
   });
 });

@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, exists, gt, inArray, isNull, lte, not, notExists, or, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
-import { isOver } from '@/common/db/event-times.js';
+import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
 import { stands, waiting } from '@/common/db/hold-size.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
@@ -65,11 +65,11 @@ export class PlacesBack {
     this.watched = watched;
   }
 
-  /** Those of one organization that people could buy for, in one call. Whoever waited for one that is over is let go. */
+  /** Those of one organization that people could buy for, in one call. Whoever waited for one that is over or cancelled is let go. */
   private count(orgId: string, eventIds: string[]): Promise<Map<string, Vacancy>> {
     return this.tenantDb.asKataar(orgId, async (tx) => {
       const now = this.clock.now();
-      const over = tx.select({ id: events.id }).from(events).where(and(eq(events.orgId, orgId), isOver(now)));
+      const over = tx.select({ id: events.id }).from(events).where(and(eq(events.orgId, orgId), or(isOver(now), isCancelled)));
       await tx.delete(ticketWaits).where(and(eq(ticketWaits.orgId, orgId), inArray(ticketWaits.eventId, over)));
       // Sales that are closed may open again, and then people still want to know
       const selling = new Map([...(await vacanciesOf(tx, eventIds, now))].filter(([, { isSelling }]) => isSelling));

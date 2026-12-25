@@ -10,7 +10,7 @@ type Details = Json<EventDetails>;
 export function eventInOneLine(event: Details): string {
   const { timezone, name, city } = event.venue;
   const [cheapest] = byPrice(event);
-  const parts = [eventDays(event, timezone, event.now), city ? `${name}, ${city}` : name, event.status === 'on_sale' && cheapest && formatFrom(cheapest)];
+  const parts = [eventDays(event, timezone, event.now), city ? `${name}, ${city}` : name, event.cancelled && 'Cancelled', event.status === 'on_sale' && cheapest && formatFrom(cheapest)];
   return parts.filter(Boolean).join('. ');
 }
 
@@ -36,7 +36,7 @@ export function eventData(event: Details, store: { name: string; slug: string })
     startDate: at(event.startsAt),
     endDate: at(event.endsAt),
     doorTime: at(event.doorsAt),
-    eventStatus: 'https://schema.org/EventScheduled',
+    eventStatus: `https://schema.org/${event.cancelled ? 'EventCancelled' : 'EventScheduled'}`,
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     inLanguage: event.languages.length > 0 ? event.languages : undefined,
     typicalAgeRange: event.minAge === null ? undefined : `${event.minAge}-`,

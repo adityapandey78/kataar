@@ -9,13 +9,13 @@ import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
 import { assertBuyerMayHold, assertWithinPersonLimit, unpaidSince } from '@/modules/inventory/domain/buyer-limits.js';
-import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotStopped, assertSalesOpen, assertStillSelling, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotCancelled, assertNotStopped, assertSalesOpen, assertStillSelling, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import { holdTotal } from '@/modules/inventory/domain/pricing.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '@/modules/inventory/repositories/free-inventory.js';
 import { freeHeldInventory, gaItemsOf } from '@/modules/inventory/repositories/held-inventory.js';
-import { buyerRecord, findActiveHold, isStopped, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
+import { buyerRecord, findActiveHold, haltOf, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
@@ -132,9 +132,12 @@ export class HoldsService {
    */
   async lockForCheckout(tx: Tx, holdId: string, buyerId: string | null) {
     const hold = await lockHold(tx, holdId, buyerId);
+    const { stopped, cancelled } = await haltOf(tx, hold.eventId);
+    // Also for a payment that is open: whoever pays now gets it back
+    if (hold.status === 'active') assertNotCancelled(cancelled);
     if (hold.checkoutId === null) {
       assertConfirmable(hold, this.clock.now());
-      assertNotStopped(await isStopped(tx, hold.eventId));
+      assertNotStopped(stopped);
     }
     return { checkoutId: hold.checkoutId, totalMinor: hold.totalMinor, bookingFeeMinor: hold.bookingFeeMinor, currency: hold.currency, expiresAt: hold.expiresAt };
   }

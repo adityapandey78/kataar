@@ -11,6 +11,8 @@ export interface Wishes {
 export interface WishedEvent extends DiscoveredEvent {
   saved: boolean;
   waits: boolean;
+  /** Its organizer has called it off. */
+  cancelled: boolean;
 }
 
 export interface WishedEvents {

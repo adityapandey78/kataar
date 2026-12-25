@@ -334,6 +334,16 @@ describe('places that came back', () => {
     expect(await rows()).toEqual([]);
   });
 
+  it('are nothing that anybody waits for once the event is cancelled', async () => {
+    const show = await soldOut(1);
+    const people = await show.wait(1);
+    expect((await organizer.owner.request('POST', `/v1/events/${show.id}/cancel`)).statusCode).toBe(202);
+    await show.release();
+    await watch();
+    expect(heard(people)).toEqual([0]);
+    expect(await waitsOf(people[0]!)).toEqual([]);
+  });
+
   it('are not looked for any more by a worker that stops', async () => {
     const show = await soldOut(1);
     const people = await show.wait(1);

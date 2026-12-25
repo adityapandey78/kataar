@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertGuessFits, assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, classify, type EventTimes, limited, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { PAYOUT_DELAY_DAYS, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
+import { assertGuessFits, assertNotCancelled, assertNotOpened, assertNotOver, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, classify, type EventTimes, limited, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -34,6 +35,27 @@ describe('validateTicketTypes', () => {
 
   it('allows free tickets', () => {
     expect(() => validateTicketTypes(['s-1'], [tt('Free', ['s-1'], 0)])).not.toThrow();
+  });
+});
+
+describe('cancelling an event', () => {
+  const startsAt = new Date('2030-01-15T14:30:00.000Z');
+  const hoursAfter = (from: Date, hours: number) => new Date(from.getTime() + hours * 3_600_000);
+  const endsAt = hoursAfter(startsAt, 48);
+
+  it('is possible until it is over, half a day after its end', () => {
+    expect(() => assertNotOver({ startsAt, endsAt }, new Date(hoursAfter(endsAt, SHOW_OVER_AFTER_HOURS).getTime() - 1))).not.toThrow();
+    expect(errorCode(() => assertNotOver({ startsAt, endsAt }, hoursAfter(endsAt, SHOW_OVER_AFTER_HOURS)))).toBe('event.over');
+    expect(errorCode(() => assertNotOver({ startsAt, endsAt: null }, hoursAfter(startsAt, SHOW_OVER_AFTER_HOURS)))).toBe('event.over');
+  });
+
+  it('ends before its money may be paid out, so that no refund has to come from another event', () => {
+    expect(SHOW_OVER_AFTER_HOURS).toBeLessThan(PAYOUT_DELAY_DAYS * 24);
+  });
+
+  it('is for good', () => {
+    expect(() => assertNotCancelled(null)).not.toThrow();
+    expect(errorCode(() => assertNotCancelled(startsAt))).toBe('event.cancelled');
   });
 });
 

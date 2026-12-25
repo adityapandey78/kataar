@@ -218,6 +218,43 @@ describe('payouts (e2e)', () => {
     expect(sentTo()[1]).toMatchObject({ amount: SHARE });
   });
 
+  it('pays nothing out for a cancelled event, also when some of its orders are still to be given back', async () => {
+    await setUp();
+    const [off, halfway, goesAhead] = [await sell(1), await sell(1), await sell(1)];
+    const cancel = (eventId: string) => organizer.owner.request('POST', `/v1/events/${eventId}/cancel`);
+    expect((await cancel(off.eventId)).statusCode).toBe(202);
+    await eventually(() => driver.getCheckout(off.checkoutId), ({ status }) => status !== 'completed');
+    // As it is when its refunds have not begun
+    await ownerQuery("update events set status = 'closed', cancelled_at = now() where id = $1", [halfway.eventId]);
+    expect((await view()).upcoming.map(({ event }) => event.id)).toEqual([goesAhead.eventId]);
+
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    await settled('sent');
+    expect(sentTo()).toMatchObject([{ amount: SHARE }]);
+    // What has been paid out is over, and is not cancelled any more
+    expect((await cancel(goesAhead.eventId)).json()).toMatchObject({ statusCode: 409, code: 'event.over' });
+  });
+
+  it('takes what a cancelled event has been paid already from the next payout', async () => {
+    await setUp();
+    const paidOut = await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    await settled('sent');
+    // A pass that names no end is paid out before its last date, and can still be cancelled then
+    await ownerQuery("update events set status = 'closed', cancelled_at = now() where id = $1", [paidOut.eventId]);
+    await driver.refund(paidOut.checkoutId);
+    expect((await view()).upcoming).toMatchObject([{ event: { id: paidOut.eventId }, amountMinor: -SHARE }]);
+
+    await sell(1);
+    await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    expect(await eventually(() => sentTo().length, (count) => count === 2)).toBe(2);
+    expect(sentTo()[1]).toMatchObject({ amount: SHARE });
+  });
+
   it('owes the money again when Razorpay refuses, and pays it the next day', async () => {
     await setUp();
     await sell(1);

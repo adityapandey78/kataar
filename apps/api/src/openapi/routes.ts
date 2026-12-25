@@ -154,6 +154,18 @@ export const ROUTES: Route[] = [
     answer: s.event,
   }),
   route(ShowsController, 'sales', { name: 'events.sales', summary: 'How one event sells, section by section', answer: s.eventSales }),
+  route(ShowsController, 'cancellation', {
+    name: 'events.cancellation',
+    summary: 'Whom cancelling an event concerns, and how far its refunds are',
+    description: 'To cancel it, someone on the team signs in: an API key cannot, because it sends back all the money and cannot be undone.',
+    answer: s.cancellation,
+  }),
+  route(CheckoutController, 'retryRefunds', {
+    name: 'events.retryRefunds',
+    summary: 'Try every refused refund of an event again',
+    description: 'In the background, one after the other. Asking twice sends each once.',
+    answer: s.retriedRefunds,
+  }),
   route(ShowsController, 'explore', { name: 'events.onExplore', summary: 'Where people find an event on Explore', answer: s.explorePlace }),
   route(EventRoomController, 'figures', { name: 'events.queue', summary: 'The waiting room of an event, in numbers', answer: s.room }),
   route(ShowsController, 'report', { name: 'events.fairness', summary: 'How fair a sale was: tickets for each buyer, the check for bots, and waiting times', answer: s.fairness }),
