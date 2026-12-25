@@ -3,7 +3,6 @@ import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 
 import { z } from 'zod';
 import {
   NOTE_PURPOSE,
-  type NoteKey,
   readNote,
   ROOM_ERROR,
   type RoomAdmission,
@@ -11,22 +10,13 @@ import {
   signNote,
 } from '@kataar/shared';
 import { ROOM_REFUSAL, ROOMS_UNREAD } from './constants/room.ts';
-import type { Rooms } from './rooms.ts';
 import { speedLimit } from './speed.ts';
+import type { AppOptions } from './types/gate.ts';
 
 const roomPath = z.object({ eventId: z.uuid().toLowerCase() });
 const text = z.string().min(1).max(1024);
 const joining = z.object({ pass: text });
 const entering = z.object({ place: text });
-
-interface Options {
-  rooms: Rooms;
-  key: NoteKey;
-  webUrl: string;
-  now(): number;
-  isReady(): Promise<boolean>;
-  logger?: boolean;
-}
 
 export const buildApp = async ({
   rooms,
@@ -35,7 +25,7 @@ export const buildApp = async ({
   now,
   isReady,
   logger = false,
-}: Options): Promise<FastifyInstance> => {
+}: AppOptions): Promise<FastifyInstance> => {
   // Signed notes are the largest thing anyone has to send. A line in the log for each question of a crowd would be the crowd again
   const app = Fastify({
     logger,

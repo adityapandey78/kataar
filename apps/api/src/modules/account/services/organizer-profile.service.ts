@@ -2,11 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AUDIT_ACTION, AUDIT_TARGET_TYPE, type OrganizerProfile, PERMISSION } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { organizerProfiles, profileFields } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { queueMail } from '@/common/mail/queue-mail.js';
+import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 

@@ -1,14 +1,5 @@
 import type { OtherDates } from '@kataar/shared';
-
-/** A coming date of a series. */
-export interface ComingDate {
-  id: string;
-  seriesId: string | null;
-  startsAt: Date;
-  /** 'YYYY-MM-DD' at its venue. */
-  day: string;
-  hasPlaces: boolean;
-}
+import type { ComingDate } from '@/modules/discover/types/domain.js';
 
 /** What a card says about a series besides the date it shows: what else one could go to. Only when nothing is left it is about all of them. */
 export const othersOf = (

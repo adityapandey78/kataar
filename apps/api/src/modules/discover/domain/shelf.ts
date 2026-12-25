@@ -1,25 +1,5 @@
 import { EVENTS_FOR_SHELF, MOST_OF_ORGANIZER } from '@kataar/shared';
-
-/** What `/explore/how` says decides who stands on a shelf. When a rule changes here, that page changes on the same day. */
-export interface Candidate {
-  id: string;
-  /** One of its dates stands for all of them. */
-  seriesId: string | null;
-  orgId: string;
-  startsAt: Date;
-  /** Sold out is of no use to anybody who is looking for something to do. */
-  hasPlaces: boolean;
-  /** Poster, description and address are there, so that people know what they are going to. */
-  isComplete: boolean;
-}
-
-interface Shelf<T> {
-  most: number;
-  /** There is enough to choose from, so what is not complete stays away. Else it stands behind the others. */
-  choosy: boolean;
-  /** Parts of a shelf, such as its days, of which each holds only so many. */
-  parts?: { of(event: T): string; most: number };
-}
+import type { Candidate, Shelf } from '@/modules/discover/types/domain.js';
 
 /** The events of a shelf, soonest first, and none at all when it would look like a mistake. */
 export const onShelf = <T extends Candidate>(

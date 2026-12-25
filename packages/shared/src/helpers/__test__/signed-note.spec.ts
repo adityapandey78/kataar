@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Note, noteKey, readNote, signNote } from '../signed-note.ts';
+import type { Note } from '../../types/helpers.ts';
+import { noteKey, readNote, signNote } from '../signed-note.ts';
 
 const key = await noteKey('a-secret-of-at-least-32-characters');
 const now = new Date('2027-01-10T12:00:00Z');

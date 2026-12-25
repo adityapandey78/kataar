@@ -20,13 +20,8 @@ import { useList } from '@/common/hooks/use-list';
 import { webhookPath } from '@/modules/settings/components/webhooks';
 import { sentAgain, testSent } from '@/modules/settings/helpers/says';
 import { deliveryWords, EVENT_NAMES, hostOf } from '@/modules/settings/helpers/webhook-words';
-import {
-  deliveriesQuestion,
-  type Delivery,
-  sendAgain,
-  sendTest,
-  type Webhook,
-} from '@/modules/settings/services/webhooks-api';
+import { deliveriesQuestion, sendAgain, sendTest } from '@/modules/settings/services/webhooks-api';
+import type { Delivery, Webhook } from '@/modules/settings/types/services';
 
 /** Someone who just sent something is watching for the answer. */
 const WATCHING = { every: 3_000, for: 30_000 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Candidate, onShelf } from '@/modules/discover/domain/shelf.js';
+import { onShelf } from '@/modules/discover/domain/shelf.js';
+import type { Candidate } from '@/modules/discover/types/domain.js';
 
 let made = 0;
 /** One that has everything, each by an organizer of its own and an hour after the one before. */

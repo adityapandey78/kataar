@@ -2,17 +2,13 @@ import { BUSY_ERROR, PAID_BY, type PaidBy, referenceOf, SECTION_KIND } from '@ka
 import { MOOD } from '@/common/constants/moods';
 import { SOUND } from '@/common/constants/sounds';
 import { formatPrice, plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
 import { isRefusal, isUnanswered } from '@/common/services/api';
-import type { EventDetails, TicketLine } from '@/common/types/event';
-import { EMPTY_SELECTION, type Selection, setQuantity } from '@/modules/event/helpers/selection';
-import type { DoorHold, Till } from '@/modules/event/services/box-office-api';
-
-/** What is held for whoever stands at the door. */
-export interface Held extends DoorHold {
-  lines: TicketLine[];
-}
+import type { EventDetails } from '@/common/types/event';
+import type { Says } from '@/common/types/helpers';
+import { EMPTY_SELECTION, setQuantity } from '@/modules/event/helpers/selection';
+import type { Held, Selection } from '@/modules/event/types/helpers';
+import type { Till } from '@/modules/event/types/services';
 
 const ownPrice = <Priced extends { priceMinor: number; bookingFeeMinor: number }>(
   priced: Priced,

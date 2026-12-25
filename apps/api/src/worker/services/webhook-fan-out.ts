@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, arrayContains, count, eq, lte } from 'drizzle-orm';
 import { WEBHOOK_EVENT, type WebhookMessage } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { bookings, tickets, webhookEndpoints } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { DomainEvent } from '@/common/events/domain-events.js';
+import type { Tx } from '@/common/types/db.js';
 import { queueDelivery } from '@/common/webhooks/queue-delivery.js';
 import { ENV, type Env } from '@/config/env.js';
 import { followBookingEvents } from '@/worker/helpers/follow-booking-events.js';

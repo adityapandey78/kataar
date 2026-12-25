@@ -1,7 +1,7 @@
 'use client';
 import { ShowCard } from '@/common/components/show-card';
 import { useAnswer } from '@/common/hooks/use-answer';
-import type { MyTicket } from '@/common/services/my-tickets';
+import type { MyTicket } from '@/common/types/services';
 import { moreShows } from '@/modules/tickets/helpers/more-shows';
 import { storeHomeQuestion } from '@/modules/tickets/services/tickets-api';
 

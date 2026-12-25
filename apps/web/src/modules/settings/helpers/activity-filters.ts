@@ -1,5 +1,7 @@
 import { AUDIT_KINDS, type AuditFilter, NOT_SALES } from '@kataar/shared';
-import { type DayRange, readRange } from '@/common/helpers/calendar';
+import { ROUTE } from '@/common/constants/routes';
+import { readRange } from '@/common/helpers/calendar';
+import type { DayRange } from '@/common/types/helpers';
 
 export const EVERYTHING = 'all';
 export const ACTOR_SYSTEM = 'system';
@@ -45,5 +47,5 @@ export const activityPath = ({ actor, kind, days }: ActivityFilters): string => 
   if (kind !== NOT_SALES) {
     address.set('kind', kind);
   }
-  return `/dashboard/settings/activity${address.size > 0 ? `?${address}` : ''}`;
+  return `${ROUTE.ACTIVITY}${address.size > 0 ? `?${address}` : ''}`;
 };

@@ -15,6 +15,7 @@ import { Strokes } from '@/common/components/strokes';
 import { BackLink, ConfirmButton } from '@/common/components/text-button';
 import { BlankTicket, placeOf, sectionOf, TicketObject } from '@/common/components/ticket';
 import { NOTICE_TONE, TICKET_STOCK } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import {
   orderStatus,
@@ -26,15 +27,16 @@ import {
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import type { OrderDetails } from '@/common/services/sales';
+import type { OrderDetails } from '@/common/types/services';
 import { owedIn, refundRefused, refundSays, retrySays } from '@/modules/orders/helpers/says';
+import type { OrderScreenProps } from '@/modules/orders/types/components';
 
 const COLUMNS = 'grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem]';
 const NAME = 'display text-[clamp(2.75rem,12.5vw,4.25rem)] break-words lg:text-[6rem]';
 const TOTAL = 'display text-[clamp(4rem,20vw,6rem)] lg:text-[8.5rem]';
 
 export const AllOrders = () => (
-  <BackLink href="/dashboard/orders" className="-mt-4 mb-4">
+  <BackLink href={ROUTE.ORDERS} className="-mt-4 mb-4">
     All orders
   </BackLink>
 );
@@ -70,20 +72,6 @@ export const BlankOrder = () => (
   </div>
 );
 
-interface Props {
-  order: OrderDetails;
-  mayRefund: boolean;
-  mayRetry: boolean;
-  /** Of an order that was not paid through Kataar. */
-  mayCancel: boolean;
-  /** Shown when the order could not be read again. */
-  outdated: ReactNode;
-  onRefund(): Promise<unknown>;
-  /** Sends what was refused once more. */
-  onRetry(): Promise<unknown>;
-  onCancelled(): unknown;
-}
-
 export const OrderScreen = ({
   order,
   mayRefund,
@@ -93,7 +81,7 @@ export const OrderScreen = ({
   onRefund,
   onRetry,
   onCancelled,
-}: Props) => {
+}: OrderScreenProps) => {
   const { account } = useAccount();
   const { event, buyer, lines, totalMinor, bookingFeeMinor, currency, refunds } = order;
   // A buyer gets back all that they paid
@@ -214,7 +202,7 @@ const Standing = ({
   onRetry,
 }: {
   order: OrderDetails;
-  onRetry: Props['onRetry'] | null;
+  onRetry: OrderScreenProps['onRetry'] | null;
 }) => {
   const { status, lines, payment, totalMinor, event } = order;
   const tooLate = lines.length === 0 && (
@@ -261,7 +249,13 @@ const Standing = ({
 };
 
 /** `onRetry`: null for those who may not. */
-const Refused = ({ order, onRetry }: { order: OrderDetails; onRetry: Props['onRetry'] | null }) => {
+const Refused = ({
+  order,
+  onRetry,
+}: {
+  order: OrderDetails;
+  onRetry: OrderScreenProps['onRetry'] | null;
+}) => {
   const { busy, error, run } = useAction();
   const owed = owedIn(order);
   const provider = order.provider ? PROVIDERS[order.provider] : 'The payment company';

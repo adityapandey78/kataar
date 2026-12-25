@@ -1,4 +1,4 @@
-import type { Errors, EventForm } from '@/modules/shows/helpers/event-form';
+import type { Errors, EventForm } from '@/modules/shows/types/helpers';
 
 export interface StepProps {
   /** Only those worth showing yet. */

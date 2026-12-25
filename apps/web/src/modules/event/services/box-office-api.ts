@@ -1,28 +1,9 @@
-import { EVENT_STATUS, HTTP_METHOD, type Json, type PaidBy, type TillView } from '@kataar/shared';
+import { EVENT_STATUS, HTTP_METHOD, type PaidBy } from '@kataar/shared';
 import { api, orNull } from '@/common/services/api';
 import { query, salesQuestion } from '@/common/services/sales';
 import { atTheDoor } from '@/modules/event/helpers/box-office';
 import { getEvent } from '@/modules/event/services/event-api';
-
-export interface DoorHold {
-  id: string;
-  expiresAt: string;
-  totalMinor: number;
-  currency: string;
-}
-export interface Sale {
-  paidBy: PaidBy;
-  buyerName: string;
-  buyerEmail: string | null;
-}
-export type Till = Json<TillView>;
-
-interface DoorRequest {
-  seatIds: string[];
-  generalAdmission: { sectionId: string; quantity: number }[];
-  /** What the seller has read, and said to whoever stands there. Nothing is held when it is more by now. */
-  expectedTotalMinor: number;
-}
+import type { DoorHold, DoorRequest, Sale, Till } from '@/modules/event/types/services';
 
 /** For buyers an event reads as closed once it has started. At the door it sells on, so whether it is on sale is the organizer's answer. */
 export const doorQuestion = (storeSlug: string, eventId: string) => ({

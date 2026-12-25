@@ -2,7 +2,6 @@ import {
   EVENTS_FOR_CHOICE,
   EVENTS_FOR_SHELF,
   EVENTS_FOR_TOOLS,
-  type ListingPart,
   MOST_OF_ORGANIZER,
   SHELF_MISS,
   SHELF_NAME,
@@ -10,29 +9,7 @@ import {
   type ShelfName,
   type ShelfPlace,
 } from '@kataar/shared';
-
-interface Listed {
-  id: string;
-  /** Whichever of its dates stands there. */
-  series: { id: string } | null;
-  name: string;
-  startsAt: Date;
-  store: { slug: string };
-}
-
-interface Seen {
-  event: Omit<Listed, 'series'> & { seriesId: string | null };
-  /** Begins on the weekend that the shelf is about. */
-  isOfWeekend: boolean;
-  /** Went on sale lately enough for "New on Kataar". */
-  isNew: boolean;
-  hasPlaces: boolean;
-  missing: ListingPart[];
-  /** On sale where the event is. */
-  eventsThere: number;
-  /** As people see them right now. */
-  shelves: Record<ShelfName, Listed[]>;
-}
+import type { Seen } from '@/modules/discover/types/domain.js';
 
 /** Where an event stands at the top of its city's page, or why it does not. By what is on the shelves (`onShelf`), so that this can never say something else than the page. */
 export const placeOnShelves = ({

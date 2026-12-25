@@ -1,14 +1,9 @@
 import { REPORT_ERROR, startOfIndiaDay } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
+import type { Period } from '@/modules/sales/types/domain.js';
 
 /** A whole leap year, both ends included. */
 const MAX_REPORT_DAYS = 366;
-
-/** From `start` until just before `end`. */
-export interface Period {
-  start: Date;
-  end: Date;
-}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const invalid = (message: string) => new DomainError(REPORT_ERROR.PERIOD_INVALID, message);

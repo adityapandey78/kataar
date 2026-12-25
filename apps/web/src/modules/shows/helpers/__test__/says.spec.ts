@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { announceDone } from '@/common/helpers/operation';
-import { allToasts, forgetToasts, type Message, type Toast } from '@/common/helpers/toast';
+import { allToasts, forgetToasts } from '@/common/helpers/toast';
 import { ApiError, NoAnswer } from '@/common/services/api';
+import type { Message, Toast } from '@/common/types/helpers';
 import {
   draftDeleted,
   mapTakenAway,
@@ -9,7 +10,7 @@ import {
   samePrice,
   sectionRemoved,
 } from '@/modules/shows/helpers/says';
-import type { Setup } from '@/modules/shows/services/shows-api';
+import type { Setup } from '@/modules/shows/types/services';
 
 const press = ({ way }: Message | Toast) => (way!.go as (slip: Toast) => void)(allToasts()[0]!);
 const said = () => allToasts().map(({ tone, words }) => ({ tone, words }));

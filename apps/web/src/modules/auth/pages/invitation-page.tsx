@@ -5,6 +5,7 @@ import { ConfirmButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { BUTTON_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
+import { ROUTE } from '@/common/constants/routes';
 import { SIGNED_OUT } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath } from '@/common/helpers/sign-in-path';
@@ -30,14 +31,17 @@ export const InvitationPage = ({ invitationId }: { invitationId: string }) => {
   } = useAnswer(account ? invitationQuestion(account.user.id, invitationId) : null);
 
   if (account === null) {
-    const here = `/invitations/${invitationId}`;
+    const here = `${ROUTE.INVITATIONS}/${invitationId}`;
     return (
       <Entrance title="You are invited">
         <p className="mb-6 text-lg leading-snug">
           Use the email address the invitation was sent to, so we know it is you.
         </p>
         <div className="grid gap-4">
-          <ButtonLink href={`/signup?next=${encodeURIComponent(here)}`} tone={BUTTON_TONE.PRIMARY}>
+          <ButtonLink
+            href={`${ROUTE.SIGNUP}?next=${encodeURIComponent(here)}`}
+            tone={BUTTON_TONE.PRIMARY}
+          >
             Create an account
           </ButtonLink>
           <ButtonLink href={loginPath(here)}>I have an account</ButtonLink>
@@ -108,7 +112,7 @@ export const InvitationPage = ({ invitationId }: { invitationId: string }) => {
             void run(
               () => acceptInvitation(invitationId),
               joinedSays(invitation.organizationName, role.name),
-              { leave: () => window.location.assign('/dashboard') },
+              { leave: () => window.location.assign(ROUTE.DASHBOARD) },
             )
           }
         >

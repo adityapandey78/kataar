@@ -15,29 +15,13 @@ import { Label } from 'react-aria-components/Label';
 import { ListBox, ListBoxItem } from 'react-aria-components/ListBox';
 import { SearchField } from 'react-aria-components/SearchField';
 import { Select as AriaSelect, SelectStateContext } from 'react-aria-components/Select';
-import {
-  DropButton,
-  type DropLabels,
-  DropNote,
-  DropPopup,
-  labelClass,
-  Ours,
-} from '@/common/components/aria/drop';
+import { DropButton, DropNote, DropPopup, labelClass, Ours } from '@/common/components/aria/drop';
 import { DROP_LOOK } from '@/common/constants/looks';
-import { matching, matchingOrOwn, type Option } from '@/common/helpers/listbox';
+import { matching, matchingOrOwn } from '@/common/helpers/listbox';
+import type { ChoiceProps, SelectProps } from '@/common/types/components';
+import type { Option } from '@/common/types/helpers';
 
 const SEARCH_ABOVE = 10;
-
-interface SelectProps extends DropLabels {
-  value: string;
-  options: Option[];
-  onChange(value: string): void;
-  /** Left out: when there are more than ten options. */
-  searchable?: boolean;
-  /** Offers what was typed when the list does not have it. */
-  allowOther?: boolean;
-  placeholder?: string;
-}
 
 /** One of a list. */
 export const Select = ({
@@ -64,20 +48,6 @@ export const Select = ({
     />
   );
 };
-
-interface ChoiceProps extends DropLabels {
-  value: string;
-  shown: string | null;
-  set?: boolean;
-  placeholder?: string;
-  /** What the box above the list asks for. Null: no box, and typing jumps through the list. */
-  search: string | null;
-  nothing: string;
-  /** Where the list starts while it does not have what is chosen. */
-  startAt?: string;
-  find(typed: string): Option[];
-  onChange(value: string): void;
-}
 
 export const OptionText = ({ label, note }: Pick<Option, 'label' | 'note'>) => (
   <>

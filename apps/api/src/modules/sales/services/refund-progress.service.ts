@@ -19,13 +19,13 @@ import {
   passGoingFirst,
   PERMISSION,
 } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { reference } from '@/common/db/reference.js';
 import { bookings, checkouts, events, holds } from '@/common/db/schema/index.js';
 import { besideIn } from '@/common/db/series-beside.js';
 import { someone } from '@/common/db/someone.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { refusedRefund } from '@/modules/sales/services/orders.service.js';

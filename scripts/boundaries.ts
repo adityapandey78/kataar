@@ -39,10 +39,37 @@ const RUN_BY_NODE =
 const DOMAIN_MAY_USE =
   /\/common\/(constants|types|errors\/domain-error|events\/domain-events|mail\/mail\.service)\b/;
 
+/** Where a type may stand besides `types/`: constants name their own values, and a table is its own type. `app/` holds routes. */
+const MAY_HOLD_TYPES =
+  /\/(types|contracts|constants|schema|app|stories|domain-events)\/|\.(spec|stories|d)\.tsx?$|generated/;
+/** Up to the first empty line. */
+const TYPE = /^(?:export )?(?:interface|type) (\w+)(?:[^\n]*\n(?!\n))*[^\n]*/gm;
+/** `=== 'paid'`, `'paid' !==` and `case 'paid':`. The name of a field (`key === 'id'`) is no such word. */
+const COMPARED_WORD =
+  /(?<!\b(?:key|field)) [!=]== '([A-Za-z][\w.-]+)'|'([A-Za-z][\w.-]+)' [!=]== |\bcase '([^']+)':/g;
+/** What the browser, Node and the language call things. They never change, and everybody knows them. */
+const PLATFORM_WORDS = new Set([
+  'AbortError',
+  'ENOENT',
+  '_blank',
+  'click',
+  'email',
+  'fulfilled',
+  'h1',
+  'hidden',
+  'linux',
+  'pointerup',
+  'production',
+  'rejected',
+  'sticky',
+  'visible',
+]);
+
 export const findViolations = (sources: Sources): string[] => {
   const violations: string[] = [];
 
   for (const [file, source] of Object.entries(sources)) {
+    violations.push(...misplacedTypes(file, source), ...bareWords(file, source));
     const root = PACKAGE.exec(file);
     if (root) {
       if (!file.includes('.spec.')) {
@@ -124,6 +151,24 @@ export const apiModuleUses = (sources: Sources): Map<string, Set<string>> => {
   }
   return uses;
 };
+
+const misplacedTypes = (file: string, source: string): string[] =>
+  !file.includes('/src/') || file.startsWith('packages/sdk/') || MAY_HOLD_TYPES.test(file)
+    ? []
+    : [...source.matchAll(TYPE)]
+        .filter(([declaration]) => !/\btypeof\b/.test(declaration))
+        .map(([, name]) => `${file}: type ${name} belongs in the types folder of its module`);
+
+const bareWords = (file: string, source: string): string[] =>
+  !file.includes('/src/') || /\.(spec|stories)\.tsx?$/.test(file)
+    ? []
+    : source
+        .split('\n')
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)|\btypeof [\w.()[\]!?]+ [!=]==/.test(line))
+        .flatMap((line) => [...line.matchAll(COMPARED_WORD)])
+        .map(([, right, left, branch]) => right ?? left ?? branch ?? '')
+        .filter((word) => !PLATFORM_WORDS.has(word))
+        .map((word) => `${file}: '${word}' needs a constant`);
 
 const packageViolations = (file: string, source: string, [root, name]: RegExpExecArray): string[] =>
   importsOf(source)

@@ -11,17 +11,12 @@ import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
 import { useAction } from '@/common/hooks/use-action';
 import { explainTeam, invited } from '@/modules/team/helpers/says';
-
-interface Props {
-  choices: readonly OrgRole[];
-  disabled: boolean;
-  onInvite(email: string, role: OrgRole): Promise<unknown>;
-}
+import type { InviteFormProps } from '@/modules/team/types/components';
 
 /** Whoever is invited most. */
 const USUAL: OrgRole = ORG_ROLE.EVENT_MANAGER;
 
-export const InviteForm = ({ choices, disabled, onInvite }: Props) => {
+export const InviteForm = ({ choices, disabled, onInvite }: InviteFormProps) => {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>(USUAL);
   const { busy, error, run } = useAction((failure) => explainTeam(failure, email));

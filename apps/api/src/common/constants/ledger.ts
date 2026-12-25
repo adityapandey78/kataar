@@ -1,4 +1,5 @@
 import { type ValueOf, valuesOf } from '@kataar/shared';
+
 export const LEDGER_ACCOUNT = {
   // Money a payment gateway has collected for us and not yet settled to our bank (an asset).
   GATEWAY_CLEARING: 'gateway_clearing',

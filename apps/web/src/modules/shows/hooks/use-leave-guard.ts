@@ -1,13 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import type { Entry } from '@/modules/shows/types/hooks';
 
-/** Marks the entries of the browser's history that belong to the guarded page. */
-interface Entry {
-  /** One before the first: whoever arrives here is on the way out. */
-  floor?: boolean;
-  inside?: boolean;
-}
 /** Pages whose work was saved. They stay in the history, and Back must not open them empty again. */
 const finished = new Set<string>();
 const entry = () => (window.history.state ?? {}) as Entry;

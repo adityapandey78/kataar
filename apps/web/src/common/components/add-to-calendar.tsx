@@ -1,5 +1,6 @@
 import { Calendar, Open } from '@/common/components/icons';
-import { type CalendarEntry, googleCalendarLink } from '@/common/helpers/add-to-calendar';
+import { googleCalendarLink } from '@/common/helpers/add-to-calendar';
+import type { CalendarEntry } from '@/common/types/helpers';
 
 const LINK = 'inline-flex min-h-11 items-center gap-2 font-bold underline underline-offset-3';
 

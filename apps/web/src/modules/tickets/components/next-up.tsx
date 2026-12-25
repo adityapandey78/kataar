@@ -7,7 +7,7 @@ import { placeOf, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
 import { BUTTON_TONE, TICKET_STOCK } from '@/common/constants/looks';
 import { plural } from '@/common/helpers/format';
-import type { MyShow } from '@/common/helpers/my-shows';
+import type { MyShow } from '@/common/types/helpers';
 import { Stubs } from '@/modules/tickets/components/event-tickets';
 import { MovedNotice } from '@/modules/tickets/components/moved-notice';
 

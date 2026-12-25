@@ -4,20 +4,16 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
 import { AUDIT_ACTION, AUDIT_ACTOR_TYPE, PERMISSION, REFUND_STATUS } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
-import type { AuditActor } from '@/common/audit/audit.types.js';
 import { paidFor } from '@/common/db/booking-payment.js';
-import type { Tx } from '@/common/db/db.js';
 import { bookings, checkouts, events, holds, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { QUICK_RETRIES, RETRY_ROUND_MS, untilDone } from '@/common/workflows/until-done.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import {
-  type PaidOrder,
-  type RefundOrder,
-  RefundsService,
-} from '@/modules/checkout/services/refunds.service.js';
+import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import type { CancelledEvent, PaidOrder, RefundOrder } from '@/modules/checkout/types/services.js';
 
 /**
  * How many orders are given back in a second, and so how many refunds a provider is asked for. 1,000 orders take about two minutes.
@@ -25,13 +21,6 @@ import {
  * "too many", put the refunds into one queue of the workflow engine with a limit for all of them.
  */
 const A_SECOND = 10;
-
-interface CancelledEvent {
-  orgId: string;
-  eventId: string;
-  /** Who cancelled it, or tries its refunds again. */
-  actor: AuditActor;
-}
 
 /**
  * Gives every order of a cancelled event back, as a durable workflow: one step for each order, so that it carries on where it was after a

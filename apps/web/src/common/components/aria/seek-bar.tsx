@@ -1,15 +1,9 @@
 'use client';
 import { Slider, SliderThumb, SliderTrack } from 'react-aria-components/Slider';
-
-interface Props {
-  /** In seconds, both. */
-  at: number;
-  seconds: number;
-  onSeek(at: number): void;
-}
+import type { SeekBarProps } from '@/common/types/components';
 
 /** With the arrow keys second by second. */
-export const SeekBar = ({ at, seconds, onSeek }: Props) => (
+export const SeekBar = ({ at, seconds, onSeek }: SeekBarProps) => (
   <Slider
     aria-label="Position in the video"
     className="seek"

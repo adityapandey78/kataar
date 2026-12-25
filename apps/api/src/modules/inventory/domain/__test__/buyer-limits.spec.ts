@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   assertBuyerMayHold,
   assertWithinPersonLimit,
-  type BuyerRecord,
 } from '@/modules/inventory/domain/buyer-limits.js';
+import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
 const newcomer: BuyerRecord = { tickets: 0, boughtInTurn: false, unpaid: 0 };

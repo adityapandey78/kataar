@@ -16,21 +16,8 @@ import { SEARCH_INPUT, SearchFace } from '@/common/components/field';
 import { Poster } from '@/common/components/poster';
 import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import { plural } from '@/common/helpers/format';
+import type { SuggestProps } from '@/common/types/components';
 import type { Suggestion, SuggestionGroup } from '@/common/types/suggestion';
-
-interface Props {
-  label: string;
-  placeholder: string;
-  maxLength: number;
-  typed: string;
-  onType(typed: string): void;
-  onClear(): void;
-  /** The list under the field. Empty groups are left out by whoever makes them. */
-  groups: SuggestionGroup[];
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  onChoose(href: string): void;
-}
 
 /**
  * A search box with a list of pages under it. The keyboard stays in the box: the arrows go through the list, Enter opens what they stand on, and
@@ -47,7 +34,7 @@ export const SuggestField = ({
   open,
   onOpenChange,
   onChoose,
-}: Props) => {
+}: SuggestProps) => {
   const input = useRef<HTMLInputElement>(null);
   const isShown = open && groups.length > 0;
 

@@ -8,22 +8,22 @@ import { formatPrice, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { TurnTime } from '@/modules/event/components/turn-time';
 import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
-import type { EventScreenProps } from '@/modules/event/types';
-
-type Props = Pick<
-  EventScreenProps,
-  'selection' | 'signedOut' | 'busy' | 'onHold' | 'room' | 'now'
-> & {
-  /** Leads to the seats. For someone who has chosen nothing yet and may be looking at another part of the page. */
-  onLook?(): void;
-};
+import type { SelectionBarProps } from '@/modules/event/types/components';
 
 const CARD =
   'rounded-xl bg-lifted p-4 shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_0_0_1px_var(--color-line),0_30px_60px_rgb(0_0_0/.8)] lg:pl-7';
 const BUTTON = 'mt-4 w-full lg:mt-0 lg:w-auto';
 
 /** What is chosen, what it costs, the time left in a turn, and the one button that matters. */
-export const SelectionBar = ({ selection, signedOut, busy, onHold, room, now, onLook }: Props) => {
+export const SelectionBar = ({
+  selection,
+  signedOut,
+  busy,
+  onHold,
+  room,
+  now,
+  onLook,
+}: SelectionBarProps) => {
   const { lines, count, totalMinor, currency } = selection;
   const button = useRef<HTMLButtonElement>(null);
   const wasBusy = useRef(busy);

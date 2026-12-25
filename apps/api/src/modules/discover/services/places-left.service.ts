@@ -3,20 +3,16 @@ import type { Redis } from 'ioredis';
 import { PLACES_LEFT_OPTIONS, type PlacesLeft } from '@kataar/shared';
 import { SharedAnswers } from '@/common/cache/shared-answers.js';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { takenPlaces } from '@/common/db/free-places.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
 import { placesLeft } from '@/modules/discover/domain/places-left.js';
+import type { House } from '@/modules/discover/types/services.js';
 
 /** An event is counted at most about once in this time, however many people are looking. */
 const REMEMBER_SECONDS = 30;
 const keyOf = (eventId: string) => `discover:left:${eventId}`;
-
-export interface House {
-  id: string;
-  orgId: string;
-  capacity: number;
-}
 
 /**
  * Whether there is room, in a word. Holds and bookings are not public, so they are counted inside each organization.

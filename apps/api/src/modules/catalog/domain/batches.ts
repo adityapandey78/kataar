@@ -7,13 +7,7 @@ import {
   type TicketBatch,
 } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
-import type { EventTimes, SectionLimit } from '@/modules/catalog/domain/event-rules.js';
-
-/** Between them online sales run. */
-export interface SalesTimes {
-  opensAt: Date;
-  endsAt: Date;
-}
+import type { EventTimes, SalesTimes, SectionLimit } from '@/modules/catalog/types/domain.js';
 
 /**
  * One after the other, never for less than the one before, and the last one sells the rest at the price of its type. `changes`: what of each can still change, once they

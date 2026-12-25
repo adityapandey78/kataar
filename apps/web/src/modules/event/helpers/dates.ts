@@ -1,17 +1,7 @@
 import { daysOf, EVENT_STATUS, PLACES_LEFT } from '@kataar/shared';
 import { eventDate } from '@/common/helpers/format';
-import type { SeriesDates } from '@/common/types/event';
 import { DAY_NOTE } from '@/modules/event/constants/dates';
-
-export type SeriesDate = SeriesDates['dates'][number];
-
-export interface DayToChoose {
-  /** 'YYYY-MM-DD' at the venue. */
-  day: string;
-  times: SeriesDate[];
-  /** What to know of the day before one presses it. */
-  says: string | null;
-}
+import type { DayToChoose, SeriesDate } from '@/modules/event/types/helpers';
 
 /** So many stand there at first. More would be a calendar, and nobody looks for a date half a year ahead first. */
 const DAYS_AT_FIRST = 12;

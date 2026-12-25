@@ -1,29 +1,12 @@
 import { TOAST_TONE } from '@/common/constants/progress';
-import type { Sound } from '@/common/constants/sounds';
 import { isSlip } from '@/common/helpers/auth-message';
 import { play } from '@/common/helpers/sound';
-import { allToasts, dismiss, type Message, toast, toastFailed } from '@/common/helpers/toast';
+import { allToasts, dismiss, toast, toastFailed } from '@/common/helpers/toast';
 import { type ApiError, isUnanswered } from '@/common/services/api';
+import type { Done, Message, Says } from '@/common/types/helpers';
 
 /** The person thought better of it before anything was done. There is nothing to say about that. */
 export class Stopped extends Error {}
-
-type Said = string | Message;
-/** Only what the person waited for has a sound. A refund or a cancellation never does. */
-type Done = string | (Message & { sound?: Sound });
-
-/** What is said about something a person asked for, whichever way it goes. */
-export interface Says<Answer = unknown> {
-  /** What is true now. */
-  done: Done | ((answer: Answer) => Done);
-  /** What is still true. Why it was refused is said on the page. */
-  failed: Said | ((refusal: ApiError) => Said);
-  /** No answer came, so neither may be said. */
-  unsure?: Message & {
-    /** On the page: whether asking again is safe, and where to look. */
-    reason: string;
-  };
-}
 
 const asMessage = (said: Done): Exclude<Done, string> =>
   typeof said === 'string' ? { words: said } : said;

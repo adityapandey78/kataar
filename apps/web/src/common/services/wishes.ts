@@ -1,10 +1,7 @@
 import { CHECK_HEADER, HTTP_METHOD } from '@kataar/shared';
-import type * as shared from '@kataar/shared';
 import type { WishList } from '@/common/constants/progress';
 import { api, apiUrl, request } from '@/common/services/api';
-
-export type Wishes = shared.Json<shared.Wishes>;
-export type WishedEvents = shared.Json<shared.WishedEvents>;
+import type { WishedEvents, Wishes } from '@/common/types/services';
 
 export const fetchWishes = () => api<Wishes>(HTTP_METHOD.GET, '/v1/account/wishes');
 export const wishedEventsQuestion = (email: string) => ({

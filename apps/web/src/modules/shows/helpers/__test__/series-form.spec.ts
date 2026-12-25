@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type DatesForm,
   datesErrors,
   datesInWords,
   datesOf,
@@ -11,6 +10,7 @@ import {
   withoutTime,
   withTime,
 } from '@/modules/shows/helpers/series-form';
+import type { DatesForm } from '@/modules/shows/types/helpers';
 
 const zone = 'Asia/Kolkata';
 const now = Date.parse('2026-12-25T10:00:00Z');

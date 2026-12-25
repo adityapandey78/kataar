@@ -3,39 +3,21 @@ import {
   BATCH_CHANGES,
   type BatchChange,
   hasOpenedOnline,
-  type Json,
   MAX_BATCHES,
   MAX_TICKET_NAME,
-  type TicketBatch,
 } from '@kataar/shared';
 import { formatCount, formatDayTime, formatPrice, plural } from '@/common/helpers/format';
 import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import { CURRENCY, minorToPrice, PRICE_RULE, priceToMinor } from '@/modules/shows/helpers/price';
 import { PASSED } from '@/modules/shows/helpers/series-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-
-/** One batch as typed. Days and times by the clock at the venue. */
-export interface BatchRow {
-  /** Stays with the row when others come and go. */
-  key: number;
-  name: string;
-  /** Not of the last one: that is the price of the ticket. */
-  price: string;
-  /** Empty: no number. */
-  quantity: string;
-  opensLater: boolean;
-  opensDate: string | null;
-  opensTime: string | null;
-  ends: boolean;
-  endsDate: string | null;
-  endsTime: string | null;
-  /** Only of one that is on sale: it is over as soon as this is saved. */
-  endsNow?: boolean;
-}
-
-type Batch = Json<TicketBatch>;
-/** As the API takes it from a form. */
-export type ChangedBatch = Batch & { endsNow?: boolean };
+import type {
+  AroundBatches,
+  Batch,
+  BatchRow,
+  ChangedBatch,
+  Known,
+} from '@/modules/shows/types/helpers';
 
 /** Only what an organizer has set, whatever else is known of a batch. */
 export const asSetUp = ({ name, priceMinor, opensAt, endsAt, quantity }: Batch): Batch => ({
@@ -62,7 +44,6 @@ export const START_AGAIN =
   'Press Cancel to see the batches as they are now, then change them again.';
 const inWords = (names: string[]) => new Intl.ListFormat('en').format(names);
 
-type Known = Batch & { mayChange: BatchChange };
 /**
  * Why a form that was opened with `seen` cannot be saved any more: less can change `now`, and something typed for it would be lost. Null: it can. When it is another list
  * by now, a colleague has changed it, and `changeBatches` says that.
@@ -106,29 +87,6 @@ export const onSaleInWords = (names: string[]) =>
   `${inWords(names)} ${names.length === 1 ? 'is' : 'are'} on sale. The number of tickets and the end can change. The name and the price stay, because buyers know them.`;
 export const onlyTimesInWords = (names: string[]) =>
   `Only the times of ${inWords(names)} can change. The rest stays, because somebody has tickets already or a later batch is over.`;
-
-/** What a ticket and its event give its batches. */
-export interface AroundBatches {
-  /** In paise, or null while it is not a price. */
-  lastPriceMinor: number | null;
-  places: number;
-  timezone: string;
-  /** Between them online sales run. Null while that is not chosen. */
-  salesOpen: number | null;
-  salesEnd: number | null;
-  now: number;
-  /** On an event that is on sale, what of each row can still change. Left out: all of all. */
-  changes?: BatchChange[];
-  /** The batches that buyers can have now, by the key of their row. */
-  onSale?: Map<number, BatchOnSale>;
-}
-
-export interface BatchOnSale {
-  /** Sold or being paid for. */
-  taken: number;
-  /** As it is saved now. */
-  endsAt: number | null;
-}
 
 /** Whether both are the same as far as a form can say: it knows no seconds. */
 const isSameMinute = (one: number | null, other: number | null) =>

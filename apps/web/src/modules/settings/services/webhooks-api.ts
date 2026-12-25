@@ -4,20 +4,11 @@ import {
   type Json,
   type NewWebhook,
   type WebhookDeliveries,
-  type WebhookDelivery,
-  type WebhookEvent,
   type WebhookList,
-  type WebhookView,
 } from '@kataar/shared';
 import { api, orNull } from '@/common/services/api';
 import { query } from '@/common/services/sales';
-
-export type Webhook = Json<WebhookView>;
-export type Delivery = Json<WebhookDelivery>;
-export interface WebhookValues {
-  url: string;
-  events: WebhookEvent[];
-}
+import type { Delivery, Webhook, WebhookValues } from '@/modules/settings/types/services';
 
 const at = (id: string, rest = '') => `/v1/webhooks/${encodeURIComponent(id)}${rest}`;
 

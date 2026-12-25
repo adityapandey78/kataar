@@ -8,8 +8,9 @@ import {
   PERMISSION,
   type Visit,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { events } from '@/common/db/schema/index.js';
+import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
@@ -27,7 +28,8 @@ import type {
 } from '@/modules/catalog/dto/change-event.dto.js';
 import { saidIn, type VisitDto } from '@/modules/catalog/dto/visit.dto.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
-import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
+import { SetupsService } from '@/modules/catalog/services/setups.service.js';
+import type { WhichDates } from '@/modules/catalog/types/services.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 
 /** What is said about an event at any time, also while it sells: nobody bought a ticket at a wording. */

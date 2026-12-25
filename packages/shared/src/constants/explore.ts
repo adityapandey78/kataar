@@ -1,4 +1,4 @@
-import type { ValueOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
 import { LISTING_POINT } from './listing.ts';
 
 /** The shelves of a city. Nothing reaches "picked" by itself. */

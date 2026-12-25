@@ -6,11 +6,12 @@ import { Rows } from '@/common/components/panel';
 import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
 import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
+import { ROUTE } from '@/common/constants/routes';
 import { SHOW_STATE } from '@/common/constants/show-state';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { showState } from '@/common/helpers/show-state';
-import type { Show } from '@/common/services/sales';
+import type { Show } from '@/common/types/services';
 
 const LINE =
   'grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 py-5 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem] lg:gap-x-7';
@@ -30,7 +31,7 @@ export const ShowRow = ({
   const { id, name, poster, venue, capacity, sold, held, sales, status } = show;
   return (
     <li className={action ? 'flex items-center gap-x-1 lg:gap-x-4' : undefined}>
-      <Link href={`/dashboard/shows/${id}`} className={`poster-link row-link min-w-0 grow ${LINE}`}>
+      <Link href={`${ROUTE.EVENTS}/${id}`} className={`poster-link row-link min-w-0 grow ${LINE}`}>
         <PosterPile seed={id} more={show.dates - 1}>
           <Poster seed={id} name={name} picture={poster} className="aspect-[4/5] w-full" />
         </PosterPile>

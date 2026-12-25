@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Sales } from '@/common/services/sales';
-import { EMPTY_EVENT, type EventForm } from '@/modules/shows/helpers/event-form';
+import type { Sales } from '@/common/types/services';
+import { EMPTY_EVENT } from '@/modules/shows/helpers/event-form';
 import {
   checkOf,
   doneWords,
@@ -11,6 +11,7 @@ import {
   missingWords,
 } from '@/modules/shows/helpers/listing-check';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
+import type { EventForm } from '@/modules/shows/types/helpers';
 
 const venue = {
   id: 'v',

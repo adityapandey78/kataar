@@ -6,26 +6,13 @@ import { Tabs } from '@/common/components/tabs';
 import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import { todayIn } from '@/common/helpers/calendar';
 import { formatDay } from '@/common/helpers/format';
-import type { ShowName } from '@/common/services/sales';
-import {
-  type Filters,
-  ordersPath,
-  searchOf,
-  STATUS_FILTERS,
-} from '@/modules/orders/helpers/order-filters';
+import { ordersPath, searchOf, STATUS_FILTERS } from '@/modules/orders/helpers/order-filters';
+import type { OrderToolsProps } from '@/modules/orders/types/components';
 
 /** A pause in typing this long means the question is asked. */
 const PAUSE_MS = 350;
 
-interface Props {
-  filters: Filters;
-  shows: ShowName[];
-  /** Where the days are that somebody chooses. */
-  timeZone: string;
-  onChange(change: Partial<Filters>): void;
-}
-
-export const OrderTools = ({ filters, shows, timeZone, onChange }: Props) => {
+export const OrderTools = ({ filters, shows, timeZone, onChange }: OrderToolsProps) => {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const box = useRef<HTMLInputElement>(null);

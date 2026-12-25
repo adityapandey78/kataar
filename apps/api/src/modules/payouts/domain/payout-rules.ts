@@ -5,14 +5,10 @@ import {
   PAYOUT_DELAY_DAYS,
   type PayoutAccountStatus,
 } from '@kataar/shared';
+import type { EventShare } from '@/modules/payouts/types/domain.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DELAY_MS = PAYOUT_DELAY_DAYS * 24 * HOUR_MS;
-
-export interface EventShare {
-  eventId: string;
-  amountMinor: number;
-}
 
 /** `overAt` is the latest end that the event has ever had. */
 export const payableAt = (overAt: Date): Date => new Date(overAt.getTime() + DELAY_MS);

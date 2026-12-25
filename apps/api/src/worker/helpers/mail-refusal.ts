@@ -1,4 +1,5 @@
 import { MAIL_REFUSAL, type MailRefusal } from '@/worker/constants/worker.js';
+
 const SMTP_COMMAND = { RECIPIENT: 'RCPT TO', CONTENT: 'DATA' } as const;
 
 /**

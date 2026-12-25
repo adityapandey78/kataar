@@ -24,9 +24,10 @@ import {
   putAway,
   secondsFor,
   takeHandedOver,
-  type Toast,
 } from '@/common/helpers/toast';
 import { useForget } from '@/common/hooks/use-answer';
+import type { Drag } from '@/common/types/components';
+import type { Toast } from '@/common/types/helpers';
 import '@/common/components/messages.css';
 
 const NONE: readonly Toast[] = [];
@@ -91,15 +92,6 @@ export const Toasts = () => {
     </>
   );
 };
-
-interface Drag {
-  x: number;
-  y: number;
-  at: number;
-  dx: number;
-  dy: number;
-  moving: boolean;
-}
 
 /** What is left of those that failed. Pressed, it gives the words back. */
 const Stubs = ({

@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** Everything that is written down about an organization. */
 export const AUDIT_ACTION = {
   EVENT_CREATED: 'event.created',

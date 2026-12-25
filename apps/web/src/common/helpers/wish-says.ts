@@ -1,8 +1,8 @@
 import { MOOD, SIGN } from '@/common/constants/moods';
 import { WISH_LIST, type WishList } from '@/common/constants/progress';
-import type { Says } from '@/common/helpers/operation';
-import { type Message, undo } from '@/common/helpers/toast';
+import { undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
+import type { Message, Says } from '@/common/types/helpers';
 
 const SEE_SAVED = { words: 'See saved', go: '/tickets#saved' };
 const refused = (error: unknown): Message => ({ words: messageOf(error), mark: SIGN.NOTE });

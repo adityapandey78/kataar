@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type MadeVideo, makeVideo } from '@/worker/helpers/make-video.js';
+import { makeVideo } from '@/worker/helpers/make-video.js';
 import { toolPaths, whatIsMissing } from '@/worker/helpers/video-tools.js';
+import type { MadeVideo } from '@/worker/types/helpers.js';
 import { makeClip, makeSound, pointingTo } from '@test/clips.js';
 
 const tools = toolPaths({ NODE_ENV: 'test' });

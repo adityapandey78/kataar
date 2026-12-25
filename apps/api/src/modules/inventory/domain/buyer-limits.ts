@@ -1,17 +1,6 @@
 import { HOLD_ERROR } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
-
-/** What a buyer has done at one event so far. */
-export interface BuyerRecord {
-  /** Bought and not given back. */
-  tickets: number;
-  boughtInTurn: boolean;
-  /**
-   * How often they lately (`unpaidSince`) held tickets and did not buy them. Letting them go counts like letting the time run out, or
-   * whoever let go a second before that and held them again could keep them for ever.
-   */
-  unpaid: number;
-}
+import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
 
 /** Enough to change one's mind, too few to keep seats off sale by holding them again and again. */
 const MAX_UNPAID = 10;

@@ -3,64 +3,54 @@ import {
   EVENT_CATEGORY,
   type EventCategory,
   type EventKind,
-  type EventType,
-  type Json,
-  type Language,
   MAX_AGE,
   MAX_EVENT_DESCRIPTION,
   MAX_EVENT_NAME,
   MAX_TERMS,
   MAX_TICKET_NAME,
   MAX_TICKET_TYPES,
-  type Picture,
   SECTION_KIND,
-  type TicketBatch,
   type ValueOf,
   valuesOf,
-  type Video,
-  type Visit,
 } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
 import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import { TIMES_SHAPE } from '@/modules/shows/constants/form';
+import { batchErrors, batchesToSend, rowsFrom } from '@/modules/shows/helpers/batch-form';
 import {
-  batchErrors,
-  type BatchRow,
-  batchesToSend,
-  rowsFrom,
-} from '@/modules/shows/helpers/batch-form';
-import {
-  type DateTimes,
   NO_TIMES,
   salesEndErrors,
   salesEndMoment,
   startOf,
   timeErrors,
-  type TimesForm,
   timesFrom,
   timesToSend,
 } from '@/modules/shows/helpers/form-times';
-import {
-  NOBODY,
-  type PeopleBody,
-  peopleBody,
-  peopleErrors,
-  type PeopleForm,
-  peopleFrom,
-} from '@/modules/shows/helpers/people-form';
+import { NOBODY, peopleBody, peopleErrors, peopleFrom } from '@/modules/shows/helpers/people-form';
 import { CURRENCY, minorToPrice, PRICE_RULE, priceToMinor } from '@/modules/shows/helpers/price';
 import { PASSED } from '@/modules/shows/helpers/series-form';
-import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
+import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import {
   EMPTY_VISIT,
+  venueWords,
   visitBody,
   visitErrors,
-  type VisitForm,
   visitFormOf,
-  venueWords,
 } from '@/modules/shows/helpers/visit-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-import type { Setup, Venue } from '@/modules/shows/services/shows-api';
+import type {
+  Errors,
+  EventBody,
+  EventForm,
+  KindBody,
+  Rules,
+  RulesForm,
+  Section,
+  TicketRow,
+  TicketType,
+  TypeForm,
+} from '@/modules/shows/types/helpers';
+import type { Setup, Venue } from '@/modules/shows/types/services';
 
 export const STEP = {
   DETAILS: 'details',
@@ -75,58 +65,10 @@ export const STEPS = valuesOf(STEP);
 const HOME_ZONE = 'Asia/Kolkata';
 export const zoneOf = (venue: Venue | null) => venue?.timezone ?? HOME_ZONE;
 
-/** What somebody has to know before they buy. */
-export interface RulesForm {
-  /** As typed. Empty: nobody has said. */
-  minAge: string;
-  /** Somebody has said that everybody may come. Never together with an age. */
-  allAges: boolean;
-  languages: Language[];
-  terms: string;
-}
-
-export interface EventForm extends TimesForm, RulesForm {
-  name: string;
-  type: TypeChoice;
-  /** What its organizer calls it when none of ours fits. Kept while another type is chosen. */
-  ownType: string;
-  /** Null: we draw one. */
-  poster: Picture | null;
-  video: Json<Video> | null;
-  /** What is said in it. */
-  videoWords: string;
-  about: string;
-  people: PeopleForm;
-  visit: VisitForm;
-  venueId: string | null;
-  free: boolean;
-  /** By section. A section nobody has touched yet is not in it. */
-  tickets: Record<string, { name: string; price: string }>;
-  /** Of standing sections that sell fewer places than they have, as typed. By section. */
-  places: Record<string, string>;
-  /** By the first section of a ticket. One that sells at one price is not in it. */
-  batches: Record<string, BatchRow[]>;
-  /** In one order. */
-  maxTickets: number;
-  limitPerPerson: boolean;
-  /** In all orders of one account together. Never below `maxTickets`, and kept while there is no limit. */
-  maxPerPerson: number;
-  holdSeconds: number;
-  /** Whether sales open by themselves at a set time, or as soon as the event is put on sale. */
-  opensLater: boolean;
-  opensDate: string | null;
-  opensTime: string | null;
-  waitingRoom: boolean;
-  /** Strangers may find it there. */
-  onExplore: boolean;
-}
-
 export const aboutProblem = (words: string): string | null =>
   words.trim().length > MAX_EVENT_DESCRIPTION
     ? `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.`
     : null;
-
-export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
 export const EMPTY_EVENT: EventForm = {
   ...NO_TIMES,
@@ -159,13 +101,9 @@ export const EMPTY_EVENT: EventForm = {
   onExplore: true,
 };
 
-/** What is wrong, by field. */
-export type Errors = Record<string, string>;
 export const isEmpty = (errors: Errors) => Object.keys(errors).length === 0;
 export const only = (errors: Errors, shown: (field: string) => boolean): Errors =>
   Object.fromEntries(Object.entries(errors).filter(([field]) => shown(field)));
-
-type Section = Venue['sections'][number];
 
 /** Seats have rows and numbers, and which of them to leave out would be a question of its own. */
 export const canSellFewer = ({ kind }: Section) => kind === SECTION_KIND.GENERAL_ADMISSION;
@@ -176,15 +114,6 @@ const fewerPlaces = ({ places }: Pick<EventForm, 'places'>, section: Section): n
   const count = typed === undefined ? null : wholeNumber(typed, section.capacity);
   return count === section.capacity ? null : count;
 };
-
-export interface TicketRow {
-  /** With the places it sells. */
-  section: Section;
-  /** All it has. */
-  most: number;
-  name: string;
-  price: string;
-}
 
 /** One row per section, named after it until someone names it otherwise. */
 export const ticketRows = (
@@ -212,14 +141,6 @@ export const pricesBack = (
   );
 
 const keyOf = (name: string) => name.trim().toLowerCase();
-
-export interface TicketType {
-  name: string;
-  priceMinor: number;
-  sections: Venue['sections'];
-  /** None: all at one price. */
-  batches: BatchRow[];
-}
 
 /** Sections with the same ticket name are one ticket. */
 export const ticketTypes = (form: EventForm, venue: Venue): TicketType[] => {
@@ -417,46 +338,6 @@ export const reachable = (
   );
 };
 
-/** What an event is, as the API takes it. The category follows from it. */
-export type KindBody = { type: EventType } | { suggestedType: string };
-
-export interface EventBody extends PeopleBody, Partial<Visit> {
-  venueId: string;
-  name: string;
-  posterId: string | null;
-  videoId: string | null;
-  videoWords: string | null;
-  description?: string;
-  type?: EventType;
-  suggestedType?: string;
-  minAge?: number;
-  allAges: boolean;
-  languages: Language[];
-  terms?: string;
-  startsAt: string;
-  endsAt?: string;
-  endIsGuess: boolean;
-  doorsAt?: string;
-  holdTtlSeconds: number;
-  maxTicketsPerHold: number;
-  maxTicketsPerPerson?: number;
-  salesOpenAt?: string;
-  salesEndAt?: string;
-  waitingRoom: boolean;
-  onExplore: boolean;
-  ticketTypes: {
-    name: string;
-    priceMinor: number;
-    currency: string;
-    sectionIds: string[];
-    batches?: Json<TicketBatch>[];
-  }[];
-  sectionLimits: { sectionId: string; places: number }[];
-  moreDates?: DateTimes[];
-  /** One date of the series that this event is a pass for. */
-  passFor?: string;
-}
-
 /** Only for a form without errors. */
 export const kindOf = ({ type, ownType }: TypeForm): KindBody =>
   type && type !== SOMETHING_ELSE ? { type } : { suggestedType: ownType.trim() };
@@ -483,7 +364,6 @@ export const rulesBody = ({ minAge, allAges, languages, terms }: RulesForm) => (
   languages,
   terms: terms.trim() || null,
 });
-export type Rules = Pick<Setup, 'minAge' | 'allAges' | 'languages' | 'terms'>;
 export const rulesOf = ({ minAge, allAges, languages, terms }: Rules): RulesForm => ({
   minAge: minAge === null ? '' : String(minAge),
   allAges,

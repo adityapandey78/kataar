@@ -1,9 +1,9 @@
 import { asc, inArray } from 'drizzle-orm';
 import type { EventPeople } from '@kataar/shared';
 import { PERSON_KIND } from '@/common/constants/people.js';
-import type { Tx } from '@/common/db/db.js';
 import { eventPeople } from '@/common/db/schema/index.js';
 import type { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Tx } from '@/common/types/db.js';
 
 /** Whom these events name, as everybody reads it. An event that names nobody has two empty lists. */
 export const peopleOf = async (

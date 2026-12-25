@@ -17,8 +17,7 @@ import {
   type ShowSales,
   WAITING_STEP,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
@@ -41,12 +40,15 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { isAllowed } from '@/modules/auth/helpers/permissions.js';
 import { StandingService } from '@/modules/discover/services/standing.service.js';
 import type { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { batchSales } from '@/modules/sales/services/batch-sales.js';
 import { receiptsByShow } from '@/modules/sales/services/receipts.js';
+import type { List } from '@/modules/sales/types/services.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 /** ponytail: no paging. A weekly series passes this after four years; then its oldest dates need a page of their own. */
@@ -302,15 +304,6 @@ const addUp = (sections: Places[]): Places => {
   }
   return total;
 };
-
-interface List {
-  which: SQL | undefined;
-  /** Of the page before. */
-  after: SQL | undefined;
-  orderBy: SQL[];
-  /** The date that stands for its series comes first. */
-  nearest: SQL[];
-}
 
 /** Which shows a list has, in which order, and after which one it continues. */
 const listed = (when: ShowListName, now: Date, cursor: string | undefined): List => {

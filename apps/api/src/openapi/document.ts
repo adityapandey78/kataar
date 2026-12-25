@@ -1,11 +1,10 @@
 import { RequestMethod } from '@nestjs/common';
 import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { HTTP_METHOD, WEBHOOK_RETRY_DAYS } from '@kataar/shared';
-import { ID, type Route, ROUTES } from '@/openapi/routes.js';
+import { ID, ROUTES } from '@/openapi/routes.js';
 import { csv, namedSchemas, nothing } from '@/openapi/schema.js';
 import { problem, webhookMessage } from '@/openapi/schemas.js';
-
-type Controller = Route['controller'];
+import type { Controller, ObjectJson, Route } from '@/openapi/types/openapi.js';
 
 const metadata = <T>(key: string, of: object): T => Reflect.getMetadata(key, of) as T;
 const handlerOf = (controller: Controller, handler: string): object =>
@@ -35,11 +34,6 @@ export const addressOf = (
     path: `/${parts.map((part) => part.replace(/^:(.+)/, '{$1}')).join('/')}`,
   };
 };
-
-interface ObjectJson {
-  properties: Record<string, Record<string, unknown>>;
-  required: string[];
-}
 
 const operation = (route: Route) => {
   const { method, path } = addressOf(route.controller, route.handler)!;

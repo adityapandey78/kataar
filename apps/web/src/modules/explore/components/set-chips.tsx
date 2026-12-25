@@ -1,7 +1,7 @@
 import { Cross } from '@/common/components/icons';
 import { answerPress } from '@/common/helpers/early-press';
-import type { SetFilter } from '@/modules/explore/helpers/filters';
-import type { Filters } from '@/modules/explore/types';
+import type { Filters } from '@/modules/explore/types/explore';
+import type { SetFilter } from '@/modules/explore/types/helpers';
 
 /** Each takes itself off. */
 export const SetChips = ({

@@ -6,9 +6,8 @@ import { WISH_LIST } from '@/common/constants/progress';
 import { cardDays } from '@/common/helpers/event-days';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { useWish, useWishes } from '@/common/hooks/use-wishes';
-import { type WishedEvents as Answer, wishedEventsQuestion } from '@/common/services/wishes';
-
-type Wished = Answer['events'][number];
+import { wishedEventsQuestion } from '@/common/services/wishes';
+import type { Wished } from '@/modules/tickets/types/components';
 
 /** What they keep for later, without what is over. An extra: when it does not load, nobody is told. */
 export const WishedEvents = ({ email }: { email: string }) => {

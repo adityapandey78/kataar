@@ -2,17 +2,20 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { REFUND_STATUS } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { DB } from '@/common/db/db.js';
 import { checkouts, organization, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
 import { QUICK_RETRIES } from '@/common/workflows/until-done.js';
 import { WorkflowRuntime } from '@/common/workflows/workflows.module.js';
 import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
 import { PaymentEventsService } from '@/modules/checkout/services/payment-events.service.js';
-import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
-import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
+import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import type { ReconciliationReport, RefundOrder } from '@/modules/checkout/types/services.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
+import type { PaymentProvider } from '@/modules/payments/types/providers.js';
 
 /** How far back each run looks. Runs overlap on purpose: replaying a payment is safe, missing one is not. */
 const LOOKBACK_MS = 48 * 60 * 60 * 1000;
@@ -20,14 +23,6 @@ const LOOKBACK_MS = 48 * 60 * 60 * 1000;
 const CANCELLED_MS = 7 * 24 * 60 * 60 * 1000;
 /** A pending refund this old may be one a crash left unstarted. Compared on the database clock, like `created_at`. */
 const UNSTARTED_AFTER = sql`now() - interval '15 minutes'`;
-
-interface ReconciliationReport {
-  paymentsChecked: number;
-  /** Payments that could not be applied (logged); the next run tries them again. */
-  failures: number;
-  /** Refunds started or confirmed running: late or duplicate payments found, and refunds a crash left unstarted. */
-  refunds: number;
-}
 
 /**
  * The backstop for lost webhooks and crashes, run daily: every payment the providers captured recently goes through

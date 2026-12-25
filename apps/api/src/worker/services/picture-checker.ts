@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { MEDIA_KIND } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { eventPeople, events } from '@/common/db/schema/index.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Tx } from '@/common/types/db.js';
 import { drawPicture } from '@/worker/helpers/draw-picture.js';
-import { type Checked, FileQueue } from '@/worker/services/file-queue.js';
+import { FileQueue } from '@/worker/services/file-queue.js';
+import type { Checked } from '@/worker/types/services.js';
 
 /** Draws the pictures that arrived anew. */
 @Injectable()

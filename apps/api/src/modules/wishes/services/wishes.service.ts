@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, not } from 'drizzle-orm';
 import type { WishedEvents, Wishes } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { isCancelled, isOver, publicStatus } from '@/common/db/event-times.js';
 import {
   events,
@@ -12,6 +12,7 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
 import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 

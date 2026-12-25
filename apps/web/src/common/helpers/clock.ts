@@ -1,5 +1,5 @@
 import { HOUR_CYCLE, type HourCycle } from '@kataar/shared';
-import type { Option } from '@/common/helpers/listbox';
+import type { Option } from '@/common/types/helpers';
 
 const STEP_MINUTES = 15;
 const two = (value: number) => String(value).padStart(2, '0');

@@ -43,22 +43,18 @@ import {
 } from '@/modules/explore/helpers/filters';
 import { hasFilters, isSmall, viewOf } from '@/modules/explore/helpers/page';
 import { aboutList, countInWords, fewInWords } from '@/modules/explore/helpers/title';
-import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types';
+import type { Filters } from '@/modules/explore/types/explore';
+import type { ExplorePageProps } from '@/modules/explore/types/pages';
 import '@/modules/explore/explore.css';
 
-interface Props {
-  filters: Filters;
-  /** What was asked of the API. More pages ask the same. */
-  query: string;
-  /** Null after an error, and while the first answer is on its way. */
-  results: Results | null;
-  /** For a page that nothing narrows but a city. It is as good without them, so nobody is told when they do not come. */
-  shelves: ShelvesAnswer | null;
-  error: string | null;
-}
-
 /** The address is the state: every filter is a visit to another address, answered by the server. */
-export const ExplorePage = ({ filters: answered, query, results, shelves, error }: Props) => {
+export const ExplorePage = ({
+  filters: answered,
+  query,
+  results,
+  shelves,
+  error,
+}: ExplorePageProps) => {
   const router = useRouter();
   const { viewer } = useViewer();
   const [looking, startLooking] = useTransition();

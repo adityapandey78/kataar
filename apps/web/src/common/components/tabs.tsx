@@ -1,12 +1,5 @@
 import Link from 'next/link';
-import type { Icon } from '@/common/components/icons';
-
-interface Tab {
-  name: string;
-  href: string;
-  current: boolean;
-  icon?: Icon;
-}
+import type { Tab } from '@/common/types/components';
 
 /** A few words to choose between, kept in the address so that a choice can be shared and gone back from. */
 export const Tabs = ({ label, tabs }: { label: string; tabs: Tab[] }) => {

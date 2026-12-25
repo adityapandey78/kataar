@@ -1,4 +1,5 @@
 import { ADMISSION_MS } from '@kataar/shared';
+import type { Watch } from '@/worker/types/domain.js';
 
 // When places of a sold out event count as back, and how many people hear of them.
 
@@ -13,12 +14,6 @@ export const ONCE_IN_MS = 24 * 60 * 60 * 1000;
 /** In one transaction. The rest follow with the next look. */
 const MOST_AT_ONCE = 500;
 const LOOK_AGAIN_MS = 10 * 1000;
-
-export interface Watch {
-  since: Date;
-  /** The fewest places that were free at any look since then. */
-  least: number;
-}
 
 /** Null when none are free, and the wait begins anew. */
 export const keepWatch = (before: Watch | null, free: number, now: Date): Watch | null => {

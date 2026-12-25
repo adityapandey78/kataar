@@ -1,4 +1,4 @@
-import type { ValueOf } from '@kataar/shared';
+import { type ValueOf, valuesOf } from '@kataar/shared';
 
 /** How a mail server turned one message away. */
 export const MAIL_REFUSAL = {
@@ -40,3 +40,8 @@ export const MAIL_RECIPIENT = {
   TICKET_HOLDER: 'holder',
   WAITING_BUYER: 'waiter',
 } as const;
+
+/** More light than an ordinary screen shows, as ffprobe names it: HLG, as phones film, and PQ. */
+export const HDR_TRANSFER = { HLG: 'arib-std-b67', PQ: 'smpte2084' } as const;
+export type HdrTransfer = ValueOf<typeof HDR_TRANSFER>;
+export const HDR_TRANSFERS = valuesOf(HDR_TRANSFER);

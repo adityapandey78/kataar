@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertBuyersCanHave,
-  type Batch,
   bestBatch,
   changesOf,
   openTickets,
 } from '@/modules/inventory/domain/batches.js';
+import type { Batch } from '@/modules/inventory/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
 const at = (hour: number) => new Date(Date.UTC(2027, 0, 1, hour));

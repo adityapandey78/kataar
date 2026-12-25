@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ROUTE } from '@/common/constants/routes';
 import { SIGNED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
-import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
 import { useViewer } from '@/common/services/auth-client';
+import type { Says } from '@/common/types/helpers';
 import { SignInScreen } from '@/modules/auth/components/sign-in-screen';
 import { SIGN_IN_STEP } from '@/modules/auth/constants/steps';
 import { codeSent, NEW_CODE_SENT } from '@/modules/auth/helpers/says';
@@ -18,7 +19,7 @@ const lookAround = (storeName: string | null, returnTo: string): string | null =
   if (storeName !== null) {
     return null;
   }
-  return returnTo.startsWith('/explore') ? returnTo : '/explore';
+  return returnTo.startsWith(ROUTE.EXPLORE) ? returnTo : ROUTE.EXPLORE;
 };
 
 export const SignInPage = ({

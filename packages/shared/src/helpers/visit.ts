@@ -13,13 +13,8 @@ import {
   type VisitKind,
 } from '../constants/visit.ts';
 import type { Visit } from '../contracts/visit.ts';
+import type { EventKind } from '../types/helpers.ts';
 import { categoryOfType } from './event-types.ts';
-
-/** What decides which questions an event is asked. */
-export interface EventKind {
-  type: EventType | null;
-  category: EventCategory;
-}
 
 const standsIn = ({ type, category }: EventKind, place: EventCategory) =>
   category === place || (type !== null && SECOND_CATEGORY[type] === place);

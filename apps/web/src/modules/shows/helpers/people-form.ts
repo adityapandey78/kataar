@@ -7,23 +7,7 @@ import {
   type Picture,
 } from '@kataar/shared';
 import { PEOPLE_LIST } from '@/modules/shows/constants/form';
-import type { Errors } from '@/modules/shows/helpers/event-form';
-
-/** One name on the bill, or one sponsor, as it is typed. */
-export interface PersonForm {
-  /** Tells the fields apart, and says whose picture is on its way. */
-  key: string;
-  /** Not for somebody who was never saved. Sent back, it keeps everything else that belongs to the entry. */
-  id?: string;
-  name: string;
-  role: string;
-  /** Of a sponsor. */
-  link: string;
-  picture: Picture | null;
-}
-
-export type PeopleKind = keyof EventPeople;
-export type PeopleForm = Record<PeopleKind, PersonForm[]>;
+import type { Errors, PeopleForm, PeopleKind, PersonForm } from '@/modules/shows/types/helpers';
 
 export const NOBODY: PeopleForm = { [PEOPLE_LIST.PERFORMERS]: [], [PEOPLE_LIST.SPONSORS]: [] };
 

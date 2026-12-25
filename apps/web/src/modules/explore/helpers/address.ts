@@ -7,10 +7,13 @@ import {
   isListOfOutings,
   TYPES_BY_CATEGORY,
 } from '@kataar/shared';
-import { type Asked, parseFilters, writeFilters } from '@/modules/explore/helpers/filters';
-import { type Filters, NAMED_DAY, type NamedDays } from '@/modules/explore/types';
+import { ROUTE } from '@/common/constants/routes';
+import { NAMED_DAY, type NamedDays } from '@/modules/explore/constants/filters';
+import { parseFilters, writeFilters } from '@/modules/explore/helpers/filters';
+import { type Filters } from '@/modules/explore/types/explore';
+import type { Asked } from '@/modules/explore/types/helpers';
 
-// `/explore/pune/comedy/this-weekend`: the place, the kind, the days, and whether it is free. Everything finer stands behind the `?`.
+// `${ROUTE.EXPLORE}/pune/comedy/this-weekend`: the place, the kind, the days, and whether it is free. Everything finer stands behind the `?`.
 // People share these and search engines keep them, so a word that is out is never changed.
 
 /** A list of them, as the page is. "Other" is no place to go to. */
@@ -60,7 +63,7 @@ const MEANING = new Map(WORDS);
 /** What an address asks Explore for. Null: it is another page, one of its words means nothing, or two of them say the same thing twice. */
 export const readAddress = (pathname: string, asked: Asked): Filters | null => {
   const [, root, ...words] = pathname.split('/');
-  if (root !== 'explore') {
+  if (`/${root}` !== ROUTE.EXPLORE) {
     return null;
   }
   const said: Partial<Filters> = {};
@@ -96,5 +99,5 @@ export const exploreHref = (filters: Filters): string => {
     // Nothing else has one, so it would find nothing
     level: isListOfOutings(filters) ? filters.level : null,
   });
-  return ['/explore', ...words].join('/') + (finer.size > 0 ? `?${finer}` : '');
+  return [ROUTE.EXPLORE, ...words].join('/') + (finer.size > 0 ? `?${finer}` : '');
 };

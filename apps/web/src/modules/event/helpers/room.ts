@@ -1,33 +1,11 @@
-import {
-  type Json,
-  ROOM_ERROR,
-  ROOM_STATE,
-  type RoomAdmission,
-  type RoomView,
-} from '@kataar/shared';
+import { type Json, ROOM_ERROR, ROOM_STATE, type RoomView } from '@kataar/shared';
 import {
   ENTRY_REFUSAL,
   type EntryRefusal,
   ROOM_STEP,
 } from '@/modules/event/constants/waiting-room';
-import type { KeptPlace } from '@/modules/event/helpers/place-store';
-import type { RoomStep } from '@/modules/event/types';
-
-/** What the page knows about the buyer and the room. */
-export interface Known {
-  /** Whether the session and this device have been asked for a place. */
-  asked: boolean;
-  joined: boolean;
-  /** They were let in once, and their time ended or they bought. */
-  turnOver: boolean;
-  /** The last answer of the gate. */
-  view: Json<RoomView> | null;
-  /** Worked out from the draw. */
-  position: number | null;
-  turn: Json<RoomAdmission> | null;
-  /** People called a minute. */
-  pace: number | null;
-}
+import type { RoomStep } from '@/modules/event/types/event';
+import type { KeptPlace, RoomKnown, Sample } from '@/modules/event/types/helpers';
 
 /** The place, with the draw it is for. Null when that was another one: the queue was lost and started anew, and nobody has a place in it. */
 export const placeIn = (place: KeptPlace, commitment: string): KeptPlace | null => {
@@ -39,7 +17,7 @@ export const placeIn = (place: KeptPlace, commitment: string): KeptPlace | null 
 
 /** Where the buyer stands. The first rule that fits wins. */
 export const roomStep = (
-  { asked, joined, turnOver, view, position, turn, pace }: Known,
+  { asked, joined, turnOver, view, position, turn, pace }: RoomKnown,
   now: number,
 ): RoomStep => {
   if (!asked) {
@@ -120,10 +98,6 @@ export const missesAfter = (status: number | null, misses: number): number =>
   status === 404 ? misses + 1 : 0;
 export const isGone = (misses: number): boolean => misses === GONE_AFTER;
 
-export interface Sample {
-  at: number;
-  called: number;
-}
 /** How long back the pace is measured, so that it follows a line that speeds up. */
 export const PACE_MS = 2 * 60_000;
 const SHORTEST_LOOK_MS = 10_000;

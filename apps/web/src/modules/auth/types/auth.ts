@@ -1,4 +1,5 @@
 import type { SignInStep } from '@/modules/auth/constants/steps';
+
 export interface SignInScreenProps {
   /** Null for the sign-in of no store in particular. */
   storeName: string | null;

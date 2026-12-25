@@ -1,6 +1,5 @@
-import { EVENT_STATUS, type Json, type ShowDates } from '@kataar/shared';
-
-export type Dates = Json<ShowDates>;
+import { EVENT_STATUS } from '@kataar/shared';
+import type { Dates } from '@/modules/shows/types/helpers';
 
 /** What a change of one date can be made for as well. A pass goes alone, because a change for all dates is no change of the pass. */
 export const comingDates = ({ isPass }: { isPass: boolean }, { shows, now }: Dates) =>

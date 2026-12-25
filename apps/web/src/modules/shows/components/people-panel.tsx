@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { EventPeople, Json } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel } from '@/common/components/panel';
 import { NOTICE_TONE } from '@/common/constants/looks';
@@ -10,27 +9,15 @@ import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place'
 import { PeopleFields } from '@/modules/shows/components/people-fields';
 import { PeopleLines } from '@/modules/shows/components/people-lines';
 import { isEmpty } from '@/modules/shows/helpers/event-form';
-import {
-  type PeopleForm,
-  peopleErrors,
-  peopleFrom,
-  withPicture,
-} from '@/modules/shows/helpers/people-form';
+import { peopleErrors, peopleFrom, withPicture } from '@/modules/shows/helpers/people-form';
 import { peopleSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 import { usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
-
-interface Props {
-  /** The event's name. */
-  name: string;
-  event: Json<EventPeople>;
-  mayChange: boolean;
-  /** `seen`: the lists as they were when somebody began to change them. The page asks again meanwhile. */
-  onSave(people: PeopleForm, seen: Json<EventPeople>): Promise<unknown>;
-}
+import type { PeoplePanelProps } from '@/modules/shows/types/components';
+import type { PeopleForm } from '@/modules/shows/types/helpers';
 
 /** Who is on stage and who pays for it. A bill changes until the evening itself, so this can be changed at any time. */
-export const PeoplePanel = ({ name, event, mayChange, onSave }: Props) => {
+export const PeoplePanel = ({ name, event, mayChange, onSave }: PeoplePanelProps) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<PeopleForm | null>(null);
   const [seen, setSeen] = useState(event);

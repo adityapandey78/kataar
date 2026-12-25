@@ -1,21 +1,18 @@
 'use client';
-import { HOUR_CYCLE, type HourCycle } from '@kataar/shared';
-import type { DropLabels } from '@/common/components/aria/drop';
+import { HOUR_CYCLE } from '@kataar/shared';
 import { Choice } from '@/common/components/aria/select';
 import { timeInWords, timeOptions } from '@/common/helpers/clock';
+import type { TimePickerProps } from '@/common/types/components';
 
 /** When most events start. */
 const EVENING = '19:00';
 
-interface Props extends DropLabels {
-  /** 'HH:MM', on a 24 hour clock. */
-  value: string | null;
-  onChange(time: string): void;
-  hourCycle?: HourCycle;
-}
-
 /** A time of day: every quarter of an hour in a list, any other minute by typing it. */
-export const TimePicker = ({ value, hourCycle = HOUR_CYCLE.TWELVE_HOURS, ...rest }: Props) => {
+export const TimePicker = ({
+  value,
+  hourCycle = HOUR_CYCLE.TWELVE_HOURS,
+  ...rest
+}: TimePickerProps) => {
   return (
     <Choice
       {...rest}

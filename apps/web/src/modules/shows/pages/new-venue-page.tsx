@@ -8,6 +8,7 @@ import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { BackLink } from '@/common/components/text-button';
+import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -40,14 +41,14 @@ const Create = () => {
     await run(() => createVenue(toVenueBody(form)).finally(reload), venueSaved(form.name.trim()), {
       leave: ({ id }) => {
         guard.release();
-        router.replace(`/dashboard/shows/venues/${id}`);
+        router.replace(`${ROUTE.VENUES}/${id}`);
       },
     });
   };
 
   return (
     <Page>
-      <BackLink href="/dashboard/shows/venues">All venues</BackLink>
+      <BackLink href={ROUTE.VENUES}>All venues</BackLink>
       <PageTitle>New venue</PageTitle>
       <div ref={body} className="max-w-[42rem]">
         <NewVenue

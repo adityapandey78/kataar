@@ -1,7 +1,5 @@
-import type { ReactNode } from 'react';
-import { type HourCycle, MAX_EVENT_NAME } from '@kataar/shared';
+import { MAX_EVENT_NAME } from '@kataar/shared';
 import { Field } from '@/common/components/field';
-import type { FileUpload } from '@/common/hooks/use-file-upload';
 import { AboutField } from '@/modules/shows/components/about-field';
 import { ExploreSwitch } from '@/modules/shows/components/explore-switch';
 import { PosterField } from '@/modules/shows/components/poster-field';
@@ -10,22 +8,8 @@ import { TypeFields } from '@/modules/shows/components/type-fields';
 import { VideoField } from '@/modules/shows/components/video-field';
 import { VisitFields } from '@/modules/shows/components/visit-fields';
 import { WhenFields } from '@/modules/shows/components/when-fields';
-import { type EventForm, eventKindOf } from '@/modules/shows/helpers/event-form';
-import type { StepProps } from '@/modules/shows/types';
-
-interface Props extends StepProps {
-  form: EventForm;
-  /** What the poster is drawn from without a picture. */
-  seed: string;
-  upload: FileUpload;
-  film: FileUpload;
-  /** `PeopleFields` */
-  people: ReactNode;
-  hourCycle: HourCycle;
-  /** It is part of a series already. */
-  inSeries: boolean;
-  isPass: boolean;
-}
+import { eventKindOf } from '@/modules/shows/helpers/event-form';
+import type { DetailsStepProps } from '@/modules/shows/types/components';
 
 export const DetailsStep = ({
   form,
@@ -39,7 +23,7 @@ export const DetailsStep = ({
   hourCycle,
   inSeries,
   isPass,
-}: Props) => {
+}: DetailsStepProps) => {
   return (
     <>
       <Field

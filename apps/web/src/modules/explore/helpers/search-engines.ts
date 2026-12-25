@@ -6,11 +6,13 @@ import {
   TYPE_NAMES,
 } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
+import { ROUTE } from '@/common/constants/routes';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
+import { PRICE } from '@/modules/explore/constants/filters';
 import { exploreHref } from '@/modules/explore/helpers/address';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { titleParts, titleText } from '@/modules/explore/helpers/title';
-import { type Counts, type Filters, PRICE } from '@/modules/explore/types';
+import type { Counts, Filters } from '@/modules/explore/types/explore';
 
 /** A list with less in it is no answer to a search. It still opens. */
 const FEWEST_FOR_ONE = 5;
@@ -62,9 +64,9 @@ export const listsForSearchEngines = (groups: OnSaleGroup[]): string[] => {
     }
   }
   return [
-    '/explore',
+    ROUTE.EXPLORE,
     ...[...lists].flatMap(([href, { filters, events }]) =>
-      href !== '/explore' && isForSearchEngines(filters, events) ? [href] : [],
+      href !== ROUTE.EXPLORE && isForSearchEngines(filters, events) ? [href] : [],
     ),
   ];
 };

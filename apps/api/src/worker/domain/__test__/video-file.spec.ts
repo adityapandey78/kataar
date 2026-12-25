@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { containerOf, judgeVideo, type Probe } from '@/worker/domain/video-file.js';
+import { containerOf, judgeVideo } from '@/worker/domain/video-file.js';
+import type { Probe } from '@/worker/types/domain.js';
 
 const bytes = (...parts: (string | number[])[]) =>
   Buffer.concat(parts.map((part) => Buffer.from(part as string)));

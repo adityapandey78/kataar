@@ -3,7 +3,8 @@ import { type ReactNode, useState } from 'react';
 import { Amount } from '@/common/components/amount';
 import { Strokes } from '@/common/components/strokes';
 import { formatMoney } from '@/common/helpers/format';
-import type { Receipt } from '@/common/services/sales';
+import type { SlipLine, SlipProps } from '@/common/types/components';
+import type { Receipt } from '@/common/types/services';
 
 const LINES = [
   {
@@ -36,24 +37,6 @@ const aboutLine = (wanted: (typeof LINES)[number]['key']) =>
   LINES.find(({ key }) => key === wanted)!.about;
 /** The same words, for a page that has no receipt. */
 export const ABOUT_MONEY = { fee: aboutLine('feeMinor'), gst: aboutLine('gstMinor') };
-
-interface SlipLine {
-  key: string;
-  name: ReactNode;
-  /** Left out while it is on its way. */
-  minor?: number;
-  /** Said below the total when someone points at the line, or moves the keyboard to it. */
-  about?: string;
-}
-
-interface SlipProps {
-  title: string;
-  lines: SlipLine[];
-  total: SlipLine;
-  currency: string;
-  /** Shown below the total until a line is pointed at. */
-  children?: ReactNode;
-}
 
 /** Money as paper: a line for each part, and what they come to. */
 export const PaperSlip = ({ title, lines, total, currency, children }: SlipProps) => {

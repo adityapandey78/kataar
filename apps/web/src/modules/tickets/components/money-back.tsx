@@ -1,6 +1,6 @@
 import { REFUND_STATUS } from '@kataar/shared';
 import { formatDay, formatMoney } from '@/common/helpers/format';
-import type { MyRefund } from '@/common/services/my-tickets';
+import type { MyRefund } from '@/common/types/services';
 import { whereRefundIs, whyRefunded } from '@/modules/tickets/helpers/refund-words';
 
 /** Dates as this device reads them: unlike a show, a refund happens nowhere in particular. */

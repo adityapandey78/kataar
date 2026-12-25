@@ -5,10 +5,11 @@ import { Ticket } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { placeOf, sectionOf } from '@/common/components/ticket';
 import { eventDate, formatPrice } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { fetchOrder, type OrderDetails } from '@/common/services/sales';
+import { fetchOrder } from '@/common/services/sales';
+import type { Says } from '@/common/types/helpers';
+import type { OrderDetails } from '@/common/types/services';
 import '@/common/components/print-tickets.css';
 
 const SAYS: Says = {

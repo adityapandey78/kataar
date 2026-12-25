@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import type { Redis } from 'ioredis';
 import {
   ADMISSION_MS,
   commitmentTo,
@@ -13,9 +12,10 @@ import {
   salesEndOf,
 } from '@kataar/shared';
 import { capacity, FIRST_RATE, nextCall } from './calling.ts';
-import { ROOM_REFUSAL, type RoomRefusal, ROOMS_UNREAD } from './constants/room.ts';
+import { ROOM_REFUSAL, ROOMS_UNREAD } from './constants/room.ts';
 import { gateKeys } from './keys.ts';
 import { ADMIT, CALL, DRAW, JOIN, UNDO_DRAW } from './scripts.ts';
+import type { Admission, Options, Room } from './types/gate.ts';
 
 const TICK_MS = 1000;
 /** Whoever was called and is not here after this long is not waited for. */
@@ -26,25 +26,6 @@ const CLOCKS_APART_MS = 5_000;
 const KEPT_MS = 24 * 60 * 60 * 1000;
 /** The organizer reads how long people waited later too. */
 const WAITS_KEPT_MS = 90 * KEPT_MS;
-
-/** What this process last read of a room. Every question a waiting browser asks is answered from it. */
-interface Room {
-  event: RoomEvent;
-  /** Nobody may know it before the draw. */
-  seed: string;
-  commitment: string;
-  /** How many are in the draw. Null until there is one. */
-  size: number | null;
-  called: number;
-}
-
-export type Admission = { until: number } | { refused: RoomRefusal };
-
-interface Options {
-  valkey: Redis;
-  now(): number;
-  onError(error: unknown): void;
-}
 
 /** Hands out numbers and calls them. All state is in Valkey, so any number of processes can do this side by side. */
 export class Rooms {

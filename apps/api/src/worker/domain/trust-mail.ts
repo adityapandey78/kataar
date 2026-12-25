@@ -1,75 +1,12 @@
-import { type EventType, REPORT_REASON, type ReportReason, TYPE_NAMES } from '@kataar/shared';
+import { REPORT_REASON, type ReportReason, TYPE_NAMES } from '@kataar/shared';
 import { MAIL_KIND, type MailKind } from '@/common/constants/mails.js';
 import {
   ORGANIZER_CHECK_STATE,
-  type OrganizerCheckState,
   REPORT_ANSWER,
   type ReportAnswer,
 } from '@/common/constants/trust.js';
 import { dayAndMonth, formatMoney, inFull, whenLines } from '@/worker/domain/words.js';
-
-/** What a mail about Explore, a report, stopped sales or places that came back is written from, as it is at this moment. */
-export interface Told {
-  /** Where the storefront is, without a slash at its end. */
-  web: string;
-  store: { name: string; slug: string };
-  /** Null: the organizer has not said who they are. */
-  seller: { legalName: string; phone: string | null; email: string } | null;
-  check: { state: OrganizerCheckState; reason: string | null } | null;
-  event: {
-    id: string;
-    name: string;
-    type: EventType | null;
-    startsAt: Date;
-    endsAt: Date | null;
-    doorsAt: Date | null;
-    timezone: string;
-    venue: string;
-    onSale: boolean;
-    takenOffBecause: string | null;
-    stoppedBecause: string | null;
-    /** Its organizer has called it off. */
-    cancelled: boolean;
-  } | null;
-  /** What the event shows that moves, for whoever has to look at it. Greetings of performers only once buyers see them. */
-  videos: { ofEvent: boolean; greetings: { id: string; performer: string }[] };
-  /** What this person has for the event. Of one that is cancelled, what they had when that happened. */
-  holder: Tickets | null;
-  /** Without one they bought at the box office: they paid there, and have no page of ours with their tickets. */
-  hasAccount: boolean;
-  /** They have a ticket for all dates of its series. */
-  hasPass: boolean;
-  /** Null for everybody who is not waiting, and once the places are gone again. */
-  waiter: { places: number; stopCode: string } | null;
-  /** The new date that this mail is about. The event itself says which one it is by now. */
-  move: {
-    startsAtBefore: Date;
-    /** What they had begun to buy before the move. */
-    holder: Tickets | null;
-    /** What of it they can give back themselves, until `returnBy`. Not what they paid to the organizer: only the organizer can send that back. */
-    returnable: Tickets | null;
-    returnBy: Date;
-  } | null;
-  report: {
-    id: string;
-    reason: ReportReason;
-    details: string | null;
-    email: string | null;
-    answer: ReportAnswer | null;
-    answerText: string | null;
-  } | null;
-}
-
-interface Tickets {
-  tickets: number;
-  totalMinor: number;
-  currency: string;
-}
-
-export interface Letter {
-  subject: string;
-  text: string;
-}
+import type { Letter, Told } from '@/worker/types/domain.js';
 
 const ANSWER_US = 'Questions? Answer this email. A person reads it.';
 

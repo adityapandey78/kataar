@@ -10,6 +10,7 @@ import { PageTitle } from '@/common/components/page-title';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { ROUTE } from '@/common/constants/routes';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
@@ -28,7 +29,7 @@ export const BoxOfficePage = () => {
   }
   return (
     <Page>
-      <BackLink href="/dashboard/shows" className="-mt-4 mb-4">
+      <BackLink href={ROUTE.EVENTS} className="-mt-4 mb-4">
         Events
       </BackLink>
       <PageTitle>Box office</PageTitle>
@@ -69,7 +70,7 @@ const OnSale = () => {
                 detail={`${eventDays(show, show.venue.timezone, first.now)}, ${show.venue.name}`}
                 action={
                   <ActionLink
-                    href={`/dashboard/shows/${show.id}/box-office`}
+                    href={`${ROUTE.EVENTS}/${show.id}/box-office`}
                     aria-label={`Sell tickets for ${show.name}, ${eventDays(show, show.venue.timezone, first.now)}`}
                   >
                     <Ticket />

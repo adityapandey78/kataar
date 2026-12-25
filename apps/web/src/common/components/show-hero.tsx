@@ -6,15 +6,7 @@ import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
 import { formatCount } from '@/common/helpers/format';
-import type { Show } from '@/common/services/sales';
-
-interface Props {
-  show: Show;
-  heading: ReactNode;
-  /** In place of the number sold, for a show nobody can buy yet. */
-  instead?: ReactNode;
-  selling?: boolean;
-}
+import type { ShowHeroProps } from '@/common/types/components';
 
 const SHEET = 'aspect-[4/5] w-full max-lg:hidden lg:order-2';
 const STRIP = 'h-32 w-full lg:hidden';
@@ -71,7 +63,7 @@ export const StageSheet = () => (
 );
 
 /** One show and how full its house is, readable from across the office. */
-export const ShowHero = ({ show, heading, instead, selling = true }: Props) => (
+export const ShowHero = ({ show, heading, instead, selling = true }: ShowHeroProps) => (
   <Stage
     poster={<StagePoster showId={show.id} name={show.name} picture={show.poster} />}
     house={

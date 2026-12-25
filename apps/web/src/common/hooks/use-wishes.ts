@@ -10,7 +10,9 @@ import { useAction } from '@/common/hooks/use-action';
 import { useCheck } from '@/common/hooks/use-check';
 import { ApiError } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
-import { fetchWishes, setWish, type Wishes } from '@/common/services/wishes';
+import { fetchWishes, setWish } from '@/common/services/wishes';
+import type { About, Passing } from '@/common/types/hooks';
+import type { Wishes } from '@/common/types/services';
 
 // One copy for all cards of a page, and for one person. Signing out loads the page afresh, and with it this is gone. In another tab it does not.
 
@@ -54,9 +56,6 @@ const load = (email: string): Promise<void> => {
   return asked.answer;
 };
 
-/** Sends a request, and once more with a solved check when the API asks for one. */
-type Passing = ReturnType<typeof useCheck>['passing'];
-
 /** Shows at once, and goes back when it was refused. */
 const put = async (passing: Passing, list: WishList, id: string, on: boolean): Promise<void> => {
   const before = wishes[list].includes(id);
@@ -69,10 +68,6 @@ const put = async (passing: Passing, list: WishList, id: string, on: boolean): P
   }
 };
 
-interface About {
-  id: string;
-  name: string;
-}
 const saysOf = (passing: Passing, list: WishList, { id, name }: About, on: boolean) =>
   wishSays(list, on, name, () => put(passing, list, id, true));
 

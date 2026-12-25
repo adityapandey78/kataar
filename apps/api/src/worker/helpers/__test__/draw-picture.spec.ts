@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { type Drawn, drawPicture } from '@/worker/helpers/draw-picture.js';
+import { drawPicture } from '@/worker/helpers/draw-picture.js';
+import type { Drawn } from '@/worker/types/helpers.js';
 
 const blank = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: '#0f7f8c' } });

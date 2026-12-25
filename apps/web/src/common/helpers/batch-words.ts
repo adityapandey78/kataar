@@ -1,24 +1,7 @@
-import { batchNow, isBatchOpen, isBatchOver, type Json, type SaleBatch } from '@kataar/shared';
-import { BATCH_PHASE, type BatchPhase } from '@/common/constants/progress';
+import { batchNow, isBatchOpen, isBatchOver } from '@kataar/shared';
+import { BATCH_PHASE } from '@/common/constants/progress';
 import { formatDayTime, formatPrice, plural } from '@/common/helpers/format';
-
-/** Also an organizer's, at their own price. */
-type Batch = Omit<Json<SaleBatch>, 'bookingFeeMinor'>;
-
-export interface BatchLine {
-  id: string;
-  name: string;
-  price: string;
-  /** What to know of it now. */
-  state: string;
-  is: BatchPhase;
-}
-
-interface Around {
-  currency: string;
-  timezone: string;
-  salesOpenAt: string | null;
-}
+import type { Around, Batch, BatchLine } from '@/common/types/helpers';
 
 /** The batches of one ticket type, in the order they sell: what each costs, and when. */
 export const batchLines = (

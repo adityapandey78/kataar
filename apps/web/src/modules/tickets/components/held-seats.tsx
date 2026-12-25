@@ -7,7 +7,7 @@ import { ActionLink } from '@/common/components/text-button';
 import { BUTTON_TONE } from '@/common/constants/looks';
 import { formatCountdown, formatPrice, plural } from '@/common/helpers/format';
 import { secondsUntil } from '@/common/hooks/use-server-time';
-import type { MyHold } from '@/common/services/my-tickets';
+import type { MyHold } from '@/common/types/services';
 
 const LAST_MINUTE = 60;
 const STROKES = 60;

@@ -7,15 +7,17 @@ import type { Redis } from 'ioredis';
 import { VIDEO_PROBLEM } from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { VIDEOS_ARE_ON } from '@/common/constants/media.js';
-import type { Tx } from '@/common/db/db.js';
 import { eventGreetings, events } from '@/common/db/schema/index.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { MediaStorage, STILL_FILE, VIDEO_FILE } from '@/common/storage/media-storage.js';
+import type { Tx } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
-import { type MadeVideo, makeVideo } from '@/worker/helpers/make-video.js';
+import { makeVideo } from '@/worker/helpers/make-video.js';
 import { pause } from '@/worker/helpers/until-stopped.js';
-import { toolPaths, type VideoTools, whatIsMissing } from '@/worker/helpers/video-tools.js';
-import { type Checked, FileQueue } from '@/worker/services/file-queue.js';
+import { toolPaths, whatIsMissing } from '@/worker/helpers/video-tools.js';
+import { FileQueue } from '@/worker/services/file-queue.js';
+import type { MadeVideo, VideoTools } from '@/worker/types/helpers.js';
+import type { Checked } from '@/worker/types/services.js';
 
 /** For making one anew. A minute of 4K takes two on a laptop, and a small server has longer (docs/benchmarks/phase-5.5.md). */
 const WORK_MS = 10 * 60 * 1000;

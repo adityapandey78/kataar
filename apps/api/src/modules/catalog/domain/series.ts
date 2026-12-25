@@ -7,7 +7,7 @@ import {
   SERIES_ERROR,
 } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
-import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
+import type { AssertHasDates, EventTimes, SharedSection } from '@/modules/catalog/types/domain.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -40,8 +40,6 @@ export const assertFitInOneGo = (seats: number, dates: number): void => {
   }
 };
 
-type AssertHasDates = (event: { seriesId: string | null }) => asserts event is { seriesId: string };
-
 export const assertHasDates: AssertHasDates = (event) => {
   if (event.seriesId === null) {
     throw new DomainError(
@@ -59,14 +57,6 @@ export const assertIsDate = (event: { isPass: boolean }): void => {
     );
   }
 };
-
-/** What a section sells: to those with a pass, and to those of the date that sells the most. */
-export interface SharedSection {
-  name: string;
-  capacity: number;
-  ofPasses: number;
-  ofDate: number;
-}
 
 /** Whoever has a pass comes on every date, so each date and the passes are in the venue together. */
 export const assertPassFits = (sections: SharedSection[]): void => {

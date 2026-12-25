@@ -1,8 +1,7 @@
 import { formatCount, formatDayTime, formatMoney, people, plural } from '@/common/helpers/format';
-import type { Show } from '@/common/services/sales';
-import type { Cancellation } from '@/modules/shows/services/shows-api';
-
-type Refunds = Cancellation['refunds'];
+import type { Show } from '@/common/types/services';
+import type { Refunds } from '@/modules/shows/types/helpers';
+import type { Cancellation } from '@/modules/shows/types/services';
 
 /** One date of several, and not the pass for all of them. */
 export const isOneDate = ({ seriesId, isPass }: Pick<Show, 'seriesId' | 'isPass'>) =>

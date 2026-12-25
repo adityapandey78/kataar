@@ -1,10 +1,10 @@
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { EVENT_STATUS } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { events, holds } from '@/common/db/schema/index.js';
+import type { Tx } from '@/common/types/db.js';
 
 /** What else of its series has been on sale and is not cancelled: other dates, those that have taken place too, and passes for all of them. */
 export const besideIn = async (

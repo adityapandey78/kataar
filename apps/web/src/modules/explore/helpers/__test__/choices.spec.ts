@@ -6,7 +6,7 @@ import {
   ofCategory,
 } from '@/modules/explore/helpers/choices';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import type { Counts } from '@/modules/explore/types';
+import type { Counts } from '@/modules/explore/types/explore';
 
 const counts: Counts = {
   total: 9,

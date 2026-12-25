@@ -9,32 +9,12 @@ import {
   WebGLRenderer,
 } from 'pixi.js';
 import { STAGE_SHAPE } from '@kataar/shared';
-import { type Camera, toScreen, type View } from '@/common/helpers/camera';
-import {
-  type Box,
-  type PlacedSection,
-  SEAT_DRAWING,
-  seatPosition,
-} from '@/common/helpers/seat-geometry';
+import { toScreen } from '@/common/helpers/camera';
+import { SEAT_DRAWING, seatPosition } from '@/common/helpers/seat-geometry';
 import type { Stage } from '@/common/types/event';
+import type { Box, PlacedSection, View } from '@/common/types/helpers';
 import { SEAT_STATE, type SeatState } from '@/modules/event/constants/seats';
-
-// Draws the venue with PixiJS. Knows nothing of React, gestures or data: it is given a camera and each seat's state.
-// Moving the camera changes a few numbers and no seat data, which is why 50,000 seats move as easily as 50.
-
-/** How a section is shown: its name, and the colour of its free seats. */
-export interface SectionLook {
-  text: string;
-  colour: string;
-}
-
-export interface VenueMapScene {
-  canvas: HTMLCanvasElement;
-  resize(view: View): void;
-  setSeats(stateOf: (index: number) => SeatState): void;
-  draw(camera: Camera): void;
-  destroy(): void;
-}
+import type { SectionLook, VenueMapScene } from '@/modules/event/types/helpers';
 
 const INK = '#f8f3ea';
 const WHITE = 0xffffff;

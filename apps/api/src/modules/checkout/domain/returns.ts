@@ -1,14 +1,6 @@
 import { RETURN_ERROR, returnBy } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
-
-interface Returnable {
-  /** When the event was last moved since these tickets were chosen. */
-  movedAt: Date | null;
-  startsAt: Date;
-  eventCancelledAt: Date | null;
-  checkoutId: string | null;
-  totalMinor: number;
-}
+import type { Returnable } from '@/modules/checkout/types/domain.js';
 
 export const assertMayReturn = (
   { movedAt, startsAt, eventCancelledAt, checkoutId, totalMinor }: Returnable,

@@ -9,10 +9,12 @@ import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { EMPTY_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatMoney } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
-import { type Money, moneyQuestion } from '@/common/services/sales';
+import { moneyQuestion } from '@/common/services/sales';
+import type { Money } from '@/common/types/services';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { ShowMoney, ShowMoneyBlank } from '@/modules/money/components/show-money';
 
@@ -68,7 +70,7 @@ const Ledger = () => {
               </div>
             ))}
             {can(PERMISSION.PAYOUT_READ) && (
-              <ActionLink href="/dashboard/money/payouts">See when it is paid</ActionLink>
+              <ActionLink href={ROUTE.PAYOUTS}>See when it is paid</ActionLink>
             )}
           </div>
           <Panel title="By event">

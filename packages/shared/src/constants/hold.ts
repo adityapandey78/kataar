@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** Why tickets could not be from the batch the buyer saw. `too_few`: there are some, and not enough for all of these. */
 export const BATCH_OVER_REASON = {
   ENDED: 'ended',

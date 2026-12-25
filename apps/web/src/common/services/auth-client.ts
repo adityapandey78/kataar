@@ -3,23 +3,13 @@ import { passkeyClient } from '@better-auth/passkey/client';
 import { emailOTPClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 import { apiUrl, ApiError, fetchInTime, inWords } from '@/common/services/api';
-import type { Viewer } from '@/common/types/viewer';
+import type { Looking } from '@/common/types/services';
 
 export const authClient = createAuthClient({
   baseURL: `${apiUrl}/v1/auth`,
   plugins: [emailOTPClient(), passkeyClient()],
   fetchOptions: { customFetchImpl: fetchInTime },
 });
-
-interface Looking {
-  viewer: Viewer;
-  loading: boolean;
-  /** Nobody is signed in, for certain. Without an answer it is not: a bad connection signs nobody out. */
-  signedOut: boolean;
-  /** It could not be found out. */
-  failed: boolean;
-  refresh(): Promise<void>;
-}
 
 export const useViewer = (): Looking => {
   const { data, error, isPending, refetch } = authClient.useSession();

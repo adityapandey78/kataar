@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { events } from '@/common/db/schema/index.js';
+import type { Tx } from '@/common/types/db.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
 
 /** Which picture an event shows. */

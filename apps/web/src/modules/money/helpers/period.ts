@@ -1,5 +1,8 @@
-import { addDays, addMonths, type DayRange, readRange } from '@/common/helpers/calendar';
+import { ROUTE } from '@/common/constants/routes';
+import { addDays, addMonths, readRange } from '@/common/helpers/calendar';
+import type { DayRange } from '@/common/types/helpers';
 import { PERIOD, type PeriodName } from '@/modules/money/constants/period';
+import type { ReportFilters } from '@/modules/money/types/helpers';
 
 /** The first is what an address without a period means. */
 export const PERIODS = [
@@ -8,11 +11,6 @@ export const PERIODS = [
   { value: PERIOD.THIS_MONTH, label: 'This month' },
   { value: PERIOD.LAST_MONTH, label: 'Last month' },
 ] as const;
-
-export interface ReportFilters {
-  period: PeriodName | DayRange;
-  eventId: string | null;
-}
 
 /** What the address asks for. Anything it may not ask for is left out. */
 export const readReport = (address: URLSearchParams): ReportFilters => ({
@@ -31,7 +29,7 @@ export const reportPath = ({ period, eventId }: ReportFilters): string => {
   if (eventId) {
     address.set('eventId', eventId);
   }
-  return `/dashboard/money/report${address.size > 0 ? `?${address}` : ''}`;
+  return `${ROUTE.MONEY_REPORT}${address.size > 0 ? `?${address}` : ''}`;
 };
 
 export const daysOf = (period: PeriodName | DayRange, today: string): DayRange => {

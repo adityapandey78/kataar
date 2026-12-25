@@ -1,23 +1,20 @@
 'use client';
-import type { ReactNode, SubmitEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { explainAuth } from '@/common/helpers/auth-message';
-import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
-
-interface Props {
-  button: string;
-  says: Says;
-  /** Empties the fields afterwards: for passwords. */
-  clear?: boolean;
-  onSave(values: FormData): Promise<unknown>;
-  children: ReactNode;
-}
+import type { SettingsFormProps } from '@/modules/settings/types/components';
 
 /** A panel's fields with one button. */
-export const SettingsForm = ({ button, says, clear = false, onSave, children }: Props) => {
+export const SettingsForm = ({
+  button,
+  says,
+  clear = false,
+  onSave,
+  children,
+}: SettingsFormProps) => {
   const { busy, error, run } = useAction(explainAuth);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();

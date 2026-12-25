@@ -1,10 +1,8 @@
-import { type AccountView, HTTP_METHOD, type Json } from '@kataar/shared';
+import { HTTP_METHOD } from '@kataar/shared';
 import { forgetPerson } from '@/common/helpers/this-device';
-import type { Question } from '@/common/hooks/use-answer';
 import { api, ApiError, authPost } from '@/common/services/api';
-
-export type Account = Json<AccountView>;
-export type ActiveOrganization = NonNullable<Account['active']>;
+import type { Question } from '@/common/types/hooks';
+import type { Account } from '@/common/types/services';
 
 /** The key of the one private answer that stands under no person, because it is what says who they are. */
 export const WHO = 'account';

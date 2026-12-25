@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { ROUTE } from '@/common/constants/routes';
 import { exploreHref, readAddress } from '@/modules/explore/helpers/address';
 import { writeFilters } from '@/modules/explore/helpers/filters';
 
@@ -15,7 +16,7 @@ export const proxy = ({ nextUrl }: NextRequest): NextResponse => {
   if (href !== nextUrl.pathname + nextUrl.search) {
     return NextResponse.redirect(new URL(href, nextUrl), 308);
   }
-  return NextResponse.rewrite(new URL(`/explore?${writeFilters(filters)}`, nextUrl));
+  return NextResponse.rewrite(new URL(`${ROUTE.EXPLORE}?${writeFilters(filters)}`, nextUrl));
 };
 
 export const config = { matcher: '/explore/:path*' };

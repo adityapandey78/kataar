@@ -1,8 +1,10 @@
 import type { OrgRole } from '@kataar/shared';
-import { type Account, accountQuestion } from '@/common/services/account';
+import { accountQuestion } from '@/common/services/account';
 import { authPost } from '@/common/services/api';
 import { teamQuestion } from '@/common/services/team';
+import type { Account } from '@/common/types/services';
 import { ROLE_OVERTAKEN, type RoleOvertaken } from '@/modules/team/constants/team';
+import type { RoleChange } from '@/modules/team/types/services';
 
 export const invite = (email: string, role: OrgRole) =>
   authPost('/organization/invite-member', { email, role });
@@ -15,14 +17,6 @@ export const changeRole = (memberId: string, role: OrgRole) =>
   authPost('/organization/update-member-role', { memberId, role });
 export const removeMember = (memberId: string) =>
   authPost('/organization/remove-member', { memberIdOrEmail: memberId });
-
-export interface RoleChange {
-  /** Of the member. */
-  id: string;
-  name: string;
-  from: OrgRole;
-  to: OrgRole;
-}
 
 /** Something else happened since the role was changed: they have this role now, or are gone, or another tab acts for somebody else. */
 export class Overtaken extends Error {

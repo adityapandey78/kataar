@@ -4,11 +4,11 @@ import {
   gateRemoved,
   newGate,
   parsePoint,
-  type PlaceForm,
   placeErrors,
   placeFormOf,
   toPlaceBody,
 } from '@/modules/shows/helpers/place-form';
+import type { PlaceForm } from '@/modules/shows/types/helpers';
 
 const STADIUM = '12.97883, 77.59962';
 const venue = {

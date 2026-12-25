@@ -6,9 +6,7 @@ import {
   bendOf,
   bent,
   changedStage,
-  type DrawnSection,
   drawnSections,
-  type MapDrawing,
   maxBend,
   moved,
   overlapping,
@@ -20,6 +18,7 @@ import {
   turnToward,
   withStage,
 } from '@/modules/shows/helpers/venue-map';
+import type { DrawnSection, MapDrawing } from '@/modules/shows/types/helpers';
 
 const rowsOf = (...seats: number[]) =>
   seats.map((count, i) => ({ label: String(i + 1), seats: count }));

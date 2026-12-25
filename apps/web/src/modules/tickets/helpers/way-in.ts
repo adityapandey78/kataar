@@ -1,5 +1,5 @@
 import type { Json, TicketView } from '@kataar/shared';
-import type { Place } from '@/common/helpers/maps-link';
+import type { Place } from '@/common/types/helpers';
 
 /** Where the map leads: to the buyer's own gate if its place is known, else to the venue. */
 export const wayIn = ({

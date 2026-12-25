@@ -1,13 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  asBuyerPays,
-  type DiscoveredEvent,
-  EVENT_STATUS,
-  type OtherDates,
-  outingLevelOf,
-  type PlacesLeft,
-  type Visit,
-} from '@kataar/shared';
+import { asBuyerPays, type DiscoveredEvent, EVENT_STATUS, outingLevelOf } from '@kataar/shared';
 import { openingAhead } from '@/common/db/event-times.js';
 import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import {
@@ -19,6 +11,7 @@ import {
   venues,
 } from '@/common/db/schema/index.js';
 import type { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Counted, Row } from '@/modules/discover/types/helpers.js';
 
 // One currency per event, so its smallest is simply its currency
 const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
@@ -44,17 +37,6 @@ export const cardColumns = (now: Date) => ({
   store: { name: organization.name, slug: organization.slug },
   capacity: capacityOf,
 });
-
-type Row = Omit<DiscoveredEvent, 'poster' | 'level' | 'left' | 'series'> &
-  Pick<Visit, 'level'> & { poster: Parameters<MediaStorage['picture']>[0] };
-
-/** What is counted for a card, and not read with it. */
-export interface Counted {
-  left: PlacesLeft;
-  series: OtherDates | null;
-  /** Of all its dates to come, 'YYYY-MM-DD'. Empty for one that is no series. */
-  days: string[];
-}
 
 /** Only what a card needs, whatever else was asked for. */
 export const asCard = (

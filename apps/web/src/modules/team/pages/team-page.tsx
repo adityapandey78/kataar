@@ -10,12 +10,12 @@ import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
-import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { teamQuestion } from '@/common/services/team';
+import type { Says } from '@/common/types/helpers';
 import { InviteForm } from '@/modules/team/components/invite-form';
 import { MemberActions } from '@/modules/team/components/member-actions';
 import {
@@ -30,9 +30,9 @@ import {
   invite,
   inviteAgain,
   removeMember,
-  type RoleChange,
   undoRole,
 } from '@/modules/team/services/team-api';
+import type { RoleChange } from '@/modules/team/types/services';
 
 export const TeamPage = () => {
   const { can } = useAccount();

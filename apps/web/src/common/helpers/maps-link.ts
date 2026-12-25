@@ -1,11 +1,5 @@
-import { addressLine, type Coordinates } from '@kataar/shared';
-
-export interface Place {
-  name: string;
-  address: string | null;
-  city: string | null;
-  coordinates: Coordinates | null;
-}
+import { addressLine } from '@kataar/shared';
+import type { Place } from '@/common/types/helpers';
 
 /** Directions in Google Maps, which opens the app on a phone. A plain link: Google hears nothing until somebody presses it. */
 export const mapsLink = ({ name, address, city, coordinates }: Place): string => {

@@ -1,26 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import { listingCheck } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { DB } from '@/common/db/db.js';
 import { stands, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
 import { countOfSeries, listed, nthOfSeries } from '@/modules/discover/helpers/listed.js';
-import { type SearchReport, SearchTally } from '@/modules/discover/services/search-tally.js';
+import { SearchTally } from '@/modules/discover/services/search-tally.js';
+import type { Figures } from '@/modules/discover/types/services.js';
 
 const TOLD = 25;
-
-export interface Figures {
-  /** Tickets that buyers got online, paid or free. */
-  sold: number;
-  /** Of these, whose buyers had been on Explore first. */
-  fromExplore: number;
-  searches: SearchReport;
-  listings: { listed: number; whole: number };
-  /** What organizers call an event that fits none of our types. */
-  words: { word: string; events: number }[];
-}
 
 /** Whether listing events is worth its work (`docs/listing/pm.md`, 10). For Kataar's own command, never for a request. */
 @Injectable()

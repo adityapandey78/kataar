@@ -7,19 +7,10 @@ import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place'
 import { aboutProblem } from '@/modules/shows/helpers/event-form';
 import { descriptionSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-
-interface Props {
-  /** The event's name. */
-  name: string;
-  text: string | null;
-  mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
-  onSave(words: string): Promise<unknown>;
-}
+import type { AboutPanelProps } from '@/modules/shows/types/components';
 
 /** What buyers read about an event, which can be put better at any time. */
-export const AboutPanel = ({ name, text, mayChange, asked, onSave }: Props) => {
+export const AboutPanel = ({ name, text, mayChange, asked, onSave }: AboutPanelProps) => {
   // Null while nobody is writing
   const [words, setWords] = useState<string | null>(null);
   const { busy, error, run, clearError } = useAction();

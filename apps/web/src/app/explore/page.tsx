@@ -12,7 +12,7 @@ import {
   searchTitle,
 } from '@/modules/explore/helpers/search-engines';
 import { ExplorePage } from '@/modules/explore/pages/explore-page';
-import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types';
+import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types/explore';
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

@@ -5,7 +5,7 @@ import {
   passGoesFirst,
   tryAgainWords,
 } from '@/modules/shows/helpers/cancel-words';
-import type { Cancellation } from '@/modules/shows/services/shows-api';
+import type { Cancellation } from '@/modules/shows/types/services';
 
 const show = {
   name: 'Sunrise Trek',

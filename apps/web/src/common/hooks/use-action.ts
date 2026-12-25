@@ -2,22 +2,11 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ACTION_STATE } from '@/common/constants/progress';
-import {
-  announceDone,
-  announceFailed,
-  reasonFor,
-  type Says,
-  Stopped,
-} from '@/common/helpers/operation';
+import { announceDone, announceFailed, reasonFor, Stopped } from '@/common/helpers/operation';
 import { useForget } from '@/common/hooks/use-answer';
 import { messageOf } from '@/common/services/api';
-
-interface Options<Answer> {
-  /** Goes to the next page once it worked. The button stays busy until that page is there. */
-  leave?(answer: Answer): unknown;
-  /** Which button was pressed, where one action serves several. The main one needs no name. */
-  button?: string;
-}
+import type { Says } from '@/common/types/helpers';
+import type { UseActionOptions } from '@/common/types/hooks';
 
 /** One thing a person can ask for: whether it is running and why it was refused. */
 export const useAction = (explain: (error: unknown) => string = messageOf) => {
@@ -48,7 +37,7 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
   const run = async <Answer>(
     action: () => Promise<Answer>,
     says?: Says<Answer>,
-    { leave, button }: Options<Answer> = {},
+    { leave, button }: UseActionOptions<Answer> = {},
   ): Promise<boolean> => {
     setState(ACTION_STATE.WORKING);
     setPressed(button);

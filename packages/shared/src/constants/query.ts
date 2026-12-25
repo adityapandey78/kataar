@@ -1,4 +1,5 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
 
 /** Yes and no in the address of a request. */
 export const QUERY_FLAG = { TRUE: 'true', FALSE: 'false' } as const;

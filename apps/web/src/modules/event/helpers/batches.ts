@@ -7,13 +7,11 @@ import {
   type Json,
   type PriceChange,
 } from '@kataar/shared';
-import type { Told } from '@/common/components/notice';
-import { type BatchLine, batchLines } from '@/common/helpers/batch-words';
+import { batchLines } from '@/common/helpers/batch-words';
 import { formatCount, formatDayTime, formatPrice, plural } from '@/common/helpers/format';
+import type { Told } from '@/common/types/components';
 import type { EventDetails } from '@/common/types/event';
-import type { Selection } from '@/modules/event/helpers/selection';
-
-type Batch = EventDetails['batches'][number];
+import type { Batch, BatchList, Quote, Selection } from '@/modules/event/types/helpers';
 
 /** The batches of each ticket type that has some. */
 const byType = (batches: Batch[]) => Map.groupBy(batches, ({ ticketTypeId }) => ticketTypeId);
@@ -73,13 +71,6 @@ export const nextChange = (
   return ahead.length === 0 ? null : Math.min(...ahead);
 };
 
-export interface BatchList {
-  ticketTypeId: string;
-  ticketType: string;
-  /** In the order they sell. */
-  lines: BatchLine[];
-}
-
 /** For each ticket type with batches, what each of them costs and when. */
 export const batchLists = (
   { batches, sections, venue, salesOpenAt }: EventDetails,
@@ -134,11 +125,6 @@ export const nextTicketsWords = (
   return `The next ${count === null ? 'tickets' : plural(count, 'ticket')} open then. `;
 };
 
-/** What the API said that exactly these places cost, when that was more than what stood on the page. */
-export interface Quote {
-  selection: Selection;
-  totalMinor: number;
-}
 /** The higher of what stands on the page and what the API has said. */
 export const totalNow = (quote: Quote | null, selection: Selection, totalMinor: number): number =>
   quote?.selection === selection ? Math.max(quote.totalMinor, totalMinor) : totalMinor;

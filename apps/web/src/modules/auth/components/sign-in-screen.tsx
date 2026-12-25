@@ -11,7 +11,7 @@ import { BUTTON_NAME } from '@/common/constants/buttons';
 import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { CodeStep } from '@/modules/auth/components/code-step';
 import { SIGN_IN_STEP } from '@/modules/auth/constants/steps';
-import type { SignInScreenProps } from '@/modules/auth/types';
+import type { SignInScreenProps } from '@/modules/auth/types/auth';
 
 export const SignInScreen = (props: SignInScreenProps) => {
   const { storeName, lookAroundHref, step, error } = props;

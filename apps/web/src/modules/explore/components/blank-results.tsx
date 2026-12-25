@@ -4,8 +4,7 @@ import { Loading } from '@/common/components/waiting';
 import { CARD_SHAPE } from '@/common/constants/looks';
 import { MonthStrip } from '@/modules/explore/components/month-list';
 import { RESULT_GRID, ROWS } from '@/modules/explore/components/result-list';
-import { LIST_LAYOUT } from '@/modules/explore/constants/page';
-import type { View } from '@/modules/explore/helpers/page';
+import { LIST_LAYOUT, type ListLayout } from '@/modules/explore/constants/page';
 
 /** Names are not all as long as each other. */
 const BLANKS = [
@@ -22,13 +21,13 @@ const OF_A_DAY = 4;
 const OF_A_MONTH = 3;
 
 /** The list before anybody knows what is on it. */
-export const BlankResults = ({ view }: { view: View }) => (
+export const BlankResults = ({ view }: { view: ListLayout }) => (
   <Loading what="events" lead>
     <Blank view={view} />
   </Loading>
 );
 
-const Blank = ({ view }: { view: View }) => {
+const Blank = ({ view }: { view: ListLayout }) => {
   switch (view) {
     case LIST_LAYOUT.DAYS:
     case LIST_LAYOUT.WEEKENDS:

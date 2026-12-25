@@ -4,25 +4,13 @@ import { Strokes } from '@/common/components/strokes';
 import { WhenLines } from '@/common/components/when-lines';
 import { TICKET_STOCK, type TicketStock } from '@/common/constants/looks';
 import { paletteFor } from '@/common/helpers/poster-seed';
+import type { PaperProps, TicketEvent } from '@/common/types/components';
 import type { TicketLine } from '@/common/types/event';
-
-export interface TicketEvent {
-  id: string;
-  name: string;
-  startsAt: string;
-  endsAt?: string | null;
-  doorsAt?: string | null;
-  venue: string;
-  timezone: string;
-}
-
-/** `printed`: on coloured stock. `blank`: held, not paid for yet. `void`: cancelled. */
-export type Stock = TicketStock;
 
 /** The page's own colours, which the organizer app has a light set of. */
 const BLANK = { '--stock': 'var(--color-lifted)', '--print': 'var(--color-ink)' } as CSSProperties;
 
-export const stockStyle = (eventId: string, stock: Stock): CSSProperties => {
+export const stockStyle = (eventId: string, stock: TicketStock): CSSProperties => {
   const ink = paletteFor(eventId);
   switch (stock) {
     case TICKET_STOCK.PRINTED:
@@ -43,7 +31,7 @@ export const TicketObject = ({
   className = '',
 }: {
   event: TicketEvent;
-  stock: Stock;
+  stock: TicketStock;
   /** Left out: "Venue". */ venueTerm?: string;
   children: ReactNode;
   className?: string;
@@ -91,19 +79,6 @@ export const BlankTicket = ({ children }: { children: ReactNode }) => (
 );
 
 const BAND = 'h-29 !rounded-none !shadow-none';
-
-interface PaperProps {
-  style: CSSProperties;
-  sheen?: boolean;
-  className?: string;
-  band: ReactNode;
-  name: ReactNode;
-  date: ReactNode;
-  venue: ReactNode;
-  venueTerm?: string;
-  /** What stands on the stub. */
-  children: ReactNode;
-}
 
 const Paper = ({
   style,

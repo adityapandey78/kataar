@@ -13,30 +13,23 @@ import { plural } from '@/common/helpers/format';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { PointField } from '@/modules/shows/components/point-field';
-import { type Errors, isEmpty, only } from '@/modules/shows/helpers/event-form';
+import { isEmpty, only } from '@/modules/shows/helpers/event-form';
 import {
   farGates,
-  type GateForm,
   gateRemoved,
   newGate,
   placeErrors,
-  type PlaceForm,
   placeFormOf,
 } from '@/modules/shows/helpers/place-form';
 import { placeSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-import type { VenueWithMap } from '@/modules/shows/services/shows-api';
-
-interface Props {
-  venue: VenueWithMap;
-  mayChange: boolean;
-  onSave(form: PlaceForm): Promise<unknown>;
-}
+import type { ChangeProps, GateProps, PlacePanelProps } from '@/modules/shows/types/components';
+import type { GateForm, PlaceForm } from '@/modules/shows/types/helpers';
 
 const TITLE = 'Getting there';
 
 /** Where a venue is, and its gates. It can be changed at any time: no ticket is sold for a gate. */
-export const PlacePanel = ({ venue, mayChange, onSave }: Props) => {
+export const PlacePanel = ({ venue, mayChange, onSave }: PlacePanelProps) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<PlaceForm | null>(null);
   const opener = useInPlace(form !== null);
@@ -103,13 +96,6 @@ export const PlacePanel = ({ venue, mayChange, onSave }: Props) => {
     </Panel>
   );
 };
-
-interface ChangeProps extends Omit<Props, 'mayChange'> {
-  ref: React.Ref<HTMLFormElement>;
-  form: PlaceForm;
-  onChange(form: PlaceForm): void;
-  onStop(): void;
-}
 
 const Change = ({ ref, venue, form, onChange, onSave, onStop }: ChangeProps) => {
   const [tried, setTried] = useState(false);
@@ -194,19 +180,6 @@ const Change = ({ ref, venue, form, onChange, onSave, onStop }: ChangeProps) => 
     </Panel>
   );
 };
-
-interface GateProps {
-  gate: GateForm;
-  number: number;
-  errors: Errors;
-  /** How many kilometres from the venue, when that is too far. */
-  away: number | undefined;
-  form: PlaceForm;
-  sections: VenueWithMap['sections'];
-  onChange(part: Partial<GateForm>): void;
-  onSections(gateOf: PlaceForm['gateOf']): void;
-  onRemove(): void;
-}
 
 const GateFields = ({
   gate: { key, name, note, point },

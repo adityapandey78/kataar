@@ -1,12 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, not, or, type SQL, sql } from 'drizzle-orm';
 import { returnBy } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { paidFor } from '@/common/db/booking-payment.js';
-import { DB, type Db, type Tx } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
-import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
+import { vacanciesOf } from '@/common/db/free-places.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
 import { ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import {
@@ -29,14 +29,19 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
-import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
+import { MailService } from '@/common/mail/mail.service.js';
 import { plain } from '@/common/mail/plain.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db, Tx, Vacancy } from '@/common/types/db.js';
+import type { MailMessage } from '@/common/types/mail.js';
 import { ENV, type Env } from '@/config/env.js';
 import { MAIL_RECIPIENT, MAIL_REFUSAL } from '@/worker/constants/worker.js';
 import { retryDelayMs } from '@/worker/domain/retry.js';
-import { type Told, trustMail } from '@/worker/domain/trust-mail.js';
+import { trustMail } from '@/worker/domain/trust-mail.js';
 import { refusalOf } from '@/worker/helpers/mail-refusal.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
+import type { Told } from '@/worker/types/domain.js';
+import type { About, MailSenderQueued } from '@/worker/types/services.js';
 
 const IDLE_MS = 1_000;
 /** Longer than a mail server may take. A worker that dies with one in hand leaves it to the next one after this. */
@@ -45,9 +50,6 @@ const LEASE_MS = 15 * 60 * 1000;
 const COUNT_GOOD_FOR_MS = 5_000;
 /** About a day and a half. */
 const MAX_TRIES = 45;
-
-type Queued = typeof mailQueue.$inferSelect;
-type About = { eventId: string; userId: string };
 
 /**
  * Sends the mails that wait in the queue. Each is written from what is true now, so a decision that was taken back meanwhile tells nobody anything.
@@ -78,7 +80,7 @@ export class MailSender {
   }
 
   /** Takes what is due by making it due later, so that no other worker gets it. */
-  private async claim(): Promise<Queued | undefined> {
+  private async claim(): Promise<MailSenderQueued | undefined> {
     const due = this.db
       .select({ id: mailQueue.id })
       .from(mailQueue)
@@ -95,7 +97,7 @@ export class MailSender {
     return queued;
   }
 
-  private async handle(queued: Queued): Promise<void> {
+  private async handle(queued: MailSenderQueued): Promise<void> {
     const { tries } = queued;
     try {
       const message = await this.write(queued);
@@ -117,7 +119,7 @@ export class MailSender {
   }
 
   /** Null when there is nothing to tell any more, or nobody to tell it to. */
-  private write(queued: Queued): Promise<MailMessage | null> {
+  private write(queued: MailSenderQueued): Promise<MailMessage | null> {
     const write = async (tx: Tx) => {
       const told = await this.look(tx, queued);
       const letter = told && trustMail(queued.kind, told);
@@ -134,7 +136,7 @@ export class MailSender {
       : this.tenantDb.withTenant(queued.orgId, write);
   }
 
-  private async look(tx: Tx, queued: Queued): Promise<Told | null> {
+  private async look(tx: Tx, queued: MailSenderQueued): Promise<Told | null> {
     const { kind, orgId, eventId, userId, reportId, moveId } = queued;
     const [store] = await tx
       .select({ name: organization.name, slug: organization.slug })
@@ -298,7 +300,7 @@ export class MailSender {
 /** Who it goes to, and who hears an answer to it. */
 const addresses = async (
   tx: Tx,
-  { kind, orgId, userId, bookingId }: Queued,
+  { kind, orgId, userId, bookingId }: MailSenderQueued,
   { report }: Told,
   us: string,
 ): Promise<[to: string | null, replyTo: string | null]> => {
@@ -351,7 +353,7 @@ const videosOf = async (tx: Tx, eventId: string): Promise<Told['videos']> => {
 };
 
 /** Of an account, or of everybody at the box office who left the address of this booking. */
-const ordersOf = ({ userId, bookingId }: Queued): SQL | null => {
+const ordersOf = ({ userId, bookingId }: MailSenderQueued): SQL | null => {
   if (userId !== null) {
     return eq(holds.buyerId, userId);
   }

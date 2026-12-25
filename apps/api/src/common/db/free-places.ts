@@ -1,9 +1,9 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { EVENT_STATUS } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { isOver, openingAhead, stillSelling } from '@/common/db/event-times.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, capacityOf, events, holds, venues } from '@/common/db/schema/index.js';
+import type { Tx, Vacancy } from '@/common/types/db.js';
 
 /**
  * Places that are sold, or held at this moment, by event. An event without any is not in it.
@@ -22,14 +22,6 @@ export const takenPlaces = async (
     .groupBy(holds.eventId);
   return new Map(counts.map(({ eventId, tickets }) => [eventId, tickets]));
 };
-
-export interface Vacancy {
-  isOver: boolean;
-  /** Somebody could buy right now if there were places: sales have opened, and nobody has closed or stopped them. */
-  isSelling: boolean;
-  hasQueue: boolean;
-  free: number;
-}
 
 /** Events as somebody sees them who waits for places. A draft is not in it, nor what is not there. In the transaction of their organization. */
 export const vacanciesOf = async (

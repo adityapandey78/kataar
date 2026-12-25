@@ -1,6 +1,6 @@
 import { HTTP_METHOD, type Json, type Suggestions } from '@kataar/shared';
 import { api } from '@/common/services/api';
-import type { Results, SuggestionsAnswer } from '@/modules/explore/types';
+import type { Results, SuggestionsAnswer } from '@/modules/explore/types/explore';
 
 /** The pages after the one the server drew. `drawnAt`: its `now`, so that a list that was drawn anew does not go on with old pages and old prices. */
 export const resultsQuestion = (query: string, drawnAt: string) => ({

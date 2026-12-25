@@ -1,4 +1,5 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
 import { EVENT_TYPE, type EventType } from './event-types.ts';
 import { EVENT_CATEGORY, type EventCategory } from './event.ts';
 

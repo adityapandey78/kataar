@@ -1,6 +1,7 @@
 import type { WebhookMessage } from './generated.ts';
 
 const PREFIX = 'whsec_';
+const SIGNATURE_VERSION = 'v1';
 /** An older message may be one that someone caught and sends again. */
 const MAX_AGE_SECONDS = 300;
 
@@ -37,7 +38,10 @@ export const readWebhook = async (
   const signed = new TextEncoder().encode(`${id}.${timestamp}.${body}`);
   for (const signature of signatures.split(' ')) {
     const [version, value = ''] = signature.split(',');
-    if (version === 'v1' && (await crypto.subtle.verify('HMAC', key, bytesOf(value), signed))) {
+    if (
+      version === SIGNATURE_VERSION &&
+      (await crypto.subtle.verify('HMAC', key, bytesOf(value), signed))
+    ) {
       return JSON.parse(body) as WebhookMessage;
     }
   }

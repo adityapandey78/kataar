@@ -5,11 +5,12 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { CHECK_REQUIRED, type CheckFigures, type CheckNeeded, SHIELD_ERROR } from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { ENVIRONMENT } from '@/common/constants/environment.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { DomainError, UnavailableError } from '@/common/errors/domain-error.js';
 import { countRequest } from '@/common/http/rate-limit.js';
+import type { Clock } from '@/common/types/clock.js';
 import { ENV, type Env } from '@/config/env.js';
 import { BOT_CHECK_VERDICT, type BotCheckVerdict } from '@/modules/shield/constants/bot-check.js';
 

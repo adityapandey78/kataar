@@ -1,11 +1,8 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, type Stage } from '@kataar/shared';
-import {
-  planSeats,
-  validateVenueLayout,
-  type SectionSpec,
-} from '@/modules/catalog/domain/seat-layout.js';
+import { planSeats, validateVenueLayout } from '@/modules/catalog/domain/seat-layout.js';
+import type { SectionSpec } from '@/modules/catalog/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
 const reserved = (name: string, rows: { label: string; seats: number }[]): SectionSpec => ({

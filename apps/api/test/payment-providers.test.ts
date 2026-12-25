@@ -3,13 +3,10 @@ import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { inspect } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
-import {
-  type CapturedPayment,
-  PaymentProviderError,
-  type PaymentProvider,
-} from '@/modules/payments/providers/payment-provider.js';
+import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
 import { RazorpayProvider } from '@/modules/payments/providers/razorpay.js';
 import { StripeProvider } from '@/modules/payments/providers/stripe.js';
+import type { CapturedPayment, PaymentProvider } from '@/modules/payments/types/providers.js';
 import {
   FAKE_RAZORPAY,
   FAKE_STRIPE,

@@ -6,8 +6,7 @@ import {
   type SeatMap,
   SECTION_KIND,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import {
   eventSeats,
   eventSections,
@@ -20,6 +19,8 @@ import {
   venues,
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import { openTickets } from '@/modules/inventory/domain/batches.js';
 import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';

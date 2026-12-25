@@ -9,18 +9,13 @@ import {
   referenceOf,
 } from '@kataar/shared';
 import { ROLES } from '@/common/constants/roles';
+import { ROUTE } from '@/common/constants/routes';
 import { ageInWords } from '@/common/helpers/age';
 import { addDays, todayIn } from '@/common/helpers/calendar';
 import { formatDay, formatDayTime, formatMoney, plural } from '@/common/helpers/format';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
-import type { Entry } from '@/modules/settings/services/activity-api';
-
-/** A name in a sentence, which may lead somewhere. */
-export interface Named {
-  name: string;
-  href?: string;
-}
-type Sentence = (string | Named)[];
+import type { Named, Sentence } from '@/modules/settings/types/helpers';
+import type { Entry } from '@/modules/settings/types/services';
 
 const isPaidBy = (way: string): way is PaidBy =>
   (PAID_BY_OPTIONS as readonly string[]).includes(way);
@@ -173,12 +168,9 @@ export const whatWasDone = (entry: Entry): Sentence => {
     case AUDIT_ACTION.ORGANIZATION_PROFILE_CHANGED:
       return ['changed what buyers read about who sells'];
     case AUDIT_ACTION.PAYOUT_CREATED:
-      return ['made a ', { name: `payout of ${money()}`, href: '/dashboard/money/payouts' }];
+      return ['made a ', { name: `payout of ${money()}`, href: ROUTE.PAYOUTS }];
     case AUDIT_ACTION.PAYOUT_FAILED:
-      return [
-        'could not send a ',
-        { name: `payout of ${money()}`, href: '/dashboard/money/payouts' },
-      ];
+      return ['could not send a ', { name: `payout of ${money()}`, href: ROUTE.PAYOUTS }];
     case AUDIT_ACTION.PAYOUT_ACCOUNT_CREATED:
       return [`set up payouts to the account ending ${said('accountLast4')}`];
     case AUDIT_ACTION.PAYOUT_ACCOUNT_CHANGE_REQUESTED:
@@ -231,13 +223,13 @@ const targetOf = ({ target }: Entry): Named => {
     return nameless(type, id);
   }
   if (orderId) {
-    return { name, href: `/dashboard/orders/${orderId}` };
+    return { name, href: `${ROUTE.ORDERS}/${orderId}` };
   }
   switch (type) {
     case AUDIT_TARGET_TYPE.EVENT:
-      return { name, href: `/dashboard/shows/${id}` };
+      return { name, href: `${ROUTE.EVENTS}/${id}` };
     case AUDIT_TARGET_TYPE.MEMBER:
-      return { name, href: '/dashboard/team' };
+      return { name, href: ROUTE.TEAM };
     default:
       return { name };
   }

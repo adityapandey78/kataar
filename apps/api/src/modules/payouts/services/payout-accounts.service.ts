@@ -11,22 +11,20 @@ import {
 } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { member, organization, payoutAccounts, user } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { ConflictError, DomainError, UpstreamError } from '@/common/errors/domain-error.js';
 import { MailService } from '@/common/mail/mail.service.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
-import type {
-  BankAccount,
-  NewLinkedAccount,
-  RazorpayRoute,
-} from '@/modules/payments/providers/razorpay-route.js';
+import type { RazorpayRoute } from '@/modules/payments/providers/razorpay-route.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
+import type { BankAccount, NewLinkedAccount } from '@/modules/payments/types/providers.js';
 
 const taken = () =>
   new ConflictError(

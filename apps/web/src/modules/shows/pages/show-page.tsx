@@ -28,6 +28,7 @@ import { Strokes } from '@/common/components/strokes';
 import { ActionLink, BackLink, ConfirmButton } from '@/common/components/text-button';
 import { Loading, LoadError, Waiting } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { SHOW_STATE } from '@/common/constants/show-state';
 import { eventDays } from '@/common/helpers/event-days';
 import {
@@ -44,7 +45,8 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
 import { useServerClock } from '@/common/hooks/use-server-time';
-import { type Orders, ordersQuestion, type Sales, salesQuestion } from '@/common/services/sales';
+import { ordersQuestion, salesQuestion } from '@/common/services/sales';
+import type { Orders, Sales } from '@/common/types/services';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { BatchesPanel } from '@/modules/shows/components/batches-panel';
 import { CancelEvent, RefundsUnderway } from '@/modules/shows/components/cancel-event';
@@ -52,7 +54,7 @@ import { DatePanel } from '@/modules/shows/components/date-panel';
 import { DatesPanel } from '@/modules/shows/components/dates-panel';
 import { ExplorePanel } from '@/modules/shows/components/explore-panel';
 import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
-import { ListingCheck, type Way } from '@/modules/shows/components/listing-check';
+import { ListingCheck } from '@/modules/shows/components/listing-check';
 import { LiveMark } from '@/modules/shows/components/live-mark';
 import { OpeningPanel } from '@/modules/shows/components/opening-panel';
 import { PeoplePanel } from '@/modules/shows/components/people-panel';
@@ -69,7 +71,7 @@ import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
 import { limitWords, sameAgain } from '@/modules/shows/helpers/event-form';
 import { cardOfSales } from '@/modules/shows/helpers/listing-card';
 import { endAt, listingOfSales } from '@/modules/shows/helpers/listing-check';
-import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
+import { forget, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
 import { draftDeleted, endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
@@ -99,6 +101,8 @@ import {
   sayAllAges,
   sayEnd,
 } from '@/modules/shows/services/shows-api';
+import type { Way } from '@/modules/shows/types/components';
+import type { News } from '@/modules/shows/types/helpers';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) =>
@@ -158,7 +162,7 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
   if (sales === null) {
     return (
       <Page>
-        <Missing what="event" href="/dashboard/shows">
+        <Missing what="event" href={ROUTE.EVENTS}>
           All events
         </Missing>
       </Page>
@@ -191,10 +195,10 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
   /** A draft is changed in its form, and an event on sale in the panels below. */
   const wayTo = (point: ListingPoint): Way => {
     if (point === LISTING_POINT.ADDRESS) {
-      return { href: `/dashboard/shows/venues/${sales.place.venueId}` };
+      return { href: `${ROUTE.VENUES}/${sales.place.venueId}` };
     }
     if (draft) {
-      return { href: `/dashboard/shows/${show.id}/edit` };
+      return { href: `${ROUTE.EVENTS}/${show.id}/edit` };
     }
     return {
       press: () => setAsked((before) => ({ ...before, [point]: (before[point] ?? 0) + 1 })),
@@ -479,7 +483,7 @@ const DidNotLoad = ({
   <Stage poster={<StagePoster showId={eventId} />}>
     <div>
       <Waiting what="this event" error={error} onRetry={reload} />
-      <BackLink href="/dashboard/shows" className="mt-4">
+      <BackLink href={ROUTE.EVENTS} className="mt-4">
         All events
       </BackLink>
     </div>
@@ -552,13 +556,13 @@ const Heading = ({
           </>
         )}
         {can(PERMISSION.SALE_OPERATE) && show.status === EVENT_STATUS.ON_SALE && (
-          <ActionLink href={`/dashboard/shows/${show.id}/box-office`}>
+          <ActionLink href={`${ROUTE.EVENTS}/${show.id}/box-office`}>
             <Ticket />
             Sell at the door
           </ActionLink>
         )}
         {can(PERMISSION.CATALOG_WRITE) && !show.isPass && (
-          <ActionLink href={`/dashboard/shows/new?from=${show.id}`}>
+          <ActionLink href={`${ROUTE.NEW_EVENT}?from=${show.id}`}>
             <Copy />
             Make a copy
           </ActionLink>
@@ -684,7 +688,7 @@ const Draft = ({
           >
             {drafts > 1 ? `Put ${formatCount(drafts)} dates on sale` : 'Put on sale'}
           </ConfirmButton>
-          <ActionLink href={`/dashboard/shows/${show.id}/edit`} aria-label={`Change ${show.name}`}>
+          <ActionLink href={`${ROUTE.EVENTS}/${show.id}/edit`} aria-label={`Change ${show.name}`}>
             <Edit />
             Change
           </ActionLink>
@@ -740,7 +744,7 @@ const Outcome = ({
         );
       case NEXT_STEP.CHANGE_DATE:
       case NEXT_STEP.CHECK_EVENT:
-        return <ActionLink href={`/dashboard/shows/${id}/edit`}>{on}</ActionLink>;
+        return <ActionLink href={`${ROUTE.EVENTS}/${id}/edit`}>{on}</ActionLink>;
     }
   };
   return <Notice {...told} action={way && wayOn(way)} />;
@@ -757,7 +761,7 @@ const TheOrders = ({
     <Panel
       title="Orders"
       aside={
-        <ActionLink href={`/dashboard/orders?eventId=${eventId}`}>
+        <ActionLink href={`${ROUTE.ORDERS}?eventId=${eventId}`}>
           All orders for this event
         </ActionLink>
       }

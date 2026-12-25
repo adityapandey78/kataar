@@ -1,32 +1,5 @@
-import type { Mark } from '@/common/components/moods';
-import { TOAST_TONE, type ToastTone } from '@/common/constants/progress';
-
-/**
- * A slip of paper that says what became of something a person did. It only repeats what the page shows or says too, so whoever misses it
- * loses nothing. A typing mistake is said at its field and not here.
- */
-export interface Toast {
-  id: number;
-  /** Counts how often this slip was written on: each time its clock starts again and it is read out again. */
-  turn: number;
-  tone: ToastTone;
-  /** Left out: a nod when it worked, "our fault" when it did not. */
-  mark?: Mark;
-  /** Its time is over, and only its stub is left. For failed ones, so that nobody misses one by looking away. */
-  away?: boolean;
-  /** The result first, the name last: only the end is cut when it is long. */
-  words: string;
-  /** For those who hear it: whole sentences, and the whole name. */
-  spoken?: string;
-  /** One way on at most: an address, or something to do. */
-  way?: { words: string; go: string | ((slip: Toast) => unknown) };
-  /** What `withdraw` finds it by, once it is no longer true. */
-  about?: object;
-  /** When it first left a page with them. Without it, it would come along to every page for ever. */
-  since?: number;
-}
-
-export type Message = Omit<Toast, 'id' | 'turn' | 'tone' | 'away'>;
+import { TOAST_TONE } from '@/common/constants/progress';
+import type { Message, Toast, Undo } from '@/common/types/helpers';
 
 /** Failed ones that wait. More would be a pile. */
 const MOST = 3;
@@ -87,17 +60,6 @@ export const bringBack = () =>
 /** What it said is no longer true. */
 export const withdraw = (about: object) => change(toasts.filter((one) => one.about !== about));
 export const forgetToasts = () => change([]);
-
-interface Undo {
-  /** Other than "Undo", where the page has a button of that name already. */
-  words?: string;
-  /** "Changing it back" */
-  meanwhile: string;
-  /** Puts back exactly what was there, and says what is true now. */
-  run(): Promise<Message>;
-  /** What is true now when it was not possible. */
-  refused(error: unknown): Message;
-}
 
 /** Only where the API can really put it back, and where the page offers the same. The slip itself says how it goes, so a second press finds no button. */
 export const undo = ({

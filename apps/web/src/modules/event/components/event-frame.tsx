@@ -1,25 +1,15 @@
 'use client';
 import { type CSSProperties, memo, type ReactNode } from 'react';
-import type { Picture } from '@kataar/shared';
 import { Calendar, type Icon, Pin } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { PosterPicture } from '@/common/components/poster-picture';
 import { BackLink } from '@/common/components/text-button';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { backToExplore, useLastExplore } from '@/common/hooks/use-last-explore';
+import type { FrameProps } from '@/modules/event/types/components';
 
 /** While a clock runs the page is drawn every second, and its large drawings need not be. */
 const StillPoster = memo(Poster);
-
-interface FrameProps {
-  eventId: string;
-  /** Unknown while the event loads. Its poster is not: the id is enough to print it. */
-  name?: string;
-  picture?: Picture | null;
-  /** Leaves more of a phone's first screen to what is below the poster. */
-  low?: boolean;
-  children: ReactNode;
-}
 
 /** The event's own light and poster, around everything its page says. */
 export const EventFrame = ({ eventId, name, picture, low = false, children }: FrameProps) => {

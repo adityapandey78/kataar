@@ -8,7 +8,7 @@ import {
   type MediaKind,
   UPLOAD_SECONDS,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import {
   MAX_CHECKING_PER_ORGANIZATION,
   MAX_CHECKING_VIDEOS,
@@ -17,27 +17,17 @@ import {
   UNSENT_VIDEO_MS,
   UNUSED_FILE_MS,
 } from '@/common/constants/media.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
 import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
+import type { MediaRow, Rules } from '@/modules/media/types/services.js';
 
 /** Pages drawn a moment ago still show the file that was replaced. */
 const STILL_SHOWN_MS = 60 * 60 * 1000;
-
-interface Rules {
-  /** Of this kind, in one organization. */
-  most: number;
-  /** Of them, at the same time in front of the worker. */
-  checking: number;
-  /** A place that no file was sent to is empty again after this. */
-  unsentMs: number;
-  notFound: string;
-  tooMany: string;
-  stillChecking: string;
-  notReady: string;
-}
 
 const RULES: Readonly<Record<MediaKind, Rules>> = {
   [MEDIA_KIND.PICTURE]: {
@@ -59,8 +49,6 @@ const RULES: Readonly<Record<MediaKind, Rules>> = {
     notReady: 'This video cannot be used, because it is still being prepared or was refused.',
   },
 };
-
-export type MediaRow = typeof mediaFiles.$inferSelect;
 
 /** What pictures and videos have in common from the first word about a file until nobody uses it. Whoever calls has checked who asks. */
 @Injectable()

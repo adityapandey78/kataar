@@ -1,13 +1,8 @@
 import { BATCH_PHASE } from '@/common/constants/progress';
-import type { BatchLine } from '@/common/helpers/batch-words';
-
-interface Props {
-  label: string;
-  lines: (BatchLine & { /** More about it, on a line of its own. */ detail?: string })[];
-}
+import type { BatchListProps } from '@/common/types/components';
 
 /** The batches of one ticket, one after the other, with the one that sells now standing out. */
-export const BatchList = ({ label, lines }: Props) => (
+export const BatchList = ({ label, lines }: BatchListProps) => (
   <ol aria-label={label} className="divide-y divide-line">
     {lines.map(({ id, name, price, state, is, detail }) => (
       <li

@@ -1,21 +1,13 @@
-import { type AvailabilityState, SECTION_KIND } from '@kataar/shared';
+import { SECTION_KIND } from '@kataar/shared';
 import { countFree } from '@/common/helpers/availability';
-import type { EventSection, SeatMapRow } from '@/common/types/event';
-import type { SectionAvailability } from '@/modules/event/types';
-
-interface Known {
-  availability: AvailabilityState | null;
-  /** The section's own, once the seat map is here. */
-  rows: SeatMapRow[] | undefined;
-  mapFailed: boolean;
-  /** Whether live updates arrive; null before the first answer. */
-  live: boolean | null;
-}
+import type { EventSection } from '@/common/types/event';
+import type { SectionAvailability } from '@/modules/event/types/event';
+import type { PlacesLeftKnown } from '@/modules/event/types/helpers';
 
 /** How many places are left in a section, and otherwise whether the number is on its way. */
 export const placesLeft = (
   { id, kind }: Pick<EventSection, 'id' | 'kind'>,
-  { availability, rows, mapFailed, live }: Known,
+  { availability, rows, mapFailed, live }: PlacesLeftKnown,
 ): SectionAvailability => {
   if (!availability) {
     return { left: null, coming: live !== false };

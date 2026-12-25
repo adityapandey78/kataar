@@ -3,20 +3,11 @@ import {
   PAYMENT_WINDOW_RESULT,
   type PaymentWindowResult,
 } from '@/modules/checkout/constants/checkout';
+import type { RazorpayOptions } from '@/modules/checkout/types/services';
 
 /** Only `pnpm demo` sets the variable, to open its own test window instead. */
 const SCRIPT_URL =
   process.env.NEXT_PUBLIC_RAZORPAY_SCRIPT_URL ?? 'https://checkout.razorpay.com/v1/checkout.js';
-
-interface RazorpayOptions {
-  key: string;
-  order_id: string;
-  name: string;
-  description: string;
-  prefill: { email: string };
-  handler(): void;
-  modal: { ondismiss(): void };
-}
 
 declare global {
   interface Window {

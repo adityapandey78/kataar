@@ -10,6 +10,7 @@ import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
 import { Waiting } from '@/common/components/waiting';
 import { BUTTON_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
@@ -42,7 +43,7 @@ export const ApiKeys = () => {
     >
       <p className="mb-5 text-mute">
         A key lets your own software sell, refund and read orders. Keep it out of websites and apps.{' '}
-        <TextLink href="/docs">How the API works</TextLink>
+        <TextLink href={ROUTE.DOCS}>How the API works</TextLink>
       </p>
       {naming && (
         <NewKey

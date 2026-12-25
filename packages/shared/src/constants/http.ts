@@ -1,4 +1,4 @@
-import type { ValueOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
 
 export const HTTP_METHOD = {
   GET: 'GET',

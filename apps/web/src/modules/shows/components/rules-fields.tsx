@@ -2,14 +2,7 @@ import { LANGUAGES, MAX_LANGUAGES, MAX_TERMS } from '@kataar/shared';
 import { CheckChips, Chip } from '@/common/components/check-chips';
 import { Field, TextArea } from '@/common/components/field';
 import { languageName } from '@/common/helpers/languages';
-import type { Errors, RulesForm } from '@/modules/shows/helpers/event-form';
-
-interface Props {
-  form: RulesForm;
-  errors: Errors;
-  change(part: Partial<RulesForm>): void;
-  leaveField?(field: string): void;
-}
+import type { RulesFieldsProps } from '@/modules/shows/types/components';
 
 /** What somebody would be sorry to learn only at the gate. */
 export const RulesFields = ({
@@ -17,7 +10,7 @@ export const RulesFields = ({
   errors,
   change,
   leaveField,
-}: Props) => (
+}: RulesFieldsProps) => (
   <>
     <div className="grid justify-items-start gap-3">
       <Field

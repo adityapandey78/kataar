@@ -1,13 +1,6 @@
 import { REPORT_REASON, type ReportReason } from '@kataar/shared';
 import { ApiError, isUnanswered, messageOf } from '@/common/services/api';
 
-/** What the API is sent. */
-export interface Report {
-  reason: ReportReason;
-  details?: string;
-  email?: string;
-}
-
 export const REASONS: Readonly<Record<ReportReason, { name: string; help?: string }>> = {
   [REPORT_REASON.NOT_REAL]: {
     name: 'It is not real',

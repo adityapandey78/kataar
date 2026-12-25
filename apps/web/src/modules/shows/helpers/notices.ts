@@ -1,20 +1,10 @@
 import { EVENT_ERROR } from '@kataar/shared';
-import type { Told } from '@/common/components/notice';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { MOOD } from '@/common/constants/moods';
 import { people } from '@/common/helpers/format';
 import { ApiError, isUnanswered } from '@/common/services/api';
-import { NEXT_STEP, type NextStep, SAVE_OUTCOME } from '@/modules/shows/constants/save-outcome';
-import type { News } from '@/modules/shows/helpers/news';
-
-interface Toned extends Told {
-  tone?: typeof NOTICE_TONE.CAREFUL | typeof NOTICE_TONE.FAILED;
-}
-
-export interface NewsNotice extends Toned {
-  /** The way on, by its words on the button. */
-  way?: NextStep;
-}
+import { NEXT_STEP, SAVE_OUTCOME } from '@/modules/shows/constants/save-outcome';
+import type { News, NewsNotice, Toned } from '@/modules/shows/types/helpers';
 
 /** What saving an event led to. `opens` is when sales open by themselves, unless they are open. */
 export const newsNotice = (news: News, opens: string | null): NewsNotice => {

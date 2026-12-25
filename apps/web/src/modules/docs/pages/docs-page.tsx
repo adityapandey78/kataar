@@ -1,10 +1,11 @@
 import { WEBHOOK_RETRY_DAYS } from '@kataar/shared';
 import { TextLink } from '@/common/components/text-link';
+import { ROUTE } from '@/common/constants/routes';
 import { CallSection } from '@/modules/docs/components/call-section';
 import { Code } from '@/modules/docs/components/code';
 import { Fields } from '@/modules/docs/components/fields';
 import { anchorOf, fieldLines, groupCalls, schemaIn } from '@/modules/docs/helpers/reference';
-import type { ApiDocument } from '@/modules/docs/types';
+import type { ApiDocument } from '@/modules/docs/types/docs';
 
 const START = [
   { id: 'start', name: 'Start' },
@@ -67,8 +68,8 @@ export const DocsPage = ({ document, apiUrl }: { document: ApiDocument; apiUrl: 
           <h2 className={HEADING}>Start</h2>
           <p>
             An owner or admin makes an API key under{' '}
-            <TextLink href="/dashboard/settings/developers">Settings, Developers</TextLink>. Send it
-            with every request. Keep it on a server: whoever has it can sell and refund for you.
+            <TextLink href={ROUTE.DEVELOPERS}>Settings, Developers</TextLink>. Send it with every
+            request. Keep it on a server: whoever has it can sell and refund for you.
           </p>
           <Code label="A first request">{`curl ${apiUrl}/v1/events \\
   -H "Authorization: Bearer $KATAAR_API_KEY"`}</Code>
@@ -138,10 +139,9 @@ export const DocsPage = ({ document, apiUrl }: { document: ApiDocument; apiUrl: 
         <section id="webhooks" className="mt-14 scroll-mt-8">
           <h2 className={HEADING}>Webhooks</h2>
           <p>
-            Add an address under{' '}
-            <TextLink href="/dashboard/settings/developers">Settings, Developers</TextLink>, and we
-            post to it the moment something is booked or cancelled. Answer with any 2xx status
-            within ten seconds. Otherwise we try again, for {WEBHOOK_RETRY_DAYS} days.
+            Add an address under <TextLink href={ROUTE.DEVELOPERS}>Settings, Developers</TextLink>,
+            and we post to it the moment something is booked or cancelled. Answer with any 2xx
+            status within ten seconds. Otherwise we try again, for {WEBHOOK_RETRY_DAYS} days.
           </p>
           <p className="mt-3">
             Messages can arrive twice or in another order, so remember the id of each one.

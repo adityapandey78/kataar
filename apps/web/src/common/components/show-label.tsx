@@ -1,6 +1,6 @@
 import { SHOW_STATE, type ShowState } from '@/common/constants/show-state';
 import { showState, stateLabel } from '@/common/helpers/show-state';
-import type { Show } from '@/common/services/sales';
+import type { Show } from '@/common/types/services';
 
 const LOOKS: Readonly<Record<ShowState, string>> = {
   [SHOW_STATE.DRAFT]: 'text-mute',

@@ -5,22 +5,15 @@ import {
   isListOfOutings,
   TYPE_NAMES,
 } from '@kataar/shared';
-import { type DayRange, dayInWords, todayIn } from '@/common/helpers/calendar';
+import { dayInWords, todayIn } from '@/common/helpers/calendar';
 import { formatCount } from '@/common/helpers/format';
+import type { DayRange } from '@/common/types/helpers';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
-import { TITLE_PART, type TitlePartName } from '@/modules/explore/constants/page';
+import { TITLE_PART } from '@/modules/explore/constants/page';
 import { daysOf, whenName } from '@/modules/explore/helpers/filters';
 import { monthInWords, monthOf } from '@/modules/explore/helpers/months';
-import type { Counts, Filters } from '@/modules/explore/types';
-
-export interface TitlePart {
-  part: TitlePartName;
-  /** What joins it to the part before. It is no part of the word that can be pressed. */
-  before: string;
-  words: string;
-  /** False: nothing was chosen, and it says so in grey. */
-  set: boolean;
-}
+import type { Counts, Filters } from '@/modules/explore/types/explore';
+import type { TitlePart } from '@/modules/explore/types/helpers';
 
 /**
  * The list as a sentence, and each part of it can be pressed: "Comedy in Pune, any day". What was not chosen stands last.

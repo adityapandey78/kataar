@@ -3,21 +3,19 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { AUDIT_ACTION, type EventSetup, PERMISSION } from '@kataar/shared';
 import { PERSON_KIND } from '@/common/constants/people.js';
-import type { Tx } from '@/common/db/db.js';
 import { eventPeople, events, mediaFiles } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { asRead, assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
 import { assertNotCancelled, assertUnchanged } from '@/modules/catalog/domain/event-rules.js';
 import type { PeopleDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
-import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
+import { SetupsService } from '@/modules/catalog/services/setups.service.js';
+import type { Kind, Row, WhichDates } from '@/modules/catalog/types/services.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
-
-type Row = typeof eventPeople.$inferSelect;
-type Kind = Row['kind'];
 
 const WITHOUT_PICTURE = { pictureId: null, pictureWidth: null, pictureHeight: null };
 

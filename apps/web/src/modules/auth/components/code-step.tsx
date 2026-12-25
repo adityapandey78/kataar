@@ -5,7 +5,7 @@ import { Button } from '@/common/components/button';
 import { BUTTON_NAME } from '@/common/constants/buttons';
 import { BUTTON_SIZE, BUTTON_TONE } from '@/common/constants/looks';
 import { formatCountdown } from '@/common/helpers/format';
-import type { CodeStepProps } from '@/modules/auth/types';
+import type { CodeStepProps } from '@/modules/auth/types/auth';
 
 export const CodeStep = ({
   email,

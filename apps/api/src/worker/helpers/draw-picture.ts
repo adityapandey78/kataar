@@ -3,6 +3,7 @@ import { PICTURE_PROBLEM, type PictureProblem } from '@kataar/shared';
 import { MAX_PICTURE_PIXELS, MAX_PICTURE_SIDE } from '@/common/constants/media.js';
 import { pictureSizes, SHARE_FILE } from '@/common/storage/picture-files.js';
 import { pictureTypeOf } from '@/worker/domain/picture-type.js';
+import type { Drawn, DrawnFile } from '@/worker/types/helpers.js';
 
 // It reads many more kinds of files than we take, and each reader is one more way in
 sharp.block({ operation: ['VipsForeignLoad'] });
@@ -14,15 +15,6 @@ const SHARE = { width: 1_200, height: 630 };
 /** Behind a picture that does not fill the sheet lies the picture itself, out of focus. Blurred this many times smaller and enlarged it looks the same, and takes a hundredth of the time. */
 const BACKDROP = { smaller: 10, blur: 4, brightness: 0.55 };
 const TOO_LONG_SECONDS = 30;
-
-export interface DrawnFile {
-  name: string;
-  type: string;
-  body: Buffer;
-}
-export type Drawn =
-  | { problem: PictureProblem }
-  | { problem: null; width: number; height: number; files: DrawnFile[] };
 
 /**
  * Draws a picture anew, so that nothing of the file itself is ever sent to anybody: no program, and not the place where a photo was taken.

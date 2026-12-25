@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { whyNothing } from '@/modules/explore/helpers/nothing';
-import type { Filters } from '@/modules/explore/types';
+import type { Filters } from '@/modules/explore/types/explore';
 
 const WEDNESDAY = Date.parse('2026-12-23T12:00:00+05:30');
 const why = (filters: Partial<Filters>, city: string | null = null, elsewhere = 0) =>

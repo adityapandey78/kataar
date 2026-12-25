@@ -146,3 +146,24 @@ test('one table is changed by one module; others may read it, and a Map is no ta
     'table holds is changed by several modules: checkout, inventory',
   ]);
 });
+
+test('types stand in the types folder of their module, unless they are read off a value beside them', () => {
+  const file = `${WEB}/modules/event/components/a.tsx`;
+  assert.deepEqual(only(file, 'interface AProps {\n  name: string;\n}\n'), [
+    `${file}: type AProps belongs in the types folder of its module`,
+  ]);
+  assert.equal(only(file, "export type Side = 'left' | 'right';\n").length, 1);
+  assert.deepEqual(only(file, 'type Row = Awaited<ReturnType<typeof rowsOf>>[number];\n'), []);
+  assert.deepEqual(only(`${WEB}/modules/event/types/components.ts`, 'export interface A {}\n'), []);
+  assert.deepEqual(only(`${API}/common/db/schema/a.ts`, 'export type A = string;\n'), []);
+  assert.deepEqual(only(`${WEB}/modules/event/__test__/a.spec.ts`, 'type A = string;\n'), []);
+});
+
+test('no comparison and no case holds a bare word', () => {
+  const file = `${API}/modules/checkout/services/a.ts`;
+  assert.deepEqual(only(file, "if (status === 'paid') {}"), [`${file}: 'paid' needs a constant`]);
+  assert.equal(only(file, "switch (status) {\n  case 'paid':\n}").length, 1);
+  assert.deepEqual(only(file, "if (typeof value === 'string') {}"), []);
+  assert.deepEqual(only(file, 'if (status === CHECKOUT_STATUS.PAID) {}'), []);
+  assert.deepEqual(only(file, "if (name === '') {}"), []);
+});

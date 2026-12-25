@@ -9,6 +9,7 @@ import {
   TICKET_STATUS,
 } from '@kataar/shared';
 import { SIGN } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { standingLines } from '@/common/helpers/standing-lines';
 import { toastFailed, withdraw } from '@/common/helpers/toast';
@@ -19,8 +20,8 @@ import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
 import { type ApiError, isRefusal, NoAnswer } from '@/common/services/api';
-import type { MyTicket } from '@/common/services/my-tickets';
 import type { EventDetails } from '@/common/types/event';
+import type { MyTicket } from '@/common/types/services';
 import { CheckoutLoading } from '@/modules/checkout/components/checkout-loading';
 import { CheckoutScreen } from '@/modules/checkout/components/checkout-screen';
 import {
@@ -46,7 +47,6 @@ import {
   LEFT_WORDS,
   letGoSays,
   paySays,
-  type Problem,
   whyNoOrder,
   whyNotPaid,
 } from '@/modules/checkout/helpers/says';
@@ -59,17 +59,11 @@ import {
   startCheckout,
 } from '@/modules/checkout/services/checkout-api';
 import { payWithRazorpay } from '@/modules/checkout/services/razorpay';
-import type { Checkout, Hold } from '@/modules/checkout/types';
+import type { Problem } from '@/modules/checkout/types/helpers';
+import type { Order } from '@/modules/checkout/types/pages';
 
 /** What the failed toasts are about, so that a new try, or tickets that came after all, takes them back. */
 const BUYING = {};
-
-interface Order {
-  hold: Hold;
-  checkout: Checkout | null;
-  event: EventDetails;
-  clockOffsetMs: number;
-}
 
 export const CheckoutPage = ({
   storeName,
@@ -91,7 +85,7 @@ export const CheckoutPage = ({
   const now = useServerTime(order?.clockOffsetMs ?? 0);
 
   const email = viewer?.email;
-  const exploreHref = useLastExplore() ?? '/explore';
+  const exploreHref = useLastExplore() ?? ROUTE.EXPLORE;
 
   const refresh = useCallback(async () => {
     const hold = await getHold(storeSlug, holdId);

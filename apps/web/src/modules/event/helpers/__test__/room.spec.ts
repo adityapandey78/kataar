@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   askAgainIn,
   isGone,
-  type Known,
   mayBeInside,
   mayEnter,
   missesAfter,
@@ -11,10 +10,13 @@ import {
   roomStep,
   whenRefused,
 } from '@/modules/event/helpers/room';
+import type { RoomKnown } from '@/modules/event/types/helpers';
 
 const NOW = Date.parse('2027-01-02T06:30:00Z');
 const at = (seconds: number) => new Date(NOW + seconds * 1000).toISOString();
-const room = (change: Partial<NonNullable<Known['view']>> = {}): NonNullable<Known['view']> => ({
+const room = (
+  change: Partial<NonNullable<RoomKnown['view']>> = {},
+): NonNullable<RoomKnown['view']> => ({
   state: 'open',
   opensAt: at(-60),
   called: 100,
@@ -23,7 +25,7 @@ const room = (change: Partial<NonNullable<Known['view']>> = {}): NonNullable<Kno
   now: at(0),
   ...change,
 });
-const known = (change: Partial<Known> = {}): Known => ({
+const known = (change: Partial<RoomKnown> = {}): RoomKnown => ({
   asked: true,
   joined: true,
   turnOver: false,
@@ -33,15 +35,15 @@ const known = (change: Partial<Known> = {}): Known => ({
   pace: null,
   ...change,
 });
-const step = (change: Partial<Known>, now = NOW) => roomStep(known(change), now);
+const step = (change: Partial<RoomKnown>, now = NOW) => roomStep(known(change), now);
 const seen = (...samples: [seconds: number, called: number][]) =>
   samples.map(([seconds, called]) => ({ at: NOW + seconds * 1000, called }));
 const opensIn = (seconds: number) => room({ state: 'waiting', opensAt: at(seconds), draw: null });
-const enters = (change: Partial<Known>) => mayEnter(step(change), 100);
+const enters = (change: Partial<RoomKnown>) => mayEnter(step(change), 100);
 /** Answers without a room, one after the other. */
 const after = (...statuses: (number | null)[]) =>
   statuses.reduce<number>((misses, status) => missesAfter(status, misses), 0);
-const inSeconds = (view: Known['view'], chance: number, now = NOW) =>
+const inSeconds = (view: RoomKnown['view'], chance: number, now = NOW) =>
   askAgainIn(view, now, chance) / 1000;
 
 describe('a place that this device has kept', () => {
@@ -125,7 +127,7 @@ describe('coming in', () => {
   });
 
   it('may have happened already for whoever comes back: what they had picked is kept until the page knows', () => {
-    const maybe = (change: Partial<Known>) => mayBeInside(step(change), 100);
+    const maybe = (change: Partial<RoomKnown>) => mayBeInside(step(change), 100);
     expect(
       [
         { asked: false },

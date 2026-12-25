@@ -1,6 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { SEAT_STATUS } from '@/common/constants/inventory.js';
-import type { Tx } from '@/common/db/db.js';
 import {
   eventSeats,
   gaBuckets,
@@ -8,15 +7,10 @@ import {
   holdGaItems,
   ticketTypes,
 } from '@/common/db/schema/index.js';
+import type { Tx } from '@/common/types/db.js';
 import { HELD_TICKETS_BECOME } from '@/modules/inventory/constants/inventory.js';
 import { endBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
-
-// What holds have already taken.
-
-interface HeldSeats {
-  id: string;
-  seatIds: string[];
-}
+import type { HeldSeats } from '@/modules/inventory/types/repositories.js';
 
 /** The seats of these holds that still carry their hold id: a seat re-held by a newer hold is not theirs any more. */
 export const seatsStillHeldBy = (eventId: string, heldSeats: HeldSeats[]) => {

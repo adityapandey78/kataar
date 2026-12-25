@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { suggestionsQuestion } from '@/modules/explore/services/explore-api';
-import type { SuggestionsAnswer } from '@/modules/explore/types';
+import type { SuggestionsAnswer } from '@/modules/explore/types/explore';
 
 /** Somebody who types fast is asked about once per word, and not once per letter. */
 const PAUSE_MS = 150;

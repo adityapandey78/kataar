@@ -1,5 +1,4 @@
 'use client';
-import type { ReactNode } from 'react';
 import { EXPLORE_STATE, GROUP_EVENTS_BY, PERMISSION, SHOW_LIST } from '@kataar/shared';
 import { Amount } from '@/common/components/amount';
 import { CopyButton } from '@/common/components/copy-button';
@@ -17,23 +16,19 @@ import { Strokes } from '@/common/components/strokes';
 import { ActionLink } from '@/common/components/text-button';
 import { Loading, LoadError } from '@/common/components/waiting';
 import { ROLES } from '@/common/constants/roles';
+import { ROUTE } from '@/common/constants/routes';
 import { plural } from '@/common/helpers/format';
 import { firstSale } from '@/common/helpers/order-words';
 import { sellingNow } from '@/common/helpers/show-state';
 import { useAccount } from '@/common/hooks/use-account';
-import { type Question, useAnswer } from '@/common/hooks/use-answer';
-import {
-  type Money,
-  moneyQuestion,
-  type Orders,
-  ordersQuestion,
-  type Show,
-  type Shows,
-  showsQuestion,
-} from '@/common/services/sales';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { moneyQuestion, ordersQuestion, showsQuestion } from '@/common/services/sales';
 import { teamQuestion } from '@/common/services/team';
+import type { Question } from '@/common/types/hooks';
+import type { Money, Orders, Shows } from '@/common/types/services';
 import { NeedsYou } from '@/modules/dashboard/components/needs-you';
 import { AlsoSelling, LeadSale } from '@/modules/dashboard/components/selling-now';
+import type { TopProps } from '@/modules/dashboard/types/pages';
 
 const ROWS = 5;
 const MOST_SELLING = 3;
@@ -164,15 +159,6 @@ const Failures = ({ blocks }: { blocks: Block[] }) => {
   );
 };
 
-interface TopProps {
-  lead: Show | undefined;
-  others: Show[];
-  now: string;
-  noneYet: boolean;
-  /** What did not load. */
-  message: ReactNode;
-}
-
 const Top = ({ lead, others, now, noneYet, message }: TopProps) => {
   if (!lead && !noneYet) {
     return (
@@ -226,9 +212,7 @@ const FirstEvent = () => {
       </div>
       <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
         {mayCreate && <CreateEvent />}
-        {can(PERMISSION.TEAM_MANAGE) && (
-          <ActionLink href="/dashboard/team">Invite your team</ActionLink>
-        )}
+        {can(PERMISSION.TEAM_MANAGE) && <ActionLink href={ROUTE.TEAM}>Invite your team</ActionLink>}
       </div>
     </Stage>
   );
@@ -237,7 +221,7 @@ const FirstEvent = () => {
 const NextShows = ({ shows, now }: Shows) => {
   const { active, can } = useAccount();
   return (
-    <Panel title="Next events" aside={<ActionLink href="/dashboard/shows">All events</ActionLink>}>
+    <Panel title="Next events" aside={<ActionLink href={ROUTE.EVENTS}>All events</ActionLink>}>
       {shows.length === 0 && (
         <NothingYet
           title="Nothing coming up"
@@ -261,10 +245,7 @@ const NextShows = ({ shows, now }: Shows) => {
 const LatestOrders = ({ data }: { data: Orders | null | undefined }) => {
   const first = data && firstSale(data.orders);
   return (
-    <Panel
-      title="Latest orders"
-      aside={<ActionLink href="/dashboard/orders">All orders</ActionLink>}
-    >
+    <Panel title="Latest orders" aside={<ActionLink href={ROUTE.ORDERS}>All orders</ActionLink>}>
       {!data && (
         <Loading what="your latest orders">
           <OrderRowsBlank rows={3} />
@@ -302,7 +283,7 @@ const YoursAfterFees = ({ data }: { data: Money | null | undefined }) => {
         </div>
       ))}
       {data && data.totals.length > 0 && (
-        <ActionLink href="/dashboard/money">See how it adds up</ActionLink>
+        <ActionLink href={ROUTE.MONEY}>See how it adds up</ActionLink>
       )}
     </Panel>
   );

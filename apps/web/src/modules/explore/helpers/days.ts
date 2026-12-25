@@ -1,20 +1,10 @@
 import { addDays, dayParts, todayIn, weekday as weekdayOf } from '@/common/helpers/calendar';
 import { cardDays, FAR_DAYS } from '@/common/helpers/event-days';
 import { eventDate, formatDay } from '@/common/helpers/format';
+import { NAMED_DAY } from '@/modules/explore/constants/filters';
 import { EVENTS_OF_DAY } from '@/modules/explore/helpers/filters';
-import { type Filters, NAMED_DAY, type Results } from '@/modules/explore/types';
-
-export type FoundEvent = Results['events'][number];
-
-export interface DayGroup {
-  /** 'YYYY-MM-DD' in India. Null: what runs already. */
-  day: string | null;
-  /** `day` is a Saturday, and stands for the Sunday after it as well. */
-  isWeekend?: true;
-  events: FoundEvent[];
-  /** How many there are that day, when these are not all of them. */
-  all: number | null;
-}
+import type { Filters, Results } from '@/modules/explore/types/explore';
+import type { DayGroup, DayTitle, FoundEvent } from '@/modules/explore/types/helpers';
 
 /**
  * The days that these pages go through. One that goes on on the next page is still one day, and an event that something new
@@ -49,15 +39,6 @@ export const dayGroups = (pages: Results[], isCut: boolean): DayGroup[] => {
     .map((group, at) => ({ ...group, all: hasMore(group, at) ? group.all : null }))
     .filter(({ events }) => events.length > 0);
 };
-
-export interface DayTitle {
-  /** "26", or nothing for what runs already. */
-  number: string | null;
-  /** "Today", "Saturday" or "On now". */
-  name: string;
-  /** "December", or what "Today" leaves out: "Thursday, December". */
-  more: string;
-}
 
 /** `now` is the server's. */
 export const dayTitle = ({ day, events, isWeekend }: DayGroup, now: string): DayTitle => {

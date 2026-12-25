@@ -6,7 +6,7 @@ import {
   searchText,
   searchTitle,
 } from '@/modules/explore/helpers/search-engines';
-import type { Filters } from '@/modules/explore/types';
+import type { Filters } from '@/modules/explore/types/explore';
 
 const NOW = Date.parse('2026-12-23T12:00:00+05:30');
 const filters = (some: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...some });

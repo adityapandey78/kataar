@@ -7,32 +7,30 @@ import {
   type RefundReason,
   WEBHOOK_ERROR,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { JOURNAL_ENTRY_KIND } from '@/common/constants/ledger.js';
 import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
-import { DB, type Db, oneRow, type Tx } from '@/common/db/db.js';
+import { DB, oneRow } from '@/common/db/db.js';
 import { checkouts, paymentRoutes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BadRequestError, ConflictError } from '@/common/errors/domain-error.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db, Tx } from '@/common/types/db.js';
 import { PAYMENT_EVENT_ACTION } from '@/modules/checkout/constants/checkout.js';
 import { actionForPaymentEvent } from '@/modules/checkout/domain/checkout-lifecycle.js';
 import { readRefundRef } from '@/modules/checkout/domain/refund-attempts.js';
-import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import type { PaymentAttemptEvent, RefundOrder } from '@/modules/checkout/types/services.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { bookingFeePostings, salePostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
-import {
-  type CapturedPayment,
-  InvalidWebhookError,
-  type PaymentEvent,
-  type PaymentProvider,
-  type WebhookHeaders,
-} from '@/modules/payments/providers/payment-provider.js';
-
-type PaymentAttemptEvent = Extract<
+import { InvalidWebhookError } from '@/modules/payments/providers/payment-provider.js';
+import type {
+  CapturedPayment,
   PaymentEvent,
-  { kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED | typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED }
->;
+  PaymentProvider,
+  WebhookHeaders,
+} from '@/modules/payments/types/providers.js';
 
 /**
  * What payment providers report, by webhook or found by reconciliation. A captured payment settles its checkout in one

@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { asc, eq, sql } from 'drizzle-orm';
 import { paidFor } from '@/common/db/booking-payment.js';
-import type { Tx } from '@/common/db/db.js';
 import { reference } from '@/common/db/reference.js';
 import {
   bookings,
@@ -23,11 +22,13 @@ import { describeError } from '@/common/errors/describe-error.js';
 import type { DomainEvent } from '@/common/events/domain-events.js';
 import { MailService } from '@/common/mail/mail.service.js';
 import { plain } from '@/common/mail/plain.js';
+import type { Tx } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
 import { MAIL_REFUSAL } from '@/worker/constants/worker.js';
-import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
+import { bookingEmail } from '@/worker/domain/booking-email.js';
 import { followBookingEvents } from '@/worker/helpers/follow-booking-events.js';
 import { refusalOf } from '@/worker/helpers/mail-refusal.js';
+import type { EmailedBooking } from '@/worker/types/domain.js';
 
 const CONSUMER = 'booking-emails';
 /** Tries for an address the mail server turns away for now (full mailbox); every other buyer waits meanwhile. */

@@ -1,9 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { AUDIT_ACTION } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { ORGANIZER_CHECK_STATE } from '@/common/constants/trust.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { stillSelling } from '@/common/db/event-times.js';
 import {
   auditEvents,
@@ -14,6 +14,8 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { plain } from '@/common/mail/plain.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
@@ -21,8 +23,8 @@ import { GreetingsService } from '@/modules/greetings/services/greetings.service
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 import { ReportsService } from '@/modules/trust/services/reports.service.js';
 import { OPERATOR_COMMAND } from '@/operator/constants/commands.js';
-import type { Command } from '@/operator/domain/command.js';
 import { inWords } from '@/operator/helpers/numbers.js';
+import type { Command } from '@/operator/types/domain.js';
 
 const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type GateSpec, validateGates } from '@/modules/catalog/domain/venue-gates.js';
+import { validateGates } from '@/modules/catalog/domain/venue-gates.js';
+import type { GateSpec } from '@/modules/catalog/types/domain.js';
 
 const gate = (name: string, ...sectionIds: string[]): GateSpec => ({ name, sectionIds });
 const refusal = (...gates: GateSpec[]) => {

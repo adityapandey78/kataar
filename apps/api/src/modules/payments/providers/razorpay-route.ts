@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
-  type BusinessType,
   HTTP_METHOD,
   PAYMENT_PROVIDER,
   PAYOUT_ACCOUNT_STATUS,
@@ -14,45 +13,15 @@ import {
   PaymentProviderError,
   readResponse,
 } from '@/modules/payments/providers/payment-provider.js';
-import {
-  callRazorpay,
-  type RazorpayCredentials,
-  unixSeconds,
-} from '@/modules/payments/providers/razorpay-api.js';
-
-export interface BankAccount {
-  holderName: string;
-  accountNumber: string;
-  ifsc: string;
-}
-
-export interface NewLinkedAccount extends BankAccount {
-  /** Ours: Razorpay keeps one account per reference. */
-  reference: string;
-  legalName: string;
-  businessType: BusinessType;
-  pan: string;
-}
-
-export interface LinkedAccount {
-  accountId: string;
-  productId: string;
-  status: PayoutAccountStatus;
-}
-
-export interface TransferRequest {
-  /** Names this payout at Razorpay: asking again under the same name never pays twice. */
-  payoutId: string;
-  accountId: string;
-  amountMinor: number;
-  currency: string;
-  /** When the payout was written down: no transfer of it can be older. */
-  since: Date;
-}
-
-export type TransferAnswer =
-  | { outcome: typeof TRANSFER_OUTCOME.SENT; transferId: string }
-  | { outcome: typeof TRANSFER_OUTCOME.REFUSED; reason: string };
+import { callRazorpay, unixSeconds } from '@/modules/payments/providers/razorpay-api.js';
+import type {
+  BankAccount,
+  LinkedAccount,
+  NewLinkedAccount,
+  RazorpayCredentials,
+  TransferAnswer,
+  TransferRequest,
+} from '@/modules/payments/types/providers.js';
 
 const product = z.object({ id: z.string(), activation_status: z.string() });
 const linkedAccount = z.object({ id: z.string(), product_config: product });

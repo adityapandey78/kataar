@@ -2,15 +2,18 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { MEDIA_FILE_STATUS, MEDIA_KIND, type MediaKind } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { UNUSED_FILE_MS } from '@/common/constants/media.js';
-import { DB, type Db, type Tx } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
 import { retryDelayMs } from '@/worker/domain/retry.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
+import type { Checked, FileWork, Queue, Queued } from '@/worker/types/services.js';
 
 const IDLE_MS = 500;
 /** Also ends a file that stops the worker each time it is opened. */
@@ -18,28 +21,10 @@ const MAX_TRIES = 8;
 /** Until somebody else may be there who can check it. */
 const ELSEWHERE_MS = 60_000;
 
-/** Two tables with the same columns, one for each kind. */
-type Queue = typeof mediaQueue;
 const QUEUES: Readonly<Record<MediaKind, Queue>> = {
   [MEDIA_KIND.PICTURE]: mediaQueue,
   [MEDIA_KIND.VIDEO]: videoQueue as unknown as Queue,
 };
-type Queued = Queue['$inferSelect'];
-type Problem = NonNullable<(typeof mediaFiles.$inferSelect)['problem']>;
-/** Why it is refused, or what the event's page has to know of it. */
-export type Checked =
-  { problem: Problem } | { problem: null; width: number; height: number; seconds?: number };
-
-/** What there is to do for one kind of file. */
-export interface FileWork {
-  kind: MediaKind;
-  /** Longer than one takes. A worker that dies with one in hand leaves it to the next one after this. */
-  leaseMs: number;
-  /** Looks at a file that arrived, and publishes what comes of it in this folder. Null: not on this machine, which only deletes. */
-  check: ((id: string, folder: string) => Promise<Checked>) | null;
-  /** Whether something shows it. */
-  isUsed(tx: Tx, id: string): Promise<boolean>;
-}
 
 /**
  * Checks the files that arrived, one after another, and deletes those that nobody uses. Of the organizations that wait, the one

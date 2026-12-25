@@ -17,7 +17,8 @@ import type {
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
+import { MailService } from '@/common/mail/mail.service.js';
+import type { MailMessage } from '@/common/types/mail.js';
 import { ENV } from '@/config/env.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';

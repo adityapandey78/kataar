@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DayGroup } from '@/modules/explore/helpers/days';
 import { monthChoices, monthGroups, monthOf, stripsOf } from '@/modules/explore/helpers/months';
+import type { DayGroup } from '@/modules/explore/types/helpers';
 
 const TODAY = '2026-12-24';
 const event = (id: string, startsAt: string, more: object = {}) =>

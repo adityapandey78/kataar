@@ -1,28 +1,14 @@
 import { inArray, sql } from 'drizzle-orm';
-import type { HolderMailKind, MailKind, PersonMailKind } from '@/common/constants/mails.js';
-import type { Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
 import { bookings, holds, mailQueue } from '@/common/db/schema/index.js';
 import { someone } from '@/common/db/someone.js';
-
-type NewMail = { orgId: string; eventId?: string; reportId?: string } & (
-  | { kind: Exclude<MailKind, PersonMailKind> }
-  | { kind: PersonMailKind; eventId: string; userId: string; moveId?: string }
-);
+import type { Tx } from '@/common/types/db.js';
+import type { NewMail, ToHolders } from '@/common/types/mail.js';
 
 /** Has the worker send mails about a change, in the transaction of the change: either both happen or neither. */
 export const queueMail = async (tx: Tx, now: Date, ...mails: NewMail[]): Promise<void> => {
   await tx.insert(mailQueue).values(mails.map((mail) => ({ ...mail, dueAt: now })));
 };
-
-interface ToHolders {
-  kind: HolderMailKind;
-  orgId: string;
-  eventId: string;
-  moveId?: string;
-  /** Whose buyers hear of it: also those of a pass for its whole series, or those alone. Left out: its own. */
-  buyersOf?: string[];
-}
 
 /** One mail for everybody who has such tickets, and whom we can write to. */
 export const queueMailToHolders = async (

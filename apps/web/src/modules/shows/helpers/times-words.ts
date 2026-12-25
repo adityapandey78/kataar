@@ -1,9 +1,8 @@
 import { eventDate, formatDayTime } from '@/common/helpers/format';
-import type { Show } from '@/common/services/sales';
+import type { Show } from '@/common/types/services';
 import { SALES_END } from '@/modules/shows/constants/form';
 import { salesEndKind } from '@/modules/shows/helpers/form-times';
-
-type Times = Pick<Show, 'startsAt' | 'endsAt' | 'salesEndAt'>;
+import type { Times } from '@/modules/shows/types/helpers';
 
 /** Every time of an event beside its start, for whoever organizes it. */
 export const timesWords = (show: Times & Pick<Show, 'venue'>, doorsAt: string | null): string => {

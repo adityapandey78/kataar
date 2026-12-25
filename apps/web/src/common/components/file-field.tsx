@@ -1,26 +1,10 @@
 'use client';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Beneath } from '@/common/components/field';
 import { Cross } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { UPLOAD_STEP } from '@/common/constants/progress';
-import type { FileUpload } from '@/common/hooks/use-file-upload';
-import type { Progress } from '@/common/services/send-file';
-
-interface Props {
-  label: string;
-  /** "Choose a video" */
-  choose: string;
-  /** Media types, as in `accept`. */
-  types: readonly string[];
-  hint: ReactNode;
-  upload: FileUpload;
-  doing: Record<Progress['step'], string>;
-  /** As it is now, to stand beside the words. */
-  children?: ReactNode;
-  /** What else can be done with it, while nothing is on its way. */
-  aside?: ReactNode;
-}
+import type { FileFieldProps } from '@/common/types/components';
 
 /** A file that is chosen, or dropped on it, and how far it is. */
 export const FileField = ({
@@ -32,7 +16,7 @@ export const FileField = ({
   doing,
   children,
   aside,
-}: Props) => {
+}: FileFieldProps) => {
   const id = useId();
   const [over, setOver] = useState(false);
   const share = progress?.step === UPLOAD_STEP.SENDING ? progress.share : 1;

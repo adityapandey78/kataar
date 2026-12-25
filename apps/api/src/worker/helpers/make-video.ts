@@ -1,18 +1,18 @@
 import { open, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { isTooLong, MAX_VIDEO_SECONDS, VIDEO_PROBLEM, type VideoProblem } from '@kataar/shared';
+import { isTooLong, MAX_VIDEO_SECONDS, VIDEO_PROBLEM } from '@kataar/shared';
 import { MAX_VIDEO_PIXELS } from '@/common/constants/media.js';
-import { PROGRAM_FAILURE, STREAM_KIND, type VideoContainer } from '@/worker/constants/worker.js';
 import {
-  containerOf,
-  DECODERS,
   type HdrTransfer,
-  judgeVideo,
-  type Probe,
-} from '@/worker/domain/video-file.js';
+  PROGRAM_FAILURE,
+  STREAM_KIND,
+  type VideoContainer,
+} from '@/worker/constants/worker.js';
+import { containerOf, DECODERS, judgeVideo } from '@/worker/domain/video-file.js';
 import { ProgramFailed, runProgram } from '@/worker/helpers/run-program.js';
-import type { VideoTools } from '@/worker/helpers/video-tools.js';
+import type { Probe } from '@/worker/types/domain.js';
+import type { MadeVideo, Options, VideoTools } from '@/worker/types/helpers.js';
 
 /** The longer and the shorter side of what we make: 720p, either way up. */
 const LONG = 1_280;
@@ -23,17 +23,6 @@ const MAX_MADE_BYTES = 40 * 1024 * 1024;
 const MEMORY_MB = 1_000;
 /** Of the processor, on all its cores together. The worker ends it long before, unless the worker itself was killed. */
 const MOST_WORK_SECONDS = 3_600;
-
-export type MadeVideo =
-  | { problem: VideoProblem }
-  | { problem: null; width: number; height: number; seconds: number; video: Buffer; still: Buffer };
-
-interface Options {
-  tools: VideoTools;
-  /** Ends the work, however far it is. */
-  signal: AbortSignal;
-  memoryMb?: number;
-}
 
 /**
  * Makes a video anew from `source`, a file on this machine, so that nothing of the file itself is ever sent to anybody: no second track, and not the place where it was filmed.

@@ -13,17 +13,18 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
-import type { Tx } from '@/common/db/db.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
-import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
+import { vacanciesOf } from '@/common/db/free-places.js';
 import { stands, waiting } from '@/common/db/hold-size.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
 import { bookings, events, holds, ticketWaits } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { queueMail } from '@/common/mail/queue-mail.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx, Vacancy } from '@/common/types/db.js';
 import {
   HEAD_START_MS,
   keepWatch,
@@ -31,9 +32,9 @@ import {
   mayHear,
   ONCE_IN_MS,
   restedPlaces,
-  type Watch,
 } from '@/worker/domain/places-back.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
+import type { Watch } from '@/worker/types/domain.js';
 
 /**
  * Tells people who wait for a sold out event that places came back. It counts, and nobody reports to it: holding and giving back

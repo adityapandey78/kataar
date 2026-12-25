@@ -21,10 +21,11 @@ import {
   signNote,
 } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
+import type { Clock } from '@/common/types/clock.js';
 import type { Buyer } from '@/common/types/principal.js';
 import { ENV, type Env } from '@/config/env.js';
 import {

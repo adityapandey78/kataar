@@ -15,29 +15,13 @@ import { Loading, LoadError } from '@/common/components/waiting';
 import { MOUSE } from '@/common/constants/keyboard';
 import { BUTTON_SIZE, LOADER_BOX } from '@/common/constants/looks';
 import { SOUND } from '@/common/constants/sounds';
-import {
-  between,
-  type Camera,
-  fit,
-  keepInside,
-  MAX_SCALE,
-  toMap,
-  type View,
-  zoomAt,
-} from '@/common/helpers/camera';
+import { between, fit, keepInside, MAX_SCALE, toMap, zoomAt } from '@/common/helpers/camera';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
-import {
-  boxAround,
-  cornersOf,
-  hit,
-  nearestSeats,
-  type PlacedSection,
-  type Point,
-  stageBox,
-} from '@/common/helpers/seat-geometry';
+import { boxAround, cornersOf, hit, nearestSeats, stageBox } from '@/common/helpers/seat-geometry';
 import { play } from '@/common/helpers/sound';
 import type { EventSection } from '@/common/types/event';
+import type { Camera, PlacedSection, Point, View } from '@/common/types/helpers';
 import {
   BUTTON_ZOOM,
   CLOSE_UP,
@@ -49,19 +33,8 @@ import {
   TAP_SLOP,
 } from '@/modules/event/constants/seat-map';
 import { MAP_PRESS, MAP_STATUS, SEAT_STATE } from '@/modules/event/constants/seats';
-import type { VenueMapScene } from '@/modules/event/helpers/venue-map-scene';
-import type { VenueMapData } from '@/modules/event/types';
-
-type Target =
-  | { does: typeof MAP_PRESS.NOTHING | typeof MAP_PRESS.ZOOM_IN }
-  | { does: typeof MAP_PRESS.OPEN_SECTION; sectionId: string }
-  | {
-      does: typeof MAP_PRESS.PICK | typeof MAP_PRESS.EXPLAIN;
-      index: number;
-      mine: boolean;
-      free: boolean;
-      label: string;
-    };
+import type { Target, VenueMapProps } from '@/modules/event/types/components';
+import type { VenueMapScene } from '@/modules/event/types/helpers';
 
 const CURSORS: Record<Target['does'], string> = {
   [MAP_PRESS.NOTHING]: 'cursor-default',
@@ -75,25 +48,6 @@ const WHOLE = 1.02;
 
 const NO_SECTIONS: PlacedSection[] = [];
 
-interface Props {
-  /** Null while it loads. Its place is there from the start, so that the list below never moves. */
-  map: VenueMapData | null;
-  /** Why it did not come. */
-  error: string | null;
-  onRetry(): unknown;
-  sections: EventSection[];
-  /** Whether it is known which seats are free. While it is not, the map shows none as taken, and does not explain what that looks like. */
-  known: boolean;
-  /** Whether seats can be picked now; the map can be looked around either way. */
-  canChoose: boolean;
-  /** What to say when a free seat is tapped but cannot be chosen yet. */
-  whyNot: string | null;
-  /** Set when the buyer is at the ticket limit. */
-  limit: number | null;
-  onToggleSeat(index: number): void;
-  onStandingSection(id: string): void;
-}
-
 /** The whole venue, for eyes and fingers. Everything it does can also be done from the section list, by keyboard and screen reader. */
 export const VenueMap = ({
   map,
@@ -106,7 +60,7 @@ export const VenueMap = ({
   limit,
   onToggleSeat,
   onStandingSection,
-}: Props) => {
+}: VenueMapProps) => {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<VenueMapScene>(null);
   const [status, setStatus] = useState<

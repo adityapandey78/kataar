@@ -5,18 +5,10 @@ import { answerPress } from '@/common/helpers/early-press';
 import { SetChips } from '@/modules/explore/components/set-chips';
 import { setFilters } from '@/modules/explore/helpers/filters';
 import { whyNothing } from '@/modules/explore/helpers/nothing';
-import type { Counts, Filters } from '@/modules/explore/types';
-
-interface Props {
-  filters: Filters;
-  city: string | null;
-  counts: Counts;
-  now: string;
-  onChange(next: Filters): void;
-}
+import type { NothingFoundProps } from '@/modules/explore/types/components';
 
 /** Why there is nothing, and the ways out. */
-export const NothingFound = ({ filters, city, counts, now, onChange }: Props) => {
+export const NothingFound = ({ filters, city, counts, now, onChange }: NothingFoundProps) => {
   const { title, text, ways, pickOne } = whyNothing(filters, city, counts, Date.parse(now));
   return (
     <div className="pt-6 pb-10 lg:pt-10">

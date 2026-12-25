@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
 import {
   alongWith as alongIn,
   assertDatesFit,
@@ -10,6 +9,7 @@ import {
   lastOf,
   MOST_SEATS_AT_ONCE,
 } from '@/modules/catalog/domain/series.js';
+import type { EventTimes } from '@/modules/catalog/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
 const alongWith = (other: EventTimes, before: EventTimes, after: EventTimes) =>

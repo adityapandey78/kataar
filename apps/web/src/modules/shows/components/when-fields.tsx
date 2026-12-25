@@ -1,18 +1,12 @@
 import { useId } from 'react';
-import type { HourCycle } from '@kataar/shared';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { TextButton } from '@/common/components/text-button';
 import { addDays, addMonths, todayIn } from '@/common/helpers/calendar';
 import { SeriesFields } from '@/modules/shows/components/series-fields';
 import { TIMES_SHAPE, type TimesShape } from '@/modules/shows/constants/form';
-import {
-  endTimeOf,
-  lastDayPossible,
-  type TimesForm,
-  USUAL_HOURS,
-} from '@/modules/shows/helpers/form-times';
+import { endTimeOf, lastDayPossible, USUAL_HOURS } from '@/modules/shows/helpers/form-times';
 import { withFirstDay } from '@/modules/shows/helpers/series-form';
-import type { StepProps } from '@/modules/shows/types';
+import type { WhenFieldsProps } from '@/modules/shows/types/components';
 
 const MONTHS_AHEAD = 24;
 
@@ -36,15 +30,15 @@ const SHAPES: { shape: TimesShape; name: string; help: string }[] = [
 
 const PAIR = 'grid items-start gap-5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]';
 
-interface Props extends StepProps {
-  form: TimesForm;
-  hourCycle: HourCycle;
-  /** It is part of a series already: one of its dates, or the pass for all of them. Or it is on sale, and is only moved. */
-  inSeries: boolean;
-}
-
 /** When it starts and ends, and when people may come in. */
-export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeries }: Props) => {
+export const WhenFields = ({
+  form,
+  errors,
+  change,
+  leaveField,
+  hourCycle,
+  inSeries,
+}: WhenFieldsProps) => {
   const id = useId();
   const today = todayIn();
   const { shape } = form;

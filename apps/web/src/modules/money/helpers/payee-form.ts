@@ -6,13 +6,13 @@ import {
   IFSC_PATTERN,
   PAN_PATTERN,
 } from '@kataar/shared';
-import type { Bank, Payee } from '@/modules/money/services/payouts-api';
+import type { Problems } from '@/modules/money/types/helpers';
+import type { Bank, Payee } from '@/modules/money/types/services';
 
 export const EMPTY_BANK = { holderName: '', accountNumber: '', accountAgain: '', ifsc: '' };
 export const EMPTY_PAYEE = { ...EMPTY_BANK, businessType: '', legalName: '', pan: '' };
 export type BankForm = typeof EMPTY_BANK;
 export type PayeeForm = typeof EMPTY_PAYEE;
-export type Problems<T> = Partial<Record<keyof T, string>>;
 
 export const BUSINESS_NAMES: Readonly<Record<BusinessType, string>> = {
   [BUSINESS_TYPE.INDIVIDUAL]: 'One person',

@@ -1,18 +1,6 @@
-import type { ApiDocument, Operation, Schema } from '@/modules/docs/types';
-
-export interface Call extends Operation {
-  method: string;
-  path: string;
-}
-
-/** One line of a table of fields, with the fields inside it. */
-export interface FieldLine {
-  name: string;
-  type: string;
-  required: boolean;
-  description?: string;
-  inside: FieldLine[];
-}
+import { JSON_TYPE } from '@/modules/docs/constants/openapi';
+import type { ApiDocument, Schema } from '@/modules/docs/types/docs';
+import type { Call, FieldLine } from '@/modules/docs/types/helpers';
 
 /** The calls under what they are about, in the order the API lists them. */
 export const groupCalls = ({ paths }: ApiDocument): [string, Call[]][] => {
@@ -49,7 +37,7 @@ const objectIn = (schema: Schema, named: Record<string, Schema>): Schema => {
   if (whole.items) {
     return objectIn(whole.items, named);
   }
-  const [only, ...others] = whole.anyOf?.filter(({ type }) => type !== 'null') ?? [];
+  const [only, ...others] = whole.anyOf?.filter(({ type }) => type !== JSON_TYPE.NULL) ?? [];
   return only && others.length === 0 ? objectIn(only, named) : whole;
 };
 
@@ -75,15 +63,15 @@ export const typeInWords = (schema: Schema, named: Record<string, Schema>): stri
     return anyOf.map((one) => typeInWords(one, named)).join(' or ');
   }
   switch (type) {
-    case 'string':
+    case JSON_TYPE.STRING:
       return STRINGS[format ?? ''] ?? (maxLength ? `text, up to ${maxLength}` : 'text');
-    case 'integer':
+    case JSON_TYPE.INTEGER:
       return `whole number${rangeOf(minimum, maximum)}`;
-    case 'number':
+    case JSON_TYPE.NUMBER:
       return `number${rangeOf(minimum, maximum)}`;
-    case 'array':
+    case JSON_TYPE.ARRAY:
       return `list of ${items ? typeInWords(items, named) : 'anything'}${maxItems ? `, up to ${maxItems}` : ''}`;
-    case 'boolean':
+    case JSON_TYPE.BOOLEAN:
       return 'true | false';
     case undefined:
       return 'anything';

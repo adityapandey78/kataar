@@ -1,10 +1,9 @@
-import type { Told } from '@/common/components/notice';
-import type { PlacedSection } from '@/common/helpers/seat-geometry';
+import type { Told } from '@/common/types/components';
 import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types/event';
-import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
-import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
-import type { BatchList } from '@/modules/event/helpers/batches';
-import type { Report } from '@/modules/event/helpers/report';
+import type { PlacedSection } from '@/common/types/helpers';
+import type { ROOM_STEP } from '@/modules/event/constants/waiting-room';
+import type { DatesOfEvent } from '@/modules/event/types/components';
+import type { BatchList, Report } from '@/modules/event/types/helpers';
 
 // The contract between how the event page looks (components) and what it does (pages/event-page.tsx, which owns data,
 // session and network). A component keeps only visual state, such as an open sheet.

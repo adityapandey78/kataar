@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REPORT_ANSWERS } from '@/common/constants/trust.js';
-import { type Told, trustMail } from '@/worker/domain/trust-mail.js';
+import { trustMail } from '@/worker/domain/trust-mail.js';
+import type { Told } from '@/worker/types/domain.js';
 
 const event: NonNullable<Told['event']> = {
   id: 'e1',

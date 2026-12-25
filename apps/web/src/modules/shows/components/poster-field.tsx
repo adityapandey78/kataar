@@ -1,24 +1,11 @@
-import { type Picture, PICTURE_TYPES } from '@kataar/shared';
+import { PICTURE_TYPES } from '@kataar/shared';
 import { FileField } from '@/common/components/file-field';
 import { Trash } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
 import { UPLOAD_STEP } from '@/common/constants/progress';
 import { isSmall, SHARP_FROM } from '@/common/helpers/poster-fit';
-import type { FileUpload } from '@/common/hooks/use-file-upload';
-
-interface Props {
-  label?: string;
-  /** Left out: what a poster has to be like. */
-  hint?: string;
-  /** What the poster is drawn from without a picture. */
-  seed: string;
-  /** Left out: nothing is printed on the drawing. */
-  name?: string;
-  picture: Picture | null;
-  upload: FileUpload;
-  onTakeAway(): void;
-}
+import type { PosterFieldProps } from '@/modules/shows/types/components';
 
 /** The poster as it is, and the way to an own one. */
 export const PosterField = ({
@@ -29,7 +16,7 @@ export const PosterField = ({
   picture,
   upload,
   onTakeAway,
-}: Props) => {
+}: PosterFieldProps) => {
   return (
     <FileField
       label={label}

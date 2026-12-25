@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import type { Mark } from '@/common/components/moods';
 import { TextButton } from '@/common/components/text-button';
 import { Toasts } from '@/common/components/toasts';
 import { toast, toastFailed, undo } from '@/common/helpers/toast';
+import type { Mark } from '@/common/types/components';
 import '@/stories/stories.css';
 
 export default { title: 'Toasts' } satisfies Meta;

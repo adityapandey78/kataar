@@ -1,12 +1,6 @@
 import { TICKET_STATUS } from '@kataar/shared';
-import type { Ticket } from '@/modules/tickets/types';
-
-export type MovedOrder = NonNullable<Ticket['moved']> & {
-  bookingId: string;
-  tickets: number;
-  /** All of its tickets together, for all of its money. Not what was paid to the organizer: that is not here to send back. */
-  canReturn: boolean;
-};
+import type { MovedOrder } from '@/modules/tickets/types/helpers';
+import type { Ticket } from '@/modules/tickets/types/tickets';
 
 /** The orders that somebody bought before their event was moved. `tickets` are those of one event. */
 export const movedOrders = (tickets: Ticket[], now: number): MovedOrder[] => {

@@ -16,10 +16,9 @@ import {
 } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
-import type { AuditActor } from '@/common/audit/audit.types.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { PERSON_KIND } from '@/common/constants/people.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneRow } from '@/common/db/db.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
 import {
@@ -32,6 +31,9 @@ import {
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { AuditActor } from '@/common/types/audit.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { ENV, type Env } from '@/config/env.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';

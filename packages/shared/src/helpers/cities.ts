@@ -1,13 +1,5 @@
 import { CITIES_BY_STATE } from '../constants/cities.ts';
-
-export interface City {
-  name: string;
-  state: string;
-  /** What an event's own city can say when it is here. */
-  places: readonly string[];
-  /** Everything that people call it, its places too. */
-  names: readonly string[];
-}
+import type { City } from '../types/helpers.ts';
 
 export const CITIES: readonly City[] = Object.entries(CITIES_BY_STATE).flatMap(([state, cities]) =>
   Object.entries(cities).map(([name, { places = [name], also = [] }]) => ({

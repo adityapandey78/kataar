@@ -21,14 +21,15 @@ import { Tabs } from '@/common/components/tabs';
 import { ActionLink, TextButton } from '@/common/components/text-button';
 import { BUTTON_SIZE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
+import { ROUTE } from '@/common/constants/routes';
 import { LOGGED_OUT } from '@/common/helpers/account-says';
-import type { Says } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { signOut, switchOrganization } from '@/common/services/account';
+import type { Says } from '@/common/types/helpers';
 import { switched } from '@/modules/dashboard/helpers/says';
 
-const CREATE = '/dashboard/shows/new';
+const CREATE = ROUTE.NEW_EVENT;
 
 const BAR =
   'relative z-10 mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-4 px-5 lg:gap-x-10 lg:px-10';
@@ -40,14 +41,14 @@ export const TopBar = () => {
   const { active, can } = useAccount();
   const pathname = usePathname();
   const pages = [
-    { href: '/dashboard', name: 'Today', icon: Calendar, shown: true },
-    { href: '/dashboard/shows', name: 'Events', icon: Poster, shown: true },
-    { href: '/dashboard/orders', name: 'Orders', icon: Receipt, shown: can(PERMISSION.ORDER_READ) },
-    { href: '/dashboard/money', name: 'Money', icon: Rupee, shown: can(PERMISSION.ORDER_READ) },
-    { href: '/dashboard/team', name: 'Team', icon: People, shown: can(PERMISSION.TEAM_MANAGE) },
+    { href: ROUTE.DASHBOARD, name: 'Today', icon: Calendar, shown: true },
+    { href: ROUTE.EVENTS, name: 'Events', icon: Poster, shown: true },
+    { href: ROUTE.ORDERS, name: 'Orders', icon: Receipt, shown: can(PERMISSION.ORDER_READ) },
+    { href: ROUTE.MONEY, name: 'Money', icon: Rupee, shown: can(PERMISSION.ORDER_READ) },
+    { href: ROUTE.TEAM, name: 'Team', icon: People, shown: can(PERMISSION.TEAM_MANAGE) },
   ].filter(({ shown }) => shown);
   const isOpen = (href: string) =>
-    href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+    href === ROUTE.DASHBOARD ? pathname === href : pathname.startsWith(href);
 
   return (
     <header className={BAR}>
@@ -57,7 +58,7 @@ export const TopBar = () => {
       >
         Skip to content
       </a>
-      <Link href="/dashboard" className={NAME}>
+      <Link href={ROUTE.DASHBOARD} className={NAME}>
         <span data-cut="" className="truncate py-1">
           {active.name}
         </span>
@@ -145,7 +146,7 @@ const AccountMenu = () => {
                   className="gap-3 text-left"
                   onClick={() =>
                     leaveTo(
-                      '/dashboard',
+                      ROUTE.DASHBOARD,
                       () => switchOrganization(id),
                       switched(name, active.name),
                       id,
@@ -158,13 +159,13 @@ const AccountMenu = () => {
               </li>
             ))}
             <li>
-              <ActionLink href="/dashboard/settings" className="gap-3" onClick={close}>
+              <ActionLink href={ROUTE.SETTINGS} className="gap-3" onClick={close}>
                 <Settings />
                 Settings
               </ActionLink>
             </li>
             <li>
-              <ActionLink href="/welcome" className="gap-3">
+              <ActionLink href={ROUTE.WELCOME} className="gap-3">
                 <Plus />
                 Add an organization
               </ActionLink>

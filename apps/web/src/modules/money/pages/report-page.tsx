@@ -22,21 +22,12 @@ import { showNamesQuestion } from '@/common/services/sales';
 import { DayStrokes, DayStrokesBlank } from '@/modules/money/components/day-strokes';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { ShowMoney } from '@/modules/money/components/show-money';
-import {
-  daysOf,
-  PERIODS,
-  readReport,
-  type ReportFilters,
-  reportPath,
-} from '@/modules/money/helpers/period';
+import { daysOf, PERIODS, readReport, reportPath } from '@/modules/money/helpers/period';
 import { downloadSays, whyNoFile } from '@/modules/money/helpers/says';
 import { dayName, strokesOf } from '@/modules/money/helpers/strokes';
-import {
-  downloadOrders,
-  type Period,
-  type Report,
-  reportQuestion,
-} from '@/modules/money/services/report-api';
+import { downloadOrders, reportQuestion } from '@/modules/money/services/report-api';
+import type { ReportFilters } from '@/modules/money/types/helpers';
+import type { Period, Report } from '@/modules/money/types/services';
 
 const go = (filters: ReportFilters) => window.history.replaceState(null, '', reportPath(filters));
 

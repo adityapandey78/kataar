@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RefundReason, RefundStatus, VisibleCheckoutStatus } from '@kataar/shared';
 import { checkoutState } from '@/modules/checkout/helpers/checkout-state';
 import { refundWords } from '@/modules/checkout/helpers/refund-words';
-import type { Checkout, Hold } from '@/modules/checkout/types';
+import type { Checkout, Hold } from '@/modules/checkout/types/checkout';
 
 const hold = (status: Hold['status']) => ({ status }) as Hold;
 const checkout = (status: VisibleCheckoutStatus) =>

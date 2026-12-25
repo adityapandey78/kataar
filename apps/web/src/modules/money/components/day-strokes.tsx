@@ -1,7 +1,9 @@
 'use client';
 import { type CSSProperties, useState } from 'react';
 import { Strokes } from '@/common/components/strokes';
-import { bestOf, type Stroke } from '@/modules/money/helpers/strokes';
+import { MOUSE } from '@/common/constants/keyboard';
+import { bestOf } from '@/modules/money/helpers/strokes';
+import type { Stroke } from '@/modules/money/types/helpers';
 import '@/modules/money/money.css';
 
 /** The queue motif as a chart: a stroke per day, as tall as its tickets. One is chosen and named in full above them. */
@@ -33,7 +35,7 @@ export const DayStrokes = ({ strokes }: { strokes: Stroke[] }) => {
           value={chosen}
           onChange={(event) => choose(Number(event.target.value))}
           onPointerMove={({ pointerType, currentTarget, clientX }) => {
-            if (pointerType !== 'mouse') {
+            if (pointerType !== MOUSE) {
               return;
             }
             const { left, width } = currentTarget.getBoundingClientRect();

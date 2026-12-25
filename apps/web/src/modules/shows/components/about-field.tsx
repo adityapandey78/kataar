@@ -1,15 +1,9 @@
 import { MAX_EVENT_DESCRIPTION } from '@kataar/shared';
 import { TextArea } from '@/common/components/field';
-
-interface Props {
-  value: string;
-  error?: string | null;
-  onChange(words: string): void;
-  onBlur?(): void;
-}
+import type { AboutFieldProps } from '@/modules/shows/types/components';
 
 /** What buyers read about an event, with how much room is left. */
-export const AboutField = ({ value, error, onChange, onBlur }: Props) => {
+export const AboutField = ({ value, error, onChange, onBlur }: AboutFieldProps) => {
   return (
     <TextArea
       label="About, optional"

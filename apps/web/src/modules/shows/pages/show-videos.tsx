@@ -3,32 +3,21 @@ import { EVENT_STATUS, GREETING_STATE } from '@kataar/shared';
 import { LoadError } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
-import type { Sales } from '@/common/services/sales';
 import { GreetingsPanel } from '@/modules/shows/components/greetings-panel';
 import { VideoPanel } from '@/modules/shows/components/video-panel';
-import type { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { setupQuestion, type WhichDates } from '@/modules/shows/services/shows-api';
+import { setupQuestion } from '@/modules/shows/services/shows-api';
 import {
   askGreeting,
   changeGreeting,
   changeVideo,
   greetingsQuestion,
   removeGreeting,
-  type VideoChange,
 } from '@/modules/shows/services/videos-api';
+import type { ShowVideosProps } from '@/modules/shows/types/pages';
+import type { VideoChange, WhichDates } from '@/modules/shows/types/services';
 
 /** The worker needs about as long as the video lasts. */
 const PREPARING_MS = 4_000;
-
-interface Props {
-  show: Pick<Sales['show'], 'id' | 'name' | 'status'>;
-  performers: Sales['performers'];
-  /** Not once it is cancelled. */
-  mayChange: boolean;
-  /** It is over or cancelled. */
-  hasEnded: boolean;
-  ask: ReturnType<typeof useWhichDates>['ask'];
-}
 
 /** The part of an event's page about its videos, for whoever may change events. A draft gets its own video in its form. */
 export const ShowVideos = ({
@@ -37,7 +26,7 @@ export const ShowVideos = ({
   mayChange,
   hasEnded,
   ask,
-}: Props) => {
+}: ShowVideosProps) => {
   const { account } = useAccount();
   const setup = useAnswer(setupQuestion(id), { fresh: true });
   const onStage = performers.map((one) => `${one.id} ${one.name}`).join();

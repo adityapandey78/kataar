@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { FirstPage } from '@/modules/landing/pages/first-page';
-import type { DemoPeople } from '@/modules/landing/types';
+import type { DemoPeople } from '@/modules/landing/types/landing';
 
 export const metadata: Metadata = {
   title: { absolute: 'Kataar: find an event, or sell tickets for yours' },

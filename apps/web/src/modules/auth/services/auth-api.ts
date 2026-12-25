@@ -1,7 +1,8 @@
-import { AUTH_ERROR, HTTP_METHOD, type OrgRole } from '@kataar/shared';
+import { AUTH_ERROR, HTTP_METHOD } from '@kataar/shared';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { api, authPost, isRefusal } from '@/common/services/api';
 import { authClient, orThrow } from '@/common/services/auth-client';
+import type { Invitation } from '@/modules/auth/types/services';
 
 export const sendCode = (email: string) =>
   authPost('/email-otp/send-verification-otp', { email, type: 'sign-in' });
@@ -16,12 +17,6 @@ export const requestPasswordReset = (email: string) =>
 export const resetPassword = (token: string, newPassword: string) =>
   authPost('/reset-password', { token, newPassword });
 
-export interface Invitation {
-  id: string;
-  role: OrgRole;
-  organizationName: string;
-  inviterEmail: string;
-}
 const FOR_SOMEBODY_ELSE = AUTH_ERROR.INVITED_SOMEBODY_ELSE;
 /** Some answers are final: it is for somebody else, or over. What only failed to load is asked for again. */
 export const invitationQuestion = (person: string, id: string) => ({

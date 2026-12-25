@@ -1,5 +1,5 @@
 'use client';
-import { type Dispatch, type SetStateAction, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import {
   MAX_ADDRESS,
   MAX_SECTION_NAME,
@@ -15,7 +15,6 @@ import { Notice } from '@/common/components/notice';
 import { TextButton } from '@/common/components/text-button';
 import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { formatCount } from '@/common/helpers/format';
-import type { Errors } from '@/modules/shows/helpers/event-form';
 import { sectionRemoved } from '@/modules/shows/helpers/says';
 import {
   cityOptions,
@@ -23,28 +22,14 @@ import {
   newSection,
   nextKey,
   putSectionBack,
-  rowSizes,
   rowsInWords,
-  type SectionForm,
+  rowSizes,
   totalPlaces,
-  type VenueForm,
 } from '@/modules/shows/helpers/venue-form';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
+import type { NewVenueProps, SectionProps } from '@/modules/shows/types/components';
+import type { SectionForm } from '@/modules/shows/types/helpers';
 import '@/modules/shows/venue-map.css';
-
-interface Props {
-  form: VenueForm;
-  errors: Errors;
-  ownCities: (string | null)[];
-  busy: boolean;
-  error: string | null;
-  /** Also from what it is by then: Undo comes after more has been typed. */
-  onChange: Dispatch<SetStateAction<VenueForm>>;
-  leaveField(field: string): void;
-  onSave(): void;
-  /** Null while there is no other venue to choose. */
-  onCancel: (() => void) | null;
-}
 
 export const NewVenue = ({
   form,
@@ -56,7 +41,7 @@ export const NewVenue = ({
   leaveField,
   onSave,
   onCancel,
-}: Props) => {
+}: NewVenueProps) => {
   const add = useRef<HTMLButtonElement>(null);
   const offerUndo = useUndoOffer(busy);
   const total = totalPlaces(form);
@@ -179,15 +164,6 @@ const KINDS: { value: SectionKind; name: string }[] = [
   { value: SECTION_KIND.GENERAL_ADMISSION, name: 'Standing or free seating' },
   { value: SECTION_KIND.RESERVED, name: 'Numbered seats' },
 ];
-
-interface SectionProps {
-  section: SectionForm;
-  number: number;
-  errors: Errors;
-  leaveField(field: string): void;
-  onChange(part: Partial<SectionForm>): void;
-  onRemove: (() => void) | null;
-}
 
 const Section = ({ section, number, errors, leaveField, onChange, onRemove }: SectionProps) => {
   const id = useId();

@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** What somebody can send us. */
 export const MEDIA_KIND = { PICTURE: 'picture', VIDEO: 'video' } as const;
 export type MediaKind = ValueOf<typeof MEDIA_KIND>;

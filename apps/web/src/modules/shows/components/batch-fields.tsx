@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { BATCH_CHANGE, type BatchChange, type HourCycle, MAX_TICKET_NAME } from '@kataar/shared';
+import { BATCH_CHANGE, MAX_TICKET_NAME } from '@kataar/shared';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import { Plus } from '@/common/components/icons';
@@ -8,25 +8,11 @@ import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { todayIn } from '@/common/helpers/calendar';
 import { formatPrice, plural } from '@/common/helpers/format';
-import { BATCH_MOMENT, type BatchMoment } from '@/modules/shows/constants/form';
-import { type BatchRow, mayAddRow, withRow } from '@/modules/shows/helpers/batch-form';
+import { BATCH_MOMENT } from '@/modules/shows/constants/form';
+import { mayAddRow, withRow } from '@/modules/shows/helpers/batch-form';
 import { buyersPay, CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
-
-export interface BatchFieldsProps {
-  label: string;
-  rows: BatchRow[];
-  /** The price of the ticket, as typed, which is that of the last batch. */
-  lastPrice: string;
-  /** By row and field, as in "2.price". */
-  errors: Record<string, string>;
-  leaveField(field: string): void;
-  onChange(edit: (rows: BatchRow[]) => BatchRow[]): void;
-  /** The event's own day, the last one possible. */
-  latest: string | null;
-  hourCycle: HourCycle;
-  /** On an event that is on sale, what of each row can still change. Left out: all of all. Rows come and go only behind those that stay. */
-  changes?: BatchChange[];
-}
+import type { BatchFieldsProps, MomentProps, RowProps } from '@/modules/shows/types/components';
+import type { BatchRow } from '@/modules/shows/types/helpers';
 
 /** The batches of one ticket, in the order they sell. The last one sells the rest at the ticket's price. */
 export const BatchFields = ({
@@ -92,21 +78,6 @@ export const BatchFields = ({
     </div>
   );
 };
-
-interface RowProps extends Pick<BatchFieldsProps, 'lastPrice' | 'latest' | 'hourCycle'> {
-  row: BatchRow;
-  /** Undefined for the first one. */
-  before: BatchRow | undefined;
-  isLast: boolean;
-  /** Of one that somebody has tickets of, the name and the price are read, not typed. */
-  mayChange: BatchChange;
-  /** Of all rows. */
-  errors: Record<string, string>;
-  onChange(part: Partial<BatchRow>): void;
-  leaveField(field: string): void;
-  /** Left out for one that has to stay. */
-  onRemove?(): void;
-}
 
 const BatchRowFields = ({
   row,
@@ -262,16 +233,6 @@ const BatchRowFields = ({
     </fieldset>
   );
 };
-
-interface MomentProps extends Pick<
-  RowProps,
-  'row' | 'latest' | 'hourCycle' | 'onChange' | 'leaveField'
-> {
-  day: string;
-  time: string;
-  of: BatchMoment;
-  error(field: string): string | undefined;
-}
 
 const Moment = ({
   day,

@@ -9,30 +9,7 @@ import {
   type PriceChange,
 } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
-
-export interface BatchTimes {
-  /** Null: as soon as the one before is over. */
-  opensAt: Date | null;
-  /** Null for the last one. */
-  endsAt: Date | null;
-  /** Since when its tickets are gone. Null while there are some. */
-  fullAt: Date | null;
-}
-
-export interface Batch extends BatchTimes {
-  id: string;
-  name: string;
-  priceMinor: number;
-  /** Null: no number. Always null for the last one. */
-  quantity: number | null;
-  soldOut: boolean;
-  /** Some of its tickets are in holds that ran out and were not given back yet. */
-  hasLapsed: boolean;
-  /** It is full, and some of its tickets are only held. */
-  isHeld: boolean;
-}
-
-export type OverBatch = PriceChange['over'][number];
+import type { Batch, BatchTimes, OverBatch, SoldBatch } from '@/modules/inventory/types/domain.js';
 
 /**
  * Buyers wait until a batch opens. At the door the organizer sells whenever they want, before sales open and between two batches too, at the price of what comes next.
@@ -98,12 +75,6 @@ export const assertPriceSeen = (
 };
 
 const hasEnded = (batch: Times, now: Date) => isBatchOver({ ...batch, soldOut: false }, now);
-
-interface SoldBatch extends Times {
-  isTaken: boolean;
-  /** Somebody has it from online, and not only from the door. */
-  hasBuyers: boolean;
-}
 
 /** What of each batch of a ticket type can still change (`BATCH_CHANGES`). `batches` are in the order they sell. */
 export const changesOf = (

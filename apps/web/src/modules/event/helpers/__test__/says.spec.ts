@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Message } from '@/common/helpers/toast';
 import { ApiError, NoAnswer } from '@/common/services/api';
+import type { Message } from '@/common/types/helpers';
 import { holdSays, joinSays, whyNotHeld, whyNotJoined } from '@/modules/event/helpers/says';
 
 const EVENT = {

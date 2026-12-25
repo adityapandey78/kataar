@@ -8,24 +8,12 @@ import {
 } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventDetails, SeatMap, SeriesDates } from '@/common/types/event';
-import type { Report } from '@/modules/event/helpers/report';
 import { findSeat } from '@/modules/event/helpers/selection';
+import type { Report } from '@/modules/event/types/helpers';
+import type { HoldRequest, SectionSeats } from '@/modules/event/types/services';
 
 const eventPath = (storeSlug: string, eventId: string) =>
   `/v1/store/${storeSlug}/events/${eventId}`;
-
-interface SectionSeats {
-  firstIndex: number;
-  seatIds: string[];
-}
-interface HoldRequest {
-  seatIds: string[];
-  generalAdmission: { sectionId: string; quantity: number }[];
-  /** What their page says that all of it costs. Nothing is held when it is more by now. */
-  expectedTotalMinor: number;
-  /** They had been on Explore before. Only counted. */
-  fromExplore?: boolean;
-}
 
 /** An API from before there were batches says nothing of them. It is still there while a new version goes out. */
 export const getEvent = async (storeSlug: string, eventId: string) =>

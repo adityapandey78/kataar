@@ -1,4 +1,6 @@
-import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
 /** Whether an organizer's bank account can be paid. */
 export const PAYOUT_ACCOUNT_STATUS = {
   // The payment provider is still looking at the details.

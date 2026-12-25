@@ -1,4 +1,4 @@
-import type { Figures } from '@/modules/discover/services/figures.service.js';
+import type { Figures } from '@/modules/discover/types/services.js';
 
 /** What `pnpm operator numbers` prints. */
 export const inWords = ({ sold, fromExplore, searches, listings, words }: Figures): string => {

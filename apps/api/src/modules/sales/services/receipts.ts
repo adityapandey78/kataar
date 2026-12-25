@@ -7,7 +7,6 @@ import {
   type LedgerAccount,
 } from '@/common/constants/ledger.js';
 import { paidFor } from '@/common/db/booking-payment.js';
-import type { Tx } from '@/common/db/db.js';
 import {
   bookings,
   checkouts,
@@ -18,7 +17,8 @@ import {
   refunds,
   venues,
 } from '@/common/db/schema/index.js';
-import type { Period } from '@/modules/sales/domain/period.js';
+import type { Tx } from '@/common/types/db.js';
+import type { Period } from '@/modules/sales/types/domain.js';
 
 /** A moment's day in the sales report. */
 export const reportDay = (moment: typeof journalEntries.createdAt | typeof bookings.createdAt) =>

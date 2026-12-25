@@ -1,4 +1,4 @@
-import { AUDIT_ACTOR_TYPE, type AuditAction, type AuditTargetType } from '@kataar/shared';
+import type { AUDIT_ACTOR_TYPE, AuditAction, AuditTargetType } from '@kataar/shared';
 
 export type AuditActor =
   | { type: typeof AUDIT_ACTOR_TYPE.USER; id: string }

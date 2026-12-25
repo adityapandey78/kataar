@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { Button } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { Back } from '@/common/components/icons';
-import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
+import type { ConfirmProps } from '@/common/types/components';
 
 // Above what stands beside it: letters as large as a title or a count reach out of their lines, and would take the press
 const LOOK =
@@ -46,35 +46,6 @@ export const BackLink = ({ children, ...rest }: ComponentProps<typeof ActionLink
     {children}
   </ActionLink>
 );
-
-interface ConfirmProps<Answer> {
-  /** What it does, in a word or two. */
-  children: string;
-  /** Stands before the words. */
-  icon?: ReactNode;
-  /** The same with its object, for those who hear the button without seeing its row. */
-  label?: string;
-  title: string;
-  body: ReactNode;
-  /** The button that does it. Left out: the same words as here. */
-  confirmLabel?: string;
-  /** The way out. */
-  keep?: string;
-  /** Something is lost by it. */
-  danger?: boolean;
-  /** For the one main action of a page. */
-  raised?: boolean;
-  disabled?: boolean;
-  /** For what the question says and what may have changed since the page was loaded. */
-  onAsk?(): unknown;
-  /** The question stays, busy, until this is done, and shows why when it fails. */
-  onConfirm(): Promise<Answer>;
-  /** Goes to the next page after that. The question stays, busy, until that page is there. */
-  leave?(): void;
-  /** How it went, for whoever is told by a toast. */
-  says?: Says<Answer>;
-  explain?: (error: unknown) => string;
-}
 
 /** Nothing has the keyboard, because what had it was taken away or switched off. */
 export const focusLost = () => document.activeElement === document.body;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldLines, groupCalls, typeInWords } from '@/modules/docs/helpers/reference';
-import type { ApiDocument, Operation, Schema } from '@/modules/docs/types';
+import type { ApiDocument, Operation, Schema } from '@/modules/docs/types/docs';
 
 const named: Record<string, Schema> = {
   Seat: { type: 'object', properties: { row: { type: 'string' } }, required: ['row'] },

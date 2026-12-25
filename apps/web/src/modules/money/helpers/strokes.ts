@@ -1,16 +1,7 @@
-import { addDays, type DayRange, daysIn, weekday } from '@/common/helpers/calendar';
+import { addDays, daysIn, weekday } from '@/common/helpers/calendar';
 import { formatDay, formatMoney, plural } from '@/common/helpers/format';
-import type { Report } from '@/modules/money/services/report-api';
-
-type Day = Report['days'][number];
-
-export interface Stroke {
-  /** The first day it stands for. */
-  day: string;
-  tickets: number;
-  /** "Sat 10 Jan: 42 tickets, ₹37,800 sold" */
-  sentence: string;
-}
+import type { DayRange } from '@/common/types/helpers';
+import type { Day, Stroke } from '@/modules/money/types/helpers';
 
 /** More days than this are drawn by week. */
 const MOST_DAYS = 92;

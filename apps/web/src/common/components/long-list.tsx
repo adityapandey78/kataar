@@ -1,28 +1,18 @@
 'use client';
-import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
 import { BUTTON_SIZE, BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { formatCount } from '@/common/helpers/format';
-import type { NextPage } from '@/common/hooks/use-list';
+import type { LongListProps } from '@/common/types/components';
 
 /** Pages that come by themselves after the first. Then there is a button, so that the foot of the page can be reached. */
 const BY_THEMSELVES = 2;
 /** The next page is asked for this long before its place is on screen. */
 const AHEAD = '0px 0px 600px';
 
-interface Props {
-  /** Of `useList`. */
-  list: { pages: unknown[]; next: NextPage };
-  /** How many there are and what they are called, read out when more have come: "60 orders shown". */
-  shown: number;
-  what: string;
-  /** The rows. Each of them is an `li`. */
-  children: ReactNode;
-}
-
 /** A list that goes on. The one rule for all of them: the next page comes by itself twice, then somebody asks for it. */
-export const LongList = ({ list: { pages, next }, shown, what, children }: Props) => {
+export const LongList = ({ list: { pages, next }, shown, what, children }: LongListProps) => {
   const rows = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const end = useRef<HTMLDivElement>(null);

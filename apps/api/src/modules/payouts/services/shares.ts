@@ -1,7 +1,6 @@
 import { and, eq, inArray, ne, not, sql } from 'drizzle-orm';
 import { PAYMENT_PROVIDER, PAYOUT_CURRENCY, PAYOUT_STATUS } from '@kataar/shared';
 import { LEDGER_ACCOUNT } from '@/common/constants/ledger.js';
-import type { Tx } from '@/common/db/db.js';
 import { latestEnd } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import {
@@ -15,6 +14,7 @@ import {
   refunds,
   venues,
 } from '@/common/db/schema/index.js';
+import type { Tx } from '@/common/types/db.js';
 
 /** Only money Razorpay holds, in rupees, can be sent through Razorpay. */
 const paidOutHere = and(

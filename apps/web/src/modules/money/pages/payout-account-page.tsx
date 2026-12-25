@@ -24,22 +24,17 @@ import {
   EMPTY_PAYEE,
   payeeOf,
   payeeProblems,
-  type Problems,
 } from '@/modules/money/helpers/payee-form';
 import {
   changeSays,
-  type NotTaken,
   PAYOUTS,
   setUpSays,
   whyNotChanged,
   whyNotSent,
 } from '@/modules/money/helpers/says';
-import {
-  type Account,
-  changeBank,
-  payoutsQuestion,
-  setUpPayouts,
-} from '@/modules/money/services/payouts-api';
+import { changeBank, payoutsQuestion, setUpPayouts } from '@/modules/money/services/payouts-api';
+import type { NotTaken, Problems } from '@/modules/money/types/helpers';
+import type { Account } from '@/modules/money/types/services';
 
 export const PayoutAccountPage = () => {
   return useAccount().can(PERMISSION.PAYOUT_ACCOUNT_MANAGE) ? (

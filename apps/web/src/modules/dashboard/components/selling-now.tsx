@@ -3,13 +3,14 @@ import { Headline } from '@/common/components/headline';
 import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { Poster } from '@/common/components/poster';
 import { ShowHero } from '@/common/components/show-hero';
+import { ROUTE } from '@/common/constants/routes';
 import { SHOW_STATE } from '@/common/constants/show-state';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCount } from '@/common/helpers/format';
 import { showState, stateLabel } from '@/common/helpers/show-state';
-import type { Show } from '@/common/services/sales';
+import type { Show } from '@/common/types/services';
 
-const hrefOf = ({ id }: Show) => `/dashboard/shows/${id}`;
+const hrefOf = ({ id }: Show) => `${ROUTE.EVENTS}/${id}`;
 
 /** The busiest sale fills the top of the page, the way the lead show does in the store. */
 export const LeadSale = ({ show, now }: { show: Show; now: string }) => {

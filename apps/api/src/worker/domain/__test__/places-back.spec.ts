@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  keepWatch,
-  lookAgainIn,
-  mayHear,
-  restedPlaces,
-  type Watch,
-} from '@/worker/domain/places-back.js';
+import { keepWatch, lookAgainIn, mayHear, restedPlaces } from '@/worker/domain/places-back.js';
+import type { Watch } from '@/worker/types/domain.js';
 
 const start = Date.parse('2030-01-15T10:00:00.000Z');
 const at = (seconds: number) => new Date(start + seconds * 1000);

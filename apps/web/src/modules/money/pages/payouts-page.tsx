@@ -24,6 +24,7 @@ import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { EMPTY_REASON, NOTICE_TONE } from '@/common/constants/looks';
 import { SIGN } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { formatMoney } from '@/common/helpers/format';
 import { payoutDay } from '@/common/helpers/payout-day';
 import { useAccount } from '@/common/hooks/use-account';
@@ -33,9 +34,10 @@ import { PayoutRows } from '@/modules/money/components/payout-rows';
 import { ACCOUNT_SAVED } from '@/modules/money/constants/saved';
 import { isCooling, outlook } from '@/modules/money/helpers/outlook';
 import { accountRefused, noAccountYet, savedWords } from '@/modules/money/helpers/says';
-import { type Account, payoutsQuestion, type Payouts } from '@/modules/money/services/payouts-api';
+import { payoutsQuestion } from '@/modules/money/services/payouts-api';
+import type { Account, Payouts } from '@/modules/money/types/services';
 
-const ACCOUNT_PAGE = '/dashboard/money/payouts/account';
+const ACCOUNT_PAGE = ROUTE.PAYOUT_ACCOUNT;
 
 const COLUMNS = 'grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-2';
 
@@ -166,7 +168,7 @@ const NotPaidYet = ({ view }: { view: Payouts }) => {
             {view.upcoming.map(({ event, amountMinor: owed, payableAt, stopped }) => (
               <li key={event.id}>
                 <Link
-                  href={`/dashboard/shows/${event.id}`}
+                  href={`${ROUTE.EVENTS}/${event.id}`}
                   className="row-link flex items-baseline justify-between gap-5 py-3.5"
                 >
                   <span className="min-w-0">

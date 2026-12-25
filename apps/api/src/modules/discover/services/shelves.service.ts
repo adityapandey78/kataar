@@ -27,13 +27,14 @@ import {
   TELLING_DESCRIPTION,
   weekendOf,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { moment } from '@/common/db/event-times.js';
 import { events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
-import { type Candidate, onShelf } from '@/modules/discover/domain/shelf.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
+import { onShelf } from '@/modules/discover/domain/shelf.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
 import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import {
@@ -47,6 +48,7 @@ import {
 } from '@/modules/discover/helpers/listed.js';
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
+import type { Candidate } from '@/modules/discover/types/domain.js';
 
 /** So long an event is new. */
 export const NEW_MS = 7 * 24 * 60 * 60 * 1000;

@@ -3,7 +3,7 @@ import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/co
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { VALKEY } from '@/common/cache/valkey.module.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import type { ReportAnswer } from '@/common/constants/trust.js';
 import { oneRow } from '@/common/db/db.js';
@@ -12,6 +12,7 @@ import { eventReports } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { countRequest, tooManyRequests } from '@/common/http/rate-limit.js';
 import { queueMail } from '@/common/mail/queue-mail.js';
+import type { Clock } from '@/common/types/clock.js';
 import { ENV, type Env } from '@/config/env.js';
 import type { ReportEventDto } from '@/modules/trust/dto/report-event.dto.js';
 

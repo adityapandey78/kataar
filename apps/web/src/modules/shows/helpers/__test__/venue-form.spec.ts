@@ -3,18 +3,17 @@ import { matching } from '@/common/helpers/listbox';
 import {
   cityOptions,
   EMPTY_VENUE,
-  rowsInWords,
   newSection,
   nextKey,
   putSectionBack,
   rowName,
-  type SectionForm,
+  rowsInWords,
   totalPlaces,
   toVenueBody,
   venueErrors,
-  type VenueForm,
 } from '@/modules/shows/helpers/venue-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
+import type { SectionForm, VenueForm } from '@/modules/shows/types/helpers';
 
 const form: VenueForm = {
   name: ' Trial hall ',

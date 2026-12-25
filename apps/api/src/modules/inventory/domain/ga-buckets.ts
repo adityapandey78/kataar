@@ -1,5 +1,6 @@
 import { INVENTORY_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
+import type { BucketAllocation, BucketAvailability } from '@/modules/inventory/types/domain.js';
 
 /**
  * General admission capacity is split across several counter rows ("buckets") so concurrent buyers
@@ -39,16 +40,6 @@ export const resizeBuckets = (takenPerBucket: number[], quantity: number): numbe
     return taken + added;
   });
 };
-
-export interface BucketAvailability {
-  bucketId: string;
-  remaining: number;
-}
-
-export interface BucketAllocation {
-  bucketId: string;
-  quantity: number;
-}
 
 /** Fills `quantity` from the buckets in the order given, or returns null if they hold too few. */
 export const allocateAcrossBuckets = (

@@ -4,31 +4,26 @@ import { HTTP_METHOD, PAYMENT_PROVIDER, REFUND_STATUS } from '@kataar/shared';
 import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
 import { RAZORPAY_EVENT, RAZORPAY_STATUS } from '@/modules/payments/constants/razorpay.js';
 import {
-  type CapturedPaymentPage,
-  type CreatePaymentRequest,
   InvalidWebhookError,
   LIST_PAGE_SIZE,
-  type PaymentEvent,
-  type PaymentProvider,
   PaymentProviderError,
-  type ProviderPayment,
-  type ProviderRefund,
   readResponse,
-  type RefundRequest,
   signaturesMatch,
   singleHeader,
-  type WebhookHeaders,
   webhookJson,
 } from '@/modules/payments/providers/payment-provider.js';
-import {
-  callRazorpay,
-  type RazorpayCredentials,
-  unixSeconds,
-} from '@/modules/payments/providers/razorpay-api.js';
-
-export interface RazorpayConfig extends RazorpayCredentials {
-  webhookSecret: string;
-}
+import { callRazorpay, unixSeconds } from '@/modules/payments/providers/razorpay-api.js';
+import type {
+  CapturedPaymentPage,
+  CreatePaymentRequest,
+  PaymentEvent,
+  PaymentProvider,
+  ProviderPayment,
+  ProviderRefund,
+  RazorpayConfig,
+  RefundRequest,
+  WebhookHeaders,
+} from '@/modules/payments/types/providers.js';
 
 // Razorpay sends `notes` as an empty array when there are none.
 const notes = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).optional();

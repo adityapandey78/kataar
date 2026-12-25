@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES } from '../../constants/event-types.ts';
 import { LEVELS, WEATHER_PLANS } from '../../constants/visit.ts';
+import type { ListingFacts } from '../../types/helpers.ts';
 import { categoryOfType } from '../event-types.ts';
-import { listingCheck, type ListingFacts } from '../listing-check.ts';
+import { listingCheck } from '../listing-check.ts';
 import { isOuting, isUnderOutdoors } from '../visit.ts';
 
 const whole: ListingFacts = {

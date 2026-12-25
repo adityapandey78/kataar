@@ -10,14 +10,14 @@ import {
 } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
-import { DB, type Db } from '@/common/db/db.js';
+import { DB } from '@/common/db/db.js';
 import { apikey } from '@/common/db/schema/index.js';
+import type { Db } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
 import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
-
-type UserPrincipal = Extract<Principal, { kind: typeof PRINCIPAL_KIND.USER }>;
+import type { UserPrincipal } from '@/modules/auth/types/services.js';
 
 @Injectable()
 export class ApiKeysService {

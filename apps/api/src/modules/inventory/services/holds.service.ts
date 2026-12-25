@@ -1,9 +1,8 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { HOLD_ERROR, HOLD_STATUS, type HoldView, PERMISSION } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { SEAT_STATUS } from '@/common/constants/inventory.js';
-import type { Tx } from '@/common/db/db.js';
 import {
   eventSeats,
   events,
@@ -14,15 +13,15 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
 import { LIVE_SEAT_STATE, RELEASE_ACTION } from '@/modules/inventory/constants/inventory.js';
 import {
   assertBuyersCanHave,
   assertPriceSeen,
-  type Batch,
   bestBatch,
-  type OverBatch,
 } from '@/modules/inventory/domain/batches.js';
 import {
   assertBuyerMayHold,
@@ -49,11 +48,7 @@ import { byTicketType, holdTotal } from '@/modules/inventory/domain/pricing.js';
 import { openingAt } from '@/modules/inventory/domain/stretches.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { takeFromBatches } from '@/modules/inventory/repositories/batch-buckets.js';
-import {
-  type BatchLine,
-  batchesByType,
-  keepPrices,
-} from '@/modules/inventory/repositories/batches.js';
+import { batchesByType, keepPrices } from '@/modules/inventory/repositories/batches.js';
 import {
   gaPriceLines,
   lockFreeSeats,
@@ -71,6 +66,8 @@ import {
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
+import type { Batch, OverBatch } from '@/modules/inventory/types/domain.js';
+import type { BatchLine } from '@/modules/inventory/types/repositories.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
 /** How often one request takes back holds that ran out and may be in its way, and tries again. */

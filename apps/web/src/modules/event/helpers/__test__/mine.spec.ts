@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MyTickets } from '@/common/services/my-tickets';
+import type { MyTickets } from '@/common/types/services';
 import { mineAt } from '@/modules/event/helpers/mine';
 
 const store = { name: 'Rang Bhavan', slug: 'rang-bhavan' };

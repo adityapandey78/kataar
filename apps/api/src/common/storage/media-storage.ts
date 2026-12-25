@@ -16,6 +16,7 @@ import {
 import { UnavailableError } from '@/common/errors/domain-error.js';
 import { PICTURE_FILES, pictureSizes, SHARE_FILE } from '@/common/storage/picture-files.js';
 import { partsUpTo, readUpTo } from '@/common/storage/read-up-to.js';
+import type { Connection } from '@/common/types/storage.js';
 import { ENV, type Env } from '@/config/env.js';
 
 /** For one file, up or down. */
@@ -32,15 +33,6 @@ const PUBLISHED: Readonly<Record<MediaKind, readonly string[]>> = {
   [MEDIA_KIND.PICTURE]: PICTURE_FILES,
   [MEDIA_KIND.VIDEO]: [VIDEO_FILE, STILL_FILE],
 };
-
-interface Connection {
-  client: AwsClient;
-  /** Private: what people sent, until it is checked. */
-  uploads: string;
-  /** What we drew from it, for everybody. */
-  published: string;
-  publicUrl: string;
-}
 
 /**
  * The storage of pictures and videos, of the S3 kind: R2 in production, SeaweedFS on a laptop. Files are written once and never changed.

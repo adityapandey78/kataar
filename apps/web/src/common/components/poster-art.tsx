@@ -1,22 +1,6 @@
-import type { ReactNode } from 'react';
-import { POSTER_FACE, type PosterFace } from '@/common/constants/looks';
-import { onGround, type Palette } from '@/common/helpers/poster-seed';
-
-type Random = () => number;
-interface Art {
-  draw(ink: Palette, random: Random): ReactNode;
-  /** Top of the 400 x 134 strip that still reads as this poster when there is only room for a strip. */
-  strip: number;
-  /** Where the event's name is set: the box is in % of the poster's width, on a 100 x 125 sheet. */
-  type: {
-    face: PosterFace;
-    at: string;
-    width: number;
-    height: number;
-    max: number;
-    color(ink: Palette): string;
-  };
-}
+import { POSTER_FACE } from '@/common/constants/looks';
+import { onGround } from '@/common/helpers/poster-seed';
+import type { Art, Random } from '@/common/types/components';
 
 // Browsers may differ in the last digit of sin and cos, which would break hydration
 const round = (value: number) => Math.round(value * 10) / 10;

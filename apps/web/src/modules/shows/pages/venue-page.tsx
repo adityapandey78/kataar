@@ -7,6 +7,7 @@ import { Panel, Row, Rows } from '@/common/components/panel';
 import { Strokes } from '@/common/components/strokes';
 import { BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { ROUTE } from '@/common/constants/routes';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -14,7 +15,8 @@ import { MAP_BOX, MapCanvas } from '@/modules/shows/components/map-canvas';
 import { MapEditor } from '@/modules/shows/components/map-editor';
 import { PlacePanel } from '@/modules/shows/components/place-panel';
 import { drawnSections, startingMap } from '@/modules/shows/helpers/venue-map';
-import { savePlace, venueQuestion, type VenueWithMap } from '@/modules/shows/services/shows-api';
+import { savePlace, venueQuestion } from '@/modules/shows/services/shows-api';
+import type { VenueWithMap } from '@/modules/shows/types/services';
 
 const NAME = 'display mt-1 text-[2.75rem] break-words lg:text-[4rem]';
 const PLACES = 'figures mt-2 mb-6 text-lg text-mute';
@@ -22,7 +24,7 @@ const PLACES = 'figures mt-2 mb-6 text-lg text-mute';
 export const VenuePage = ({ venueId }: { venueId: string }) => {
   const { can } = useAccount();
   const { data: venue, error, reload } = useAnswer(venueQuestion(venueId), { fresh: true });
-  const back = <BackLink href="/dashboard/shows/venues">All venues</BackLink>;
+  const back = <BackLink href={ROUTE.VENUES}>All venues</BackLink>;
   if (venue === undefined) {
     return (
       <Page>
@@ -48,7 +50,7 @@ export const VenuePage = ({ venueId }: { venueId: string }) => {
   if (venue === null) {
     return (
       <Page>
-        <Missing what="venue" href="/dashboard/shows/venues">
+        <Missing what="venue" href={ROUTE.VENUES}>
           All venues
         </Missing>
       </Page>

@@ -1,14 +1,7 @@
 import { EVENT_ERROR, MOVE_NOTICE_HOURS, RETURN_DAYS } from '@kataar/shared';
 import { formatDayTime, plural } from '@/common/helpers/format';
 import { ApiError, messageOf } from '@/common/services/api';
-
-/** Everybody we can write to who has a ticket for the date, or a pass for its whole series. */
-export interface Concerned {
-  people: number;
-  passHolders: number;
-  /** Orders that were paid at the box office. Not everybody leaves an address there. */
-  outside: { count: number };
-}
+import type { Concerned } from '@/modules/shows/types/helpers';
 
 /** What a new date means for others, before it is saved. `keepsBatches`: some have still to open or end, at times that buyers have read. */
 export const moveWords = (

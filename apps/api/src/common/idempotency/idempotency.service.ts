@@ -3,17 +3,12 @@ import { and, eq, lt, sql } from 'drizzle-orm';
 import { CLAIM_KIND, IDEMPOTENCY_STATE } from '@/common/constants/idempotency.js';
 import { idempotencyKeys } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Claim } from '@/common/types/idempotency.js';
 
 /** Keys are remembered for 24 hours, like most payment APIs. */
 const RETENTION = sql`interval '24 hours'`;
 /** An in-progress claim older than this is treated as abandoned (its process died) and can be taken over. */
 const ABANDONED_AFTER = sql`interval '60 seconds'`;
-
-export type Claim =
-  | { kind: typeof CLAIM_KIND.CLAIMED }
-  | { kind: typeof CLAIM_KIND.REPLAY; status: number; body: unknown }
-  | { kind: typeof CLAIM_KIND.IN_PROGRESS }
-  | { kind: typeof CLAIM_KIND.MISMATCH };
 
 @Injectable()
 export class IdempotencyService {

@@ -5,11 +5,7 @@ import { Logger } from '@nestjs/common';
 import { ENVIRONMENT } from '@/common/constants/environment.js';
 import type { Env } from '@/config/env.js';
 import { runProgram } from '@/worker/helpers/run-program.js';
-
-export interface VideoTools {
-  ffmpeg: string;
-  ffprobe: string;
-}
+import type { VideoTools } from '@/worker/types/helpers.js';
 
 /** Once, when the worker starts, which can be a busy moment. */
 const CHECK_MS = 60_000;

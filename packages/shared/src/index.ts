@@ -81,3 +81,4 @@ export * from './helpers/series.ts';
 export * from './helpers/signed-note.ts';
 export * from './helpers/store-slug.ts';
 export * from './helpers/visit.ts';
+export * from './types/helpers.ts';

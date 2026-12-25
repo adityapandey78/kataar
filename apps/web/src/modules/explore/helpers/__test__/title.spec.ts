@@ -7,7 +7,7 @@ import {
   titleParts,
   titleText,
 } from '@/modules/explore/helpers/title';
-import type { Filters } from '@/modules/explore/types';
+import type { Filters } from '@/modules/explore/types/explore';
 
 const WEDNESDAY = Date.parse('2026-12-23T12:00:00+05:30');
 const partsOf = (filters: Partial<Filters>, city: string | null = null) =>

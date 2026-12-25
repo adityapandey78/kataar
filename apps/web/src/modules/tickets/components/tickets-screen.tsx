@@ -2,25 +2,23 @@ import type { ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { ActionLink } from '@/common/components/text-button';
 import { BUTTON_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { EventTickets } from '@/modules/tickets/components/event-tickets';
 import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
-import type { Ticket } from '@/modules/tickets/types';
+import type { TicketsScreenProps } from '@/modules/tickets/types/components';
 
 export const TicketsFrame = ({ children }: { children: ReactNode }) => (
   <div className="mx-auto max-w-[84rem] px-5 pt-28 lg:px-10 lg:pt-36">{children}</div>
 );
 
-interface Props {
-  storeSlug: string;
-  tickets: Ticket[];
-  now: number;
-  /** Said above them when they could not be asked for again. */
-  outdated?: ReactNode;
-  onReturned(): Promise<unknown>;
-}
-
-export const TicketsScreen = ({ storeSlug, tickets, now, outdated, onReturned }: Props) => {
+export const TicketsScreen = ({
+  storeSlug,
+  tickets,
+  now,
+  outdated,
+  onReturned,
+}: TicketsScreenProps) => {
   const byEvent = [...Map.groupBy(tickets, (ticket) => ticket.event.id).values()];
   return (
     <TicketsFrame>
@@ -39,7 +37,8 @@ export const TicketsScreen = ({ storeSlug, tickets, now, outdated, onReturned }:
         </NoTickets>
       )}
       <p className="mt-6 text-lg text-mute">
-        Bought in another store as well? <ActionLink href="/tickets">All your tickets</ActionLink>
+        Bought in another store as well?{' '}
+        <ActionLink href={ROUTE.MY_TICKETS}>All your tickets</ActionLink>
       </p>
       {outdated && <div className="mt-8">{outdated}</div>}
       <PasskeyOffer className="mt-8" />

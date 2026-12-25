@@ -1,4 +1,9 @@
+import type { EventDate } from '@/common/types/helpers';
+
 const LOCALE = 'en-IN';
+
+const NOON = '12:00 pm';
+const NOON_IN_WORDS = '12 noon';
 
 /** Formats an amount in the currency's smallest unit. Whole amounts drop the decimals. */
 export const formatMoney = (minor: number, currency: string): string => {
@@ -30,15 +35,6 @@ export const formatCount = (count: number): string => {
   return new Intl.NumberFormat(LOCALE).format(count);
 };
 
-export interface EventDate {
-  weekday: string;
-  day: string;
-  month: string;
-  year: string;
-  /** "7:30 pm", and "12 noon", which nobody takes for midnight. */
-  time: string;
-}
-
 /** The event's date in its own timezone. Built from parts because Node and browsers disagree on the spaces between them. */
 export const eventDate = (iso: string, timeZone: string): EventDate => {
   const parts = new Intl.DateTimeFormat(LOCALE, {
@@ -60,7 +56,7 @@ export const eventDate = (iso: string, timeZone: string): EventDate => {
     // Some ICU versions say "Sept", others "Sep"
     month: part('month').slice(0, 3),
     year: part('year'),
-    time: time === '12:00 pm' ? '12 noon' : time,
+    time: time === NOON ? NOON_IN_WORDS : time,
   };
 };
 

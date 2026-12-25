@@ -14,7 +14,8 @@ import { formatDateTime } from '@/common/helpers/format';
 import { refusedVideo, VIDEO_LIMITS, videoProblem } from '@/common/helpers/video-file';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { useFileUpload } from '@/common/hooks/use-file-upload';
-import { type Link, linkQuestion, sendGreeting } from '@/modules/greeting/services/greeting-api';
+import { linkQuestion, sendGreeting } from '@/modules/greeting/services/greeting-api';
+import type { Link } from '@/modules/greeting/types/services';
 
 const PREPARING_MS = 4_000;
 

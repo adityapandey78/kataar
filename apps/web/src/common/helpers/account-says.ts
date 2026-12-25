@@ -1,6 +1,6 @@
 import { ENTRY_WORD, type EntryWord } from '@/common/constants/account';
 import { MOOD } from '@/common/constants/moods';
-import type { Says } from '@/common/helpers/operation';
+import type { Says } from '@/common/types/helpers';
 
 /** Asking for a code or signing in once more does no harm, so nobody has to look first whether it worked. */
 export const TRY_AGAIN: Says['unsure'] = {

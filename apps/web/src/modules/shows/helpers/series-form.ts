@@ -2,26 +2,7 @@ import { MAX_SERIES_DATES } from '@kataar/shared';
 import { addDays, dayParts, weekday, weekdayName } from '@/common/helpers/calendar';
 import { eventDate, plural } from '@/common/helpers/format';
 import { momentAt } from '@/common/helpers/wall-clock';
-
-/** One date of a series with its start, by the clock at the venue: '2027-01-02 06:00'. They sort as text. */
-type Slot = string;
-
-/** Days as 'YYYY-MM-DD' and times as 'HH:MM'. */
-export interface DatesForm {
-  /** The first day. */
-  date: string | null;
-  time: string | null;
-  /** More starts on each day. Null while one is not chosen. */
-  moreTimes: (string | null)[];
-  /** 0 for Monday to 6 for Sunday. None: only the first day and what is in `extra`. */
-  weekdays: number[];
-  /** The last day. */
-  until: string | null;
-  /** Dates of the pattern that were taken out. */
-  without: Slot[];
-  /** Dates beside the pattern. */
-  extra: Slot[];
-}
+import type { DatesForm, Slot } from '@/modules/shows/types/helpers';
 
 export const NO_DATES: DatesForm = {
   date: null,

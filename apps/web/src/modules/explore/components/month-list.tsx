@@ -2,10 +2,10 @@ import { ShowCard } from '@/common/components/show-card';
 import { CARD_SHAPE } from '@/common/constants/looks';
 import { dayParts, todayIn } from '@/common/helpers/calendar';
 import { STRIP_DAY } from '@/modules/explore/constants/page';
-import type { DayGroup } from '@/modules/explore/helpers/days';
 import { firstDay } from '@/modules/explore/helpers/filters';
-import { monthGroups, monthInWords, type Strip, stripsOf } from '@/modules/explore/helpers/months';
-import type { Filters } from '@/modules/explore/types';
+import { monthGroups, monthInWords, stripsOf } from '@/modules/explore/helpers/months';
+import type { Filters } from '@/modules/explore/types/explore';
+import type { DayGroup, Strip } from '@/modules/explore/types/helpers';
 
 /** Of all India as a rule, because people travel for these. Beside each stands its month, so ten nights and one look different before anybody has read a word. */
 export const MonthList = ({

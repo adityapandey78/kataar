@@ -5,19 +5,14 @@ import {
   type WebhookEvent,
   type WebhookMessageType,
 } from '@kataar/shared';
-import type { Delivery, Webhook, WebhookValues } from '@/modules/settings/services/webhooks-api';
+import type { Said, WebhookErrors } from '@/modules/settings/types/helpers';
+import type { Delivery, Webhook, WebhookValues } from '@/modules/settings/types/services';
 
 export const EVENT_NAMES: Readonly<Record<WebhookMessageType, string>> = {
   [WEBHOOK_MESSAGE_TYPE.BOOKING_CONFIRMED]: 'Booking confirmed',
   [WEBHOOK_MESSAGE_TYPE.BOOKING_CANCELLED]: 'Booking cancelled',
   [WEBHOOK_MESSAGE_TYPE.TEST]: 'Test',
 };
-
-/** Something to read. In amber when someone should look into it. */
-interface Said {
-  text: string;
-  alert: boolean;
-}
 
 export const withoutScheme = (url: string): string => url.replace(/^https:\/\//, '');
 /** Enough to tell one address from another, where a whole one is too long. */
@@ -64,11 +59,6 @@ export const deliveryWords = ({ state, tries, responseStatus }: Delivery): Said 
       };
   }
 };
-
-export interface WebhookErrors {
-  url?: string;
-  events?: string;
-}
 
 /** What the form holds, and what is wrong with it. The API has the last word on the address. */
 export const readWebhook = (form: FormData): { values: WebhookValues; errors: WebhookErrors } => {

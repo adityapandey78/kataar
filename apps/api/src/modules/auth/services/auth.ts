@@ -1,6 +1,6 @@
 import { apiKey } from '@better-auth/api-key';
 import { passkey } from '@better-auth/passkey';
-import { betterAuth, type BetterAuthOptions } from 'better-auth';
+import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins/email-otp';
@@ -13,13 +13,9 @@ import {
   MIN_PASSWORD_LENGTH,
   SIGN_IN_CODE_LENGTH,
 } from '@kataar/shared';
-import type { AuditEventInput } from '@/common/audit/audit.types.js';
 import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
 import { ENVIRONMENT } from '@/common/constants/environment.js';
-import type { Db } from '@/common/db/db.js';
 import * as schema from '@/common/db/schema/index.js';
-import type { MailMessage } from '@/common/mail/mail.service.js';
-import type { Env } from '@/config/env.js';
 import { CLIENT_IP_HEADER } from '@/modules/auth/helpers/fastify-bridge.js';
 import {
   brokenIdIn,
@@ -31,13 +27,12 @@ import {
   SEND_CODE_PATH,
 } from '@/modules/auth/helpers/open-routes.js';
 import { memberRemoved, organizationPlugin } from '@/modules/auth/services/organization-plugin.js';
+import type { AuthDeps } from '@/modules/auth/types/services.js';
 
 /** Injection token for the auth instance. */
 export const AUTH = Symbol('AUTH');
 
 export const API_KEY_PREFIX = 'kt_';
-
-type SecondaryStorage = NonNullable<BetterAuthOptions['secondaryStorage']>;
 
 export const valkeyStorage = (client: Redis): AuthDeps['storage'] => {
   return {
@@ -59,16 +54,6 @@ export const valkeyStorage = (client: Redis): AuthDeps['storage'] => {
 
 /** Mails of one kind to one address, whoever asks for them. For sign-in codes it is also what bounds guessing. */
 const MAIL_LIMIT = { max: 5, windowSeconds: 600 };
-
-export interface AuthDeps {
-  env: Pick<Env, 'NODE_ENV' | 'API_URL' | 'WEB_URL' | 'BETTER_AUTH_SECRET'>;
-  db: Db;
-  storage: SecondaryStorage & Required<Pick<SecondaryStorage, 'increment'>>;
-  sendMail: (message: MailMessage) => Promise<void>;
-  audit: (orgId: string, event: AuditEventInput) => Promise<void>;
-  /** An organization has another name than the one Kataar may have said yes to. */
-  renamed: (orgId: string) => Promise<void>;
-}
 
 export const createAuth = ({ env, db, storage, sendMail, audit, renamed }: AuthDeps) => {
   const mailPasswordChanged = (email: string) =>

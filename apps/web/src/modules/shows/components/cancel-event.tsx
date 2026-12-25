@@ -7,11 +7,12 @@ import { Panel, Row, Rows } from '@/common/components/panel';
 import { ActionLink, ConfirmButton, focusLost, TextButton } from '@/common/components/text-button';
 import { LoadError, Waiting } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
-import type { Show } from '@/common/services/sales';
+import type { Show } from '@/common/types/services';
 import {
   askToCancel,
   howFar,
@@ -20,12 +21,8 @@ import {
   tryAgainWords,
 } from '@/modules/shows/helpers/cancel-words';
 import { eventCancelled, refundsTriedAgain } from '@/modules/shows/helpers/says';
-import {
-  cancellationQuestion,
-  cancelShow,
-  type Cancellation,
-  retryRefunds,
-} from '@/modules/shows/services/shows-api';
+import { cancellationQuestion, cancelShow, retryRefunds } from '@/modules/shows/services/shows-api';
+import type { Cancellation } from '@/modules/shows/types/services';
 
 /** While money is on its way back. */
 const UNDERWAY_MS = 3_000;
@@ -79,7 +76,7 @@ const Asked = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> 
         {data && passFirst && (
           <>
             <p className="mt-3 max-w-xl">{passGoesFirst(data.passHolders)}</p>
-            <ActionLink ref={toPass} href={`/dashboard/shows/${passFirst}`}>
+            <ActionLink ref={toPass} href={`${ROUTE.EVENTS}/${passFirst}`}>
               Open the pass
             </ActionLink>
           </>
@@ -150,7 +147,7 @@ const Progress = ({ eventId }: { eventId: string }) => {
                 </TextButton>
               )}
               <ActionLink
-                href={`/dashboard/orders?${new URLSearchParams({ eventId, status: 'refused' })}`}
+                href={`${ROUTE.ORDERS}?${new URLSearchParams({ eventId, status: 'refused' })}`}
               >
                 Open the refused ones
               </ActionLink>
@@ -184,7 +181,7 @@ const Outside = ({
           <Row
             key={id}
             title={
-              <Link href={`/dashboard/orders/${id}`} className="underline underline-offset-3">
+              <Link href={`${ROUTE.ORDERS}/${id}`} className="underline underline-offset-3">
                 Order {reference}
               </Link>
             }
@@ -195,7 +192,7 @@ const Outside = ({
       </Rows>
       {count > orders.length && (
         <ActionLink
-          href={`/dashboard/orders?${new URLSearchParams({ eventId, status: 'cancelled' })}`}
+          href={`${ROUTE.ORDERS}?${new URLSearchParams({ eventId, status: 'cancelled' })}`}
         >
           All {formatCount(count)} orders
         </ActionLink>

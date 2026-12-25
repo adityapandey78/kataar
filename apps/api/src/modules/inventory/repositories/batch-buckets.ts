@@ -1,35 +1,25 @@
 import { eq, sql } from 'drizzle-orm';
 import { BATCH_ERROR, BATCH_OVER_REASON, HOLD_ERROR, isBatchOver } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
 import { batchBuckets, ticketBatches } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import type { Tx } from '@/common/types/db.js';
 import {
   BUCKET_CHOICE,
   type BucketChoice,
   HELD_TICKETS_BECOME,
   type HeldTicketsBecome,
 } from '@/modules/inventory/constants/inventory.js';
-import {
-  assertBuyersCanHave,
-  type Batch,
-  type OverBatch,
-} from '@/modules/inventory/domain/batches.js';
+import { assertBuyersCanHave } from '@/modules/inventory/domain/batches.js';
 import { resizeBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { pricesChanged } from '@/modules/inventory/repositories/batches.js';
+import type { Batch, OverBatch } from '@/modules/inventory/types/domain.js';
+import type { Want } from '@/modules/inventory/types/repositories.js';
 
 // Counts the tickets of batches with a number. Every transaction locks in the same order: ticket types by id, their batches in the order they sell,
 // and of each batch the buckets by id and then the batch itself.
 
 const FREE = sql`capacity - held - sold`;
-
-interface Want {
-  quantity: number;
-  now: Date;
-  isBuyer: boolean;
-  /** Tickets in holds that ran out were taken back already, as far as that worked. */
-  isLastTry: boolean;
-}
 
 /**
  * Takes the tickets from the batch whose price counts: the first that is not over and has all of them in one bucket.

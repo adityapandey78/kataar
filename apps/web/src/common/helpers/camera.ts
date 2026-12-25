@@ -1,15 +1,4 @@
-import type { Box, Point } from '@/common/helpers/seat-geometry';
-
-/** What part of the map is showing: the map point in the middle of the view, and how many pixels a seat takes. */
-export interface Camera {
-  x: number;
-  y: number;
-  scale: number;
-}
-export interface View {
-  width: number;
-  height: number;
-}
+import type { Box, Camera, Point, View } from '@/common/types/helpers';
 
 /** A seat this big is easy to hit with a thumb; there is no reason to go closer. */
 export const MAX_SCALE = 44;

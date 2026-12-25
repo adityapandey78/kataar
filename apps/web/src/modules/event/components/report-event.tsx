@@ -6,7 +6,8 @@ import { Beneath, Field, TextArea } from '@/common/components/field';
 import { TextButton } from '@/common/components/text-button';
 import { BUTTON_TONE } from '@/common/constants/looks';
 import { useAction } from '@/common/hooks/use-action';
-import { type Report, REASONS, whyNotSent } from '@/modules/event/helpers/report';
+import { REASONS, whyNotSent } from '@/modules/event/helpers/report';
+import type { Report } from '@/modules/event/types/helpers';
 
 const EMPTY = { reason: null as ReportReason | null, details: '', email: '' };
 

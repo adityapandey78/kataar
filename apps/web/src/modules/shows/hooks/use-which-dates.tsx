@@ -4,12 +4,8 @@ import { DATE_SCOPE } from '@kataar/shared';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { plural } from '@/common/helpers/format';
 import { Stopped } from '@/common/helpers/operation';
-import type { WhichDates } from '@/modules/shows/services/shows-api';
-
-interface Asking {
-  answer(which: WhichDates): void;
-  stop(): void;
-}
+import type { Asking } from '@/modules/shows/types/hooks';
+import type { WhichDates } from '@/modules/shows/types/services';
 
 /**
  * A change to one date of a series can be meant for all of them. `ask` finds out, then makes the change. With `coming` below two there is

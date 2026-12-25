@@ -7,7 +7,8 @@ import {
   type Suggestions,
   wordsOf,
 } from '@kataar/shared';
-import { type Kind, kindsLike } from '@/modules/discover/domain/search-terms.js';
+import { kindsLike } from '@/modules/discover/domain/search-terms.js';
+import type { Kind } from '@/modules/discover/types/domain.js';
 
 export const MOST_OF_EACH = 3;
 

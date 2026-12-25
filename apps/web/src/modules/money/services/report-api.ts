@@ -1,13 +1,7 @@
-import { HTTP_METHOD, type Json, type SalesReport } from '@kataar/shared';
-import type { DayRange } from '@/common/helpers/calendar';
+import { HTTP_METHOD } from '@kataar/shared';
 import { api, apiUrl, refusal } from '@/common/services/api';
 import { query } from '@/common/services/sales';
-
-export type Report = Json<SalesReport>;
-
-export interface Period extends DayRange {
-  eventId: string | null;
-}
+import type { Period, Report } from '@/modules/money/types/services';
 
 /** The answer remembers what was asked, so old figures never stand under new dates. */
 export const reportQuestion = (asked: Period) => ({

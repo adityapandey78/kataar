@@ -14,7 +14,6 @@ import { mapSaved, mapTakenAway } from '@/modules/shows/helpers/says';
 import {
   arranged,
   drawnSections,
-  type MapDrawing,
   overlapping,
   STAGE,
   startingMap,
@@ -22,12 +21,9 @@ import {
 } from '@/modules/shows/helpers/venue-map';
 import { useDrawing } from '@/modules/shows/hooks/use-drawing';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
-import {
-  fetchVenue,
-  putMapBack,
-  saveMap,
-  type VenueWithMap,
-} from '@/modules/shows/services/shows-api';
+import { fetchVenue, putMapBack, saveMap } from '@/modules/shows/services/shows-api';
+import type { MapDrawing } from '@/modules/shows/types/helpers';
+import type { VenueWithMap } from '@/modules/shows/types/services';
 
 const SHOWN_OVERLAPS = 3;
 

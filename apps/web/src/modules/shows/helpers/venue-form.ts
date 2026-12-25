@@ -5,34 +5,15 @@ import {
   MAX_SEATS_PER_ROW,
   MAX_VENUE_CAPACITY,
   SECTION_KIND,
-  type SectionKind,
 } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
-import type { Option } from '@/common/helpers/listbox';
-import type { Errors } from '@/modules/shows/helpers/event-form';
+import type { Option } from '@/common/types/helpers';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
+import type { Errors, SectionForm, VenueBody, VenueForm } from '@/modules/shows/types/helpers';
 
 /** Of the form. The API takes more. */
 export const MAX_FORM_SECTIONS = 20;
 const MAX_ROWS = 100;
-
-export interface SectionForm {
-  key: number;
-  name: string;
-  kind: SectionKind;
-  /** Numbers stay as typed until they are sent, so that a half-typed one is not corrected under someone's fingers. */
-  places: string;
-  rows: string;
-  /** One number for every row, or one for each. */
-  seats: string;
-}
-
-export interface VenueForm {
-  name: string;
-  city: string;
-  address: string;
-  sections: SectionForm[];
-}
 
 export const newSection = (key: number, name = ''): SectionForm => ({
   key,
@@ -152,17 +133,6 @@ export const venueErrors = (form: VenueForm): Errors => {
   }
   return errors;
 };
-
-export interface VenueBody {
-  name: string;
-  city: string;
-  address?: string;
-  timezone: string;
-  sections: (
-    | { name: string; kind: typeof SECTION_KIND.GENERAL_ADMISSION; capacity: number }
-    | { name: string; kind: typeof SECTION_KIND.RESERVED; rows: { label: string; seats: number }[] }
-  )[];
-}
 
 /** What the API is sent. Only for a form without errors. */
 export const toVenueBody = (form: VenueForm): VenueBody => {

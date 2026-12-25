@@ -1,7 +1,7 @@
 import { MOOD, SIGN } from '@/common/constants/moods';
 import { plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
 import { ApiError, messageOf } from '@/common/services/api';
+import type { Says } from '@/common/types/helpers';
 
 export const NO_MORE_MAILS: Says = {
   done: { words: 'No more mails about this event', mark: SIGN.MAIL },

@@ -11,13 +11,14 @@ import { BlankTicket, EntryCode, SeatNumbers, TicketObject } from '@/common/comp
 import { Tilt } from '@/common/components/tilt';
 import { Loading } from '@/common/components/waiting';
 import { LOADER_BOX, TICKET_STOCK } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { venueTerm } from '@/common/helpers/visit-words';
 import { MovedNotice } from '@/modules/tickets/components/moved-notice';
 import { OnTheDay } from '@/modules/tickets/components/on-the-day';
 import { BlankPlace } from '@/modules/tickets/components/tickets-blank';
 import { wayIn } from '@/modules/tickets/helpers/way-in';
-import type { TicketScreenProps } from '@/modules/tickets/types';
+import type { TicketScreenProps } from '@/modules/tickets/types/tickets';
 
 const COLUMNS = 'grid gap-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-24';
 
@@ -54,7 +55,7 @@ export const TicketScreen = ({
             {ticket.event.cancelled && (
               <>
                 {' '}
-                <TextLink href="/tickets">See where your money is</TextLink>
+                <TextLink href={ROUTE.MY_TICKETS}>See where your money is</TextLink>
               </>
             )}
           </p>

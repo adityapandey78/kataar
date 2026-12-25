@@ -1,11 +1,6 @@
-import { REFUND_STATUS, type RefundStatus } from '@kataar/shared';
+import { REFUND_STATUS } from '@kataar/shared';
 import { REFUND_CHANGE, type RefundChange } from '@/modules/checkout/constants/checkout.js';
-
-/** One time a refund was sent to the provider. Asking again after a refusal is the next attempt at the same refund. */
-export interface RefundAttempt {
-  refundId: string;
-  attempt: number;
-}
+import type { RefundAttempt, RefundState } from '@/modules/checkout/types/domain.js';
 
 /**
  * What the provider knows an attempt by. Each needs its own: under an old name the provider would only repeat its old
@@ -21,13 +16,6 @@ export const readRefundRef = (ref: string | null): RefundAttempt | null => {
   const [, refundId, attempt = 1] = REF.exec(ref ?? '') ?? [];
   return refundId === undefined ? null : { refundId, attempt: Number(attempt) };
 };
-
-interface RefundState {
-  status: RefundStatus;
-  attempt: number;
-  /** The attempt last reported as paid, also after that money came back. */
-  paidAttempt: number | null;
-}
 
 /**
  * What a provider's report does to the refund, or null for old news: webhooks arrive late and more than once.

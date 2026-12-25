@@ -9,8 +9,10 @@ import { expect, inject, vi } from 'vitest';
 import type { OrgRole } from '@kataar/shared';
 import { AppModule } from '@/app.module.js';
 import { configureApp } from '@/app.setup.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { MailService } from '@/common/mail/mail.service.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { MailMessage } from '@/common/types/mail.js';
 import { ENV, type Env } from '@/config/env.js';
 
 export const WEB_ORIGIN = 'http://localhost:3100';

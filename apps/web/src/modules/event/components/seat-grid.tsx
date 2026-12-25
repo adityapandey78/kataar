@@ -1,5 +1,6 @@
 'use client';
 import { KEYBOARD_KEY } from '@/common/constants/keyboard';
+import type { SeatGridProps } from '@/modules/event/types/components';
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- rows are flex boxes that skip painting off screen, which table elements cannot be */
 
 import { SEAT_LETTER, type SeatLetter } from '@/modules/event/constants/seats';
@@ -19,20 +20,10 @@ import { Cross, Seat } from '@/common/components/icons';
 import { play } from '@/common/helpers/sound';
 import type { SeatMapRow } from '@/common/types/event';
 import { move } from '@/modules/event/helpers/seat-keys';
-import type { OpenSection } from '@/modules/event/types';
 
 const LABEL_WIDTH = '2.75rem';
 
-interface Props {
-  rows: SeatMapRow[];
-  section: Pick<OpenSection, 'isFree' | 'isSelected'>;
-  name: string;
-  /** The buyer is at the ticket limit: only selected seats respond. */
-  full: boolean;
-  onToggle(index: number): void;
-}
-
-export const SeatGrid = ({ rows, section, name, full, onToggle }: Props) => {
+export const SeatGrid = ({ rows, section, name, full, onToggle }: SeatGridProps) => {
   const { isFree, isSelected } = section;
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(() => rows[0]?.firstIndex ?? 0);
@@ -144,7 +135,7 @@ export const SeatGrid = ({ rows, section, name, full, onToggle }: Props) => {
 };
 
 /** One letter per seat, so an unchanged row compares equal and is not rendered again when a live update lands. */
-const stateOf = (section: Props['section'], index: number): SeatLetter => {
+const stateOf = (section: SeatGridProps['section'], index: number): SeatLetter => {
   if (section.isSelected(index)) {
     return SEAT_LETTER.SELECTED;
   }
@@ -212,9 +203,9 @@ const Place = ({
       data-seat={index}
       data-state={state}
       tabIndex={active ? 0 : -1}
-      aria-label={state === 't' ? `${label}, taken` : label}
-      aria-selected={state === 's'}
-      aria-disabled={state === 't' || undefined}
+      aria-label={state === SEAT_LETTER.TAKEN ? `${label}, taken` : label}
+      aria-selected={state === SEAT_LETTER.SELECTED}
+      aria-disabled={state === SEAT_LETTER.TAKEN || undefined}
     >
       <i>{markOf(state, number)}</i>
     </span>
@@ -224,9 +215,9 @@ const Place = ({
 /** Yours, taken, or free with its number. */
 const markOf = (state: string, number: ReactNode) => {
   switch (state) {
-    case 's':
+    case SEAT_LETTER.SELECTED:
       return <Seat />;
-    case 't':
+    case SEAT_LETTER.TAKEN:
       return <Cross className="size-4" />;
     default:
       return number;

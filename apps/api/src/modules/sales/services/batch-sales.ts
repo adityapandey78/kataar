@@ -1,6 +1,5 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import type { BatchSales } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
 import { waiting } from '@/common/db/hold-size.js';
 import {
   bookings,
@@ -10,6 +9,7 @@ import {
   ticketBatches,
   ticketTypes,
 } from '@/common/db/schema/index.js';
+import type { Tx } from '@/common/types/db.js';
 import { changesOf } from '@/modules/inventory/domain/batches.js';
 
 /** What each batch of an event has sold, also one without a number, which nothing counts while it sells. */

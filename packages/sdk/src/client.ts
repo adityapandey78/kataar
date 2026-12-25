@@ -53,6 +53,10 @@ export class KataarError extends Error {
   }
 }
 
+const SECURE_PROTOCOL = 'https:';
+const THIS_COMPUTER = 'localhost';
+/** Asking twice changes nothing. */
+const READING = 'GET';
 const FIRST_WAIT_MS = 500;
 const COME_BACK = new Set([429, 500, 502, 503, 504]);
 /** Lost a race against another change, or met its own first try, still being worked on. Asked again, it gets its answer. */
@@ -69,7 +73,7 @@ export class Client {
     fetch = globalThis.fetch,
   }: KataarOptions) {
     const { protocol, hostname, pathname } = new URL(baseUrl);
-    if (protocol !== 'https:' && hostname !== 'localhost') {
+    if (protocol !== SECURE_PROTOCOL && hostname !== THIS_COMPUTER) {
       throw new TypeError('baseUrl must start with https://, or the key could be read on its way');
     }
     if (pathname !== '/') {
@@ -95,7 +99,7 @@ export class Client {
       headers['content-type'] = 'application/json';
     }
     // The same key on every try, so a lost answer does not sell twice
-    if (method !== 'GET') {
+    if (method !== READING) {
       headers['idempotency-key'] = idempotencyKey ?? crypto.randomUUID();
     }
 

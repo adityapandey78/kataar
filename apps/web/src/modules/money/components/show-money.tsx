@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
+import { ROUTE } from '@/common/constants/routes';
 import { formatDay, formatMoney, plural } from '@/common/helpers/format';
-import type { Money } from '@/common/services/sales';
+import type { Money } from '@/common/types/services';
 
 const LINE = 'grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-4 py-3.5';
 const NAME = 'display block text-[1.375rem] !leading-[1.05] lg:text-[1.625rem]';
@@ -29,7 +30,7 @@ export const ShowMoney = ({
           const taken = feeMinor + gstMinor;
           return (
             <li key={`${event.id}:${currency}`}>
-              <Link href={`/dashboard/shows/${event.id}`} className={`row-link ${LINE}`}>
+              <Link href={`${ROUTE.EVENTS}/${event.id}`} className={`row-link ${LINE}`}>
                 <Poster seed={event.id} className="aspect-[4/5] w-full" />
                 <span className="min-w-0">
                   <span className={NAME}>{event.name}</span>

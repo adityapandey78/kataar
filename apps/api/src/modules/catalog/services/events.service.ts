@@ -9,8 +9,8 @@ import {
   type PublicEventStatus,
   salesEndOf,
 } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { oneRow } from '@/common/db/db.js';
 import { isOver } from '@/common/db/event-times.js';
 import {
   events,
@@ -21,6 +21,8 @@ import {
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
@@ -42,10 +44,8 @@ import {
   assertTimesFit,
   assertUnchanged,
   classify,
-  type EventTimes,
   limited,
   nextStatusOnPublish,
-  type SectionLimit,
   validateEventSettings,
   validateTicketTypes,
 } from '@/modules/catalog/domain/event-rules.js';
@@ -57,7 +57,6 @@ import {
   assertPassFits,
   assertPassKeepsDates,
   isSameTime,
-  type SharedSection,
 } from '@/modules/catalog/domain/series.js';
 import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type {
@@ -70,8 +69,10 @@ import { batchesFrom } from '@/modules/catalog/services/batches.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
-import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
+import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
+import type { EventTimes, SectionLimit, SharedSection } from '@/modules/catalog/types/domain.js';
+import type { WhichDates } from '@/modules/catalog/types/services.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { copyBatches, insertBatches } from '@/modules/inventory/services/set-batches.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';

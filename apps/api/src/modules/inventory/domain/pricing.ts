@@ -1,15 +1,6 @@
 import { bookingFeeOn, PRICING_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
-
-export interface PriceLine {
-  priceMinor: number;
-  currency: string;
-  quantity: number;
-}
-
-export interface TypeLine extends PriceLine {
-  ticketTypeId: string;
-}
+import type { PriceLine, TypeLine } from '@/modules/inventory/types/domain.js';
 
 /** One line for each ticket type, by id: the order in which batches are locked. `lines` are seats and places, at the price of their type. */
 export const byTicketType = (lines: TypeLine[]): TypeLine[] => {

@@ -5,7 +5,7 @@ import {
   readWebhook,
   withoutScheme,
 } from '@/modules/settings/helpers/webhook-words';
-import type { Delivery, Webhook } from '@/modules/settings/services/webhooks-api';
+import type { Delivery, Webhook } from '@/modules/settings/types/services';
 
 const delivery = (part: Partial<Delivery>): Delivery => ({
   id: 'd',

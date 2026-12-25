@@ -1,20 +1,6 @@
-import { type BusinessType, HTTP_METHOD, type Json, type PayoutsView } from '@kataar/shared';
+import { HTTP_METHOD } from '@kataar/shared';
 import { api } from '@/common/services/api';
-
-export type Payouts = Json<PayoutsView>;
-export type OnePayout = Payouts['payouts'][number];
-export type Account = NonNullable<Payouts['account']>;
-
-export interface Bank {
-  holderName: string;
-  accountNumber: string;
-  ifsc: string;
-}
-export interface Payee extends Bank {
-  legalName: string;
-  businessType: BusinessType;
-  pan: string;
-}
+import type { Bank, Payee, Payouts } from '@/modules/money/types/services';
 
 export const payoutsQuestion = {
   key: ['payouts'],

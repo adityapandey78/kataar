@@ -2,15 +2,16 @@
 import { usePathname } from 'next/navigation';
 import { PERMISSION } from '@kataar/shared';
 import { Tabs } from '@/common/components/tabs';
+import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 
 export const MoneyTabs = () => {
   const { can } = useAccount();
   const pathname = usePathname();
   const tabs = [
-    { href: '/dashboard/money', name: 'Earned' },
-    ...(can(PERMISSION.PAYOUT_READ) ? [{ href: '/dashboard/money/payouts', name: 'Payouts' }] : []),
-    { href: '/dashboard/money/report', name: 'Sales report' },
+    { href: ROUTE.MONEY, name: 'Earned' },
+    ...(can(PERMISSION.PAYOUT_READ) ? [{ href: ROUTE.PAYOUTS, name: 'Payouts' }] : []),
+    { href: ROUTE.MONEY_REPORT, name: 'Sales report' },
   ];
   return (
     <div className="mb-10 lg:mb-14">

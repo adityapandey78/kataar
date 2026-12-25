@@ -1,19 +1,12 @@
 'use client';
-import type { RefObject } from 'react';
 import { Dialog } from 'react-aria-components/Dialog';
 import { Popover } from 'react-aria-components/Popover';
 import { Ours } from '@/common/components/aria/drop';
+import type { CopyByHandProps } from '@/common/types/components';
 import '@/common/components/messages.css';
 
-interface Props {
-  value: string;
-  button: RefObject<HTMLButtonElement | null>;
-  onCopied(): void;
-  onClose(): void;
-}
-
 /** What could not be copied, selected under its button. */
-export const CopyByHand = ({ value, button, onCopied, onClose }: Props) => {
+export const CopyByHand = ({ value, button, onCopied, onClose }: CopyByHandProps) => {
   return (
     <Ours>
       <Popover

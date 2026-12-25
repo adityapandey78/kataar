@@ -1,26 +1,12 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Logger } from '@nestjs/common';
 import { Consumer, stringDeserializers } from '@platformatic/kafka';
 import { describeError } from '@/common/errors/describe-error.js';
-import {
-  BOOKING_EVENTS_TOPIC,
-  type DomainEvent,
-  domainEventSchema,
-} from '@/common/events/domain-events.js';
+import { BOOKING_EVENTS_TOPIC, domainEventSchema } from '@/common/events/domain-events.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
+import type { Follower } from '@/worker/types/helpers.js';
 
 const RETRY_MS = { first: 500, max: 30_000 };
 const COMMIT_WAIT_MS = 5_000;
-
-interface Follower {
-  /** Each name reads every event for itself. */
-  name: string;
-  brokers: string[];
-  logger: Logger;
-  signal: AbortSignal;
-  /** Called again, with one more try, for as long as it throws: every later event waits, so throw only for an outage. */
-  handle(event: DomainEvent, tries: number): Promise<void>;
-}
 
 /** Hands every booking event to `handle` at least once, in the order of each booking, until the worker stops. */
 export const followBookingEvents = (follower: Follower): Promise<void> =>

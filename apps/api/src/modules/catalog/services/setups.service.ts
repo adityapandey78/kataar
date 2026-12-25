@@ -3,17 +3,14 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import {
   AUDIT_TARGET_TYPE,
-  type AuditAction,
   DATE_SCOPE,
-  type DateScope,
   EVENT_STATUS,
   type EventSetup,
   salesEndOf,
 } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { Tx } from '@/common/db/db.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import {
@@ -30,16 +27,16 @@ import {
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertBatchesFollow } from '@/modules/catalog/domain/batches.js';
-import { assertNotCancelled, type EventTimes } from '@/modules/catalog/domain/event-rules.js';
+import { assertNotCancelled } from '@/modules/catalog/domain/event-rules.js';
 import { assertDatesFit, assertIsDate } from '@/modules/catalog/domain/series.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
+import type { EventTimes } from '@/modules/catalog/types/domain.js';
+import type { EventAction, WhichDates } from '@/modules/catalog/types/services.js';
 import { unopenedBatches } from '@/modules/inventory/services/set-batches.js';
-
-export type EventAction = Extract<AuditAction, `event.${string}`>;
-/** With `DATE_SCOPE.ALL_COMING` also for every other date of its series that is still to come. A pass is no date, and what is cancelled does not come. */
-export type WhichDates = DateScope | undefined;
 
 /**
  * Whoever changes a series waits here for the one before. In a statement of its own, so that the next one also sees the dates which that one
@@ -369,6 +366,8 @@ export class SetupsService {
   }
 }
 
+const BATCHES_FIELD = 'batches';
+
 /** The same for a ticket type with one price, which is inside of `ticketTypes`. */
 const withoutNoBatches = (key: string, value: unknown) =>
-  key === 'batches' && Array.isArray(value) && value.length === 0 ? undefined : value;
+  key === BATCHES_FIELD && Array.isArray(value) && value.length === 0 ? undefined : value;

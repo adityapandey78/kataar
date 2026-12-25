@@ -1,32 +1,7 @@
 import { FILE_ERROR, MEDIA_ERROR } from '@kataar/shared';
 import { UPLOAD_STEP } from '@/common/constants/progress';
 import { ApiError, NoAnswer } from '@/common/services/api';
-
-/** As the API answers when a file is expected. */
-interface Expected {
-  id: string;
-  upload: { url: string; headers: Record<string, string> };
-}
-
-export type Progress =
-  | { step: typeof UPLOAD_STEP.SENDING; /** 0 to 1. */ share: number }
-  | { step: typeof UPLOAD_STEP.CHECKING };
-
-interface Way<Answer, Result> {
-  /** Asks for the address to send it to. */
-  expect(): Promise<Expected>;
-  /** As long as that address takes a file. Not by its `expiresAt`: the clock of a phone can be wrong. */
-  sendForMs: number;
-  /** Has to be safe to say again. */
-  sent(id: string): Promise<Answer>;
-  look(id: string): Promise<Answer>;
-  /** Null while it is not known yet. A refusal is thrown. */
-  resultOf(answer: Answer): Result | null;
-  lookEveryMs: number;
-  lookForMs: number;
-  /** When the storage did not take it, and when no result came in time. */
-  words: { lost: string; slow: string };
-}
+import type { Expected, Progress, Way } from '@/common/types/services';
 
 /** Sends a file to the storage and waits until it was checked. The file does not pass through the API. */
 export const sendFile = async <Answer, Result>(

@@ -8,8 +8,8 @@ import {
 import { Whole } from '@/common/components/icons';
 import { CATEGORIES } from '@/common/constants/categories';
 import { plural } from '@/common/helpers/format';
-import type { Option } from '@/common/helpers/listbox';
-import type { Counts, Filters } from '@/modules/explore/types';
+import type { Option } from '@/common/types/helpers';
+import type { Counts, Filters } from '@/modules/explore/types/explore';
 
 /** Of no category, and of no city. */
 export const ANY = '';

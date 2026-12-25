@@ -5,11 +5,12 @@ import { Alert, Info, Return, Ticket } from '@/common/components/icons';
 import { NothingYet } from '@/common/components/panel';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
+import { ROUTE } from '@/common/constants/routes';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { buyerName, orderStatus } from '@/common/helpers/order-words';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
-import type { Order } from '@/common/services/sales';
+import type { Order } from '@/common/types/services';
 
 const LINE =
   'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-0.5 py-3.5 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_6rem_10.25rem_10.5rem]';
@@ -29,7 +30,7 @@ export const OrderRows = ({
         const { id, buyer, event, tickets, totalMinor, currency, createdAt } = order;
         return (
           <li key={id}>
-            <Link href={`/dashboard/orders/${id}`} className={`row-link ${LINE}`}>
+            <Link href={`${ROUTE.ORDERS}/${id}`} className={`row-link ${LINE}`}>
               <span className="min-w-0">
                 <span className="block truncate text-[1.0625rem] font-bold">
                   {buyerName(buyer)}

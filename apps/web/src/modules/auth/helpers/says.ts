@@ -1,7 +1,7 @@
 import { SIGN_IN_CODE_LENGTH } from '@kataar/shared';
 import { MOOD } from '@/common/constants/moods';
 import { TRY_AGAIN } from '@/common/helpers/account-says';
-import type { Says } from '@/common/helpers/operation';
+import type { Says } from '@/common/types/helpers';
 
 export const codeSent = (email: string): Says => ({
   done: {

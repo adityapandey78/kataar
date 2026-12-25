@@ -1,19 +1,12 @@
 import { daysOf } from '@kataar/shared';
-import {
-  addDays,
-  addMonths,
-  type DayRange,
-  dayParts,
-  daysIn,
-  weekday,
-} from '@/common/helpers/calendar';
+import { addDays, addMonths, dayParts, daysIn, weekday } from '@/common/helpers/calendar';
 import { FAR_DAYS } from '@/common/helpers/event-days';
 import { plural } from '@/common/helpers/format';
-import type { Option } from '@/common/helpers/listbox';
-import { STRIP_DAY, type StripDay } from '@/modules/explore/constants/page';
+import type { DayRange, Option } from '@/common/types/helpers';
+import { STRIP_DAY } from '@/modules/explore/constants/page';
 import { ANY } from '@/modules/explore/helpers/choices';
-import type { DayGroup, FoundEvent } from '@/modules/explore/helpers/days';
-import type { Counts, Filters } from '@/modules/explore/types';
+import type { Counts, Filters } from '@/modules/explore/types/explore';
+import type { DayGroup, FoundEvent, MonthGroup, Strip } from '@/modules/explore/types/helpers';
 
 // A month is 'YYYY-MM'. People plan festivals by it, and travel for them.
 
@@ -59,11 +52,6 @@ export const monthChoices = (
   ];
 };
 
-export interface MonthGroup {
-  month: string;
-  events: FoundEvent[];
-}
-
 /** `firstDay`: where the list begins, and what runs already stands. */
 export const monthGroups = (groups: DayGroup[], firstDay: string): MonthGroup[] => {
   const months = Map.groupBy(groups, ({ day }) => monthOfDay(day ?? firstDay));
@@ -72,11 +60,6 @@ export const monthGroups = (groups: DayGroup[], firstDay: string): MonthGroup[] 
     events: theirs.flatMap(({ events }) => events),
   }));
 };
-
-export interface Strip {
-  month: string;
-  days: StripDay[];
-}
 
 /** ponytail: a fair that runs for half a year would fill the page with strokes. Its dates stand on the card as well. */
 const MOST_STRIPS = 3;

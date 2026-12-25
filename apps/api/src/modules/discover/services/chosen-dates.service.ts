@@ -1,13 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { PLACES_LEFT } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { capacityOf, events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { type ComingDate, othersOf } from '@/modules/discover/domain/series.js';
-import type { Counted } from '@/modules/discover/helpers/cards.js';
+import type { Clock } from '@/common/types/clock.js';
+import { othersOf } from '@/modules/discover/domain/series.js';
 import { listed } from '@/modules/discover/helpers/listed.js';
-import { type House, PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import type { ComingDate } from '@/modules/discover/types/domain.js';
+import type { Counted } from '@/modules/discover/types/helpers.js';
+import type { Shown } from '@/modules/discover/types/services.js';
 
 /** So long a date is passed over that was sold out. Somebody may give a ticket back. */
 const REMEMBER_MS = 2 * 60 * 1000;
@@ -15,8 +18,6 @@ const REMEMBER_MS = 2 * 60 * 1000;
 const MOST_REMEMBERED = 10_000;
 /** The first question, and once more when it answered with a date that is sold out. The third is for one that sold out in between. */
 const MOST_ROUNDS = 3;
-
-type Shown = House & { seriesId: string | null; startsAt: Date };
 
 /** Which date stands for its series on a card: the first with places. How many are left is no public fact, so no query can ask for it. */
 @Injectable()

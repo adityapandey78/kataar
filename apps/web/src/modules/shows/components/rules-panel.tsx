@@ -8,28 +8,14 @@ import { languagesInWords } from '@/common/helpers/languages';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { RulesFields } from '@/modules/shows/components/rules-fields';
-import {
-  isEmpty,
-  type Rules,
-  rulesErrors,
-  type RulesForm,
-  rulesOf,
-} from '@/modules/shows/helpers/event-form';
+import { isEmpty, rulesErrors, rulesOf } from '@/modules/shows/helpers/event-form';
 import { rulesSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-
-interface Props {
-  /** The event's name. */
-  name: string;
-  event: Rules;
-  mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
-  onSave(rules: RulesForm): Promise<unknown>;
-}
+import type { RulesPanelProps } from '@/modules/shows/types/components';
+import type { RulesForm } from '@/modules/shows/types/helpers';
 
 /** Who may come, in which language, and the house rules. All three can be put right while it sells. */
-export const RulesPanel = ({ name, event, mayChange, asked, onSave }: Props) => {
+export const RulesPanel = ({ name, event, mayChange, asked, onSave }: RulesPanelProps) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<RulesForm | null>(null);
   const { busy, error, run, clearError } = useAction();
