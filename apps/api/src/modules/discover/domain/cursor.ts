@@ -25,11 +25,9 @@ export const readCursor = (
   const [, now, value, startsAt, id] =
     (text.startsWith(`${sort}.`) && SHAPE.exec(text.slice(sort.length + 1))) || [];
   const moments = sort === DISCOVER_SORT.PRICE ? [now, startsAt] : [now, startsAt, value];
-  if (
-    !id ||
-    moments.some((moment) => Number(moment) >= END_OF_TIME) ||
-    Number(now) > today.getTime()
-  ) {
+  const isBeyondCalendar = moments.some((moment) => Number(moment) >= END_OF_TIME);
+  const isFromFuture = Number(now) > today.getTime();
+  if (!id || isBeyondCalendar || isFromFuture) {
     return null;
   }
   return {

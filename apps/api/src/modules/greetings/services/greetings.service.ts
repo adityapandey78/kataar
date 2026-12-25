@@ -42,11 +42,11 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
   assertCanChangeGreeting,
   assertTakesGreetings,
-  hashOf,
+  hashToken,
   LINK_MS,
-  linkOf,
-  tokenFor,
-  usesLinkUp,
+  toGreetingLink,
+  createToken,
+  isLinkUsedUp,
 } from '@/modules/greetings/domain/greeting-link.js';
 import type { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
@@ -66,9 +66,11 @@ export class GreetingsService {
   async list(principal: Principal, eventId: string): Promise<{ greetings: Greeting[] }> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const event = await eventBy(tx, eventId);
-      const found = await rows(tx).where(greetingsOf(tx, event)).orderBy(asc(eventGreetings.id));
-      return { greetings: found.map((one) => this.told(one)) };
+      const event = await findEvent(tx, eventId);
+      const rows = await selectGreetings(tx)
+        .where(greetingsOf(tx, event))
+        .orderBy(asc(eventGreetings.id));
+      return { greetings: rows.map((row) => this.toGreeting(row)) };
     });
   }
 
@@ -83,32 +85,12 @@ export class GreetingsService {
     await this.videos.assertOn();
     const { orgId } = principal;
     const now = this.clock.now();
-    const token = tokenFor(orgId);
+    const token = createToken(orgId);
     const greeting = await this.tenantDb.withTenant(orgId, async (tx) => {
-      assertTakesGreetings(await eventBy(tx, eventId), now);
+      assertTakesGreetings(await findEvent(tx, eventId), now);
       await lockUntilCommit(tx, eventId);
-      const [person] = await tx
-        .select({ performer: eventPeople.name })
-        .from(eventPeople)
-        .where(
-          and(
-            eq(eventPeople.eventId, eventId),
-            eq(eventPeople.id, performerId),
-            eq(eventPeople.kind, PERSON_KIND.PERFORMER),
-          ),
-        );
-      if (!person) {
-        throw new DomainError(
-          GREETING_ERROR.NOT_ON_STAGE,
-          'This performer is not on the event. Add them under "On stage" first.',
-        );
-      }
-      if ((await tx.$count(eventGreetings, eq(eventGreetings.eventId, eventId))) >= MAX_GREETINGS) {
-        throw new DomainError(
-          GREETING_ERROR.TOO_MANY,
-          `An event can have ${MAX_GREETINGS} greetings and open links. Take one away first.`,
-        );
-      }
+      const performer = await findPerformer(tx, eventId, performerId);
+      await assertRoomForGreeting(tx, eventId);
       const { id } = oneRow(
         await tx
           .insert(eventGreetings)
@@ -116,16 +98,16 @@ export class GreetingsService {
             orgId,
             eventId,
             personId: performerId,
-            tokenHash: hashOf(token),
+            tokenHash: hashToken(token),
             linkExpiresAt: addMilliseconds(now, LINK_MS),
             createdAt: now,
           })
           .returning({ id: eventGreetings.id }),
       );
-      await this.record(tx, principal, AUDIT_ACTION.GREETING_ASKED, id, person);
+      await this.record(tx, principal, AUDIT_ACTION.GREETING_ASKED, id, { performer });
       return this.find(tx, id);
     });
-    return { ...greeting, link: linkOf(this.env.WEB_URL, token) };
+    return { ...greeting, link: toGreetingLink(this.env.WEB_URL, token) };
   }
 
   async change(
@@ -135,13 +117,13 @@ export class GreetingsService {
   ): Promise<Greeting> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const { performer, eventId, fileId, shownAt } = await locked(tx, id);
-      assertCanChangeGreeting(await eventBy(tx, eventId));
+      const { performer, eventId, fileId, shownAt } = await lockGreeting(tx, id);
+      assertCanChangeGreeting(await findEvent(tx, eventId));
       if (fileId === null) {
         throw new DomainError(GREETING_ERROR.NOT_THERE, 'This greeting has not arrived yet.');
       }
       if (shown) {
-        await this.videos.take(tx, fileId);
+        await this.videos.takeReady(tx, fileId);
       }
       await tx
         .update(eventGreetings)
@@ -156,12 +138,12 @@ export class GreetingsService {
   async remove(principal: Principal, id: string): Promise<void> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     await this.tenantDb.withTenant(principal.orgId, async (tx) =>
-      this.delete(tx, principal.orgId, auditActorFor(principal), await locked(tx, id)),
+      this.delete(tx, principal.orgId, auditActorFor(principal), await lockGreeting(tx, id)),
     );
   }
 
   /** Before these performers leave an event, and in that transaction. Their greetings go with them, and also their links. */
-  async leave(
+  async removeOfPerformers(
     tx: Tx,
     principal: Principal,
     eventId: string,
@@ -169,12 +151,12 @@ export class GreetingsService {
   ): Promise<void> {
     // Whoever asks one of them for a greeting at this moment is first, or finds nobody
     await lockUntilCommit(tx, eventId);
-    const theirs = await lockedOnes(
+    const greetings = await lockGreetings(
       tx,
       and(eq(eventGreetings.eventId, eventId), inArray(eventGreetings.personId, performerIds)),
     );
-    for (const one of theirs) {
-      await this.delete(tx, principal.orgId, auditActorFor(principal), one);
+    for (const greeting of greetings) {
+      await this.delete(tx, principal.orgId, auditActorFor(principal), greeting);
     }
   }
 
@@ -192,12 +174,13 @@ export class GreetingsService {
     const { orgId } = event;
     await this.tenantDb.withTenant(orgId, async (tx) => {
       // An id of another event is a slip, and what it names stays
-      if (
-        (await rows(tx).where(and(eq(eventGreetings.id, id), greetingsOf(tx, event)))).length === 0
-      ) {
+      const ofEvent = await selectGreetings(tx).where(
+        and(eq(eventGreetings.id, id), greetingsOf(tx, event)),
+      );
+      if (ofEvent.length === 0) {
         throw new NotFoundException('This event has no such greeting');
       }
-      await this.delete(tx, orgId, { type: AUDIT_ACTOR_TYPE.SYSTEM }, await locked(tx, id));
+      await this.delete(tx, orgId, { type: AUDIT_ACTOR_TYPE.SYSTEM }, await lockGreeting(tx, id));
     });
   }
 
@@ -205,7 +188,7 @@ export class GreetingsService {
     tx: Tx,
     orgId: string,
     actor: AuditActor,
-    { id, performer, fileId }: Locked,
+    { id, performer, fileId }: LockedGreeting,
   ): Promise<void> {
     await tx.delete(eventGreetings).where(eq(eventGreetings.id, id));
     if (fileId !== null) {
@@ -235,10 +218,17 @@ export class GreetingsService {
   }
 
   private async find(tx: Tx, id: string): Promise<Greeting> {
-    return this.told(oneRow(await rows(tx).where(eq(eventGreetings.id, id))));
+    const row = oneRow(await selectGreetings(tx).where(eq(eventGreetings.id, id)));
+    return this.toGreeting(row);
   }
 
-  private told({ file, words, shownAt, linkExpiresAt, ...greeting }: Row): Greeting {
+  private toGreeting({
+    file,
+    words,
+    shownAt,
+    linkExpiresAt,
+    ...greeting
+  }: GreetingWithFile): Greeting {
     const state = stateOf(file, shownAt);
     return {
       ...greeting,
@@ -246,7 +236,7 @@ export class GreetingsService {
       linkExpiresAt: state === GREETING_STATE.ASKED ? linkExpiresAt : null,
       video:
         file?.status === MEDIA_FILE_STATUS.READY
-          ? this.storage.shownVideo({ ...file, words })
+          ? this.storage.toShownVideo({ ...file, words })
           : null,
     };
   }
@@ -261,35 +251,58 @@ const eventColumns = {
   cancelledAt: events.cancelledAt,
 };
 
-const eventBy = async (tx: Tx, id: string) => {
-  const event = firstOrNotFound(
-    await tx.select(eventColumns).from(events).where(eq(events.id, id)),
-    'Event',
-  );
-  return event;
+const findEvent = async (tx: Tx, id: string) =>
+  firstOrNotFound(await tx.select(eventColumns).from(events).where(eq(events.id, id)), 'Event');
+
+const findPerformer = async (tx: Tx, eventId: string, performerId: string): Promise<string> => {
+  const [person] = await tx
+    .select({ name: eventPeople.name })
+    .from(eventPeople)
+    .where(
+      and(
+        eq(eventPeople.eventId, eventId),
+        eq(eventPeople.id, performerId),
+        eq(eventPeople.kind, PERSON_KIND.PERFORMER),
+      ),
+    );
+  if (!person) {
+    throw new DomainError(
+      GREETING_ERROR.NOT_ON_STAGE,
+      'This performer is not on the event. Add them under "On stage" first.',
+    );
+  }
+  return person.name;
+};
+
+const assertRoomForGreeting = async (tx: Tx, eventId: string): Promise<void> => {
+  const greetings = await tx.$count(eventGreetings, eq(eventGreetings.eventId, eventId));
+  if (greetings >= MAX_GREETINGS) {
+    throw new DomainError(
+      GREETING_ERROR.TOO_MANY,
+      `An event can have ${MAX_GREETINGS} greetings and open links. Take one away first.`,
+    );
+  }
 };
 
 /** So that of a performer who sends and an organizer who takes back, one waits for the other. One that is deleted meanwhile is not among them. */
-const lockedOnes = (tx: Tx, which: SQL | undefined) => {
+const lockGreetings = (tx: Tx, where: SQL | undefined) => {
   const { id, eventId, fileId, shownAt } = eventGreetings;
   return tx
     .select({ id, performer: eventPeople.name, eventId, fileId, shownAt })
     .from(eventGreetings)
     .innerJoin(eventPeople, isGreetingOfPerson)
-    .where(which)
+    .where(where)
     .orderBy(asc(id))
     .for('update', { of: eventGreetings });
 };
 
-type Locked = Awaited<ReturnType<typeof lockedOnes>>[number];
+type LockedGreeting = Awaited<ReturnType<typeof lockGreetings>>[number];
 
-const locked = async (tx: Tx, id: string): Promise<Locked> => {
-  const greeting = firstOrNotFound(await lockedOnes(tx, eq(eventGreetings.id, id)), 'Greeting');
-  return greeting;
-};
+const lockGreeting = async (tx: Tx, id: string): Promise<LockedGreeting> =>
+  firstOrNotFound(await lockGreetings(tx, eq(eventGreetings.id, id)), 'Greeting');
 
-type Row = Awaited<ReturnType<typeof rows>>[number];
-const rows = (tx: Tx) =>
+type GreetingWithFile = Awaited<ReturnType<typeof selectGreetings>>[number];
+const selectGreetings = (tx: Tx) =>
   tx
     .select({
       id: eventGreetings.id,
@@ -307,7 +320,7 @@ const rows = (tx: Tx) =>
     .leftJoin(mediaFiles, eq(mediaFiles.id, eventGreetings.fileId))
     .$dynamic();
 
-const stateOf = (file: Row['file'], shownAt: Date | null): GreetingState => {
+const stateOf = (file: GreetingWithFile['file'], shownAt: Date | null): GreetingState => {
   // Without a file, or after one that was refused, the link still waits
   if (file === null) {
     return GREETING_STATE.ASKED;
@@ -317,7 +330,7 @@ const stateOf = (file: Row['file'], shownAt: Date | null): GreetingState => {
     case MEDIA_FILE_STATUS.REMOVED:
       return GREETING_STATE.ASKED;
     case MEDIA_FILE_STATUS.REFUSED:
-      return usesLinkUp(file) ? GREETING_STATE.REFUSED : GREETING_STATE.ASKED;
+      return isLinkUsedUp(file) ? GREETING_STATE.REFUSED : GREETING_STATE.ASKED;
     case MEDIA_FILE_STATUS.CHECKING:
       return GREETING_STATE.PREPARING;
     case MEDIA_FILE_STATUS.READY:

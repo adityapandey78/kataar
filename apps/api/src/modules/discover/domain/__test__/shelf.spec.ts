@@ -14,7 +14,7 @@ const event = (id: string, more: Partial<Candidate> = {}): Candidate => ({
   ...more,
 });
 const ids = (events: Candidate[]) => events.map(({ id }) => id);
-const shelf = { most: 5, choosy: false };
+const shelf = { maxEvents: 5, requireComplete: false };
 
 describe('who stands on a shelf', () => {
   it('is whoever starts first, and only as many as fit', () => {
@@ -60,7 +60,7 @@ describe('who stands on a shelf', () => {
     ];
     expect(ids(selectForShelf(events.slice(0, 5), shelf))).toEqual(['bare', 'a', 'b', 'c', 'd']);
     expect(ids(selectForShelf(events, shelf))).toEqual(['a', 'b', 'c', 'd', 'e']);
-    expect(ids(selectForShelf(events.slice(0, 5), { ...shelf, choosy: true }))).toEqual([
+    expect(ids(selectForShelf(events.slice(0, 5), { ...shelf, requireComplete: true }))).toEqual([
       'a',
       'b',
       'c',
@@ -70,9 +70,18 @@ describe('who stands on a shelf', () => {
 
   it('is of each part only as many as it holds, so that Saturday leaves room for Sunday', () => {
     const saturday = ['a', 'b', 'c', 'd', 'e'].map((id) => event(id));
-    const days = { of: ({ id }: Candidate) => (id === 'sun' ? 'sunday' : 'saturday'), most: 4 };
+    const days = {
+      partOf: ({ id }: Candidate) => (id === 'sun' ? 'sunday' : 'saturday'),
+      maxEvents: 4,
+    };
     expect(
-      ids(selectForShelf([...saturday, event('sun')], { most: 8, choosy: false, parts: days })),
+      ids(
+        selectForShelf([...saturday, event('sun')], {
+          maxEvents: 8,
+          requireComplete: false,
+          parts: days,
+        }),
+      ),
     ).toEqual(['a', 'b', 'c', 'd', 'sun']);
   });
 });

@@ -8,7 +8,7 @@ import { events, savedEvents } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Clock } from '@/common/types/clock.js';
-import { roomForOne } from '@/modules/wishes/helpers/room-for-one.js';
+import { makeRoom } from '@/modules/wishes/helpers/make-room.js';
 import { WishesService } from '@/modules/wishes/services/wishes.service.js';
 
 /** The events somebody keeps to look at again. */
@@ -38,21 +38,21 @@ export class SavedEventsService {
       );
     }
 
-    const { saved } = await this.wishes.of(userId);
-    const over = saved.length < MAX_SAVED_EVENTS ? [] : await this.wishes.over(saved);
+    const { saved } = await this.wishes.list(userId);
+    const overEventIds = saved.length < MAX_SAVED_EVENTS ? [] : await this.wishes.findOver(saved);
     await this.tenantDb.asBuyer(userId, async (tx) => {
-      await roomForOne(tx, savedEvents, {
+      await makeRoom(tx, savedEvents, {
         userId,
         eventId,
-        most: MAX_SAVED_EVENTS,
-        over,
-        full: `You have saved ${MAX_SAVED_EVENTS} events, which is the most. Take one off your list first.`,
+        maxEvents: MAX_SAVED_EVENTS,
+        overEventIds,
+        fullMessage: `You have saved ${MAX_SAVED_EVENTS} events, which is the most. Take one off your list first.`,
       });
       await tx.insert(savedEvents).values({ userId, eventId, savedAt: now }).onConflictDoNothing();
     });
   }
 
-  async takeOff(userId: string, eventId: string): Promise<void> {
+  async remove(userId: string, eventId: string): Promise<void> {
     await this.tenantDb.asBuyer(userId, (tx) =>
       tx
         .delete(savedEvents)

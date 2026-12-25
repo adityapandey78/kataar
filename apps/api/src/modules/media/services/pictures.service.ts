@@ -29,23 +29,23 @@ export class PicturesService {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     this.storage.assertOn();
     const id = await this.tenantDb.withTenant(principal.orgId, (tx) =>
-      this.files.place(tx, principal.orgId, MEDIA_KIND.PICTURE),
+      this.files.reserve(tx, principal.orgId, MEDIA_KIND.PICTURE),
     );
     return {
       id,
       status: MEDIA_FILE_STATUS.WAITING,
       problem: null,
       picture: null,
-      upload: await this.files.upload(MEDIA_KIND.PICTURE, id, type, bytes),
+      upload: await this.files.createUpload(MEDIA_KIND.PICTURE, id, type, bytes),
     };
   }
 
   async sent(principal: Principal, id: string): Promise<PictureFile> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     this.storage.assertOn();
-    return this.told(
+    return this.toPictureFile(
       await this.tenantDb.withTenant(principal.orgId, (tx) =>
-        this.files.arrived(tx, principal.orgId, MEDIA_KIND.PICTURE, id),
+        this.files.markArrived(tx, principal.orgId, MEDIA_KIND.PICTURE, id),
       ),
     );
   }
@@ -53,7 +53,7 @@ export class PicturesService {
   async get(principal: Principal, id: string): Promise<PictureFile> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     this.storage.assertOn();
-    return this.told(
+    return this.toPictureFile(
       await this.tenantDb.withTenant(principal.orgId, (tx) =>
         this.files.find(tx, MEDIA_KIND.PICTURE, id),
       ),
@@ -61,8 +61,8 @@ export class PicturesService {
   }
 
   /** For an event that is about to show it. */
-  async take(tx: Tx, id: string): Promise<{ id: string; width: number; height: number }> {
-    const { width, height } = await this.files.take(tx, MEDIA_KIND.PICTURE, id);
+  async takeReady(tx: Tx, id: string): Promise<{ id: string; width: number; height: number }> {
+    const { width, height } = await this.files.takeReady(tx, MEDIA_KIND.PICTURE, id);
     return { id, width: width!, height: height! }; // a check of the table: what is ready has a size
   }
 
@@ -74,14 +74,14 @@ export class PicturesService {
     return this.files.takeDown(tx, orgId, MEDIA_KIND.PICTURE, id);
   }
 
-  private told(file: MediaRow): PictureFile {
+  private toPictureFile(file: MediaRow): PictureFile {
     // `find` leaves out what is removed, and the worker writes only the problems of a picture beside one
     const { id, status, problem } = file as MediaRow & Pick<PictureFile, 'status' | 'problem'>;
     return {
       id,
       status,
       problem,
-      picture: status === MEDIA_FILE_STATUS.READY ? this.storage.picture(file) : null,
+      picture: status === MEDIA_FILE_STATUS.READY ? this.storage.toPicture(file) : null,
     };
   }
 }

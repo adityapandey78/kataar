@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeOnShelves } from '@/modules/discover/domain/standing.js';
+import { explainShelfPlace } from '@/modules/discover/domain/shelf-place.js';
 
 const event = (id: string, slug = `store-${id}`, day = 2) => ({
   id,
@@ -18,26 +18,29 @@ const seen = {
   isNew: true,
   hasPlaces: true,
   missing: [],
-  eventsThere: 60,
+  eventsInCity: 60,
   shelves: { weekend: four, picked: [], fresh: four },
 };
 
 describe('where an event stands on Explore', () => {
   it('is the shelf that people see it on', () => {
     expect(
-      placeOnShelves({ ...seen, shelves: { weekend: [...four, mine], picked: [], fresh: [] } }),
+      explainShelfPlace({ ...seen, shelves: { weekend: [...four, mine], picked: [], fresh: [] } }),
     ).toEqual({ shelf: 'weekend', miss: null });
     expect(
-      placeOnShelves({ ...seen, shelves: { weekend: four, picked: [], fresh: [mine] } }),
+      explainShelfPlace({ ...seen, shelves: { weekend: four, picked: [], fresh: [mine] } }),
     ).toEqual({ shelf: 'fresh', miss: null });
   });
 
   it('is first of all the shelf that somebody chose it for, and that one is never held out to anybody else', () => {
     expect(
-      placeOnShelves({ ...seen, shelves: { weekend: [...four, mine], picked: [mine], fresh: [] } }),
+      explainShelfPlace({
+        ...seen,
+        shelves: { weekend: [...four, mine], picked: [mine], fresh: [] },
+      }),
     ).toEqual({ shelf: 'picked', miss: null });
     expect(
-      placeOnShelves({
+      explainShelfPlace({
         ...seen,
         isOfWeekend: false,
         isNew: false,
@@ -49,28 +52,30 @@ describe('where an event stands on Explore', () => {
   it('is also where another date of its series stands', () => {
     const saturday = { ...event('first', 'us'), series: { id: 'trek' } };
     expect(
-      placeOnShelves({
+      explainShelfPlace({
         ...seen,
         event: { ...mine, seriesId: 'trek' },
         shelves: { weekend: [saturday, ...four], picked: [], fresh: [] },
       }),
     ).toEqual({ shelf: 'weekend', miss: null });
     expect(
-      placeOnShelves({ ...seen, shelves: { weekend: [saturday, ...four], picked: [], fresh: [] } })
-        ?.miss,
+      explainShelfPlace({
+        ...seen,
+        shelves: { weekend: [saturday, ...four], picked: [], fresh: [] },
+      })?.miss,
     ).not.toBeNull();
   });
 
   it('is told about the next shelf only, and about none that it does not fit', () => {
-    expect(placeOnShelves(seen)?.shelf).toBe('weekend');
-    expect(placeOnShelves({ ...seen, isOfWeekend: false })?.shelf).toBe('fresh');
-    expect(placeOnShelves({ ...seen, isOfWeekend: false, isNew: false })).toBeNull();
+    expect(explainShelfPlace(seen)?.shelf).toBe('weekend');
+    expect(explainShelfPlace({ ...seen, isOfWeekend: false })?.shelf).toBe('fresh');
+    expect(explainShelfPlace({ ...seen, isOfWeekend: false, isNew: false })).toBeNull();
   });
 
   it.each([
     [
       'its city has too few events',
-      { eventsThere: 7, hasPlaces: false },
+      { eventsInCity: 7, hasPlaces: false },
       { why: 'few_events', events: 7 },
     ],
     ['it is sold out', { hasPlaces: false, missing: ['poster' as const] }, { why: 'sold_out' }],
@@ -105,7 +110,7 @@ describe('where an event stands on Explore', () => {
     [
       'there would be no shelf either with a poster, in a small city',
       {
-        eventsThere: 10,
+        eventsInCity: 10,
         missing: ['poster' as const],
         shelves: { weekend: [], picked: [], fresh: [] },
       },
@@ -113,10 +118,10 @@ describe('where an event stands on Explore', () => {
     ],
     [
       'a poster would bring it forward, in a small city',
-      { eventsThere: 10, missing: ['poster' as const] },
+      { eventsInCity: 10, missing: ['poster' as const] },
       { why: 'missing', parts: ['poster'] },
     ],
   ])('says when %s', (_, more, miss) => {
-    expect(placeOnShelves({ ...seen, ...more })?.miss).toEqual(miss);
+    expect(explainShelfPlace({ ...seen, ...more })?.miss).toEqual(miss);
   });
 });

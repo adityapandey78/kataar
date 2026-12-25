@@ -1,82 +1,73 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { uniqBy } from 'es-toolkit';
+import { LRUCache } from 'lru-cache';
 import { MINUTE_MS, PLACES_LEFT } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { capacityOf, events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
-import { summarizeOtherDates } from '@/modules/discover/domain/series.js';
+import { describeAvailability } from '@/modules/discover/domain/card-availability.js';
 import { isOnExplore } from '@/modules/discover/helpers/on-explore.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
-import type { ComingDate } from '@/modules/discover/types/domain.js';
-import type { Counted } from '@/modules/discover/types/helpers.js';
-import type { Shown } from '@/modules/discover/types/services.js';
+import type { CardAvailability } from '@/modules/discover/types/helpers.js';
+import type { ShownEvent } from '@/modules/discover/types/services.js';
 
 /** So long a date is passed over that was sold out. Somebody may give a ticket back. */
 const REMEMBER_MS = 2 * MINUTE_MS;
 /** Whoever has more on at once finds a card "sold out" now and then, although a later date has places. */
-const MOST_REMEMBERED = 10_000;
+const MAX_REMEMBERED = 10_000;
 /** The first question, and once more when it answered with a date that is sold out. The third is for one that sold out in between. */
-const MOST_ROUNDS = 3;
+const MAX_ROUNDS = 3;
 
 /** Which date stands for its series on a card: the first with places. How many are left is no public fact, so no query can ask for it. */
 @Injectable()
 export class ChosenDatesService {
-  /** Dates of series without a place, and until when we believe it. In each process: it costs one more question after a restart. */
-  private readonly soldOut = new Map<string, number>();
+  /** Dates of series without a place. In each process: it costs one more question after a restart. */
+  private readonly soldOutDates: LRUCache<string, true>;
 
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly placesLeft: PlacesLeftService,
-  ) {}
+  ) {
+    this.soldOutDates = new LRUCache({
+      max: MAX_REMEMBERED,
+      ttl: REMEMBER_MS,
+      ttlResolution: 0,
+      perf: { now: () => clock.now().getTime() },
+    });
+  }
 
-  /** `ask` gets the dates to pass over, and is asked again when it answered with one that has turned out to be sold out. */
+  /** `load` gets the dates to pass over, and is asked again when it answered with one that has turned out to be sold out. */
   async chooseDates<Answer>(
-    ask: (soldOut: string[]) => Promise<Answer>,
-    shownIn: (answer: Answer) => Shown[],
-  ): Promise<{ answer: Answer; counted: Map<string, Counted> }> {
+    load: (soldOut: string[]) => Promise<Answer>,
+    eventsShownIn: (answer: Answer) => ShownEvent[],
+  ): Promise<{ answer: Answer; availability: Map<string, CardAvailability> }> {
     for (let round = 1; ; round++) {
-      const known = this.known();
-      const answer = await ask(known);
-      const shown = shownIn(answer);
-      const dates = await this.datesOf(shown);
-      const left = await this.placesLeft.countPlacesLeft([
-        ...new Map([...shown, ...dates].map((house) => [house.id, house])).values(),
-      ]);
-      const isGone = ({ id }: { id: string }) => left.get(id) === PLACES_LEFT.NONE;
-      this.remember(dates.filter(isGone));
-      if (
-        round < MOST_ROUNDS &&
-        shown.some((one) => one.seriesId !== null && isGone(one) && !known.includes(one.id))
-      ) {
-        continue;
-      }
+      const passedOver = this.rememberedSoldOut();
+      const answer = await load(passedOver);
+      const shown = eventsShownIn(answer);
+      const dates = await this.findDatesOfSeries(shown);
+      const placesLeft = await this.placesLeft.countPlacesLeft(
+        uniqBy([...shown, ...dates], ({ id }) => id),
+      );
+      const isSoldOut = ({ id }: { id: string }) => placesLeft.get(id) === PLACES_LEFT.NONE;
+      this.remember(dates.filter(isSoldOut));
 
-      const ofSeries = Map.groupBy(dates, ({ seriesId }) => seriesId);
-      const counted = shown.map(({ id, seriesId }): [string, Counted] => {
-        const theirs = (ofSeries.get(seriesId) ?? []).map((date): ComingDate => ({
-          ...date,
-          hasPlaces: !isGone(date),
-        }));
-        const own = theirs.find((date) => date.id === id);
-        return [
-          id,
-          {
-            left: left.get(id)!,
-            series: seriesId && own ? { id: seriesId, ...summarizeOtherDates(own, theirs) } : null,
-            days: [...new Set(theirs.map(({ day }) => day))],
-          },
-        ];
-      });
-      return { answer, counted: new Map(counted) };
+      const showsNewlySoldOut = shown.some(
+        (event) => event.seriesId !== null && isSoldOut(event) && !passedOver.includes(event.id),
+      );
+      if (!showsNewlySoldOut || round === MAX_ROUNDS) {
+        return { answer, availability: describeAvailability(shown, dates, placesLeft) };
+      }
     }
   }
 
   /** All coming dates of these events' series. */
-  private async datesOf(shown: Shown[]) {
-    const ids = [...new Set(shown.flatMap(({ seriesId }) => seriesId ?? []))];
-    if (ids.length === 0) {
+  private async findDatesOfSeries(shown: ShownEvent[]) {
+    const seriesIds = [...new Set(shown.flatMap(({ seriesId }) => seriesId ?? []))];
+    if (seriesIds.length === 0) {
       return [];
     }
     return this.tenantDb.asPublic((tx) =>
@@ -91,26 +82,21 @@ export class ChosenDatesService {
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(and(isOnExplore(this.clock.now()), inArray(events.seriesId, ids)))
+        .where(and(isOnExplore(this.clock.now()), inArray(events.seriesId, seriesIds)))
         .orderBy(events.startsAt, events.id),
     );
   }
 
-  private known(): string[] {
-    const now = this.clock.now().getTime();
-    for (const [id, until] of this.soldOut) {
-      if (until <= now) {
-        this.soldOut.delete(id);
-      }
-    }
-    return [...this.soldOut.keys()];
+  private rememberedSoldOut(): string[] {
+    this.soldOutDates.purgeStale();
+    return [...this.soldOutDates.keys()];
   }
 
+  /** A full memory takes no new ones: none is forgotten before its time. */
   private remember(dates: { id: string }[]): void {
-    const until = this.clock.now().getTime() + REMEMBER_MS;
     for (const { id } of dates) {
-      if (this.soldOut.size < MOST_REMEMBERED) {
-        this.soldOut.set(id, until);
+      if (this.soldOutDates.size < MAX_REMEMBERED) {
+        this.soldOutDates.set(id, true);
       }
     }
   }

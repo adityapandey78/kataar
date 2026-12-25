@@ -1,3 +1,4 @@
+import { uniq } from 'es-toolkit';
 import {
   alsoShownIn,
   categoryOfType,
@@ -18,11 +19,11 @@ import {
 import type { Kind, SearchTerm } from '@/modules/discover/types/domain.js';
 
 /** For somebody who pastes a page. Nobody types so many. */
-const MOST_TERMS = 8;
+const MAX_TERMS = 8;
 /** Below this almost any city begins with it. */
 const FEWEST_LETTERS = 3;
 /** "Dadra, Daman and Diu" */
-const LONGEST_PLACE = 4;
+const LONGEST_CITY_NAME = 4;
 
 /** They say nothing about an event, unless they are all there is. */
 const SMALL_WORDS = new Set([
@@ -72,86 +73,77 @@ export const singular = (word: string): string => {
   return /^[a-z]{2,}[^s]s$/.test(word) ? word.slice(0, -1) : word;
 };
 
-const joined = (words: string[]): string => {
-  return words.map(singular).join('');
-};
+const joinSingular = (words: string[]): string => words.map(singular).join('');
 
 const SPLIT_NAMES = /, | and | or /;
 /** What each type is called, as one word: "stand-up" is standup, and "EDM and techno" is edm, and techno. */
-const TYPES_CALLED = Map.groupBy(
-  EVENT_TYPES.flatMap((type) => {
-    const { many, one } = TYPE_NAMES[type];
-    const names = [
-      ...many.split(SPLIT_NAMES),
-      ...one.split(SPLIT_NAMES),
-      ...TYPE_WORDS[type].words.split(', '),
-    ];
-    return [...new Set(names.map((name) => joined(wordsOf(name))))].map((name) => ({ name, type }));
-  }),
+const namesOfType = (type: EventType): string[] => {
+  const { many, one } = TYPE_NAMES[type];
+  const names = [
+    ...many.split(SPLIT_NAMES),
+    ...one.split(SPLIT_NAMES),
+    ...TYPE_WORDS[type].words.split(', '),
+  ];
+  return uniq(names.map((name) => joinSingular(wordsOf(name))));
+};
+const TYPES_BY_NAME = Map.groupBy(
+  EVENT_TYPES.flatMap((type) => namesOfType(type).map((name) => ({ name, type }))),
   ({ name }) => name,
 );
-const PHRASES = EVENT_TYPES.map((type) => ({ type, phrases: phrasesOf(type) }));
+const PHRASES_OF_TYPES = EVENT_TYPES.map((type) => ({ type, phrases: phrasesOf(type) }));
 /** "Meet new people" */
 const LONGEST_NAME = 4;
 
-export const searchTerms = (q: string): SearchTerm[] => significantWords(q).map(meaningOf);
+export const searchTerms = (q: string): SearchTerm[] => significantWords(q).map(toSearchTerm);
 
 /** What was typed, without the words that say nothing. The name of a city stays whole. */
 export const significantWords = (q: string): string[] => {
-  const texts = withPlacesWhole(
-    q
-      .toLowerCase()
-      .replaceAll(/['’]/g, '')
-      .split(/[^\p{L}\p{M}\p{N}]+/u)
-      .filter(Boolean),
-  );
-  const telling = texts.filter((text) => !SMALL_WORDS.has(text));
-  return (telling.length > 0 ? telling : texts).slice(0, MOST_TERMS);
+  const typed = q
+    .toLowerCase()
+    .replaceAll(/['’]/g, '')
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean);
+  const words = joinCityNames(typed);
+  const telling = words.filter((word) => !SMALL_WORDS.has(word));
+  return (telling.length > 0 ? telling : words).slice(0, MAX_TERMS);
 };
 
 /** "navi", "mumbai" is one place, and not every event with "mumbai" in it. */
-const withPlacesWhole = (words: string[]): string[] => {
-  const texts: string[] = [];
+const joinCityNames = (words: string[]): string[] => {
+  const joined: string[] = [];
   for (let at = 0; at < words.length;) {
-    let length = Math.min(LONGEST_PLACE, words.length - at);
+    let length = Math.min(LONGEST_CITY_NAME, words.length - at);
     while (length > 1 && citiesNamed(words.slice(at, at + length).join(' ')).length === 0) {
       length--;
     }
-    texts.push(words.slice(at, at + length).join(' '));
+    joined.push(words.slice(at, at + length).join(' '));
     at += length;
   }
-  return texts;
+  return joined;
 };
 
-const meaningOf = (word: string, at: number, words: string[]): SearchTerm => {
+const toSearchTerm = (word: string, at: number, words: string[]): SearchTerm => {
   const named = citiesNamed(word);
-  const cities = named.length > 0 || word.length < FEWEST_LETTERS ? named : citiesStarting(word);
-  const { types, categories } = kindsOf(word, at, words);
+  const isCity = named.length > 0;
+  const mayBeginCity = !isCity && word.length >= FEWEST_LETTERS;
+  const cities = mayBeginCity ? citiesStarting(word) : named;
+  const { types, categories } = findKindsOfWord(word, at, words);
   return {
-    text: named.length > 0 ? word : singular(word),
+    text: isCity ? word : singular(word),
     places: cities.flatMap(({ names }) => names.map((name) => name.toLowerCase())),
-    types: [...new Set([...types, ...categories.flatMap(alsoShownIn)])],
+    types: uniq([...types, ...categories.flatMap(alsoShownIn)]),
     categories,
   };
 };
 
 /** By a whole name first, with the words beside it: "garba" is a garba night, and only "garba class" is a class. Then by how names begin, so that "wine" finds a wine tasting. */
-const kindsOf = (
+const findKindsOfWord = (
   word: string,
   at: number,
   words: string[],
 ): Pick<SearchTerm, 'types' | 'categories'> => {
-  const plain = joined(wordsOf(word));
-  const types: EventType[] = [];
-  for (let from = Math.max(0, at - LONGEST_NAME + 1); from <= at; from++) {
-    for (let to = at + 1; to <= Math.min(words.length, from + LONGEST_NAME); to++) {
-      types.push(
-        ...(TYPES_CALLED.get(joined(words.slice(from, to).flatMap(wordsOf))) ?? []).map(
-          ({ type }) => type,
-        ),
-      );
-    }
-  }
+  const plain = joinSingular(wordsOf(word));
+  const types = findTypesNamedAround(at, words);
   const categories = EVENT_CATEGORIES.filter((category) =>
     CATEGORY_WORDS[category].includes(plain),
   );
@@ -159,7 +151,7 @@ const kindsOf = (
     return { types, categories };
   }
   return {
-    types: PHRASES.filter(({ phrases }) =>
+    types: PHRASES_OF_TYPES.filter(({ phrases }) =>
       phrases.some((phrase) => indexOfMatchingWord(phrase, plain) >= 0),
     ).map(({ type }) => type),
     categories: EVENT_CATEGORIES.filter((category) =>
@@ -168,9 +160,22 @@ const kindsOf = (
   };
 };
 
+/** The types whose whole name is this word, or some words in a row with this one among them. */
+const findTypesNamedAround = (at: number, words: string[]): EventType[] => {
+  const types: EventType[] = [];
+  for (let from = Math.max(0, at - LONGEST_NAME + 1); from <= at; from++) {
+    const furthest = Math.min(words.length, from + LONGEST_NAME);
+    for (let to = at + 1; to <= furthest; to++) {
+      const name = joinSingular(words.slice(from, to).flatMap(wordsOf));
+      types.push(...(TYPES_BY_NAME.get(name) ?? []).map(({ type }) => type));
+    }
+  }
+  return types;
+};
+
 /** The kinds that somebody may mean who is still typing, the closest first. A whole category stands before its types. */
-export const kindsLike = (words: string[]): Kind[] => {
-  const typed = joined(words.flatMap(wordsOf));
+export const findKinds = (words: string[]): Kind[] => {
+  const typed = joinSingular(words.flatMap(wordsOf));
   if (!typed) {
     return [];
   }
@@ -179,7 +184,7 @@ export const kindsLike = (words: string[]): Kind[] => {
       kind: { category, type: null },
       phrases: CATEGORY_WORDS[category].map((word) => [word]),
     })),
-    ...PHRASES.map(({ type, phrases }) => ({
+    ...PHRASES_OF_TYPES.map(({ type, phrases }) => ({
       kind: { category: categoryOfType(type), type },
       phrases,
     })),
@@ -187,9 +192,9 @@ export const kindsLike = (words: string[]): Kind[] => {
   return all
     .map(({ kind, phrases }) => ({
       kind,
-      far: Math.min(...phrases.map((phrase) => matchRank(phrase, typed))),
+      distance: Math.min(...phrases.map((phrase) => matchRank(phrase, typed))),
     }))
-    .filter(({ far }) => far < Infinity)
-    .toSorted((a, b) => a.far - b.far)
+    .filter(({ distance }) => distance < Infinity)
+    .toSorted((a, b) => a.distance - b.distance)
     .map(({ kind }) => kind);
 };

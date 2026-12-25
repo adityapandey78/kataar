@@ -22,7 +22,7 @@ export class AccountController {
 
   @Get('tickets')
   tickets(@CurrentSession() person: SignedIn): Promise<MyTickets> {
-    return this.myTickets.of(person.userId);
+    return this.myTickets.list(person.userId);
   }
 
   @Put('preferences')

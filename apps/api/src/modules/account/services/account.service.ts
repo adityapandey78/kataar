@@ -24,8 +24,8 @@ export class AccountService {
 
   async view({ userId, name, email, activeOrgId }: SignedIn): Promise<AccountView> {
     const [organizations, preferences, hasPassword] = await Promise.all([
-      this.memberships(userId),
-      this.preferences(userId),
+      this.loadMemberships(userId),
+      this.loadPreferences(userId),
       this.hasPassword(userId),
     ]);
     // Not in the list when they have been removed since choosing it.
@@ -54,7 +54,7 @@ export class AccountService {
     return saved;
   }
 
-  private async memberships(userId: string): Promise<Membership[]> {
+  private async loadMemberships(userId: string): Promise<Membership[]> {
     const rows = await this.db
       .select({
         id: organization.id,
@@ -70,7 +70,7 @@ export class AccountService {
     return rows.flatMap(({ role, ...org }) => (isOrgRole(role) ? { ...org, role } : []));
   }
 
-  private async preferences(userId: string): Promise<Preferences> {
+  private async loadPreferences(userId: string): Promise<Preferences> {
     const [saved] = await this.db
       .select({
         theme: userPreferences.theme,

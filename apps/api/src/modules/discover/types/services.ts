@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm';
 import type { DiscoverFilter } from '@/modules/discover/constants/filters.js';
-import type { SearchKept } from '@/modules/discover/types/domain.js';
+import type { SearchRecord } from '@/modules/discover/types/domain.js';
 
 export interface EventCapacity {
   id: string;
@@ -8,17 +8,25 @@ export interface EventCapacity {
   capacity: number;
 }
 
-export type Shown = EventCapacity & { seriesId: string | null; startsAt: Date };
+export type ShownEvent = EventCapacity & { seriesId: string | null };
+
+/** A search that found nothing. */
+export type EmptySearch = SearchRecord & { times: number };
 
 export interface SearchReport {
   asked: number;
   foundNothing: number;
   /** What was missing most often. */
-  missing: (SearchKept & { times: number })[];
+  missing: EmptySearch[];
 }
 
-/** What was asked for, in parts, because every choice is counted without itself. */
-export type Asked = Record<'others' | DiscoverFilter, SQL | undefined>;
+/** What was asked for, in parts, because some counts leave one of them out. */
+export interface SearchConditions {
+  /** Whatever the period and the filters are: on Explore, about the words, and picked by us if only that is wanted. */
+  always: SQL | undefined;
+  inPeriod: SQL | undefined;
+  filters: Record<DiscoverFilter, SQL | undefined>;
+}
 
 export interface Figures {
   /** Tickets that buyers got online, paid or free. */

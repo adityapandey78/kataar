@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES, type OnSaleGroup } from '@kataar/shared';
-import { citiesLike, fullest, kindsIn } from '@/modules/discover/domain/suggested.js';
+import { findCities, rankKinds, countKinds } from '@/modules/discover/domain/suggestions.js';
 
 const group = (city: string | null, events: number): OnSaleGroup => ({
   city,
@@ -20,11 +20,11 @@ describe('the cities that somebody may mean', () => {
       group(null, 50),
       group('Pune', 7),
     ];
-    expect(citiesLike(['mum'], groups)).toEqual([
+    expect(findCities(['mum'], groups)).toEqual([
       { name: 'mumfordganj', events: 10 },
       { name: 'Mumbai', events: 5 },
     ]);
-    expect(citiesLike([], groups)).toEqual([]);
+    expect(findCities([], groups)).toEqual([]);
   });
 
   it('are found at once, also among thousands that an organizer made up', () => {
@@ -33,7 +33,7 @@ describe('the cities that somebody may mean', () => {
       ...CITIES.map(({ name }) => group(name, 1)),
     ];
     const start = performance.now();
-    expect(citiesLike(['k'], groups)).toHaveLength(3);
+    expect(findCities(['k'], groups)).toHaveLength(3);
     // Every other request waits for this one. With all names compared to all others it took over a second
     expect(performance.now() - start).toBeLessThan(200);
   });
@@ -52,10 +52,10 @@ describe('the kinds that somebody may mean', () => {
       { category: 'outdoors', type: 'treks' },
       { category: 'sports', type: 'runs-and-rides' },
     ] as const;
-    expect(kindsIn(groups, [...kinds]).map(({ events }) => events)).toEqual([3, 2, 4]);
+    expect(countKinds(groups, [...kinds]).map(({ events }) => events)).toEqual([3, 2, 4]);
   });
 
   it('are, before anything is typed, the fullest, and none with nothing in its list', () => {
-    expect(fullest(groups).map(({ type }) => type)).toEqual(['runs-and-rides', 'treks']);
+    expect(rankKinds(groups).map(({ type }) => type)).toEqual(['runs-and-rides', 'treks']);
   });
 });

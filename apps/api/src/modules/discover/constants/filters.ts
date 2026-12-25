@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** The filters of a search. Every choice is counted without itself. */
 export const DISCOVER_FILTER = {
   IN_CITY: 'inCity',
   OF_KIND: 'ofKind',

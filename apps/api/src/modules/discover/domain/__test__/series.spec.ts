@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onePerSeries, summarizeOtherDates } from '@/modules/discover/domain/series.js';
+import { pickOnePerSeries, summarizeOtherDates } from '@/modules/discover/domain/series.js';
 import type { ComingDate } from '@/modules/discover/types/domain.js';
 
 const date = (id: string, day: string, hour = 6, more: Partial<ComingDate> = {}): ComingDate => ({
@@ -57,7 +57,7 @@ describe('what a card says about the other dates of a series', () => {
 });
 
 describe('a list in which a series is one', () => {
-  const ids = (events: ComingDate[]) => onePerSeries(events).map(({ id }) => id);
+  const ids = (events: ComingDate[]) => pickOnePerSeries(events).map(({ id }) => id);
 
   it('shows its first date with places, and what stands alone', () => {
     expect(
