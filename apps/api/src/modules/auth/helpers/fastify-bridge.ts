@@ -32,7 +32,7 @@ export const sendWebResponse = async (reply: FastifyReply, response: Response): 
   });
   const cookies = response.headers.getSetCookie();
   if (cookies.length > 0) {
-    reply.header('set-cookie', cookies);
+    reply.header(SET_COOKIE, cookies);
   }
   await reply.send(response.body ? Buffer.from(await response.arrayBuffer()) : null);
 };

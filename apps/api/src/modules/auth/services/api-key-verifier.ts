@@ -72,9 +72,9 @@ export class ApiKeyVerifier {
       .from(apikey)
       .where(eq(apikey.key, hash))
       .limit(1);
-    const usable =
+    const isUsable =
       key !== undefined && key.enabled !== false && (key.expiresAt === null || key.expiresAt > now);
-    if (!usable) {
+    if (!isUsable) {
       return null;
     }
 

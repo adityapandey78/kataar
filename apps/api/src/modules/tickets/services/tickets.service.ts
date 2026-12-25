@@ -22,9 +22,10 @@ import {
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
 import { signTicketCodes, ticketKeyPair } from '@/modules/tickets/domain/ticket-code.js';
-import { eventOfTicket } from '@/modules/tickets/helpers/event-of-ticket.js';
+import { ticketEventColumns } from '@/modules/tickets/helpers/ticket-event-columns.js';
 
 /** Five minutes of codes per request. */
 const CODES_PER_REQUEST = 10;
@@ -44,42 +45,9 @@ export class TicketsService {
   }
 
   // ponytail: the latest 200 tickets, no paging; add a cursor when a buyer owns more in one store.
-  wallet(orgId: string, ownerId: string): Promise<{ tickets: TicketView[] }> {
+  loadWallet(orgId: string, ownerId: string): Promise<{ tickets: TicketView[] }> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const moves = movesSince(tickets.eventId, bookings.holdId);
-      const rows = await tx
-        .select({
-          id: tickets.id,
-          bookingId: tickets.bookingId,
-          // With its event, and not only once its order has been given back
-          status: sql<
-            TicketView['status']
-          >`case when ${tickets.cancelledAt} is null and not ${isCancelled} then 'valid' else 'cancelled' end`,
-          ticketType: ticketTypes.name,
-          section: venueSections.name,
-          seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
-          event: eventOfTicket,
-          gate: {
-            name: venueGates.name,
-            coordinates: coordinatesOf(venueGates),
-            note: venueGates.note,
-          },
-          boughtFor: moves.boughtFor.mapWith(events.startsAt) as SQL<Date | null>,
-          movedAt: moves.lastAt.mapWith(events.startsAt) as SQL<Date | null>,
-          paidMinor:
-            sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(Number),
-          currency: bookings.currency,
-          paidOutside: sql<boolean>`${checkouts.id} is null and ${bookings.totalMinor} > 0`,
-        })
-        .from(tickets)
-        .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
-        .leftJoin(checkouts, isCheckoutOfBooking)
-        .innerJoin(events, eq(events.id, tickets.eventId))
-        .innerJoin(venues, eq(venues.id, events.venueId))
-        .innerJoin(ticketTypes, eq(ticketTypes.id, tickets.ticketTypeId))
-        .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
-        .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
-        .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
+      const rows = await selectTickets(tx)
         .where(eq(tickets.ownerId, ownerId))
         .orderBy(
           desc(events.startsAt),
@@ -90,25 +58,12 @@ export class TicketsService {
           asc(tickets.id),
         )
         .limit(WALLET_SIZE);
-      return {
-        tickets: rows.map(
-          ({ boughtFor, movedAt, paidMinor, currency, paidOutside, ...ticket }) => ({
-            ...ticket,
-            moved: boughtFor &&
-              movedAt && {
-                from: boughtFor,
-                returnBy: paidOutside ? null : returnBy(movedAt, ticket.event.startsAt),
-                paidMinor,
-                currency,
-              },
-          }),
-        ),
-      };
+      return { tickets: rows.map(toTicketView) };
     });
   }
 
   /** The QR codes to show at the gate, for the ticket's owner. */
-  codes(orgId: string, ownerId: string, ticketId: string): Promise<TicketCodes> {
+  createCodes(orgId: string, ownerId: string, ticketId: string): Promise<TicketCodes> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const ticket = firstOrNotFound(
         await tx
@@ -137,3 +92,58 @@ export class TicketsService {
     });
   }
 }
+
+const movesSinceBuying = movesSince(tickets.eventId, bookings.holdId);
+
+const selectTickets = (tx: Tx) =>
+  tx
+    .select({
+      id: tickets.id,
+      bookingId: tickets.bookingId,
+      // With its event, and not only once its order has been given back
+      status: sql<
+        TicketView['status']
+      >`case when ${tickets.cancelledAt} is null and not ${isCancelled} then 'valid' else 'cancelled' end`,
+      ticketType: ticketTypes.name,
+      section: venueSections.name,
+      seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
+      event: ticketEventColumns,
+      gate: {
+        name: venueGates.name,
+        coordinates: coordinatesOf(venueGates),
+        note: venueGates.note,
+      },
+      boughtFor: movesSinceBuying.boughtFor.mapWith(events.startsAt) as SQL<Date | null>,
+      movedAt: movesSinceBuying.lastAt.mapWith(events.startsAt) as SQL<Date | null>,
+      paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(
+        Number,
+      ),
+      currency: bookings.currency,
+      paidOutside: sql<boolean>`${checkouts.id} is null and ${bookings.totalMinor} > 0`,
+    })
+    .from(tickets)
+    .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
+    .leftJoin(checkouts, isCheckoutOfBooking)
+    .innerJoin(events, eq(events.id, tickets.eventId))
+    .innerJoin(venues, eq(venues.id, events.venueId))
+    .innerJoin(ticketTypes, eq(ticketTypes.id, tickets.ticketTypeId))
+    .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
+    .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
+    .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId));
+
+type SelectedTicket = Awaited<ReturnType<typeof selectTickets>>[number];
+
+const toTicketView = ({
+  boughtFor,
+  movedAt,
+  paidMinor,
+  currency,
+  paidOutside,
+  ...ticket
+}: SelectedTicket): TicketView => {
+  if (!boughtFor || !movedAt) {
+    return { ...ticket, moved: null };
+  }
+  const returnableUntil = paidOutside ? null : returnBy(movedAt, ticket.event.startsAt);
+  return { ...ticket, moved: { from: boughtFor, returnBy: returnableUntil, paidMinor, currency } };
+};

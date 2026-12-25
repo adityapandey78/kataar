@@ -41,7 +41,7 @@ export class PrincipalGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     req.principal = await this.resolve(req);
     if (req.principal.kind === PRINCIPAL_KIND.API_KEY) {
-      await this.limitKey(req.principal.keyId, ctx.switchToHttp().getResponse<FastifyReply>());
+      await this.limitRequests(req.principal.keyId, ctx.switchToHttp().getResponse<FastifyReply>());
     }
     return true;
   }
@@ -51,7 +51,7 @@ export class PrincipalGuard implements CanActivate {
    * no memory. Guards come before idempotency and the handler, so a refusal does no work there and is never stored as
    * the answer to a request that is sent again later.
    */
-  private async limitKey(keyId: string, reply: FastifyReply): Promise<void> {
+  private async limitRequests(keyId: string, reply: FastifyReply): Promise<void> {
     const wait = await countRequest(
       this.valkey,
       `ratelimit:key:${keyId}`,
@@ -71,14 +71,18 @@ export class PrincipalGuard implements CanActivate {
 
   private async resolve(req: AuthedRequest): Promise<Principal> {
     const bearer = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-    if (bearer?.startsWith(API_KEY_PREFIX)) {
-      const key = await this.apiKeys.verify(bearer);
-      if (!key) {
-        throw new UnauthorizedException('Invalid API key');
-      }
-      return { kind: PRINCIPAL_KIND.API_KEY, ...key };
-    }
+    return bearer?.startsWith(API_KEY_PREFIX) ? this.resolveApiKey(bearer) : this.resolveUser(req);
+  }
 
+  private async resolveApiKey(rawKey: string): Promise<Principal> {
+    const key = await this.apiKeys.verify(rawKey);
+    if (!key) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+    return { kind: PRINCIPAL_KIND.API_KEY, ...key };
+  }
+
+  private async resolveUser(req: AuthedRequest): Promise<Principal> {
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (!session) {
       throw new UnauthorizedException('You are not signed in. Sign in, or send an API key.');
@@ -94,14 +98,12 @@ export class PrincipalGuard implements CanActivate {
       .where(and(eq(member.organizationId, orgId), eq(member.userId, session.user.id)))
       .limit(1);
     if (!membership) {
-      throw new ForbiddenException(
-        `You are no longer on this team${req.method === HTTP_METHOD.GET ? '' : ', so this was not saved'}.`,
-      );
+      const consequence = req.method === HTTP_METHOD.GET ? '' : ', so this was not saved';
+      throw new ForbiddenException(`You are no longer on this team${consequence}.`);
     }
     if (!isOrgRole(membership.role)) {
       throw new ForbiddenException('Your role no longer exists. Ask an owner for a new one.');
     }
-
     return { kind: PRINCIPAL_KIND.USER, userId: session.user.id, orgId, role: membership.role };
   }
 }

@@ -20,7 +20,7 @@ import { SessionGuard } from '@/modules/auth/guards/session.guard.js';
 import { sendWebResponse, toWebRequest } from '@/modules/auth/helpers/fastify-bridge.js';
 import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
 import { ApiKeysService } from '@/modules/auth/services/api-keys.service.js';
-import { AUTH, type Auth, createAuth, valkeyStorage } from '@/modules/auth/services/auth.js';
+import { AUTH, type Auth, createAuth, createValkeyStorage } from '@/modules/auth/services/auth.js';
 
 @Global()
 @Module({
@@ -41,10 +41,10 @@ import { AUTH, type Auth, createAuth, valkeyStorage } from '@/modules/auth/servi
         createAuth({
           env,
           db,
-          storage: valkeyStorage(valkey),
+          storage: createValkeyStorage(valkey),
           sendMail: (message) => mail.send(message),
-          audit: (orgId, event) => audit.recordForOrg(orgId, event),
-          renamed: (orgId) =>
+          recordAudit: (orgId, event) => audit.recordForOrg(orgId, event),
+          onRenamed: (orgId) =>
             tenantDb.withTenant(orgId, (tx) =>
               queueMail(tx, clock.now(), { kind: MAIL_KIND.KATAAR_STORE_CHANGED, orgId }),
             ),

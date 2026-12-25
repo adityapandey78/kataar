@@ -2,8 +2,6 @@ import { IsIn, IsOptional, Matches } from 'class-validator';
 import { AUDIT_KINDS, type AuditFilter, NOT_SALES } from '@kataar/shared';
 import { PeriodPageDto } from '@/common/dto/period-page.dto.js';
 
-export const SYSTEM = 'system';
-
 export class AuditQueryDto extends PeriodPageDto {
   /** The id of a person or an API key, or `system` for what Kataar did by itself. */
   @IsOptional()
