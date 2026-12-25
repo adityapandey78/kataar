@@ -1,6 +1,6 @@
 import { Client as Database } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
-import { EVENT_TYPES, type EventCancellation, type EventDetails, type EventSetup, type Json, type MyTickets, type OrderList, type OrderView, type RetriedRefunds, type SeriesDates, type ShowList, type ShowSales, type StoreHome, type TicketView } from '@kataar/shared';
+import { asBuyerPays, EVENT_TYPES, type EventCancellation, type EventDetails, type EventSetup, type Json, type MyTickets, type OrderList, type OrderView, type RetriedRefunds, type SeriesDates, type ShowList, type ShowSales, type StoreHome, type TicketView } from '@kataar/shared';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
@@ -577,8 +577,22 @@ describe('an event that its organizer cancels (e2e)', () => {
   it('cannot be changed any more', async () => {
     const { id } = (await club()).event;
     await cancel(id);
-    const changes = { description: { description: 'New words' }, poster: { pictureId: null }, explore: { onExplore: false }, type: { type: EVENT_TYPES[0] }, rules: { minAge: 18, languages: [], terms: null }, end: { endsAt: '2030-01-15T18:30:00.000Z' }, opening: { salesOpenAt: null, waitingRoom: false }, people: { performers: [{ name: 'Somebody else' }], sponsors: [] }, visit: { forChildren: true }, video: { videoId: null, words: null } };
+    const changes = { description: { description: 'New words' }, poster: { pictureId: null }, explore: { onExplore: false }, type: { type: EVENT_TYPES[0] }, rules: { minAge: 18, languages: [], terms: null }, end: { endsAt: '2030-01-15T18:30:00.000Z' }, opening: { salesOpenAt: null, waitingRoom: false }, people: { performers: [{ name: 'Somebody else' }], sponsors: [] }, visit: { forChildren: true }, video: { videoId: null, words: null }, batches: { ticketType: 'Floor', batches: [{ name: 'Regular', priceMinor: 99_900 }] } };
     for (const [what, body] of Object.entries(changes)) expect([what, (await organizer.api('PUT', `/v1/events/${id}/${what}`, body)).json<{ code: string }>().code]).toEqual([what, 'event.cancelled']);
+  });
+
+  it('has no prices to come and no next opening, although its batches would', async () => {
+    const inDays = (days: number) => new Date(store.t.clock.now().getTime() + days * 24 * HOUR * 1000).toISOString();
+    const batches = [{ name: 'Early bird', priceMinor: 50_000, quantity: 1 }, { name: 'Regular', priceMinor: 99_900, opensAt: inDays(2) }];
+    const { venue } = await club();
+    const made = await organizer.api('POST', '/v1/events', { venueId: venue.id, name: 'In batches', startsAt: inDays(9), ticketTypes: [{ name: 'Floor', priceMinor: 99_900, currency: 'INR', sectionIds: [venue.sections[0]!.id], batches }] });
+    const { id } = made.json<{ id: string }>();
+    await organizer.api('POST', `/v1/events/${id}/publish`);
+    await organizer.api('POST', `/v1/events/${id}/holds`, { generalAdmission: [{ sectionId: venue.sections[0]!.id, quantity: 1 }] });
+    const page = async () => (await store.t.http.inject({ url: `${store.store}/events/${id}` })).json<Json<EventDetails>>();
+    expect(await page()).toMatchObject({ nextTicketsAt: batches[1]!.opensAt, batches: [{ name: 'Early bird', soldOut: true }, { name: 'Regular' }] });
+    expect((await cancel(id)).http).toBe(202);
+    expect(await page()).toMatchObject({ cancelled: true, nextTicketsAt: null, batches: [], sections: [asBuyerPays(99_900)] });
   });
 
   it('lets holds of a cancelled event run out like any other', async () => {

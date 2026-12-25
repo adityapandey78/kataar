@@ -356,7 +356,7 @@ Planned 2026-12-24 at the owner's request, first as "Event page and search", the
 - **Then** the ticket batches below. The videos are built (2026-12-25).
 - Listed is only what is sold or given away free on Kataar. No paid places in any list.
 - What was paid stands on every ticket, and events have an end (built 2026-12-24). Both have to come before Phase 6 and before any price can change.
-- Tickets on sale in batches: each with its price, its number, its opening and its end. Early bird is one of them.
+- Tickets on sale in batches: each with its price, its number, its opening and its end. Early bird is one of them. Built (2026-12-25).
 - The venue on the map, any number of gates with their own coordinates, and links into Google Maps.
 - Short videos: last year's event, or a greeting that a performer sends by a link.
 - Poster and cover pictures, performers, sponsors, age, languages, terms, address, and who the seller is.

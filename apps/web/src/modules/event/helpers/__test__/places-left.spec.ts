@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { placesLeft } from '@/modules/event/helpers/places-left';
 
 const rows = [{ label: 'A', firstIndex: 0, seats: 8 }];
-const availability = { seats: Uint8Array.of(0b11100000), places: { floor: 40 } };
+const availability = { seats: Uint8Array.of(0b11100000), places: { floor: 40 }, fullBatches: [] };
 const stalls = { id: 'stalls', kind: 'reserved' as const };
 const floor = { id: 'floor', kind: 'general_admission' as const };
 

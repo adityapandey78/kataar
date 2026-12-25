@@ -10,9 +10,9 @@ export interface Concerned {
   outside: { count: number };
 }
 
-/** What a new date means for others, before it is saved. */
-export function moveWords(concerned: Concerned, from: string, to: string): string {
-  return `From ${from} to ${to}. ${whoIsTold(concerned)}`;
+/** What a new date means for others, before it is saved. `keepsBatches`: some have still to open or end, at times that buyers have read. */
+export function moveWords(concerned: Concerned, from: string, to: string, keepsBatches: boolean): string {
+  return `From ${from} to ${to}. ${whoIsTold(concerned)}${keepsBatches ? ' Batches open and end when they were to.' : ''}`;
 }
 
 function whoIsTold({ people, passHolders, outside }: Concerned): string {

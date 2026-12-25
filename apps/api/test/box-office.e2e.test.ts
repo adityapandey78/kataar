@@ -54,6 +54,50 @@ describe('selling at the box office (e2e)', () => {
     const order = await read<OrderView>(`/v1/orders/${id}`);
     expect(order).toMatchObject({ totalMinor: 0, tickets: 3 });
     expect(order.lines.map(({ priceMinor }) => priceMinor)).toEqual([0, 0, 0]);
+    // What was paid stands on the ticket, so nobody who adds them up later has to know how they were sold
+    expect(await ownerQuery('select price_minor from tickets where booking_id = $1', [sold.id])).toEqual(Array(3).fill({ price_minor: '0' }));
+  });
+
+  describe('tickets in batches', () => {
+    const EARLY = 50_000;
+    const REGULAR = 99_900;
+    /** Two for the lower price. */
+    const inBatches = () => publishedEvent(organizer.api, standingClub(100), { startsAt: inDays(20) }, REGULAR, [{ name: 'Early bird', priceMinor: EARLY, quantity: 2 }]);
+    const inDays = (days: number) => new Date(t.clock.now().getTime() + days * DAY_SECONDS * 1000).toISOString();
+    const counted = (show: PublishedEvent) => ownerQuery('select held, sold from batch_buckets where event_id = $1', [show.event.id]);
+    const ask = async (show: PublishedEvent, expectedTotalMinor: number, key: string, quantity = 2) => {
+      const answer = await organizer.api('POST', `/v1/events/${show.event.id}/holds`, { generalAdmission: [{ sectionId: show.venue.sections[0]!.id, quantity }], expectedTotalMinor }, { 'idempotency-key': key });
+      return { http: answer.statusCode, ...answer.json<{ id: string; totalMinor: number; code?: string; details?: object }>() };
+    };
+
+    it('cost the same for whoever asks: the page, the order, its tickets, the till, and the same question asked again', async () => {
+      const show = await inBatches();
+      const held = await ask(show, 2 * EARLY, 'one try');
+      expect(held).toMatchObject({ http: 201, totalMinor: 2 * EARLY });
+      const confirm = async () => (await organizer.api('POST', `/v1/holds/${held.id}/confirm`, { paidBy: 'cash' })).json<{ id: string; totalMinor: number }>();
+      const sold = await confirm();
+      expect(sold.totalMinor).toBe(2 * EARLY);
+
+      // Now the next batch sells. An answer that was lost is still the one it was
+      expect(await ask(show, 2 * EARLY, 'one try')).toMatchObject({ http: 201, id: held.id, totalMinor: 2 * EARLY });
+      expect(await confirm()).toEqual(sold);
+      expect(await ask(show, 2 * EARLY, 'another try')).toMatchObject({ http: 409, code: 'hold.price_changed', details: { totalMinor: 2 * REGULAR, over: [{ name: 'Early bird', because: 'sold_out' }] } });
+      const order = await read<OrderView>(`/v1/orders/${held.id}`);
+      expect(order).toMatchObject({ totalMinor: 2 * EARLY, lines: [{ priceMinor: EARLY }, { priceMinor: EARLY }] });
+      expect((await till(`?eventId=${show.event.id}`)).ways).toMatchObject([{ paidBy: 'cash', tickets: 2, soldMinor: 2 * EARLY, returnedMinor: 0 }]);
+    });
+
+    it('go back on sale at the price of now when a sale is taken back, and their batch does not count them again', async () => {
+      const show = await inBatches();
+      const { id, sold } = await sell(show, { paidBy: 'upi' }, 2);
+      expect(await counted(show)).toEqual([{ held: 0, sold: 2 }]);
+      expect((await Promise.all([cancel(id), cancel(id)])).map(({ statusCode }) => statusCode)).toEqual([204, 204]);
+      expect(await left(show)).toEqual([100]);
+      expect(await counted(show)).toEqual([{ held: 0, sold: 2 }]);
+      expect(await ownerQuery('select metadata from audit_events where action = $1 and target_id = $2', ['booking.taken_back', sold.id])).toMatchObject([{ metadata: { amountMinor: 2 * EARLY } }]);
+      expect((await till(`?eventId=${show.event.id}`)).ways).toMatchObject([{ paidBy: 'upi', soldMinor: 2 * EARLY, returnedMinor: 2 * EARLY }]);
+      expect((await hold(show)).totalMinor).toBe(REGULAR);
+    });
   });
 
   it.each([

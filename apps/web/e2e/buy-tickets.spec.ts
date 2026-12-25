@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json, VenueList } from '@kataar/shared';
 import { GATE_URL } from '@e2e/addresses';
-import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, openSeats, pickSeat, queueOf, refuseOnce, rewrite, roomOf, type Show, showNewTicket, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
+import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEarly, openEventSignedIn, openSales, openSeats, pickSeat, queueOf, refuseOnce, rewrite, roomOf, says, saysInTime, type Show, showNewTicket, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
 
 test('a buyer goes from browsing to a ticket with a changing QR code', async ({ page }) => {
   const show = await showOnSale();
@@ -323,24 +323,11 @@ test('a found seat is marked, and a seat that somebody else takes is named', asy
 
 const OPENS_LATER = '2030-01-10T06:30:00.000Z';
 
-const says = (page: Page, title: string | RegExp, timeout?: number) => expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout });
-
-/**
- * Lets time pass on the page, half a minute at a time, until it says so without being loaded again. Once is not enough: what the gate
- * said may be in the browser's cache for a real second, and a page that asks the API waits a moment by chance.
- */
-const saysInTime = (page: Page, title: string) =>
-  expect(async () => {
-    await page.clock.fastForward(32_000);
-    await says(page, title, 1_500);
-  }).toPass({ timeout: 20_000 });
-
-/** Signed in, on the page of an event whose sales open later. */
-async function openEarly(page: Page, show: Show, signIn: string): Promise<void> {
-  await page.goto(show.path);
-  await page.getByRole('link', { name: signIn }).click();
-  await signInWithCode(page);
-  await page.waitForURL(`**${show.path}`);
+/** Until the page counts by itself. The server draws the countdown too, and time that passes before the page's code is there goes unnoticed. */
+async function countsDown(page: Page): Promise<void> {
+  const left = page.getByRole('timer');
+  const drawn = await left.innerText();
+  await expect(left).not.toHaveText(drawn);
 }
 
 async function joinRoom(page: Page, show: Show): Promise<void> {
@@ -448,6 +435,7 @@ test('an opening that is put off at the last moment brings the countdown back', 
   await openSales(show, { waitingRoom: false, at: new Date(Date.now() + 50_000).toISOString() });
   await openEarly(page, show, 'Sign in to be ready');
   await says(page, /^Sales open /);
+  await countsDown(page);
 
   // The page would find out by itself at its next look, a minute after it was opened
   await openSales(show, { waitingRoom: false, at: OPENS_LATER });

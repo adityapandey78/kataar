@@ -1,9 +1,9 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_VIDEO_WORDS, MIN_AGE } from '@kataar/shared';
+import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_BATCHES, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_VIDEO_WORDS, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
-import { EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { BatchDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
 
 export class WhichDatesDto {
   /** The same for every date of the series that is still to come and that it fits. Left out: this one alone. */
@@ -138,6 +138,28 @@ export class ChangeOpeningDto {
 
   @IsBoolean()
   waitingRoom!: boolean;
+}
+
+export class ChangeBatchesDto {
+  /** The name of the ticket whose batches these are. */
+  @Trim()
+  @IsString()
+  @Length(1, MAX_TICKET_NAME)
+  ticketType!: string;
+
+  /** All of them. Those that have opened are sent as they are. */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BATCHES)
+  @ValidateNested({ each: true })
+  @Type(() => BatchDto)
+  batches!: BatchDto[];
+
+  /** The `version` of the event as it was seen. Left out: whatever is saved now. */
+  @IsOptional()
+  @IsString()
+  @Length(1, 64)
+  version?: string;
 }
 
 export class ChangeEventDto extends EventDto {

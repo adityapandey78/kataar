@@ -1,8 +1,10 @@
-import { categoryOfType, type EventCategory, type EventKind, type EventType, type Json, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture, type Video, type Visit } from '@kataar/shared';
+import { categoryOfType, type EventCategory, type EventKind, type EventType, type Json, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture, type TicketBatch, type Video, type Visit } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
-import { PASSED } from '@/modules/shows/helpers/series-form';
-import { NO_TIMES, salesEndErrors, startOf, timeErrors, type DateTimes, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
+import { batchErrors, type BatchRow, batchesToSend, rowsFrom } from '@/modules/shows/helpers/batch-form';
+import { type DateTimes, NO_TIMES, salesEndErrors, salesEndMoment, startOf, timeErrors, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
 import { NOBODY, type PeopleBody, peopleBody, peopleErrors, type PeopleForm, peopleFrom } from '@/modules/shows/helpers/people-form';
+import { CURRENCY, minorToPrice, PRICE_RULE, priceToMinor } from '@/modules/shows/helpers/price';
+import { PASSED } from '@/modules/shows/helpers/series-form';
 import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
 import { EMPTY_VISIT, visitBody, visitErrors, type VisitForm, visitFormOf, venueWords } from '@/modules/shows/helpers/visit-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
@@ -12,11 +14,6 @@ import type { Setup, Venue } from '@/modules/shows/services/shows-api';
 export const STEPS = ['details', 'venue', 'tickets', 'review'] as const;
 export type Step = (typeof STEPS)[number];
 
-/** The one currency events are priced in here. */
-export const CURRENCY = 'INR';
-/** One rupee to five lakh, in paise. */
-const PRICE = { min: 100, max: 50_000_000 };
-const PRICE_RULE = 'Use ₹0, or a price from ₹1 to ₹5,00,000.';
 /** Of an event whose venue is not chosen yet. */
 const HOME_ZONE = 'Asia/Kolkata';
 export const zoneOf = (venue: Venue | null) => venue?.timezone ?? HOME_ZONE;
@@ -50,6 +47,8 @@ export interface EventForm extends TimesForm, RulesForm {
   tickets: Record<string, { name: string; price: string }>;
   /** Of standing sections that sell fewer places than they have, as typed. By section. */
   places: Record<string, string>;
+  /** By the first section of a ticket. One that sells at one price is not in it. */
+  batches: Record<string, BatchRow[]>;
   /** In one order. */
   maxTickets: number;
   limitPerPerson: boolean;
@@ -69,28 +68,12 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, video: null, videoWords: '', about: '', people: NOBODY, visit: EMPTY_VISIT, venueId: null, free: false, tickets: {}, places: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, video: null, videoWords: '', about: '', people: NOBODY, visit: EMPTY_VISIT, venueId: null, free: false, tickets: {}, places: {}, batches: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
 export const isEmpty = (errors: Errors) => Object.keys(errors).length === 0;
 export const only = (errors: Errors, shown: (field: string) => boolean): Errors => Object.fromEntries(Object.entries(errors).filter(([field]) => shown(field)));
-
-/** Rupees as typed, in paise; null when it is no price. Read from the text, because decimals of a float drift. */
-export function priceToMinor(typed: string): number | null {
-  const match = /^(\d{1,9})(?:\.(\d{0,2}))?$/.exec(typed.replaceAll(/[₹,\s]/g, ''));
-  if (!match) return null;
-  const [, rupees = '', paise = ''] = match;
-  const minor = Number(rupees + paise.padEnd(2, '0'));
-  return minor === 0 || (minor >= PRICE.min && minor <= PRICE.max) ? minor : null;
-}
-
-/** The other way round, as someone would type it. */
-export function minorToPrice(minor: number): string {
-  const digits = String(minor).padStart(3, '0');
-  const paise = digits.slice(-2);
-  return digits.slice(0, -2) + (paise === '00' ? '' : `.${paise}`);
-}
 
 type Section = Venue['sections'][number];
 
@@ -132,6 +115,8 @@ export interface TicketType {
   name: string;
   priceMinor: number;
   sections: Venue['sections'];
+  /** None: all at one price. */
+  batches: BatchRow[];
 }
 
 /** Sections with the same ticket name are one ticket. */
@@ -140,6 +125,7 @@ export function ticketTypes(form: EventForm, venue: Venue): TicketType[] {
     name: rows[0]!.name.trim(),
     priceMinor: form.free ? 0 : (priceToMinor(rows[0]!.price) ?? 0),
     sections: rows.map(({ section }) => section),
+    batches: form.free ? [] : (form.batches[rows[0]!.section.id] ?? []),
   }));
 }
 
@@ -209,7 +195,18 @@ function ticketErrors(form: EventForm, venue: Venue | null, now: number): Errors
     else if (key && (prices.get(key) ?? minor) !== minor) errors[`price:${section.id}`] = `"${name.trim()}" has two prices. Give them different names, or the same price.`;
     else prices.set(key, minor);
   }
-  if (ticketTypes(form, venue).length > MAX_TICKET_TYPES) errors.tickets = `Use at most ${MAX_TICKET_TYPES} different tickets. Give sections with one price the same ticket name.`;
+  const types = ticketTypes(form, venue);
+  const [salesOpen, salesEnd] = [openingOf(form, timezone), salesEndMoment(form, timezone) ?? startOf(form, timezone)];
+  for (const { batches, sections } of types) {
+    const [{ id }] = sections as [Venue['sections'][number]];
+    const lastPriceMinor = priceToMinor(form.tickets[id]?.price ?? '');
+    for (const [field, words] of Object.entries(batchErrors(batches, { lastPriceMinor, places: placesOf(sections), timezone, salesOpen, salesEnd, now }))) {
+      // The last batch has no price of its own to type
+      const isLastPrice = field === `${batches.at(-1)!.key}.price`;
+      errors[isLastPrice ? `price:${id}` : `batch:${id}:${field}`] ??= words;
+    }
+  }
+  if (types.length > MAX_TICKET_TYPES) errors.tickets = `Use at most ${MAX_TICKET_TYPES} different tickets. Give sections with one price the same ticket name.`;
   return errors;
 }
 
@@ -259,7 +256,7 @@ export interface EventBody extends PeopleBody, Partial<Visit> {
   salesEndAt?: string;
   waitingRoom: boolean;
   onExplore: boolean;
-  ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
+  ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[]; batches?: Json<TicketBatch>[] }[];
   sectionLimits: { sectionId: string; places: number }[];
   moreDates?: DateTimes[];
   /** One date of the series that this event is a pass for. */
@@ -306,7 +303,13 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     ...(opening !== null && { salesOpenAt: new Date(opening).toISOString() }),
     waitingRoom: form.waitingRoom,
     onExplore: form.onExplore,
-    ticketTypes: ticketTypes(form, venue).map(({ name, priceMinor, sections }) => ({ name, priceMinor, currency: CURRENCY, sectionIds: sections.map(({ id }) => id) })),
+    ticketTypes: ticketTypes(form, venue).map(({ name, priceMinor, sections, batches }) => ({
+      name,
+      priceMinor,
+      currency: CURRENCY,
+      sectionIds: sections.map(({ id }) => id),
+      ...(batches.length > 0 && { batches: batchesToSend(batches, priceMinor, venue.timezone) }),
+    })),
     sectionLimits: venue.sections.flatMap((section) => {
       const places = fewerPlaces(form, section);
       return places === null ? [] : [{ sectionId: section.id, places }];
@@ -319,6 +322,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
   const { ticketTypes: types } = setup;
   const timezone = zoneOf(venue);
   const opening = setup.salesOpenAt === null ? null : wallClock(setup.salesOpenAt, timezone);
+  const firstOf = (sectionIds: string[]) => venue?.sections.find(({ id }) => sectionIds.includes(id))?.id ?? sectionIds[0]!;
   return {
     name: setup.name,
     ...typeOf(setup),
@@ -334,6 +338,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     free: types.every(({ priceMinor }) => priceMinor === 0),
     tickets: Object.fromEntries(types.flatMap(({ name, priceMinor, sectionIds }) => sectionIds.map((id) => [id, { name, price: minorToPrice(priceMinor) }]))),
     places: Object.fromEntries(setup.sectionLimits.map(({ sectionId, places }) => [sectionId, String(places)])),
+    batches: Object.fromEntries(types.filter(({ batches }) => batches.length > 0).map(({ batches, sectionIds }) => [firstOf(sectionIds), rowsFrom(batches, timezone)])),
     maxTickets: setup.maxTicketsPerHold,
     limitPerPerson: setup.maxTicketsPerPerson !== null,
     maxPerPerson: setup.maxTicketsPerPerson ?? setup.maxTicketsPerHold,
@@ -373,13 +378,19 @@ export function passOf(setup: Setup, venue: Venue | null, dates: Pick<Setup, 'st
     name: `Season pass: ${setup.name}`.slice(0, MAX_EVENT_NAME),
     tickets: Object.fromEntries(Object.entries(like.tickets).map(([id, { name }]) => [id, { name, price: '' }])),
     places: (venue && leftForPass(setup, venue)) ?? {},
+    // Those of a date cost what a date costs
+    batches: {},
     // The page of the dates shows it, and Explore shows those
     onExplore: false,
   };
 }
 
-/** Another event like this one: its words, prices, rules and times of day, and every day to be chosen. */
-export const copyOf = (setup: Setup, venue: Venue | null): EventForm => ({ ...fromSetup(setup, venue), date: null, lastDay: null, opensDate: null, salesEndDate: null });
+/** Another event like this one: its words, prices, rules and times of day, and every day to be chosen, those of its batches too. */
+export function copyOf(setup: Setup, venue: Venue | null): EventForm {
+  const same = fromSetup(setup, venue);
+  const batches = Object.fromEntries(Object.entries(same.batches).map(([id, rows]) => [id, rows.map((row) => ({ ...row, opensDate: null, endsDate: null }))]));
+  return { ...same, batches, date: null, lastDay: null, opensDate: null, salesEndDate: null };
+}
 
 /** A draft that was deleted, for the API to make once more just as it was. */
 export function sameAgain(setup: Setup): EventBody & { category?: EventCategory } {

@@ -4,6 +4,7 @@ import type { SeatMapRow } from '@/common/types/event';
 export const fromSnapshot = (message: LiveMessages['snapshot']): AvailabilityState => ({
   seats: Uint8Array.from(atob(message.seats), (character) => character.charCodeAt(0)),
   places: message.places,
+  fullBatches: message.fullBatches,
 });
 
 export function countFree(seats: Uint8Array, rows: SeatMapRow[]): number {

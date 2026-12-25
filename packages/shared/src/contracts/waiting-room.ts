@@ -45,7 +45,10 @@ export interface RoomFigures {
 /** What the API tells the gate about an event, through Valkey. */
 export interface RoomEvent {
   status: PublicEventStatus;
+  /** When sales open, or began to sell the last time: between two batches nothing is on sale, and then the next opening has a draw of its own. */
   opensAt: number | null;
+  /** This opening is not the first. Missing in a report by an API from before there were batches. */
+  opensAgain?: boolean;
   startsAt: number;
   /** Null, or missing in a report by an API from before events had one: when it starts. */
   salesEndAt?: number | null;

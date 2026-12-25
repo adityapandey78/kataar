@@ -3,7 +3,7 @@ import { isFreeAt } from '@kataar/shared';
 import { countFree, fromSnapshot } from '@/common/helpers/availability';
 
 // Seats 0 to 9, all free but 3 and 9: bits 11101111 10000000.
-const snapshot = fromSnapshot({ seats: btoa(String.fromCharCode(0b1110_1111, 0b1000_0000)), places: { floor: 20 } });
+const snapshot = fromSnapshot({ seats: btoa(String.fromCharCode(0b1110_1111, 0b1000_0000)), places: { floor: 20 }, fullBatches: [] });
 const rows = [
   { label: 'A', firstIndex: 0, seats: 5 },
   { label: 'B', firstIndex: 5, seats: 5 },

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/common/services/api';
 import { moveWords, whyNoMove, whyNotMoved } from '@/modules/shows/helpers/move-words';
 
-const words = (people: number, passHolders = 0, atTheDoor = 0) => moveWords({ people, passHolders, outside: { count: atTheDoor } }, 'Fri 1 Feb, 8:00 pm', 'Fri 8 Feb, 8:00 pm');
+const words = (people: number, passHolders = 0, atTheDoor = 0) => moveWords({ people, passHolders, outside: { count: atTheDoor } }, 'Fri 1 Feb, 8:00 pm', 'Fri 8 Feb, 8:00 pm', false);
+const NOBODY = { people: 0, passHolders: 0, outside: { count: 0 } };
 
 describe('the question before an event is moved', () => {
   it('says from when to when, and how many people are written to', () => {
@@ -15,6 +16,11 @@ describe('the question before an event is moved', () => {
     expect(words(3)).toContain('For 7 days, or until it starts, those with tickets can give them back for the full price.');
     expect(words(0, 2)).not.toContain('full price');
     expect(words(0)).toMatch(/There is nobody we can write to\.$/);
+  });
+
+  it('says that batches keep their times, where there are some to come', () => {
+    expect(moveWords(NOBODY, 'Fri', 'Sat', true)).toMatch(/Batches open and end when they were to\.$/);
+    expect(moveWords(NOBODY, 'Fri', 'Sat', false)).not.toContain('Batches');
   });
 
   it('never keeps quiet about those at the box office, whom we may not reach', () => {

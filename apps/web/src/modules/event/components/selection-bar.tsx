@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
 import { Button } from '@/common/components/button';
 import { Ticket } from '@/common/components/icons';
 import { formatPrice, plural } from '@/common/helpers/format';
@@ -16,6 +19,13 @@ const BUTTON = 'mt-4 w-full lg:mt-0 lg:w-auto';
 /** What is chosen, what it costs, the time left in a turn, and the one button that matters. */
 export function SelectionBar({ selection, signedOut, busy, onHold, room, now, onLook }: Props) {
   const { lines, count, totalMinor, currency } = selection;
+  const button = useRef<HTMLButtonElement>(null);
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    // Nobody can press a busy button, and so it loses the keyboard. Whoever is asked something gets it back, and says yes with the same key
+    if (wasBusy.current && !busy && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+    wasBusy.current = busy;
+  }, [busy]);
   const turn = room?.step.name === 'inside' && <TurnTime until={room.step.until} now={now} />;
   if (count === 0 && onLook) {
     return (
@@ -38,7 +48,7 @@ export function SelectionBar({ selection, signedOut, busy, onHold, room, now, on
           </div>
           {count > 0 && <p className="display figures shrink-0 text-[2rem]">{formatPrice(totalMinor, currency)}</p>}
         </div>
-        <Button tone="rani" busy={busy} disabled={count === 0} onClick={onHold} className={BUTTON}>
+        <Button ref={button} tone="rani" busy={busy} disabled={count === 0} onClick={onHold} className={BUTTON}>
           <Ticket />
           {count === 0 ? 'Hold tickets' : `Hold ${plural(count, 'ticket')}`}
         </Button>

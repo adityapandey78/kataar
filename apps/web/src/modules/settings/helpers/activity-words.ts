@@ -57,6 +57,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['reopened sales for ', target];
     case 'event.opening_changed':
       return ['changed when sales open for ', target];
+    case 'event.batches_changed':
+      return ['changed the batches of ', target];
     case 'event.description_changed':
       return ['changed the description of ', target];
     case 'event.poster_changed':

@@ -62,7 +62,7 @@ it('says of an event on sale whether buyers can buy yet', () => {
 
 describe('a draft that was deleted', () => {
   const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
-  const draft = { id: 'e', seriesId: null, startsAt: inHours(24), salesEndAt: inHours(20) } as Setup;
+  const draft = { id: 'e', seriesId: null, startsAt: inHours(24), salesEndAt: inHours(20), ticketTypes: [{ batches: [{ endsAt: inHours(2) }, { endsAt: null }] }] as Setup['ticketTypes'] } as Setup;
   const say = (before: Setup | null, putBack = vi.fn<(before: Setup) => Promise<{ id: string }>>(() => Promise.resolve({ id: 'new' }))) => {
     announceDone({}, draftDeleted('Monsoon', putBack), before);
     return putBack;
@@ -79,6 +79,7 @@ describe('a draft that was deleted', () => {
     ['one date of a series', { ...draft, seriesId: 's' }],
     ['one whose time has passed', { ...draft, startsAt: inHours(-1), salesEndAt: null }],
     ['one that is still to come, but was sold only until an hour ago', { ...draft, salesEndAt: inHours(-1) }],
+    ['one whose early bird is over', { ...draft, ticketTypes: [{ batches: [{ endsAt: inHours(-1) }, { endsAt: null }] }] as Setup['ticketTypes'] }],
     ['one that was gone already', null],
   ])('offers nothing it cannot do: %s', (_, before) => {
     say(before);

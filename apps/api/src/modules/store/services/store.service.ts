@@ -1,13 +1,14 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, isNotNull, isNull, min, ne, not, type SQL, sql } from 'drizzle-orm';
-import { asBuyerPays, type EventDetails, outingLevelOf, type SeriesDates, type ShownGreeting, type StoreHome } from '@kataar/shared';
+import { and, asc, eq, isNotNull, isNull, ne, not, type SQL, sql } from 'drizzle-orm';
+import { asBuyerPays, atPriceNow, type EventDetails, outingLevelOf, type SeriesDates, type ShownGreeting, type StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
+import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
-import { capacityOf, eventGreetings, eventPeople, events, eventSections, isItsVideo, mediaFiles, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections, videoFile, videoOf, visitOf } from '@/common/db/schema/index.js';
+import { capacityOf, eventGreetings, eventPeople, events, eventSections, isItsVideo, mediaFiles, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketBatches, ticketTypes, venueGates, venues, venueSections, videoFile, videoOf, visitOf } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import { folded, othersOf } from '@/modules/discover/domain/series.js';
@@ -111,9 +112,10 @@ export class StoreService {
           level: events.level,
           minAge: events.minAge,
           salesOpenAt: openingAhead(now),
+          nextTicketsAt: nextTicketsAt(now),
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
           // One currency per event, so its smallest is simply its currency
-          cheapest: { priceMinor: min(ticketTypes.priceMinor).mapWith(Number), currency: sql<string>`min(${ticketTypes.currency})` },
+          cheapest: { priceMinor: cheapestNow(now), currency: sql<string>`min(${ticketTypes.currency})` },
           capacity: capacityOf,
         })
         .from(events)
@@ -161,6 +163,7 @@ export class StoreService {
           maxTicketsPerHold: events.maxTicketsPerHold,
           maxTicketsPerPerson: events.maxTicketsPerPerson,
           salesOpenAt: openingAhead(now),
+          nextTicketsAt: nextTicketsAt(now),
           waitingRoom: events.waitingRoom,
           venue: { name: venues.name, city: venues.city, timezone: venues.timezone, address: venues.address, coordinates: coordinatesOf(venues) },
           seller: profileFields,
@@ -185,6 +188,7 @@ export class StoreService {
           kind: venueSections.kind,
           capacity: placesOf,
           gateId: venueSections.gateId,
+          ticketTypeId: ticketTypes.id,
           ticketType: ticketTypes.name,
           priceMinor: ticketTypes.priceMinor,
           currency: ticketTypes.currency,
@@ -196,6 +200,14 @@ export class StoreService {
         .where(eq(eventSections.eventId, eventId))
         .orderBy(asc(venueSections.id));
       const { performers, sponsors } = (await peopleOf(tx, this.storage, [eventId]))(eventId);
+      const priced = await tx
+        .select({ id: ticketBatches.id, ticketTypeId: ticketBatches.ticketTypeId, name: ticketBatches.name, priceMinor: ticketBatches.priceMinor, opensAt: ticketBatches.opensAt, endsAt: ticketBatches.endsAt, quantity: ticketBatches.quantity, soldOut: sql<boolean>`${ticketBatches.fullAt} is not null` })
+        .from(ticketBatches)
+        .where(eq(ticketBatches.eventId, eventId))
+        .orderBy(asc(ticketBatches.ticketTypeId), asc(ticketBatches.position));
+      // Whoever opens the page of an event that is off is not asked to plan for its next batch
+      const batches = event.cancelled ? [] : priced.map((batch) => ({ ...batch, ...asBuyerPays(batch.priceMinor) }));
+      const batchesOf = Map.groupBy(batches, ({ ticketTypeId }) => ticketTypeId);
       return {
         ...event,
         performers,
@@ -206,7 +218,8 @@ export class StoreService {
         greetings: await this.greetings(tx, event),
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),
-        sections: rows.map(({ placement: _placement, ...section }) => ({ ...section, ...asBuyerPays(section.priceMinor) })),
+        sections: rows.map(({ placement: _placement, ...section }) => atPriceNow({ ...section, ...asBuyerPays(section.priceMinor) }, batchesOf.get(section.ticketTypeId) ?? [], now)),
+        batches,
         now,
       };
     });

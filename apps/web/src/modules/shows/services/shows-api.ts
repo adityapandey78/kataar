@@ -1,6 +1,7 @@
-import type { AddedDates, EventCancellation, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList, Visit } from '@kataar/shared';
+import type { AddedDates, EventCancellation, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, TicketBatch, VenueDetails, VenueList, Visit } from '@kataar/shared';
 import { api, ApiError, orNull } from '@/common/services/api';
 import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
+import { sameBatches, START_AGAIN } from '@/modules/shows/helpers/batch-form';
 import type { DateTimes } from '@/modules/shows/helpers/form-times';
 import { peopleBody, type PeopleForm, peopleFrom, samePeople } from '@/modules/shows/helpers/people-form';
 import { type PlaceForm, toPlaceBody } from '@/modules/shows/helpers/place-form';
@@ -88,6 +89,15 @@ export async function sayAllAges(eventId: string, which?: WhichDates): Promise<v
   const now = await fetchSetup(eventId);
   if (now.minAge !== null) throw changedMeanwhile();
   await changeRules(eventId, { ...rulesOf(now), allAges: true }, which);
+}
+/** All batches of one ticket. What of them cannot change any more goes back as it came. Refused when they are no longer those that were `seen`, or a form that was open for long would bring old prices back. */
+export async function changeBatches(eventId: string, ticketType: string, seen: Json<TicketBatch>[], batches: Json<TicketBatch>[]): Promise<void> {
+  const { ticketTypes, version } = await fetchSetup(eventId);
+  const now = ticketTypes.find(({ name }) => name === ticketType)?.batches ?? [];
+  // Sent again after an answer that was lost: the first try has done it
+  if (sameBatches(now, batches)) return;
+  if (!sameBatches(now, seen)) throw changedMeanwhile(START_AGAIN);
+  await api('PUT', `${pathOf(eventId)}/batches`, { ticketType, batches, version });
 }
 /** Also for an event on sale. */
 export const changeExplore = (eventId: string, onExplore: boolean, which?: WhichDates) => api('PUT', partOf(eventId, '/explore', which), { onExplore });

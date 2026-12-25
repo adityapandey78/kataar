@@ -78,6 +78,7 @@ describe('discovering events (e2e)', () => {
       name: 'Raga Dawn',
       poster: null,
       salesOpenAt: null,
+      nextTicketsAt: null,
       startsAt: '2030-03-01T03:30:00.000Z',
       endsAt: null,
       status: 'on_sale',

@@ -4,9 +4,10 @@ import { useEffect, useRef } from 'react';
 import { ADMISSION_MS } from '@kataar/shared';
 import { Button, ButtonLink } from '@/common/components/button';
 import { Clock, Ticket } from '@/common/components/icons';
-import { formatCount, formatCountdown, formatDayTime, plural } from '@/common/helpers/format';
+import { formatCount, formatCountdown, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { secondsUntil } from '@/common/hooks/use-server-time';
+import { nextTicketsWords, opensInWords } from '@/modules/event/helpers/batches';
 import type { BuyerRoom, EventScreenProps } from '@/modules/event/types';
 import { BigDigits, BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
 import { LAST_MINUTE } from '@/modules/event/components/turn-time';
@@ -63,7 +64,7 @@ function momentOf(props: Props): MomentProps {
           under: 'Tickets can still come back',
           scene: 'line',
           soldOut: true,
-          words: 'They come back when someone does not pay, and go to whoever is next in line. If you join, you start at the end.',
+          words: `They come back when someone does not pay, and go to whoever is next in line. If you join, you start at the end.${moreLater(event)}`,
           action: <Join {...props}>Join the line</Join>,
         };
       }
@@ -80,7 +81,7 @@ function momentOf(props: Props): MomentProps {
       return {
         title: 'You are in the draw',
         figure: opensAt === null ? <BigWords>Any moment</BigWords> : <Countdown to={opensAt} now={now} />,
-        under: opensAt === null ? 'Sales are about to open' : `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
+        under: opensAt === null ? 'Sales are about to open' : opensInWords(event, opensAt),
         scene: 'crowd',
         joined: true,
         words: 'Then everyone here gets a random place in line, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw.',
@@ -185,20 +186,23 @@ function momentOf(props: Props): MomentProps {
         ahead: step.ahead,
         joined: true,
         soldOut: true,
-        words: 'Tickets come back when someone does not pay. The line then moves on, and this page moves with it.',
+        words: `Tickets come back when someone does not pay. The line then moves on, and this page moves with it.${moreLater(event)}`,
         news: 'Sold out for now. You keep your place in line.',
       };
   }
 }
 
+/** All tickets of a batch can be taken while the event has more. */
+const moreLater = (event: Props['event']) => (event.nextTicketsAt ? ` ${opensInWords(event, event.nextTicketsAt)}, with a new draw.` : '');
+
 function beforeOpening({ event, now, signedOut }: Props, opensAt: string): MomentProps {
   return {
-    title: `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
+    title: opensInWords(event, opensAt),
     icon: <Clock className="size-6" />,
     figure: <Countdown to={opensAt} now={now} />,
     under: 'left to join the draw',
     scene: 'crowd',
-    words: `Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing.${signedOut ? ' Sign in to join: it is one place for each account.' : ''}`,
+    words: `${nextTicketsWords(event, opensAt, now)}Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing.${signedOut ? ' Sign in to join: it is one place for each account.' : ''}`,
   };
 }
 

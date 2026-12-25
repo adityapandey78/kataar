@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Request, test } from '@playwright/test';
 import type { EventSetup, Json } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
-import { holdBack, holdSeat, lookAway, openDashboard, openEventSignedIn, type Show, showOnSale, signInWithCode } from '@e2e/support';
+import { holdBack, holdSeat, lookAway, openDashboard, openEventSignedIn, openSeats, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
 
 // How often the pages ask, and what they say when they show what they remember
 
@@ -33,8 +33,9 @@ test('Today asks at most ten times a minute', async ({ page }) => {
   await page.getByRole('link', { name: 'Today', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your store' })).toBeVisible();
   // From here on only this test moves the time, second by second, or everything that is due in between would be asked at once
-  await page.clock.pauseAt(opened + 10_000);
-  for (let second = 10; second < 59; second++) await page.clock.runFor(1_000);
+  const paused = (await page.evaluate(() => Date.now())) + 2_000;
+  await page.clock.pauseAt(paused);
+  for (let time = paused; time < opened + 58_000; time += 1_000) await page.clock.runFor(1_000);
   expect(asked.length).toBeLessThanOrEqual(10);
   // And yet what is being sold is looked at again
   expect(asked.filter((path) => path === '/v1/orders').length).toBeGreaterThan(2);
@@ -74,6 +75,11 @@ test('without a connection a page shows what it remembers and says so, and asks 
 });
 
 test('without a connection a buyer still sees the tickets they looked at before, and that they may be old', async ({ page }) => {
+  const TICKETS = `${API_URL}/v1/account/tickets`;
+  const onTheWay = new Set<Request>();
+  page.on('request', (request) => request.url() === TICKETS && onTheWay.add(request));
+  page.on('requestfinished', (request) => onTheWay.delete(request));
+  page.on('requestfailed', (request) => onTheWay.delete(request));
   const show = await showOnSale({ free: true });
   await getFreeTicket(page, show);
   const places = page.getByRole('navigation', { name: 'Main' });
@@ -84,7 +90,9 @@ test('without a connection a buyer still sees the tickets they looked at before,
   await page.waitForURL('/explore');
   await expect(theirs).toHaveCount(0);
 
-  await page.route(`${API_URL}/v1/account/tickets`, (route) => route.abort());
+  await page.route(TICKETS, (route) => route.abort());
+  // Explore asks for them too, and what was on its way before would be an answer after all
+  await expect.poll(() => onTheWay.size).toBe(0);
   await places.getByRole('link', { name: /tickets/i }).click();
   await expect(theirs).toContainText(show.name);
   await expect(page.getByRole('main').getByRole('alert')).toContainText('We could not reach Kataar.');
@@ -132,6 +140,102 @@ test('the counter of the box office never opens with a sale that a colleague has
   goOn();
   await expect(page.getByText('Nothing can be sold now')).toBeVisible();
   await expect(counter).toHaveCount(0);
+});
+
+const EARLY = { name: 'Early bird', priceMinor: 150_000, quantity: 3 };
+/** The organizer makes the next batch dearer, which no page that stands open hears of. Then the early ones go, so that it is the one that sells. */
+async function nextBatchCosts(show: Show, priceMinor: number): Promise<void> {
+  const changed = await show.organizer.put(`/v1/events/${show.eventId}/batches`, { data: { ticketType: 'Stalls', batches: [EARLY, { name: 'Regular', priceMinor }] } });
+  expect(changed.ok(), await changed.text()).toBe(true);
+  await takeSeats(show, 0, 3);
+}
+/** What the page says to the API that the tickets cost, when Hold is pressed. */
+async function sentWith(page: Page, button: string): Promise<number> {
+  const [hold] = await Promise.all([page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/holds')), page.getByRole('button', { name: button }).click()]);
+  return (hold.postDataJSON() as { expectedTotalMinor: number }).expectedTotalMinor;
+}
+const seatInRowB = (page: Page, number: number) => page.getByRole('gridcell', { name: new RegExp(`^Row B, seat ${number}\\b`) });
+
+test('a buyer who was told of a new price reads and sends it for every other choice too', async ({ page }) => {
+  const show = await showOnSale({ batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }] });
+  await openEventSignedIn(page, show);
+  await openSeats(page);
+  await nextBatchCosts(show, 300_000);
+  await seatInRowB(page, 9).click();
+  const chosen = page.getByRole('dialog').or(page.locator('.sticky'));
+  await expect(chosen.getByText('₹2,588.50').first()).toBeVisible();
+  expect(await sentWith(page, 'Hold 1 ticket')).toBe(258_850);
+  await expect(page.getByRole('alert').filter({ hasText: 'The price has changed' })).toContainText('1 ticket is ₹3,106.20 now, not ₹2,588.50. Nothing is held yet.');
+
+  await seatInRowB(page, 10).click();
+  await expect(chosen.getByText('₹6,212.40').first()).toBeVisible();
+  expect(await sentWith(page, 'Hold 2 tickets')).toBe(621_240);
+  await page.waitForURL('**/checkout/**');
+});
+
+test('a seller who was told of a new price reads and sends it for every other choice too', async ({ page }) => {
+  const show = await showOnSale({ batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }] });
+  await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
+  await openSeats(page);
+  await nextBatchCosts(show, 300_000);
+  await seatInRowB(page, 9).click();
+  const chosen = page.getByRole('dialog').or(page.locator('.sticky'));
+  await expect(chosen.getByText('₹2,500').first()).toBeVisible();
+  expect(await sentWith(page, 'Hold 1 ticket')).toBe(250_000);
+  await expect(page.getByRole('alert').filter({ hasText: 'The price has changed' })).toContainText('1 ticket is ₹3,000 now, not ₹2,500. Nothing is held yet.');
+
+  await seatInRowB(page, 10).click();
+  await expect(chosen.getByText('₹6,000').first()).toBeVisible();
+  expect(await sentWith(page, 'Hold 2 tickets')).toBe(600_000);
+  await expect(page.getByRole('form', { name: 'Take the payment' }).getByText('₹6,000')).toBeVisible();
+});
+
+test("going back to an event shows what its tickets cost by now, and not when it was opened", async ({ page }) => {
+  await page.clock.install();
+  const inAnHour = new Date(Date.now() + 60 * 60_000).toISOString();
+  const show = await showOnSale({ batches: [{ ...EARLY, quantity: undefined, endsAt: inAnHour }, { name: 'Regular', priceMinor: 250_000 }] });
+  await page.goto(show.path);
+  const prices = page.getByRole('list', { name: 'Prices' }).getByRole('listitem');
+  await expect(prices.first()).toHaveText(/On sale now/);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' }).click();
+  await page.waitForURL('**/explore');
+  await page.clock.fastForward(2 * 60 * 60_000);
+  await page.goBack();
+  await expect(prices.first()).toHaveText(/Over/);
+  await expect(prices.nth(1)).toHaveText(/On sale now.*₹2,588\.50/);
+});
+
+test('the batches of an event are changed from what they are now, and never over what a colleague has changed', async ({ page }) => {
+  const show = await showOnSale({ batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }] });
+  const regularCosts = async (priceMinor: number) => expect((await show.organizer.put(`/v1/events/${show.eventId}/batches`, { data: { ticketType: 'Stalls', batches: [EARLY, { name: 'Regular', priceMinor }] } })).ok()).toBe(true);
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  const regular = page.getByRole('list', { name: 'Batches of Stalls' }).getByRole('listitem').nth(1);
+  await expect(regular).toContainText('₹2,500');
+
+  // Opened again, the page waits for the answer, and does not begin with the price from before
+  await bar(page).getByRole('link', { name: 'Events' }).click();
+  await regularCosts(300_000);
+  const goOn = await holdBack(page, `**/v1/events/${show.eventId}/sales`);
+  const asked = page.waitForRequest(`**/v1/events/${show.eventId}/sales`);
+  await row(page, show.name).click();
+  await asked;
+  await expect(regular).toHaveCount(0);
+  goOn();
+  const change = page.getByRole('button', { name: 'Change the batches of Stalls' });
+  await change.click();
+  const price = page.getByRole('textbox', { name: 'Price of Regular' });
+  await expect(price).toHaveValue('3000');
+
+  await regularCosts(350_000);
+  await price.fill('3200');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Press Cancel to see the batches as they are now, then change them again.', { exact: false }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(regular).toContainText('₹3,500');
+  await change.click();
+  await price.fill('3200');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(regular).toContainText('₹3,200');
 });
 
 test('tickets go with their owner who signs out in another tab, and the next person never sees them', async ({ page, context }) => {

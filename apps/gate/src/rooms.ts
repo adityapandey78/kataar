@@ -134,7 +134,7 @@ export class Rooms {
     if (size === null && (event.opensAt === null || now() >= event.opensAt)) {
       await valkey.eval(DRAW, 2, keys.queue, keys.last, salesEndOf(event) + KEPT_MS);
     } else if (size !== null && stateOf(room, now()) === 'waiting') {
-      await valkey.eval(UNDO_DRAW, 6, keys.queue, keys.event, keys.admitted, keys.inside, keys.calls, keys.waits, now(), CLOCKS_APART_MS);
+      await valkey.eval(UNDO_DRAW, 8, keys.queue, keys.event, keys.admitted, keys.inside, keys.calls, keys.waits, keys.places, keys.last, now(), CLOCKS_APART_MS);
     } else if (size !== null && stateOf(room, now()) === 'open') {
       // One process a second, whichever is first
       if (!(await valkey.set(keys.caller, '1', 'PX', TICK_MS - 100, 'NX'))) return;

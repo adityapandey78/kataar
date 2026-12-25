@@ -79,7 +79,7 @@ export class LiveAvailability implements BeforeApplicationShutdown {
   join(orgId: string, eventId: string, viewer: ViewerStream): () => void {
     const channel = this.channels.get(eventId) ?? this.open(orgId, eventId);
     const { state } = channel;
-    if (state) viewer.write(message('snapshot', { seats: Buffer.from(state.seats).toString('base64'), places: state.places }));
+    if (state) viewer.write(message('snapshot', { seats: Buffer.from(state.seats).toString('base64'), places: state.places, fullBatches: state.fullBatches }));
     channel.viewers.add(viewer);
     return () => {
       channel.viewers.delete(viewer);
@@ -136,12 +136,12 @@ export class LiveAvailability implements BeforeApplicationShutdown {
     const { orgId, eventId } = channel;
     // Whoever gets the key does the rebuild for every process; it expires when the next one is due.
     if (await this.valkey.set(`live:{${eventId}}:rebuild`, '1', 'PX', REBUILD_MS, 'NX')) await this.rebuild(orgId, eventId);
-    const [seats, places] = await Promise.all([this.liveSeats.read(eventId), this.inventory.placesLeft(orgId, eventId)]);
+    const [seats, left] = await Promise.all([this.liveSeats.read(eventId), this.inventory.whatIsLeft(orgId, eventId)]);
 
     if (++channel.ticks % HEARTBEAT_TICKS === 0) await this.send(channel, Buffer.from(': still here\n\n'));
     if (!seats) return;
     const before = channel.state;
-    channel.state = { seats, places };
+    channel.state = { seats, ...left };
     const delta = before && deltaBetween(before, channel.state);
     if (delta) await this.send(channel, message('delta', delta));
   }

@@ -12,6 +12,10 @@ describe('planBuckets', () => {
     expect(planBuckets(TARGET_BUCKET_SIZE * 2 + 2)).toEqual([168, 167, 167]);
   });
 
+  it('splits further when asked for smaller ones', () => {
+    expect(planBuckets(250, 100)).toEqual([84, 83, 83]);
+  });
+
   it('keeps every bucket at or below the target size until the bucket cap is reached', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: TARGET_BUCKET_SIZE * MAX_BUCKETS }), (capacity) => {

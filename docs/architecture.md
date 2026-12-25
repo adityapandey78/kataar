@@ -114,7 +114,7 @@ flowchart LR
   greetings --> media & auth
   audit --> auth
   account --> auth & tickets
-  sales --> discover & shield & auth
+  sales --> discover & inventory & shield & auth
   payouts --> auth & payments & ledger
   webhooks --> auth
   wishes --> discover & shield & auth

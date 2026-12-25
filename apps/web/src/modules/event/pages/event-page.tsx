@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isFreeAt } from '@kataar/shared';
+import { isFreeAt, type PriceChange } from '@kataar/shared';
 import { keepForAfter, takeAfter } from '@/common/helpers/after-sign-in';
 import { formatDay } from '@/common/helpers/format';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
@@ -15,6 +15,7 @@ import type { EventDetails, SeriesDates } from '@/common/types/event';
 import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
 import { EventScreen } from '@/modules/event/components/event-screen';
 import { carriedTo, elsewhereInWords, EMPTY_SELECTION, fewerInWords, fittedTo, letGoInWords, type Selection, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { batchesShown, batchLists, dearerInWords, overSince, type Quote, totalNow } from '@/modules/event/helpers/batches';
 import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -23,14 +24,15 @@ import { mineAt } from '@/modules/event/helpers/mine';
 import { placesLeft } from '@/modules/event/helpers/places-left';
 import { dateSays, holdSays, whyNotHeld } from '@/modules/event/helpers/says';
 import { useCheck } from '@/common/hooks/use-check';
-import { useEvent } from '@/modules/event/hooks/use-event';
+import { useBatches } from '@/modules/event/hooks/use-batches';
+import { CROWD_MS, useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
 import { getEvent, getSeries, placeHold, reportEvent, seatIdsAt, seatMapQuestion } from '@/modules/event/services/event-api';
 import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
-const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.event_started', 'hold.sales_ended', 'hold.sales_not_open']);
+const CHANGED: ReadonlySet<string> = new Set(['hold.event_not_on_sale', 'hold.event_started', 'hold.sales_ended', 'hold.sales_not_open', 'hold.between_batches']);
 /** Their turn in the waiting room does not count any more, or there was no waiting room when this page was opened. */
 const TURN_OVER: ReadonlySet<string> = new Set(['hold.not_admitted', 'hold.admission_used']);
 /** What the toast is about: a hold that worked takes the place of one that did not. */
@@ -43,6 +45,9 @@ interface Picked {
   eventId: string;
   seats: number[];
   quantities: Selection['quantities'];
+  /** What it cost then, and the batches it was from. */
+  totalMinor: number;
+  seen: string[];
 }
 /** After a hold has run out, for the API to say so too. */
 const A_MOMENT_MS = 1_000;
@@ -111,12 +116,18 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   const [selection, setSelection] = useState(carried.selection);
   /** Where it was picked, until it is compared with what is left here and now: for another date, or before signing in. */
   const [broughtFrom, setBroughtFrom] = useState<'date' | 'sign-in' | null>(ticketCount(carried.selection) > 0 ? 'date' : null);
+  /** What the API has said that these places cost, when that is more than what stands on the page. */
+  const [quote, setQuote] = useState<Quote | null>(null);
+  /** What the buyer has read that they cost, and from which batches. */
+  const [priced, setPriced] = useState<{ selection: Selection; count: number; totalMinor: number; seen: ReadonlySet<string> }>({ selection, count: 0, totalMinor: 0, seen: new Set() });
   useEffect(() => {
     // Of another date it stays, until that one is looked at
     const picked = takeAfter<Picked>(PICKED, ({ eventId }) => eventId === loaded.id);
     if (!picked || carried.wasPicked) return;
+    const again = { seats: new Set(picked.seats), quantities: picked.quantities };
     // oxlint-disable-next-line react/set-state-in-effect -- only this tab knows it, and the server has drawn the page without
-    setSelection({ seats: new Set(picked.seats), quantities: picked.quantities });
+    setSelection(again);
+    setPriced({ selection: again, count: ticketCount(again), totalMinor: picked.totalMinor, seen: new Set(picked.seen) });
     setBroughtFrom('sign-in');
   }, [loaded.id, carried.wasPicked]);
   // ponytail: whoever opens the event in a new tab, or comes back tomorrow by its link, counts as not from Explore. A note that lasts longer would have to be asked for
@@ -126,20 +137,23 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   /** What the API said when they turned out to hold tickets already, for example from another tab. */
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  const { event, lookAgain, close } = useEvent(storeSlug, loaded);
-  const here = `/${storeSlug}/events/${event.id}`;
+  const { event: known, lookAgain, close } = useEvent(storeSlug, loaded);
+  const here = `/${storeSlug}/events/${known.id}`;
   const askToSignIn = useCallback(() => router.push(signInPath(storeSlug, here)), [router, storeSlug, here]);
-  /** Back to the seats, with what they have picked. */
-  const signInToHold = () => {
-    keepForAfter(PICKED, { eventId: event.id, seats: [...selection.seats], quantities: selection.quantities } satisfies Picked);
-    router.push(signInPath(storeSlug, `${here}#sections`));
-  };
-  const selling = event.status !== 'closed';
+  const selling = known.status !== 'closed';
   const { passing, check } = useCheck();
-  const waitingRoom = useRoom(storeSlug, event, { running: selling && event.waitingRoom, viewer, asked: viewer !== null || signedOut, onClosed: close, lookAgain, onSignedOut: askToSignIn, onError: setError, passing });
-  const opening = useOpening(event, { running: selling && !event.waitingRoom, lookAgain });
-  const room = event.waitingRoom ? waitingRoom.room : null;
+  const waitingRoom = useRoom(storeSlug, known, { running: selling && known.waitingRoom, viewer, asked: viewer !== null || signedOut, onClosed: close, lookAgain, onSignedOut: askToSignIn, onError: setError, passing });
+  const room = known.waitingRoom ? waitingRoom.room : null;
   const step = room?.step.name;
+  const follows = room === null || (waitingRoom.opensAt === null && step === 'inside');
+  const { availability: latest, live } = useLiveAvailability(storeSlug, known.id, follows);
+  const { event, at } = useBatches(known, { availability: latest, live });
+  const opening = useOpening(event, { running: selling && !event.waitingRoom, lookAgain });
+  // The gate hears that a batch is gone for good, and tells everybody when the next one opens. The page's prices are from before that
+  const isBehind = room !== null && event.batches.length > 0 && waitingRoom.opensAt !== null && event.salesOpenAt === null && event.nextTicketsAt === null;
+  useEffect(() => {
+    if (isBehind) lookAgain(CROWD_MS);
+  }, [isBehind, lookAgain]);
   // A crowd that waits must not be a crowd at the API, so only those who had their turn ask it anything
   const waitsOutside = room !== null && step !== 'inside' && step !== 'over';
   // An extra: when it does not load, nobody is told
@@ -157,10 +171,10 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
     return () => clearTimeout(timer);
   }, [holdEnds, offset, askMine]);
 
-  const { opensAt, now } = event.waitingRoom ? waitingRoom : opening;
+  const { now } = event.waitingRoom ? waitingRoom : opening;
+  // Whoever is inside while the last tickets of a batch are taken waits for them to come back
+  const opensAt = event.waitingRoom ? (waitingRoom.opensAt ?? (step === 'inside' ? event.nextTicketsAt : null)) : opening.opensAt;
   const mayChoose = opensAt === null && (room === null || step === 'inside');
-  const follows = room === null || mayChoose;
-  const { availability: latest, live } = useLiveAvailability(storeSlug, event.id, follows);
   const availability = follows ? latest : null;
 
   const isCalled = step === 'called';
@@ -219,6 +233,23 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   const openRows = seatMap?.sections.find((section) => section.id === openSectionId)?.rows ?? null;
   const openSection = openSectionId ? { id: openSectionId, rows: openRows, isFree, isSelected } : null;
 
+  const summary = summarize(selection, event, seatMap);
+  const totalMinor = totalNow(quote, selection, summary.totalMinor);
+  const seen = useMemo(() => batchesShown(event, at), [event, at]);
+  if (!busy && !broughtFrom && (priced.selection !== selection || priced.count !== summary.count || priced.totalMinor !== totalMinor || priced.seen !== seen)) {
+    // Somebody who is about to press Hold must not miss that it costs more now
+    if (priced.selection === selection && priced.count === summary.count && totalMinor > priced.totalMinor) {
+      setError(dearerInWords({ totalMinor, currency: summary.currency, over: overSince(event, priced.seen, at) }, { count: summary.count, wasMinor: priced.totalMinor, seen: priced.seen }));
+    }
+    setPriced({ selection, count: summary.count, totalMinor, seen });
+  }
+
+  /** Back to the seats, with what they have picked. */
+  const signInToHold = () => {
+    keepForAfter(PICKED, { eventId: event.id, seats: [...selection.seats], quantities: selection.quantities, totalMinor, seen: [...seen] } satisfies Picked);
+    router.push(signInPath(storeSlug, `${here}#sections`));
+  };
+
   const hold = async () => {
     if (signedOut) return signInToHold();
     setBusy(true);
@@ -229,7 +260,7 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
         .filter(([, quantity]) => quantity > 0)
         .map(([sectionId, quantity]) => ({ sectionId, quantity }));
       const seatIds = await seatIdsAt(storeSlug, event.id, seatMap, selection.seats);
-      const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission, ...(fromExplore && { fromExplore }) }, { admission: waitingRoom.admission, check: solved }));
+      const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission, expectedTotalMinor: totalMinor, ...(fromExplore && { fromExplore }) }, { admission: waitingRoom.admission, check: solved }));
       announceDone(HOLDING, holdSays(event, ticketCount(selection)), expiresAt);
       router.push(`/${storeSlug}/checkout/${id}`); // stays busy until the page changes
     } catch (failure) {
@@ -240,6 +271,16 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
       if (code === 'hold.sales_not_open') waitingRoom.leaveTurn();
       // The event as it is now says so itself
       if (CHANGED.has(code) || TURN_OVER.has(code)) return lookAgain();
+      if (code === 'hold.price_changed') {
+        const change = (failure as ApiError).details as unknown as PriceChange;
+        setQuote({ selection, totalMinor: change.totalMinor });
+        setPriced({ ...priced, totalMinor: change.totalMinor });
+        // The quote is for this choice alone. That a batch they saw is over, the live connection says to the whole crowd. Otherwise only the event knows what the other places cost now
+        const isTold = change.over.some(({ id }) => seen.has(id));
+        if (!isTold || !live) lookAgain(isTold ? CROWD_MS : 0);
+        announceFailed(HOLDING, holdSays(event, 0), failure);
+        return setError(dearerInWords(change, { count: summary.count, wasMinor: totalMinor, seen }));
+      }
       const { holdId } = failure instanceof ApiError ? failure.details : {};
       if (typeof holdId !== 'string') {
         const problem = whyNotHeld(failure, event);
@@ -266,6 +307,7 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   const over = isOver(event, Math.max(now, Date.parse(event.now)));
   const going = !over && mine?.tickets[0] ? { lines: mine.tickets, href: `/${storeSlug}/tickets/${mine.tickets[0].id}` } : null;
   const held = mine?.hold ?? null;
+  const batches = useMemo(() => batchLists(event, at), [event, at]);
   // The venue's map may be newer than this copy of its seats
   const shown = seatMap && !placed ? { ...event, hasMap: false } : event;
   return (
@@ -285,13 +327,14 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
         email={viewer?.email ?? null}
         going={going}
         live={live}
+        batches={batches}
         availability={left}
         map={seatMap && placed && { sections: placed, stage: seatMap.stage, isFree, isSelected }}
         mapError={mapError}
         onRetryMap={reloadMap}
         openSection={openSection}
         quantities={selection.quantities}
-        selection={summarize(selection, event, seatMap)}
+        selection={{ ...summary, totalMinor }}
         busy={busy}
         // Said at once, and by the way to those tickets as soon as that is known
         error={error ?? (held || !refusal ? null : { text: refusal })}

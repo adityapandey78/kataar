@@ -45,6 +45,16 @@ describe('deleting a draft (e2e)', () => {
     expect(await deletions(id)).toHaveLength(1);
   });
 
+  it('takes its batches along, and leaves those of others', async () => {
+    const floor = { name: 'Floor', priceMinor: 99_900, currency: 'INR', sectionIds: theatre.sections.map(({ id }) => id), batches: [{ name: 'Early bird', priceMinor: 50_000, quantity: 10 }, { name: 'Regular', priceMinor: 99_900 }] };
+    const [gone, stays] = [await draft({ ticketTypes: [floor] }), await draft({ ticketTypes: [floor], startsAt: saturday(1) })];
+    const batchesOf = async ({ id }: Setup) => (await ownerQuery<{ name: string }>('select name from ticket_batches where event_id = $1 order by position', [id])).map(({ name }) => name);
+    expect(await batchesOf(gone)).toEqual(['Early bird', 'Regular']);
+    expect(await remove(gone.id)).toBe(204);
+    expect(await batchesOf(gone)).toEqual([]);
+    expect(await batchesOf(stays)).toEqual(['Early bird', 'Regular']);
+  });
+
   it('lets its video go too', async () => {
     const [video] = await ownerQuery<{ id: string }>("insert into media_files (org_id, kind, status, width, height, seconds, published_as, created_at) values ($1, 'video', 'ready', 1280, 720, 20, gen_random_uuid(), now()) returning id", [organizer.orgId]);
     const { id } = await draft();

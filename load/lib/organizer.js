@@ -47,8 +47,19 @@ export function createOrganizer() {
   return expectStatus(key, 201, 'api key').json('key');
 }
 
+const PRICE_MINOR = 250000;
+export const EARLY_PRICE_MINOR = PRICE_MINOR / 2;
+
+/** Every section has a price of its own. With `batch` all have one, and so many tickets are cheaper. */
+function pricesOf(sections, batch) {
+  const type = { priceMinor: PRICE_MINOR, currency: 'INR' };
+  if (batch === 0) return sections.map((section) => ({ ...type, name: section.name, sectionIds: [section.id] }));
+  const batches = [{ name: 'Early bird', priceMinor: EARLY_PRICE_MINOR, quantity: batch }, { name: 'Regular', priceMinor: PRICE_MINOR }];
+  return [{ ...type, name: 'Stadium', sectionIds: sections.map(({ id }) => id), batches }];
+}
+
 /** Creates the venue and a priced event, publishes it, and returns the event id, its section ids and every reserved seat id. */
-export function eventOnSale(apiKey, venue, ticketPriceMinor = 250000) {
+export function eventOnSale(apiKey, venue, { batch = 0 } = {}) {
   const auth = authHeaders(apiKey);
   const createdVenue = expectStatus(http.post(`${API}/v1/venues`, JSON.stringify(venue), auth), 201, 'venue').json();
   const event = expectStatus(
@@ -58,12 +69,7 @@ export function eventOnSale(apiKey, venue, ticketPriceMinor = 250000) {
         venueId: createdVenue.id,
         name: 'Load test on-sale',
         startsAt: '2030-01-15T14:30:00.000Z',
-        ticketTypes: createdVenue.sections.map((section) => ({
-          name: section.name,
-          priceMinor: ticketPriceMinor,
-          currency: 'INR',
-          sectionIds: [section.id],
-        })),
+        ticketTypes: pricesOf(createdVenue.sections, batch),
       }),
       auth,
     ),

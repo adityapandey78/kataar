@@ -1,6 +1,6 @@
 'use client';
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isFreeAt, MAX_BUYER_NAME, PAID_BY, type PaidBy, referenceOf } from '@kataar/shared';
+import { isFreeAt, MAX_BUYER_NAME, PAID_BY, type PaidBy, type PriceChange, referenceOf } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { CancelOrder } from '@/common/components/cancel-order';
 import { Connection } from '@/common/components/connection';
@@ -28,10 +28,12 @@ import type { EventDetails } from '@/common/types/event';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { VenueMap } from '@/modules/event/components/venue-map';
+import { batchesShown, batchLists, dearerInWords, type Quote, totalNow } from '@/modules/event/helpers/batches';
 import { firstPick, type Held, heldAtDoorSays, letGoSays, mayBeSold, soldSays, takenInWords as moneyInWords, typeDigit } from '@/modules/event/helpers/box-office';
 import { placesLeft } from '@/modules/event/helpers/places-left';
 import { whyNotHeld } from '@/modules/event/helpers/says';
 import { EMPTY_SELECTION, setQuantity, summarize, takenInWords, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { useBatches } from '@/modules/event/hooks/use-batches';
 import { doorQuestion, holdAtDoor, letGoAtDoor, type Sale, sellAtDoor } from '@/modules/event/services/box-office-api';
 import { seatIdsAt, seatMapQuestion } from '@/modules/event/services/event-api';
 
@@ -53,7 +55,7 @@ function Loaded({ eventId }: { eventId: string }) {
   const { data: found, error, reload } = useAnswer(doorQuestion(slug, eventId), { fresh: true });
   if (found) {
     const { event, onSale } = found;
-    return <Counter key={event.id} storeSlug={slug} event={event} whyNot={onSale && !event.stopped ? null : whyNoSale(event)} />;
+    return <Counter key={event.id} storeSlug={slug} event={event} whyNot={onSale && !event.stopped ? null : whyNoSale(event)} onOtherPrices={reload} />;
   }
   return (
     <Page>
@@ -77,9 +79,12 @@ function whyNoSale({ cancelled, stopped }: EventDetails): string {
 }
 
 /** One sale after another: choose, take the money, sell. The keyboard never has to leave the button. */
-function Counter({ storeSlug, event, whyNot }: { storeSlug: string; event: EventDetails; whyNot: string | null }) {
-  const { data: seatMap = null, error: mapError, reload: reloadMap } = useAnswer(seatMapQuestion(storeSlug, event.id));
-  const { availability, live } = useLiveAvailability(storeSlug, event.id);
+function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlug: string; event: EventDetails; whyNot: string | null; onOtherPrices(): unknown }) {
+  const { data: seatMap = null, error: mapError, reload: reloadMap } = useAnswer(seatMapQuestion(storeSlug, loaded.id));
+  const { availability, live } = useLiveAvailability(storeSlug, loaded.id);
+  // A counter stands open all evening, while batches end and sell out
+  const { event, at } = useBatches(loaded, { availability, live });
+  const [quote, setQuote] = useState<Quote | null>(null);
   const [selection, setSelection] = useState(() => firstPick(event));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [told, setTold] = useState<Told | null>(null);
@@ -92,7 +97,8 @@ function Counter({ storeSlug, event, whyNot }: { storeSlug: string; event: Event
   /** Where the number keys count: the standing section that was used last. */
   const [counted, setCounted] = useState(() => event.sections.find(({ kind }) => kind === 'general_admission')?.id);
   const digits = useRef('');
-  const tryKey = useRef<string | null>(null);
+  /** Sent again with the same key it has to be the same request, whatever the tickets cost by now. */
+  const attempt = useRef<{ key: string; expectedTotalMinor: number } | null>(null);
   const main = useRef<HTMLButtonElement>(null);
   const sections = useRef<HTMLHeadingElement>(null);
 
@@ -117,7 +123,7 @@ function Counter({ storeSlug, event, whyNot }: { storeSlug: string; event: Event
 
   const change = (next: typeof selection) => {
     // Other places are another try, and must not get the answer of the one before
-    tryKey.current = null;
+    attempt.current = null;
     setTold(null);
     setSelection(next);
   };
@@ -135,23 +141,33 @@ function Counter({ storeSlug, event, whyNot }: { storeSlug: string; event: Event
     quantity(counted, Number(digits.current));
   };
 
-  const summary = summarize(selection, event, seatMap);
+  const picks = summarize(selection, event, seatMap);
+  const summary = { ...picks, totalMinor: totalNow(quote, selection, picks.totalMinor) };
+  const batches = useMemo(() => batchLists(event, at), [event, at]);
   const hold = () => {
     digits.current = '';
     if (summary.count === 0) return sections.current?.focus();
-    tryKey.current ??= crypto.randomUUID();
-    const key = tryKey.current;
+    attempt.current ??= { key: crypto.randomUUID(), expectedTotalMinor: summary.totalMinor };
+    const { key, expectedTotalMinor } = attempt.current;
     const says = heldAtDoorSays(summary.count);
     return run(async () => {
       try {
         const generalAdmission = Object.entries(selection.quantities).flatMap(([sectionId, wanted]) => (wanted > 0 ? [{ sectionId, quantity: wanted }] : []));
-        const got = await holdAtDoor(event.id, { seatIds: await seatIdsAt(storeSlug, event.id, seatMap, selection.seats), generalAdmission }, key);
+        const got = await holdAtDoor(event.id, { seatIds: await seatIdsAt(storeSlug, event.id, seatMap, selection.seats), generalAdmission, expectedTotalMinor }, key);
         setHeld({ ...got, lines: summary.lines });
         change(EMPTY_SELECTION);
         setOpenSectionId(null);
       } catch (failure) {
         // A refusal is an answer: the next press asks anew
-        if (failure instanceof ApiError) tryKey.current = null;
+        if (failure instanceof ApiError) attempt.current = null;
+        if (failure instanceof ApiError && failure.code === 'hold.price_changed') {
+          const now = failure.details as unknown as PriceChange;
+          setQuote({ selection, totalMinor: now.totalMinor });
+          setTold(dearerInWords(now, { count: summary.count, wasMinor: expectedTotalMinor, seen: batchesShown(event, at) }));
+          // The organizer may have changed the batches since this page was opened
+          void onOtherPrices();
+          throw failure;
+        }
         setTold(isUnanswered(failure) ? { title: 'We could not tell', text: says.unsure!.reason, mark: 'oops' } : whyNotHeld(failure, event));
         throw failure;
       }
@@ -218,6 +234,7 @@ function Counter({ storeSlug, event, whyNot }: { storeSlug: string; event: Event
             <SectionList
               // The limit for one person is for buyers online
               event={{ ...event, maxTicketsPerPerson: null }}
+              batches={batches}
               availability={left}
               quantities={selection.quantities}
               selection={summary}

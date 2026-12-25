@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, ne, not, type SQL, sql, sum } from 'drizzle-orm';
-import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowDates, type ShowList, type ShowListName, type ShowNames, type ShowRow, type ShowSales, WAITING_STEP } from '@kataar/shared';
+import { atPriceNow, type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowDates, type ShowList, type ShowListName, type ShowNames, type ShowRow, type ShowSales, WAITING_STEP } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
@@ -14,6 +14,7 @@ import type { Principal } from '@/common/types/principal.js';
 import { isAllowed } from '@/modules/auth/helpers/permissions.js';
 import { StandingService } from '@/modules/discover/services/standing.service.js';
 import type { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
+import { batchSales } from '@/modules/sales/services/batch-sales.js';
 import { receiptsByShow } from '@/modules/sales/services/receipts.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -91,7 +92,8 @@ export class ShowsService {
         .innerJoin(venues, eq(venues.id, events.venueId))
         .where(eq(events.id, eventId));
       const people = await peopleOf(tx, this.storage, [eventId]);
-      const sections = await sectionSales(tx, eventId, now);
+      const batches = await batchSales(tx, eventId, now);
+      const sections = (await sectionSales(tx, eventId, now)).map((section) => atPriceNow(section, batches.filter(({ ticketType }) => ticketType === section.ticketType), now));
       const [receipt] = seesMoney ? await receiptsByShow(tx, eventId) : [];
       return {
         now,
@@ -100,6 +102,7 @@ export class ShowsService {
         ...setup!,
         ...people(eventId),
         sections,
+        batches,
         fromExplore: await soldFromExplore(tx, eventId),
         money: receipt && receipt.salesMinor > 0 ? withoutKeys(receipt) : null,
       };

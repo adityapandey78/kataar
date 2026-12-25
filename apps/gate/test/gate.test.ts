@@ -204,6 +204,32 @@ describe('the opening', () => {
     expect((await enter(early.place)).statusCode).toBe(200);
   });
 
+  it('starts anew for the next batch, with a seed that nobody has seen', async () => {
+    const early = await join('early');
+    await join('gone by then');
+    await open();
+    await nextSecond();
+    expect((await enter(early.place)).statusCode).toBe(200);
+    const first = await view();
+
+    await report({ opensAt: clock + MINUTE, opensAgain: true });
+    await nextSecond();
+    const next = await view();
+    expect(next).toMatchObject({ state: 'waiting', called: 0, draw: null });
+    expect(next.commitment).not.toBe(first.commitment);
+    // How long people waited the first time stays in the report
+    expect(await valkey.exists(gateKeys(eventId).waits)).toBe(1);
+
+    const again = await join('early');
+    expect(again.number).toBe(1);
+    await open();
+    const { draw } = await view();
+    expect(draw?.size).toBe(1);
+    expect(await commitmentTo(draw!.seed)).toBe(next.commitment);
+    await nextSecond();
+    expect((await enter(again.place)).statusCode).toBe(200);
+  });
+
   it('lets nobody in any more once it is undone, also not through a gate that has not heard of it', async () => {
     const early = await join('early');
     await open();

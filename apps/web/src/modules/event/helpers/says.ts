@@ -8,7 +8,7 @@ import type { Problem } from '@/modules/event/types';
 type About = Pick<EventDetails, 'name' | 'venue'> & { sections: Pick<EventDetails['sections'][number], 'id' | 'name'>[] };
 
 /** Somebody else was a moment faster. */
-const TOO_LATE: ReadonlySet<string | null> = new Set(['hold.seats_unavailable', 'hold.sold_out']);
+const TOO_LATE: ReadonlySet<string | null> = new Set(['hold.seats_unavailable', 'hold.sold_out', 'hold.price_changed', 'hold.too_few_in_batch']);
 
 const hasMost = ({ code, details }: ApiError): boolean => code === 'hold.person_limit' && details.left === 0;
 /** Whoever has the most is led to their tickets, and never asked to try again. */

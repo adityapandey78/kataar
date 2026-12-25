@@ -1,19 +1,23 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm';
-import type { AuditAction, EventSetup } from '@kataar/shared';
+import { type AuditAction, type EventSetup, salesEndOf } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
-import { events, eventSections, isItsVideo, mediaFiles, posterOf, ticketTypes, videoOf, visitOf } from '@/common/db/schema/index.js';
+import { events, eventSections, isItsVideo, mediaFiles, posterOf, ticketBatches, ticketTypes, videoOf, visitOf } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
-import { assertNotCancelled } from '@/modules/catalog/domain/event-rules.js';
+import { assertBatchesFollow } from '@/modules/catalog/domain/batches.js';
+import { assertNotCancelled, type EventTimes } from '@/modules/catalog/domain/event-rules.js';
 import { assertDatesFit, assertIsDate } from '@/modules/catalog/domain/series.js';
+import { findVenue } from '@/modules/catalog/services/venues.service.js';
+import { unopenedBatches } from '@/modules/inventory/services/set-batches.js';
 
 export type EventAction = Extract<AuditAction, `event.${string}`>;
 /** 'coming': also for every other date of its series that is still to come. A pass is no date, and what is cancelled does not come. */
@@ -47,9 +51,21 @@ export class SetupsService {
       const all = [event, ...others.filter((other) => goesAlong(other, event))];
       // Everybody has been told that it is off. Another date that is off goes along with nothing (`others`)
       assertNotCancelled(event.cancelledAt);
-      for (const one of all) await change(tx, one);
+      await this.onEach(tx, event, all, (one) => change(tx, one));
       return { setup: await this.find(tx, eventId), changed: all.map(({ id }) => id) };
     });
+  }
+
+  /** One after the other. Whoever looks at one date and changes all has to read which of the others is in the way. */
+  async onEach(tx: Tx, event: EventSetup, all: EventSetup[], change: (one: EventSetup) => Promise<void>): Promise<void> {
+    for (const one of all) {
+      try {
+        await change(one);
+      } catch (error) {
+        if (one.id !== event.id && error instanceof DomainError) error.happenedTo(await this.dayOf(tx, one), { eventId: one.id, startsAt: one.startsAt });
+        throw error;
+      }
+    }
   }
 
   /**
@@ -75,6 +91,20 @@ export class SetupsService {
     if (seriesId === null) return;
     const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), isNull(events.cancelledAt), gt(events.startsAt, this.clock.now())));
     assertDatesFit(coming.map(({ startsAt }) => startsAt));
+  }
+
+  /** Asked wherever online sales may end sooner than they did. The batches of a draft are looked at when it goes on sale. */
+  async checkBatches(tx: Tx, { id, status, isPass, ticketTypes }: EventSetup, times: EventTimes): Promise<void> {
+    if (status === 'draft') return;
+    const now = this.clock.now();
+    const names = new Map(ticketTypes.map((type) => [type.id, type.name]));
+    const unopened = await unopenedBatches(tx, id, { salesOpenAt: times.salesOpenAt, now });
+    assertBatchesFollow(unopened.map((batch) => ({ ...batch, ticketType: names.get(batch.ticketTypeId)! })), { salesEndAt: salesEndOf(times), isPass }, now);
+  }
+
+  private async dayOf(tx: Tx, { venueId, startsAt }: EventSetup): Promise<string> {
+    const { timezone } = await findVenue(tx, venueId);
+    return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', timeZone: timezone }).format(startsAt);
   }
 
   record(tx: Tx, principal: Principal, action: EventAction, id: string, metadata?: Record<string, unknown>): Promise<void> {
@@ -134,12 +164,18 @@ export class SetupsService {
       .from(ticketTypes)
       .where(inArray(ticketTypes.eventId, ids))
       .orderBy(ticketTypes.id);
+    const batches = await tx
+      .select({ ticketTypeId: ticketBatches.ticketTypeId, name: ticketBatches.name, priceMinor: ticketBatches.priceMinor, opensAt: ticketBatches.opensAt, endsAt: ticketBatches.endsAt, quantity: ticketBatches.quantity })
+      .from(ticketBatches)
+      .where(inArray(ticketBatches.eventId, ids))
+      .orderBy(ticketBatches.ticketTypeId, ticketBatches.position);
     const sections = await tx
       .select({ eventId: eventSections.eventId, sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, places: eventSections.places })
       .from(eventSections)
       .where(inArray(eventSections.eventId, ids))
       .orderBy(eventSections.sectionId);
     const peopleIn = await peopleOf(tx, this.storage, ids);
+    const batchesOf = Map.groupBy(batches, ({ ticketTypeId }) => ticketTypeId);
     const typesOf = Map.groupBy(types, ({ eventId }) => eventId);
     const sectionsOf = Map.groupBy(sections, ({ eventId }) => eventId);
 
@@ -153,6 +189,7 @@ export class SetupsService {
         ticketTypes: (typesOf.get(ours.id) ?? []).map(({ eventId: _eventId, ...type }) => ({
           ...type,
           sectionIds: priced.filter((link) => link.ticketTypeId === type.id).map((link) => link.sectionId),
+          batches: (batchesOf.get(type.id) ?? []).map(({ ticketTypeId: _ticketTypeId, ...batch }) => batch),
         })),
       };
       // What Kataar decides meanwhile is no change of the event, and neither is one more date. A cancelled event cannot be changed. So they are not in its version
@@ -161,7 +198,10 @@ export class SetupsService {
       // An event that says none of it keeps the version it had before there were these questions. False is an answer
       const isAnswered = Object.values(visit).some((answer) => answer !== null && !(Array.isArray(answer) && answer.length === 0));
       const said = { ...setup, ...(sectionLimits.length > 0 && { sectionLimits }), ...(video && { video }), ...(named && people), ...(isAnswered && visit) };
-      return { ...setup, video, ...visit, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, cancelledAt, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
+      return { ...setup, video, ...visit, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, cancelledAt, version: createHash('sha256').update(JSON.stringify(said, withoutNoBatches)).digest('base64url') };
     });
   }
 }
+
+/** The same for a ticket type with one price, which is inside of `ticketTypes`. */
+const withoutNoBatches = (key: string, value: unknown) => (key === 'batches' && Array.isArray(value) && value.length === 0 ? undefined : value);

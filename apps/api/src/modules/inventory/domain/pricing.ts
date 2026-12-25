@@ -7,6 +7,17 @@ export interface PriceLine {
   quantity: number;
 }
 
+export interface TypeLine extends PriceLine {
+  ticketTypeId: string;
+}
+
+/** One line for each ticket type, by id: the order in which batches are locked. `lines` are seats and places, at the price of their type. */
+export function byTicketType(lines: TypeLine[]): TypeLine[] {
+  return [...Map.groupBy(lines, ({ ticketTypeId }) => ticketTypeId).values()]
+    .map((own) => ({ ...own[0]!, quantity: own.reduce((sum, { quantity }) => sum + quantity, 0) }))
+    .toSorted((a, b) => a.ticketTypeId.localeCompare(b.ticketTypeId));
+}
+
 /** The organizer's prices, and what a buyer pays on top. Sums in BigInt and refuses more than Number.MAX_SAFE_INTEGER together, so no sum is ever rounded. */
 export function holdTotal(lines: PriceLine[]): { totalMinor: number; bookingFeeMinor: number; currency: string } {
   const [first] = lines;

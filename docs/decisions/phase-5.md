@@ -227,6 +227,8 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **Moved in the very second of the draw:** the draw is undone, nobody is inside any more, the API refuses a turn from before the opening, and everyone who has joined by the new opening is in the next one. Otherwise all who come
   after the first draw would stand in order of arrival, although the page promises them a random place. The seed stays the same, or every place kept on a device would be
   worthless. It is shown only while sales are open, so at most a few pages saw it for a second.
+- **Again after a pause (Phase 5.5, D2):** when nothing was on sale between two batches of tickets, the next one opens like the first. The queue starts anew, with a new seed, because everybody knows the old one and most have gone. Who already has all the
+  tickets they may have is told before they join, unlike at the first opening.
 - **Not possible:** switching a waiting room on during a sale. People are choosing by then, and none of them has a place.
 - **Cost:** a page that is open long before the opening learns of an earlier time within half a minute. Everyone who is in the draw still has the same chance.
 
@@ -345,7 +347,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - **Decision:** a number per event. Each hold of a buyer counts what they have bought at this event and not given back. Nothing new is written, so a refund gives the allowance back by itself, and no counter can drift.
 - **Counted twice, in one transaction.** After the hold is in, for the reason in D11: from then on the one-hold-per-buyer index keeps the buyer's other requests out. Counted only before it, two requests at once both pass, which a test shows.
   And before a seat is locked, or an account that is refused could keep seats from others just by asking on. The second count costs one lookup in an index.
-- **Said before the wait.** Whoever has the most is told so when they want to join the waiting room, not after 40 minutes in it. Before sales open nobody can have bought, so the crowd at an opening does not reach the database for this.
+- **Said before the wait.** Whoever has the most is told so when they want to join the waiting room, not after 40 minutes in it. Before sales open the first time nobody can have bought, so the crowd at that opening does not reach the database for this.
 - **The codes:** `hold.person_limit` with `max` and `left`, and `hold.admission_used` for a second purchase in one turn (D11). A limit outside 1 to 50, or below what one order may have, is `event.invalid_person_limit`.
 - **On in the organizer's form, at 10. Off in the API** when it is left out, so programs that use it today change nothing. Sales at the box office and with an API key have no buyer and do not count.
 - **Alternative:** a table with a count per person. One more row to lock on every hold, and one more thing to put right after a refund.

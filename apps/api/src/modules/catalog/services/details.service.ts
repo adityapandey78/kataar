@@ -108,7 +108,9 @@ export class DetailsService {
         if (!isSame) assertEndIsOpen(event, now);
         // Sales that were to go on until the end still do
         const salesEndAt = event.salesEndAt && event.salesEndAt.getTime() === event.endsAt?.getTime() ? endsAt : event.salesEndAt;
-        assertTimesFit({ ...event, endsAt, salesEndAt });
+        const times = { ...event, endsAt, salesEndAt };
+        assertTimesFit(times);
+        await this.setups.checkBatches(tx, event, times);
         await tx.update(events).set({ endsAt, salesEndAt, endIsGuess: false }).where(eq(events.id, event.id));
         await this.setups.record(tx, principal, 'event.end_said', event.id, { endsAt, endsAtBefore: event.endsAt, salesEndAt, salesEndAtBefore: event.salesEndAt });
       },

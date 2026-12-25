@@ -2,7 +2,7 @@ import type { EventDetails, Json } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
 import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
 
-const section = { gateId: null, id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketType: 'Standard', priceMinor: 90_000, bookingFeeMinor: 0, currency: 'INR' };
+const section = { gateId: null, id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketTypeId: 'standard', ticketType: 'Standard', priceMinor: 90_000, bookingFeeMinor: 0, currency: 'INR' };
 const event: Json<EventDetails> = {
   id: 'e1',
   seriesId: null,
@@ -20,6 +20,8 @@ const event: Json<EventDetails> = {
   category: 'music',
   type: 'indian-classical',
   salesOpenAt: null,
+  nextTicketsAt: null,
+  batches: [],
   venue: { name: 'Roof Garden', city: 'Pune', timezone: 'Asia/Kolkata', address: null, coordinates: null, gates: [] },
   video: null,
   greetings: [],
@@ -108,6 +110,19 @@ describe('what others are told about an event', () => {
 
   it('says when the doors and the sale open', () => {
     expect(dataOf({ doorsAt: '2027-01-10T13:00:00.000Z', salesOpenAt: '2027-01-02T06:30:00.000Z' })).toMatchObject({ doorTime: '2027-01-10T18:30:00+05:30', offers: { validFrom: '2027-01-02T12:00:00+05:30' } });
+  });
+
+  it('offers each ticket at the price of its batch that sells now or opens next, and when', () => {
+    const batch = { ticketTypeId: 'standard', name: 'Early bird', priceMinor: 90_000, bookingFeeMinor: 0, opensAt: null, endsAt: '2027-01-05T06:30:00.000Z', quantity: null, soldOut: false };
+    const batches = [{ ...batch, id: 'b1' }, { ...batch, id: 'b2', name: 'Regular', priceMinor: 120_000, opensAt: '2027-01-06T06:30:00.000Z', endsAt: null }];
+    const sections = [section, { ...section, id: 't', ticketTypeId: 'vip', ticketType: 'VIP', priceMinor: 500_000 }];
+    const offer = { '@type': 'Offer', url: 'http://localhost:3100/rang/events/e1', priceCurrency: 'INR' };
+    const vip = { ...offer, name: 'VIP', price: 5000 };
+    expect(dataOf({ sections, batches }).offers).toEqual([{ ...offer, name: 'Standard, Early bird', price: 900, validThrough: '2027-01-05T12:00:00+05:30' }, vip]);
+    const between = { sections: [{ ...sections[0]!, priceMinor: 120_000 }, sections[1]!], batches, now: '2027-01-05T06:30:00.000Z' };
+    expect(dataOf(between).offers).toEqual([{ ...offer, name: 'Standard, Regular', price: 1200, validFrom: '2027-01-06T12:00:00+05:30' }, vip]);
+    // Of what can be bought today
+    expect(eventInOneLine({ ...event, ...between })).toContain('From ₹5,000');
   });
 
   it('offers nothing once sales have ended', () => {

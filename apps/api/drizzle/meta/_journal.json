@@ -281,6 +281,13 @@
       "when": 1798215018556,
       "tag": "0039_organizer_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798216198005,
+      "tag": "0040_batches",
+      "breakpoints": true
     }
   ]
 }

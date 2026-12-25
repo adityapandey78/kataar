@@ -48,9 +48,9 @@ A "batch" is a part of the tickets that goes on sale together. `Stage` is alread
 | `events` | + `ends_at`, `doors_at`, `sales_end_at`, `min_age`, `languages`, `terms`, `poster_id`, `cover_id` | `catalog` |
 | `venues` | + `address`, one text, and `latitude` with `longitude`, both or none | `catalog` |
 | `venue_gates` | venue, position, name, latitude, longitude, a note ("Metro side"). `venue_sections` + `gate_id`, which may be empty | `catalog` |
-| `ticket_batches` | type, position, name, price, `quantity`, `opens_at`, `ends_at` (each may be empty), `full_at` | `catalog` makes them, `inventory` sets `full_at` |
+| `ticket_batches` | type, position, name, price, `quantity`, `opens_at`, `ends_at` (each may be empty), `full_at` | `inventory`. `catalog` says what they are, through `set-batches.ts` |
 | `batch_buckets` | batch, capacity, held, sold, with the same check as `ga_buckets`. Only for a batch with a quantity | `inventory` |
-| `hold_batches` | hold, type, event, batch, bucket or nothing, quantity, price. No row: an event without batches | `inventory` |
+| `hold_batches` | hold, type, event, batch, bucket or nothing, `held_until` while the bucket counts it as held, quantity, price. No row: a ticket without batches | `inventory` |
 | `organizer_profiles` | legal name, address, email, phone, GSTIN | `account` |
 | `events` (D9) | + `video_id`, `video_words`: its own video and what is said in it | `catalog` |
 | `media_files` | whose, picture or video, state, size, length, `published_as`: the folder of a finished video for everybody | `media`, a new module. The worker finishes them |
@@ -94,19 +94,89 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **The last batch** has no number and no end: it takes the rest, and its price is the type's.
 - **Alternatives:** a ticket type for each batch, which would mean pricing the seat map again in the middle of a sale. A list in JSON, on which the database cannot guard a number.
 - **A price never falls from one batch to the next,** and buyers see the list before sales open. Nobody can end a batch by hand or type "sold out": both come from the count.
-- **On sale already:** a batch that has not opened can still be changed or added, one that has opened cannot.
+- **On sale already:** a batch that has not opened online can still be changed or added, one that has opened cannot. Once the door has sold tickets of one that has not opened, only its times can change.
+- **As built (2026-12-25):**
+  - **Rules** (`catalog/domain/batches.ts`): at most ten batches for a ticket. Every one but the last has an end, a number or both. The numbers together are fewer than the places, or nobody would ever see the last price. What a batch did not sell
+    stays on sale with the ones after it, and their numbers do not grow. They are checked again when a draft goes on sale, against that moment: an early bird that is over by then is refused (422 `batch.ends_before_sales`), and with it a date that
+    was added to a series too late for its early bird. Adding that date is not refused, or its organizer would have no draft to put right.
+  - **Which one sells** is worked out from the clock and `full_at` whenever somebody asks (`batchNow` in `packages/shared`), by the API, Explore's query and the page itself. No job opens or closes anything, so none can be late.
+  - **What it costs Explore** (`common/db/on-sale-now.ts`), with 10,000 events on sale and three tickets each, median of 15 questions whose answer was not kept, before and after in turn: without any batch all of India 263 and 267 ms, one city 229 and 238,
+    a search 208 and 210, by price 285 and 295, up to ₹1,500 280 and 304. With 2,000 events that have four batches for each ticket: 257 and 299 ms, 226 and 270, 206 and 241, 280 and 358, 279 and 399. One event with 500 batches adds nothing to that.
+    An event without batches is told by one look at an index. Before that was there, a filter by price took 176 ms more. A lateral join that stops at the first batch took up to a third less time than `distinct on`.
+    All of it is over the 150 ms of D6, as it was before, so its table comes first at 10,000 events.
+  - **An opening after a pause** (`inventory/domain/stretches.ts`) is where nothing at all was on sale before, over all tickets of the event. The gate is told of it like of the first, draws anew, and an admission from before it no longer counts.
+    `openingAt` decides that, once for the report to the gate and for every hold. A pause of up to ten seconds is none, because the gate would hear of it too late.
+  - **While somebody holds the last tickets of a batch, it is not over for those who wait:** the tickets can come back, and nobody loses their place. That ends one hold time (`hold_ttl_seconds`) before the next batch opens. From then on the next
+    opening counts, whatever is still held: the queue ends, everybody there is told when the next tickets open, and whoever is on the page by then is in the new draw. A place in the old queue is worth nothing in it. Tickets that come back in
+    those last minutes open the old batch again, and whoever is there is drawn at once. The other way would be to wait for the last hold, and then nobody who is inside at the opening could buy, and there would be no draw for the new batch.
+  - **The door sells on:** the box office (O6 in `phase-6.5.md`), and software of the organizer that names no buyer, sell before sales open and between two batches too, at the price of the first batch that is not over, and out of its number.
+    Somebody is standing there, and the price is one they can read on the page. The page at the door sends the total it shows as well, so whoever sells is told before a ticket costs more than they have said.
+  - **While on sale:** `PUT /v1/events/:id/batches` takes all batches of one ticket. What of each can still change is worked out in one place (`changesOf` in `inventory/domain/batches.ts`), and the figures say it too (`mayChange`):
+    - **`nothing`:** buyers can have it online now, or a buyer holds or has bought tickets of it, or it has ended. It goes back as it is, or the answer is 409 `batch.already_open`. Only the clock and the count of those before it open a batch, never the door.
+      - **What a buyer has stays for good,** also when a held ticket of the batch before comes back and that one is on sale again, or when a group skipped a batch that had too few left for them. If nobody has any of it by then, it can change like every other that is still to come.
+      - **What has ended stays over.** A later end would bring its price back after a dearer one has sold. Whoever wants to go on at that price puts a new batch before the last one.
+    - **`times`:** none of that, but somebody has tickets of it from the door, or it stands before a batch that has to stay. Its name, price, number and place in the list stay (409 `batch.already_sold`). When it opens and ends can change. A hold that was let go
+      or ran out is nobody's ticket.
+    - **`all`:** the others. They are made anew, under locks on their counts, so whoever is taking a ticket of an old one at that moment is asked to try again and never pays a price that is gone.
+    - **Two people who change the same batches do not undo each other.** The request takes the `version` that somebody read, like `PUT /v1/events/:id`, and answers 409 `event.changed` when it is an old one. Software may leave it out.
+      The form of the organizer does not go on when less can change than when it was opened. Save then says which batch has opened meanwhile, and sends nothing: what was typed for that batch would be lost, or meant for another one.
+    - A ticket that sells at one price stays at one price: that price is on sale. One date of a series at a time, because other batches may have opened on the others.
+  - **Nothing gets stuck:** whatever is refused because of a batch names one that its organizer can still change. The first way to build it took one ticket sold at the door for an opening. Then nobody could change that batch any more, and it could still stand in the way of
+    the opening of sales, or never open again after a move. So a batch that has opened is asked for no other times, and holds up nothing that has no other way out. A random test plays sales at the door and online, moves, openings and ends in any order, and leaves by the
+    change that each answer asks for (`apps/api/test/batches-way-out.property.test.ts`). It also counts after every step that what was sold is still there, by its batch and price, and that what buyers have from online is as it was.
+    - **Limit:** a number cannot be raised either once the door has sold one of that batch. Tickets that come back stay counted in it (D3), so a number that follows what is taken could be more than there are places, and would leave nothing to change.
+    - **Limit:** closing sales stops no clock. A batch that ends while they are closed is over when they open again, and one whose turn comes meanwhile counts as opened, though nobody could buy it. The organizer can change what is still to come while sales are closed too:
+      give it later times, or put a new batch before the last one. Once the last one has had its turn, its price is the price.
+  - **Another opening** (`PUT /v1/events/:id/opening`) is refused when a batch would be over before it, on every date it is for. When it is another date than the one that was looked at, the answer names its day. So does every other change for all coming dates.
+  - **A series (D23)** copies the batches to every date, also to one that is added later, their times as far from the start as on the first.
+  - **An event that moves (O1 in `phase-6.5.md`) leaves its batches when they were announced,** like the opening of its sales. Only the end of sales moves with the start, so only an earlier one can take a batch its turn.
+    - **What has not opened online must fit,** also when the door has sold tickets of it, by the rule that publishing has: it opens and ends before online sales do. Otherwise the move is refused, and the answer names the batch and its ticket
+      (422 `batch.cannot_follow`). The organizer changes that batch first and moves the event then.
+    - **What has opened is not asked,** also one whose turn came because the one before it is sold out. Nobody can change it any more, so the event could never move. It sells until online sales end. If it has no number, those after it do not open then.
+      The others can still be changed: that check leaves out the opened ones too.
+    - **Nothing is asked when online sales are over by the new date.** There is nothing left to open. Until a later date opens them again, the times of batches have no end to fit before, so they can be put right first.
+    - **The same for a pass** that grows to an earlier day (`event.pass_followed`), since its sales end sooner with it. The answer says that it is the pass. **And for an end that is said** (`PUT /v1/events/:id/end`), when sales go on until the end.
+    - **The other ways:** moving the batches along by as much would end an early bird before the day that buyers have read, or let it go on for a month. Taking out what no longer fits would change prices without anybody having chosen it.
+    - **Limit:** an open batch keeps its end in the list, also when that is after the new start.
+  - **An event that is called off (D24)** has no prices to come and no next opening, and its batches cannot be changed any more.
+  - **A batch that is full is not a sold out event.** Explore's "few left" and "sold out", the listing check and "Tell me if tickets come back" count places and not batches.
+  - **Prices are in full for a buyer** (D36 in `phase-5.md`), of every batch in the list too. An organizer types, sends and reads their own. The fee is not kept with a batch, it is worked out from its price like everywhere.
+- **Rolling out: the migration (0040), then every API, then the website.** An API from before this neither says what batches there are nor takes `expectedTotalMinor`: it would refuse every hold of the new page. The page reads a missing `batches` as none.
+  **Nobody can make batches until the last old API has stopped,** because an old one sells at the price of the type and counts no batch. The form that makes them is on the website, which goes last.
+- **For the owner:** the price at the door is an assumption. The other way would be the last price, always.
 
 ### D3. All tickets of one type in one order cost the same
 - **Decision:** the price of the open batch, if it has room for all of them in one bucket. Otherwise that of the next one, if it is open by then. The buyer sends the total they saw, booking fee included. When the real one is higher, nothing is held and they are asked:
-  "Early bird has just sold out. 4 tickets are ₹11,196 now, not ₹7,996." When it is lower, it goes on.
+  "Early bird has just sold out. 4 tickets are ₹11,592.32 now, not ₹8,279.04." When it is lower, it goes on.
 - **A hold keeps its price** until it runs out. A hold that runs out gives its place back to the batch. A refund does not, or somebody late would pay less than those who came in time.
 - **Counted like standing places:** the database refuses more than there are. One conditional update takes the places, and waits for a bucket somebody else is using instead of taking it for full.
+- **One rule for every place that comes back:** a refund, a return after a move (O3 in `phase-6.5.md`) and a sale that is taken back at the door (O9 there) put it on sale again at the price that counts now, and its batch goes on counting it as sold. What is paid
+  back is what was paid for that ticket.
 - **To watch:** "sold out" must be counted again after holds were given back, or a batch stays shut with places left.
 - **Cost:** a group of four may miss a batch whose last four places are in two buckets.
+- **Limit:** a typing mistake at the door uses up one early bird. Whoever lets a hold go before "Sell" gives it back, and after that it is gone.
+- **For the owner:** the other way would be back into the batch while that has not sold out, and at the price of now afterwards. It is kinder to whoever mistypes. But then what a return does depends on who has bought in the meantime, and that is harder to explain.
+- **As built (2026-12-25):**
+  - `expectedTotalMinor` goes with the hold. 409 `hold.price_changed` names the new total and why: which batches are over, and whether they sold out, ended or have too few left. **Whoever sends no total buys at the open price**, as old software does.
+    A buyer sends the full price, booking fee included, and is told the full one. Software of the organizer sends its own prices, like `total_minor` of a hold, and at the door there is no fee.
+  - **It is compared twice.** First with what the tickets cost at best by the batches that are over already, before a hold is written or a count is locked: a total that cannot be right costs nearly nothing. Then with what was really taken. So a group
+    whose batch has some tickets left, but too few for them, can be asked twice when their total was too low for that batch as well.
+  - Two more answers: `hold.too_few_in_batch` when the batch has fewer than asked for and the next one is not open yet, `hold.between_batches` when nothing is on sale.
+  - **Locks, always in this order:** seats, then for each ticket type by id the bucket of its batch and the batch, then standing places by section and bucket. A hold that runs out goes the same way.
+  - **A batch has a bucket for every 100 tickets,** not for every 250 like standing places: it can be small and wanted by everybody at once. Counting it only at the end of a hold was tried and brought nothing
+    ([benchmarks](../benchmarks/phase-5.5.md#when-in-a-hold-the-batch-is-counted)).
+  - **`full_at` is set and taken away in the transaction that changes a count**, under the batch's lock, and only when a bucket has none left or gets its first one back. Every other hold leaves the batch's row alone, or all buyers would queue there.
+  - A full batch with holds that ran out in it is counted again before anybody is asked for more: they go back first, and the hold is tried again, twice at most.
+  - All of it is one transaction, so a refusal leaves nothing behind.
+  - A property test plays random holds, payments, refunds, expiries and passing time against a real Postgres (`apps/api/test/batches.property.test.ts`), and 300 buyers at once get 50 tickets at the first price and not one more.
 
 ### D4. What was paid stands on the ticket, before any price can change
 - **Decision:** the first step of the phase. Today it can be worked out exactly for every ticket sold. After the first change of a price, never again. Resale at face value (Phase 6) needs it.
 - **In two releases:** the column may be empty first, because during a deploy the old version still sells tickets and does not know it. A paid order would fail otherwise.
+- **As built (2026-12-25):** `tickets.price_minor`, written with the ticket, and 0 on a ticket that was given away at the door, whatever its batch costs. **Tickets sold before stay empty:** filling them in inside the migration stopped all sales until the last one was written (1.2 to 2.3 s for 100,000 tickets). The next release
+  fills them in, in parts, and then makes the column `not null`. It takes what an order shows for them until then (`orders.service.ts`): 0 where `bookings.paid_by` is free, else the price of the hold, else that of the type.
+- **An empty price is read as** `coalesce(tickets.price_minor, hold_batches.price_minor, ticket_types.price_minor)`, and filled in with the same. The middle one is for an old API that confirms a hold of a new one during the deploy: it writes no price, but
+  what the hold had of a batch is known. A type without batches has had one price since the beginning, and cannot get batches once it is on sale.
 
 ### D5. Pictures never pass through the process that sells tickets
 - **Decision:** the browser sends the file straight to a private place, with an address signed for ten minutes. The worker checks it, draws it again as WebP in three sizes, and puts those in the public place. The original is deleted.
@@ -162,8 +232,13 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - **Today** has two rhythms: what is coming up and the latest orders every 20 seconds, the rest every 5 minutes and after coming back to the tab. What is over is only asked for when nothing is coming up.
   - **The names of events** to choose from are one light answer, `GET /v1/events/names`: at most 500, without the sales of each. Orders and the report asked for two lists of 100 with all their sales before.
   - **Never out of memory** besides the forms: the counter of the box office, where an old price must not be taken or a closed sale look open, the refunds of an event that was cancelled, the page behind a performer's link, and the list of signed-in devices, which has their keys.
+  - **Prices that change by themselves (D2)** never come out of this memory where they are paid. The server draws an event's page, and the page keeps itself up to date: by the clock, by the live connection, and by asking for the event again. When a hold is refused because of the price
+    and no batch that stood there is over, the organizer has changed something, and the page asks at once, so that the next choice has the right price too. While the live connection is down, a batch counts as sold out when either the connection or the event has said so. The browser's Back brings the page
+    as it was left, so the clock belongs to the tab and not to the page.
+  - **A form that stands open** can be overtaken by a colleague, and `fresh` does not help against that. The batches of a ticket are compared with what stood there when the form was opened, as with the people on stage (D26), and the change is refused if they differ. Whoever saves between the two requests is
+    not overwritten either: the change carries the version of the event that was compared, and the API refuses another one.
   - **In a rhythm of its own:** the greetings of an event every 4 seconds while one is prepared, its refunds every 3 seconds while money is on its way back, and both every 15 seconds otherwise. The codes of a ticket are the one thing that is asked for in a hidden tab as well, so that at least four minutes of them are in hand when the signal is lost.
-  - **Not moved:** the live seats, the waiting room and the opening, the checkout's own questions about a hold and a payment, another date on the event's page, sending a picture or a video, and two looks at a venue inside the form of an event and the map editor. The first three have a rhythm or a connection of their own, the others follow a press.
+  - **Not moved:** the event on its own page, the live seats, the waiting room and the opening, the checkout's own questions about a hold and a payment, another date on the event's page, sending a picture or a video, and two looks at a venue inside the form of an event and the map editor. The first four have a rhythm or a connection of their own, the others follow a press.
     "Sell" at the box office is a change, so it stays with its button: after a lost answer that one asks again with the same hold, and the API sells nothing twice. Which events have a heart is shown before the API has answered, which is no answer to a question, so `use-wishes.ts` keeps that list, for one person at a time.
 - **Measured** on the production build, desktop, before and after:
 
@@ -184,7 +259,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - No request says which organization the page means: the API takes it from the session. Two windows side by side, one of them changed to another organization, can differ for up to 5 minutes, or until the first one is looked at again. That was so before, and lasted longer. The whole answer is to send the organization with each request and have the API refuse the wrong one.
   - A page that is opened while a refund or a cancellation is still under way may show the figures from before it, until it is opened again.
   - An opened list that comes out of memory asks for all its pages again, one after the other.
-- **Proven by:** `apps/web/e2e/asking.spec.ts` (at most ten requests a minute on Today, the account once from Explore to an event, back and to the tickets, a page out of memory without a connection, nothing old after a change, a counter that never opens with a closed sale, nothing of whoever was signed in before, in the dashboard and in My tickets).
+- **Proven by:** `apps/web/e2e/asking.spec.ts` (at most ten requests a minute on Today, the account once from Explore to an event, back and to the tickets, a page out of memory without a connection, nothing old after a change, a counter that never opens with a closed sale, nothing of whoever was signed in before, in the dashboard and in My tickets; the price of now after a refusal, after Back and in an organizer's form).
 
 ### D8. A place on the map, and as many gates as there are
 - **Decision:** the organizer gives a venue its coordinates and any number of gates, each with a name and coordinates of its own. A section can name its gate, and then the ticket says "Enter by Gate 4".
@@ -571,7 +646,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - **After an error nothing asks by itself.** The reason stands above "Show more", the rows stay. The rhythm of a list stops as well, because a new first page would hide the error and start it all again.
   - **The keyboard** goes to the first new row after a press, and stays where it is when a page came by itself, unless it was on the button. The count is read out: "100 orders shown".
   - **The button is there from the start,** also while the list would go on by itself: for the keyboard, and where a browser does not tell us what is on screen.
-  - **Explore:** the first page is the server's and is never asked for again in the browser. Back from an event finds the opened pages without a request.
+  - **Explore:** the first page is the server's and is never asked for again in the browser. Back from an event finds the opened pages without a request, with the prices they had. A list that the server has drawn anew begins with its first page.
 - **Dates** on Orders and Activity: from and to, with the site's calendar, up to today, in the address as days (`from=2027-01-10&to=2027-01-12`). They are days in the timezone of the person who looks, as every other time on these pages. The page makes moments of them, and the API takes moments (`from` and up to, not with, `to`), so it needs to know no timezone.
   - The date of an order is when it was sold, or when its checkout began if nothing came of it, as the row says. A period that ends before it starts is empty, as on Explore. Dates that do not exist are refused by the DTO, and a day without a time is its midnight in UTC, both as on Explore.
   - **No choice of sort:** newest first is the question people have, and the report can be sorted in a spreadsheet.
@@ -607,7 +682,9 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R2.5 Performers and sponsors (D26) | 11 | Built (2026-12-25) |
 | | R2.6 Outdoors and Festivals (D25) | new | Built (2026-12-25) |
 | | R2.7 Picked by Kataar (D25) | new | Built (2026-12-25) |
-| **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |
+| **3. The rest** | R3.1 What was paid, on every ticket (D4) | 1 | Built (2026-12-25). Filling in old tickets follows in the next release |
+| | R3.2 Tickets in batches: by time, by number, in the organizer's form and figures (D2, D3) | 5, 6, 7 | Built (2026-12-25) |
+| | R3.3 Fewer requests (D7), long lists (D27) | 3, 12 | Built (2026-12-25) |
 | **4. Videos** | From the organizer, and by a performer's link (D9) | 13, 14 | Built (2026-12-25) |
 
 The steps as they were first planned, with the test that comes first:
@@ -674,9 +751,10 @@ API today; the language setting of the production database.
 
 ## 8. Not checked
 
-- The speed of batches under load is reasoned from standing places, which work the same way. Step 6 measures it.
+- That holds stay under 50 ms for 99 in 100 with a batch of 500 tickets. At 250 holds a second they did in four of eight rounds, from 12 ms to 1.9 s with what else ran on the laptop ([benchmarks](../benchmarks/phase-5.5.md)).
+  It needs a machine of its own. If it fails there, the next step is fewer tickets for each row that counts a batch (`BATCH_BUCKET_SIZE`).
+- Holds of buyers with a limit for each person under the same load. Their limit is asked while the row of the batch is locked, and the load test holds as the organizer's software, which has none.
 - How common each kind of ticket is in India is a judgement from a few listings. Tax and the duties of a marketplace come from summaries, and need an accountant and a lawyer.
-- That two buyers can stop each other in step 1, and that "sold out" can stick (D3), is read from the code and not reproduced.
 - Search in Hindi, Tamil and other scripts was read about and not tried.
 - The search on a real phone, in Safari and with a screen reader. For the suggestions the phone matters most: in Safari the keyboard lies over the page and moves it.
 - What Google makes of the addresses and the event data. That needs the real domain, and its own test page.

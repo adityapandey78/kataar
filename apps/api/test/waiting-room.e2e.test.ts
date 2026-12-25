@@ -367,6 +367,69 @@ describe('waiting room', () => {
     expect(await reported(show)).toMatchObject({ status: 'closed' });
   });
 
+  it('tells the gate of the next opening while nothing is on sale between two batches, and asks there too who may have more', async () => {
+    const { venue } = await publishedEvent(organizer.api);
+    const batches = [{ name: 'First', priceMinor: 100, endsAt: inHours(2) }, { name: 'Second', priceMinor: 200, opensAt: inHours(5) }];
+    const ticketTypes = [{ name: 'All', priceMinor: 200, currency: 'INR', sectionIds: venue.sections.map(({ id }) => id), batches }];
+    const [salesOpenAt, opensAt] = [inHours(1), batches[1]!.opensAt!];
+    const event = (await organizer.api('POST', '/v1/events', { venueId: venue.id, name: 'Two openings', startsAt: inHours(48), salesOpenAt, waitingRoom: true, maxTicketsPerHold: 1, maxTicketsPerPerson: 1, ticketTypes })).json<PublishedEvent['event']>();
+    await organizer.api('POST', `/v1/events/${event.id}/publish`);
+    const show = { venue, event };
+    await passFor(show);
+    await expectReport(show, { opensAt: Date.parse(salesOpenAt), opensAgain: false });
+    t.clock.advance(1.5 * HOUR);
+    await expectReport(show, { opensAt: Date.parse(salesOpenAt), opensAgain: false });
+    const held = (await hold(show, await sign(show.event.id))).json<{ id: string }>();
+    await organizer.api('POST', `/v1/holds/${held.id}/confirm`);
+    t.clock.advance(HOUR);
+    await expectReport(show, { opensAt: Date.parse(opensAt), opensAgain: true });
+    expect((await passFor(show)).json()).toMatchObject({ statusCode: 409, code: 'hold.person_limit' });
+    t.clock.advance(3 * HOUR);
+    await expectReport(show, { opensAt: Date.parse(opensAt), opensAgain: true });
+  });
+
+  it('lets those who wait keep their place while held tickets of a batch can come back, and begins anew when all of them are paid', async () => {
+    const { venue } = await publishedEvent(organizer.api);
+    const batches = [{ name: 'First', priceMinor: 100, quantity: 3 }, { name: 'Second', priceMinor: 200, opensAt: inHours(5) }];
+    const ticketTypes = [{ name: 'All', priceMinor: 200, currency: 'INR', sectionIds: venue.sections.map(({ id }) => id), batches }];
+    const event = (await organizer.api('POST', '/v1/events', { venueId: venue.id, name: 'Three first', startsAt: inHours(48), waitingRoom: true, ticketTypes })).json<PublishedEvent['event']>();
+    await organizer.api('POST', `/v1/events/${event.id}/publish`);
+    const show = { venue, event };
+    await passFor(show);
+    await expectReport(show, { opensAt: null, placesLeft: 3 });
+    const { id } = (await organizer.api('POST', `/v1/events/${event.id}/holds`, { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 3 }] })).json<{ id: string }>();
+    await expectReport(show, { opensAt: null, opensAgain: false, placesLeft: 0 });
+    expect((await organizer.api('POST', `/v1/holds/${id}/confirm`)).statusCode).toBe(200);
+    await expectReport(show, { opensAt: Date.parse(batches[1]!.opensAt!), opensAgain: true, placesLeft: 307 });
+  });
+
+  it('begins anew one hold time before the next batch opens, also while somebody holds the last tickets, and the API lets in the same people', async () => {
+    const { venue } = await publishedEvent(organizer.api);
+    const opensAt = inHours(1);
+    const batches = [{ name: 'First', priceMinor: 100, quantity: 3 }, { name: 'Second', priceMinor: 200, opensAt }];
+    const ticketTypes = [{ name: 'All', priceMinor: 200, currency: 'INR', sectionIds: venue.sections.map(({ id }) => id), batches }];
+    const event = (await organizer.api('POST', '/v1/events', { venueId: venue.id, name: 'Held until the next', startsAt: inHours(48), waitingRoom: true, holdTtlSeconds: 480, ticketTypes })).json<PublishedEvent['event']>();
+    await organizer.api('POST', `/v1/events/${event.id}/publish`);
+    const show = { venue, event };
+    await passFor(show);
+    const minutesBefore = (minutes: number) => t.clock.advance((Date.parse(opensAt) - t.clock.now().getTime()) / 1000 - minutes * 60);
+    minutesBefore(9);
+    const hold = () => organizer.api('POST', `/v1/events/${event.id}/holds`, { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 3 }] });
+    const early = (await hold()).json<{ id: string }>();
+    await expectReport(show, { opensAt: null, opensAgain: false, placesLeft: 0 });
+    await organizer.api('DELETE', `/v1/holds/${early.id}`);
+    // Nobody pays for these three, and they are held until after the next batch has opened
+    minutesBefore(5);
+    await hold();
+    await expectReport(show, { opensAt: Date.parse(opensAt), opensAgain: true });
+
+    const holdFor = async (began: number) => (await buyer.request('POST', `/v1/store/${organizer.slug}/events/${event.id}/holds`, { body: floor(show), headers: { [ADMISSION_HEADER]: await sign(event.id, { until: began + ADMISSION_MS }) } })).json<{ code?: string }>().code;
+    minutesBefore(0);
+    await expectReport(show, { opensAt: Date.parse(opensAt), opensAgain: true });
+    expect(await holdFor(Date.parse(opensAt) - 60_000)).toBe('hold.not_admitted');
+    expect(await holdFor(Date.parse(opensAt))).toBeUndefined();
+  });
+
   it('changes the event even when the gate cannot be told, and tells it a moment later', async () => {
     const show = await withRoom({ salesOpenAt: inHours(2) });
     await passFor(show);

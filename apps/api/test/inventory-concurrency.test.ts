@@ -85,6 +85,17 @@ describe('inventory under concurrent buyers', () => {
     expect(attempts.every((attempt) => RACE_OUTCOMES.has(attempt.outcome))).toBe(true);
   });
 
+  it('serves everybody when buyers name the same two sections in opposite order', async () => {
+    const hall = { name: 'Two floors', timezone: 'Asia/Kolkata', sections: ['Floor', 'Balcony'].map((name) => ({ name, kind: 'general_admission', capacity: 200 })) };
+    const { event, venue } = await publishedEvent(organizer.api, hall);
+    const lines = venue.sections.map(({ id }) => ({ sectionId: id, quantity: 1 }));
+
+    const attempts = await race(event.id, Array.from({ length: 80 }, (_, index) => ({ generalAdmission: index % 2 === 0 ? lines : lines.toReversed() })));
+
+    expect(attempts.filter(({ outcome }) => outcome !== 'created')).toEqual([]);
+    expect(await available(event.id)).toBe(400 - 160);
+  });
+
   it('confirms a hold exactly once when 20 confirms arrive together', async () => {
     const { event, venue } = await publishedEvent(organizer.api, standingClub(10));
     const hold = await organizer.api('POST', `/v1/events/${event.id}/holds`, {

@@ -34,6 +34,8 @@ export const MAX_WEB_ADDRESS = 300;
 export const MAX_TICKET_NAME = 80;
 export const MAX_TICKET_TYPES = 50;
 export const MAX_TICKETS_PER_HOLD = 50;
+/** Of one ticket type. */
+export const MAX_BATCHES = 10;
 
 export const MAX_VENUE_NAME = 120;
 export const MAX_CITY = 80;

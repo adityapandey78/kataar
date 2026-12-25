@@ -250,6 +250,22 @@ describe('what an organizer and a buyer read (e2e)', () => {
       expect([show.sold, show.available, show.sales?.grossMinor]).toEqual([0, 310, 0]);
     });
 
+    it('says what was paid for each ticket, whatever its price is now', async () => {
+      const onSale = await driver.theatre();
+      const { holdId } = await buy(await signUp(t, uniqueEmail('early'), 'Early'), onSale, { standing: 1 });
+      const boxOffice = await driver.heldSeats(onSale, 1);
+      await organizer.api('POST', `/v1/holds/${boxOffice.id}/confirm`);
+      const prices = async (id: string) => (await read<OrderView>(organizer, `/v1/orders/${id}`)).lines.map(({ priceMinor }) => priceMinor);
+
+      await ownerQuery('update ticket_types set price_minor = price_minor + 50000 where event_id = $1', [onSale.event.id]);
+      expect(await prices(holdId)).toEqual([250_000, 250_000, 99_900]);
+      expect(await prices(boxOffice.id)).toEqual([250_000]);
+
+      // As the version before this one leaves it when it sells during a deploy
+      await ownerQuery('update tickets set price_minor = null where booking_id = (select id from bookings where hold_id = $1)', [boxOffice.id]);
+      expect(await prices(boxOffice.id)).toEqual([300_000]);
+    });
+
     it('lists box office sales without a buyer or a booking fee, and leaves out holds that were only let go', async () => {
       const onSale = await driver.theatre();
       const boxOffice = await driver.heldSeats(onSale);

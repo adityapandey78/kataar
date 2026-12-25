@@ -1,17 +1,20 @@
 import { type Dispatch, type SetStateAction, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { asBuyerPays, type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
+import { type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { BOOKING_FEE } from '@/common/constants/booking-fee';
-import { formatCount, formatMoney, plural } from '@/common/helpers/format';
+import { formatCount, plural } from '@/common/helpers/format';
 import { OpeningFields } from '@/modules/shows/components/opening-fields';
 import { SalesEndFields } from '@/modules/shows/components/sales-end-fields';
+import { TicketBatches } from '@/modules/shows/components/ticket-batches';
+import { edited, under } from '@/modules/shows/helpers/batch-form';
+import { canSellFewer, type EventForm, pricesBack, type TicketRow, ticketRows, ticketTypes, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { firstDayOf } from '@/modules/shows/helpers/form-times';
-import { canSellFewer, CURRENCY, type EventForm, pricesBack, priceToMinor, type TicketRow, ticketRows, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { buyersPay } from '@/modules/shows/helpers/price';
 import { samePrice } from '@/modules/shows/helpers/says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import type { Venue } from '@/modules/shows/services/shows-api';
@@ -32,6 +35,8 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
   const offerUndo = useUndoOffer();
   const rows = ticketRows(form, venue);
   const set = (row: TicketRow, part: Partial<Pick<TicketRow, 'name' | 'price'>>) => change({ tickets: { ...form.tickets, [row.section.id]: { name: row.name, price: row.price, ...part } } });
+  // Sections with the same ticket name sell the same batches, which stand under the first of them
+  const firsts = new Set(ticketTypes(form, venue).map(({ sections }) => sections[0]!.id));
   const priceForAll = (price: string) => {
     change({ tickets: Object.fromEntries(rows.map(({ section, name }) => [section.id, { name, price }])) });
     offerUndo(samePrice(price, rows.length, () => setForm((now) => ({ ...now, tickets: pricesBack(now.tickets, form.tickets, price) }))));
@@ -91,6 +96,18 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
                     Use this price for all
                   </TextButton>
                 )}
+                {!form.free && firsts.has(row.section.id) && (
+                  <TicketBatches
+                    ticket={row.name.trim()}
+                    lastPrice={row.price}
+                    rows={form.batches[row.section.id]}
+                    errors={under(errors, `batch:${row.section.id}:`)}
+                    leaveField={(field) => leaveField(`batch:${row.section.id}:${field}`)}
+                    onChange={(edit) => setForm((now) => ({ ...now, batches: edited(now.batches, row.section.id, edit) }))}
+                    latest={firstDayOf(form)}
+                    hourCycle={hourCycle}
+                  />
+                )}
               </fieldset>
             </li>
           ))}
@@ -143,12 +160,6 @@ function FewerPlaces({ section, most, typed, error, onChange, onBlur }: { sectio
       <Field label="Places to sell" value={typed ?? ''} inputMode="numeric" autoComplete="off" className="figures" hint={`Empty: all ${formatCount(most)}.`} error={error} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />
     </div>
   );
-}
-
-/** Its place is kept while there is no price yet, or the list would jump at the first digit. */
-function buyersPay(price: string): string {
-  const minor = priceToMinor(price);
-  return minor ? `Buyers pay ${formatMoney(asBuyerPays(minor).priceMinor, CURRENCY)}` : '\u00a0';
 }
 
 /** A draft made through the API may have a time of its own, which must survive being opened here. */

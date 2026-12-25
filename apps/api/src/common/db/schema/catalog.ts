@@ -294,6 +294,42 @@ export const ticketTypes = pgTable(
   ],
 );
 
+/** Tickets of one type that go on sale together, one batch after the other (docs/decisions/phase-5.5.md, D2). A type without any sells all of its tickets at its own price. */
+export const ticketBatches = pgTable(
+  'ticket_batches',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    ticketTypeId: uuid('ticket_type_id')
+      .notNull()
+      .references(() => ticketTypes.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    // In its type's currency. Of the last one: its type's price.
+    priceMinor: bigint('price_minor', { mode: 'number' }).notNull(),
+    // Null: as soon as the one before is over.
+    opensAt: timestamp('opens_at', { withTimezone: true }),
+    // Null for the last one, which sells the rest.
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    // Counted in batch_buckets. Null: no number, as for the last one.
+    quantity: integer('quantity'),
+    // Since when all of them are sold or held. Empty again when a hold gives some back.
+    fullAt: timestamp('full_at', { withTimezone: true }),
+  },
+  (table) => [
+    unique('ticket_batches_position_unique').on(table.eventId, table.ticketTypeId, table.position),
+    check('ticket_batches_price_non_negative', sql`${table.priceMinor} >= 0`),
+    check('ticket_batches_end_after_opening', sql`${table.endsAt} > ${table.opensAt}`),
+    check('ticket_batches_quantity_positive', sql`${table.quantity} > 0`),
+    check('ticket_batches_full_has_quantity', sql`${table.fullAt} is null or ${table.quantity} is not null`),
+    tenantIsolation(table.orgId),
+    publicReads(sql`exists (select 1 from events where events.id = ${table.eventId})`),
+  ],
+);
+
 /** Which ticket type (price) each venue section is sold under, for one event. */
 export const eventSections = pgTable(
   'event_sections',

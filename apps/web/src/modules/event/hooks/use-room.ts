@@ -92,7 +92,8 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   // Whoever is inside has nothing to ask the room
   const asking = running && name !== 'inside';
   const number = place?.number;
-  const isOpen = event.salesOpenAt === null;
+  // With batches the room may wait for the next one while sales have long opened
+  const isOpen = event.salesOpenAt === null && event.batches.length === 0;
   useEffect(() => {
     if (!asking) return;
     let timer: ReturnType<typeof setTimeout>;
@@ -204,7 +205,8 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
     }
   };
 
-  const opensAt = view ? view.opensAt : event.salesOpenAt;
+  // As long as nobody has joined there is no room to ask, and the event knows it
+  const opensAt = view ? view.opensAt : (event.salesOpenAt ?? event.nextTicketsAt);
   return {
     opensAt: opensAt !== null && now < Date.parse(opensAt) ? opensAt : null,
     now,

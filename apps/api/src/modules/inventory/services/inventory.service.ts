@@ -1,12 +1,17 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { EventAvailability, SeatMap } from '@kataar/shared';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import type { AvailabilityState, EventAvailability, SeatMap } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
-import { eventSeats, eventSections, events, gaBuckets, placesOf, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
+import { eventSeats, eventSections, events, gaBuckets, placesOf, ticketBatches, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
+import { openTickets } from '@/modules/inventory/domain/batches.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { openingAt } from '@/modules/inventory/domain/stretches.js';
+import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
+import { batchesByType } from '@/modules/inventory/repositories/batches.js';
+import { stockBatches } from '@/modules/inventory/services/set-batches.js';
 
 @Injectable()
 export class InventoryService {
@@ -15,7 +20,7 @@ export class InventoryService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** Called inside the publish transaction: one sellable row per reserved seat, and counter buckets per general admission section. */
+  /** Called inside the publish transaction: one sellable row per reserved seat, and counter buckets per general admission section and per batch with a number. */
   async stockEvent(tx: Tx, orgId: string, eventId: string): Promise<void> {
     await tx.execute(sql`
       insert into event_seats (org_id, event_id, seat_id, section_id, ticket_type_id, seat_index)
@@ -33,6 +38,24 @@ export class InventoryService {
       planBuckets(section.capacity).map((capacity, bucketNumber) => ({ orgId, eventId, ...section, bucketNumber, capacity })),
     );
     if (buckets.length > 0) await tx.insert(gaBuckets).values(buckets);
+    await stockBatches(tx, eventId);
+  }
+
+  /** The opening that counts now, and how many places are on sale then: of the batches that are open, or of the one that is next. Between two batches nothing is, and then it opens again. */
+  async openingOf(orgId: string, eventId: string, { salesOpenAt, holdTtlSeconds }: { salesOpenAt: Date | null; holdTtlSeconds: number }): Promise<{ at: Date | null; isFirst: boolean; placesLeft: number }> {
+    const now = this.clock.now();
+    const { sections } = await this.availability(orgId, eventId);
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const types = await batchesByType(tx, eventId, now);
+      const opening = openingAt(salesOpenAt, [...types.values()], now, holdTtlSeconds * 1000);
+      const isCounted = [...types.values()].flat().some(({ quantity }) => quantity !== null);
+      const free = isCounted ? await freeInBatches(tx, eventId) : new Map<string, number>();
+      const then = opening.at && opening.at > now ? opening.at : now;
+      const typeOf = new Map((await tx.select().from(eventSections).where(eq(eventSections.eventId, eventId))).map((section) => [section.sectionId, section.ticketTypeId]));
+      const freeOf = (typeId: string) => sections.reduce((sum, { sectionId, available }) => sum + (typeOf.get(sectionId) === typeId ? available : 0), 0);
+      const placesLeft = [...types].reduce((sum, [id, batches]) => sum + Math.min(freeOf(id), openTickets(batches, (batch) => free.get(batch.id) ?? 0, then)), 0);
+      return { ...opening, placesLeft };
+    });
   }
 
   /** How many seats `stockEvent` would write for these events together. */
@@ -134,11 +157,12 @@ export class InventoryService {
     });
   }
 
-  /** Places left per general admission section. */
-  placesLeft(orgId: string, eventId: string): Promise<Record<string, number>> {
+  /** Places left per general admission section, and the batches without a ticket left. */
+  whatIsLeft(orgId: string, eventId: string): Promise<Omit<AvailabilityState, 'seats'>> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const sections = await gaCounts(tx, eventId);
-      return Object.fromEntries(sections.map((section) => [section.sectionId, section.available]));
+      const full = await tx.select({ id: ticketBatches.id }).from(ticketBatches).where(and(eq(ticketBatches.eventId, eventId), isNotNull(ticketBatches.fullAt))).orderBy(ticketBatches.id);
+      return { places: Object.fromEntries(sections.map((section) => [section.sectionId, section.available])), fullBatches: full.map(({ id }) => id) };
     });
   }
 

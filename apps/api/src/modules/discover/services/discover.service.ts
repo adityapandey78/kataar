@@ -4,6 +4,7 @@ import { asBuyerPays, cityNamed, dearestWithin, type Discovery, type DiscoveryCo
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
+import { cheapestNow } from '@/common/db/on-sale-now.js';
 import { capacityOf, events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -14,7 +15,7 @@ import { whereRunningStands } from '@/modules/discover/domain/running.js';
 import { type SearchTerm, searchTerms } from '@/modules/discover/domain/search-terms.js';
 import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
-import { asCard, cardColumns, cheapest } from '@/modules/discover/helpers/cards.js';
+import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import { cityKey, firstOnSale, hasWord, isOn, listed, nthOfSeries, seriesKey } from '@/modules/discover/helpers/listed.js';
 import { isForChildren, isHeld, isOfLevel, secondCategory, standsIn, tellsEnough } from '@/modules/discover/helpers/visits.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
@@ -68,11 +69,11 @@ export class DiscoverService {
       inSetting: setting && isHeld(setting),
       forTheYoung: forChildren && isForChildren,
       ofLevel: level && isOfLevel(level),
-      forPrice: dearestMinor === undefined ? undefined : lte(cheapest, dearestMinor),
+      forPrice: dearestMinor === undefined ? undefined : lte(cheapestNow(now), dearestMinor),
     };
     const orderedAt = last?.now ?? now;
     const running = whereRunningStands(since, orderedAt);
-    const { value, after, orderBy } = ordered(sort, last, running);
+    const { value, after, orderBy } = ordered(sort, last, running, cheapestNow(now));
     const byDate = sort === 'soonest';
 
     const find = (tx: Tx, soldOut: string[]) => {
@@ -91,7 +92,7 @@ export class DiscoverService {
     const pageOf = <T>(rows: T[]) => rows.slice(0, limit);
     const { answer: found, counted: finished } = await this.chosenDates.of((soldOut) => this.tenantDb.asPublic((tx) => find(tx, soldOut)), pageOf);
     const counts = last ? null : await this.tenantDb.asPublic(async (tx) => {
-      const counted = await count(tx, asked, { category, type });
+      const counted = await count(tx, asked, { category, type }, now);
       const isKnown = city === undefined || cityNamed(city) !== null || counted.cities.some(({ name }) => name.toLowerCase() === city.toLowerCase());
       if (!isKnown) counted.cities.push(...(await nameOf(tx, and(listed(now), inCity))));
       return category === 'festival' ? { ...counted, months: await monthsOf(tx, now, isAsked({ ...asked, others: anyDay })) } : counted;
@@ -194,7 +195,7 @@ function chosenByDay(tx: Tx, asked: Asked, soldOut: string[], { running, perDay,
 const rowsOf = <T>(query: SQL) => sql<T[]>`(select coalesce(json_agg(found), '[]') from (${query}) found)`;
 
 /** Every choice is counted without itself, or a city that is chosen would be the only one left to choose. All of it from one look at the events. */
-async function count(tx: Tx, { others, ...choices }: Asked, chosen: Pick<DiscoverQueryDto, 'category' | 'type'>): Promise<DiscoveryCounts> {
+async function count(tx: Tx, { others, ...choices }: Asked, chosen: Pick<DiscoverQueryDto, 'category' | 'type'>, now: Date): Promise<DiscoveryCounts> {
   const holds = (condition: SQL | undefined) => sql<boolean>`coalesce(${condition ?? sql`true`}, false)`;
   const chosenOnes = Object.entries(choices).filter(([, condition]) => condition !== undefined) as [Choice, SQL][];
   const seen = tx.$with('seen').as(
@@ -207,7 +208,7 @@ async function count(tx: Tx, { others, ...choices }: Asked, chosen: Pick<Discove
         second: secondCategory.as('second'),
         type: sql`${events.type}`.as('type'),
         languages: sql`${events.languages}`.as('languages'),
-        price: cheapest.as('price'),
+        price: cheapestNow(now).as('price'),
         tellsEnough: tellsEnough.as('tells_enough'),
         indoors: holds(isHeld('indoors')).as('indoors'),
         outdoors: holds(isHeld('outdoors')).as('outdoors'),
@@ -315,7 +316,7 @@ const isSome = ([, number]: [string, number]) => number > 0;
 const fullestFirst = <T extends string>(counts: Iterable<[T, number]>): [T, number][] => [...counts].toSorted(([a, ofA], [b, ofB]) => ofB - ofA || a.localeCompare(b));
 
 /** The order of a list, by what, and where it continues after an event. */
-function ordered(sort: DiscoverSort, last: Place | undefined, running: ReturnType<typeof whereRunningStands>): { value: SQL<number>; after: SQL | undefined; orderBy: SQL[] } {
+function ordered(sort: DiscoverSort, last: Place | undefined, running: ReturnType<typeof whereRunningStands>, cheapest: SQL<number>): { value: SQL<number>; after: SQL | undefined; orderBy: SQL[] } {
   switch (sort) {
     case 'soonest': {
       const place = sql`case when ${events.startsAt} < ${moment(running.since)} then ${moment(running.at)} else ${events.startsAt} end`;

@@ -251,7 +251,9 @@ describe('worker: outbox to Kafka to email', () => {
   });
 
   it('tells each of them who gives their money back', async () => {
-    const [paidFor, free] = [await driver.theatre(), await publishedEvent(organizer.api, smallTheatre, { name: 'Open Mic' }, 0)];
+    // Four for ₹500, which are gone by the time the mails are written
+    const paidFor = await publishedEvent(organizer.api, smallTheatre, {}, 99_900, [{ name: 'Early bird', priceMinor: 50_000, quantity: 4 }]);
+    const free = await publishedEvent(organizer.api, smallTheatre, { name: 'Open Mic' }, 0);
     const store = `/v1/store/${organizer.slug}`;
     /** Two places on the floor. */
     const placed = async ({ event, venue }: PublishedEvent) => {
@@ -266,8 +268,8 @@ describe('worker: outbox to Kafka to email', () => {
     for (const { event } of [paidFor, free]) expect((await organizer.owner.request('POST', `/v1/events/${event.id}/cancel`)).statusCode).toBe(202);
 
     const words = async (email: string) => (await eventually(() => mail.sent.find(({ to, subject }) => to === email && subject.endsWith('is cancelled'))))?.text;
-    expect(await words(through.email)).toMatch(/You get all your money back: ₹2,068\.72 is on its way/);
-    expect(await words(atTheDoor.email)).toMatch(/You paid \S.* directly, so please ask them for your ₹1,998\S* back/);
+    expect(await words(through.email)).toMatch(/You get all your money back: ₹1,035\.40 is on its way/);
+    expect(await words(atTheDoor.email)).toMatch(/You paid \S.* directly, so please ask them for your ₹1,000\.00 back/);
     expect(await words(forNothing.email)).toContain('Your tickets were free, so there is no money to send back.');
   });
 

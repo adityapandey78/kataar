@@ -9,10 +9,12 @@ import { languagesInWords } from '@/common/helpers/languages';
 import { formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import { PeopleLines } from '@/modules/shows/components/people-lines';
 import { VisitSaid } from '@/modules/shows/components/visit-said';
-import { CURRENCY, type EventForm, eventKindOf, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
-import { peopleBody } from '@/modules/shows/helpers/people-form';
-import { datesInWords, datesOf } from '@/modules/shows/helpers/series-form';
+import { batchesInWords, batchesToSend } from '@/modules/shows/helpers/batch-form';
+import { type EventForm, eventKindOf, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
+import { peopleBody } from '@/modules/shows/helpers/people-form';
+import { CURRENCY } from '@/modules/shows/helpers/price';
+import { datesInWords, datesOf } from '@/modules/shows/helpers/series-form';
 import { salesEndWords } from '@/modules/shows/helpers/times-words';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import { NOTHING_SAID, visitBody } from '@/modules/shows/helpers/visit-form';
@@ -70,7 +72,7 @@ export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }:
       </Part>
       <Part title="Tickets" step="tickets" onChange={onChange}>
         <ul className="divide-y divide-line border-b border-line">
-          {types.map(({ name, priceMinor, sections }) => (
+          {types.map(({ name, priceMinor, sections, batches }) => (
             <li key={name} className="flex items-baseline justify-between gap-5 py-3 first:pt-0">
               <span className="min-w-0">
                 <span className="block text-[1.0625rem] font-bold break-words">{name}</span>
@@ -78,6 +80,7 @@ export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }:
                   {sectionWords(sections, name)}
                   {plural(placesOf(sections), 'place')}
                 </span>
+                {batches.length > 0 && <span className="figures block break-words text-mute">{batchesInWords(batchesToSend(batches, priceMinor, venue.timezone), venue.timezone)}</span>}
               </span>
               <span className="shrink-0 text-right">
                 <span className="figures block text-lg font-bold">{formatPrice(priceMinor, CURRENCY)}</span>
@@ -87,7 +90,7 @@ export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }:
           ))}
         </ul>
         <p className="figures mt-4 text-lg leading-snug">
-          <strong>{dates > 1 ? `${plural(dates, 'date')} with ${places} each` : places}.</strong> {worth > 0 ? `${formatMoney(worth, CURRENCY)} if every ticket sells, before Kataar's fee.` : 'All of them free.'}
+          <strong>{dates > 1 ? `${plural(dates, 'date')} with ${places} each` : places}.</strong> {worth > 0 ? `${types.some(({ batches }) => batches.length > 0) ? 'Up to ' : ''}${formatMoney(worth, CURRENCY)} if every ticket sells, before Kataar's fee.` : 'All of them free.'}
         </p>
         <p className="mt-1 text-mute">
           {limitWords(form.maxTickets, form.limitPerPerson ? form.maxPerPerson : null)} Buyers have {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.

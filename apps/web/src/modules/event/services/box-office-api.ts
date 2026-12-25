@@ -17,6 +17,13 @@ export interface Sale {
 }
 export type Till = Json<TillView>;
 
+interface DoorRequest {
+  seatIds: string[];
+  generalAdmission: { sectionId: string; quantity: number }[];
+  /** What the seller has read, and said to whoever stands there. Nothing is held when it is more by now. */
+  expectedTotalMinor: number;
+}
+
 /** For buyers an event reads as closed once it has started. At the door it sells on, so whether it is on sale is the organizer's answer. */
 export const doorQuestion = (storeSlug: string, eventId: string) => ({
   key: ['door', storeSlug, eventId],
@@ -27,7 +34,7 @@ export const doorQuestion = (storeSlug: string, eventId: string) => ({
 });
 
 /** `key` names this one try, so that pressing again after an answer got lost gives the same places and not more of them. */
-export const holdAtDoor = (eventId: string, places: { seatIds: string[]; generalAdmission: { sectionId: string; quantity: number }[] }, key: string) =>
+export const holdAtDoor = (eventId: string, places: DoorRequest, key: string) =>
   api<DoorHold>('POST', `/v1/events/${eventId}/holds`, places, { 'idempotency-key': key });
 
 /**

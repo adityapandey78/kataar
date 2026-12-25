@@ -53,6 +53,7 @@ export class MovesService {
       assertStillToCome({ startsAt: times.startsAt, salesEndAt: null }, now);
       assertInTime(event.startsAt, times.startsAt, now);
       assertTimesFit(times);
+      await this.setups.checkBatches(tx, event, times);
       assertNotMovedTooOften(await tx.select({ movedAt: eventMoves.movedAt }).from(eventMoves).where(eq(eventMoves.eventId, eventId)).orderBy(desc(eventMoves.id)).limit(MAX_MOVES_A_DAY), now);
 
       await tx.update(events).set({ ...times, endIsGuess: event.endIsGuess && endsAt === undefined }).where(eq(events.id, eventId));
@@ -76,6 +77,8 @@ export class MovesService {
     const pass = await this.setups.find(tx, passId);
     const times = reaching(pass, date);
     if (isSameDate(times, pass)) return false;
+    // From an earlier start on, its sales end sooner too
+    await this.setups.checkBatches(tx, pass, times);
     await tx.update(events).set({ ...times, endIsGuess: pass.endIsGuess && times.endsAt?.getTime() === pass.endsAt?.getTime() }).where(eq(events.id, passId));
     await this.setups.record(tx, principal, 'event.pass_followed', passId, bothTimes(times, pass));
     return true;
