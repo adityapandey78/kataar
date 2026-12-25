@@ -19,11 +19,13 @@ interface Props {
   counts: Counts | null;
   /** With a handful of events only another city is worth a press. */
   onlyCity?: boolean;
+  /** The page is on its way. The one that replaces it must not do this again. */
+  arriving?: boolean;
   onChange(next: Filters): void;
 }
 
 /** What this list is, in a sentence. Its words are also what changes it. */
-export function TitleChoice({ heading, filters, city, counts, onlyCity = false, onChange }: Props) {
+export function TitleChoice({ heading, filters, city, counts, onlyCity = false, arriving = false, onChange }: Props) {
   const parts = titleParts(filters, city).filter(({ part }) => !onlyCity || part !== 'when');
   const sentence = parts.map(({ before, words }) => before + words).join('');
   const longest = Math.max(...sentence.split(' ').map((one) => one.length));
@@ -72,7 +74,7 @@ export function TitleChoice({ heading, filters, city, counts, onlyCity = false, 
     }
   };
   return (
-    <h1 ref={heading} tabIndex={-1} className="display explore-title" data-long={sentence.length > LONG || undefined} style={{ '--letters': longest } as CSSProperties}>
+    <h1 ref={heading} tabIndex={-1} className={`display explore-title ${arriving ? 'rise' : ''}`} data-long={sentence.length > LONG || undefined} style={{ '--letters': longest } as CSSProperties}>
       {parts.map((part, place) => (
         // By its part, so that a word stays the same button, with the keyboard on it, when the sentence turns round
         <Fragment key={part.part}>

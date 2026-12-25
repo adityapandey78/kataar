@@ -1,4 +1,31 @@
+@keyframes stand {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+@keyframes settle {
+  from {
+    transform: scaleY(var(--from));
+  }
+}
+
 @layer components {
+  /* The drawing of a category, stroke by stroke. `helpers/drawing.ts` says from where and when */
+  @media (prefers-reduced-motion: no-preference) {
+    .explore-drawing rect {
+      transform-box: view-box;
+      animation: stand 480ms var(--ease-out) backwards;
+    }
+    /* A curtain that is closed, a crowd that sits. Slow at first, or nobody would see it so */
+    .explore-drawing rect[data-there] {
+      animation-name: settle;
+      animation-timing-function: var(--ease-in-out);
+    }
+    .explore-drawing[data-waiting] rect {
+      animation-play-state: paused;
+    }
+  }
   /* A sentence whose words can be pressed */
   .explore-title {
     /* The second keeps the longest word on one line of a phone */

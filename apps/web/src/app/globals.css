@@ -428,16 +428,17 @@
     opacity: 0;
   }
 
+  .poster-link .poster {
+    transition: transform 260ms var(--ease-out);
+  }
   @media (hover: hover) and (pointer: fine) {
-    .poster-link .poster {
-      transition: transform 260ms var(--ease-out);
-    }
     .poster-link:hover .poster {
       transform: translateY(-6px) rotate(-0.6deg);
     }
   }
   .poster-link:is(:active, [data-going]) .poster {
     transform: scale(0.98);
+    transition-duration: 140ms;
   }
 
   .ticket {

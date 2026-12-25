@@ -332,6 +332,30 @@ test('a category with enough of two types offers them as words, under its own dr
   await expect(page).toHaveURL(/\/explore\/outdoors\?/);
 });
 
+test('the drawing of a category comes stroke by stroke, once, and stands still for whoever wants no motion', async ({ page }) => {
+  await showOnSale({ name: 'Grin', type: 'stand-up' });
+  const strokes = page.locator('.explore-drawing svg:visible rect');
+  const moving = () => strokes.evaluateAll((all) => all.filter((stroke) => stroke.getAnimations().length > 0).length);
+  await page.goto('/explore/comedy');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Comedy/);
+  await expect(page.locator('.explore-drawing[data-waiting]')).toHaveCount(0);
+  await expect.poll(moving).toBe(0);
+  expect(await strokes.count()).toBeGreaterThan(50);
+  expect(await strokes.evaluateAll((all) => all.every((stroke) => getComputedStyle(stroke).opacity === '1'))).toBe(true);
+
+  // A filter is no reason to smile again
+  const smile = await strokes.first().elementHandle();
+  await sayInTitle(page, 'any day', 'This weekend');
+  await expect(page).toHaveURL(/\/explore\/comedy\/this-weekend$/);
+  await expect(page.locator('[data-looking]')).toHaveCount(0);
+  expect(await smile!.evaluate((stroke) => stroke.isConnected)).toBe(true);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/explore/comedy');
+  await expect(strokes.first()).toBeVisible();
+  expect(await moving()).toBe(0);
+});
+
 test('more pages of a long list are still there after a look at an event', async ({ page }) => {
   const city = own('Town');
   const evening = (nth: number) => ({ name: `Evening ${nth}`, startsAt: new Date(Date.UTC(2030, 1, 1 + nth, 14, 30)).toISOString() });

@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { type CSSProperties, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
 import { LeadEvent } from '@/common/components/lead-event';
 import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
@@ -91,9 +91,9 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
     <div className="mx-auto max-w-[84rem] px-5 pt-20 lg:px-10 lg:pt-28">
       {/* The page that brings the events replaces this one, and would close an open list and lose what was typed */}
       <div inert={loading} className="contents">
-        {category && <CategoryDrawing key={category} category={category} />}
-        <TitleChoice heading={title} filters={filters} city={city} counts={counts} onlyCity={small} onChange={go} />
-        {about && <p className="mt-4 max-w-2xl text-lg text-mute">{about}</p>}
+        {category && <CategoryDrawing key={category} category={category} waiting={loading} />}
+        <TitleChoice heading={title} filters={filters} city={city} counts={counts} onlyCity={small} arriving={loading} onChange={go} />
+        {about && <p className={`mt-4 max-w-2xl text-lg text-mute ${loading ? 'rise' : ''}`} style={{ '--i': 1 } as CSSProperties}>{about}</p>}
         <TypeWords filters={filters} counts={counts} onChange={go} />
         {!small && (
           <>
