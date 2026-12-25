@@ -7,15 +7,15 @@ import { TextLink } from '@/common/components/text-link';
 import { LOGGED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchAccount, signInWithPassword } from '@/common/services/account';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { accountQuestion, signInWithPassword } from '@/common/services/account';
 import { CodeEntrance } from '@/modules/auth/components/code-entrance';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { codeSent } from '@/modules/auth/helpers/says';
 import { sendCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
 
 export function LoginPage({ returnTo }: { returnTo: string }) {
-  const { data: account } = useLoaded(fetchAccount);
+  const { data: account } = useAnswer(accountQuestion);
   const { busy, pressed, error, run } = useAction(explainAuth);
   const [step, setStep] = useState<'password' | 'code'>('password');
   const [email, setEmail] = useState('');

@@ -1,5 +1,6 @@
 import type { OrgRole } from '@kataar/shared';
-import { api, authPost } from '@/common/services/api';
+import { explainAuth } from '@/common/helpers/auth-message';
+import { api, authPost, isRefusal } from '@/common/services/api';
 import { authClient, orThrow } from '@/common/services/auth-client';
 
 export const sendCode = (email: string) => authPost('/email-otp/send-verification-otp', { email, type: 'sign-in' });
@@ -16,7 +17,19 @@ export interface Invitation {
   organizationName: string;
   inviterEmail: string;
 }
-export const fetchInvitation = (id: string) => api<Invitation>('GET', `/v1/auth/organization/get-invitation?id=${encodeURIComponent(id)}`);
+const FOR_SOMEBODY_ELSE = 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION';
+/** Some answers are final: it is for somebody else, or over. What only failed to load is asked for again. */
+export const invitationQuestion = (person: string, id: string) => ({
+  key: [{ person }, 'invitation', id],
+  ask: () =>
+    api<Invitation>('GET', `/v1/auth/organization/get-invitation?id=${encodeURIComponent(id)}`).then(
+      (invitation) => ({ invitation }),
+      (failure: unknown) => {
+        if (isRefusal(failure)) return { refusal: explainAuth(failure), misdirected: failure.code === FOR_SOMEBODY_ELSE };
+        throw failure;
+      },
+    ),
+});
 export const acceptInvitation = (invitationId: string) => authPost('/organization/accept-invitation', { invitationId });
 export const rejectInvitation = (invitationId: string) => authPost('/organization/reject-invitation', { invitationId });
 

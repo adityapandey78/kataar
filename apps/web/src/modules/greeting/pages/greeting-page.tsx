@@ -1,29 +1,28 @@
 'use client';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type GreetingInvitation, type Json, VIDEO_TYPES } from '@kataar/shared';
 import { FileField } from '@/common/components/file-field';
 import { Waiting } from '@/common/components/waiting';
 import { formatDateTime } from '@/common/helpers/format';
 import { refusedVideo, VIDEO_LIMITS, videoProblem } from '@/common/helpers/video-file';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { useFileUpload } from '@/common/hooks/use-file-upload';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { useRefresh } from '@/common/hooks/use-refresh';
-import { openLink, sendGreeting } from '@/modules/greeting/services/greeting-api';
+import { type Link, linkQuestion, sendGreeting } from '@/modules/greeting/services/greeting-api';
 
 const PREPARING_MS = 4_000;
 
 /** Where a performer sends a greeting. The link is all they need. */
 export function GreetingPage({ token }: { token: string }) {
-  const { data: found, error, reload } = useLoaded(useCallback(() => openLink(token), [token]));
-  // What the page knew when the video arrived. Until it hears more, however long that takes, the form must not come back
-  const [knownBefore, setKnownBefore] = useState<typeof found>();
+  // When the page was answered last before the video arrived. Until it hears more, however long that takes, the form must not come back
+  const [answeredBefore, setAnsweredBefore] = useState<number>();
+  const isChecking = (known: Link | undefined) => known !== undefined && (known.answered === answeredBefore || known.invitation?.file?.status === 'checking');
+  const { data: found, error, reload } = useAnswer(linkQuestion(token), { fresh: true, every: (known) => isChecking(known) && PREPARING_MS });
   const upload = useFileUpload({ problemOf: videoProblem, send: sendGreeting(token) }, () => {
-    setKnownBefore(found);
+    setAnsweredBefore(found?.answered);
     void reload();
   });
-  const invitation = found && 'invitation' in found ? found.invitation : null;
-  const status = found && found === knownBefore ? 'checking' : invitation?.file?.status;
-  useRefresh(reload, { every: PREPARING_MS, running: status === 'checking' });
+  const invitation = found?.invitation;
+  const status = isChecking(found) ? 'checking' : invitation?.file?.status;
 
   if (!found) {
     return (
@@ -35,7 +34,7 @@ export function GreetingPage({ token }: { token: string }) {
   if (!invitation) {
     return (
       <Frame title="This link is over">
-        <p className="text-lg">{'refusal' in found && found.refusal}</p>
+        <p className="text-lg">{found.refusal}</p>
       </Frame>
     );
   }

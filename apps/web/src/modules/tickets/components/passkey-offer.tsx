@@ -1,23 +1,26 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Button } from '@/common/components/button';
 import { Key } from '@/common/components/icons';
 import { PASSKEY_ADDED } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
-import { authClient, orThrow } from '@/common/services/auth-client';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
+import { passkeysQuestion } from '@/common/services/passkeys';
+
+const neverChanges = () => () => undefined;
 
 /** For someone signed in without one. An offer only: if asking fails, nothing is offered. */
 export function PasskeyOffer({ className = '' }: { className?: string }) {
-  const [offered, setOffered] = useState(false);
+  const { viewer } = useViewer();
+  // False while rendering on the server, which cannot know
+  const supported = useSyncExternalStore(neverChanges, () => 'PublicKeyCredential' in window, () => false);
+  const { data: passkeys, reload } = useAnswer(viewer && supported ? passkeysQuestion(viewer.email) : null);
   const { busy, error, run } = useAction(explainAuth);
-  useEffect(() => {
-    if (!('PublicKeyCredential' in window)) return;
-    authClient.passkey.listUserPasskeys().then(({ data }) => setOffered(data?.length === 0), () => undefined);
-  }, []);
-  if (!offered) return null;
+  if (passkeys?.length !== 0) return null;
   // A cancelled prompt leaves the offer in place
-  const add = () => void run(() => orThrow(authClient.passkey.addPasskey()), PASSKEY_ADDED).then((added) => added && setOffered(false));
+  const add = () => void run(() => orThrow(authClient.passkey.addPasskey()), PASSKEY_ADDED).then((added) => (added ? reload() : undefined));
   return (
     <aside className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-y border-line py-5 ${className}`}>
       <p className="max-w-xl leading-snug">

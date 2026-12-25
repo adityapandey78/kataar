@@ -9,8 +9,8 @@ import { SIGNED_IN, SIGNED_OUT } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath, signInPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { type Account, fetchAccount, signInWithPassword, signOut } from '@/common/services/account';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { type Account, accountQuestion, signInWithPassword, signOut } from '@/common/services/account';
 import { SeatsArt, TicketArt } from '@/modules/landing/components/choice-art';
 import type { DemoPeople } from '@/modules/landing/types';
 import '@/modules/landing/first-page.css';
@@ -37,7 +37,7 @@ function organizerWay(account: Account | null): Way {
 /** The only place where buying and selling meet. It asks one question and never answers it for anyone. */
 export function FirstPage({ demo }: { demo: DemoPeople | null }) {
   // Drawn as for a stranger, and changed in place once the answer is here. When asking fails, it stays that way.
-  const { data } = useLoaded(fetchAccount);
+  const { data } = useAnswer(accountQuestion);
   const account = data ?? null;
   const entering = useAction(explainAuth);
   const leaving = useAction();

@@ -1,14 +1,13 @@
 'use client';
-import { useCallback } from 'react';
 import { ShowCard } from '@/common/components/show-card';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import type { MyTicket } from '@/common/services/my-tickets';
 import { moreShows } from '@/modules/tickets/helpers/more-shows';
-import { getStoreHome } from '@/modules/tickets/services/tickets-api';
+import { storeHomeQuestion } from '@/modules/tickets/services/tickets-api';
 
 /** What else a store they know has on. An extra: when it does not load, nobody is told. */
 export function MoreFrom({ store: { name, slug }, without }: { store: MyTicket['store']; without: ReadonlySet<string> }) {
-  const { data: home } = useLoaded(useCallback(() => getStoreHome(slug), [slug]));
+  const { data: home } = useAnswer(storeHomeQuestion(slug));
   const others = moreShows(home?.events ?? [], without);
   if (!home || others.length === 0) return null;
   return (

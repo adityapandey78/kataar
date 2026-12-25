@@ -1,13 +1,29 @@
 import type { Json, StoreHome } from '@kataar/shared';
-import { api } from '@/common/services/api';
+import { clockOffset } from '@/common/hooks/use-server-time';
+import { api, ApiError, isUnanswered } from '@/common/services/api';
 import type { Ticket, TicketCodes } from '@/modules/tickets/types';
 
-export const getTickets = (storeSlug: string) => api<{ tickets: Ticket[] }>('GET', `/v1/store/${storeSlug}/tickets`);
+/** One person's tickets in this store. */
+export const walletQuestion = (email: string, storeSlug: string) => ({
+  key: [{ person: email }, 'wallet', storeSlug],
+  ask: async () => (await api<{ tickets: Ticket[] }>('GET', `/v1/store/${storeSlug}/tickets`)).tickets,
+});
 
-export const getTicketCodes = (storeSlug: string, ticketId: string) => api<TicketCodes>('GET', `/v1/store/${storeSlug}/tickets/${ticketId}/codes`);
+const NO_SIGNAL = 'Your ticket is still valid, only its code did not load. Go where your phone has signal. This page tries again every minute.';
 
-export const getStoreHome = (storeSlug: string) => api<Json<StoreHome>>('GET', `/v1/store/${storeSlug}`);
+/** With how far this device's clock is off, taken the moment the answer arrives. */
+export const ticketCodesQuestion = (email: string, storeSlug: string, ticketId: string) => ({
+  key: [{ person: email }, 'codes', storeSlug, ticketId],
+  ask: () =>
+    api<TicketCodes>('GET', `/v1/store/${storeSlug}/tickets/${ticketId}/codes`).then(
+      ({ codes, now }) => ({ codes, offset: clockOffset(now) }),
+      (failure: unknown) => {
+        throw isUnanswered(failure) ? new ApiError(0, null, NO_SIGNAL) : failure;
+      },
+    ),
+});
 
+export const storeHomeQuestion = (storeSlug: string) => ({ key: ['store', storeSlug], ask: () => api<Json<StoreHome>>('GET', `/v1/store/${storeSlug}`) });
 /** `code` is from the mail, so nobody has to be signed in. */
 export const stopWaiting = (code: string) => api<void>('POST', '/v1/account/waits/stop', { code });
 /** All tickets of one order, after its event was moved. Safe to send twice. */

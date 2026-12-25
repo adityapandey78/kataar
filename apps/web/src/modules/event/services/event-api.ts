@@ -23,7 +23,7 @@ export const getSeries = (storeSlug: string, seriesId: string) => api<SeriesDate
 
 export const reportEvent = (storeSlug: string, eventId: string, report: Report) => api('POST', `${eventPath(storeSlug, eventId)}/reports`, report);
 
-export const getSeatMap = (storeSlug: string, eventId: string) => api<SeatMap>('GET', `${eventPath(storeSlug, eventId)}/seatmap`);
+export const seatMapQuestion = (storeSlug: string, eventId: string) => ({ key: ['seat-map', storeSlug, eventId], ask: () => api<SeatMap>('GET', `${eventPath(storeSlug, eventId)}/seatmap`) });
 
 export const getSectionSeats = (storeSlug: string, eventId: string, sectionId: string) => api<SectionSeats>('GET', `${eventPath(storeSlug, eventId)}/sections/${sectionId}/seats`);
 

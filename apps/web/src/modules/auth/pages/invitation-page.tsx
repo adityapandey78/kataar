@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
 import { ConfirmButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
@@ -7,36 +7,18 @@ import { ROLES } from '@/common/constants/roles';
 import { SIGNED_OUT } from '@/common/helpers/account-says';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchAccount, signOut } from '@/common/services/account';
-import { isRefusal } from '@/common/services/api';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { accountQuestion, signOut } from '@/common/services/account';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { declined as declinedSays, joined as joinedSays } from '@/modules/auth/helpers/says';
-import { acceptInvitation, fetchInvitation, rejectInvitation } from '@/modules/auth/services/auth-api';
-
-const FOR_SOMEBODY_ELSE = 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION';
-
-/** Some answers are final: it is for somebody else, or over. What only failed to load is asked for again. */
-const invitationOrRefusal = (invitationId: string) =>
-  fetchInvitation(invitationId).then(
-    (invitation) => ({ invitation }),
-    (failure: unknown) => {
-      if (isRefusal(failure)) return { refusal: explainAuth(failure), misdirected: failure.code === FOR_SOMEBODY_ELSE };
-      throw failure;
-    },
-  );
+import { acceptInvitation, invitationQuestion, rejectInvitation } from '@/modules/auth/services/auth-api';
 
 export function InvitationPage({ invitationId }: { invitationId: string }) {
-  const { data: account, error: accountError, reload: reloadAccount } = useLoaded(fetchAccount);
+  const { data: account, error: accountError, reload: reloadAccount } = useAnswer(accountQuestion);
   const { busy, error, run } = useAction(explainAuth);
   const [declined, setDeclined] = useState(false);
-  const signedIn = Boolean(account);
-  const {
-    data: found,
-    error: invitationError,
-    reload: reloadInvitation,
-  } = useLoaded(useCallback(async () => (signedIn ? invitationOrRefusal(invitationId) : undefined), [signedIn, invitationId]));
+  const { data: found, error: invitationError, reload: reloadInvitation } = useAnswer(account ? invitationQuestion(account.user.id, invitationId) : null);
 
   if (account === null) {
     const here = `/invitations/${invitationId}`;

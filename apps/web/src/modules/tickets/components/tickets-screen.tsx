@@ -8,7 +8,16 @@ import type { Ticket } from '@/modules/tickets/types';
 
 export const TicketsFrame = ({ children }: { children: ReactNode }) => <div className="mx-auto max-w-[84rem] px-5 pt-28 lg:px-10 lg:pt-36">{children}</div>;
 
-export function TicketsScreen({ storeSlug, tickets, now, onReturned }: { storeSlug: string; tickets: Ticket[]; now: number; onReturned(): Promise<unknown> }) {
+interface Props {
+  storeSlug: string;
+  tickets: Ticket[];
+  now: number;
+  /** Said above them when they could not be asked for again. */
+  outdated?: ReactNode;
+  onReturned(): Promise<unknown>;
+}
+
+export function TicketsScreen({ storeSlug, tickets, now, outdated, onReturned }: Props) {
   const byEvent = [...Map.groupBy(tickets, (ticket) => ticket.event.id).values()];
   return (
     <TicketsFrame>
@@ -29,6 +38,7 @@ export function TicketsScreen({ storeSlug, tickets, now, onReturned }: { storeSl
       <p className="mt-6 text-lg text-mute">
         Bought in another store as well? <ActionLink href="/tickets">All your tickets</ActionLink>
       </p>
+      {outdated && <div className="mt-8">{outdated}</div>}
       <PasskeyOffer className="mt-8" />
       <div className="mt-12 grid gap-x-10 gap-y-14 lg:mt-16 lg:grid-cols-2">
         {byEvent.map((group) => (

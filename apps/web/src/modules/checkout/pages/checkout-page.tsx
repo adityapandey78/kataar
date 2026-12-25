@@ -5,6 +5,7 @@ import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { standingLines } from '@/common/helpers/standing-lines';
 import { toastFailed, withdraw } from '@/common/helpers/toast';
 import { useAction } from '@/common/hooks/use-action';
+import { useForget } from '@/common/hooks/use-answer';
 import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
@@ -94,6 +95,10 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       clearTimeout(timer);
     };
   }, [polling, email, settling, refresh]);
+
+  // What their other pages remember is from before this hold, or from before it was paid
+  const forget = useForget();
+  useEffect(forget, [forget, state]);
 
   const sawItOpen = useRef(false);
   const count = order ? order.hold.seats.length + order.hold.generalAdmission.reduce((sum, { quantity }) => sum + quantity, 0) : 0;

@@ -1,5 +1,4 @@
 'use client';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { SIGNED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
@@ -20,7 +19,6 @@ function lookAround(storeName: string | null, returnTo: string): string | null {
 }
 
 export function SignInPage({ storeName, returnTo }: { storeName: string | null; returnTo: string }) {
-  const router = useRouter();
   const { viewer, refresh } = useViewer();
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
@@ -35,10 +33,11 @@ export function SignInPage({ storeName, returnTo }: { storeName: string | null; 
     if (!askedAgain) void refresh().finally(() => setAskedAgain(true));
   }, [askedAgain, refresh]);
   // Leaves only once the session has loaded: the next page would otherwise see nobody signed in and send them back here.
+  // That page is loaded anew, because what was answered before was for nobody, or for somebody else
   const signedIn = viewer !== null && askedAgain;
   useEffect(() => {
-    if (signedIn) router.replace(returnTo);
-  }, [signedIn, router, returnTo]);
+    if (signedIn) window.location.replace(returnTo);
+  }, [signedIn, returnTo]);
 
   const mailCode = async (address: string, says: Says, button?: string) => {
     if (!(await run(() => sendCode(address), says, { button }))) return;

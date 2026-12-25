@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { createContext, type ReactNode, use } from 'react';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { type Account, fetchAccount } from '@/common/services/account';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { type Account, accountQuestion } from '@/common/services/account';
 
 const VisitorContext = createContext<Account | null>(null);
 
@@ -10,7 +10,7 @@ const VisitorContext = createContext<Account | null>(null);
 export const useVisitor = () => use(VisitorContext);
 
 export function VisitorProvider({ children }: { children: ReactNode }) {
-  const { data } = useLoaded(fetchAccount);
+  const { data } = useAnswer(accountQuestion);
   return <VisitorContext value={data ?? null}>{children}</VisitorContext>;
 }
 
