@@ -3,8 +3,9 @@ import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { cityNamed, type Suggestions } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { events, organization, venues } from '@/common/db/schema/index.js';
+import { events, organization, posterOf, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { MediaStorage } from '@/common/storage/media-storage.js';
 import { singular, tellingWords } from '@/modules/discover/domain/search-terms.js';
 import { citiesLike, fullest, kindsIn, MOST_OF_EACH, spellingsOf, wanted } from '@/modules/discover/domain/suggested.js';
 import { cityKey, hasWord, listed } from '@/modules/discover/helpers/listed.js';
@@ -22,6 +23,7 @@ export class SuggestionsService {
     private readonly tenantDb: TenantDb,
     private readonly keptAnswers: KeptAnswersService,
     private readonly overview: OverviewService,
+    private readonly storage: MediaStorage,
   ) {}
 
   async for(q: string, chosen: string | undefined): Promise<Suggestions> {
@@ -35,15 +37,15 @@ export class SuggestionsService {
     const kinds = kindsIn(there, words.length > 0 ? wanted(rest) : fullest(there));
     const cities = citiesLike(words, groups);
     const named = words.length > 0 ? await this.keptAnswers.of({ suggest: words, city }, () => this.named(words, rest, typedCity, city)) : { events: [], stores: [] };
-    return { city: city === undefined ? null : (cityNamed(city)?.name ?? null), kinds, cities, events: named.events, stores: named.stores.slice(0, MOST - kinds.length - cities.length - named.events.length) };
+    return { city: city === undefined ? null : (cityNamed(city)?.name ?? null), kinds, cities, events: named.events.map((event) => ({ ...event, poster: this.storage.picture(event.poster) })), stores: named.stores.slice(0, MOST - kinds.length - cities.length - named.events.length) };
   }
 
   /** Events and organizers by their names. "Raga pune" is a raga in Pune, or one with Pune in its name, and "Pune" alone is only the latter. */
-  private named(words: string[], rest: string[], typedCity: string | undefined, city: string | undefined): Promise<Pick<Suggestions, 'events' | 'stores'>> {
+  private named(words: string[], rest: string[], typedCity: string | undefined, city: string | undefined) {
     const now = this.clock.now();
     return this.tenantDb.asPublic(async (tx) => ({
       events: await tx
-        .select({ id: events.id, name: events.name, startsAt: events.startsAt, venue: { city: venues.city, timezone: venues.timezone }, store: { slug: organization.slug } })
+        .select({ id: events.id, name: events.name, poster: posterOf(events), startsAt: events.startsAt, venue: { city: venues.city, timezone: venues.timezone }, store: { slug: organization.slug } })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))

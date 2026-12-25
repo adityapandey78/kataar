@@ -91,7 +91,7 @@ export function EventScreen(props: EventScreenProps) {
 
   return (
     <>
-      <EventFrame eventId={event.id} name={event.name} low={waits}>
+      <EventFrame eventId={event.id} name={event.name} picture={event.poster} low={waits}>
         <Headline max={18}>{event.name}</Headline>
         <EventFacts
           icon={categoryOf(event.category).Icon}

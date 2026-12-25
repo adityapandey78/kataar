@@ -30,6 +30,7 @@ describe('loadEnv: payments', () => {
     ['Razorpay', { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'secret' }],
     ['Stripe', { STRIPE_SECRET_KEY: 'sk_test_x' }],
     ['Turnstile', { TURNSTILE_SITE_KEY: 'site_key' }],
+    ['Picture storage', { MEDIA_STORAGE_URL: 'http://localhost:8343', MEDIA_STORAGE_KEY_ID: 'id', MEDIA_STORAGE_SECRET: 'secret' }],
   ])('refuses to start with only some of the %s credentials', (name, credentials) => {
     expect(() => loadEnv({ ...required, ...credentials })).toThrow(`${name} needs all of its credentials, or none`);
   });

@@ -32,7 +32,7 @@ function Lead({ slug, event, now }: { slug: string; event: ListedEvent; now: str
   const tone = soldOut ? undefined : 'rani';
   return (
     <Link href={`/${slug}/events/${event.id}`} className="poster-link group grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_29rem] lg:gap-14">
-      <Poster seed={event.id} name={event.name} className={`aspect-[4/5] w-full lg:order-2 ${soldOut ? 'opacity-55 grayscale' : ''}`} />
+      <Poster seed={event.id} name={event.name} picture={event.poster} className={`aspect-[4/5] w-full lg:order-2 ${soldOut ? 'opacity-55 grayscale' : ''}`} />
       <div className="lg:pb-2">
         <Headline as="h2" className="max-lg:sr-only">
           {event.name}

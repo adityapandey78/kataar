@@ -72,6 +72,7 @@ describe('discovering events (e2e)', () => {
     expect(events[0]).toEqual({
       id: expect.any(String),
       name: 'Raga Dawn',
+      poster: null,
       salesOpenAt: null,
       startsAt: '2030-03-01T03:30:00.000Z',
       endsAt: null,
@@ -348,7 +349,7 @@ describe('discovering events (e2e)', () => {
       expect(await found({ q: 'quasar climbs' })).toEqual(['Quasar Climb']);
       expect(await found({ q: 'dibrugarh' })).toEqual([]);
       expect((await suggest({ q: 'quasar night' })).events[0]).toEqual({
-        id: expect.any(String), name: 'Quasar Night', startsAt: '2030-07-01T03:30:00.000Z', venue: { city: 'Leh', timezone: 'Asia/Kolkata' }, store: { slug: second.slug },
+        id: expect.any(String), name: 'Quasar Night', poster: null, startsAt: '2030-07-01T03:30:00.000Z', venue: { city: 'Leh', timezone: 'Asia/Kolkata' }, store: { slug: second.slug },
       });
     });
 

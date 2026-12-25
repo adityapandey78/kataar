@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, bigint, boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Language, MAX_AGE, MIN_AGE, type Placement, SECTION_KINDS, type Stage } from '@kataar/shared';
+import { mediaFiles } from '@/common/db/schema/media.js';
 import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Lists are ordered by id: uuidv7 ids sort in creation order.
@@ -109,6 +110,10 @@ export const events = pgTable(
     orgId: tenantOrgId(),
     venueId: uuid('venue_id').notNull(),
     name: text('name').notNull(),
+    /** Null: we draw one. Its size stands here too, so that the lists of buyers need not look it up. */
+    posterId: uuid('poster_id'),
+    posterWidth: integer('poster_width'),
+    posterHeight: integer('poster_height'),
     description: text('description'),
     /** Follows from the type when there is one, and is stored so that lists can ask for it. */
     category: eventCategory('category').notNull().default('other'),
@@ -143,12 +148,19 @@ export const events = pgTable(
     // By the end of sales, so that Explore passes over everything that was sold before
     index('events_selling_idx').on(sql`coalesce(${table.salesEndAt}, ${table.startsAt})`).where(sql`${table.status} = 'on_sale'`),
     index('events_venue_idx').on(table.venueId),
+    index('events_poster_idx').on(table.posterId).where(sql`${table.posterId} is not null`),
     unique('events_org_id_unique').on(table.orgId, table.id),
     foreignKey({
       name: 'events_venue_same_org_fk',
       columns: [table.orgId, table.venueId],
       foreignColumns: [venues.orgId, venues.id],
     }),
+    foreignKey({
+      name: 'events_poster_same_org_fk',
+      columns: [table.orgId, table.posterId],
+      foreignColumns: [mediaFiles.orgId, mediaFiles.id],
+    }),
+    check('events_poster_with_size', sql`num_nulls(${table.posterId}, ${table.posterWidth}, ${table.posterHeight}) in (0, 3)`),
     check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
     check('events_end_after_start', sql`${table.endsAt} > ${table.startsAt}`),
     check('events_doors_before_start', sql`${table.doorsAt} <= ${table.startsAt}`),
@@ -162,6 +174,9 @@ export const events = pgTable(
     publicReads(sql`${table.status} <> 'draft'`),
   ],
 );
+
+/** What the address of an event's poster is made of (`MediaStorage.picture`). */
+export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({ id: posterId, width: posterWidth, height: posterHeight });
 
 export const ticketTypes = pgTable(
   'ticket_types',

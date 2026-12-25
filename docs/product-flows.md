@@ -30,7 +30,7 @@ belongs to them: the business tools, part 3 of Phase 4.
   "Sat 2 Jan 2027, 12 noon", "to Mon 4 Jan 2027, 1:00 am", "Doors open 11:00 am". A night belongs to the day it began until 6 in the morning. The forms of a date are in `docs/listing/content.md`, 5.1.
 - **While something loads,** its place is there from the start and nothing below it moves when it arrives. Words are quiet bars, as long as the words will
   be. A poster is a blank sheet with crop marks and a strip of the posters' inks; a ticket is one with nothing on it. Headings, labels and filters that are known are never drawn as bars.
-  Never an invented name, picture, price or code, and no button that does nothing. An event's own poster and light are known from its address, so they are never blank.
+  Never an invented name, picture, price or code, and no button that does nothing. An event's drawn poster and light are known from its address, so they are never blank.
   - All blank parts glow together: one slow light crosses the page every 2.6 seconds, with a rest in between.
   - **Where nothing is known yet,** not even the layout, our loader stands alone in the middle of the page or of the box that waits: a window in the shape of a ticket, with our poster patterns
     passing behind it. One on a screen, and never blank parts after it. After 2 seconds it says "Getting {what}".
@@ -43,6 +43,8 @@ belongs to them: the business tools, part 3 of Phase 4.
 - **When there is nothing,** the title says so, one sentence says what puts something here, and at most one button leads there. A line of 40 strokes shows why at a glance: all low for nothing yet,
   a gap in the middle for nothing that matches, all tall for nothing left to do, tall behind a rope for not yours to see. On the first visit to My tickets and in a store without events a blank ticket
   or a blank poster stands there instead.
+- **A poster** is a sheet of 4 to 5. The organizer's own picture is never cut, and nothing is printed over it: one of nearly this shape is the whole sheet, any other lies on the sheet that we draw for the event, and one that is too
+  small for a page keeps its own size. Without a picture, or when it does not come, the drawn sheet has the name on it. Tickets, the queue and the lists on Money show the drawing, because there it is only a sign to know the event by.
 - **Icons** are our own set (`common/components/icons.tsx`), and one drawing means one thing everywhere. They stand to the left of the words, 20 px beside text and in buttons, 16 px in chips, filters and small
   text, 24 px beside facts and headings. The words or the button's label always say it all, because icons are not read out. While a button works, the spinner takes the icon's place. Empty places,
   "Whole venue" and "Updates live" have none.
@@ -230,7 +232,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 
 | Line | Content |
 |---|---|
-| Poster | The event's own, 4:5. What it is as a small label (section 0) |
+| Poster | 4:5. The organizer's own picture, or else ours with the name on it (section 0). What it is as a small label (section 0) |
 | 1 | Name, at most 2 lines |
 | 2 | "Sat 10 Jan, 7:30 pm" |
 | 3 | "{venue}, {city}"; without a city only the venue |
@@ -304,7 +306,7 @@ below it moves when a new moment comes:
 | Words | What happens next, at most three sentences |
 | Button | Only when there is something to do. On a phone it stays at the bottom of the screen while the block is in view |
 
-**Phone order:** poster (shorter than usual), name, category, date and venue, moment, places and prices, about. Without a waiting room, about stays before the places.
+**Phone order:** poster (shorter than usual, and tall enough to see a picture of the organizer's whole), name, category, date and venue, moment, places and prices, about. Without a waiting room, about stays before the places.
 On a wide screen the poster stays at the right.
 
 #### 2.4.1 Before sales open, without a waiting room
@@ -538,6 +540,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
+| 5a | Poster | "Drawn by us" or "Your own picture". "Change" opens the field of step 1 (3.7) in place (`catalog.write`), also while it sells. Not for a draft | any |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
 | 6a | What it is | "Garba night" and "Buyers find it under Festivals and Dance.", or the organizer's own word and "On Explore, but under no category." "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
 | 6b | Good to know | "From 18 years" or "All ages", "In Hindi and English", and the terms. "Change" opens the three fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
@@ -666,6 +669,7 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Last day, only for several days | date picker, from the day after the first to a year after it | needed | Choose the last day. / The last day has to come after the first. |
 | Ends at | time picker. For one date three hours after the start is filled in, until somebody chooses. A time before 6 in the morning belongs to the night of the day before | needed, after the start | Choose when it ends. / It ends before it starts. Check the time. |
 | Doors open, "optional" | time picker, and "Clear" once it is set. A time later than the start's is that of the evening before | at most 12 hours before the start | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
+| Poster, "optional" | a file, chosen or dropped, with the poster as it is beside it. While it is sent: how much of it is gone, then "Checking your picture", and "Stop". It goes on during the next steps, and saving waits for it. Hint "JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.", or that a small one is shown at its own size | JPEG, PNG or WebP, 10 MB | This file is not a picture we can use. Send a JPEG, PNG or WebP. / This file is larger than 10 MB. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
 | Youngest age | a number, hint "Empty means all ages." | 1 to 99 | Use a number from 1 to 99. |
 | In which language? | 19 languages as chips, hint "More than one is fine. For music without words, leave it empty." | 5 at most | |
@@ -1420,7 +1424,7 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 
 **Business tools,** part 3 of Phase 4, in this order: Payouts (3.8), Sales report (3.9), Developers (3.10, 3.11), Activity (3.12).
 
-**In Phase 5.5** (`docs/decisions/phase-5.5.md`): early bird and price phases, own poster, performers and sponsors, door time and end, address with a map link, age limit, terms and contact, more of Explore, dates on Orders and Activity.
+**In Phase 5.5** (`docs/decisions/phase-5.5.md`): early bird and price phases, performers and sponsors, door time and end, address with a map link, age limit, terms and contact, more of Explore, dates on Orders and Activity.
 
 **P1, next**
 

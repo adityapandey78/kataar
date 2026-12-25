@@ -199,6 +199,24 @@
       0 30px 60px -20px var(--shade, rgb(0 0 0 / 0.8));
   }
 
+  /* Somebody's own picture on it, whole and with a little room around it. One of the sheet's own shape is the sheet. */
+  .poster-picture {
+    position: absolute;
+    inset: 5%;
+    width: 90%;
+    height: 90%;
+    margin: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.45));
+  }
+  .poster-picture[data-fills] {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: none;
+  }
+
   /* Stock that has not been printed: crop marks in the corners, and the inks tried on the edge */
   .unprinted {
     --in: 1rem;

@@ -63,6 +63,44 @@
     }
   }
 
+  /* A file is chosen or dropped anywhere on it: the browser's own control lies over it, unseen */
+  .picture-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 0.75rem;
+    border-radius: 0.625rem;
+    outline: 2px dashed color-mix(in oklab, var(--color-ink) 28%, transparent);
+    outline-offset: -2px;
+  }
+  .picture-field:is([data-over], :has(input:hover)) {
+    background: color-mix(in oklab, var(--color-ink) 6%, transparent);
+  }
+  .picture-field[data-over] {
+    outline-color: var(--color-ink);
+  }
+  .picture-field[data-wrong] {
+    outline-color: var(--color-alert);
+  }
+  .picture-field:has(input:focus-visible) {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  .picture-share {
+    height: 0.375rem;
+    margin-top: 0.75rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: color-mix(in oklab, var(--color-ink) 16%, transparent);
+  }
+  .picture-share > div {
+    height: 100%;
+    background: var(--color-ink);
+    transform-origin: left;
+    transition: transform 200ms linear;
+  }
+
   .search input::-webkit-search-cancel-button {
     display: none;
   }

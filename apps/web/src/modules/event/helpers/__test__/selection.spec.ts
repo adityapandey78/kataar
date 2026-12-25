@@ -6,6 +6,7 @@ const section = { gateId: null, capacity: 10, ticketType: 'Entry', currency: 'IN
 const event: EventDetails = {
   id: 'e',
   name: 'Opening Night',
+  poster: null,
   startsAt: '2030-01-15T14:30:00.000Z',
   endsAt: null,
   doorsAt: null,

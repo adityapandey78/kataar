@@ -53,6 +53,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['changed when sales open for ', target];
     case 'event.description_changed':
       return ['changed the description of ', target];
+    case 'event.poster_changed':
+      return [metadata.pictureId ? 'changed the poster of ' : 'took the picture off the poster of ', target];
     case 'event.type_changed':
       return ['changed what ', target, ' is'];
     case 'event.rules_changed':

@@ -6,6 +6,7 @@ const section = { gateId: null, id: 's', name: 'Floor', kind: 'general_admission
 const event: Json<EventDetails> = {
   id: 'e1',
   name: 'Raga at Dawn',
+  poster: null,
   startsAt: '2027-01-10T14:00:00.000Z',
   endsAt: '2027-01-10T17:00:00.000Z',
   doorsAt: null,
@@ -49,6 +50,11 @@ describe('what others are told about an event', () => {
       organizer: { '@type': 'Organization', name: 'Rang Bhavan', url: 'http://localhost:3100/rang' },
       offers: { '@type': 'AggregateOffer', url: 'http://localhost:3100/rang/events/e1', priceCurrency: 'INR', lowPrice: 900, highPrice: 2499.5 },
     });
+  });
+
+  it('has the poster, once there is one', () => {
+    const poster = { id: 'p', width: 800, height: 1000, sizes: [{ width: 320, url: 'http://m/p/320.webp' }, { width: 800, url: 'http://m/p/1280.webp' }], shareUrl: 'http://m/p/share.jpg' };
+    expect(dataOf({ poster })).toMatchObject({ image: ['http://m/p/1280.webp', 'http://m/p/share.jpg'] });
   });
 
   it('has the address, the point, the language and the age, once somebody said', () => {

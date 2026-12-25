@@ -4,8 +4,9 @@ import { alsoShownIn, cityNamed, type Discovery, type DiscoveryCounts, type Disc
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { moment, openingAhead } from '@/common/db/event-times.js';
-import { events, organization, ticketTypes, venues } from '@/common/db/schema/index.js';
+import { events, organization, posterOf, ticketTypes, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { MediaStorage } from '@/common/storage/media-storage.js';
 import { BadRequestError } from '@/common/errors/domain-error.js';
 import { type Place, readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
 import { whereRunningStands } from '@/modules/discover/domain/running.js';
@@ -35,6 +36,7 @@ export class DiscoverService {
     private readonly tenantDb: TenantDb,
     private readonly placesLeft: PlacesLeftService,
     private readonly keptAnswers: KeptAnswersService,
+    private readonly storage: MediaStorage,
   ) {}
 
   find(query: DiscoverQueryDto): Promise<Discovery> {
@@ -69,6 +71,7 @@ export class DiscoverService {
           id: events.id,
           orgId: events.orgId,
           name: events.name,
+          poster: posterOf(events),
           startsAt: events.startsAt,
           endsAt: events.endsAt,
           status: sql<'on_sale'>`${events.status}`,
@@ -99,7 +102,7 @@ export class DiscoverService {
     const left = await this.placesLeft.of(page);
     const end = found.length > limit ? page.at(-1) : undefined;
     return {
-      events: page.map(({ orgId: _orgId, capacity: _capacity, sortedBy: _sortedBy, ...event }) => ({ ...event, left: left.get(event.id)! })),
+      events: page.map(({ orgId: _orgId, capacity: _capacity, sortedBy: _sortedBy, ...event }) => ({ ...event, poster: this.storage.picture(event.poster), left: left.get(event.id)! })),
       counts,
       nextCursor: end ? writeCursor(sort, { now: orderedAt, value: Number(end.sortedBy), startsAt: end.startsAt, id: end.id }) : null,
       now,

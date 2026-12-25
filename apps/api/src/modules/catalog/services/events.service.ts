@@ -6,8 +6,9 @@ import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
-import { events, eventSections, ticketTypes } from '@/common/db/schema/index.js';
+import { events, eventSections, posterOf, ticketTypes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
@@ -15,6 +16,7 @@ import { assertCanChange, assertNotOpened, assertOpensInFuture, assertPublished,
 import type { ChangeEventDto, ChangeOpeningDto, ChangeRulesDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
+import { PicturesService } from '@/modules/media/services/pictures.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
 type EventAction = Extract<AuditAction, `event.${string}`>;
@@ -26,6 +28,8 @@ export class EventsService {
     private readonly audit: AuditService,
     private readonly inventory: InventoryService,
     private readonly rooms: RoomsService,
+    private readonly pictures: PicturesService,
+    private readonly storage: MediaStorage,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -36,10 +40,11 @@ export class EventsService {
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
       await checkPricing(tx, input);
-      const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields }).returning({ id: events.id }));
+      const poster = await this.posterFor(tx, input.posterId ?? null);
+      const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields, ...poster }).returning({ id: events.id }));
       await priceSections(tx, orgId, id, input.ticketTypes);
       await this.recordChange(tx, principal, 'event.created', id);
-      return findEvent(tx, id);
+      return this.find(tx, id);
     });
   }
 
@@ -50,21 +55,23 @@ export class EventsService {
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const event = await lockEvent(tx, eventId);
+      const event = await this.lock(tx, eventId);
       assertCanChange(event.status);
       assertUnchanged(event.version, input.version);
       await checkPricing(tx, input);
       await tx.update(events).set(fields).where(eq(events.id, eventId));
+      // With the storage off a form sees no poster. What it sends back is not a wish to take it off
+      if (input.posterId !== undefined && (input.posterId !== null || this.storage.isOn)) await this.replacePoster(tx, orgId, eventId, input.posterId);
       // Takes the sections' prices with them
       await tx.delete(ticketTypes).where(eq(ticketTypes.eventId, eventId));
       await priceSections(tx, orgId, eventId, input.ticketTypes);
       await this.recordChange(tx, principal, 'event.updated', eventId);
-      return findEvent(tx, eventId);
+      return this.find(tx, eventId);
     });
   }
 
   get(orgId: string, eventId: string) {
-    return this.tenantDb.withTenant(orgId, (tx) => findEvent(tx, eventId));
+    return this.tenantDb.withTenant(orgId, (tx) => this.find(tx, eventId));
   }
 
   publish(principal: Principal, eventId: string, version?: string) {
@@ -72,7 +79,7 @@ export class EventsService {
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const event = await lockEvent(tx, eventId);
+      const event = await this.lock(tx, eventId);
       const status = nextStatusOnPublish(event.status);
       assertUnchanged(event.version, version);
       const now = this.clock.now();
@@ -82,7 +89,7 @@ export class EventsService {
       await this.inventory.stockEvent(tx, orgId, eventId);
 
       await this.recordChange(tx, principal, 'event.published', eventId);
-      return findEvent(tx, eventId);
+      return this.find(tx, eventId);
     });
   }
 
@@ -91,12 +98,12 @@ export class EventsService {
     assertCan(principal, 'catalog.write');
 
     const changed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const event = await lockEvent(tx, eventId);
+      const event = await this.lock(tx, eventId);
       assertPublished(event.status);
       if (event.status === status) return event;
       await tx.update(events).set({ status }).where(eq(events.id, eventId));
       await this.recordChange(tx, principal, status === 'closed' ? 'event.sales_closed' : 'event.sales_reopened', eventId);
-      return findEvent(tx, eventId);
+      return this.find(tx, eventId);
     });
     await this.rooms.refresh(principal.orgId, eventId);
     return changed;
@@ -106,7 +113,7 @@ export class EventsService {
     assertCan(principal, 'catalog.write');
 
     const changed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const event = await lockEvent(tx, eventId);
+      const event = await this.lock(tx, eventId);
       assertPublished(event.status);
       const now = this.clock.now();
       assertNotOpened(event.salesOpenAt, now);
@@ -115,7 +122,7 @@ export class EventsService {
       assertTimesFit({ ...event, salesOpenAt: opening });
       await tx.update(events).set({ salesOpenAt: opening, waitingRoom }).where(eq(events.id, eventId));
       await this.recordChange(tx, principal, 'event.opening_changed', eventId);
-      return findEvent(tx, eventId);
+      return this.find(tx, eventId);
     });
     await this.rooms.refresh(principal.orgId, eventId);
     return changed;
@@ -125,10 +132,10 @@ export class EventsService {
     assertCan(principal, 'catalog.write');
 
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      await lockEvent(tx, eventId);
+      await this.lock(tx, eventId);
       await tx.update(events).set({ description }).where(eq(events.id, eventId));
       await this.recordChange(tx, principal, 'event.description_changed', eventId);
-      return findEvent(tx, eventId);
+      return this.find(tx, eventId);
     });
   }
 
@@ -137,10 +144,10 @@ export class EventsService {
     const kind = classify(input);
 
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      await lockEvent(tx, eventId);
+      await this.lock(tx, eventId);
       await tx.update(events).set(kind).where(eq(events.id, eventId));
       await this.recordChange(tx, principal, 'event.type_changed', eventId);
-      return findEvent(tx, eventId);
+      return this.find(tx, eventId);
     });
   }
 
@@ -148,12 +155,37 @@ export class EventsService {
     assertCan(principal, 'catalog.write');
 
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const before = await lockEvent(tx, eventId);
+      const before = await this.lock(tx, eventId);
       await tx.update(events).set({ minAge, languages, terms }).where(eq(events.id, eventId));
       // Somebody may have bought under the old ones, so what they were stays on record
       await this.recordChange(tx, principal, 'event.rules_changed', eventId, { minAge, minAgeBefore: before.minAge, languagesBefore: before.languages, termsBefore: before.terms });
-      return findEvent(tx, eventId);
+      return this.find(tx, eventId);
     });
+  }
+
+  changePoster(principal: Principal, eventId: string, pictureId: string | null): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      await this.lock(tx, eventId);
+      const pictureBefore = await this.replacePoster(tx, principal.orgId, eventId, pictureId);
+      await this.recordChange(tx, principal, 'event.poster_changed', eventId, { pictureId, pictureBefore });
+      return this.find(tx, eventId);
+    });
+  }
+
+  /** Answers the picture it had, from the table: with the storage off an event is read as if it had none. */
+  private async replacePoster(tx: Tx, orgId: string, eventId: string, pictureId: string | null): Promise<string | null> {
+    const { before } = oneRow(await tx.select({ before: events.posterId }).from(events).where(eq(events.id, eventId)));
+    if (before === pictureId) return before;
+    await tx.update(events).set(await this.posterFor(tx, pictureId)).where(eq(events.id, eventId));
+    if (before) await this.pictures.letGo(tx, orgId, before);
+    return before;
+  }
+
+  private async posterFor(tx: Tx, pictureId: string | null) {
+    const picture = pictureId === null ? null : await this.pictures.take(tx, pictureId);
+    return { posterId: picture?.id ?? null, posterWidth: picture?.width ?? null, posterHeight: picture?.height ?? null };
   }
 
   private checked({ venueId, name, description, minAge, languages, terms, type, category, suggestedType, startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
@@ -166,16 +198,69 @@ export class EventsService {
   private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string, metadata?: Record<string, unknown>) {
     return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'event', id }, metadata });
   }
+
+  /** Locks the event, so that of two people changing or publishing it one waits and then sees what the other did. Not its key: buyers go on holding tickets. */
+  private async lock(tx: Tx, eventId: string): Promise<EventSetup> {
+    await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('no key update');
+    return this.find(tx, eventId);
+  }
+
+  private async find(tx: Tx, eventId: string): Promise<EventSetup> {
+    const [event] = await tx
+      .select({
+        id: events.id,
+        venueId: events.venueId,
+        name: events.name,
+        poster: posterOf(events),
+        description: events.description,
+        category: events.category,
+        type: events.type,
+        suggestedType: events.suggestedType,
+        minAge: events.minAge,
+        languages: events.languages,
+        terms: events.terms,
+        startsAt: events.startsAt,
+        endsAt: events.endsAt,
+        doorsAt: events.doorsAt,
+        status: events.status,
+        holdTtlSeconds: events.holdTtlSeconds,
+        maxTicketsPerHold: events.maxTicketsPerHold,
+        maxTicketsPerPerson: events.maxTicketsPerPerson,
+        salesOpenAt: events.salesOpenAt,
+        salesEndAt: events.salesEndAt,
+        waitingRoom: events.waitingRoom,
+        publishedAt: events.publishedAt,
+        createdAt: events.createdAt,
+      })
+      .from(events)
+      .where(eq(events.id, eventId));
+    if (!event) throw new NotFoundException('Event not found');
+
+    const types = await tx
+      .select({ id: ticketTypes.id, name: ticketTypes.name, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
+      .from(ticketTypes)
+      .where(eq(ticketTypes.eventId, eventId))
+      .orderBy(ticketTypes.id);
+    const pricedSections = await tx
+      .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId })
+      .from(eventSections)
+      .where(eq(eventSections.eventId, eventId))
+      .orderBy(eventSections.sectionId);
+
+    const setup = {
+      ...event,
+      poster: this.storage.picture(event.poster),
+      ticketTypes: types.map((type) => ({
+        ...type,
+        sectionIds: pricedSections.filter((link) => link.ticketTypeId === type.id).map((link) => link.sectionId),
+      })),
+    };
+    return { ...setup, version: createHash('sha256').update(JSON.stringify(setup)).digest('base64url') };
+  }
 }
 
 /** Null and not undefined, so that a change can take it away. Who sends back what the API answered sends null. */
 const said = (moment: string | null | undefined) => (moment ? new Date(moment) : null);
-
-/** Locks the event, so that of two people changing or publishing it one waits and then sees what the other did. Not its key: buyers go on holding tickets. */
-async function lockEvent(tx: Tx, eventId: string): Promise<EventSetup> {
-  await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('no key update');
-  return findEvent(tx, eventId);
-}
 
 async function checkPricing(tx: Tx, { venueId, ticketTypes: types }: CreateEventDto): Promise<void> {
   const venue = await findVenue(tx, venueId);
@@ -190,55 +275,4 @@ async function priceSections(tx: Tx, orgId: string, eventId: string, types: Crea
     const ticketType = oneRow(await tx.insert(ticketTypes).values({ orgId, eventId, name, priceMinor, currency }).returning({ id: ticketTypes.id }));
     await tx.insert(eventSections).values(sectionIds.map((sectionId) => ({ orgId, eventId, sectionId, ticketTypeId: ticketType.id })));
   }
-}
-
-async function findEvent(tx: Tx, eventId: string): Promise<EventSetup> {
-  const [event] = await tx
-    .select({
-      id: events.id,
-      venueId: events.venueId,
-      name: events.name,
-      description: events.description,
-      category: events.category,
-      type: events.type,
-      suggestedType: events.suggestedType,
-      minAge: events.minAge,
-      languages: events.languages,
-      terms: events.terms,
-      startsAt: events.startsAt,
-      endsAt: events.endsAt,
-      doorsAt: events.doorsAt,
-      status: events.status,
-      holdTtlSeconds: events.holdTtlSeconds,
-      maxTicketsPerHold: events.maxTicketsPerHold,
-      maxTicketsPerPerson: events.maxTicketsPerPerson,
-      salesOpenAt: events.salesOpenAt,
-      salesEndAt: events.salesEndAt,
-      waitingRoom: events.waitingRoom,
-      publishedAt: events.publishedAt,
-      createdAt: events.createdAt,
-    })
-    .from(events)
-    .where(eq(events.id, eventId));
-  if (!event) throw new NotFoundException('Event not found');
-
-  const types = await tx
-    .select({ id: ticketTypes.id, name: ticketTypes.name, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
-    .from(ticketTypes)
-    .where(eq(ticketTypes.eventId, eventId))
-    .orderBy(ticketTypes.id);
-  const pricedSections = await tx
-    .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId })
-    .from(eventSections)
-    .where(eq(eventSections.eventId, eventId))
-    .orderBy(eventSections.sectionId);
-
-  const setup = {
-    ...event,
-    ticketTypes: types.map((type) => ({
-      ...type,
-      sectionIds: pricedSections.filter((link) => link.ticketTypeId === type.id).map((link) => link.sectionId),
-    })),
-  };
-  return { ...setup, version: createHash('sha256').update(JSON.stringify(setup)).digest('base64url') };
 }

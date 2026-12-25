@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "[ -f .env ] || cp .env.example .env; pnpm stack:up && pnpm --filter @kataar/api db:migrate && pnpm -r --parallel dev",
     "demo": "node apps/web/demo/start.ts",
-    "stack:up": "docker compose up -d --wait postgres valkey mailpit kafka && docker compose up -d otel-lgtm",
+    "stack:up": "docker compose up -d --wait postgres valkey mailpit kafka storage && docker compose up -d otel-lgtm",
     "stack:down": "docker compose down",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",

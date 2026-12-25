@@ -5,6 +5,7 @@ import { invitation, shelvesOf } from '@/modules/store/helpers/shelves';
 const event = (id: string, more: Partial<ListedEvent> = {}): ListedEvent => ({
   id,
   name: id,
+  poster: null,
   startsAt: '2030-01-15T14:30:00.000Z',
   endsAt: null,
   status: 'on_sale',

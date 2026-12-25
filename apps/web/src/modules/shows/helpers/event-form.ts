@@ -1,4 +1,4 @@
-import { type EventType, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
+import { type EventType, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
 import { NO_TIMES, PASSED, salesEndErrors, startOf, timeErrors, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
 import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
@@ -31,6 +31,8 @@ export interface EventForm extends TimesForm, RulesForm {
   type: TypeChoice;
   /** What its organizer calls it when none of ours fits. Kept while another type is chosen. */
   ownType: string;
+  /** Null: we draw one. */
+  poster: Picture | null;
   about: string;
   venueId: string | null;
   free: boolean;
@@ -53,7 +55,7 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', languages: [], terms: '', name: '', type: '', ownType: '', about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -200,6 +202,7 @@ export type KindBody = { type: EventType } | { suggestedType: string };
 export interface EventBody {
   venueId: string;
   name: string;
+  posterId: string | null;
   description?: string;
   type?: EventType;
   suggestedType?: string;
@@ -236,6 +239,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
   return {
     venueId: venue.id,
     name: form.name.trim(),
+    posterId: form.poster?.id ?? null,
     ...(description && { description }),
     ...kindOf(form),
     ...(minAge !== null && { minAge }),
@@ -261,6 +265,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     ...typeOf(setup),
     ...rulesOf(setup),
     ...timesFrom(setup, timezone),
+    poster: setup.poster,
     about: setup.description ?? '',
     venueId: setup.venueId,
     free: types.every(({ priceMinor }) => priceMinor === 0),

@@ -31,7 +31,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
   return (
     <div className="grid gap-9">
       <div className="lg:hidden">
-        <Poster seed={seed} name={form.name.trim()} className="mb-4 aspect-[4/5] w-full max-w-72" />
+        <Poster seed={seed} name={form.name.trim()} picture={form.poster} className="mb-4 aspect-[4/5] w-full max-w-72" />
         {note}
       </div>
       <Part title="Details" step="details" onChange={onChange}>

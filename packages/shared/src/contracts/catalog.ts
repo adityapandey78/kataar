@@ -1,6 +1,7 @@
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { Picture } from './media.ts';
 import type { Coordinates, Gate } from './place.ts';
 import type { Placement, Stage } from './seat-map.ts';
 
@@ -41,6 +42,8 @@ export interface EventSetup {
   id: string;
   venueId: string;
   name: string;
+  /** Null: we draw one. */
+  poster: Picture | null;
   description: string | null;
   category: EventCategory;
   /** Null: it never said, or none of ours fits. */

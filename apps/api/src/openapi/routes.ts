@@ -3,6 +3,7 @@ import { VenuesController } from '@/modules/catalog/controllers/venues.controlle
 import { CheckoutController } from '@/modules/checkout/controllers/checkout.controller.js';
 import { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
+import { PicturesController } from '@/modules/media/controllers/pictures.controller.js';
 import { PayoutsController } from '@/modules/payouts/controllers/payouts.controller.js';
 import { EventRoomController } from '@/modules/rooms/controllers/rooms.controller.js';
 import { OrdersController } from '@/modules/sales/controllers/orders.controller.js';
@@ -63,6 +64,16 @@ export const ROUTES: Route[] = [
     answer: s.venue,
   }),
 
+  route(PicturesController, 'create', {
+    name: 'pictures.create',
+    summary: 'Get an address to send a picture to',
+    description: 'Then send the file itself to `upload.url` with PUT and the headers of `upload`, say that it is sent, and read it until it is `ready`. A picture that no event shows is deleted after a day.',
+    body: s.newPicture,
+    answer: s.pictureToSend,
+  }),
+  route(PicturesController, 'sent', { name: 'pictures.sent', summary: 'Say that the file is sent, so that we check it', answer: s.pictureFile }),
+  route(PicturesController, 'get', { name: 'pictures.get', summary: 'Read whether a picture is ready', answer: s.pictureFile }),
+
   route(ShowsController, 'list', { name: 'events.list', summary: 'List your events and how they sell', query: s.eventsQuery, answer: s.events }),
   route(EventsController, 'create', { name: 'events.create', summary: 'Create a draft event', body: s.newEvent, answer: s.event }),
   route(EventsController, 'get', { name: 'events.get', summary: 'Read one event as it is set up', answer: s.event }),
@@ -92,6 +103,13 @@ export const ROUTES: Route[] = [
     answer: s.event,
   }),
   route(EventsController, 'describe', { name: 'events.describe', summary: 'Change the description, also while on sale', body: s.newDescription, answer: s.event }),
+  route(EventsController, 'changePoster', {
+    name: 'events.changePoster',
+    summary: 'Change the poster, also while on sale',
+    description: 'With a picture that is `ready`. Buyers see it within a minute, and the one before is deleted an hour later unless another event shows it.',
+    body: s.newPoster,
+    answer: s.event,
+  }),
   route(EventsController, 'changeRules', {
     name: 'events.changeRules',
     summary: 'Change the youngest age, the languages and the terms, also while on sale',

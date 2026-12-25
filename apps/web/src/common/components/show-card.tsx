@@ -23,7 +23,7 @@ export function ShowCard({ slug, event, now, storeName }: Props) {
   const { dark, paper } = paletteFor(event.id);
   return (
     <Link href={`/${slug}/events/${event.id}`} className="poster-link block">
-      <Poster seed={event.id} name={event.name} className={`aspect-[4/5] ${grey ? 'opacity-55 grayscale' : ''}`} />
+      <Poster seed={event.id} name={event.name} picture={event.poster} className={`aspect-[4/5] ${grey ? 'opacity-55 grayscale' : ''}`} />
       <p className="label mt-3.5 inline-block rounded-[3px] px-1.5 pt-1 pb-0.5" style={grey ? { background: 'var(--color-lifted)' } : { background: paper, color: dark }}>
         {labelOf(event)}
       </p>

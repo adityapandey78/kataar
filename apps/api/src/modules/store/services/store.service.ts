@@ -5,8 +5,9 @@ import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { eventEnd, moment, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { events, eventSections, organization, organizerProfiles, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
+import { events, eventSections, organization, organizerProfiles, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { MediaStorage } from '@/common/storage/media-storage.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** How many upcoming events a store page lists. */
@@ -28,6 +29,7 @@ export class StoreService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly placesLeft: PlacesLeftService,
+    private readonly storage: MediaStorage,
   ) {}
 
   async find(slug: string): Promise<Store> {
@@ -57,6 +59,7 @@ export class StoreService {
         .select({
           id: events.id,
           name: events.name,
+          poster: posterOf(events),
           startsAt: events.startsAt,
           endsAt: events.endsAt,
           status: publicStatus(now),
@@ -78,7 +81,7 @@ export class StoreService {
         .limit(LISTED_EVENTS),
     );
     const left = await this.placesLeft.of(upcoming.map(({ id, capacity }) => ({ id, orgId, capacity })));
-    return { events: upcoming.map(({ capacity: _capacity, ...event }) => ({ ...event, left: left.get(event.id)! })), now };
+    return { events: upcoming.map(({ capacity: _capacity, ...event }) => ({ ...event, poster: this.storage.picture(event.poster), left: left.get(event.id)! })), now };
   }
 
   event(orgId: string, eventId: string): Promise<EventDetails> {
@@ -89,6 +92,7 @@ export class StoreService {
           id: events.id,
           venueId: events.venueId,
           name: events.name,
+          poster: posterOf(events),
           startsAt: events.startsAt,
           endsAt: events.endsAt,
           status: publicStatus(now),
@@ -137,6 +141,7 @@ export class StoreService {
         .orderBy(asc(venueSections.id));
       return {
         ...event,
+        poster: this.storage.picture(event.poster),
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),
         sections: rows.map(({ placement: _placement, ...section }) => section),

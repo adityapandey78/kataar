@@ -287,6 +287,119 @@
         }
       }
     },
+    "/v1/pictures": {
+      "post": {
+        "operationId": "pictures.create",
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Get an address to send a picture to",
+        "description": "Then send the file itself to `upload.url` with PUT and the headers of `upload`, say that it is sent, and read it until it is `ready`. A picture that no event shows is deleted after a day.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPicture"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Get an address to send a picture to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureToSend"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/pictures/{id}/sent": {
+      "post": {
+        "operationId": "pictures.sent",
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Say that the file is sent, so that we check it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Say that the file is sent, so that we check it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/pictures/{id}": {
+      "get": {
+        "operationId": "pictures.get",
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Read whether a picture is ready",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read whether a picture is ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events": {
       "get": {
         "operationId": "events.list",
@@ -808,6 +921,72 @@
         "responses": {
           "200": {
             "description": "Change the description, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/poster": {
+      "put": {
+        "operationId": "events.changePoster",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change the poster, also while on sale",
+        "description": "With a picture that is `ready`. Buyers see it within a minute, and the one before is deleted an hour later unless another event shows it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pictureId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null: we draw a poster again."
+                  }
+                },
+                "required": [
+                  "pictureId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the poster, also while on sale",
             "content": {
               "application/json": {
                 "schema": {
@@ -2376,6 +2555,18 @@
             "minLength": 1,
             "maxLength": 160
           },
+          "posterId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays."
+          },
           "description": {
             "type": "string",
             "minLength": 1,
@@ -2921,6 +3112,17 @@
           "name": {
             "type": "string"
           },
+          "poster": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: we draw one."
+          },
           "description": {
             "anyOf": [
               {
@@ -3153,6 +3355,7 @@
           "id",
           "venueId",
           "name",
+          "poster",
           "description",
           "category",
           "type",
@@ -3197,6 +3400,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "poster": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: we draw one."
           },
           "startsAt": {
             "type": "string",
@@ -3308,6 +3522,7 @@
           "available",
           "id",
           "name",
+          "poster",
           "startsAt",
           "endsAt",
           "status",
@@ -3469,6 +3684,18 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          },
+          "posterId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays."
           },
           "description": {
             "type": "string",
@@ -3665,6 +3892,29 @@
           }
         },
         "required": []
+      },
+      "NewPicture": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10485760,
+            "description": "The size of the file, exactly."
+          }
+        },
+        "required": [
+          "type",
+          "bytes"
+        ]
       },
       "NewVenue": {
         "type": "object",
@@ -4475,6 +4725,180 @@
           "upcoming",
           "payouts",
           "elsewhere"
+        ]
+      },
+      "Picture": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "width": {
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "width",
+                "url"
+              ]
+            },
+            "description": "WebP, the smallest first, and none wider than the picture you sent."
+          },
+          "shareUrl": {
+            "type": "string",
+            "description": "JPEG of 1200 by 630, for the preview of a shared link."
+          }
+        },
+        "required": [
+          "id",
+          "width",
+          "height",
+          "sizes",
+          "shareUrl"
+        ]
+      },
+      "PictureFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "checking",
+              "ready",
+              "refused"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "missing",
+                  "not_a_picture",
+                  "too_many_pixels",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused. After `failed` the same file may work."
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once it is `ready`."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "problem",
+          "picture"
+        ]
+      },
+      "PictureToSend": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "checking",
+              "ready",
+              "refused"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "missing",
+                  "not_a_picture",
+                  "too_many_pixels",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused. After `failed` the same file may work."
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once it is `ready`."
+          },
+          "upload": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "url",
+              "headers",
+              "expiresAt"
+            ],
+            "description": "Good for this one file, until `expiresAt`."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "problem",
+          "picture",
+          "upload"
         ]
       },
       "Problem": {

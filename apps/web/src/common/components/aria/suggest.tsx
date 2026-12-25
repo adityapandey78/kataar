@@ -142,7 +142,7 @@ const Suggested = ({ groups, onChoose }: { groups: SuggestionGroup[]; onChoose(h
 );
 
 function Face({ Icon, poster }: Suggestion) {
-  if (poster) return <Poster seed={poster} className="h-12 w-10 shrink-0" />;
+  if (poster) return <Poster {...poster} className="h-12 w-10 shrink-0" />;
   return <span className="grid w-10 shrink-0 place-items-center">{Icon && <Icon className="size-5" />}</span>;
 }
 
