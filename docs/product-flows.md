@@ -19,7 +19,7 @@ belongs to them: the business tools, part 3 of Phase 4.
   the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
   beside it as text. A house with more places than strokes is drawn in proportion. In the organizer app it stands up once, when it arrives.
 - **The line picture** (2.4.2) is made of the same strokes, for buyers who wait. It is no chart: each stroke is a person ahead of them.
-- **The category drawing** is their third use: a skyline for music, a ridge for outdoors, above the list of one category on Explore. It means nothing and says nothing to a screen reader. Never beside a number, and never on an event, an order or in the waiting room.
+- **The category drawing** is their third use: a sound level for music, a ridge for outdoors, above the list of one category on Explore. It moves into its shape once, the way that thing does. It means nothing and says nothing to a screen reader. Never beside a number, and never on an event, an order or in the waiting room.
 - **Words:** the interface says **event** on both sides, because it now covers workshops and matches too. Change "show" to "event" (the noun
   only) wherever a screen still says it. Addresses stay as they are: `/dashboard/shows`.
 - **Words for waiting:** the **waiting room** is the feature, the **line** the order in it, a **turn** the time to choose. Never queue, slot or admission.
