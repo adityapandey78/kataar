@@ -17,6 +17,7 @@ import { AuthModule } from '@/modules/auth/auth.module.js';
 import { CatalogModule } from '@/modules/catalog/catalog.module.js';
 import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
 import { DiscoverModule } from '@/modules/discover/discover.module.js';
+import { GreetingsModule } from '@/modules/greetings/greetings.module.js';
 import { HealthModule } from '@/modules/health/health.module.js';
 import { PaymentsModule } from '@/modules/payments/payments.module.js';
 import { MediaModule } from '@/modules/media/media.module.js';
@@ -46,6 +47,7 @@ import { OpenApiController } from '@/openapi/openapi.controller.js';
     HealthModule,
     MediaModule,
     CatalogModule,
+    GreetingsModule,
     PaymentsModule,
     CheckoutModule,
     PayoutsModule,

@@ -38,6 +38,7 @@ import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules
 import { venueWords } from '@/modules/shows/helpers/visit-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { usePictureUpload, usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
+import { useVideoUpload } from '@/modules/shows/hooks/use-video-upload';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
 import type { StepProps } from '@/modules/shows/types';
 import { changeShow, createShow, createVenue, fetchVenues, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
@@ -132,9 +133,10 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
   const eventDirty = JSON.stringify(form) !== JSON.stringify(initial);
   const change: StepProps['change'] = (part) => setForm((current) => ({ ...current, ...(typeof part === 'function' ? part(current) : part) }));
   const upload = usePictureUpload((poster) => change({ poster }));
+  const film = useVideoUpload((video) => change({ video }));
   const changePeople = (next: (now: PeopleForm) => PeopleForm) => setForm((current) => ({ ...current, people: next(current.people) }));
   const pictures = usePictureUploads((key, picture) => changePeople((now) => withPicture(now, key, picture)));
-  const onTheWay = upload.progress !== null || pictures.onTheWay;
+  const onTheWay = upload.progress !== null || film.progress !== null || pictures.onTheWay;
   const guard = useLeaveGuard(eventDirty || venueDirty || onTheWay);
 
   // The address may ask for a step that cannot be shown yet. Left alone, it would jump there once it can.
@@ -281,7 +283,7 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
-          {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} people={<PeopleFields people={form.people} pictures={pictures} errors={errors} onChange={changePeople} leaveField={leaveField} />} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} film={film} people={<PeopleFields people={form.people} pictures={pictures} errors={errors} onChange={changePeople} leaveField={leaveField} />} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
           {step === 'venue' && <VenueHint event={eventKindOf(form)} />}
           {step === 'venue' && (
             <VenueStep
@@ -366,6 +368,11 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
         {step === 'review' && (upload.progress ?? upload.error) && (
           <output className="mt-8 block text-lg">
             {upload.progress ? 'Your poster is still on its way. You can save as soon as it is here.' : 'Your poster did not arrive. Choose it again under Details, or go on without it.'}
+          </output>
+        )}
+        {step === 'review' && (film.progress ?? film.error) && (
+          <output className="mt-8 block text-lg">
+            {film.progress ? 'Your video is still on its way. You can save as soon as it is ready.' : 'Your video did not arrive. Choose it again under Details, or go on without it.'}
           </output>
         )}
         {step === 'review' && pictures.onTheWay && <output className="mt-8 block text-lg">A picture for the names on stage is still on its way. You can save as soon as it is here.</output>}

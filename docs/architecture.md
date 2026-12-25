@@ -14,7 +14,7 @@ common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ storage/ validation/ webhooks/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, trust, webhooks, wishes
+modules/<area>/        account, audit, auth, catalog, checkout, discover, greetings, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, trust, webhooks, wishes
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
@@ -22,7 +22,7 @@ modules/<area>/        account, audit, auth, catalog, checkout, discover, health
   domain/              business rules as plain functions: no framework, database or network
   dto/ guards/ decorators/ helpers/ providers/
 openapi/               the public API described in types the compiler checks against the controllers
-worker/                outbox relay, emails, webhooks to organizers, the check of pictures and places that came back, the second process
+worker/                outbox relay, emails, webhooks to organizers, the check of pictures, the making of videos and places that came back, the second process
 operator/              what those commands do, with the services of the modules
 ```
 
@@ -39,7 +39,7 @@ common/                shared by several modules
     controls.tsx       lists, calendars, menus and explanations: import them from here
     aria/              what they are made of. The only place that may import React Aria
   constants/ helpers/ hooks/ services/ types/
-modules/<area>/        landing, explore, store, event, checkout, tickets, auth, dashboard, shows, orders, money, team, settings, docs
+modules/<area>/        landing, explore, store, event, greeting, checkout, tickets, auth, dashboard, shows, orders, money, team, settings, docs
   pages/               one per route: owns data, session, timers and navigation
   components/          what it looks like; no fetching
   helpers/             plain functions
@@ -99,9 +99,10 @@ flowchart LR
   rooms --> store & inventory & shield & auth
   store --> checkout & inventory & tickets & auth & discover & trust
   checkout --> inventory & ledger & payments & auth
-  catalog --> rooms & checkout & inventory & media & trust & auth
+  catalog --> rooms & checkout & inventory & media & greetings & trust & auth
   inventory --> tickets & shield & auth
   media --> auth
+  greetings --> media & auth
   audit --> auth
   account --> auth & tickets
   sales --> discover & shield & auth
@@ -144,7 +145,9 @@ flowchart LR
   `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. So does `wishes`, over the same few: when Explore is crowded, Save and "Tell me" may be answered with 503 as well. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
 - What a person keeps for later (`wishes`) belongs to them and to no organization. `TenantDb.asBuyer` shows and changes one person's rows, and an organization's own transaction sees none of them, also for its own events.
   `TenantDb.asKataar` sees `ticket_waits` for what people asked Kataar to do: in the worker, for the link that stops the mails, when somebody is put on the list, and for the rounded number an organizer reads in `sales`.
-- Three exceptions. The first: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
+- A greeting (`greetings`) belongs to a performer in `event_people`. Before `catalog` takes somebody off that list it has `GreetingsService.leave` end their link and delete their video, in the same transaction.
+- Three exceptions. The first: the worker finishes what `media` begins. It writes `media_files`, `media_queue` and `video_queue`, because a picture is checked and drawn anew, and a video made anew, outside the process that sells tickets. It starts `ffmpeg` for that,
+  the only other program that anything of ours starts (`worker/helpers/run-program.ts`), and tells the API through Valkey once a minute that it can.
 - The second: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
 - The third: the worker tells the people in `ticket_waits` that places of a sold out event came back, and notes there who has been told. It is the only one that looks, so nothing is written while tickets are held or given back.
 - **Kataar's own decisions have no route.** Whoever may decide about every organizer works on the server, with `pnpm operator`. So there is no account whose password would open all of them.

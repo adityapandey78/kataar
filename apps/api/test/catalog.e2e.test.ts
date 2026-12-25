@@ -200,6 +200,23 @@ describe('catalog: venues and events (e2e)', () => {
       expect(await ownerQuery('select 1 from media_queue where file_id = $1', [file!.id])).toEqual([]);
     });
 
+    it('keeps the video of a draft too, with what is said in it', async () => {
+      const venue = await createVenue();
+      const { id } = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
+      const [file] = await ownerQuery<{ id: string }>(
+        "insert into media_files (org_id, kind, status, published_as, width, height, seconds, created_at) values ($1, 'video', 'ready', gen_random_uuid(), 640, 360, 5, now()) returning id",
+        [organizer.orgId],
+      );
+      await ownerQuery("update events set video_id = $1, video_words = 'See you there.' where id = $2", [file!.id, id]);
+      const video = async () => (await ownerQuery('select video_id, video_words from events where id = $1', [id]))[0];
+
+      expect((await organizer.api('PUT', `/v1/events/${id}`, eventFor(venue, { videoId: null, videoWords: null }))).statusCode).toBe(200);
+      expect(await video()).toEqual({ video_id: file!.id, video_words: 'See you there.' });
+      expect((await organizer.api('PUT', `/v1/events/${id}/video`, { videoId: null, words: null })).statusCode).toBe(200);
+      expect(await video()).toEqual({ video_id: null, video_words: null });
+      expect(await ownerQuery('select 1 from video_queue where file_id = $1', [file!.id])).toHaveLength(1);
+    });
+
     it('creates a draft event that prices every section', async () => {
       const venue = await createVenue();
       const res = await organizer.api('POST', '/v1/events', eventFor(venue));

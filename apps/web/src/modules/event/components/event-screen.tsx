@@ -21,6 +21,7 @@ import type { EventScreenProps } from '@/modules/event/types';
 import { About } from '@/modules/event/components/about';
 import { DateTickets } from '@/modules/event/components/date-tickets';
 import { EventFacts, EventFrame } from '@/modules/event/components/event-frame';
+import { EventVideos } from '@/modules/event/components/event-videos';
 import { GoodToKnow } from '@/modules/event/components/good-to-know';
 import { OnStage, SupportedBy } from '@/modules/event/components/on-stage';
 import { Opening } from '@/modules/event/components/opening';
@@ -166,6 +167,7 @@ export function EventScreen(props: EventScreenProps) {
         {showsOpening && <Opening {...props} error={whileWaiting} soldOut={soldOut} choosing={selection.count > 0 || hasMost} onLook={lookAtSeats} />}
         {/* Nobody whose turn has come should have to get past it to the seats */}
         {room === null && about}
+        {room === null && <EventVideos event={event} />}
 
         {off && <Cancelled {...props} />}
         {over && <Over {...props} had={over.had} />}
@@ -230,6 +232,7 @@ export function EventScreen(props: EventScreenProps) {
           </div>
         )}
         {room !== null && about}
+        {room !== null && <EventVideos event={event} />}
         <GoodToKnow event={event} />
         <SupportedBy sponsors={event.sponsors} />
         <Seller store={{ name: storeName, slug: storeSlug }} seller={event.seller} />

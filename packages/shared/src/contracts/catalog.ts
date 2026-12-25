@@ -6,6 +6,7 @@ import type { Picture } from './media.ts';
 import type { EventPeople } from './people.ts';
 import type { Coordinates, Gate } from './place.ts';
 import type { Placement, Stage } from './seat-map.ts';
+import type { ShownVideo } from './video.ts';
 import type { Visit } from './visit.ts';
 
 /** An organizer's own venues, to choose from. */
@@ -60,6 +61,7 @@ export interface EventSetup extends EventPeople, Visit {
   name: string;
   /** Null: we draw one. */
   poster: Picture | null;
+  video: ShownVideo | null;
   description: string | null;
   category: EventCategory;
   /** Null: it never said, or none of ours fits. */

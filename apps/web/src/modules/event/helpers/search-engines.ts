@@ -5,6 +5,7 @@ import { eventDays } from '@/common/helpers/event-days';
 import { formatFrom } from '@/common/helpers/format';
 
 type Details = Json<EventDetails>;
+type Shown = NonNullable<Details['video']>;
 
 /** Under the name, where somebody sends the link to a friend: when, where and from what price. */
 export function eventInOneLine(event: Details): string {
@@ -45,6 +46,7 @@ export function eventData(event: Details, store: { name: string; slug: string })
     performer: orNothing(event.performers.map((one) => ({ '@type': 'PerformingGroup', name: one.name }))),
     sponsor: orNothing(event.sponsors.map((one) => ({ '@type': 'Organization', name: one.name, url: one.link ?? undefined }))),
     organizer: { '@type': 'Organization', name: store.name, url: `${WEB_URL}/${store.slug}` },
+    subjectOf: videosOf(event),
     offers:
       event.status === 'on_sale' && cheapest && dearest
         ? { '@type': 'AggregateOffer', url, priceCurrency: cheapest.currency, lowPrice: inUnits(cheapest), highPrice: inUnits(dearest), validFrom: at(event.salesOpenAt) }
@@ -54,6 +56,27 @@ export function eventData(event: Details, store: { name: string; slug: string })
   return JSON.stringify(data).replaceAll('<', '\\u003c');
 }
 
+/** What can be played on the page. */
+function videosOf({ name, video, greetings }: Details) {
+  const all = [...(video ? [aboutVideo(video, name)] : []), ...(greetings ?? []).map((greeting) => aboutVideo(greeting.video, `${greeting.performer} greets the guests of ${name}`))];
+  return orNothing(all);
+}
+
+const aboutVideo = ({ id, url, stillUrl, width, height, seconds, words }: Shown, name: string) => ({
+  '@type': 'VideoObject',
+  name,
+  description: words ?? name,
+  thumbnailUrl: [stillUrl],
+  contentUrl: url,
+  uploadDate: madeAt(id),
+  duration: `PT${seconds}S`,
+  width,
+  height,
+  transcript: words ?? undefined,
+});
+
+/** Our ids begin with the moment they were made (UUID version 7), and search engines leave a video out that has no date. */
+const madeAt = (id: string) => new Date(Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16)).toISOString();
 const orNothing = <T>(list: T[]) => (list.length > 0 ? list : undefined);
 
 /** 2027-01-10T19:30:00+05:30: the time on the clock of the venue. */

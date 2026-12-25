@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Module, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { Admin } from '@platformatic/kafka';
+import { ValkeyModule } from '@/common/cache/valkey.module.js';
 import { ClockModule } from '@/common/clock/clock.js';
 import { DbModule } from '@/common/db/db.module.js';
 import { BOOKING_EVENTS_TOPIC } from '@/common/events/domain-events.js';
@@ -9,10 +10,12 @@ import { ConfigModule } from '@/config/config.module.js';
 import { ENV, type Env } from '@/config/env.js';
 import { retryUntilDone } from '@/worker/helpers/until-stopped.js';
 import { BookingEmails } from '@/worker/services/booking-emails.js';
+import { FileQueue } from '@/worker/services/file-queue.js';
 import { MailSender } from '@/worker/services/mail-sender.js';
 import { OutboxRelay } from '@/worker/services/outbox-relay.js';
 import { PictureChecker } from '@/worker/services/picture-checker.js';
 import { PlacesBack } from '@/worker/services/places-back.js';
+import { VideoChecker } from '@/worker/services/video-checker.js';
 import { WebhookFanOut } from '@/worker/services/webhook-fan-out.js';
 import { WebhookSender } from '@/worker/services/webhook-sender.js';
 import { WebhookTransport } from '@/worker/services/webhook-transport.js';
@@ -31,14 +34,15 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
     private readonly webhookFanOut: WebhookFanOut,
     private readonly webhookSender: WebhookSender,
     private readonly pictures: PictureChecker,
+    private readonly videos: VideoChecker,
     private readonly mails: MailSender,
     private readonly placesBack: PlacesBack,
   ) {}
 
   onApplicationBootstrap(): void {
     const { signal } = this.stopping;
-    // Pictures and our own mails do not wait for Kafka
-    this.running = Promise.all([this.followSales(signal), this.pictures.run(signal), this.mails.run(signal), this.placesBack.run(signal)]);
+    // Pictures, videos and our own mails do not wait for Kafka
+    this.running = Promise.all([this.followSales(signal), this.pictures.run(signal), this.videos.run(signal), this.mails.run(signal), this.placesBack.run(signal)]);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -67,5 +71,5 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
   }
 }
 
-@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule, StorageModule], providers: [OutboxRelay, BookingEmails, MailSender, PictureChecker, PlacesBack, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
+@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule, StorageModule, ValkeyModule], providers: [OutboxRelay, BookingEmails, FileQueue, MailSender, PictureChecker, PlacesBack, VideoChecker, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
 export class WorkerModule {}

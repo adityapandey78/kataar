@@ -9,7 +9,8 @@ export type Command =
   | { name: 'not-yet'; store: string; reason: string }
   | { name: 'off-explore' | 'stop'; eventId: string; reason: string }
   | { name: 'take-picture'; eventId: string; of: string }
-  | { name: 'on-explore' | 'open' | 'take-poster' | 'pick' | 'unpick'; eventId: string }
+  | { name: 'take-greeting'; eventId: string; greetingId: string }
+  | { name: 'on-explore' | 'open' | 'take-poster' | 'take-video' | 'pick' | 'unpick'; eventId: string }
   | { name: 'move'; eventId: string; type: EventType }
   | { name: 'answer'; reportId: string; answer: ReportAnswer; text: string | null };
 
@@ -23,6 +24,8 @@ pnpm operator stop <event> "<why>"                  nobody can buy, its money st
 pnpm operator open <event>                          the end of that
 pnpm operator take-poster <event>                   the drawn poster again
 pnpm operator take-picture <event> "<name>"         no picture next to that performer or sponsor. Also takes the id of the entry
+pnpm operator take-video <event>                    no video of the organizer any more
+pnpm operator take-greeting <event> <greeting>      the same for the greeting of one performer
 pnpm operator move <event> <type>                   such as: move <event> treks
 pnpm operator pick <event>                          onto the shelf "Picked by Kataar", with all dates on sale. Again for dates added since. Never for money
 pnpm operator unpick <event>
@@ -52,11 +55,14 @@ export function readCommand([name, about = '', ...rest]: string[]): Command | nu
     case 'on-explore':
     case 'open':
     case 'take-poster':
+    case 'take-video':
     case 'pick':
     case 'unpick':
       return isEvent && !words ? { name, eventId: about } : null;
     case 'take-picture':
       return isEvent && words ? { name, eventId: about, of: words } : null;
+    case 'take-greeting':
+      return isEvent && UUID.test(words) ? { name, eventId: about, greetingId: words } : null;
     case 'move': {
       const type = EVENT_TYPES.find((one) => one === words);
       return isEvent && type ? { name, eventId: about, type } : null;

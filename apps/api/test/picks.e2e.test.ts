@@ -6,6 +6,7 @@ import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
+import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 import { ReportsService } from '@/modules/trust/services/reports.service.js';
 import { readCommand } from '@/operator/domain/command.js';
@@ -72,7 +73,7 @@ describe('picked by Kataar (e2e)', () => {
     anyone = new Client(t.http);
     const the = <T>(service: new (...args: never[]) => T) => t.app.get<T>(service, { strict: false });
     kataar = the(RulingsService);
-    operator = new OperatorService(t.app.get(DB), testEnv(), the(TenantDb), the(ChecksService), the(ReportsService), kataar, the(FiguresService), t.clock);
+    operator = new OperatorService(t.app.get(DB), testEnv(), the(TenantDb), the(ChecksService), the(ReportsService), kataar, the(GreetingsService), the(FiguresService), t.clock);
     for (let i = 0; i < 9; i++) organizers.push(await createOrganizer(t, `picked-${i}`));
     await approve(...organizers);
   });

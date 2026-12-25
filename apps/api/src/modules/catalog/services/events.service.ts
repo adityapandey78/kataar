@@ -13,8 +13,9 @@ import { agesOf, assertCanChange, assertGuessFits, assertNoneStopped, assertNotO
 import { alongWith, assertDatesFit, assertFitInOneGo, assertHasDates, assertIsDate, assertPassFits, isSameTime, type SharedSection } from '@/modules/catalog/domain/series.js';
 import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
-import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { saidIn } from '@/modules/catalog/dto/visit.dto.js';
+import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
+import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
@@ -29,6 +30,7 @@ export class EventsService {
     private readonly tenantDb: TenantDb,
     private readonly setups: SetupsService,
     private readonly posters: PostersService,
+    private readonly videos: EventVideosService,
     private readonly people: PeopleService,
     private readonly inventory: InventoryService,
     private readonly rooms: RoomsService,
@@ -46,10 +48,11 @@ export class EventsService {
       const seriesId = input.passFor === undefined ? null : await this.seriesOf(tx, input.passFor);
       const { limits, capacity } = await checkPricing(tx, input);
       const poster = await this.posters.columnsFor(tx, input.posterId ?? null);
+      const video = await this.videos.columnsFor(tx, input.videoId ?? null, input.videoWords ?? null);
       const ofSeries = seriesId === null ? {} : { id: idIn(seriesId), seriesId, isPass: true };
-      const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields, ...poster, capacity, ...ofSeries }).returning({ id: events.id }));
+      const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields, ...poster, ...video, capacity, ...ofSeries }).returning({ id: events.id }));
       await priceSections(tx, orgId, id, input.ticketTypes, limits);
-      await this.people.replace(tx, orgId, [id], input);
+      await this.people.replace(tx, principal, [id], input);
       await this.setups.record(tx, principal, 'event.created', id);
       if (input.moreDates?.length) await this.add(tx, principal, id, input.moreDates);
       return this.setups.find(tx, id);
@@ -76,8 +79,9 @@ export class EventsService {
         if (one !== event) this.checkTimes(its, endIsGuess);
         // Left out by whoever does not know of it, it stays as it is: a private event does not get on Explore by that
         await tx.update(events).set({ ...fields, ...its, endIsGuess, capacity, onExplore: input.onExplore ?? one.onExplore }).where(eq(events.id, one.id));
-        // With the storage off a form sees no poster. What it sends back is not a wish to take it off
+        // With the storage off a form sees no poster and no video. What it sends back is not a wish to take them off
         if (input.posterId !== undefined && (input.posterId !== null || this.storage.isOn)) await this.posters.replace(tx, orgId, one.id, input.posterId);
+        if (input.videoId !== undefined && (input.videoId !== null || this.storage.isOn)) await this.videos.replace(tx, orgId, one.id, input.videoId, input.videoWords ?? null);
         await this.setups.record(tx, principal, 'event.updated', one.id);
       }
       const along = drafts.map(({ id }) => id);
@@ -85,7 +89,7 @@ export class EventsService {
       await tx.delete(ticketTypes).where(inArray(ticketTypes.eventId, [eventId, ...along]));
       await priceSections(tx, orgId, eventId, input.ticketTypes, limits);
       await copyPrices(tx, eventId, along);
-      await this.people.replace(tx, orgId, [eventId, ...along], input);
+      await this.people.replace(tx, principal, [eventId, ...along], input);
       await this.checkSeries(tx, event.seriesId);
       if (input.moreDates?.length) await this.add(tx, principal, eventId, input.moreDates);
       return this.setups.find(tx, eventId);

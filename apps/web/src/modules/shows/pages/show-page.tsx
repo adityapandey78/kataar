@@ -42,6 +42,7 @@ import { RoomPanel } from '@/modules/shows/components/room-panel';
 import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
 import { TypePanel } from '@/modules/shows/components/type-panel';
+import { ShowVideos } from '@/modules/shows/pages/show-videos';
 import { VisitPanel } from '@/modules/shows/components/visit-panel';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
@@ -216,6 +217,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           {!draft && <PosterPanel event={show} mayChange={mayChange} asked={asked.poster} onSave={(picture) => which.ask((dates) => changePoster(show.id, picture?.id ?? null, dates)).then(reloadAll)} />}
           {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={mayChange} asked={asked.about} onSave={(words) => which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)} />}
           {!draft && <PeoplePanel name={show.name} event={sales} mayChange={mayChange} onSave={(people, seen) => which.ask((dates) => changePeople(show.id, seen, people, dates)).finally(reloadAll)} />}
+          {can('catalog.write') && <ShowVideos show={show} performers={sales.performers} mayChange={mayChange} hasEnded={Boolean(state && hasEnded(state))} ask={which.ask} />}
           {!draft && <TypePanel name={show.name} event={sales} mayChange={mayChange} asked={asked.type} onSave={(kind) => which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)} />}
           {!draft && <VisitPanel name={show.name} event={sales} mayChange={mayChange} asked={(asked.level ?? 0) + (asked.weather ?? 0)} onSave={(visit) => which.ask((dates) => changeVisit(show.id, visit, dates)).then(reloadAll)} />}
           {!draft && <RulesPanel name={show.name} event={sales} mayChange={mayChange} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)} />}

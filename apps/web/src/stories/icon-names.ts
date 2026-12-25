@@ -10,7 +10,7 @@ export const MEANINGS: Readonly<Record<string, Partial<Record<IconName, string>>
   Actions: {
     Plus: 'Create, add, zoom in, one more',
     Minus: 'Zoom out, one fewer',
-    Whole: 'All of them',
+    Whole: 'All of them, full screen',
     Cross: 'Close, clear, taken',
     Tick: 'Copied, chosen',
     Back: 'Back to a list',
@@ -34,6 +34,8 @@ export const MEANINGS: Readonly<Record<string, Partial<Record<IconName, string>>
     Swap: 'Switch side or organization',
     Leave: 'Sign out',
     Bell: 'Ring when it is my turn',
+    Play: 'Play a video',
+    Pause: 'Pause it',
     SoundOn: 'Sound is on',
     SoundOff: 'Sound is off',
   },

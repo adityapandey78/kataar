@@ -1,12 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, eq, isNull, lte, not, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, not, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { paidFor } from '@/common/db/booking-payment.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
+import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
 import { ticketsInHold, waiting } from '@/common/db/hold-size.js';
-import { bookings, checkouts, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, ticketWaits, user, venues } from '@/common/db/schema/index.js';
+import { bookings, checkouts, eventGreetings, eventPeople, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, ticketWaits, user, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
@@ -120,12 +121,13 @@ export class MailSender {
             .from(events)
             .innerJoin(venues, eq(venues.id, events.venueId))
             .where(eq(events.id, eventId));
+    const videos = reportId === null || eventId === null ? { ofEvent: false, greetings: [] } : await videosOf(tx, eventId);
     const [report] = reportId === null ? [] : await tx.select().from(eventReports).where(eq(eventReports.id, reportId));
     const about = userId === null || eventId === null ? null : { eventId, userId };
     const holder = about && (await ticketsFor(tx, about));
     const waiter = about && kind === 'waiter.places_back' ? await this.placesFor(tx, about, queued.tries === 1) : null;
     // Strangers and organizers chose these words, and beside them stand links and commands of ours
-    return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, holder, waiter, report: report ? plain(report) : null };
+    return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, videos: { ...videos, greetings: videos.greetings.map(plain) }, holder, waiter, report: report ? plain(report) : null };
   }
 
   /**
@@ -175,6 +177,13 @@ async function addresses(tx: Tx, { kind, orgId, userId }: Queued, { report }: To
       return [owners.map(({ email }) => email).join(', ') || null, us];
     }
   }
+}
+
+async function videosOf(tx: Tx, eventId: string): Promise<Told['videos']> {
+  const [event] = await tx.select({ id: events.id, seriesId: events.seriesId, videoId: events.videoId }).from(events).where(eq(events.id, eventId));
+  if (!event) return { ofEvent: false, greetings: [] };
+  const greetings = await tx.select({ id: eventGreetings.id, performer: eventPeople.name }).from(eventGreetings).innerJoin(eventPeople, isFrom).where(and(greetingsOf(tx, event), isNotNull(eventGreetings.shownAt)));
+  return { ofEvent: event.videoId !== null, greetings };
 }
 
 /** Null for somebody who has none left. The money is all that they paid, booking fee included. */

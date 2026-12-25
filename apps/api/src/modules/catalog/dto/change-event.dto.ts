@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MIN_AGE } from '@kataar/shared';
+import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_VIDEO_WORDS, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 import { EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
@@ -43,6 +43,20 @@ export class ChangePosterDto {
   @ValidateIf((body: ChangePosterDto) => body.pictureId !== null)
   @IsUUID('all')
   pictureId!: string | null;
+}
+
+export class ChangeVideoDto {
+  /** Null takes it off. */
+  @ValidateIf((body: ChangeVideoDto) => body.videoId !== null)
+  @IsUUID('all')
+  videoId!: string | null;
+
+  /** What is said in it. Null: nothing, or nobody wrote it down. */
+  @ValidateIf((body: ChangeVideoDto) => body.words !== null)
+  @Trim()
+  @IsString()
+  @Length(1, MAX_VIDEO_WORDS)
+  words!: string | null;
 }
 
 export class ChangeExploreDto {

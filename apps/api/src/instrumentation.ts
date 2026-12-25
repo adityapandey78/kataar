@@ -3,6 +3,7 @@
 import { register } from 'node:module';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { holdsSecret } from '@/common/http/secret-paths.js';
 import { WEBHOOK_USER_AGENT } from '@/common/webhooks/user-agent.js';
 
 // ESM modules can only be patched through a loader hook.
@@ -12,8 +13,11 @@ const sdk = new NodeSDK({
   instrumentations: [
     getNodeAutoInstrumentations({
       '@opentelemetry/instrumentation-fs': { enabled: false },
-      // An organizer's webhook address may hold a token, which has no place in a trace
-      '@opentelemetry/instrumentation-http': { ignoreOutgoingRequestHook: ({ headers }) => !!headers && 'user-agent' in headers && headers['user-agent'] === WEBHOOK_USER_AGENT },
+      // An organizer's webhook address may hold a token, and the link of a performer is one. They have no place in a trace
+      '@opentelemetry/instrumentation-http': {
+        ignoreIncomingRequestHook: ({ url }) => holdsSecret(url),
+        ignoreOutgoingRequestHook: ({ headers }) => !!headers && 'user-agent' in headers && headers['user-agent'] === WEBHOOK_USER_AGENT,
+      },
     }),
   ],
 });

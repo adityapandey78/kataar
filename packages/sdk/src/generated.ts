@@ -23,6 +23,10 @@ export interface ChangedEvent {
   name: string;
   /** A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays. */
   posterId?: string | null;
+  /** A video that is `ready`. Null: none. Left out of a change: it stays. */
+  videoId?: string | null;
+  /** What is said in the video, for whoever cannot hear it. */
+  videoWords?: string | null;
   description?: string;
   /** Decides the category, and where buyers find the event. */
   type?: EventType;
@@ -190,6 +194,7 @@ export interface Event {
   name: string;
   /** Null: we draw one. */
   poster: Picture | null;
+  video: ShownVideo | null;
   description: string | null;
   category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   type: EventType | null;
@@ -320,6 +325,40 @@ export interface EventRow {
 /** More are added over time. */
 export type EventType = 'film-and-pop' | 'indie-and-rock' | 'hip-hop' | 'electronic' | 'indian-classical' | 'ghazal-and-sufi' | 'folk-music' | 'jazz-and-blues' | 'devotional' | 'jams-and-karaoke' | 'club-nights' | 'themed-parties' | 'quiz-and-game-nights' | 'social-mixers' | 'stand-up' | 'comedy-open-mics' | 'improv-and-sketch' | 'plays' | 'musicals' | 'childrens-theatre' | 'magic-and-circus' | 'folk-theatre' | 'classical-and-folk-dance' | 'contemporary-dance' | 'social-dance' | 'matches' | 'match-screenings' | 'runs-and-rides' | 'tournaments' | 'treks' | 'camping' | 'water-sports' | 'adventure-sports' | 'nature-walks' | 'walks-and-day-trips' | 'garba' | 'holi' | 'new-year' | 'christmas' | 'celebrations' | 'music-festivals' | 'food-festivals' | 'fairs-and-markets' | 'fan-events' | 'art-and-book-festivals' | 'art-and-craft' | 'cooking' | 'photo-film-and-writing' | 'music-and-dance-classes' | 'yoga-and-wellness' | 'business-and-tech' | 'childrens-camps' | 'supper-clubs' | 'tastings' | 'feasts' | 'lectures' | 'poetry-and-storytelling' | 'conferences' | 'meetups' | 'art-and-photography' | 'immersive-shows' | 'trade-fairs';
 
+export interface Greeting {
+  id: string;
+  /** Of the `performers` of the event it was asked for. */
+  performerId: string;
+  performer: string;
+  /** `asked`: the link is out. `preparing`: a video came, and we make it ready. `arrived`: look at it. `shown`: buyers see it. `refused`: preparing it took too long, and the link is used up. */
+  state: 'asked' | 'preparing' | 'arrived' | 'shown' | 'refused';
+  /** Null once a video came through the link. */
+  linkExpiresAt: string | null;
+  /** Once it is there. */
+  video: ShownVideo | null;
+  /** Every date of the series shows it. */
+  onAllDates: boolean;
+  createdAt: string;
+}
+
+export interface GreetingToSend {
+  id: string;
+  /** Of the `performers` of the event it was asked for. */
+  performerId: string;
+  performer: string;
+  /** `asked`: the link is out. `preparing`: a video came, and we make it ready. `arrived`: look at it. `shown`: buyers see it. `refused`: preparing it took too long, and the link is used up. */
+  state: 'asked' | 'preparing' | 'arrived' | 'shown' | 'refused';
+  /** Null once a video came through the link. */
+  linkExpiresAt: string | null;
+  /** Once it is there. */
+  video: ShownVideo | null;
+  /** Every date of the series shows it. */
+  onAllDates: boolean;
+  createdAt: string;
+  /** Give it to the performer. It takes one video, for seven days, and this is the only answer that has it. */
+  link: string;
+}
+
 export interface Hold {
   id: string;
   eventId: string;
@@ -343,6 +382,10 @@ export interface NewEvent {
   name: string;
   /** A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays. */
   posterId?: string | null;
+  /** A video that is `ready`. Null: none. Left out of a change: it stays. */
+  videoId?: string | null;
+  /** What is said in the video, for whoever cannot hear it. */
+  videoWords?: string | null;
   description?: string;
   /** Decides the category, and where buyers find the event. */
   type?: EventType;
@@ -492,6 +535,12 @@ export interface NewVenue {
     width: number;
     depth: number;
   };
+}
+
+export interface NewVideo {
+  type: 'video/mp4' | 'video/quicktime' | 'video/webm';
+  /** The size of the file, exactly. */
+  bytes: number;
 }
 
 export interface Order {
@@ -754,6 +803,19 @@ export interface SalesReport {
   }[];
 }
 
+export interface ShownVideo {
+  id: string;
+  width: number;
+  height: number;
+  seconds: number;
+  /** MP4 with H.264 and AAC, at most 1280 by 720 or the other way up. */
+  url: string;
+  /** WebP of the same size, to show until somebody presses play. */
+  stillUrl: string;
+  /** What is said in it. Null: nobody wrote it down. */
+  words: string | null;
+}
+
 export interface Venue {
   id: string;
   name: string;
@@ -806,6 +868,48 @@ export interface Venue {
     note: string | null;
     sectionIds: string[];
   }[];
+}
+
+export interface VideoFile {
+  id: string;
+  status: 'waiting' | 'checking' | 'ready' | 'refused';
+  /** Why it was refused: at most 60 seconds, and no more pictures than a minute of 4K has at 30 a second. After `failed` the same file may work, after `too_slow` it will not. */
+  problem: 'missing' | 'not_a_video' | 'too_long' | 'too_large' | 'too_slow' | 'failed' | null;
+  /** Once it is `ready`. */
+  video: {
+    id: string;
+    width: number;
+    height: number;
+    seconds: number;
+    /** MP4 with H.264 and AAC, at most 1280 by 720 or the other way up. */
+    url: string;
+    /** WebP of the same size, to show until somebody presses play. */
+    stillUrl: string;
+  } | null;
+}
+
+export interface VideoToSend {
+  id: string;
+  status: 'waiting' | 'checking' | 'ready' | 'refused';
+  /** Why it was refused: at most 60 seconds, and no more pictures than a minute of 4K has at 30 a second. After `failed` the same file may work, after `too_slow` it will not. */
+  problem: 'missing' | 'not_a_video' | 'too_long' | 'too_large' | 'too_slow' | 'failed' | null;
+  /** Once it is `ready`. */
+  video: {
+    id: string;
+    width: number;
+    height: number;
+    seconds: number;
+    /** MP4 with H.264 and AAC, at most 1280 by 720 or the other way up. */
+    url: string;
+    /** WebP of the same size, to show until somebody presses play. */
+    stillUrl: string;
+  } | null;
+  /** Good for this one file, until `expiresAt`. */
+  upload: {
+    url: string;
+    headers: Record<string, string>;
+    expiresAt: string;
+  };
 }
 
 export interface WebhookMessage {
@@ -903,6 +1007,31 @@ class Pictures {
   /** Read whether a picture is ready. */
   get(id: string, options?: RequestOptions): Promise<PictureFile> {
     return this.#client.request('GET', `/v1/pictures/${part(id)}`, { ...options });
+  }
+}
+
+class Videos {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /**
+   * Get an address to send a video to.
+   * As with a picture: send the file, say that it is sent, and read it until it is `ready`, which takes up to some minutes. Answers 503 `media.videos_off` where videos are switched off. A video that nothing shows is deleted after a day.
+   */
+  create(body: NewVideo, options?: RequestOptions): Promise<VideoToSend> {
+    return this.#client.request('POST', `/v1/videos`, { body, ...options });
+  }
+
+  /** Say that the file is sent, so that we prepare it. */
+  sent(id: string, options?: RequestOptions): Promise<VideoFile> {
+    return this.#client.request('POST', `/v1/videos/${part(id)}/sent`, { ...options });
+  }
+
+  /** Read whether a video is ready. */
+  get(id: string, options?: RequestOptions): Promise<VideoFile> {
+    return this.#client.request('GET', `/v1/videos/${part(id)}`, { ...options });
   }
 }
 
@@ -1078,6 +1207,22 @@ class Events {
     dates?: 'coming';
   } = {}, options?: RequestOptions): Promise<Event> {
     return this.#client.request('PUT', `/v1/events/${part(id)}/poster`, { body, query, ...options });
+  }
+
+  /**
+   * Change the video, also while on sale.
+   * With a video that is `ready`. The one before is deleted an hour later unless another event shows it.
+   */
+  changeVideo(id: string, body: {
+    /** Null takes it off. */
+    videoId: string | null;
+    /** What is said in it. Buyers read it under the video. */
+    words: string | null;
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/video`, { body, query, ...options });
   }
 
   /**
@@ -1394,6 +1539,48 @@ class Events {
   }
 }
 
+class Greetings {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /** List the greetings of performers for an event. */
+  list(id: string, options?: RequestOptions): Promise<{
+    greetings: Greeting[];
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/greetings`, { ...options });
+  }
+
+  /**
+   * Make a link through which a performer sends a video.
+   * They need no account. Buyers see the video only after you said so with `greetings.change`.
+   */
+  ask(id: string, body: {
+    /** One of the `performers` of the event. Buyers read their name beside the video, and whoever leaves the list takes the greeting along. */
+    performerId: string;
+  }, options?: RequestOptions): Promise<GreetingToSend> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/greetings`, { body, ...options });
+  }
+
+  /** Show a greeting to buyers, or not. */
+  change(id: string, body: {
+    /** Whether buyers see it. */
+    shown: boolean;
+    /** On every date of the series, and not only on the one it was asked for. */
+    onAllDates: boolean;
+    /** What is said in it. Buyers read it under the video. */
+    words: string | null;
+  }, options?: RequestOptions): Promise<Greeting> {
+    return this.#client.request('PUT', `/v1/greetings/${part(id)}`, { body, ...options });
+  }
+
+  /** Take a link back, or delete a greeting. */
+  remove(id: string, options?: RequestOptions): Promise<void> {
+    return this.#client.request('DELETE', `/v1/greetings/${part(id)}`, { ...options });
+  }
+}
+
 class Holds {
   readonly #client: Client;
   constructor(client: Client) {
@@ -1584,7 +1771,9 @@ class Reports {
 export class Kataar {
   readonly venues: Venues;
   readonly pictures: Pictures;
+  readonly videos: Videos;
   readonly events: Events;
+  readonly greetings: Greetings;
   readonly holds: Holds;
   readonly checkouts: Checkouts;
   readonly refunds: Refunds;
@@ -1596,7 +1785,9 @@ export class Kataar {
     const client = new Client(options);
     this.venues = new Venues(client);
     this.pictures = new Pictures(client);
+    this.videos = new Videos(client);
     this.events = new Events(client);
+    this.greetings = new Greetings(client);
     this.holds = new Holds(client);
     this.checkouts = new Checkouts(client);
     this.refunds = new Refunds(client);

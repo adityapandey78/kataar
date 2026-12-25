@@ -2,7 +2,7 @@
 const RESERVED_SLUGS = new Set([
   'about', 'account', 'activities', 'admin', 'api', 'app', 'artists', 'assets', 'billing', 'blog', 'buyers', 'categories',
   'checkout', 'cities', 'collections', 'contact', 'create', 'dashboard', 'demo', 'discover', 'docs', 'events', 'explore',
-  'favicon', 'festivals', 'forgot-password', 'help', 'home', 'icon', 'invitations', 'kataar', 'legal', 'login', 'logout',
+  'favicon', 'festivals', 'forgot-password', 'greeting', 'help', 'home', 'icon', 'invitations', 'kataar', 'legal', 'login', 'logout',
   'new', 'orders', 'organizer', 'organizers', 'outdoors', 'performers', 'picks', 'pricing', 'privacy', 'public',
   'reset-password', 'robots', 'scan', 'search', 'security', 'series', 'settings', 'shows', 'sign-in', 'sign-up', 'signin',
   'signup', 'sitemap', 'static', 'status', 'store', 'support', 'terms', 'tickets', 'venues', 'wallet', 'weekend', 'welcome',

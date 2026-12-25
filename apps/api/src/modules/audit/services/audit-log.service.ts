@@ -66,6 +66,9 @@ async function named(tx: Tx, rows: Row[]): Promise<AuditEntry[]> {
         return plain(shows.get(id));
       case 'venue':
         return plain(places.get(id));
+      case 'greeting':
+        // One that was taken away is gone too
+        return plain(said(row, 'performer'));
       case 'member':
         return plain(people.get(said(row, 'userId') ?? ''));
       case 'api_key':

@@ -19,6 +19,11 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: corepack enable pnpm
+      # Also what install scripts made, or each job would fetch ffmpeg from GitHub again
+      - uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
@@ -40,6 +45,10 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: corepack enable pnpm
+      - uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm --filter @kataar/web test:e2e --shard=${{ matrix.part }}/3

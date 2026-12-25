@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { type AnyPgColumn, bigint, boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Language, type Level, MAX_AGE, MIN_AGE, type Placement, SECTION_KINDS, type Setting, type Stage, type WeatherPlan } from '@kataar/shared';
 import { mediaFiles } from '@/common/db/schema/media.js';
@@ -122,6 +122,10 @@ export const events = pgTable(
     posterId: uuid('poster_id'),
     posterWidth: integer('poster_width'),
     posterHeight: integer('poster_height'),
+    /** Its size and length are in `media_files`: only the event's own page shows it. */
+    videoId: uuid('video_id'),
+    /** What is said in the video. */
+    videoWords: text('video_words'),
     description: text('description'),
     /** Follows from the type when there is one, and is stored so that lists can ask for it. */
     category: eventCategory('category').notNull().default('other'),
@@ -184,6 +188,7 @@ export const events = pgTable(
     index('events_venue_idx').on(table.venueId),
     index('events_series_idx').on(table.seriesId, table.startsAt).where(sql`${table.seriesId} is not null`),
     index('events_poster_idx').on(table.posterId).where(sql`${table.posterId} is not null`),
+    index('events_video_idx').on(table.videoId).where(sql`${table.videoId} is not null`),
     unique('events_org_id_unique').on(table.orgId, table.id),
     foreignKey({
       name: 'events_venue_same_org_fk',
@@ -200,6 +205,12 @@ export const events = pgTable(
       columns: [table.orgId, table.posterId],
       foreignColumns: [mediaFiles.orgId, mediaFiles.id],
     }),
+    foreignKey({
+      name: 'events_video_same_org_fk',
+      columns: [table.orgId, table.videoId],
+      foreignColumns: [mediaFiles.orgId, mediaFiles.id],
+    }),
+    check('events_words_of_video', sql`${table.videoId} is not null or ${table.videoWords} is null`),
     check('events_pass_of_series', sql`${table.seriesId} is not null or not ${table.isPass}`),
     check('events_capacity_positive', sql`${table.capacity} > 0`),
     check('events_poster_with_size', sql`num_nulls(${table.posterId}, ${table.posterWidth}, ${table.posterHeight}) in (0, 3)`),
@@ -228,6 +239,13 @@ export const visitOf = ({ level, included, notIncluded, bring, weather, openingH
 
 /** What the address of an event's poster is made of (`MediaStorage.picture`). */
 export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({ id: posterId, width: posterWidth, height: posterHeight });
+
+/** What of a video is in `media_files`. */
+export const videoFile = { id: mediaFiles.id, publishedAs: mediaFiles.publishedAs, width: mediaFiles.width, height: mediaFiles.height, seconds: mediaFiles.seconds };
+/** The same as `posterOf` for its video: asked of events with that beside them (`isItsVideo`). */
+export const videoOf = ({ videoWords }: typeof events) => ({ ...videoFile, words: videoWords });
+/** How that is beside them. Only what is ready: a video that Kataar took down is gone for everybody at once, whoever still names it. */
+export const isItsVideo = and(eq(mediaFiles.id, events.videoId), eq(mediaFiles.status, 'ready'));
 
 export const ticketTypes = pgTable(
   'ticket_types',

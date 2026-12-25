@@ -353,7 +353,7 @@ Planned 2026-12-24 at the owner's request, first as "Event page and search", the
 - **Release 1, what's on in your city:** 13 categories and 62 types, end times, search by several words, cities and suburbs, addresses that search engines keep, what a buyer has to know, posters, the city page,
   Kataar's yes for each organizer, reports, and a check that tells organizers what their listing lacks.
 - **Release 2, every weekend:** one event on many dates (treks, garba, a play's run), fewer places than the venue has, one date cancelled with refunds, performers and sponsors, Outdoors and Festivals.
-- **Then** the ticket batches and the videos below.
+- **Then** the ticket batches below. The videos are built (2026-12-25).
 - Listed is only what is sold or given away free on Kataar. No paid places in any list.
 - What was paid stands on every ticket, and events have an end (built 2026-12-24). Both have to come before Phase 6 and before any price can change.
 - Tickets on sale in batches: each with its price, its number, its opening and its end. Early bird is one of them.

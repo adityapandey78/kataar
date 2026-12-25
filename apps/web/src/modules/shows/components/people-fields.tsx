@@ -5,11 +5,12 @@ import { MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, M
 import { Field } from '@/common/components/field';
 import { Back, Trash } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import type { FileUpload } from '@/common/hooks/use-file-upload';
 import { PosterField } from '@/modules/shows/components/poster-field';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 import { changePerson, movePerson, newPerson, type PeopleForm, type PeopleKind, type PersonForm, putPersonBack, withoutPerson } from '@/modules/shows/helpers/people-form';
 import { personRemoved } from '@/modules/shows/helpers/says';
-import type { PictureUpload, PictureUploads } from '@/modules/shows/hooks/use-picture-upload';
+import type { PictureUploads } from '@/modules/shows/hooks/use-picture-upload';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 
 const LISTS = {
@@ -34,7 +35,13 @@ export function PeopleFields(props: Props) {
     <>
       <PeopleList kind="performers" {...props} />
       <PeopleList kind="sponsors" {...props} />
-      {performers.length + sponsors.length > 0 && <p className="text-[0.9375rem] leading-snug">Add only names and pictures you have permission to use, from the person or whoever speaks for them.</p>}
+      {performers.length + sponsors.length > 0 && (
+        <p className="text-[0.9375rem] leading-snug">
+          Add only names and pictures you have permission to use, from the person or whoever speaks for them.
+          {/* Nobody else can have sent one */}
+          {performers.some(({ id }) => id) && ' A performer who is removed takes their greeting along.'}
+        </p>
+      )}
     </>
   );
 }
@@ -110,7 +117,7 @@ interface PersonProps extends Pick<Props, 'errors' | 'leaveField'> {
   called: string;
   place: number;
   isLast: boolean;
-  upload: PictureUpload;
+  upload: FileUpload;
   onChange(part: Partial<PersonForm>): void;
   onMove(by: -1 | 1): void;
   onRemove(): void;

@@ -36,6 +36,7 @@ export class ValkeyModule implements OnApplicationShutdown {
   constructor(@Inject(VALKEY) private readonly client: Redis) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await this.client.quit();
+    // It cannot say goodbye while Valkey is down, and whoever is stopped then still has work to finish
+    await this.client.quit().catch(() => this.client.disconnect());
   }
 }

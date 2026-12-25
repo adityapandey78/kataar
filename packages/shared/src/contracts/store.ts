@@ -6,6 +6,7 @@ import type { Picture } from './media.ts';
 import type { OrganizerProfile } from './organizer-profile.ts';
 import type { EventPeople } from './people.ts';
 import type { Coordinates, Gate } from './place.ts';
+import type { ShownGreeting, ShownVideo } from './video.ts';
 import type { Visit } from './visit.ts';
 
 export interface EventSummary {
@@ -108,6 +109,10 @@ export interface EventDetails extends EventSummary, EventPeople, Visit {
   /** When people may come in. */
   doorsAt: Date | null;
   description: string | null;
+  /** Only the event's own page has it: a list would be made of moving pictures. */
+  video: ShownVideo | null;
+  /** From performers, those that the organizer has said yes to. */
+  greetings: ShownGreeting[];
   /** Null: all ages. */
   minAge: number | null;
   languages: Language[];

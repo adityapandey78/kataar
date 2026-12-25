@@ -13,7 +13,7 @@ pnpm dev
 ```
 
 `pnpm dev` creates `.env` from `.env.example` if it is missing, starts the local stack, runs migrations and starts, in
-watch mode, the API on http://localhost:4100, the worker (outbox relay, booking emails and organizers' webhooks), the gate (waiting rooms) and the storefront on
+watch mode, the API on http://localhost:4100, the worker (outbox relay, booking emails, organizers' webhooks, pictures and videos), the gate (waiting rooms) and the storefront on
 http://localhost:3100. An organizer's store is at `http://localhost:3100/<organization slug>`.
 
 | Service | Local address |
@@ -25,7 +25,7 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 | Valkey 9 | localhost:6400 |
 | Kafka 4 | localhost:9192 (only the worker connects) |
 | Mailpit (all outgoing mail) | http://localhost:8030 |
-| SeaweedFS (pictures) | http://localhost:8343 |
+| SeaweedFS (pictures, videos) | http://localhost:8343 |
 | Grafana (traces, logs, metrics) | http://localhost:3300 |
 
 ## Where the code is
@@ -34,7 +34,7 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 |---|---|
 | `apps/api/src/modules/<area>` | One business area of the API: `controllers`, `services`, `domain` rules, `dto` |
 | `apps/api/src/common` | What every API module shares: database, errors, audit log, mail, constants |
-| `apps/api/src/worker` | The second process: outbox relay, booking emails, organizers' webhooks, and whom to tell that tickets came back |
+| `apps/api/src/worker` | The second process: outbox relay, booking emails, organizers' webhooks, the check of pictures and the making of videos, and whom to tell that tickets came back |
 | `apps/api/src/openapi` | The public API, described |
 | `apps/gate` | The waiting room for a sale, a service of its own |
 | `apps/web/src/modules/<area>` | One area of the storefront: `pages`, `components`, `helpers`, `hooks`, `services` |
@@ -54,7 +54,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 |---|---|
 | `pnpm dev` | Stack up, migrate, then API, worker, gate and storefront in watch mode |
 | `pnpm demo` | `pnpm dev` plus filled stores, more than 500 events all over India, a test payment window, and buyers who keep buying. http://localhost:3100 logs you in as a buyer or an organizer. The first start takes a minute or two longer. Stop `pnpm dev` first |
-| `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, what stands on "Picked by Kataar", whose sales are stopped, and the answers to reports. `pnpm operator list` shows who waits, open reports, and what is picked with its last change. `pnpm operator numbers` says how many tickets began on Explore, and what people looked for and did not find. Without words it lists its commands. Needs `pnpm build` |
+| `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, what stands on "Picked by Kataar", whose sales are stopped, which poster, picture of somebody on stage, video or greeting is taken down, and the answers to reports. `pnpm operator list` shows who waits, open reports, and what is picked with its last change. `pnpm operator numbers` says how many tickets began on Explore, and what people looked for and did not find. Without words it lists its commands. Needs `pnpm build` |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
 | `pnpm lint` | oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |
@@ -149,6 +149,9 @@ local stand-in for Cloudflare.
 Pictures are off until the `MEDIA_*` settings of `.env.example` are in `.env`, and then every poster is a drawn one. In production the storage is
 Cloudflare R2, or anything else that speaks S3, with two buckets. `uploads` is private, lets `WEB_URL` send files with `PUT` (a CORS rule), and deletes what is older than two
 days (a lifecycle rule). `media` is public, on a domain of its own without cookies, which is `MEDIA_PUBLIC_URL`.
+
+Videos use the same storage, and need `ffmpeg` and `ffprobe` (tried with 6.0; it needs `libx264` and `zscale`, which the usual packages have) where the worker runs. In development they come with `pnpm install`. In production install them in the worker's image, and set `FFMPEG_PATH` and
+`FFPROBE_PATH` if they are not in `PATH`. The worker needs about 1 GB of memory and 500 MB of disk for one video. Without them videos are switched off, and everything else works.
 
 Explore shows an organizer's events only after somebody at Kataar has said yes once: `pnpm operator approve <store>`, for each organizer who is there already as well. They have to have filled in
 "Who sells" in their settings. `SUPPORT_EMAIL` is where organizers to check, reports and answers arrive. In production there has to be one, and somebody who reads it.

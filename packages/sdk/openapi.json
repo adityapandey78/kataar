@@ -411,6 +411,119 @@
         }
       }
     },
+    "/v1/videos": {
+      "post": {
+        "operationId": "videos.create",
+        "tags": [
+          "videos"
+        ],
+        "summary": "Get an address to send a video to",
+        "description": "As with a picture: send the file, say that it is sent, and read it until it is `ready`, which takes up to some minutes. Answers 503 `media.videos_off` where videos are switched off. A video that nothing shows is deleted after a day.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVideo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Get an address to send a video to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoToSend"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/videos/{id}/sent": {
+      "post": {
+        "operationId": "videos.sent",
+        "tags": [
+          "videos"
+        ],
+        "summary": "Say that the file is sent, so that we prepare it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Say that the file is sent, so that we prepare it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/videos/{id}": {
+      "get": {
+        "operationId": "videos.get",
+        "tags": [
+          "videos"
+        ],
+        "summary": "Read whether a video is ready",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read whether a video is ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events": {
       "get": {
         "operationId": "events.list",
@@ -1370,6 +1483,306 @@
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/video": {
+      "put": {
+        "operationId": "events.changeVideo",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change the video, also while on sale",
+        "description": "With a video that is `ready`. The one before is deleted an hour later unless another event shows it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "videoId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null takes it off."
+                  },
+                  "words": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What is said in it. Buyers read it under the video."
+                  }
+                },
+                "required": [
+                  "videoId",
+                  "words"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the video, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/greetings": {
+      "get": {
+        "operationId": "greetings.list",
+        "tags": [
+          "greetings"
+        ],
+        "summary": "List the greetings of performers for an event",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the greetings of performers for an event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "greetings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Greeting"
+                      }
+                    }
+                  },
+                  "required": [
+                    "greetings"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "greetings.ask",
+        "tags": [
+          "greetings"
+        ],
+        "summary": "Make a link through which a performer sends a video",
+        "description": "They need no account. Buyers see the video only after you said so with `greetings.change`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "performerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "One of the `performers` of the event. Buyers read their name beside the video, and whoever leaves the list takes the greeting along."
+                  }
+                },
+                "required": [
+                  "performerId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Make a link through which a performer sends a video",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GreetingToSend"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/greetings/{id}": {
+      "put": {
+        "operationId": "greetings.change",
+        "tags": [
+          "greetings"
+        ],
+        "summary": "Show a greeting to buyers, or not",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shown": {
+                    "type": "boolean",
+                    "description": "Whether buyers see it."
+                  },
+                  "onAllDates": {
+                    "type": "boolean",
+                    "description": "On every date of the series, and not only on the one it was asked for."
+                  },
+                  "words": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What is said in it. Buyers read it under the video."
+                  }
+                },
+                "required": [
+                  "shown",
+                  "onAllDates",
+                  "words"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Show a greeting to buyers, or not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Greeting"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "greetings.remove",
+        "tags": [
+          "greetings"
+        ],
+        "summary": "Take a link back, or delete a greeting",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Take a link back, or delete a greeting"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -4072,6 +4485,31 @@
             ],
             "description": "A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays."
           },
+          "videoId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A video that is `ready`. Null: none. Left out of a change: it stays."
+          },
+          "videoWords": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is said in the video, for whoever cannot hear it."
+          },
           "description": {
             "type": "string",
             "minLength": 1,
@@ -4926,6 +5364,16 @@
             ],
             "description": "Null: we draw one."
           },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownVideo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "anyOf": [
               {
@@ -5444,6 +5892,7 @@
           "venueId",
           "name",
           "poster",
+          "video",
           "description",
           "category",
           "type",
@@ -5789,6 +6238,149 @@
         ],
         "description": "More are added over time."
       },
+      "Greeting": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "performerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Of the `performers` of the event it was asked for."
+          },
+          "performer": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "preparing",
+              "arrived",
+              "shown",
+              "refused"
+            ],
+            "description": "`asked`: the link is out. `preparing`: a video came, and we make it ready. `arrived`: look at it. `shown`: buyers see it. `refused`: preparing it took too long, and the link is used up."
+          },
+          "linkExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null once a video came through the link."
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownVideo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once it is there."
+          },
+          "onAllDates": {
+            "type": "boolean",
+            "description": "Every date of the series shows it."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "performerId",
+          "performer",
+          "state",
+          "linkExpiresAt",
+          "video",
+          "onAllDates",
+          "createdAt"
+        ]
+      },
+      "GreetingToSend": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "performerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Of the `performers` of the event it was asked for."
+          },
+          "performer": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "preparing",
+              "arrived",
+              "shown",
+              "refused"
+            ],
+            "description": "`asked`: the link is out. `preparing`: a video came, and we make it ready. `arrived`: look at it. `shown`: buyers see it. `refused`: preparing it took too long, and the link is used up."
+          },
+          "linkExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null once a video came through the link."
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownVideo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once it is there."
+          },
+          "onAllDates": {
+            "type": "boolean",
+            "description": "Every date of the series shows it."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "link": {
+            "type": "string",
+            "description": "Give it to the performer. It takes one video, for seven days, and this is the only answer that has it."
+          }
+        },
+        "required": [
+          "id",
+          "performerId",
+          "performer",
+          "state",
+          "linkExpiresAt",
+          "video",
+          "onAllDates",
+          "createdAt",
+          "link"
+        ]
+      },
       "Hold": {
         "type": "object",
         "properties": {
@@ -5887,6 +6479,31 @@
               }
             ],
             "description": "A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays."
+          },
+          "videoId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A video that is `ready`. Null: none. Left out of a change: it stays."
+          },
+          "videoWords": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is said in the video, for whoever cannot hear it."
           },
           "description": {
             "type": "string",
@@ -6598,6 +7215,29 @@
           "name",
           "timezone",
           "sections"
+        ]
+      },
+      "NewVideo": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "video/mp4",
+              "video/quicktime",
+              "video/webm"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 209715200,
+            "description": "The size of the file, exactly."
+          }
+        },
+        "required": [
+          "type",
+          "bytes"
         ]
       },
       "Order": {
@@ -7667,6 +8307,52 @@
           "shows"
         ]
       },
+      "ShownVideo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "description": "MP4 with H.264 and AAC, at most 1280 by 720 or the other way up."
+          },
+          "stillUrl": {
+            "type": "string",
+            "description": "WebP of the same size, to show until somebody presses play."
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is said in it. Null: nobody wrote it down."
+          }
+        },
+        "required": [
+          "id",
+          "width",
+          "height",
+          "seconds",
+          "url",
+          "stillUrl",
+          "words"
+        ]
+      },
       "Venue": {
         "type": "object",
         "properties": {
@@ -7943,6 +8629,201 @@
           "createdAt",
           "sections",
           "gates"
+        ]
+      },
+      "VideoFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "checking",
+              "ready",
+              "refused"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "missing",
+                  "not_a_video",
+                  "too_long",
+                  "too_large",
+                  "too_slow",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused: at most 60 seconds, and no more pictures than a minute of 4K has at 30 a second. After `failed` the same file may work, after `too_slow` it will not."
+          },
+          "video": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "width": {
+                    "type": "integer"
+                  },
+                  "height": {
+                    "type": "integer"
+                  },
+                  "seconds": {
+                    "type": "integer"
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "MP4 with H.264 and AAC, at most 1280 by 720 or the other way up."
+                  },
+                  "stillUrl": {
+                    "type": "string",
+                    "description": "WebP of the same size, to show until somebody presses play."
+                  }
+                },
+                "required": [
+                  "id",
+                  "width",
+                  "height",
+                  "seconds",
+                  "url",
+                  "stillUrl"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once it is `ready`."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "problem",
+          "video"
+        ]
+      },
+      "VideoToSend": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "checking",
+              "ready",
+              "refused"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "missing",
+                  "not_a_video",
+                  "too_long",
+                  "too_large",
+                  "too_slow",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused: at most 60 seconds, and no more pictures than a minute of 4K has at 30 a second. After `failed` the same file may work, after `too_slow` it will not."
+          },
+          "video": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "width": {
+                    "type": "integer"
+                  },
+                  "height": {
+                    "type": "integer"
+                  },
+                  "seconds": {
+                    "type": "integer"
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "MP4 with H.264 and AAC, at most 1280 by 720 or the other way up."
+                  },
+                  "stillUrl": {
+                    "type": "string",
+                    "description": "WebP of the same size, to show until somebody presses play."
+                  }
+                },
+                "required": [
+                  "id",
+                  "width",
+                  "height",
+                  "seconds",
+                  "url",
+                  "stillUrl"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once it is `ready`."
+          },
+          "upload": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "url",
+              "headers",
+              "expiresAt"
+            ],
+            "description": "Good for this one file, until `expiresAt`."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "problem",
+          "video",
+          "upload"
         ]
       },
       "WebhookMessage": {
