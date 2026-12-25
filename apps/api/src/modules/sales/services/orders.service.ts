@@ -3,6 +3,7 @@ import { and, asc, desc, eq, exists, inArray, isNull, lt, ne, or, type SQL, sql 
 import { unionAll } from 'drizzle-orm/pg-core';
 import { type OrderList, type OrderRow, type OrderStatus, type OrderView, REFERENCE_LENGTH } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
+import { isCancelled } from '@/common/db/event-times.js';
 import { bookings, checkouts, events, holds, refunds, tickets, ticketTypes, user, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -10,9 +11,9 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { OrdersQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { saleSplit } from '@/modules/sales/services/receipts.js';
 
-const reference = sql<string>`upper(right(${holds.id}::text, ${sql.raw(String(REFERENCE_LENGTH))}))`;
+export const reference = sql<string>`upper(right(${holds.id}::text, ${sql.raw(String(REFERENCE_LENGTH))}))`;
 
-const status = sql<OrderStatus>`case ${checkouts.status} when 'refunding' then 'refunding' when 'refunded' then 'refunded' else 'sold' end`;
+const status = sql<OrderStatus>`case when ${checkouts.status} = 'refunding' then 'refunding' when ${checkouts.status} = 'refunded' then 'refunded' when ${bookings.cancelledAt} is not null then 'cancelled' else 'sold' end`;
 
 /** When it was sold, or when money was first asked for. */
 export const placedAt = sql<Date>`coalesce(${bookings.createdAt}, ${checkouts.createdAt}, ${holds.createdAt})`;
@@ -91,7 +92,7 @@ export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Pr
       status,
       refundRefused: exists(refusedRefund(tx)).mapWith(Boolean) as SQL<boolean>,
       createdAt: placedAt.mapWith(holds.createdAt),
-      event: { id: events.id, name: events.name, startsAt: events.startsAt, timezone: venues.timezone },
+      event: { id: events.id, name: events.name, startsAt: events.startsAt, timezone: venues.timezone, cancelled: isCancelled },
       buyer: { name: user.name, email: user.email },
       tickets: sql<number>`(select count(*)::int from ${tickets} where ${tickets.bookingId} = ${bookings.id})`,
       totalMinor: holds.totalMinor,
@@ -114,7 +115,7 @@ export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Pr
     .limit(limit);
 }
 
-const refusedRefund = (tx: Tx) =>
+export const refusedRefund = (tx: Tx) =>
   tx
     .select({ one: sql`1` })
     .from(refunds)

@@ -30,7 +30,7 @@ export function OrderRows({ orders, ofOneShow = false }: { orders: Order[]; ofOn
                 {!ofOneShow && <Poster seed={event.id} strip className="size-10 shrink-0 max-md:size-6" />}
                 <span className="min-w-0">
                   {!ofOneShow && <span className="truncate font-semibold max-md:after:content-[',_'] md:block">{event.name}</span>}
-                  <span className="text-mute">{tickets === 0 ? 'Nothing sold' : plural(tickets, 'ticket')}</span>
+                  <span className="text-mute">{tickets === 0 ? 'Nothing sold' : plural(tickets, 'ticket')}{event.cancelled && !ofOneShow && ', event cancelled'}</span>
                 </span>
               </span>
               <span className="figures text-right font-bold">{formatPrice(totalMinor, currency)}</span>
@@ -107,6 +107,7 @@ function Status({ order: { status, refundRefused } }: { order: Order }) {
     case 'refunding':
       return <Return className={look} />;
     case 'refunded':
+    case 'cancelled':
       return <Info className={look} />;
   }
 }

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, not } from 'drizzle-orm';
 import type { WishedEvents, Wishes } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { isOver, publicStatus } from '@/common/db/event-times.js';
+import { isCancelled, isOver, publicStatus } from '@/common/db/event-times.js';
 import { events, organization, savedEvents, ticketWaits, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -33,7 +33,7 @@ export class WishesService {
     const { saved, waits } = await this.of(userId);
     const found = await this.tenantDb.asPublic((tx) =>
       tx
-        .select({ ...cardColumns(now), status: publicStatus(now) })
+        .select({ ...cardColumns(now), status: publicStatus(now), cancelled: isCancelled })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
@@ -42,7 +42,7 @@ export class WishesService {
     );
     const left = await this.placesLeft.of(found);
     return {
-      events: found.map((event) => ({ ...asCard(event, { left: left.get(event.id)!, series: null }, this.storage), saved: saved.includes(event.id), waits: waits.includes(event.id) })),
+      events: found.map((event) => ({ ...asCard(event, { left: left.get(event.id)!, series: null }, this.storage), saved: saved.includes(event.id), waits: waits.includes(event.id), cancelled: event.cancelled })),
       now,
     };
   }

@@ -71,8 +71,8 @@ export function DateTickets({ storeSlug, event, dates: { series, going, isNext, 
             {today.times.map((time) => {
               const [{ says }] = daysToChoose([time], timezone) as [DayToChoose];
               return (
-                <label key={time.id} className="chip figures">
-                  <input type="radio" name={`${id}-time`} className="sr-only" checked={time.id === chosen} onChange={() => onChoose(time.id)} />
+                <label key={time.id} className={`chip figures ${time.cancelled ? 'line-through' : ''}`}>
+                  <input type="radio" name={`${id}-time`} className="sr-only" checked={time.id === chosen} disabled={time.cancelled && time.id !== chosen} onChange={() => onChoose(time.id)} />
                   {eventDate(time.startsAt, timezone).time}
                   {says && <span className="font-normal">{says}</span>}
                 </label>
@@ -105,11 +105,13 @@ interface TicketProps {
 
 function DateTicket({ name, day: { times, says }, timezone, isChosen, isGoing, onChoose }: TicketProps) {
   const { weekday, day, month } = eventDate(times[0]!.startsAt, timezone);
+  const isOff = says === 'Cancelled';
   return (
-    <label className="date-ticket" data-gone={says === 'Sold out' || says === 'Closed' || undefined} data-going={isGoing || undefined}>
-      <input type="radio" name={name} className="sr-only" checked={isChosen} onChange={onChoose} />
+    <label className="date-ticket" data-gone={says === 'Sold out' || says === 'Closed' || isOff || undefined} data-going={isGoing || undefined}>
+      {/* It can be looked at with its own link, and not chosen */}
+      <input type="radio" name={name} className="sr-only" checked={isChosen} disabled={isOff && !isChosen} onChange={onChoose} />
       <span className="text-sm font-semibold">{weekday}</span>
-      <span className="display text-[2.125rem]">{day}</span>
+      <span className={`display text-[2.125rem] ${isOff ? 'line-through decoration-2' : ''}`}>{day}</span>
       <span className="text-sm font-semibold">{month}</span>
       <span className="date-says">{says}</span>
     </label>

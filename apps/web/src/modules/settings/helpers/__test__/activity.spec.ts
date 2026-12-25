@@ -30,6 +30,9 @@ describe('the activity in words', () => {
     [entry('event.people_changed', { target: target('event', 'Monsoon'), actor: { type: 'system', id: null, name: null }, metadata: { pictureId: null, pictureBefore: 'p1' } }), 'took a picture next to a name off Monsoon'],
     [entry('event.rules_changed', { target: target('event', 'Monsoon'), metadata: { minAge: 18, minAgeBefore: null } }), 'changed the age, the languages or the terms of Monsoon. Before: All ages'],
     [entry('event.rules_changed', { target: target('event', 'Monsoon'), metadata: { minAge: 16, minAgeBefore: 16 } }), 'changed the age, the languages or the terms of Monsoon'],
+    [entry('event.cancelled', { target: target('event', 'Monsoon') }), 'cancelled Monsoon'],
+    [entry('booking.cancelled', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { amountMinor: 250_000, currency: 'INR' } }), 'gave ₹2,500 back for a cancelled event, order 1A2B3C4D'],
+    [entry('booking.cancelled', { target: target('booking', '1A2B3C4D', 'h1') }), 'took back the tickets of a cancelled event, order 1A2B3C4D'],
     [entry('something.new'), 'something.new'],
   ])('%#: %s', (of, said) => {
     expect(text(of)).toBe(said);

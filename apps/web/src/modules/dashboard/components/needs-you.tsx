@@ -21,9 +21,11 @@ interface Props {
 }
 
 /** Everything that waits for a person, each with the one thing that settles it. Nothing at all when nothing waits. */
-export function NeedsYou({ refused, drafts, upcoming, invitations, now }: Props) {
+export function NeedsYou({ refused, drafts, upcoming: ahead, invitations, now }: Props) {
   const { account } = useAccount();
   const until = useCallback((iso: string) => formatWhen(iso, account.preferences), [account.preferences]);
+  // Nothing is left to settle with one that is cancelled
+  const upcoming = ahead.filter(({ cancelledAt }) => cancelledAt === null);
   const stopped = upcoming.filter(({ stoppedBecause }) => stoppedBecause !== null);
   const takenOff = upcoming.filter(({ stoppedBecause, explore }) => stoppedBecause === null && explore.state === 'taken_off');
   // One answer for all their events

@@ -63,5 +63,6 @@ export * from './helpers/web-address.ts';
 export * from './helpers/reference.ts';
 export * from './helpers/room-keys.ts';
 export * from './helpers/seat-bits.ts';
+export * from './helpers/series.ts';
 export * from './helpers/signed-note.ts';
 export * from './helpers/store-slug.ts';

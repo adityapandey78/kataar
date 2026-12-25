@@ -1,11 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, min, ne, not, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, min, ne, not, type SQL, sql } from 'drizzle-orm';
 import { asBuyerPays, type EventDetails, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
-import { isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
+import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
 import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -60,10 +60,10 @@ export class StoreService {
   // ponytail: no paging. Of 600 dates that are to come at most 100 cards are shown; add a cursor when an organizer has more on at once.
   async upcomingEvents(orgId: string): Promise<Pick<StoreHome, 'events' | 'now'>> {
     const now = this.clock.now();
-    const coming = await this.coming(orgId, now, eq(events.isPass, false));
+    const coming = await this.coming(orgId, now, and(eq(events.isPass, false), isNull(events.cancelledAt)));
     const cards = folded(coming).slice(0, LISTED_EVENTS);
     return {
-      events: cards.map(({ seriesId, isPass: _isPass, day, hasPlaces: _hasPlaces, ...event }) => {
+      events: cards.map(({ seriesId, isPass: _isPass, cancelled: _cancelled, day, hasPlaces: _hasPlaces, ...event }) => {
         const series = seriesId === null ? null : { id: seriesId, ...othersOf({ id: event.id, day }, coming.filter((date) => date.seriesId === seriesId)) };
         return { ...event, series };
       }),
@@ -71,7 +71,7 @@ export class StoreService {
     };
   }
 
-  /** What is still to come of a series. Those that are sold out are there too, or somebody would look for them. Everybody who opens one of its dates asks this, so it is kept for a moment. */
+  /** What is still to come of a series. Those that are sold out or cancelled are there too, or somebody would look for them. Everybody who opens one of its dates asks this, so it is kept for a moment. */
   async series(orgId: string, seriesId: string): Promise<SeriesDates> {
     const dates = await this.kept.of({ orgId, seriesId }, () => this.datesOf(orgId, seriesId));
     return { ...dates, now: this.clock.now() };
@@ -81,16 +81,17 @@ export class StoreService {
     const now = this.clock.now();
     const [known] = await this.tenantDb.withTenant(orgId, (tx) => tx.select({ id: events.id }).from(events).where(and(eq(events.seriesId, seriesId), isPublished)).limit(1));
     if (!known) throw new NotFoundException('Series not found');
-    const all = (await this.coming(orgId, now, eq(events.seriesId, seriesId))).map(({ id, name, startsAt, endsAt, status, salesOpenAt, left, cheapest, isPass }) => ({ date: { id, startsAt, endsAt, status, salesOpenAt, left }, name, cheapest, isPass }));
+    const all = (await this.coming(orgId, now, eq(events.seriesId, seriesId))).map(({ id, name, startsAt, endsAt, status, cancelled, salesOpenAt, left, cheapest, isPass }) => ({ date: { id, startsAt, endsAt, status, cancelled, salesOpenAt, left }, name, cheapest, isPass }));
     return {
       id: seriesId,
       dates: all.filter(({ isPass }) => !isPass).map(({ date }) => date),
-      passes: all.filter(({ isPass }) => isPass).map(({ date, name, cheapest }) => ({ ...date, name, cheapest })),
+      // A date that is off is looked for, and says so. Nobody needs the price of a pass that is off
+      passes: all.filter(({ isPass, date }) => isPass && !date.cancelled).map(({ date, name, cheapest }) => ({ ...date, name, cheapest })),
     };
   }
 
   /** By when they start, each with whether there are places. */
-  private async coming(orgId: string, now: Date, which: SQL) {
+  private async coming(orgId: string, now: Date, which: SQL | undefined) {
     const found = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({
@@ -103,6 +104,7 @@ export class StoreService {
           endsAt: events.endsAt,
           day: sql<string>`to_char(${events.startsAt} at time zone ${venues.timezone}, 'YYYY-MM-DD')`,
           status: publicStatus(now),
+          cancelled: isCancelled,
           category: events.category,
           type: events.type,
           salesOpenAt: openingAhead(now),
@@ -143,6 +145,7 @@ export class StoreService {
           endIsGuess: events.endIsGuess,
           status: publicStatus(now),
           stopped: sql<boolean>`${events.stoppedBecause} is not null`,
+          cancelled: isCancelled,
           doorsAt: events.doorsAt,
           description: events.description,
           minAge: events.minAge,

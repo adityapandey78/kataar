@@ -39,7 +39,10 @@
   .date-ticket[data-gone]:not(:has(:checked)) {
     color: var(--color-faint);
   }
-  .date-ticket:active {
+  .date-ticket:has(:disabled) {
+    cursor: not-allowed;
+  }
+  .date-ticket:active:not(:has(:disabled)) {
     transform: scale(0.96);
   }
   .date-ticket:has(:focus-visible) {
@@ -83,7 +86,7 @@
     }
   }
   @media (hover: hover) and (pointer: fine) {
-    .date-ticket:hover:not(:has(:checked)) {
+    .date-ticket:hover:not(:has(:checked), :has(:disabled)) {
       background: color-mix(in oklab, var(--color-lifted), var(--color-ink) 10%);
     }
     .pass-row:hover:not([aria-current]) {

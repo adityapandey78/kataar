@@ -5,14 +5,18 @@ import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { checkouts, organization, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { QUICK_RETRIES } from '@/common/workflows/until-done.js';
 import { WorkflowRuntime } from '@/common/workflows/workflows.module.js';
 import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
+import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
 import { PaymentEventsService } from '@/modules/checkout/services/payment-events.service.js';
 import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
 
 /** How far back each run looks. Runs overlap on purpose: replaying a payment is safe, missing one is not. */
 const LOOKBACK_MS = 48 * 60 * 60 * 1000;
+/** How long the orders of a cancelled event are looked for once more. */
+const CANCELLED_MS = 7 * 24 * 60 * 60 * 1000;
 /** A pending refund this old may be one a crash left unstarted. Compared on the database clock, like `created_at`. */
 const UNSTARTED_AFTER = sql`now() - interval '15 minutes'`;
 
@@ -26,8 +30,8 @@ interface ReconciliationReport {
 
 /**
  * The backstop for lost webhooks and crashes, run daily: every payment the providers captured recently goes through
- * the same path as its webhook (settled, refunded, or found already done), and every refund recorded but never
- * started is started.
+ * the same path as its webhook (settled, refunded, or found already done), every refund recorded but never
+ * started is started, and so is giving back what is left of a cancelled event.
  */
 @Injectable()
 export class ReconciliationService {
@@ -41,6 +45,7 @@ export class ReconciliationService {
     private readonly providers: PaymentProviders,
     private readonly paymentEvents: PaymentEventsService,
     private readonly refundsService: RefundsService,
+    private readonly eventRefunds: EventRefundsService,
     runtime: WorkflowRuntime,
   ) {
     this.workflow = DBOS.registerWorkflow((scheduledAt: Date, _context: unknown) => this.reconcile(scheduledAt), { name: 'reconcile' });
@@ -56,6 +61,14 @@ export class ReconciliationService {
   private async reconcile(until: Date): Promise<void> {
     const from = new Date(until.getTime() - LOOKBACK_MS);
     const report: ReconciliationReport = { paymentsChecked: 0, failures: 0, refunds: 0 };
+    // First what is ours to finish: a provider that does not answer ends this run. A crash right after an event was cancelled, or a sale by
+    // a server that did not know it could be. With nothing left, this does nothing
+    const cancelled = await DBOS.runStep(() => this.eventRefunds.cancelledSince(new Date(until.getTime() - CANCELLED_MS)), { name: 'cancelled_events', ...QUICK_RETRIES });
+    for (const event of cancelled) await this.eventRefunds.start(event, until.toISOString());
+    const pending = await DBOS.runStep(() => this.pendingRefunds(), { name: 'pending_refunds', ...QUICK_RETRIES });
+    // A refund already running is not started twice: its workflow id comes from its payment and attempt.
+    await this.startRefunds(pending);
+    report.refunds += pending.length;
     for (const provider of this.providers.all()) {
       let cursor: string | null = null;
       do {
@@ -73,10 +86,6 @@ export class ReconciliationService {
         cursor = page.nextCursor;
       } while (cursor !== null);
     }
-    const pending = await DBOS.runStep(() => this.pendingRefunds(), { name: 'pending_refunds' });
-    // A refund already running is not started twice: its workflow id comes from its payment and attempt.
-    await this.startRefunds(pending);
-    report.refunds += pending.length;
     this.logger.log(`Reconciliation up to ${until.toISOString()}: ${JSON.stringify(report)}`);
   }
 

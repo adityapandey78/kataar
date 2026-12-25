@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { oneRow, type Tx } from '@/common/db/db.js';
+import { isCancelled } from '@/common/db/event-times.js';
 import { stands, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
 import type { BuyerRecord } from '@/modules/inventory/domain/buyer-limits.js';
@@ -34,8 +35,9 @@ export async function buyerRecord(tx: Tx, eventId: string, buyerId: string, turn
 /** Another buyer's hold does not match, so it is "not found" rather than "forbidden": ids reveal nothing. */
 export const ownHold = (holdId: string, buyerId: string | null) => and(eq(holds.id, holdId), buyerId === null ? undefined : eq(holds.buyerId, buyerId));
 
-/** Whether Kataar has stopped its sales. */
-export const isStopped = async (tx: Tx, eventId: string): Promise<boolean> => (await tx.$count(events, and(eq(events.id, eventId), isNotNull(events.stoppedBecause)))) > 0;
+/** What counts at once, also for those who have their places already: Kataar has stopped its sales, or its organizer has called it off. */
+export const haltOf = async (tx: Tx, eventId: string) =>
+  oneRow(await tx.select({ stopped: sql<boolean>`${events.stoppedBecause} is not null`, cancelled: isCancelled }).from(events).where(eq(events.id, eventId)));
 
 export async function lockHold(tx: Tx, holdId: string, buyerId: string | null) {
   const [hold] = await tx

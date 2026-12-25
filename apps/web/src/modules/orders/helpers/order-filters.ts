@@ -5,6 +5,7 @@ export const STATUS_FILTERS = [
   { value: 'refunding', name: 'Refund on its way' },
   { value: 'refunded', name: 'Refunded' },
   { value: 'refused', name: 'Refund refused' },
+  { value: 'cancelled', name: 'Cancelled' },
 ] as const;
 
 /** The API searches from this many letters. */
@@ -66,6 +67,7 @@ export function nothingFound({ q, eventId, status }: Filters): Nothing {
       return { filtered: true, line: 'full', title: 'No refunds on their way' };
     case 'sold':
     case 'refunded':
+    case 'cancelled':
       return { filtered: true, line: 'gap', title: 'No orders like that', text: 'Try another event or status.' };
     case null:
       return eventId ? { filtered: true, line: 'gap', title: 'No orders like that', text: 'Try another event or status.' } : { filtered: false, line: 'none', title: 'No orders yet', text: 'The first one shows up here when a ticket is sold.' };

@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { ShowCard } from '@/common/components/show-card';
 import { TextButton } from '@/common/components/text-button';
+import { cardDays } from '@/common/helpers/event-days';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { useWish, useWishes } from '@/common/hooks/use-wishes';
 import { fetchWishedEvents, type WishedEvents as Answer } from '@/common/services/wishes';
@@ -44,7 +45,7 @@ function Kept({ id, title, now, events, under }: { id: string; title: string; no
       <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7">
         {events.map((event) => (
           <li key={event.id} className="min-w-0">
-            <ShowCard canSave slug={event.store.slug} event={event} now={now} storeName={event.store.name} />
+            <ShowCard canSave slug={event.store.slug} event={event} now={now} storeName={event.store.name} when={event.cancelled ? `Cancelled: ${cardDays(event, now)}` : undefined} />
             {under?.(event)}
           </li>
         ))}

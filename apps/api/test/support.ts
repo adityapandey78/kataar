@@ -148,18 +148,18 @@ export class Client {
 
   constructor(private readonly http: FastifyInstance) {}
 
+  /** Who this is, also for an API in another process. */
+  get headers(): Record<string, string> {
+    const cookie = [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+    return { origin: WEB_ORIGIN, ...(cookie && { cookie }) };
+  }
+
   async request(
     method: NonNullable<InjectOptions['method']>,
     url: string,
     options: { body?: object; headers?: Record<string, string> } = {},
   ): Promise<LightMyRequestResponse> {
-    const cookie = [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
-    const res = await this.http.inject({
-      method,
-      url,
-      payload: options.body,
-      headers: { origin: WEB_ORIGIN, ...(cookie ? { cookie } : {}), ...options.headers },
-    });
+    const res = await this.http.inject({ method, url, payload: options.body, headers: { ...this.headers, ...options.headers } });
     for (const header of [res.headers['set-cookie'] ?? []].flat()) {
       const [pair = ''] = header.split(';');
       const separator = pair.indexOf('=');

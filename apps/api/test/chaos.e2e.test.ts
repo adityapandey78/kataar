@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { EventCancellation, Json } from '@kataar/shared';
 import { ENV, type Env } from '@/config/env.js';
 import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS, ledgerFor, orderRefOf } from '@test/checkout-driver.js';
 import { FakePaymentProviders, type WebhookDelivery } from '@test/fakes/payment-providers.js';
+import { type PublishedEvent, publishedEvent, standingClub } from '@test/fixtures.js';
 import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp, testEnv } from '@test/support.js';
 
 // Chaos: what providers and machines really do to a checkout. Webhooks arrive twice, late, out of order and all at
@@ -14,6 +16,11 @@ import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestAp
 
 const apiDir = fileURLToPath(new URL('..', import.meta.url));
 const buildDir = `${apiDir}node_modules/.cache/kataar-chaos-build`;
+
+/** How many orders the cancelled event has. Once in a while with more: `CHAOS_ORDERS=1000`, and the numbers go to docs/benchmarks. */
+const ORDERS = Number(process.env.CHAOS_ORDERS ?? 60);
+/** Ten are given back in a second, and the rest is for the restart and the outage. */
+const ALL_BACK_MS = ORDERS * 200 + 60_000;
 
 let fake: FakePaymentProviders;
 let testApp: TestApp;
@@ -148,8 +155,8 @@ describe('a process killed mid-flight', () => {
         (error: unknown) => error,
       );
 
-    request = (method: string, path: string) =>
-      fetch(`${this.url}${path}`, { method, headers: { authorization: `Bearer ${organizer.apiKey}` } });
+    /** As the organizer's software, or as somebody who is signed in. */
+    request = (method: string, path: string, headers: Record<string, string> = { authorization: `Bearer ${organizer.apiKey}` }) => fetch(`${this.url}${path}`, { method, headers });
 
     /** SIGKILL: no shutdown hooks, no finally blocks, open transactions abandoned mid-statement. */
     async kill(): Promise<void> {
@@ -165,6 +172,15 @@ describe('a process killed mid-flight', () => {
       await exited;
     }
   }
+
+  /** One place on the floor, paid for through Stripe. */
+  const soldOnTheFloor = async (event: PublishedEvent): Promise<Checkout> => {
+    const generalAdmission = [{ sectionId: event.venue.sections[0]!.id, quantity: 1 }];
+    const hold = (await organizer.api('POST', `/v1/events/${event.event.id}/holds`, { generalAdmission })).json<{ id: string }>();
+    const checkout = (await driver.startCheckout(hold.id, 'stripe')).json<Checkout>();
+    await driver.deliver(driver.buyerPays(checkout));
+    return driver.settled(checkout.id, ({ status }) => status === 'completed');
+  };
 
   it('finishes a refund exactly once after the process running it is killed during a provider outage', async () => {
     const { event, checkout, paymentId } = await driver.soldCheckout('stripe');
@@ -187,6 +203,45 @@ describe('a process killed mid-flight', () => {
     expect(await driver.availableIn(event.event.id)).toBe(10);
     await expectMoneyAccountedFor([refunded]);
   });
+
+  it(`gives ${ORDERS} orders of a cancelled event back once each, though it is asked twice, dies on the way, and the provider refuses some and is down for a while`, async () => {
+    const event = await publishedEvent(organizer.api, standingClub(ORDERS + 40));
+    const { id } = event.event;
+    const sold: Checkout[] = [];
+    while (sold.length < ORDERS) sold.push(...(await Promise.all(Array.from({ length: Math.min(6, ORDERS - sold.length) }, () => soldOnTheFloor(event)))));
+    const executorId = `chaos-${randomUUID()}`;
+    const doomed = await ApiProcess.start(executorId);
+    fake.failNext(400, 4);
+    fake.failNext(503, 10);
+
+    const standing = async () => Number((await ownerQuery<{ count: string }>('select count(*) from bookings where event_id = $1 and cancelled_at is null', [id]))[0]!.count);
+    const cancel = () => doomed.request('POST', `/v1/events/${id}/cancel`, organizer.owner.headers);
+    const askedAt = Date.now();
+    expect((await Promise.all([cancel(), cancel()])).map(({ status }) => status)).toEqual([202, 202]);
+    await eventually(standing, (left) => left <= ORDERS * 0.75, ALL_BACK_MS);
+    await doomed.kill();
+    const left = await standing();
+    expect(left).toBeGreaterThan(ORDERS / 2);
+
+    const replacement = await ApiProcess.start(executorId);
+    await eventually(standing, (still) => still <= ORDERS / 2, ALL_BACK_MS);
+    // It says nothing but this to half of those that are left, and is asked again
+    fake.failNext(503, ORDERS / 4);
+    const progress = async () => (await organizer.api('GET', `/v1/events/${id}/cancellation`)).json<Json<EventCancellation>>().refunds;
+    const halfway = await eventually(progress, ({ underway }) => underway === 0, ALL_BACK_MS);
+    expect(halfway).toEqual({ total: ORDERS, refunded: ORDERS - 4, underway: 0, refused: 4 });
+
+    // The organizer tries those again that the provider has refused
+    const again = await replacement.request('POST', `/v1/events/${id}/refunds/retry`);
+    expect([again.status, await again.json()]).toEqual([202, { refunds: 4 }]);
+    expect(await eventually(progress, ({ refunded }) => refunded === ORDERS)).toEqual({ total: ORDERS, refunded: ORDERS, underway: 0, refused: 0 });
+    const seconds = Math.round((Date.now() - askedAt) / 1000);
+    await replacement.stop();
+
+    expect(await ownerQuery("select 1 from audit_events where action = 'event.cancelled' and target_id = $1", [id])).toHaveLength(1);
+    await expectMoneyAccountedFor(sold);
+    process.stdout.write(`${ORDERS} orders given back in ${seconds} s, with ${left} left when the process was killed\n`);
+  }, 120_000 + ORDERS * 1_500);
 
   it('settles every payment exactly once when the process is killed in the middle of a burst of webhooks', async () => {
     const opened = await Promise.all(Array.from({ length: 12 }, () => driver.openCheckout('razorpay')));

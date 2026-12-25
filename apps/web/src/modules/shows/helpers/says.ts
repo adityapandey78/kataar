@@ -72,6 +72,19 @@ export const salesReopened = (name: string): Says => ({
   unsure: unsureIfWorked(name),
 });
 
+export const eventCancelled = (name: string): Says => ({
+  done: { words: `Cancelled: ${name}`, spoken: `${name} is cancelled. The refunds are on their way.`, mark: 'farewell' },
+  failed: { words: `Not cancelled: ${name}`, mark: 'alert' },
+  unsure: unsureIfWorked(name),
+});
+
+/** `refunds`: "12 refunds". */
+export const refundsTriedAgain = (refunds: string): Says => ({
+  done: { words: `On their way again: ${refunds}`, spoken: `The payment company is asked again: ${refunds}. The page shows how far they are.`, mark: 'refund' },
+  failed: { words: `Not tried again: ${refunds}`, mark: 'alert' },
+  unsure: unsureIfWorked(refunds),
+});
+
 export const descriptionSaved = (name: string): Says => ({
   done: `Description saved: ${name}`,
   failed: { words: `Not saved: the description of ${name}`, spoken: `The description of ${name} was not saved.` },

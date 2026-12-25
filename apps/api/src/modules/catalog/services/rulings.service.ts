@@ -39,7 +39,7 @@ export class RulingsService {
     await this.rule(eventId, async (tx, event) => {
       if (event.takenOffBecause === reason) return;
       await this.change(tx, event, { takenOffBecause: reason }, 'event.taken_off_explore', { reason });
-      if (event.id === eventId) await this.mail(tx, event, 'event.taken_off');
+      return 'event.taken_off';
     });
   }
 
@@ -47,7 +47,7 @@ export class RulingsService {
     await this.rule(eventId, async (tx, event) => {
       if (event.takenOffBecause === null) return;
       await this.change(tx, event, { takenOffBecause: null }, 'event.back_on_explore');
-      if (event.id === eventId) await this.mail(tx, event, 'event.back_on');
+      return 'event.back_on';
     });
   }
 
@@ -57,9 +57,9 @@ export class RulingsService {
       // A draft has no sales, and cannot go on sale while another event is stopped. Whoever was there on an earlier date has nothing to fear
       if (event.stoppedBecause === reason || event.status === 'draft' || (event.id !== eventId && endOf(event) <= this.clock.now())) return;
       await this.change(tx, event, { stoppedBecause: reason, statusBeforeStop: event.statusBeforeStop ?? event.status, status: 'closed' }, 'event.sales_stopped', { reason });
-      if (event.id === eventId) await this.mail(tx, event, 'event.stopped');
       // Whoever has heard of the stop need not hear that its reason was put in other words
-      if (event.stoppedBecause === null) await queueMailToHolders(tx, this.clock.now(), { kind: 'holder.stopped', orgId: event.orgId, eventId: event.id });
+      if (event.stoppedBecause === null && event.cancelledAt === null) await queueMailToHolders(tx, this.clock.now(), { kind: 'holder.stopped', orgId: event.orgId, eventId: event.id });
+      return 'event.stopped';
     });
     await this.refresh(ruled);
   }
@@ -69,8 +69,8 @@ export class RulingsService {
     const ruled = await this.rule(eventId, async (tx, event) => {
       if (event.statusBeforeStop === null) return;
       await this.change(tx, event, { stoppedBecause: null, statusBeforeStop: null, status: event.statusBeforeStop }, 'event.stop_lifted');
-      if (event.id === eventId) await this.mail(tx, event, 'event.open_again');
-      await queueMailToHolders(tx, this.clock.now(), { kind: 'holder.goes_ahead', orgId: event.orgId, eventId: event.id });
+      if (event.cancelledAt === null) await queueMailToHolders(tx, this.clock.now(), { kind: 'holder.goes_ahead', orgId: event.orgId, eventId: event.id });
+      return 'event.open_again';
     });
     await this.refresh(ruled);
   }
@@ -99,12 +99,16 @@ export class RulingsService {
     await this.rule(eventId, async (tx, event) => {
       if (event.type === type) return;
       await this.change(tx, event, classify({ type }), 'event.type_changed', { typeBefore: event.type, suggestedTypeBefore: event.suggestedType });
-      if (event.id === eventId) await this.mail(tx, event, 'event.moved');
+      return 'event.moved';
     });
   }
 
-  /** Finds the published event in whichever organization has it, and decides about it and everything in its series. Answers what that was. */
-  private async rule(eventId: string, decide: (tx: Tx, event: Event) => Promise<void>): Promise<Pick<Event, 'id' | 'orgId'>[]> {
+  /**
+   * Finds the published event in whichever organization has it, and decides about each date of its series. Answers which they were.
+   * `decide` answers what the organizer has to hear, if it changed something. They hear it once: about the event that was named, or when that
+   * one is cancelled, about another one that still takes place.
+   */
+  private async rule(eventId: string, decide: (tx: Tx, event: Event) => Promise<OwnersMailKind | void>): Promise<Pick<Event, 'id' | 'orgId'>[]> {
     const [found] = await this.tenantDb.asPublic((tx) => tx.select({ orgId: events.orgId, seriesId: events.seriesId }).from(events).where(eq(events.id, eventId)));
     if (!found) throw new NotFoundException('No published event has this id');
     const { orgId, seriesId } = found;
@@ -112,7 +116,14 @@ export class RulingsService {
       if (seriesId !== null) await lockSeries(tx, seriesId);
       // Also waits for the bookings that are being written, so that a stop finds everybody who has tickets
       const theirs = await tx.select().from(events).where(seriesId === null ? eq(events.id, eventId) : eq(events.seriesId, seriesId)).orderBy(events.id).for('update');
-      for (const event of theirs) await decide(tx, event);
+      const isNamedOff = theirs.some(({ id, cancelledAt }) => id === eventId && cancelledAt !== null);
+      const news: { kind: OwnersMailKind; orgId: string; eventId: string }[] = [];
+      for (const event of theirs) {
+        const kind = await decide(tx, event);
+        if (kind && event.cancelledAt === null) news.push({ kind, orgId: event.orgId, eventId: event.id });
+      }
+      const told = isNamedOff ? news[0] : news.find((one) => one.eventId === eventId);
+      if (told) await queueMail(tx, this.clock.now(), told);
       return theirs;
     });
   }
@@ -139,9 +150,5 @@ export class RulingsService {
 
   private record(tx: Tx, orgId: string, id: string, action: AuditAction, metadata?: Record<string, unknown>): Promise<void> {
     return this.audit.record(tx, orgId, { actor: { type: 'system' }, action, target: { type: 'event', id }, metadata });
-  }
-
-  private mail(tx: Tx, { id, orgId }: Event, kind: OwnersMailKind): Promise<void> {
-    return queueMail(tx, this.clock.now(), { kind, orgId, eventId: id });
   }
 }

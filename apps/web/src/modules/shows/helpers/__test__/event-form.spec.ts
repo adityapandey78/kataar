@@ -46,6 +46,7 @@ const savedAs = (body: EventBody): Setup => ({
   onExplore: body.onExplore ?? true,
   explore: { state: 'shown', reason: null },
   stoppedBecause: null,
+  cancelledAt: null,
   publishedAt: null,
   createdAt: '',
   version: 'v1',

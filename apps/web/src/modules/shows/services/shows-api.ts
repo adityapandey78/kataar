@@ -1,4 +1,4 @@
-import type { AddedDates, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList } from '@kataar/shared';
+import type { AddedDates, EventCancellation, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
 import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
 import type { DateTimes } from '@/modules/shows/helpers/form-times';
@@ -10,6 +10,7 @@ import type { toMapBody } from '@/modules/shows/helpers/venue-map';
 export type Venue = Json<VenueList>['venues'][number];
 export type VenueWithMap = Json<VenueDetails>;
 export type Setup = Json<EventSetup>;
+export type Cancellation = Json<EventCancellation>;
 
 /** 'coming': also for every other date of its series that is still to come and that the change fits. */
 export type WhichDates = 'coming' | undefined;
@@ -31,6 +32,11 @@ export const changeShow = ({ id, version }: Pick<Setup, 'id' | 'version'>, body:
 /** Holds that were placed before can still be paid for. */
 export const closeSales = (eventId: string, which?: WhichDates) => api('POST', partOf(eventId, '/close', which));
 export const reopenSales = (eventId: string, which?: WhichDates) => api('POST', partOf(eventId, '/reopen', which));
+/** For good. Asked for twice, it is done once. */
+export const cancelShow = (eventId: string) => api('POST', `${pathOf(eventId)}/cancel`);
+export const fetchCancellation = (eventId: string) => api<Cancellation>('GET', `${pathOf(eventId)}/cancellation`);
+/** All that the payment company has refused. Asked for twice, each is sent once. */
+export const retryRefunds = (eventId: string) => api('POST', `${pathOf(eventId)}/refunds/retry`);
 /** Also for an event on sale. Empty words take it away. */
 export const changeDescription = (eventId: string, words: string, which?: WhichDates) => api('PUT', partOf(eventId, '/description', which), { description: words.trim() || null });
 /** Also for an event on sale. Without a picture we draw one. */

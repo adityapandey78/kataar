@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
+import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
 import { InventoryModule } from '@/modules/inventory/inventory.module.js';
 import { MediaModule } from '@/modules/media/media.module.js';
 import { RoomsModule } from '@/modules/rooms/rooms.module.js';
 import { TrustModule } from '@/modules/trust/trust.module.js';
 import { EventsController } from '@/modules/catalog/controllers/events.controller.js';
 import { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
+import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
@@ -14,9 +16,9 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { VenuesService } from '@/modules/catalog/services/venues.service.js';
 
 @Module({
-  imports: [InventoryModule, RoomsModule, MediaModule, TrustModule],
+  imports: [InventoryModule, CheckoutModule, RoomsModule, MediaModule, TrustModule],
   controllers: [VenuesController, EventsController],
-  providers: [VenuesService, SetupsService, PostersService, PeopleService, EventsService, DetailsService, RulingsService],
+  providers: [VenuesService, SetupsService, PostersService, PeopleService, EventsService, DetailsService, CancellationsService, RulingsService],
   exports: [RulingsService],
 })
 export class CatalogModule {}

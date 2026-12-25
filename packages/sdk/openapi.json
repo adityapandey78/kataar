@@ -2381,6 +2381,221 @@
         }
       }
     },
+    "/v1/events/{id}/cancellation": {
+      "get": {
+        "operationId": "events.cancellation",
+        "tags": [
+          "events"
+        ],
+        "summary": "Whom cancelling an event concerns, and how far its refunds are",
+        "description": "To cancel it, someone on the team signs in: an API key cannot, because it sends back all the money and cannot be undone.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whom cancelling an event concerns, and how far its refunds are",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cancelledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it was called off, for good. It is `closed` too. Null: it goes ahead."
+                    },
+                    "people": {
+                      "type": "integer",
+                      "description": "With an account, and with tickets that still stand."
+                    },
+                    "passHolders": {
+                      "type": "integer",
+                      "description": "With a pass for the whole series. Cancelling one date refunds none of them."
+                    },
+                    "passFirst": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The pass that has to be cancelled first, because this is the last date of its series that is not cancelled."
+                    },
+                    "refunds": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "refunded": {
+                          "type": "integer"
+                        },
+                        "underway": {
+                          "type": "integer"
+                        },
+                        "refused": {
+                          "type": "integer",
+                          "description": "The payment provider would not send it. Try `refunds.retry` for one, or `events.retryRefunds` for all."
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "refunded",
+                        "underway",
+                        "refused"
+                      ],
+                      "description": "Paid orders, one each."
+                    },
+                    "outside": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "totalMinor": {
+                          "type": "integer",
+                          "description": "In the currency's smallest unit, such as paise."
+                        },
+                        "currency": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "ISO 4217, such as INR."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "orders": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "reference": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "tickets": {
+                                "type": "integer"
+                              },
+                              "totalMinor": {
+                                "type": "integer",
+                                "description": "In the currency's smallest unit, such as paise."
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "reference",
+                              "createdAt",
+                              "tickets",
+                              "totalMinor"
+                            ]
+                          },
+                          "description": "The first hundred."
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "totalMinor",
+                        "currency",
+                        "orders"
+                      ],
+                      "description": "Paid outside Kataar, so only you can give the money back."
+                    }
+                  },
+                  "required": [
+                    "cancelledAt",
+                    "people",
+                    "passHolders",
+                    "passFirst",
+                    "refunds",
+                    "outside"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/refunds/retry": {
+      "post": {
+        "operationId": "events.retryRefunds",
+        "tags": [
+          "events"
+        ],
+        "summary": "Try every refused refund of an event again",
+        "description": "In the background, one after the other. Asking twice sends each once.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Try every refused refund of an event again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refunds": {
+                      "type": "integer",
+                      "description": "How many were refused, and are tried again."
+                    }
+                  },
+                  "required": [
+                    "refunds"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{eventId}/room": {
       "get": {
         "operationId": "events.queue",
@@ -3053,7 +3268,8 @@
               "enum": [
                 "sold",
                 "refunding",
-                "refunded"
+                "refunded",
+                "cancelled"
               ]
             }
           },
@@ -4658,6 +4874,18 @@
             ],
             "description": "Why Kataar has stopped its sales. Null: we have not."
           },
+          "cancelledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was called off, for good. It is `closed` too. Null: it goes ahead."
+          },
           "publishedAt": {
             "anyOf": [
               {
@@ -4779,6 +5007,7 @@
           "onExplore",
           "explore",
           "stoppedBecause",
+          "cancelledAt",
           "publishedAt",
           "createdAt",
           "version",
@@ -4911,6 +5140,18 @@
             ],
             "description": "Why Kataar has stopped its sales. Null: we have not."
           },
+          "cancelledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was called off, for good. It is `closed` too. Null: it goes ahead."
+          },
           "explore": {
             "type": "object",
             "properties": {
@@ -5004,6 +5245,7 @@
           "salesEndAt",
           "waitingRoom",
           "stoppedBecause",
+          "cancelledAt",
           "explore",
           "venue",
           "soldLastHour",
@@ -5801,7 +6043,8 @@
             "enum": [
               "sold",
               "refunding",
-              "refunded"
+              "refunded",
+              "cancelled"
             ]
           },
           "refundRefused": {
@@ -5829,13 +6072,17 @@
               "timezone": {
                 "type": "string",
                 "description": "IANA, such as Asia/Kolkata."
+              },
+              "cancelled": {
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "name",
               "startsAt",
-              "timezone"
+              "timezone",
+              "cancelled"
             ]
           },
           "buyer": {
@@ -6108,7 +6355,8 @@
             "enum": [
               "sold",
               "refunding",
-              "refunded"
+              "refunded",
+              "cancelled"
             ]
           },
           "refundRefused": {
@@ -6136,13 +6384,17 @@
               "timezone": {
                 "type": "string",
                 "description": "IANA, such as Asia/Kolkata."
+              },
+              "cancelled": {
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "name",
               "startsAt",
-              "timezone"
+              "timezone",
+              "cancelled"
             ]
           },
           "buyer": {

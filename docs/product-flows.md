@@ -286,6 +286,8 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 - Last on the page: "Sold by {store}. See everything they sell", to `/<store>`, and under it who that is: legal name, address, email, phone and GSTIN, once the organizer has filled them in (Settings, Organization, "Who sells").
 - Below that, quietly: "Report this event". It opens a sheet, "What is wrong with it?", with five reasons, "What did you see?" and "Your email, if you want an answer. The organizer never sees it." Nobody has to sign in. What was typed stays when the sheet is closed or the report does not go out. Then "Thank you. A person reads this."
 - **Stopped by Kataar:** in place of everything about buying stands "You cannot buy tickets here right now. Kataar has stopped the sales of this event while we check something with the organizer.", and "See what's on in {city}". Whoever has a ticket reads "We are checking this event" instead: the ticket stays, the money is not paid out until it is settled, please do not set out before we write. No reason and nobody to blame, on neither. Off Explore, the page says nothing at all.
+- **Cancelled:** "{date} is cancelled" for one date of several, "This event is cancelled" for a single one. "The organizer called it off. Everyone with a ticket gets all their money back. The other dates go ahead." and "See the other dates" (`/<store>/series/<id>`), or "What {store} has on".
+  Under it, unless everything was free: "Had a ticket? See where your money is", to My tickets. Among the dates of a series the cancelled one stays, struck through, and cannot be chosen.
 - **"Save" and "Share"** under the date and the venue. "Save" is a heart, and full it says "Saved". Toasts: "Saved: {event}" with "See saved", "Not saved any more: {event}" with "Undo". Signed out it asks to sign in, and has saved it when they are back. "Share" opens the phone's own sheet;
   with a mouse it is "Copy link". Of a series both mean the date that is shown.
 - **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket", and under that "Add to calendar" and "Google Calendar", not for a pass. More can be bought as usual.
@@ -412,6 +414,7 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 | Paid | "You are in", at the top of the screen wherever they were, with "Show ticket" and "Back to Explore" |
 | Paid too late | "Refund on its way", "Refund sent" once it is, or "Refund not sent yet" when the provider refused it: "You are still owed this money." |
 | The organizer refunded it | "This order was refunded". "Its tickets no longer work. The refund is under My tickets." Button "My tickets" |
+| The event is cancelled | "This event is cancelled". "The organizer called it off, so there are no tickets any more. Whatever you have paid goes back to you, and My tickets says where it is." Button "My tickets". Whoever paid while it was cancelled reads "Refund on its way", with "The organizer has cancelled this event, so there are no tickets." |
 | Razorpay's window did not open | "The payment window did not open. Nothing was charged. Check your connection and try again." The order can be paid again |
 | Razorpay says it was paid, and its signed message has not reached us | "Confirming your payment", "Razorpay says you have paid, and we are waiting for its confirmation. Do not pay again. This page changes by itself." No button |
 | The same after 30 seconds | "Still waiting for Razorpay. You can close this page. If the payment came in time, your tickets are in My tickets and in your email. If it came too late, you get all of it back." |
@@ -441,6 +444,7 @@ Refund words:
 | `late_payment` | Your payment arrived after the seats were let go. No ticket was sold, and all of it goes back. |
 | `duplicate_payment` | You were charged twice. The second payment goes back. |
 | `organizer_request` | {store} refunded this order. |
+| Any but a second payment, once the event is cancelled | {store} cancelled this event. You get back everything you paid. (Paid too late for a ticket: No ticket was sold, and all of it goes back.) |
 
 | `status` | Text |
 |---|---|
@@ -563,6 +567,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 2 | The house | Large `sold`, "of {capacity} sold", house line, "{held} being paid for", "{available} free", "{soldLastHour} in the last hour". "Updates live" or "Reconnecting" | any |
 | 2a | Opening | Only while `salesOpenAt` is ahead and sales are not closed. "2 Jan, 12 noon" large, "In 9 days", whether there is a waiting room, "Change" and "Open sales now" (`catalog.write`) | any |
 | 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
+| 2c | Refunds | Only once it is cancelled. "412 of 1,000 orders are refunded. 585 are underway. It goes on without you, so you can close this page. 3 were refused by the payment company, and need you." with "Try the 3 refused ones again" (`order.refund`, `POST /v1/events/:id/refunds/retry`, does not ask first) and "Open the refused ones" (`/dashboard/orders?status=refused`). Asked for every 3 s while money is underway. Below it "You give this back yourself": the orders that were not paid through Kataar, each with its amount and link | `order.read` |
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type. Below them how many people wait for places, rounded down to fives, and never who: "At least 15 people wait for places." With fewer than five it says "Fewer than 5 people wait for places.", and only while everything is taken | any |
 | 3a | The listing check | Only with `catalog.write`, and until the event starts, also for a draft. Seven strokes, "4 of 7 done", "Nothing here stops you from selling. Each point brings more people." Then each point that is missing, with what is won by it and one button. The button opens the block below with the keyboard in its first field, and for a draft the form. The end asks "We guessed that it ends at 10:30 pm. Is that right?" with "Yes, that is right" and "It ends at another time", which asks for a time and says which day that is and, once it is on sale, that it can be said only once. The age also offers "All ages may come", and the address leads to the venue. "What is done" is folded. Beside it "How buyers see it": the event as one card in a row, on a phone | `catalog.write` |
 | 3b | Dates | Until the event is over. Of a series: its next six dates and its passes, each with its own sales and state, a link to its page, and "All {n} dates". "Add dates" opens the fields of step 1 (3.7) in place, for drafts like this one: "2 dates are not on sale yet.", "Put them on sale". Under it "Selling a season pass as well?", with the way to a form that is filled in from this event but for the price, with the places its dates leave over. When they leave none: "No places left for a season pass", and what to do about it. For an event with one date: "Does it take place again? Add more dates here." (`catalog.write`) | any |
@@ -576,6 +581,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 6b | Good to know | "From 18 years" or "All ages", "In Hindi and English", and the terms. "Change" opens the three fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
 | 7 | Rules | "Doors open 6:30 pm. It ends Sat 2 Jan, 10:30 pm. Online sales end when it starts.", each only if it is known. Then "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 | 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
+| 9 | Cancel this event, or this date | Last on the page, until the event is over. "Sales and tickets end at once. Everybody with an account and a ticket for this date gets an email, and whoever paid for it through Kataar gets all of it back." The last date that is not cancelled has no button while the pass for all dates still stands, but says so and leads to the pass ("Open the pass"). The button asks first (section 7), with how many people it reaches, what was not paid through Kataar, and how many pass holders get nothing back for this date (`GET /v1/events/:id/cancellation`) | `catalog.write` and `order.refund` |
 
 **Live:** follow the store's existing seat stream (`useLiveAvailability`) as a bell only. On a message, ask for `/sales` again, at most once every
 3 s. Also ask every 15 s, because a held seat that becomes sold sends no message. The hook moves to `common`.
@@ -591,6 +597,7 @@ Escape is "Cancel": nothing is changed, what was typed stays, and the keyboard i
 |---|---|
 | Draft | Block 2 says "{capacity} places, not on sale yet". Blocks 4 and 5 are left out |
 | Stopped by Kataar | "Sales stopped by Kataar" at the top, with the reason, what happens to tickets and money, and to answer our email. The label "Sales stopped". No "Reopen sales" |
+| Cancelled | The label "Cancelled". Block 2c is there. No "Reopen sales", no listing check, no block 9 |
 | Loading | Its own poster and light, known from the address. The rest in bars |
 | Did not load | The poster stays, with the message, "Try again" and "All events" |
 | Nothing sold | "On sale since {when sales opened}, and no tickets sold yet. Share the link so people can find it." |
@@ -629,7 +636,7 @@ An **order** is a hold that was sold, or that took money. Its id is the hold's i
 simply ran out are not orders.
 
 1. Search: "Email or order number". Sent after a pause in typing, kept in the address.
-2. Filters: event (from Events), and status: All, Sold, Refund on its way, Refunded, Refund refused.
+2. Filters: event (from Events), and status: All, Sold, Refund on its way, Refunded, Refund refused, Cancelled (free and box office orders of a cancelled event).
 3. Rows: buyer name and email, event name, "{n} tickets", total or "Free", status, time. Link on the whole row.
 4. "Show more".
 
@@ -657,6 +664,7 @@ Refunds are always for the whole order. After it: "On its way back to the buyer"
 | State | What is shown |
 |---|---|
 | Free or box office | No button. Box office: "Paid outside Kataar, so give it back where it was paid." |
+| The same, and the event is cancelled | Status "Cancelled". "The event is cancelled. The tickets were free, so there is no money to give back." or "... This was paid outside Kataar, so give it back where it was paid." |
 | Loading | "All orders", bars, and a blank ticket |
 | Refund on its way | "On its way back to the buyer. Banks usually take 5 to 7 working days." |
 | Refund refused | Amber: "{provider} refused this refund. {amount} is still owed to the buyer, and is counted under Money." With `order.refund`: "Try the refund again" (`POST /v1/refunds/:id/retry`), which does not ask first, since the refund was already decided |
@@ -1028,6 +1036,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | Events | `event.created`, `event.updated` | created {event}, changed the draft of {event} |
 | | `event.published` | put {event} on sale |
 | | `event.sales_closed`, `event.sales_reopened` | closed sales for {event}, reopened sales for {event} |
+| | `event.cancelled` | cancelled {event} |
 | | `event.opening_changed` | changed when sales open for {event} |
 | | `event.description_changed` | changed the description of {event} |
 | | `event.type_changed` | changed what {event} is |
@@ -1053,6 +1062,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `webhook.turned_on`, `webhook.turned_off` | turned the webhook address {host} on or off |
 | Downloads | `orders.downloaded` | downloaded the orders from {from} to {to} |
 | Sales | `booking.created` | sold {amount}, order {reference}, or gave out free tickets, order {reference} |
+| | `booking.cancelled` | gave {amount} back for a cancelled event, order {reference}, or took back the tickets of a cancelled event, order {reference}. One for each order, so it stands with the sales |
 
 - Who: a person's name, or their email without one; "API key {name}"; "Kataar" for `system`. Someone who left keeps their name. What no longer has a name shows its kind and the last 8
   characters of its id: "event 9F2C41AB".
@@ -1112,6 +1122,9 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | `PUT /v1/events/:id/rules` | `catalog.write`, writes `event.rules_changed` | exists, also while on sale. `minAge`, `languages`, `terms` |
 | `GET`, `PUT /v1/organizer-profile` | any member reads, `organization.update` saves, so no API key can | exists. Legal name, address, email, phone, GSTIN |
 | `PUT /v1/events/:id/type` | `catalog.write` | exists, also while on sale. `type`, or `suggestedType` when none fits; answers the event |
+| `POST /v1/events/:id/cancel` | `catalog.write` and `order.refund`, people only, writes `event.cancelled` | exists. 202 with the event. 403 `event.cancel_needs_person`, 409 `event.not_published`, `event.over`, `series.cancel_pass_first` with `details.passId` |
+| `GET /v1/events/:id/cancellation` | `order.read` | exists. Whom it reaches, how far the refunds are, what was paid outside Kataar, and `passFirst` |
+| `POST /v1/events/:id/refunds/retry` | `order.refund`, writes `refund.retried` for each | exists. 202 with `refunds`, how many refused ones are tried again. None is not an error |
 
 **Added for these screens** (both exist):
 
@@ -1178,7 +1191,7 @@ interface ShowSales {
 }
 
 // 3
-type OrderStatus = 'sold' | 'refunding' | 'refunded';
+type OrderStatus = 'sold' | 'refunding' | 'refunded' | 'cancelled'; // cancelled: its event was called off, and Kataar had no money of it
 interface OrderRow {
   id: string; reference: string; status: OrderStatus; refundRefused: boolean; createdAt: Date;
   event: { id: string; name: string; startsAt: Date; timezone: string };
@@ -1228,7 +1241,7 @@ interface MyTickets {
 | `sections[]` | The same counts by section: `event_seats` for reserved, `ga_buckets.section_id` through `hold_ga_items` for standing |
 | Order set | `bookings`, plus `checkouts` in `refunding` or `refunded` with no `booking_id`. Newest hold id first |
 | `reference` | Last 8 characters of the hold id, in capitals |
-| Order `status` | `refunding` and `refunded` from `checkouts.status`, otherwise `sold` |
+| Order `status` | `refunding` and `refunded` from `checkouts.status`, `cancelled` when only `bookings.cancelled_at` is set, otherwise `sold` |
 | `refundRefused` | Any `refunds.status = failed` for the checkout |
 | Order `createdAt` | `bookings.created_at`, or `checkouts.created_at` when there is no booking |
 | Order `tickets`, `lines` | `tickets` of the booking, cancelled ones too, with `venue_sections`, `venue_seats`, `ticket_types`. None when nothing was sold |
@@ -1434,6 +1447,7 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 | Create event, change draft: leaving | Leave without saving? | What you typed for this event will be lost. | Leave (danger) | Keep editing |
 | New venue, its map: leaving | Leave without saving? | What you typed for this venue will be lost. / What you changed on this map will be lost. | Leave (danger) | Keep editing |
 | One event: Close sales | Close sales for {name}? | Nobody new can buy, online or at the door. Buyers who are paying right now can still finish, and tickets already sold stay valid. You can reopen sales later. | Close sales (danger) | Keep selling |
+| One event: Cancel | Cancel {name}? For one date of several: Cancel {date}? | {n} people get an email now and all their money back. For one date: The other dates stay as they are. Always: This cannot be undone. Before that, if there are any: {amount} of {n} orders was not paid through Kataar, so you give that back yourself. {n} people with a pass for all dates keep it and get nothing back for this date. We do not write to them, so tell them yourself. | Cancel this event / Cancel this date (danger) | Keep it |
 | One order: Refund | Refund {total}? | It goes back to {email, or "the buyer"}. {n} tickets stop working at once and the places go back on sale. This cannot be undone. | Refund {total} (danger) | Keep the order |
 | Team: Remove | Remove {name}? | They lose access to {organization} at once. You can invite them again. | Remove (danger) | Keep |
 | Team: Cancel invitation | Cancel this invitation? | The link sent to {email} stops working. | Cancel invitation (danger) | Keep it |
@@ -1503,7 +1517,7 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 | Organizer | A venue's timezone, and changing its name and city |
 | Organizer | Mark a refused refund as paid by hand |
 | Organizer | Who gave a refund, on the order page, from the audit log |
-| Organizer | Cancel free and box office orders, and refund every order of a cancelled event |
+| Organizer | Cancel a single free or box office order |
 | Organizer | Box office: sell or give tickets from the event page |
 | Organizer | Correct the PAN, legal name or business type of a payout account |
 | Organizer | Automatic payouts for money taken through Stripe or in another currency |

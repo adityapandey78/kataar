@@ -30,6 +30,11 @@ export function assertNotStopped(stopped: boolean): void {
   if (stopped) throw new ConflictError('hold.event_stopped', 'Kataar has stopped the sales of this event for now.');
 }
 
+/** Nothing of an event that is off is sold any more, not even to somebody who has paid: that money goes back like a payment that came too late. */
+export function assertNotCancelled(cancelled: boolean): void {
+  if (cancelled) throw new ConflictError('hold.event_cancelled', 'The organizer has cancelled this event. If you have paid, you get all of it back.');
+}
+
 /** Only buyers wait for the opening. The organizer can sell before it. */
 export function assertSalesOpen(salesOpenAt: Date | null, now: Date): void {
   if (salesOpenAt && now.getTime() < salesOpenAt.getTime()) throw new ConflictError('hold.sales_not_open', 'Sales for this event have not opened yet', { salesOpenAt });

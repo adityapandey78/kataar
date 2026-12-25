@@ -9,7 +9,7 @@ import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { clockOffset, secondsUntil, useServerTime } from '@/common/hooks/use-server-time';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
-import { isRefusal, NoAnswer } from '@/common/services/api';
+import { type ApiError, isRefusal, NoAnswer } from '@/common/services/api';
 import type { MyTicket } from '@/common/services/my-tickets';
 import type { EventDetails } from '@/common/types/event';
 import { CheckoutLoading } from '@/modules/checkout/components/checkout-loading';
@@ -39,7 +39,7 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   const [unreachable, setUnreachable] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const letGo = useAction();
-  const loadedEvent = useRef<EventDetails>(null); // does not change during a checkout, so it is fetched once
+  const loadedEvent = useRef<EventDetails>(null); // fetched once: all that can change during a checkout is that it is cancelled
   const now = useServerTime(order?.clockOffsetMs ?? 0);
 
   const email = viewer?.email;
@@ -48,15 +48,17 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   const refresh = useCallback(async () => {
     const hold = await getHold(storeSlug, holdId);
     const clockOffsetMs = clockOffset(hold.now);
-    const [event, checkout] = await Promise.all([
+    const [known, checkout] = await Promise.all([
       loadedEvent.current ?? getHeldEvent(storeSlug, hold.eventId),
       hold.checkoutId ? getCheckout(storeSlug, hold.checkoutId) : null,
     ]);
+    // That may be why the money goes back
+    const event = checkout && checkout.refunds.length > 0 && !known.cancelled ? await getHeldEvent(storeSlug, hold.eventId) : known;
     loadedEvent.current = event;
     setOrder({ hold, checkout, event, clockOffsetMs });
   }, [storeSlug, holdId]);
 
-  const state = order && checkoutState(order.hold, order.checkout, payment);
+  const state = order && checkoutState(order.hold, order.checkout, payment, order.event.cancelled);
   const bought = useMyTickets(state === 'confirmed').data?.mine.tickets;
   const secondsLeft = order ? secondsUntil(order.hold.expiresAt, now) : 0;
   const settling = isSettling(state, secondsLeft);
@@ -129,6 +131,11 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
     try {
       await action();
     } catch (failure) {
+      if ((failure as ApiError).code === 'hold.event_cancelled') {
+        // Then the page says so in place of "Pay". If asking fails now, the next look brings it
+        loadedEvent.current = null;
+        refresh().catch(() => undefined);
+      }
       setPayment('closed');
       setProblem(whyNotPaid(failure, free));
       announceFailed(BUYING, free ? boughtSays(event.name, count) : paySays, failure);

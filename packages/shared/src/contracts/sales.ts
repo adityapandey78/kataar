@@ -41,6 +41,8 @@ export interface ShowRow extends Places {
   waitingRoom: boolean;
   /** Why Kataar has stopped its sales. Null: we have not. */
   stoppedBecause: string | null;
+  /** When it was called off, for good. It is `closed` too. Null: it goes ahead. */
+  cancelledAt: Date | null;
   explore: ExploreStanding;
   venue: { name: string; timezone: string };
   soldLastHour: number;
@@ -105,6 +107,27 @@ export interface ShowSales extends EventPeople {
   money: Receipt | null;
 }
 
+/** Before an event is cancelled: whom it concerns. After: how far their refunds are. */
+export interface EventCancellation {
+  /** Null: it is not cancelled. */
+  cancelledAt: Date | null;
+  /** Everybody with an account who has tickets that still stand. */
+  people: number;
+  /** Those with a pass for the whole series, when this is one date of it. Cancelling the date refunds none of them. */
+  passHolders: number;
+  /** The pass that has to be cancelled first, because this is the last date of its series that still stands. */
+  passFirst: string | null;
+  /** Paid orders, one each. `refused`: the provider would not send it, so a person has to try again. */
+  refunds: { total: number; refunded: number; underway: number; refused: number };
+  /** Paid outside Kataar, so only the organizer can give the money back. The first hundred, and how many there are. */
+  outside: { count: number; totalMinor: number; currency: string | null; orders: { id: string; reference: string; createdAt: Date; tickets: number; totalMinor: number }[] };
+}
+
+/** How many refused refunds of an event are tried again. */
+export interface RetriedRefunds {
+  refunds: number;
+}
+
 export interface OrderRow {
   /** The hold's id: a hold has at most one booking and one payment that counts. */
   id: string;
@@ -114,7 +137,7 @@ export interface OrderRow {
   /** The provider would not send the money back, so it is still owed. */
   refundRefused: boolean;
   createdAt: Date;
-  event: { id: string; name: string; startsAt: Date; timezone: string };
+  event: { id: string; name: string; startsAt: Date; timezone: string; /** Called off. */ cancelled: boolean };
   /** Null when the organizer placed it (box office, API). */
   buyer: { name: string; email: string } | null;
   tickets: number;

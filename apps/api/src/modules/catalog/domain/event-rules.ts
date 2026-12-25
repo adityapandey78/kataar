@@ -1,4 +1,4 @@
-import { categoryOfType, endOf, type EventCategory, type EventStatus, type EventType, MAX_EVENT_DAYS, MAX_TICKETS_PER_HOLD, salesEndOf, type SectionKind } from '@kataar/shared';
+import { categoryOfType, endOf, type EventCategory, type EventStatus, type EventType, MAX_EVENT_DAYS, MAX_TICKETS_PER_HOLD, salesEndOf, type SectionKind, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 export interface TicketTypeSpec {
@@ -145,6 +145,16 @@ export function assertPublished(status: EventStatus): void {
 /** Only Kataar opens again what it has stopped. */
 export function assertNotStopped(stoppedBecause: string | null): void {
   if (stoppedBecause !== null) throw new ConflictError('event.stopped', 'Kataar has stopped the sales of this event. Answer the email you got about it, and we open them again once it is settled.');
+}
+
+/** Everybody has been told that it is off, and has their money back. */
+export function assertNotCancelled(cancelledAt: Date | null): void {
+  if (cancelledAt !== null) throw new ConflictError('event.cancelled', 'This event is cancelled, and that cannot be undone.');
+}
+
+/** What has taken place is not called off. Its money is paid out two days after the end, so none of it has left by then. */
+export function assertNotOver(event: { startsAt: Date; endsAt: Date | null }, now: Date): void {
+  if (now.getTime() >= endOf(event).getTime() + SHOW_OVER_AFTER_HOURS * HOUR_MS) throw new ConflictError('event.over', 'This event is over, so it cannot be cancelled. You can refund its orders one by one.');
 }
 
 /** `name` is one of the same organizer. Otherwise whoever is stopped sells a copy of the event a minute later. */

@@ -3,6 +3,7 @@ import type { Show } from '@/common/services/sales';
 
 const LOOKS: Readonly<Record<ShowState, string>> = {
   draft: 'text-mute',
+  cancelled: 'text-mute',
   over: 'text-mute',
   started: 'text-mute',
   closed: 'text-mute',

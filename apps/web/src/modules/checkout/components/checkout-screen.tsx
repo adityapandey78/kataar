@@ -96,13 +96,17 @@ function Status(props: CheckoutScreenProps) {
       );
     case 'refunding':
       return (
-        <Outcome {...refundWords(props.refund, props.storeName)}>
+        <Outcome {...refundWords(props.refund, props.storeName, event.cancelled)}>
           <ButtonLink href="/tickets">My tickets</ButtonLink>
         </Outcome>
       );
     case 'cancelled':
       return (
-        <Outcome title="This order was refunded" body="Its tickets no longer work. The refund is under My tickets.">
+        <Outcome
+          {...(event.cancelled
+            ? { title: 'This event is cancelled', body: 'The organizer called it off, so there are no tickets any more. Whatever you have paid goes back to you, and My tickets says where it is.' }
+            : { title: 'This order was refunded', body: 'Its tickets no longer work. The refund is under My tickets.' })}
+        >
           <ButtonLink href="/tickets">My tickets</ButtonLink>
         </Outcome>
       );

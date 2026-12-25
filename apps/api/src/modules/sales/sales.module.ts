@@ -3,6 +3,7 @@ import { DiscoverModule } from '@/modules/discover/discover.module.js';
 import { OrdersController } from '@/modules/sales/controllers/orders.controller.js';
 import { ReportsController } from '@/modules/sales/controllers/reports.controller.js';
 import { ShowsController } from '@/modules/sales/controllers/shows.controller.js';
+import { RefundProgressService } from '@/modules/sales/services/refund-progress.service.js';
 import { FairnessService } from '@/modules/sales/services/fairness.service.js';
 import { MoneyService } from '@/modules/sales/services/money.service.js';
 import { OrdersFileService } from '@/modules/sales/services/orders-file.service.js';
@@ -15,6 +16,6 @@ import { ShieldModule } from '@/modules/shield/shield.module.js';
 @Module({
   imports: [DiscoverModule, ShieldModule],
   controllers: [ShowsController, OrdersController, ReportsController],
-  providers: [ShowsService, FairnessService, OrdersService, MoneyService, ReportsService, OrdersFileService],
+  providers: [ShowsService, FairnessService, RefundProgressService, OrdersService, MoneyService, ReportsService, OrdersFileService],
 })
 export class SalesModule {}

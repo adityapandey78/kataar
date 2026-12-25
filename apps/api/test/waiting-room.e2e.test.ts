@@ -345,6 +345,15 @@ describe('waiting room', () => {
     expect(await valkey.pttl(reporter(show))).toBeLessThanOrEqual(2_000);
   });
 
+  it('tells the gate at once that an event is cancelled, so that nobody goes on waiting for it', async () => {
+    const show = await withRoom();
+    await passFor(show);
+    expect(await reported(show)).toMatchObject({ status: 'on_sale' });
+    await valkey.set(reporter(show), '1', 'PX', 60_000); // the next report was a minute away
+    expect((await organizer.owner.request('POST', `/v1/events/${show.event.id}/cancel`)).statusCode).toBe(202);
+    expect(await reported(show)).toMatchObject({ status: 'closed' });
+  });
+
   it('changes the event even when the gate cannot be told, and tells it a moment later', async () => {
     const show = await withRoom({ salesOpenAt: inHours(2) });
     await passFor(show);

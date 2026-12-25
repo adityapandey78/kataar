@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_STATUSES, type HoldStatus } from '@kataar/shared';
 import { errorCode, outcomeOf } from '@test/unit/domain-error.js';
-import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertSalesOpen, assertStillSelling, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotCancelled, assertSalesOpen, assertStillSelling, isSeatFree, releaseAction } from '@/modules/inventory/domain/hold-lifecycle.js';
 
 const now = new Date('2027-01-10T10:00:00.000Z');
 const secondsFromNow = (seconds: number) => new Date(now.getTime() + seconds * 1000);
@@ -22,6 +22,13 @@ describe('isSeatFree', () => {
 
   it('never frees a sold seat', () => {
     expect(isSeatFree({ status: 'sold', holdExpiresAt: null }, now)).toBe(false);
+  });
+});
+
+describe('assertNotCancelled', () => {
+  it('refuses whatever would still become a ticket', () => {
+    expect(() => assertNotCancelled(false)).not.toThrow();
+    expect(errorCode(() => assertNotCancelled(true))).toBe('hold.event_cancelled');
   });
 });
 

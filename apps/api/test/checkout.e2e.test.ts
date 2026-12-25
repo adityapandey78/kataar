@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { ReconciliationService } from '@/modules/checkout/services/reconciliation.service.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
 import {
   type Checkout,
@@ -13,6 +12,7 @@ import {
   HOLD_TTL_SECONDS,
   ledgerFor,
   orderRefOf,
+  reconcileFor,
 } from '@test/checkout-driver.js';
 import { FAKE_RAZORPAY, FakePaymentProviders, type WebhookDelivery } from '@test/fakes/payment-providers.js';
 import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
@@ -39,7 +39,7 @@ describe('checkout (e2e)', () => {
   // --- helpers ---
 
   let driver: CheckoutDriver;
-  const reconcile = () => testApp.app.get(ReconciliationService).runNow();
+  const reconcile = () => reconcileFor(organizer, testApp);
 
   /** A sale whose refund the provider refused. */
   const refusedRefund = async (provider: 'stripe' | 'razorpay' = 'stripe') => {

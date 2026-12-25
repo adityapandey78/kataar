@@ -21,6 +21,8 @@ export interface Told {
     onSale: boolean;
     takenOffBecause: string | null;
     stoppedBecause: string | null;
+    /** Its organizer has called it off. */
+    cancelled: boolean;
   } | null;
   /** What this person has for the event. */
   holder: { tickets: number; totalMinor: number; currency: string } | null;
@@ -40,6 +42,8 @@ const ANSWER_US = 'Questions? Answer this email. A person reads it.';
 export function trustMail(kind: MailKind, told: Told): Letter | null {
   const { web, store, seller, check, event, holder, waiter, report } = told;
   const page = event ? `${web}/${store.slug}/events/${event.id}` : '';
+  // Its sales and its tickets have ended, and its buyers know that from another mail
+  if (event?.cancelled && /^(event|holder)\./.test(kind)) return null;
   switch (kind) {
     case 'store.checking':
       if (!event || check?.state !== 'waiting') return null;

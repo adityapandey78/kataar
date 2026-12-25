@@ -1,8 +1,8 @@
 import {
-  type AddedDates, type CheckFigures, MAX_SERIES_DATES, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
+  type AddedDates, type CheckFigures, MAX_SERIES_DATES, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventCancellation, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
   MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
-  REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
+  REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS, type Performer, type Sponsor,
 } from '@kataar/shared';
 import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
@@ -252,6 +252,7 @@ export const venues = object<VenueList>({
 
 const explore = about(object<ExploreStanding>({ state: oneOf(EXPLORE_STATES), reason: orNull(text) }), '`waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason.');
 const stoppedBecause = about(orNull(text), 'Why Kataar has stopped its sales. Null: we have not.');
+const cancelledAt = about(orNull(time), 'When it was called off, for good. It is `closed` too. Null: it goes ahead.');
 
 export const event = name(
   'Event',
@@ -283,6 +284,7 @@ export const event = name(
     onExplore: yesNo,
     explore,
     stoppedBecause,
+    cancelledAt,
     publishedAt: orNull(time),
     createdAt: time,
     version: about(text, 'Differs after every change.'),
@@ -314,6 +316,7 @@ const eventRow = name(
     salesEndAt: orNull(time),
     waitingRoom: yesNo,
     stoppedBecause,
+    cancelledAt,
     explore,
     venue: object<ShowRow['venue']>({ name: text, timezone }),
     soldLastHour: whole,
@@ -348,6 +351,25 @@ export const eventSales = object<ShowSales>({
   waiting: about(whole, 'How many people want to hear when places of the sold out event come back, rounded down to a multiple of 5. 0: fewer than 5.'),
   money: orNull(receipt),
 });
+
+export const cancellation = object<EventCancellation>({
+  cancelledAt,
+  people: about(whole, 'With an account, and with tickets that still stand.'),
+  passHolders: about(whole, 'With a pass for the whole series. Cancelling one date refunds none of them.'),
+  passFirst: about(orNull(id), 'The pass that has to be cancelled first, because this is the last date of its series that is not cancelled.'),
+  refunds: about(object<EventCancellation['refunds']>({ total: whole, refunded: whole, underway: whole, refused: about(whole, 'The payment provider would not send it. Try `refunds.retry` for one, or `events.retryRefunds` for all.') }), 'Paid orders, one each.'),
+  outside: about(
+    object<EventCancellation['outside']>({
+      count: whole,
+      totalMinor: money,
+      currency: orNull(currency),
+      orders: about(list(object<EventCancellation['outside']['orders'][number]>({ id, reference: text, createdAt: time, tickets: whole, totalMinor: money })), 'The first hundred.'),
+    }),
+    'Paid outside Kataar, so only you can give the money back.',
+  ),
+});
+
+export const retriedRefunds = object<RetriedRefunds>({ refunds: about(whole, 'How many were refused, and are tried again.') });
 
 type Miss<W extends ShelfMiss['why']> = Extract<ShelfMiss, { why: W }>;
 const miss: Schema<ShelfMiss> = {
@@ -432,7 +454,7 @@ const orderFields: { [K in keyof OrderRow]: Schema<OrderRow[K]> } = {
   status: oneOf(ORDER_STATUSES),
   refundRefused: about(yesNo, 'The payment provider would not send the money back, so it is still owed.'),
   createdAt: time,
-  event: show,
+  event: object<OrderRow['event']>({ id, name: text, startsAt: time, timezone, cancelled: yesNo }),
   buyer: about(orNull(object<NonNullable<OrderRow['buyer']>>({ name: text, email: text })), 'Null when you placed it yourself.'),
   tickets: whole,
   totalMinor: money,

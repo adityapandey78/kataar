@@ -15,6 +15,7 @@ const event: EventDetails = {
   doorsAt: null,
   status: 'on_sale',
   stopped: false,
+  cancelled: false,
   category: 'music',
   type: null,
   description: null,

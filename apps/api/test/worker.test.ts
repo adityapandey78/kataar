@@ -15,6 +15,7 @@ import { WebhookTransport } from '@/worker/services/webhook-transport.js';
 import { WorkerModule } from '@/worker/worker.module.js';
 import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from '@test/checkout-driver.js';
 import { FakePaymentProviders } from '@test/fakes/payment-providers.js';
+import { type PublishedEvent, publishedEvent, smallTheatre } from '@test/fixtures.js';
 import { createOrganizer, createTestApp, FlakyMail, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
 
 /** An organizer's software: answers each address with the statuses given to it, then with 200. */
@@ -92,9 +93,9 @@ describe('worker: outbox to Kafka to email', () => {
   };
 
   /** A buyer with two standing tickets, paid for. */
-  const purchase = async (email = uniqueEmail('buyer'), { late = false } = {}) => {
+  const purchase = async (email = uniqueEmail('buyer'), { late = false, event }: { late?: boolean; event?: PublishedEvent } = {}) => {
     const buyer = await signInWithCode(t, email);
-    const onSale = await driver.theatre();
+    const onSale = event ?? (await driver.theatre());
     const gates = onSale.venue.sections.map(({ id }, index) => ({ name: `Gate ${index + 1}`, coordinates: null, note: null, sectionIds: [id] }));
     await organizer.api('PUT', `/v1/venues/${onSale.venue.id}/place`, { address: '12 Fort Road', coordinates: null, gates });
     const store = `/v1/store/${organizer.slug}`;
@@ -234,6 +235,40 @@ describe('worker: outbox to Kafka to email', () => {
 
     await eventually(() => mail.to(email).length === 2);
     expect(mail.to(email)).toEqual(['Your tickets for Opening Night', 'Your order for Opening Night is being refunded']);
+  });
+
+  it('tells everybody once that the event is cancelled, and nobody who had their money back before', async () => {
+    const event = await driver.theatre();
+    const [one, two, earlier] = [await purchase(undefined, { event }), await purchase(undefined, { event }), await purchase(undefined, { event })];
+    await driver.refund(earlier.checkout.id);
+    for (let asked = 0; asked < 2; asked++) expect((await organizer.owner.request('POST', `/v1/events/${event.event.id}/cancel`)).statusCode).toBe(202);
+
+    await eventually(() => [one, two].every(({ email }) => mail.to(email).length === 2));
+    await afterEverythingSoFar();
+    const off = expect.stringMatching(/^Opening Night on \d+ \w+ is cancelled$/);
+    expect([one, two].map(({ email }) => mail.to(email))).toEqual([['Your tickets for Opening Night', off], ['Your tickets for Opening Night', off]]);
+    expect(mail.to(earlier.email)).toEqual(['Your tickets for Opening Night', 'Your order for Opening Night is being refunded']);
+  });
+
+  it('tells each of them who gives their money back', async () => {
+    const [paidFor, free] = [await driver.theatre(), await publishedEvent(organizer.api, smallTheatre, { name: 'Open Mic' }, 0)];
+    const store = `/v1/store/${organizer.slug}`;
+    /** Two places on the floor. */
+    const placed = async ({ event, venue }: PublishedEvent) => {
+      const email = uniqueEmail('buyer');
+      const buyer = await signInWithCode(t, email);
+      const { id } = (await buyer.request('POST', `${store}/events/${event.id}/holds`, { body: { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 2 }] } })).json<{ id: string }>();
+      return { email, claim: () => buyer.request('POST', `${store}/holds/${id}/claim`), confirm: () => organizer.api('POST', `/v1/holds/${id}/confirm`) };
+    };
+    const [through, atTheDoor, forNothing] = [await purchase(undefined, { event: paidFor }), await placed(paidFor), await placed(free)];
+    expect((await atTheDoor.confirm()).statusCode).toBe(200);
+    expect((await forNothing.claim()).statusCode).toBe(201);
+    for (const { event } of [paidFor, free]) expect((await organizer.owner.request('POST', `/v1/events/${event.id}/cancel`)).statusCode).toBe(202);
+
+    const words = async (email: string) => (await eventually(() => mail.sent.find(({ to, subject }) => to === email && subject.endsWith('is cancelled'))))?.text;
+    expect(await words(through.email)).toMatch(/You get all your money back: ₹2,068\.72 is on its way/);
+    expect(await words(atTheDoor.email)).toMatch(/You paid \S.* directly, so please ask them for your ₹1,998\S* back/);
+    expect(await words(forNothing.email)).toContain('Your tickets were free, so there is no money to send back.');
   });
 
   it('never announces a sale that was rolled back', async () => {

@@ -6,6 +6,7 @@ import { BlankHeadline, Headline } from '@/common/components/headline';
 import { MapsLink } from '@/common/components/maps-link';
 import { Queue } from '@/common/components/queue';
 import { Strokes } from '@/common/components/strokes';
+import { TextLink } from '@/common/components/text-link';
 import { BlankTicket, EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
 import { Loading } from '@/common/components/waiting';
@@ -26,7 +27,13 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
         <div className="max-lg:order-last lg:pt-10">
           <Headline className="max-lg:sr-only">{ticket.event.name}</Headline>
           <p className="max-w-md text-lg leading-snug text-mute lg:mt-10 lg:text-xl">
-            {wordsFor(cancelled, over)}
+            {wordsFor(cancelled, over, ticket.event.cancelled)}
+            {ticket.event.cancelled && (
+              <>
+                {' '}
+                <TextLink href="/tickets">See where your money is</TextLink>
+              </>
+            )}
           </p>
           {!used && (
             <>
@@ -49,7 +56,8 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
   );
 }
 
-function wordsFor(cancelled: boolean, over: boolean): string {
+function wordsFor(cancelled: boolean, over: boolean, isEventOff: boolean): string {
+  if (isEventOff) return 'The organizer has cancelled this event, so this ticket will not open the gate. If you paid for it, you get all your money back.';
   if (cancelled) return 'This ticket was cancelled and will not open the gate.';
   if (over) return 'This one is over. We hope it was a good one.';
   return 'Open this page at the gate. The code changes every 30 seconds, so screenshots will not work.';

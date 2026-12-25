@@ -1,4 +1,7 @@
+import { vi } from 'vitest';
 import type { Env } from '@/config/env.js';
+import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
+import { ReconciliationService } from '@/modules/checkout/services/reconciliation.service.js';
 import { FAKE_RAZORPAY, FAKE_STRIPE, FakePaymentProviders, type WebhookDelivery } from '@test/fakes/payment-providers.js';
 import { type PublishedEvent, publishedEvent, smallTheatre } from '@test/fixtures.js';
 import { createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
@@ -55,13 +58,28 @@ export const entriesFor = async (referenceId: string) =>
     (row) => row.kind,
   );
 
-/** Reads until `done` holds (or 15 s pass) and returns the last value read. */
-export async function eventually<T>(read: () => T | Promise<T>, done: (value: T) => boolean = Boolean): Promise<T> {
-  const deadline = Date.now() + 15_000;
+/** Reads until `done` holds, or `within` ms have passed, and returns the last value read. */
+export async function eventually<T>(read: () => T | Promise<T>, done: (value: T) => boolean = Boolean, within = 15_000): Promise<T> {
+  const deadline = Date.now() + within;
   for (;;) {
     const value = await read();
     if (done(value) || Date.now() > deadline) return value;
     await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/**
+ * The daily check, which finds the cancelled events of everybody. Here only those of one organization: test files share a database, and
+ * each has a payment provider of its own that knows nothing of the others' orders.
+ */
+export async function reconcileFor({ orgId }: Pick<Organizer, 'orgId'>, { app }: TestApp): Promise<void> {
+  const refunds = app.get(EventRefundsService);
+  const everybodys = refunds.cancelledSince.bind(refunds);
+  const found = vi.spyOn(refunds, 'cancelledSince').mockImplementation(async (since) => (await everybodys(since)).filter((event) => event.orgId === orgId));
+  try {
+    await app.get(ReconciliationService).runNow();
+  } finally {
+    found.mockRestore();
   }
 }
 

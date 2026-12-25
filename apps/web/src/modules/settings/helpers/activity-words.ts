@@ -69,6 +69,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['stopped the sales of ', target, `. ${said('reason')}`];
     case 'event.stop_lifted':
       return ['ended the stop of ', target];
+    case 'event.cancelled':
+      return ['cancelled ', target];
     case 'organization.checked':
       return ['checked the store. Explore shows its events'];
     case 'organization.check_open':
@@ -85,6 +87,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['changed the address or the gates of ', target];
     case 'booking.refunded':
       return [`refunded ${money()} on order `, target];
+    case 'booking.cancelled':
+      return counted('amountMinor') > 0 ? [`gave ${money()} back for a cancelled event, order `, target] : ['took back the tickets of a cancelled event, order ', target];
     case 'refund.retried':
       return [`tried the refund of ${money()} on order `, target, ' again'];
     case 'invitation.created':

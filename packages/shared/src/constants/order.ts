@@ -1,5 +1,11 @@
 /** What became of an order: seats that were sold, or a payment that was taken. */
-export const ORDER_STATUSES = ['sold', 'refunding', 'refunded'] as const;
+export const ORDER_STATUSES = [
+  'sold',
+  'refunding',
+  'refunded',
+  // Its event was cancelled, and Kataar had no money to send back: the tickets were free, or paid for at the box office.
+  'cancelled',
+] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 /** How an organizer's shows are listed. */

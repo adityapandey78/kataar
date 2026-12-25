@@ -17,7 +17,11 @@ export interface EmailedBooking {
   /** All that the buyer paid, and which part of it was Kataar's. */
   paidMinor: number;
   bookingFeeMinor: number;
+  /** The organizer has called off the whole event, and not only refunded this order. */
+  isEventOff: boolean;
   currency: string;
+  /** Null: the tickets were free. */
+  paidTo: 'kataar' | 'organizer' | null;
   tickets: { section: string; gate: string | null; seat: { row: string; number: number } | null }[];
   ticketsUrl: string;
   /** Opens the calendar of a phone or a computer. Null for a pass, which is for several days. */
@@ -43,6 +47,15 @@ export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking)
         ].join('\n\n'),
       };
     case 'booking.cancelled':
+      if (booking.isEventOff) {
+        // With its day: of a series, the others go ahead
+        const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', timeZone: booking.timezone }).format(booking.startsAt);
+        return {
+          to: booking.to,
+          subject: `${booking.event} on ${day} is cancelled`,
+          text: [`${booking.organizer} has called it off, so please do not go there. Your tickets no longer work.`, what, moneyBack(booking, paid), from].join('\n\n'),
+        };
+      }
       return {
         to: booking.to,
         subject: `Your order for ${booking.event} is being refunded`,
@@ -53,6 +66,17 @@ export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking)
           from,
         ].join('\n\n'),
       };
+  }
+}
+
+function moneyBack({ paidTo, organizer }: EmailedBooking, paid: string): string {
+  switch (paidTo) {
+    case 'kataar':
+      return `You get all your money back: ${paid} is on its way to where you paid from. Banks usually take 5 to 7 working days.\nYou do not need to do anything.`;
+    case 'organizer':
+      return `You paid ${organizer} directly, so please ask them for your ${paid} back.`;
+    case null:
+      return 'Your tickets were free, so there is no money to send back.';
   }
 }
 

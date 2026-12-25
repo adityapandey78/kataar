@@ -1,5 +1,5 @@
-import { daysOf, MAX_SERIES_DATES, NIGHT_ENDS_HOUR } from '@kataar/shared';
-import { DomainError } from '@/common/errors/domain-error.js';
+import { daysOf, endOf, MAX_SERIES_DATES, NIGHT_ENDS_HOUR, passGoingFirst } from '@kataar/shared';
+import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -51,6 +51,15 @@ export function assertPassFits(sections: SharedSection[]): void {
 }
 
 const inWords = (places: number) => `${places.toLocaleString('en-IN')} places`;
+
+/** Nobody can come with a pass once its last date is off. */
+export function assertPassGoesFirst(beside: { id: string; isPass: boolean }[]): void {
+  const passId = passGoingFirst(beside);
+  if (passId !== null) throw new ConflictError('series.cancel_pass_first', 'This is the last date that is not cancelled, and there is still a pass for all dates. Cancel the pass first, so that its buyers get their money back too.', { passId });
+}
+
+/** The one that ends last: a pass is over with its last date, also when nobody said when it ends. */
+export const lastOf = <T extends Pick<EventTimes, 'startsAt' | 'endsAt'>>(all: [T, ...T[]]): T => all.reduce((last, one) => (endOf(one) > endOf(last) ? one : last));
 
 const sinceMidnight = (at: Date) => at.getTime() % DAY_MS;
 /** At the same time of day, whichever day it is. */

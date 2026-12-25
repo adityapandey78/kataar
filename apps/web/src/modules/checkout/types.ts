@@ -1,5 +1,5 @@
 import type { CheckoutView, HoldView, Json, RefundStatus } from '@kataar/shared';
-import type { EventSummary, TicketLine } from '@/common/types/event';
+import type { EventDetails, EventSummary, TicketLine } from '@/common/types/event';
 import type { Problem } from '@/modules/checkout/helpers/says';
 
 export type Hold = Json<HoldView>;
@@ -11,7 +11,7 @@ export type PaymentWindow = 'closed' | 'open' | 'paid';
 export interface CheckoutScreenProps {
   storeSlug: string;
   storeName: string;
-  event: EventSummary;
+  event: EventSummary & Pick<EventDetails, 'cancelled'>;
   /** Its tickets are chosen in turns, so whoever lets some go may have to wait again. */
   inTurns: boolean;
   lines: TicketLine[];
@@ -24,7 +24,7 @@ export interface CheckoutScreenProps {
   /**
    * `ready`: can pay (or claim, when the total is 0). `paying`: the provider's window is open. `confirming`: it says that it was
    * paid, and the API has not heard yet. `confirmed`: tickets issued. `expired`: time ran out. `refunding`: paid too late, money is
-   * going back, or already has: `refund` says which. `cancelled`: the organizer refunded the order afterwards.
+   * going back, or already has: `refund` says which. `cancelled`: the organizer refunded the order afterwards, or called off the event.
    */
   state: 'ready' | 'paying' | 'confirming' | 'confirmed' | 'expired' | 'refunding' | 'cancelled';
   refund: RefundStatus;

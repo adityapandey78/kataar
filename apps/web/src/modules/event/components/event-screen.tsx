@@ -12,7 +12,7 @@ import { TextLink } from '@/common/components/text-link';
 import { WhenLines } from '@/common/components/when-lines';
 import { categoryOf, labelOf } from '@/common/helpers/event-label';
 import { wasWhen } from '@/common/helpers/event-days';
-import { eventDate, formatDateTime, plural } from '@/common/helpers/format';
+import { eventDate, formatDateTime, formatDay, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
@@ -60,9 +60,12 @@ function whyNotYet({ event, opensAt, room, activeHold, error }: EventScreenProps
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, event, dates, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, email, onToggleSeat, onRetryMap, onReport } = props;
+  const { storeSlug, storeName, event, dates, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, going, email, onToggleSeat, onRetryMap, onReport } = props;
   const closed = event.status === 'closed';
-  const stopped = event.stopped && over === null;
+  const off = event.cancelled;
+  // Nobody has been to one that was called off, or has to wait for us to settle something about it
+  const over = off ? null : props.over;
+  const stopped = event.stopped && !off && over === null;
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
   const inside = room?.step.name === 'inside';
   const open = !closed && opensAt === null && (room === null || inside);
@@ -129,13 +132,13 @@ export function EventScreen(props: EventScreenProps) {
         />
         {glance && <p className="mt-4 text-lg font-semibold">{glance}</p>}
         <div className="mt-3 flex flex-wrap gap-x-7">
-          {!over && <SaveEvent event={event} storeSlug={storeSlug} quiet={!known} />}
+          {!over && !off && <SaveEvent event={event} storeSlug={storeSlug} quiet={!known} />}
           <ShareEvent name={event.name} path={`/${storeSlug}/events/${event.id}`} />
         </div>
 
         {!holdRefused && !stopped && holding}
         {/* Once their turn is over, the waiting room says it in large letters */}
-        {going && !stopped && room?.step.name !== 'over' && (
+        {going && !stopped && !off && room?.step.name !== 'over' && (
           <Prompt
             text={
               <>
@@ -158,13 +161,14 @@ export function EventScreen(props: EventScreenProps) {
         {/* Nobody whose turn has come should have to get past it to the seats */}
         {room === null && about}
 
+        {off && <Cancelled {...props} />}
         {over && <Over {...props} had={over.had} />}
         {stopped && <Stopped {...props} />}
-        {closed && !stopped && !over && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
+        {closed && !stopped && !over && !off && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
         {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." />}
         {nothingLeft && !closed && over === null && opensAt === null && !going && activeHold === null && <TellMe event={event} storeSlug={storeSlug} email={email} quiet={!known} />}
 
-        <section aria-labelledby="sections" hidden={over !== null || stopped} className="mt-12">
+        <section aria-labelledby="sections" hidden={over !== null || stopped || off} className="mt-12">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
             <h2 id="sections" tabIndex={-1} className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
               {headingFor(open && activeHold === null && !hasMost, closed || soldOut)}
@@ -214,7 +218,7 @@ export function EventScreen(props: EventScreenProps) {
           )}
         </section>
 
-        {error && !over && !stopped && !(hasMost && open) && (open || closed) && openSection === null && (
+        {error && !over && !stopped && !off && !(hasMost && open) && (open || closed) && openSection === null && (
           <div className="mt-6">
             <Notice tone="failed" {...error} />
           </div>
@@ -256,6 +260,23 @@ const Over = ({ storeSlug, storeName, event, had }: EventScreenProps & { had: nu
       <ButtonLink href={`/${storeSlug}`}>What {storeName} has on</ButtonLink>
     </Verdict>
   );
+
+/** Whoever had tickets is no longer known here as going, so the way to the money stands there for everybody. */
+function Cancelled({ storeSlug, storeName, event, dates }: EventScreenProps) {
+  const others = dates?.series?.dates.some(({ id, cancelled }) => id !== event.id && !cancelled) ?? false;
+  const isFree = event.sections.every(({ priceMinor }) => priceMinor === 0);
+  const body = ['The organizer called it off.', !isFree && 'Everyone with a ticket gets all their money back.', others && 'The other dates go ahead.'];
+  return (
+    <Verdict title={event.seriesId !== null && !event.isPass ? `${formatDay(event.startsAt, event.venue.timezone)} is cancelled` : 'This event is cancelled'} body={body.filter(Boolean).join(' ')}>
+      {others ? <ButtonLink href={`/${storeSlug}/series/${event.seriesId}`}>See the other dates</ButtonLink> : <ButtonLink href={`/${storeSlug}`}>What {storeName} has on</ButtonLink>}
+      {!isFree && (
+        <p className="mt-6 text-mute">
+          Had a ticket? <TextLink href="/tickets">See where your money is</TextLink>
+        </p>
+      )}
+    </Verdict>
+  );
+}
 
 /** Neither why nor who is to blame: while we are not sure, we accuse nobody. */
 function Stopped({ event, going, email }: EventScreenProps) {

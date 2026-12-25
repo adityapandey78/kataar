@@ -253,6 +253,13 @@
       "when": 1798202388041,
       "tag": "0035_wishes",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798203206749,
+      "tag": "0036_cancelled_events",
+      "breakpoints": true
     }
   ]
 }

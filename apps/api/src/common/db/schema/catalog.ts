@@ -159,6 +159,8 @@ export const events = pgTable(
     /** Why Kataar stopped its sales, and what they were before. Meanwhile it is closed like any other, so nothing that sells has to know. */
     stoppedBecause: text('stopped_because'),
     statusBeforeStop: eventStatus('status_before_stop'),
+    /** When its organizer called it off, for good. It is closed like any other too, so nothing that sells has to know. */
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -198,6 +200,8 @@ export const events = pgTable(
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
     check('events_person_limit_range', sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`),
     check('events_stopped_is_closed', sql`num_nulls(${table.stoppedBecause}, ${table.statusBeforeStop}) in (0, 2) and (${table.stoppedBecause} is null or ${table.status} = 'closed')`),
+    // Also for a server of the version before, which would open its sales again
+    check('events_cancelled_is_closed', sql`${table.cancelledAt} is null or ${table.status} = 'closed'`),
     tenantIsolation(table.orgId),
     publicReads(sql`${table.status} <> 'draft'`),
   ],

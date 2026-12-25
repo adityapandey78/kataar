@@ -634,7 +634,7 @@ test('sales are closed and reopened, and the words about an event on sale put be
   // This page was opened directly, so the code of the list is not here yet. The keyboard waits for it
   await page.getByRole('button', { name: 'Change what this event is' }).click();
   await expect(listNamed(page, 'What is it?')).toBeFocused();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Change what this event is' })).toBeFocused();
 
   const change = page.getByRole('button', { name: 'Change what buyers read about this event' });

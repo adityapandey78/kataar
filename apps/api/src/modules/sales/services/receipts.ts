@@ -1,6 +1,7 @@
 import { and, eq, gt, gte, inArray, isNull, lt, type SQL, sql } from 'drizzle-orm';
 import { type Receipt, REPORT_TIMEZONE } from '@kataar/shared';
 import type { JournalEntryKind, LedgerAccount } from '@/common/constants/ledger.js';
+import { paidFor } from '@/common/db/booking-payment.js';
 import type { Tx } from '@/common/db/db.js';
 import { bookings, checkouts, events, holds, journalEntries, ledgerLines, refunds, venues } from '@/common/db/schema/index.js';
 import type { Period } from '@/modules/sales/domain/period.js';
@@ -8,12 +9,12 @@ import type { Period } from '@/modules/sales/domain/period.js';
 /** A moment's day in the sales report. */
 export const reportDay = (moment: typeof journalEntries.createdAt | typeof bookings.createdAt) => sql<string>`(${moment} at time zone ${sql.raw(`'${REPORT_TIMEZONE}'`)})::date::text`;
 
-/** A booking the organizer confirmed without a payment through Kataar. */
-export const soldOutside: SQL = and(
-  isNull(bookings.cancelledAt),
+/** A booking the organizer confirmed without a payment through Kataar, whatever has become of it. */
+export const notThroughKataar: SQL = and(
   gt(bookings.totalMinor, 0),
-  sql`not exists (select 1 from ${checkouts} where ${checkouts.holdId} = ${bookings.holdId} and ${checkouts.status} <> 'failed')`,
+  sql`not exists (select 1 from ${checkouts} where ${paidFor})`,
 )!;
+export const soldOutside: SQL = and(isNull(bookings.cancelledAt), notThroughKataar)!;
 
 /** Every ledger line that belongs to an order, with whose it is. */
 const orderLedger = (tx: Tx) =>

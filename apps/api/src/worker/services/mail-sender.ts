@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, isNull, lte, not, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { paidFor } from '@/common/db/booking-payment.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
+import { isCancelled } from '@/common/db/event-times.js';
 import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
 import { ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, checkouts, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, ticketWaits, user, venues } from '@/common/db/schema/index.js';
@@ -113,6 +115,7 @@ export class MailSender {
               onSale: sql<boolean>`${events.status} = 'on_sale'`,
               takenOffBecause: events.takenOffBecause,
               stoppedBecause: events.stoppedBecause,
+              cancelled: isCancelled,
             })
             .from(events)
             .innerJoin(venues, eq(venues.id, events.venueId))
@@ -180,8 +183,7 @@ async function ticketsFor(tx: Tx, { eventId, userId }: About): Promise<Told['hol
     .select({ tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number), totalMinor: sql<number>`sum(coalesce(${checkouts.amountMinor}, ${bookings.totalMinor}))`.mapWith(Number), currency: sql<string>`min(${bookings.currency})` })
     .from(holds)
     .innerJoin(bookings, eq(bookings.holdId, holds.id))
-    // By the hold, which has an index. At most one of its checkouts has the booking
-    .leftJoin(checkouts, and(eq(checkouts.holdId, holds.id), eq(checkouts.bookingId, bookings.id)))
+    .leftJoin(checkouts, paidFor)
     .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), isNull(bookings.cancelledAt)));
   return has && has.tickets > 0 ? has : null;
 }

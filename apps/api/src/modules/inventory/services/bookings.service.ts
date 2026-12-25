@@ -13,10 +13,10 @@ import { queueMail } from '@/common/mail/queue-mail.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
-import { assertConfirmable, assertNoOpenPayment, assertNotStopped } from '@/modules/inventory/domain/hold-lifecycle.js';
+import { assertConfirmable, assertNoOpenPayment, assertNotCancelled, assertNotStopped } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import { gaItemsOf, seatsStillHeldBy } from '@/modules/inventory/repositories/held-inventory.js';
-import { isStopped, lockHold } from '@/modules/inventory/repositories/holds.js';
+import { haltOf, lockHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 
 /** Turns holds into sold bookings, and cancelled bookings back into inventory on sale. */
@@ -93,8 +93,9 @@ export class BookingsService {
         .values({ orgId, eventId: hold.eventId, holdId, totalMinor: hold.totalMinor, currency: hold.currency, createdAt: now })
         .returning({ id: bookings.id, createdAt: bookings.createdAt }),
     );
-    // Writing the booking has locked its event: a stop is seen here, or waits for this and then finds this buyer among those with tickets
-    const stopped = await isStopped(tx, hold.eventId);
+    // Writing the booking has locked its event: a stop or a cancellation is seen here, or waits for this and then finds this buyer among those with tickets
+    const { stopped, cancelled } = await haltOf(tx, hold.eventId);
+    assertNotCancelled(cancelled);
     if (checkoutId === null) assertNotStopped(stopped);
     // Whoever has paid gets what they paid for. The money waits here, and they hear what the others have heard
     else if (stopped && hold.buyerId !== null) await queueMail(tx, now, { kind: 'holder.stopped', orgId, eventId: hold.eventId, userId: hold.buyerId });

@@ -19,7 +19,7 @@ import { eventDays } from '@/common/helpers/event-days';
 import { formatCount, formatDateTime, formatDay, formatDayTime, plural } from '@/common/helpers/format';
 import { firstSale } from '@/common/helpers/order-words';
 import { leavesFrom, payoutDay } from '@/common/helpers/payout-day';
-import { showState } from '@/common/helpers/show-state';
+import { hasEnded, showState } from '@/common/helpers/show-state';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
@@ -29,6 +29,7 @@ import { orNull } from '@/common/services/api';
 import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/services/sales';
 import { DatesPanel } from '@/modules/shows/components/dates-panel';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
+import { CancelEvent, RefundsUnderway } from '@/modules/shows/components/cancel-event';
 import { ExplorePanel } from '@/modules/shows/components/explore-panel';
 import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
 import { ListingCheck, type Way } from '@/modules/shows/components/listing-check';
@@ -68,7 +69,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
   const orders = useLoaded(useCallback(() => (mayReadOrders ? fetchOrders({ eventId, limit: 10 }) : Promise.resolve(null)), [mayReadOrders, eventId]));
   const { reload: reloadOrders } = orders;
   const state = sales && showState(sales.show, sales.now);
-  const selling = Boolean(state && state !== 'draft' && state !== 'over');
+  const selling = Boolean(state && state !== 'draft' && !hasEnded(state));
   const onExplore = sales?.show.explore.state === 'shown' && selling;
   const place = useLoaded(useCallback(() => (onExplore ? fetchPlace(eventId) : Promise.resolve(null)), [onExplore, eventId]));
   const { reload: reloadPlace } = place;
@@ -102,6 +103,8 @@ export function ShowPage({ eventId }: { eventId: string }) {
 
   const { show } = sales;
   const draft = state === 'draft';
+  // Everybody has been told that it is off, and the API changes nothing about it any more
+  const mayChange = can('catalog.write') && state !== 'cancelled';
   // Sales can go on until the end, so an event on sale may have begun days ago
   const hasBegun = Date.parse(show.startsAt) <= Date.parse(sales.now);
   const listing = listingOfSales(sales);
@@ -125,7 +128,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           <Outcome news={news} show={show} opensLater={state === 'opens_later'} />
         </div>
       )}
-      {show.stoppedBecause !== null && state !== 'over' && (
+      {show.stoppedBecause !== null && selling && (
         <div className="mb-8">
           <Notice tone="careful" title="Sales stopped by Kataar">
             {show.stoppedBecause} Tickets sold stay as they are, and the money of this event is not paid out until this is settled. Answer our email and tell us what we should know. If everything is in order, sales open again on the same day.
@@ -140,7 +143,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           <Heading
             sales={sales}
             live={selling && <LiveMark slug={active.slug} eventId={show.id} onRing={refresh} />}
-            action={state !== 'over' && show.stoppedBecause === null && can('catalog.write') && (
+            action={!(state && hasEnded(state)) && show.stoppedBecause === null && can('catalog.write') && (
                 <SalesSwitch
                   show={show}
                   change={which.ask}
@@ -164,6 +167,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
       <Said sales={sales} />
       <div className="mt-16 grid items-start gap-x-16 gap-y-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-14">
+          {state === 'cancelled' && <RefundsUnderway eventId={show.id} />}
           {selling && <AtTheDoor sales={sales} change={which.ask} onChanged={reloadAll} />}
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
@@ -175,13 +179,13 @@ export function ShowPage({ eventId }: { eventId: string }) {
               doorsAt={sales.doorsAt}
               dates={dates.data}
               now={sales.now}
-              mayChange={can('catalog.write') && show.stoppedBecause === null}
+              mayChange={mayChange && show.stoppedBecause === null}
               hourCycle={account.preferences.hourCycle}
               onAdd={(more) => addDates(show.id, more).then(reloadAll)}
               onPublish={(draftId) => publishShow(draftId, undefined, 'coming').then(reloadAll)}
             />
           )}
-          {can('catalog.write') && !hasBegun && (
+          {mayChange && !hasBegun && (
             <ListingCheck
               listing={listing}
               card={cardOfSales(sales, coming)}
@@ -207,12 +211,13 @@ export function ShowPage({ eventId }: { eventId: string }) {
               onSave={(on) => which.ask((dates) => changeExplore(show.id, on, dates)).then(reloadAll)}
             />
           )}
-          {!draft && <PosterPanel event={show} mayChange={can('catalog.write')} asked={asked.poster} onSave={(picture) => which.ask((dates) => changePoster(show.id, picture?.id ?? null, dates)).then(reloadAll)} />}
-          {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} asked={asked.about} onSave={(words) => which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)} />}
-          {!draft && <PeoplePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(people, seen) => which.ask((dates) => changePeople(show.id, seen, people, dates)).finally(reloadAll)} />}
-          {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={asked.type} onSave={(kind) => which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)} />}
-          {!draft && <RulesPanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)} />}
+          {!draft && <PosterPanel event={show} mayChange={mayChange} asked={asked.poster} onSave={(picture) => which.ask((dates) => changePoster(show.id, picture?.id ?? null, dates)).then(reloadAll)} />}
+          {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={mayChange} asked={asked.about} onSave={(words) => which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)} />}
+          {!draft && <PeoplePanel name={show.name} event={sales} mayChange={mayChange} onSave={(people, seen) => which.ask((dates) => changePeople(show.id, seen, people, dates)).finally(reloadAll)} />}
+          {!draft && <TypePanel name={show.name} event={sales} mayChange={mayChange} asked={asked.type} onSave={(kind) => which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)} />}
+          {!draft && <RulesPanel name={show.name} event={sales} mayChange={mayChange} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
+          {selling && <CancelEvent show={show} onChanged={reloadAll} />}
         </div>
         <div className="grid min-w-0 gap-12">
           {!draft && sales.money && <ReceiptPaper receipt={sales.money} title="This event" />}
@@ -271,6 +276,7 @@ function Said({ sales: { show, now, money } }: { sales: Sales }) {
         return paidOut && can('payout.read') && leaves > now ? `The money can leave from ${payoutDay(leaves)}.` : null;
       }
       case 'draft':
+      case 'cancelled':
       case 'started':
       case 'closed':
       case 'opens_later':

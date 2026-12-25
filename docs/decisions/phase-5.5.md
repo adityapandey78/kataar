@@ -416,6 +416,45 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternatives:** one text field for the bill (nobody can be found, given a picture or send a video), and a table of artists for all organizers (it needs one identity for each, and invites people to pose as somebody).
 - **Proven by:** `apps/api/test/people.e2e.test.ts` (ids, a series, another tenant's picture, names that leak nowhere, a picture that is taken down at the same moment), `pictures.e2e.test.ts` (one picture next to two names) and `apps/web/e2e/people.spec.ts` (with the keyboard alone, at 360 px, and two people at one bill).
 
+### D24. An event is called off, and everybody gets their money back (R2.3)
+- **Decision:** `POST /v1/events/:id/cancel` ends one event for good: a single one, or one date of a series while the others go on. The same machinery serves both, so "Cancel an event and refund everyone" of Phase 6.5 is built with it.
+- **Who may:** whoever may both change events (`catalog.write`) and send money back (`order.refund`). Today that is an owner or an admin. An event manager may not give money back, finance and support may not end an event, and this does both.
+  An API key cannot, whatever its permissions (`event.cancel_needs_person`): it is one call that sends back all the money of an event and cannot be undone, and a key that has leaked must not be able to make it. No key can fill in who sells either (D8).
+- **When:** on sale or closed, not a draft, and until the event is over (D15: 12 hours after its end). Asked twice, the second does nothing but make sure that the refunds are under way.
+  A pass counts as over with the last of its dates, also one that was made without an end.
+- **The pass first:** while the pass of a series is not cancelled, one date has to be left that is not cancelled either. The last one is refused with `series.cancel_pass_first`, and the page leads to the pass. Otherwise the holders of a pass would have paid for dates of which none takes place, and nobody would owe them anything on paper.
+  A date that has taken place counts as left: whoever has been to 51 of 52 weeks has had something for their pass, and what the 52nd is worth to them is between them and the organizer. Two people who cancel the last two dates in the same moment are taken one after the other, by a lock on the series.
+- **No new status.** The event is `closed` and has `cancelled_at`, as a stopped one has `stopped_because` (D21). So every place that asks "is it on sale" was right already, also in an API that is still the old one while a release rolls out. A check in the database (`events_cancelled_is_closed`) keeps an old API from opening it again.
+  Answers for buyers say `cancelled`, and answers for organizers `cancelledAt`. A new status would have been a word that old code, old pages and organizers' own software do not know.
+- **It ends at once,** in one short transaction that waits for no booking: closed, cancelled, and the entry in the audit log. From then on a new hold is refused with `hold.event_not_on_sale`, as for every event whose sales have ended, and a hold that somebody already had with `hold.event_cancelled`, when they pay or confirm.
+  A payment that arrives for such a hold takes the way of a payment that came too late (`late_payment`): no ticket, all of it back. The waiting room closes, and no seat goes back on sale.
+- **What is true in between:** a booking that had begun before that transaction may still finish after it. The refunds therefore begin with a lock on the event that every booking also needs, which waits for the last of them, and only then read the orders. So for a moment there can be an order on a cancelled event, and it is given back like the others.
+  The organizer's request does not wait for any of this, and there is never an event that is closed and not yet cancelled.
+- **One order after the other,** in a workflow of its own for the event (`refund_event`), ten a second, so 1,000 orders take about two minutes. Each order is one step and one transaction: its tickets are taken back, the ledger is written, the audit log says who cancelled, and the buyer's email is on its way. The money then goes the way of a single refund, with its own tries at the provider.
+  - Killed halfway, it goes on where it was. Run twice, it finds nothing left to do, because an order is taken back only once.
+  - An order that cannot be written holds up no other: it is tried again after a quarter of an hour.
+  - It is started before anything else that could fail, such as closing the waiting room. A crash exactly between the cancelling and the start leaves the refunds waiting for the daily reconciliation, up to a day, or for somebody who presses again. That check looks at whatever was cancelled in the last seven days, before it asks any provider for its lists. Its runs make one pass and end; only the first run of an event goes on until every order is written.
+  - A refund that the provider refuses is found where all of them are: on Today, and under "Refund refused", with "Try the refund again". On the event's own page one button tries all refused ones again (`POST /v1/events/:id/refunds/retry`), ten a second, each on the same way as a single one. Pressed twice, each is sent once.
+- **The buyer gets back everything they paid,** booking fee included, as with a single refund, and Kataar gives both of its fees back (D36 in `phase-5.md`). Free tickets are cancelled.
+- **Money from outside Kataar** (box office) cannot be sent back by software. The organizer reads how much it is, and which orders. There is nothing to tick off.
+- **Payouts:** the money of a cancelled event is no longer part of what is owed. It cannot have left before: an event can be cancelled until 12 hours after its end, and its money leaves two days after it (a unit test keeps the two apart). A payout that is already written down holds the money of other events, and goes on. What Kataar still has to take back from an event stays in the sum.
+- **One email for each order,** with the refund and the day in the subject. A ticket shows no code any more, and no other mail about the event goes out.
+- **A series:** the date stays in the list of dates, struck through, so that whoever had it in mind reads why. Cards, search, `?dates=coming` and the figures of the series pass over it. Pass holders keep their pass and get nothing back for the date. They are not written to either, and the organizer reads both, and how many they are, before saying yes.
+- **With the tools for buyers (Phase 6.5):** whoever waits for places of a cancelled event is let go, since none come back. An event that somebody saved stays on their list and says "Cancelled" before its day, and nobody can save it any more on its page. Its calendar file is gone, so an old mail puts nothing into a calendar. An entry made before that stays, and the email about the cancelling is what reaches them.
+- **For organizers' software** each order says `booking.cancelled`, as after a single refund. There is no message about the event itself.
+- **Rolling out:** migration 0036 adds one column that may be empty and one check. While old and new code run side by side, only the new one can cancel. An old API still shows such an event as "Sales closed" and its tickets with a code, and an old worker writes "Your order is being refunded" to somebody whose tickets were free. So every API process and every worker is replaced before the website goes out.
+  An order of a cancelled event that cost nothing, or was paid outside Kataar, has the new status `cancelled`. A dashboard that was opened before the release does not know it and shows an empty label until it is loaded again.
+- **Limits:**
+  - Whoever was paying at that moment gets the money back, and no email: there is no order to write about, as with every late payment. The checkout page and My tickets say it.
+  - Buyers at the box office without an account hear nothing from us. We have no address.
+  - Whoever has a pass for all dates hears nothing from us when one of them is cancelled. The next step is one message with "an event is moved": every buyer of a date, with its own ticket or a pass, hears once.
+  - A pass without an end is paid out two days after its first date. If it is cancelled later than that, what goes back to its buyers comes off the next payout.
+  - The speed is one for each event. Several large ones on one evening could be too fast for a provider; its "too many" is tried again, and one queue with a limit for all comes when that is seen.
+  - It cannot be taken back. Moving an event to another day, with a message to everybody, is still Phase 6.5.
+- **Alternatives:** one job that refunds all orders in one transaction (a failure at order 900 would undo 899, and the locks would last for minutes), and leaving the refunds to the organizer, one by one, with the "Refund" that is there.
+- **Not checked:** a real provider's limits. The tests run against one of our own that refuses and fails on demand.
+- **Proven by:** `apps/api/test/cancel-event.e2e.test.ts`, 60 orders with a provider that fails for some and a process that is killed halfway (`chaos.e2e.test.ts`, once with 1,000 orders: `docs/benchmarks/phase-5.5.md`), a payout beside it (`payouts.e2e.test.ts`), the email (`worker.test.ts`), and `apps/web/e2e/cancel.spec.ts`.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -435,7 +474,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.10 Two counts: where an order began, searches that found nothing (D22) | new | Built (2026-12-25) |
 | **2. Every weekend** | R2.1 One event on many dates, and a pass for all of them (D23) | new | Built (2026-12-25) |
 | | R2.2 Fewer places than the venue has (D23) | new | Built (2026-12-25) |
-| | R2.3 Cancel one date | new | |
+| | R2.3 Cancel one date, or the whole event, with all refunds (D24) | new | Built (2026-12-25) |
 | | R2.4 Questions for outings and exhibitions | new | |
 | | R2.5 Performers and sponsors (D26) | 11 | Built (2026-12-25) |
 | | R2.6 Outdoors and Festivals | new | |
@@ -488,7 +527,7 @@ the end of a page of results, written five times, once; one hook for "after a pa
 | Search on the organizer's events | A second page of events |
 | Prices that follow demand | Never. `docs/product-proposal.md` says why |
 
-**Before the first real sale, whatever the phase:** the seller's details; a person who takes a picture down within hours; cancelling with refunds; the visitor's address passed on by our web server, which is one visitor for the
+**Before the first real sale, whatever the phase:** the seller's details; a person who takes a picture down within hours; the visitor's address passed on by our web server, which is one visitor for the
 API today; the language setting of the production database.
 
 ## 7. Questions for the owner
