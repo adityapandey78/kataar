@@ -1,3 +1,4 @@
+import { startOfIndiaDay } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 
 /** A whole leap year, both ends included. */
@@ -10,12 +11,10 @@ export interface Period {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** India has one offset all year. */
-const MIDNIGHT = 'T00:00:00+05:30';
 const invalid = (message: string) => new DomainError('report.period_invalid', message);
 
 function startOf(day: string): number {
-  const start = Date.parse(day + MIDNIGHT);
+  const start = startOfIndiaDay(day).getTime();
   // JavaScript takes 31 February for 3 March
   if (Number.isNaN(start) || !new Date(`${day}T00:00:00Z`).toISOString().startsWith(day)) throw invalid(`${day} is not a date`);
   return start;

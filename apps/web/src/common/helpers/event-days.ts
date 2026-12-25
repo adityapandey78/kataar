@@ -9,7 +9,8 @@ interface Times {
 }
 
 /** About eleven months. From then on, the same date without its year could be the one that comes first. */
-const FAR_MS = 335 * 86_400_000;
+export const FAR_DAYS = 335;
+const FAR_MS = FAR_DAYS * 86_400_000;
 /** Whoever reads "Fri 1 Jan, 5:00 am" thinks of that morning, and before it of the night. */
 const MORNING_HOUR = NIGHT_ENDS_HOUR - 1;
 
@@ -43,6 +44,13 @@ export function largeDate(event: Times, timeZone: string, now: string): { day: s
   if (Date.parse(event.startsAt) > Date.parse(now)) return { day, month, line: `to ${inWords(last, { year: false })}` };
   const until = eventDate(`${last}T00:00:00Z`, 'UTC');
   return { day: until.day, month: until.month, line: 'Last day' };
+}
+
+/** Where the day it begins on stands beside it. */
+export function timeOnDay(event: Times, timeZone: string): string {
+  const { first, last } = daysOf(event, timeZone);
+  const { time } = eventDate(event.startsAt, timeZone);
+  return first === last ? time : `${time}, to ${inWords(last, { year: false })}`;
 }
 
 /** After "It was". */

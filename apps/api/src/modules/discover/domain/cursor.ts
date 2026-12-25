@@ -20,10 +20,10 @@ const END_OF_TIME = Date.UTC(10_000, 0);
 /** The values and not only the event's id: a price that changed between two pages would lead somewhere else. */
 export const writeCursor = (sort: DiscoverSort, { now, value, startsAt, id }: Place): string => [sort, now.getTime(), value, startsAt.getTime(), id].join('.');
 
-/** Null for anything we did not write for this order. */
-export function readCursor(text: string, sort: DiscoverSort): Place | null {
+/** Null for anything we did not write for this order, such as one from tomorrow. */
+export function readCursor(text: string, sort: DiscoverSort, today: Date): Place | null {
   const [, now, value, startsAt, id] = (text.startsWith(`${sort}.`) && SHAPE.exec(text.slice(sort.length + 1))) || [];
   const moments = sort === 'price' ? [now, startsAt] : [now, startsAt, value];
-  if (!id || moments.some((moment) => Number(moment) >= END_OF_TIME)) return null;
+  if (!id || moments.some((moment) => Number(moment) >= END_OF_TIME) || Number(now) > today.getTime()) return null;
   return { now: new Date(Number(now)), value: Number(value), startsAt: new Date(Number(startsAt)), id };
 }

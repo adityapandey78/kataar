@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import { aboutList, countInWords, titleParts, titleText } from '@/modules/explore/helpers/title';
+import { aboutList, countInWords, fewInWords, titleParts, titleText } from '@/modules/explore/helpers/title';
 import type { Filters } from '@/modules/explore/types';
 
 const WEDNESDAY = Date.parse('2026-12-23T12:00:00+05:30');
@@ -47,10 +47,16 @@ describe('what stands under it', () => {
 
   it('counts events and cities, and says the order', () => {
     const cities = [{ name: 'Goa', events: 1000 }, { name: 'Pune', events: 240 }];
-    const many = { total: 1240, cities, categories: [] };
+    const many = { total: 1240, cities, categories: [], types: [], languages: [], prices: null };
     expect(countInWords(many, { city: null, sort: 'soonest' })).toBe('1,240 events in 2 cities, soonest first');
     expect(countInWords(many, { city: 'Goa', sort: 'price' })).toBe('1,240 events, lowest price first');
     expect(countInWords({ ...many, total: 1 }, { city: null, sort: 'new' })).toBe('1 event');
     expect(countInWords({ ...many, total: 0 }, { city: null, sort: 'new' })).toBe('No events');
+  });
+
+  it('says more where there are only a few', () => {
+    expect(fewInWords(1, 'Jaipur', true)).toBe('One event in Jaipur right now. New ones show here as soon as they go on sale.');
+    expect(fewInWords(5, 'Jaipur', true)).toBe('5 events in Jaipur, soonest first. More from other cities below.');
+    expect(fewInWords(5, 'Jaipur', false)).toBe('5 events in Jaipur, soonest first.');
   });
 });

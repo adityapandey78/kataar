@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
-import { DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, MAX_CITY, MAX_SEARCH } from '@kataar/shared';
+import { DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_CITY, MAX_SEARCH } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
@@ -46,6 +46,19 @@ export class DiscoverQueryDto {
   @Min(0)
   @Max(Number.MAX_SAFE_INTEGER)
   maxPriceMinor?: number;
+
+  /** Spoken or sung there. */
+  @IsOptional()
+  @IsIn(LANGUAGES)
+  language?: Language;
+
+  /** Of each day, the first so many. Only for a list by date. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  perDay?: number;
 
   @IsOptional()
   @IsIn(DISCOVER_SORTS)

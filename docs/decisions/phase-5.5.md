@@ -65,6 +65,7 @@ Every one has its organization's row security and its event in the key. Explore 
 | Category | All, then one of the twelve with a name (D16) | `/music` |
 | Type | None. From a suggestion or a link | `/garba` for festivals, else `type=treks` |
 | City, When, Price | Bangalore and Bengaluru are one city, and Thane is part of Mumbai | `/pune`, `/this-weekend`, `/free`, else `from=`, `to=`, `price=500` |
+| Language | Any, then those spoken at something that is on here | `language=mr` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `sort=new` |
 
 "Or" within one filter, "and" between filters. The page ignores what it does not know, the API refuses it. Orders and Activity get dates. Neither gets a choice of sort: newest first is the
@@ -249,7 +250,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **One category at a time,** not several as planned: the title is a sentence and holds one. The kinds in it find the rest: "standup improv" needs no second category.
 - **What the title does not say** stands under "Filters": the price and the order. What is set there also stands beside the count, each with a cross.
 - **An empty list says why,** and what there is instead: "Nothing for raga in Pune. But 3 events in other cities." An address with a city nobody knows is never repeated in large letters.
-- **Measured** with 588 events in the demo, one question at a time: 9 to 36 ms. At 10,000 events it is not measured (section 8).
+- **Measured** with 588 events in the demo, one question at a time: 9 to 36 ms. At 10,000 events a search that all of them match takes 187 ms (D20).
 - **Many different questions** are not kept from one another. The public pages have four database connections in each process, so somebody who asks something new all the time, from a few addresses, can slow Explore down until it answers "very busy". Buying has connections of its own and goes on. The bot check and a limit in front of the API (phase 8) are for that.
 - **A city is what its organizer typed.** A made-up one can stand in the title while its event is on sale. Kataar's yes before Explore shows an organizer (R1.8) is what stops that.
 - **Limits:** only in the Latin script, and without typing mistakes. Suggestions while typing are D18. The words of the title are plain text until their code is there; a press before that is remembered (`common/helpers/early-press.ts`).
@@ -290,6 +291,28 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternatives:** putting the row in place of the title's menu (then the sentence has a word that cannot be pressed), and counts on the tiles (a second line on each, for what the line below the row says).
 - **Proven by:** `choices.spec.ts` (what is in it, and in which order) and three tests in `explore.spec.ts`, on a desktop and a phone.
 
+### D20. The city page: shelves that nobody bought, and a list by day
+- **Decision (2026-12-25):** what is on in a city opens with "This weekend", a column for each day, and "New this week". Below them stands everything, under its day. Both shelves follow rules that anybody can read on `/explore/how`. Nobody pays for a place on them, and nobody at Kataar picks.
+- **The rules of a shelf** (`modules/discover/domain/shelf.ts`): it has places left, soonest first, two of one organizer at most, and nothing with fewer than four events. In a place with 50 events or more it needs a poster, an address and a description of 100 characters. Below that those only go first, so a small city is not left without a shelf.
+  Of one organizer, and for "Elsewhere in India" of one city, three at most are even looked at. Otherwise somebody with 22 good events at midnight would leave no candidates for anybody else.
+- **Which page a city gets** depends on how much is on, so a small city never looks like an empty large one:
+
+| Events | The page |
+|---|---|
+| 1 to 7 | No search and no categories: "5 events in Guwahati, soonest first. More from other cities below." The next event large, then the rest by day, then "Elsewhere in India" |
+| 8 to 11 | Search, categories, shelves and days |
+| 12 and more | "Filters" as well |
+
+- **A list by date stands under its days.** Six for each day, then "See all 38 on Saturday", which is a list of its own with an address. Among the six everybody has a place before one organizer has a third, or six events at midnight would hide a whole Saturday. By price or "newly added" it stays a grid: days would say nothing there.
+- **An event that has begun stands under today,** with "until 15 Jan", and not under the day it began.
+- **`GET /v1/discover`** answers `days` and takes `perDay`. The database numbers the events of each day with a window function, so one question brings the page, the number of each day, and the cursor stays what it was. `GET /v1/discover/shelves?city=` is a second answer, kept for 15 seconds for everybody. When it fails, the page has no shelves and everything else.
+- **All choices are counted in one look at the events** (`count` in `discover.service.ts`), and a card's columns are read only for the events of the page. Measured with 10,000 events on sale, before and after, median of nine: all of India 326 and 172 ms, one city 219 and 150 ms, a search 353 and 187 ms, by price 432 and 199 ms, shelves 99 and 98 ms. Half of what is left is the row security of prices and venues, asked for every event. So D6's limit of 150 ms for one in twenty is passed at 10,000 events, and its table has to stand before that.
+- **"Price" and "Language"** offer only what exists here, counted as if the filter were not set: otherwise the one that is chosen would be the only one left. The types of a category stand as words above its list once two of them have three events.
+- **A category has a drawing,** made of the strokes of the queue (`modules/explore/helpers/drawing.ts`): a skyline for music, a ridge for outdoors. It carries no meaning, stands next to no number, and never on an event, an order or in the waiting room, where the strokes are people.
+- **Changed from the mock-up:** the row of categories (D19) stays, at the owner's word, in place of the tiles "What are you in the mood for?".
+- **Limits:** the filter "for children" waits for the questions of Release 2. `/explore/how` does not yet speak of who may be on Explore and of reports; R1.8 adds both. Two organizations of one person count as two organizers on a shelf, until Kataar says yes to each (R1.8).
+- **Alternative:** a shelf "Popular". It feeds itself: what stands there sells, and what sells stands there.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -303,7 +326,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | The row of categories (D19) | asked for by the owner | Built (2026-12-25) |
 | | R1.5 What a buyer has to know: age, languages, terms, gates, who sells (D8) | 8 | Built (2026-12-25) |
 | | R1.6 Pictures: the poster (D5) | 9, 10 | Built (2026-12-25) |
-| | R1.7 The city page, "How we order events" | new | |
+| | R1.7 The city page, "How we order events" (D20) | new | Built (2026-12-25) |
 | | R1.8 Kataar's yes, reports, off Explore, stop a payout | new | |
 | | R1.9 The listing check | new | |
 | | R1.10 Two counts: where an order began, searches that found nothing | new | |
@@ -378,5 +401,5 @@ API today; the language setting of the production database.
 - How common each kind of ticket is in India is a judgement from a few listings. Tax and the duties of a marketplace come from summaries, and need an accountant and a lawyer.
 - That two buyers can stop each other in step 1, and that "sold out" can stick (D3), is read from the code and not reproduced.
 - Search in Hindi, Tamil and other scripts was read about and not tried.
-- The search at 10,000 events, on a real phone, in Safari and with a screen reader. For the suggestions the phone matters most: in Safari the keyboard lies over the page and moves it.
+- The search on a real phone, in Safari and with a screen reader. For the suggestions the phone matters most: in Safari the keyboard lies over the page and moves it.
 - What Google makes of the addresses and the event data. That needs the real domain, and its own test page.
