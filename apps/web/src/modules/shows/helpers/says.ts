@@ -98,6 +98,12 @@ export const exploreSaved = (name: string, on: boolean): Says => ({
   unsure: unsureIfWorked(name),
 });
 
+export const endSaved = (name: string): Says => ({
+  done: { words: `Saved: when ${name} ends`, spoken: `Saved. Buyers read when ${name} ends within a minute.` },
+  failed: { words: `Not saved: when ${name} ends`, spoken: `When ${name} ends was not saved.` },
+  unsure: unsureIfSaved(`when ${name} ends`),
+});
+
 export const rulesSaved = (name: string): Says => ({
   done: { words: `Saved: what buyers of ${name} have to know`, spoken: `Saved. Buyers of ${name} read it within a minute.` },
   failed: { words: `Not saved: what buyers of ${name} have to know`, spoken: `What buyers of ${name} have to know was not saved.` },

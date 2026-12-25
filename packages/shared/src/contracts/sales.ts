@@ -70,11 +70,15 @@ export interface ShowSales {
   now: Date;
   show: ShowRow;
   doorsAt: Date | null;
+  /** A form filled the end in, and nobody has said yet that it is right. */
+  endIsGuess: boolean;
   description: string | null;
   category: EventCategory;
   type: EventType | null;
   suggestedType: string | null;
   minAge: number | null;
+  /** Somebody has said that everybody may come. */
+  allAges: boolean;
   languages: Language[];
   terms: string | null;
   holdTtlSeconds: number;
@@ -82,6 +86,9 @@ export interface ShowSales {
   /** For all orders of one buyer together. Null: no limit. */
   maxTicketsPerPerson: number | null;
   sections: SectionSales[];
+  place: { venueId: string; city: string | null; address: string | null };
+  /** Of the tickets sold, those whose buyers had been on Explore first. */
+  fromExplore: number;
   /** Null for someone who may not see orders, and before the first paid sale. */
   money: Receipt | null;
 }

@@ -15,7 +15,7 @@ belongs to them: the business tools, part 3 of Phase 4.
   When news stops it becomes an amber sign for no connection and "Reconnecting". Nothing shows until the first answer.
 - **The mouse over a venue map** shows what a click does: a hand on a seat that can be picked and on a standing section, a magnifier where it goes closer, an open hand
   where the map can be moved, and "not allowed" on a seat that is taken.
-- **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. No others. The house line is
+- **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. The listing check (3.3) counts its points with the same strokes. No others. The house line is
   the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
   beside it as text. A house with more places than strokes is drawn in proportion. In the organizer app it stands up once, when it arrives.
 - **The line picture** (2.4.2) is made of the same strokes, for buyers who wait. It is no chart: each stroke is a person ahead of them.
@@ -529,7 +529,7 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 **Question:** how is every event doing? **Permission:** any member. **Data:** `GET /v1/events`.
 
 1. Three words as tabs, kept in the address: Coming up, Drafts, Over (`?when=`).
-2. Rows: poster chip, name, date and venue, house line, "{sold} of {capacity} sold", "{held} being paid for" when above 0, state label, and `grossMinor` with `order.read`.
+2. Rows: poster chip, name, date and venue, house line, "{sold} of {capacity} sold", "{held} being paid for" when above 0, state label, where it stands with Explore ("On Explore", "By link only", "Being checked", or in amber "Answer our email" and "Off Explore") until it starts, and `grossMinor` with `order.read`.
 3. "Show more" when `nextCursor` is set.
 
 **Primary action:** "+ Create event" in the header. The line about the Kataar API at the end of the page goes.
@@ -549,12 +549,13 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 2a | Opening | Only while `salesOpenAt` is ahead and sales are not closed. "2 Jan, 12 noon" large, "In 9 days", whether there is a waiting room, "Change" and "Open sales now" (`catalog.write`) | any |
 | 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
+| 3a | The listing check | Only with `catalog.write`, and until the event starts, also for a draft. Seven strokes, "4 of 7 done", "Nothing here stops you from selling. Each point brings more people." Then each point that is missing, with what is won by it and one button. The button opens the block below with the keyboard in its first field, and for a draft the form. The end asks "We guessed that it ends at 10:30 pm. Is that right?" with "Yes, that is right" and "It ends at another time", which asks for a time and says which day that is and, once it is on sale, that it can be said only once. The age also offers "All ages may come", and the address leads to the venue. "What is done" is folded. Beside it "How buyers see it": the event as one card in a row, on a phone | `catalog.write` |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 5a | Poster | "Drawn by us" or "Your own picture". "Change" opens the field of step 1 (3.7) in place (`catalog.write`), also while it sells. Not for a draft | any |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
 | 6a | What it is | "Garba night", or the organizer's own word. "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
-| 6aa | Explore | Only while it sells. Where it stands: "On Explore. Buyers find it under Festivals and Dance." (or "In the full list, but under no category."), "Not on Explore yet" while we check the store or with what is missing, "Not on Explore, because you chose so", or "Off Explore for now" with our reason. "Take it off Explore" and "Show it on Explore" (`catalog.write`), but not while we keep it off | any |
+| 6aa | Explore | Only while it sells. Where it stands: "On Explore. Buyers find it under Festivals, Dance and Pune." (or "In the full list and under Pune, but under no category."), with whether it is on a shelf of its city and why not ("Not on "This weekend", because it has no poster.") and, after the first ticket, "14 of 40 tickets sold began on Explore.", "Not on Explore yet" while we check the store or with what is missing, "Not on Explore, because you chose so", or "Off Explore for now" with our reason. "Take it off Explore" and "Show it on Explore" (`catalog.write`), but not while we keep it off | any |
 | 6b | Good to know | "From 18 years" or "All ages", "In Hindi and English", and the terms. "Change" opens the three fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
 | 7 | Rules | "Doors open 6:30 pm. It ends Sat 2 Jan, 10:30 pm. Online sales end when it starts.", each only if it is known. Then "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 | 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
@@ -684,7 +685,7 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Doors open, "optional" | time picker, and "Clear" once it is set. A time later than the start's is that of the evening before | at most 12 hours before the start | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
 | Poster, "optional" | a file, chosen or dropped, with the poster as it is beside it. While it is sent: how much of it is gone, then "Checking your picture", and "Stop". It goes on during the next steps, and saving waits for it. Hint "JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.", or that a small one is shown at its own size | JPEG, PNG or WebP, 10 MB | This file is not a picture we can use. Send a JPEG, PNG or WebP. / This file is larger than 10 MB. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
-| Youngest age | a number, hint "Empty means all ages." | 1 to 99 | Use a number from 1 to 99. |
+| Youngest age | a number, hint "Buyers read it before they pay.", and under it the chip "All ages may come", which empties it. With neither, buyers read "All ages" and the listing check goes on asking | 1 to 99 | Use a number from 1 to 99. |
 | In which language? | 19 languages as chips, hint "More than one is fine. For music without words, leave it empty." | 5 at most | |
 | Terms, "optional" | text area, 4,000, hint "What may be brought in, whether people may go out and come back, what happens when it rains." | at most 4,000 | Use at most 4,000 characters. |
 | Show it on Explore | switch, on. Under it "People find it there who do not know you yet. We check each store once, within a working day. Until then your link sells.", or once it is off "Only people with your link can see it. Good for private evenings and presales." | | |
@@ -755,7 +756,8 @@ The rupee amount becomes paise by reading the text, never by multiplying a decim
 3. Opening: "Sales open Fri 2 Jan, 12 noon" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
    Buyers stand in line in the order they come." or "No waiting room. Everyone can choose at the same time."
 4. "Change" beside each part, back to its step.
-5. Two buttons: **"Put on sale"** (raised, asks with the modal of section 7) and "Save as draft".
+5. The listing check, as on the event's page (block 3a of 3.3). Its buttons lead back to the step. The venue opens in a new tab, so nothing typed is lost, and its address is here as soon as they are back.
+6. Two buttons: **"Put on sale"** (raised, asks with the modal of section 7) and "Save as draft".
 
 | What happens | What is shown |
 |---|---|

@@ -54,6 +54,11 @@ export class ChangeRulesDto {
   @Max(MAX_AGE)
   minAge!: number | null;
 
+  /** Somebody has said that everybody may come. */
+  @IsOptional()
+  @IsBoolean()
+  allAges?: boolean;
+
   @IsArray()
   @ArrayMaxSize(MAX_LANGUAGES)
   @ArrayUnique()
@@ -65,6 +70,11 @@ export class ChangeRulesDto {
   @IsString()
   @Length(1, MAX_TERMS)
   terms!: string | null;
+}
+
+export class ChangeEndDto {
+  @IsMoment()
+  endsAt!: string;
 }
 
 export class ChangeOpeningDto {

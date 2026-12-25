@@ -1,11 +1,11 @@
 import {
-  type CheckFigures, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, EXPLORE_STATES, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
+  type CheckFigures, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
   MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
   REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
 } from '@kataar/shared';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { ChangePlaceDto, type CoordinatesDto, type GateDto } from '@/modules/catalog/dto/change-place.dto.js';
@@ -115,10 +115,12 @@ const eventFields = {
   suggestedType: optional(suggestedType),
   category: optional(about(category, 'Only for an event with neither `type` nor `suggestedType`.')),
   minAge: optional(about(between(MIN_AGE, MAX_AGE), 'Left out: all ages.')),
+  allAges: optional(about(yesNo, 'Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking.')),
   languages: optional(about(list(oneOf(LANGUAGES), { maxItems: MAX_LANGUAGES }), 'What is spoken or sung.')),
   terms: optional(about(short(MAX_TERMS), 'House rules in your own words. Buyers see them before they pay.')),
   startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
   endsAt: optional(about(moment, 'On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start.')),
+  endIsGuess: optional(about(yesNo, 'Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start.')),
   doorsAt: optional(about(moment, 'When people may come in, at most a day before the start.')),
   holdTtlSeconds: optional(about(whole, 'How long a buyer has to pay.')),
   maxTicketsPerHold: optional(whole),
@@ -142,15 +144,16 @@ export const newPicture = {
 export const newType = { dto: ChangeTypeDto, schema: object<ChangeTypeDto>({ type: optional(type), suggestedType: optional(suggestedType) }) };
 export const newRules = {
   dto: ChangeRulesDto,
-  schema: object<ChangeRulesDto>({ minAge: about(orNull(between(MIN_AGE, MAX_AGE)), 'Null: all ages.'), languages: list(oneOf(LANGUAGES), { maxItems: MAX_LANGUAGES }), terms: orNull(short(MAX_TERMS)) }),
+  schema: object<ChangeRulesDto>({ minAge: about(orNull(between(MIN_AGE, MAX_AGE)), 'Null: all ages.'), allAges: optional(about(yesNo, 'Somebody has said that everybody may come. Left out, with no age: as it was.')), languages: list(oneOf(LANGUAGES), { maxItems: MAX_LANGUAGES }), terms: orNull(short(MAX_TERMS)) }),
 };
+export const newEnd = { dto: ChangeEndDto, schema: object<ChangeEndDto>({ endsAt: moment }) };
 export const newOpening = {
   dto: ChangeOpeningDto,
   schema: object<ChangeOpeningDto>({ salesOpenAt: about(orNull(moment), 'Null: at once.'), waitingRoom: yesNo }),
 };
 export const newHold = {
   dto: PlaceHoldDto,
-  schema: name('NewHold', object<PlaceHoldDto>({ seatIds: optional(list(id, { maxItems: 50 })), generalAdmission: optional(standing) })),
+  schema: name('NewHold', object<PlaceHoldDto>({ seatIds: optional(list(id, { maxItems: 50 })), generalAdmission: optional(standing), fromExplore: optional(about(yesNo, 'Only for buyers, and only counted: they had been on Explore.')) })),
 };
 export const newCheckout = { dto: StartCheckoutDto, schema: object<StartCheckoutDto>({ provider }) };
 
@@ -208,6 +211,7 @@ export const venues = object<VenueList>({
       id,
       name: text,
       city: orNull(text),
+      address: orNull(text),
       timezone,
       capacity: whole,
       hasMap: about(yesNo, 'Whether buyers see a map, or only a list of sections.'),
@@ -231,10 +235,12 @@ export const event = name(
     type: orNull(type),
     suggestedType: orNull(text),
     minAge: about(orNull(whole), 'Null: all ages.'),
+    allAges: about(yesNo, 'Somebody has said so.'),
     languages: list(oneOf(LANGUAGES)),
     terms: orNull(text),
     startsAt: time,
     endsAt: orNull(time),
+    endIsGuess: about(yesNo, 'The end was filled in, and nobody has said yet that it is right.'),
     doorsAt: orNull(time),
     status: oneOf(EVENT_STATUSES),
     holdTtlSeconds: whole,
@@ -283,18 +289,48 @@ export const eventSales = object<ShowSales>({
   now: time,
   show: eventRow,
   doorsAt: orNull(time),
+  endIsGuess: yesNo,
   description: orNull(text),
   category,
   type: orNull(type),
   suggestedType: orNull(text),
   minAge: orNull(whole),
+  allAges: yesNo,
   languages: list(oneOf(LANGUAGES)),
   terms: orNull(text),
   holdTtlSeconds: whole,
   maxTicketsPerHold: whole,
   maxTicketsPerPerson: orNull(whole),
   sections: list(object<SectionSales>({ ...places, id, name: text, kind, ticketType: text, priceMinor: money, currency })),
+  place: object<ShowSales['place']>({ venueId: id, city: orNull(text), address: orNull(text) }),
+  fromExplore: about(whole, 'Of the tickets sold, those whose buyers had been on Explore first.'),
   money: orNull(receipt),
+});
+
+type Miss<W extends ShelfMiss['why']> = Extract<ShelfMiss, { why: W }>;
+const miss: Schema<ShelfMiss> = {
+  json: {
+    anyOf: [
+      object<Miss<'few_events'>>({ why: oneOf(['few_events']), events: about(whole, 'On sale in this city.') }),
+      object<Miss<'sold_out'>>({ why: oneOf(['sold_out']) }),
+      object<Miss<'missing'>>({ why: oneOf(['missing']), parts: list(oneOf(['poster', 'about', 'address'])) }),
+      object<Miss<'yours'>>({ why: oneOf(['yours']), events: list(object<Miss<'yours'>['events'][number]>({ id, name: text })) }),
+      object<Miss<'full'>>({ why: oneOf(['full']), events: about(whole, 'Others that start earlier.') }),
+      object<Miss<'short'>>({ why: oneOf(['short']) }),
+    ].map(({ json }) => json),
+    description: 'Why it is not there. `yours`: two of your events are. `short`: too few would stand there, so there is no such shelf.',
+  },
+};
+export const explorePlace = object<ExploreAnswer>({
+  place: about(
+    orNull(
+      object<ExplorePlace>({
+        city: orNull(text),
+        top: about(orNull(object<ShelfPlace>({ shelf: oneOf(['weekend', 'fresh']), miss: orNull(miss) })), "At the top of the city's page. Null: it fits no shelf at the moment."),
+      }),
+    ),
+    'Null while Explore does not show it. `explore` of the event says why.',
+  ),
 });
 
 export const room = object<RoomFigures>({

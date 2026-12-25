@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, boolean, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { HOLD_STATUSES } from '@kataar/shared';
 import { SEAT_STATUSES } from '@/common/constants/inventory.js';
 import { user } from '@/common/db/schema/auth.js';
@@ -110,6 +110,8 @@ export const holds = pgTable(
     checkoutId: uuid('checkout_id'),
     // When the buyer's turn in the waiting room began, by the gate's clock: it names the turn, which is good for one purchase.
     admittedAt: timestamp('admitted_at', { withTimezone: true }),
+    // Whether listing events is worth its work: the buyer had been on Explore. Nothing else is kept about where they came from.
+    fromExplore: boolean('from_explore').notNull().default(false),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },

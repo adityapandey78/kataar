@@ -8,7 +8,7 @@ const evening: TimesForm = { ...NO_TIMES, date: '2027-01-02', time: '19:30' };
 const festival: TimesForm = { ...NO_TIMES, severalDays: true, date: '2027-01-02', time: '12:00', lastDay: '2027-01-03', endTime: '22:00' };
 const wrong = (form: TimesForm) => timeErrors(form, zone, now);
 const sent = (form: TimesForm) => timesToSend(form, zone);
-const saved = (times: Partial<Setup>) => timesFrom({ startsAt: '2027-01-02T14:00:00.000Z', endsAt: null, doorsAt: null, salesEndAt: null, ...times }, zone);
+const saved = (times: Partial<Setup>) => timesFrom({ startsAt: '2027-01-02T14:00:00.000Z', endsAt: null, endIsGuess: false, doorsAt: null, salesEndAt: null, ...times }, zone);
 
 describe('when one evening ends', () => {
   it('is three hours after its start, until somebody says so', () => {
@@ -18,13 +18,21 @@ describe('when one evening ends', () => {
     expect(endTimeOf({ ...evening, time: null })).toBeNull();
   });
 
+  it('is sent as a guess until then, and still is one when the draft is opened again', () => {
+    expect(sent(evening)).toEqual({ startsAt: '2027-01-02T14:00:00.000Z', endsAt: '2027-01-02T17:00:00.000Z', endIsGuess: true });
+    expect(saved({ endsAt: '2027-01-02T17:00:00.000Z', endIsGuess: true }).endTime).toBeNull();
+    expect(saved({ endsAt: '2027-01-02T17:00:00.000Z' }).endTime).toBe('22:30');
+    // Of an organizer's own software, which guessed otherwise than we would
+    expect(saved({ endsAt: '2027-01-02T16:00:00.000Z', endIsGuess: true }).endTime).toBe('21:30');
+  });
+
   it.each([
     ['23:00', '2027-01-02T17:30:00.000Z'],
     ['01:00', '2027-01-02T19:30:00.000Z'], // that night
     ['05:59', '2027-01-03T00:29:00.000Z'],
   ])('at %s', (endTime, endsAt) => {
     expect(wrong({ ...evening, endTime })).toEqual({});
-    expect(sent({ ...evening, endTime })).toEqual({ startsAt: '2027-01-02T14:00:00.000Z', endsAt });
+    expect(sent({ ...evening, endTime })).toEqual({ startsAt: '2027-01-02T14:00:00.000Z', endsAt, endIsGuess: false });
   });
 
   it.each(['19:30', '19:00', '06:00'])('is not at %s', (endTime) => {
@@ -40,7 +48,7 @@ describe('when one evening ends', () => {
 describe('several days on one ticket', () => {
   it('end on the last of them, or in its night', () => {
     expect(wrong(festival)).toEqual({});
-    expect(sent(festival)).toEqual({ startsAt: '2027-01-02T06:30:00.000Z', endsAt: '2027-01-03T16:30:00.000Z', salesEndAt: '2027-01-03T16:30:00.000Z' });
+    expect(sent(festival)).toEqual({ startsAt: '2027-01-02T06:30:00.000Z', endsAt: '2027-01-03T16:30:00.000Z', endIsGuess: false, salesEndAt: '2027-01-03T16:30:00.000Z' });
     expect(sent({ ...festival, endTime: '02:00' }).endsAt).toBe('2027-01-03T20:30:00.000Z');
   });
 
@@ -53,7 +61,7 @@ describe('several days on one ticket', () => {
 
   it('forget their last day once it is one date again', () => {
     const one = { ...festival, severalDays: false };
-    expect(sent(one)).toEqual({ startsAt: '2027-01-02T06:30:00.000Z', endsAt: '2027-01-02T16:30:00.000Z' });
+    expect(sent(one)).toEqual({ startsAt: '2027-01-02T06:30:00.000Z', endsAt: '2027-01-02T16:30:00.000Z', endIsGuess: false });
   });
 });
 

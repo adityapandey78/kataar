@@ -68,8 +68,9 @@ export function EventScreen(props: EventScreenProps) {
   const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
   const waits = !closed && (room !== null || showsOpening);
   useEffect(() => {
-    // The router looks for this place while the page still loads, does not find it, and stays at the top
-    if (location.hash === '#sections') document.getElementById('sections')?.scrollIntoView();
+    // The router looks for this place while the page still loads, does not find it, and stays at the top. Whoever is further down has moved
+    // there before this code came, and may be pressing something
+    if (location.hash === '#sections' && window.scrollY === 0) document.getElementById('sections')?.scrollIntoView();
   }, []);
   // Said where someone is looking: at the top while they wait, at the seats once they choose
   const whileWaiting = open || closed ? null : error;

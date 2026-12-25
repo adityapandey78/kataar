@@ -10,6 +10,7 @@ import { WorkflowRuntime } from '@/common/workflows/workflows.module.js';
 import { ConfigModule } from '@/config/config.module.js';
 import { AuthModule } from '@/modules/auth/auth.module.js';
 import { CatalogModule } from '@/modules/catalog/catalog.module.js';
+import { DiscoverModule } from '@/modules/discover/discover.module.js';
 import { PaymentsModule } from '@/modules/payments/payments.module.js';
 import { TrustModule } from '@/modules/trust/trust.module.js';
 import { OperatorService } from '@/operator/services/operator.service.js';
@@ -20,7 +21,7 @@ import { OperatorService } from '@/operator/services/operator.service.js';
 class NoWorkflowsModule {}
 
 @Module({
-  imports: [ConfigModule, ClockModule, DbModule, ValkeyModule, MailModule, StorageModule, AuditModule, IdempotencyModule, NoWorkflowsModule, AuthModule, PaymentsModule, CatalogModule, TrustModule],
+  imports: [ConfigModule, ClockModule, DbModule, ValkeyModule, MailModule, StorageModule, AuditModule, IdempotencyModule, NoWorkflowsModule, AuthModule, PaymentsModule, CatalogModule, DiscoverModule, TrustModule],
   providers: [OperatorService],
 })
 export class OperatorModule {}

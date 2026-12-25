@@ -218,6 +218,13 @@
       "when": 1798176075138,
       "tag": "0030_trust",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798181961726,
+      "tag": "0031_listing_check",
+      "breakpoints": true
     }
   ]
 }

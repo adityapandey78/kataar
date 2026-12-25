@@ -3,7 +3,7 @@ import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 
@@ -49,6 +49,12 @@ export class EventsController {
   @Put(':id/opening')
   changeOpening(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeOpeningDto) {
     return this.events.changeOpening(principal, id, body);
+  }
+
+  /** Says when it ends, or that what the form has guessed is right. */
+  @Put(':id/end')
+  changeEnd(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeEndDto) {
+    return this.events.changeEnd(principal, id, body);
   }
 
   /** At any time, unlike the rest of an event: nobody bought a ticket at a wording. */

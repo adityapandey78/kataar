@@ -81,6 +81,18 @@ export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
      from jsonb_to_recordset($1::jsonb) as told(id uuid, min_age int, languages text[], terms text) where events.id = told.id`,
     [JSON.stringify(told)],
   );
+  // Three of four have said it, and the listing check asks the others
+  await db.query(
+    `update events set all_ages = true from organization where organization.id = events.org_id and slug = any($1)
+     and min_age is null and not all_ages and abs(hashtext(events.id::text)) % 4 > 0`,
+    [slugs],
+  );
+  // One buyer of three had been on Explore first
+  await db.query(
+    `update holds set from_explore = true from organization where organization.id = holds.org_id and slug = any($1)
+     and buyer_id is not null and not from_explore and abs(hashtext(holds.id::text)) % 3 = 0`,
+    [slugs],
+  );
   await db.query(
     `update venues set address = 1 + abs(hashtext(venues.name)) % 180 || ', ' || ($2::text[])[1 + abs(hashtext(venues.name || venues.city)) % 8] || ', ' || venues.city
      from organization where organization.id = venues.org_id and slug = any($1) and address is null and venues.city is not null`,

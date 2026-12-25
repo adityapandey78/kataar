@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DiscoverModule } from '@/modules/discover/discover.module.js';
 import { OrdersController } from '@/modules/sales/controllers/orders.controller.js';
 import { ReportsController } from '@/modules/sales/controllers/reports.controller.js';
 import { ShowsController } from '@/modules/sales/controllers/shows.controller.js';
@@ -12,7 +13,7 @@ import { ShieldModule } from '@/modules/shield/shield.module.js';
 
 /** What an organizer reads about their shows, orders and money. It changes nothing. */
 @Module({
-  imports: [ShieldModule],
+  imports: [DiscoverModule, ShieldModule],
   controllers: [ShowsController, OrdersController, ReportsController],
   providers: [ShowsService, FairnessService, OrdersService, MoneyService, ReportsService, OrdersFileService],
 })

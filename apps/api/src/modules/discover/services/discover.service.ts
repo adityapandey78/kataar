@@ -12,12 +12,14 @@ import { type Place, readCursor, writeCursor } from '@/modules/discover/domain/c
 import { daysOfPage } from '@/modules/discover/domain/days.js';
 import { whereRunningStands } from '@/modules/discover/domain/running.js';
 import { type SearchTerm, searchTerms } from '@/modules/discover/domain/search-terms.js';
+import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
 import { asCard, cardColumns, cheapest } from '@/modules/discover/helpers/cards.js';
 import { cityKey, hasWord, isOn, listed } from '@/modules/discover/helpers/listed.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import { SearchTally } from '@/modules/discover/services/search-tally.js';
 
 /** To the millisecond, which is all that a cursor can say. */
 const publishedAt = sql<Date>`date_trunc('milliseconds', coalesce(${events.publishedAt}, ${events.createdAt}))`.mapWith(events.publishedAt);
@@ -33,12 +35,15 @@ export class DiscoverService {
     private readonly placesLeft: PlacesLeftService,
     private readonly keptAnswers: KeptAnswersService,
     private readonly storage: MediaStorage,
+    private readonly tally: SearchTally,
   ) {}
 
-  find(query: DiscoverQueryDto): Promise<Discovery> {
+  async find(query: DiscoverQueryDto): Promise<Discovery> {
     const last = query.cursor === undefined ? undefined : readCursor(query.cursor, query.sort, this.clock.now());
     if (last === null) throw new BadRequestError('discover.invalid_cursor', 'This cursor belongs to another question. Start again without it');
-    return this.keptAnswers.of(query, () => this.search(query, last));
+    const answer = await this.keptAnswers.of(query, () => this.search(query, last));
+    if (answer.counts && isSearch(query)) this.tally.note(worthKeeping(query), answer.counts.total);
+    return answer;
   }
 
   // ponytail: reads every event that is still to come and matches, to count them and to compare text and prices. Up to about

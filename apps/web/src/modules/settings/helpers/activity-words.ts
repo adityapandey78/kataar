@@ -71,6 +71,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['checked the store. Explore shows its events'];
     case 'organization.check_open':
       return [`could not finish checking the store. ${said('reason')}`];
+    case 'event.end_said':
+      return metadata.endsAt === metadata.endsAtBefore ? ['said that ', target, ' ends when we guessed'] : ['said when ', target, ' ends'];
     case 'event.rules_changed':
       return ['changed the age, the languages or the terms of ', target, metadata.minAgeBefore === metadata.minAge ? '' : `. Before: ${ageInWords(counted('minAgeBefore') || null)}`];
     case 'venue.created':

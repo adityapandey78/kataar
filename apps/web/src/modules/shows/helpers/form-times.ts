@@ -114,17 +114,22 @@ export function timesToSend(form: TimesForm, timezone: string) {
   return {
     startsAt: iso(startOf(form, timezone)!),
     endsAt: iso(endOf(form, timezone)!),
+    // Of one evening we fill it in, and until somebody has looked at it the event's page goes on asking
+    endIsGuess: form.endTime === null,
     ...(doors !== null && { doorsAt: iso(doors) }),
     ...(salesEnd !== null && { salesEndAt: iso(salesEnd) }),
   };
 }
 
 /** The other way round. */
-export function timesFrom({ startsAt, endsAt, doorsAt, salesEndAt }: Pick<Setup, 'startsAt' | 'endsAt' | 'doorsAt' | 'salesEndAt'>, timezone: string): TimesForm {
+export function timesFrom({ startsAt, endsAt, endIsGuess, doorsAt, salesEndAt }: Pick<Setup, 'startsAt' | 'endsAt' | 'endIsGuess' | 'doorsAt' | 'salesEndAt'>, timezone: string): TimesForm {
   const { first, last } = daysOf({ startsAt, endsAt }, timezone);
   const severalDays = last > first;
   const start = wallClock(startsAt, timezone);
-  const form = { ...NO_TIMES, ...start, severalDays, lastDay: severalDays ? last : null, endTime: endsAt && wallClock(endsAt, timezone).time, doorsTime: doorsAt && wallClock(doorsAt, timezone).time };
+  const known = { ...NO_TIMES, ...start, severalDays, lastDay: severalDays ? last : null };
+  // Only our own guess moves with the start. One of an organizer's software may be another, and stands in the form as if it was typed
+  const isOurGuess = endIsGuess && endsAt !== null && endOf(known, timezone) === Date.parse(endsAt);
+  const form = { ...known, endTime: isOurGuess ? null : endsAt && wallClock(endsAt, timezone).time, doorsTime: doorsAt && wallClock(doorsAt, timezone).time };
   const salesEnd = salesEndKind({ startsAt, endsAt, salesEndAt });
   if (salesEnd === 'set') return { ...form, salesEnd, salesEndDate: wallClock(salesEndAt!, timezone).date, salesEndTime: wallClock(salesEndAt!, timezone).time };
   return { ...form, salesEnd: salesEnd === salesEndOf(form) ? null : salesEnd };

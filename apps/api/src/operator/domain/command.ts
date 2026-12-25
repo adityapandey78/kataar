@@ -4,6 +4,7 @@ import { MAX_RULING_REASON, REPORT_ANSWERS, type ReportAnswer } from '@/common/c
 /** What somebody at Kataar can have done, by command line. */
 export type Command =
   | { name: 'list' }
+  | { name: 'numbers' }
   | { name: 'approve'; store: string }
   | { name: 'not-yet'; store: string; reason: string }
   | { name: 'off-explore' | 'stop'; eventId: string; reason: string }
@@ -12,6 +13,7 @@ export type Command =
   | { name: 'answer'; reportId: string; answer: ReportAnswer; text: string | null };
 
 export const HELP = `pnpm operator list                                  who waits for a check, and open reports
+pnpm operator numbers                               the last four weeks of Explore: tickets, searches, listings
 pnpm operator approve <store>                       Explore shows this organizer from now on
 pnpm operator not-yet <store> "<what is missing>"   they read this sentence
 pnpm operator off-explore <event> "<why>"           its page and its sales go on
@@ -34,6 +36,7 @@ export function readCommand([name, about = '', ...rest]: string[]): Command | nu
   const isReason = words.length > 0 && words.length <= MAX_RULING_REASON;
   switch (name) {
     case 'list':
+    case 'numbers':
       return { name };
     case 'approve':
       return about && !words ? { name, store: about } : null;

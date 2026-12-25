@@ -13,7 +13,8 @@ import { cityKey, isOn, listed } from '@/modules/discover/helpers/listed.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** So long an event is new. */
+export const NEW_MS = 7 * 24 * 60 * 60 * 1000;
 const OF_EACH_DAY = 4;
 const IN_A_ROW = 5;
 /** ponytail: the soonest complete ones that are looked at for a shelf, because the places of each have to be counted. If most of them are sold out, a shelf stays shorter than it could be. */
@@ -57,7 +58,7 @@ export class ShelvesService {
         all: total,
         ofWeekend: weekendTotal,
         weekend: ofDays,
-        fresh: isFew ? [] : await candidates(and(here, gt(events.publishedAt, new Date(now.getTime() - WEEK_MS)))),
+        fresh: isFew ? [] : await candidates(and(here, gt(events.publishedAt, new Date(now.getTime() - NEW_MS)))),
         elsewhere: isFew && here ? await candidates(not(here), true) : [],
       };
     });

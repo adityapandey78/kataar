@@ -8,6 +8,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
 import { ENV } from '@/config/env.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 import { ReportsService } from '@/modules/trust/services/reports.service.js';
 import { readCommand } from '@/operator/domain/command.js';
@@ -32,7 +33,7 @@ describe('trust', () => {
     t = await createTestApp([], { RATE_LIMIT_PER_MINUTE: 1_000_000 });
     const the = <T>(token: abstract new (...args: never[]) => T) => t.app.get(token, { strict: false });
     // On the services of this app, since a process can hold the engine for workflows once. `operator.e2e.test.ts` starts the real one
-    operator = new OperatorService(t.app.get(DB), testEnv(), the(TenantDb), the(ChecksService), the(ReportsService), the(RulingsService));
+    operator = new OperatorService(t.app.get(DB), testEnv(), the(TenantDb), the(ChecksService), the(ReportsService), the(RulingsService), the(FiguresService), t.clock);
     // Without Kafka it sends our own mails and does nothing else
     const start = () => Test.createTestingModule({ imports: [WorkerModule] }).overrideProvider(ENV).useValue(testEnv()).overrideProvider(CLOCK).useValue(t.clock).overrideProvider(MailService).useValue(mail).compile();
     // Two, since what is promised once must hold with several

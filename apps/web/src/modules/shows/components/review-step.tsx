@@ -22,10 +22,12 @@ interface Props {
   seed: string;
   /** Said under the poster. */
   note: ReactNode;
+  /** What its listing still misses. */
+  check: ReactNode;
   onChange(step: Step): void;
 }
 
-export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
+export function ReviewStep({ form, venue, seed, note, check, onChange }: Props) {
   const types = ticketTypes(form, venue);
   const worth = ifAllSell(types);
   return (
@@ -79,6 +81,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
       <Part title="Sales" step="tickets" onChange={onChange}>
         <Sales form={form} venue={venue} />
       </Part>
+      <div className="border-t border-line pt-6">{check}</div>
     </div>
   );
 }

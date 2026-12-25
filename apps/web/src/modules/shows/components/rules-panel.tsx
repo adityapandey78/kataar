@@ -7,31 +7,34 @@ import { languagesInWords } from '@/common/helpers/languages';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { RulesFields } from '@/modules/shows/components/rules-fields';
-import { isEmpty, rulesErrors, type RulesForm, rulesOf } from '@/modules/shows/helpers/event-form';
+import { isEmpty, type Rules, rulesErrors, type RulesForm, rulesOf } from '@/modules/shows/helpers/event-form';
 import { rulesSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-import type { Setup } from '@/modules/shows/services/shows-api';
 
 interface Props {
   /** The event's name. */
   name: string;
-  event: Pick<Setup, 'minAge' | 'languages' | 'terms'>;
+  event: Rules;
   mayChange: boolean;
+  /** Grows when something else on the page asks for the form. */
+  asked?: number;
   onSave(rules: RulesForm): Promise<unknown>;
 }
 
 /** Who may come, in which language, and the house rules. All three can be put right while it sells. */
-export function RulesPanel({ name, event, mayChange, onSave }: Props) {
+export function RulesPanel({ name, event, mayChange, asked, onSave }: Props) {
   // Null while nobody is changing it
   const [form, setForm] = useState<RulesForm | null>(null);
   const { busy, error, run, clearError } = useAction();
-  const { form: fields, opener } = useInPlace(form !== null);
+  const open = () => setForm(rulesOf(event));
+  const { form: fields, opener } = useInPlace(form !== null, { asked, open });
 
   if (form === null) {
     return (
-      <Panel title="Good to know" aside={mayChange && <ChangeButton ref={opener} what="the age, the languages and the terms" onClick={() => setForm(rulesOf(event))} />}>
+      <Panel title="Good to know" aside={mayChange && <ChangeButton ref={opener} what="the age, the languages and the terms" onClick={open} />}>
         <div className="border-t border-line pt-4">
           <p className="text-lg font-bold">{ageInWords(event.minAge)}</p>
+          {event.minAge === null && !event.allAges && <p className="text-mute">You have not said so. Buyers read it because no age is given.</p>}
           <p className="text-mute">{event.languages.length > 0 ? `In ${languagesInWords(event.languages)}` : 'No language given'}</p>
           {event.terms && <p className="mt-3 break-words whitespace-pre-line">{event.terms}</p>}
         </div>

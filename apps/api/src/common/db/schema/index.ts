@@ -14,3 +14,4 @@ export * from '@/common/db/schema/payouts.js';
 export * from '@/common/db/schema/tickets.js';
 export * from '@/common/db/schema/outbox.js';
 export * from '@/common/db/schema/webhooks.js';
+export * from '@/common/db/schema/searches.js';

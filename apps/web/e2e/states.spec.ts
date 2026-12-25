@@ -131,6 +131,21 @@ test.describe('an event whose seat map is slow', () => {
     expect(await firstRow(page)).toBe(before);
   });
 
+  test('stays where a buyer back from signing in has scrolled to, when its code comes', async ({ page }) => {
+    const show = await showOnSale({ venue: theatreWithMap });
+    const release = await holdBackCode(page);
+    await page.goto(`${show.path}#sections`, { waitUntil: 'commit' });
+    const where = () => page.evaluate(() => Math.round(window.scrollY));
+    await expect.poll(where).toBeGreaterThan(0); // the browser itself goes to the seats
+    const seats = await where();
+    await page.mouse.move(200, 400);
+    await page.mouse.wheel(0, 150);
+    await expect.poll(where).toBe(seats + 150);
+    release();
+    await expect(page.locator('canvas')).toBeVisible();
+    expect(await where()).toBe(seats + 150);
+  });
+
   test('opens the seats that were pressed before the page could answer', async ({ page }) => {
     const show = await showOnSale();
     await openEventSignedIn(page, show);

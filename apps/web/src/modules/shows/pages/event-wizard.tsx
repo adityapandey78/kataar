@@ -16,13 +16,16 @@ import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { ApiError, isUnanswered, messageOf } from '@/common/services/api';
 import { DetailsStep } from '@/modules/shows/components/details-step';
+import { ListingCheck } from '@/modules/shows/components/listing-check';
 import { NewVenue } from '@/modules/shows/components/new-venue';
 import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
 import { VenueStep } from '@/modules/shows/components/venue-step';
 import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, type Step, STEPS, toBody, zoneOf } from '@/modules/shows/helpers/event-form';
-import { startOf } from '@/modules/shows/helpers/form-times';
+import { endTimeOf, startOf } from '@/modules/shows/helpers/form-times';
+import { cardOfForm } from '@/modules/shows/helpers/listing-card';
+import { listingOfForm } from '@/modules/shows/helpers/listing-check';
 import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { type News, tell } from '@/modules/shows/helpers/news';
@@ -30,7 +33,7 @@ import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/he
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { usePictureUpload } from '@/modules/shows/hooks/use-picture-upload';
-import { changeShow, createShow, createVenue, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
+import { changeShow, createShow, createVenue, fetchVenues, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
 
 export const HEADINGS: Readonly<Record<Step, string>> = { details: 'Your event', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
 /** A pause in typing this long, and the drawing follows the name. */
@@ -152,6 +155,18 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
     if (step === 'venue' && formOpen) flushSync(() => leaveField('new-venue'));
     showErrors(step);
   };
+
+  // Its address is added in another tab, and is here as soon as they are back
+  const waitsForAddress = step === 'review' && venue?.address === null;
+  useEffect(() => {
+    if (!waitsForAddress) return;
+    const back = () => {
+      // Without an answer the check goes on asking for the address, which is no harm
+      if (document.visibilityState === 'visible') fetchVenues().then(setAdded, () => undefined);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [waitsForAddress]);
 
   const saveVenue = async () => {
     if (!isEmpty(venueErrors(venueForm))) return showErrors('new-venue');
@@ -289,7 +304,28 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
             />
           )}
           {step === 'tickets' && venue && <TicketsStep form={form} setForm={setForm} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
-          {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} note={drawnLater && <ArtworkNote />} onChange={goTo} />}
+          {step === 'review' && venue && (
+            <ReviewStep
+              form={form}
+              venue={venue}
+              seed={posterSeed}
+              note={drawnLater && <ArtworkNote />}
+              onChange={goTo}
+              check={
+                <ListingCheck
+                  as="h3"
+                  listing={listingOfForm(form, venue)}
+                  card={cardOfForm(form, venue, posterSeed)}
+                  now={new Date(now).toISOString()}
+                  hourCycle={account.preferences.hourCycle}
+                  // In another tab, so that what was typed stays here
+                  wayTo={(point) => (point === 'address' ? { href: `/dashboard/shows/venues/${venue.id}`, newTab: true } : { press: () => goTo('details') })}
+                  onEnd={async (time) => change({ endTime: time ?? endTimeOf(form) })}
+                  onAllAges={async () => change({ allAges: true, minAge: '' })}
+                />
+              }
+            />
+          )}
         </div>
         {refusal && (
           <div className="mt-8">

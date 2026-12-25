@@ -193,6 +193,7 @@ export class HoldsService {
           currency,
           seatIds: request.seatIds,
           admittedAt,
+          fromExplore: buyerId !== null && input.fromExplore === true,
           createdAt: now,
           expiresAt: new Date(now.getTime() + event.holdTtlSeconds * 1000),
         })

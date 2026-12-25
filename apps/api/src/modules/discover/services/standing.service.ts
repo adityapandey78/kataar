@@ -1,0 +1,79 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { cityNamed, type ExplorePlace, indiaDay, type ListingPart, TELLING_DESCRIPTION, weekendOf } from '@kataar/shared';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { events, organization, venues } from '@/common/db/schema/index.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { placeOnShelves } from '@/modules/discover/domain/standing.js';
+import { spellingsOf } from '@/modules/discover/domain/suggested.js';
+import { cityKey, listed } from '@/modules/discover/helpers/listed.js';
+import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import { NEW_MS, ShelvesService } from '@/modules/discover/services/shelves.service.js';
+
+/** Tells an organizer where people find one of their events. */
+@Injectable()
+export class StandingService {
+  constructor(
+    @Inject(CLOCK) private readonly clock: Clock,
+    private readonly tenantDb: TenantDb,
+    private readonly shelves: ShelvesService,
+    private readonly placesLeft: PlacesLeftService,
+  ) {}
+
+  /** Null: Explore does not show it. */
+  async of(eventId: string): Promise<ExplorePlace | null> {
+    const now = this.clock.now();
+    const found = await this.tenantDb.asPublic(async (tx) => {
+      const [event] = await tx
+        .select({
+          id: events.id,
+          orgId: events.orgId,
+          name: events.name,
+          startsAt: events.startsAt,
+          publishedAt: events.publishedAt,
+          posterId: events.posterId,
+          // As the shelves count them
+          aboutLength: sql<number>`length(coalesce(${events.description}, ''))`,
+          address: venues.address,
+          writtenCity: venues.city,
+          capacity: venues.capacity,
+          store: { slug: organization.slug },
+        })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .innerJoin(organization, eq(organization.id, events.orgId))
+        .where(and(listed(now), eq(events.id, eventId)));
+      if (!event) return null;
+      const city = event.writtenCity && (cityNamed(event.writtenCity)?.name ?? event.writtenCity);
+      const [there] = await tx
+        .select({ events: count() })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .where(and(listed(now), city ? inArray(cityKey, spellingsOf(city)) : undefined));
+      return { event, city, eventsThere: there?.events ?? 0 };
+    });
+    if (!found) return null;
+
+    const { event, city, eventsThere } = found;
+    const { weekend, fresh } = await this.shelves.for(city ?? undefined);
+    const left = await this.placesLeft.of([event]);
+    const isAhead = event.startsAt > now;
+    return {
+      city,
+      top: placeOnShelves({
+        event,
+        isOfWeekend: isAhead && weekendOf(indiaDay(now)).includes(indiaDay(event.startsAt)),
+        isNew: isAhead && event.publishedAt !== null && event.publishedAt.getTime() > now.getTime() - NEW_MS,
+        hasPlaces: left.get(event.id) !== 'none',
+        missing: missingIn(event),
+        eventsThere,
+        shelves: { weekend: weekend?.days.flatMap((day) => day.events) ?? [], fresh },
+      }),
+    };
+  }
+}
+
+function missingIn({ posterId, aboutLength, address }: { posterId: string | null; aboutLength: number; address: string | null }): ListingPart[] {
+  const isThere: Record<ListingPart, boolean> = { poster: posterId !== null, about: aboutLength >= TELLING_DESCRIPTION, address: address !== null };
+  return (Object.keys(isThere) as ListingPart[]).filter((part) => !isThere[part]);
+}

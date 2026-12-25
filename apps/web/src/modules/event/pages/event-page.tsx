@@ -12,6 +12,7 @@ import { useViewer } from '@/common/services/auth-client';
 import type { EventDetails } from '@/common/types/event';
 import { EventScreen } from '@/modules/event/components/event-screen';
 import { EMPTY_SELECTION, findSeat, letGoInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
@@ -41,6 +42,8 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
   const { data: seatMap = null, error: mapError, reload: reloadMap } = useLoaded(useCallback(() => getSeatMap(storeSlug, loaded.id), [storeSlug, loaded.id]));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState(EMPTY_SELECTION);
+  // ponytail: whoever opens the event in a new tab, or comes back tomorrow by its link, counts as not from Explore. A note that lasts longer would have to be asked for
+  const fromExplore = useLastExplore() !== null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
   /** What the API said when they turned out to hold tickets already, for example from another tab. */
@@ -138,7 +141,7 @@ export function EventPage({ storeSlug, storeName, event: loaded }: { storeSlug: 
         .filter(([, quantity]) => quantity > 0)
         .map(([sectionId, quantity]) => ({ sectionId, quantity }));
       const seatIds = await seatIdsOf([...selection.seats]);
-      const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission }, { admission: waitingRoom.admission, check: solved }));
+      const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission, ...(fromExplore && { fromExplore }) }, { admission: waitingRoom.admission, check: solved }));
       announceDone(HOLDING, holdSays(event, ticketCount(selection)), expiresAt);
       router.push(`/${storeSlug}/checkout/${id}`); // stays busy until the page changes
     } catch (failure) {

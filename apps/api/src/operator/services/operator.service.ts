@@ -1,14 +1,19 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { events, organization, organizerProfiles } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { plain } from '@/common/mail/plain.js';
 import { ENV, type Env } from '@/config/env.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 import { ReportsService } from '@/modules/trust/services/reports.service.js';
 import type { Command } from '@/operator/domain/command.js';
+import { inWords } from '@/operator/helpers/numbers.js';
+
+const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
 
 /**
  * Does what somebody at Kataar has decided. Reached from the command line of our own server and from nowhere else, so whoever can do this can do
@@ -24,6 +29,8 @@ export class OperatorService {
     private readonly checks: ChecksService,
     private readonly reports: ReportsService,
     private readonly rulings: RulingsService,
+    private readonly figures: FiguresService,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   /** Answers what to print. */
@@ -31,6 +38,8 @@ export class OperatorService {
     switch (command.name) {
       case 'list':
         return this.list();
+      case 'numbers':
+        return this.numbers();
       case 'approve':
         await this.checks.decide(await this.orgOf(command.store), { state: 'approved' });
         return `${command.store} is on Explore within a minute.`;
@@ -59,6 +68,11 @@ export class OperatorService {
         await this.reports.answer(command.reportId, command.answer, command.text);
         return 'Settled. Whoever left an address gets the answer.';
     }
+  }
+
+  private async numbers(): Promise<string> {
+    const { searches, words, ...figures } = await this.figures.since(new Date(this.clock.now().getTime() - FOUR_WEEKS_MS));
+    return inWords({ ...figures, searches: { ...searches, missing: searches.missing.map(plain) }, words: words.map(plain) });
   }
 
   private async list(): Promise<string> {

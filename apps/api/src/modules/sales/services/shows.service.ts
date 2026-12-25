@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, ne, type SQL, sql, sum } from 'drizzle-orm';
-import { type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowList, type ShowListName, type ShowRow, type ShowSales } from '@kataar/shared';
+import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowList, type ShowListName, type ShowRow, type ShowSales } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { eventEnd, moment } from '@/common/db/event-times.js';
@@ -11,6 +11,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { isAllowed } from '@/modules/auth/helpers/permissions.js';
+import { StandingService } from '@/modules/discover/services/standing.service.js';
 import type { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { receiptsByShow } from '@/modules/sales/services/receipts.js';
 
@@ -23,6 +24,7 @@ export class ShowsService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly storage: MediaStorage,
+    private readonly standing: StandingService,
   ) {}
 
   list(principal: Principal, { when, limit, cursor }: ShowsQueryDto): Promise<ShowList> {
@@ -47,8 +49,12 @@ export class ShowsService {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
       const [show] = await this.withSales(tx, found, now, seesMoney);
       if (!show) throw new NotFoundException('Event not found');
-      const { doorsAt, description, category, type, suggestedType, minAge, languages, terms, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson } = events;
-      const [setup] = await tx.select({ doorsAt, description, category, type, suggestedType, minAge, languages, terms, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }).from(events).where(eq(events.id, eventId));
+      const { doorsAt, endIsGuess, description, category, type, suggestedType, minAge, allAges, languages, terms, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson } = events;
+      const [setup] = await tx
+        .select({ doorsAt, endIsGuess, description, category, type, suggestedType, minAge, allAges, languages, terms, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson, place: { venueId: venues.id, city: venues.city, address: venues.address } })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .where(eq(events.id, eventId));
       const sections = await sectionSales(tx, eventId, now);
       const [receipt] = seesMoney ? await receiptsByShow(tx, eventId) : [];
       return {
@@ -57,9 +63,17 @@ export class ShowsService {
         show: { ...show, ...addUp(sections) },
         ...setup!,
         sections,
+        fromExplore: await soldFromExplore(tx, eventId),
         money: receipt && receipt.salesMinor > 0 ? withoutKeys(receipt) : null,
       };
     });
+  }
+
+  /** Where people find it at this moment. */
+  async onExplore(principal: Principal, eventId: string): Promise<ExplorePlace | null> {
+    const [ours] = await this.tenantDb.withTenant(principal.orgId, (tx) => tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)));
+    if (!ours) throw new NotFoundException('Event not found');
+    return this.standing.of(eventId);
   }
 
   /** Counted from holds and bookings, not from seats: a list may span grounds of 50,000. */
@@ -150,6 +164,11 @@ function showRows(tx: Tx, where: SQL | undefined, orderBy: SQL[], limit: number)
     .where(where)
     .orderBy(...orderBy)
     .limit(limit);
+}
+
+async function soldFromExplore(tx: Tx, eventId: string): Promise<number> {
+  const [found] = await tx.select({ tickets: total(ticketsInHold, sql`${stands} and ${holds.fromExplore}`) }).from(holds).leftJoin(bookings, eq(bookings.holdId, holds.id)).where(eq(holds.eventId, eventId));
+  return found?.tickets ?? 0;
 }
 
 const total = (size: SQL, where: SQL) => sql<number>`coalesce(sum(${size}) filter (where ${where}), 0)`.mapWith(Number);

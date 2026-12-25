@@ -83,6 +83,11 @@ export class CreateEventDto {
   @Max(MAX_AGE)
   minAge?: number;
 
+  /** Everybody may come, and somebody has said so. Left out, buyers read the same, and the listing check asks. */
+  @IsOptional()
+  @IsBoolean()
+  allAges?: boolean;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_LANGUAGES)
@@ -104,6 +109,11 @@ export class CreateEventDto {
   @IsOptional()
   @IsMoment()
   endsAt?: string;
+
+  /** The end was filled in by the software, and nobody has looked at it yet. */
+  @IsOptional()
+  @IsBoolean()
+  endIsGuess?: boolean;
 
   /** When people may come in. */
   @IsOptional()

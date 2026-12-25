@@ -1,6 +1,6 @@
-import type { EventSetup, FairnessReport, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
+import type { EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
-import { type EventBody, type KindBody, rulesBody, type RulesForm } from '@/modules/shows/helpers/event-form';
+import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
 import { type PlaceForm, toPlaceBody } from '@/modules/shows/helpers/place-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
@@ -36,10 +36,25 @@ export function changeOpening(eventId: string, opening: { salesOpenAt: string | 
 export const changeType = (eventId: string, kind: KindBody) => api('PUT', `${pathOf(eventId)}/type`, kind);
 /** Also for an event on sale. */
 export const changeRules = (eventId: string, rules: RulesForm) => api('PUT', `${pathOf(eventId)}/rules`, rulesBody(rules));
+const changedMeanwhile = () => new ApiError(409, 'event.changed', 'Somebody has changed this event meanwhile. This is how it is now.');
+/** Once, also for an event on sale. The same again says that a guess was right. `seen` is what was on the page: a guess moves with the start, and so does what is meant by a time. */
+export async function sayEnd(eventId: string, seen: Pick<Setup, 'startsAt' | 'endsAt'>, endsAt: string): Promise<void> {
+  const now = await fetchSetup(eventId);
+  if (now.startsAt !== seen.startsAt || now.endsAt !== seen.endsAt) throw changedMeanwhile();
+  await api('PUT', `${pathOf(eventId)}/end`, { endsAt });
+}
+/** With the languages and terms as they are by now, because they are saved together. */
+export async function sayAllAges(eventId: string): Promise<void> {
+  const now = await fetchSetup(eventId);
+  if (now.minAge !== null) throw changedMeanwhile();
+  await changeRules(eventId, { ...rulesOf(now), allAges: true });
+}
 /** Also for an event on sale. */
 export const changeExplore = (eventId: string, onExplore: boolean) => api('PUT', `${pathOf(eventId)}/explore`, { onExplore });
 export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
 export const fetchFairness = (eventId: string) => api<Json<FairnessReport>>('GET', `${pathOf(eventId)}/fairness`);
+/** Null while Explore does not show it. */
+export const fetchPlace = (eventId: string) => api<Json<ExploreAnswer>>('GET', `${pathOf(eventId)}/explore`).then(({ place }) => place);
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
 
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);
