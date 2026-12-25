@@ -364,9 +364,10 @@ Planned 2026-12-24 at the owner's request, first as "Event page and search", the
 - **DoD:** an event with a poster, performers, a sponsor and two batches is found by a performer's name and bought at the price shown; a batch of 500 sells exactly 500 under load;
   a three-day event works on day two; buying works with picture storage down.
 
-**Order from here, decided by the owner on 2026-12-24:** 5, 5.5, 6, 6.5, 8, and 7 last. The load test of Phase 5 waits, and has to come before the first real sale.
+**Order from here, decided by the owner on 2026-12-24:** 5, 5.5, 6, 6.5, 8, and 7 last. On 2026-12-25 the owner set 6 aside until later. The load test of Phase 5 waits, and has to come before the first real sale.
 
 ### Phase 6: Transfer and resale
+**Set aside by the owner on 2026-12-25. It comes later, and nothing of it is built.**
 - Ticket transfer, and resale at face value.
 - **Both are off until they are switched on, and never by a buyer.** Two switches in the API: Kataar's for an organization, the organizer's for an event. The API refuses what is off, and the page then does not show it.
 - The organizer also sets until when.

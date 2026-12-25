@@ -47,6 +47,15 @@ modules/<area>/        landing, explore, store, event, greeting, checkout, ticke
   constants.ts types.ts
 ```
 
+What a page asks for in the browser goes through `useAnswer`, and a list with a cursor through `useList` and `LongList`. Both take a **question**: its key and its request, side by side in a `services` file
+(`common/services` when two modules ask it). So two pages that ask the same share one answer, and nobody writes a key twice. Inside the dashboard the hooks put the person and the organization in front of
+every key; what belongs to a buyer begins with `{ person: email }`; what everybody may read begins with a word. TanStack Query keeps the answers in the memory of the tab and nowhere else, and only
+`use-answer.ts`, `use-list.ts` and `memory.tsx` may import it (`.oxlintrc.json`). The rules behind it are in `docs/decisions/phase-5.5.md`, D7.
+
+A change goes through `useAction`, which afterwards forgets every remembered answer that belongs to somebody and is not on screen; "Undo" in a toast does the same. What is on screen is asked for again with
+`reload`. An answer that is copied into a form is asked for with `fresh`, so it never comes out of memory. When the API answers that somebody is signed out or may not see something, `memory.tsx` forgets
+everything of theirs and the page asks again who they are. The live seats, the waiting room and the checkout's own questions about a payment keep their own connections.
+
 What the site says after an operation is a function in the module's `helpers/says.ts`, given to `useAction` or `ConfirmButton`. A page never makes a toast's
 words itself. `common/helpers/operation.ts` decides between done, refused and "we could not tell". An action that leads to another page goes there in `leave`, so that its button
 stays busy until that page is there.

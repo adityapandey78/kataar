@@ -151,6 +151,40 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - The person stands first in every key that belongs to somebody, then the organization. Signing in, signing out and changing the organization load the page anew, which empties the memory.
   - Nothing is written to the device, and the server makes a new memory for every request, or one visitor would get the answers of another.
 - TanStack Table and Virtual: no. We have no table that is sorted in the browser and no list of thousands.
+- **As built (2026-12-25, `@tanstack/react-query` 5.108.9).** Two hooks hide the library, and lint keeps every other file from it: `useAnswer` for one answer, `useList` for a list with a cursor (`apps/web/src/common/hooks`). The memory is `common/components/memory.tsx`, around every page.
+  - **A question** is a key and its request, side by side in a `services` file. In the dashboard the hooks put person and organization in front of every key. What belongs to a buyer begins with `{ person: email }`, what everybody may read with a word. Who is signed in is the one answer about a person that cannot name them.
+  - **What is remembered** is shown at once and asked for again, for half an hour after it was last on screen. A form never starts from memory (`fresh`), because it would save the old values over newer ones. That goes for an event's own page too, whose panels are forms.
+  - **Who is signed in** is asked once on the buyers' side, and again only after "nobody". The dashboard asks when it is entered, every 5 minutes and after coming back to the tab, because every key in it begins with that answer. If another tab has signed somebody else in, or chosen another organization, everything in it begins anew.
+    When the API says "not signed in" or "not allowed", all remembered answers of that person go, and the page finds out who it is now.
+  - **After a change** nothing old may come up, not even for a moment. So `useAction` forgets every answer that belongs to somebody and is not on screen, whatever was changed, and also after a refusal or no answer. What is on screen is asked again with `reload` and stays meanwhile.
+    The alternative was a list of what each change touches. One forgotten entry in it would show somebody a ticket that they gave back, and the price of forgetting too much is one request.
+  - **Overtaking:** `reload` cancels what is on its way, because that answer may not know yet what was changed. An error stays on screen until an answer comes, also while it is asked again.
+  - **Today** has two rhythms: what is coming up and the latest orders every 20 seconds, the rest every 5 minutes and after coming back to the tab. What is over is only asked for when nothing is coming up.
+  - **The names of events** to choose from are one light answer, `GET /v1/events/names`: at most 500, without the sales of each. Orders and the report asked for two lists of 100 with all their sales before.
+  - **Never out of memory** besides the forms: the counter of the box office, where an old price must not be taken or a closed sale look open, the refunds of an event that was cancelled, the page behind a performer's link, and the list of signed-in devices, which has their keys.
+  - **In a rhythm of its own:** the greetings of an event every 4 seconds while one is prepared, its refunds every 3 seconds while money is on its way back, and both every 15 seconds otherwise. The codes of a ticket are the one thing that is asked for in a hidden tab as well, so that at least four minutes of them are in hand when the signal is lost.
+  - **Not moved:** the live seats, the waiting room and the opening, the checkout's own questions about a hold and a payment, another date on the event's page, sending a picture or a video, and two looks at a venue inside the form of an event and the map editor. The first three have a rhythm or a connection of their own, the others follow a press.
+    "Sell" at the box office is a change, so it stays with its button: after a lost answer that one asks again with the same hold, and the API sells nothing twice. Which events have a heart is shown before the API has answered, which is no answer to a question, so `use-wishes.ts` keeps that list, for one person at a time.
+- **Measured** on the production build, desktop, before and after:
+
+  | | Before | After |
+  |---|---|---|
+  | JavaScript of a store's page, compressed | 221 KB | 234 KB |
+  | Explore | 331 KB | 338 KB |
+  | An event's page | 265 KB | 279 KB |
+  | Today | 237 KB | 248 KB |
+  | Requests when Today opens | 8 | 7 |
+  | Requests in the minute after that | 28 | 4 |
+  | From Explore to an event, back, and to Tickets | 12, the account 4 times | 9, the account once |
+  | Events, an event, Events, Orders, Money, Orders | 17 | 15 |
+
+  So it costs 7 to 14 KB, more than the 10 KB we expected on the pages of a store and an event. The last walk can take three more, before as well as after: the first message of the live seats has an event's page ask again.
+
+- **Limits:**
+  - No request says which organization the page means: the API takes it from the session. Two windows side by side, one of them changed to another organization, can differ for up to 5 minutes, or until the first one is looked at again. That was so before, and lasted longer. The whole answer is to send the organization with each request and have the API refuse the wrong one.
+  - A page that is opened while a refund or a cancellation is still under way may show the figures from before it, until it is opened again.
+  - An opened list that comes out of memory asks for all its pages again, one after the other.
+- **Proven by:** `apps/web/e2e/asking.spec.ts` (at most ten requests a minute on Today, the account once from Explore to an event, back and to the tickets, a page out of memory without a connection, nothing old after a change, a counter that never opens with a closed sale, nothing of whoever was signed in before, in the dashboard and in My tickets).
 
 ### D8. A place on the map, and as many gates as there are
 - **Decision:** the organizer gives a venue its coordinates and any number of gates, each with a name and coordinates of its own. A section can name its gate, and then the ticket says "Enter by Gate 4".
@@ -532,6 +566,22 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - A comma inside an answer makes two of it ("1,000 rupees in cash").
 - **With what is around it:** every price in these lists and filters is the full one, booking fee included (D36 in `phase-5.md`). A cancelled date (D24) keeps its answers, and nobody can change them any more. `pick` passes over it, its page does not ask whether somebody is fit enough, and it stands on no list.
 - **Proven by:** `visit.spec.ts` in the shared package, `visit.e2e.test.ts`, `explore-filters.e2e.test.ts` and `picks.e2e.test.ts` in the API, and `outings.spec.ts` in the browser, by keyboard and at 360 px.
+### D27. Long lists go on by themselves twice, and Orders and Activity have dates
+- **Decision (2026-12-25):** one component, `LongList`, with one hook, `useList`, for Explore, events, orders, the activity and the deliveries of a webhook, on phones too. The next page comes by itself twice, 600 pixels before its place is on screen. Then "Show more".
+  - **After an error nothing asks by itself.** The reason stands above "Show more", the rows stay. The rhythm of a list stops as well, because a new first page would hide the error and start it all again.
+  - **The keyboard** goes to the first new row after a press, and stays where it is when a page came by itself, unless it was on the button. The count is read out: "100 orders shown".
+  - **The button is there from the start,** also while the list would go on by itself: for the keyboard, and where a browser does not tell us what is on screen.
+  - **Explore:** the first page is the server's and is never asked for again in the browser. Back from an event finds the opened pages without a request.
+- **Dates** on Orders and Activity: from and to, with the site's calendar, up to today, in the address as days (`from=2027-01-10&to=2027-01-12`). They are days in the timezone of the person who looks, as every other time on these pages. The page makes moments of them, and the API takes moments (`from` and up to, not with, `to`), so it needs to know no timezone.
+  - The date of an order is when it was sold, or when its checkout began if nothing came of it, as the row says. A period that ends before it starts is empty, as on Explore. Dates that do not exist are refused by the DTO, and a day without a time is its midnight in UTC, both as on Explore.
+  - **No choice of sort:** newest first is the question people have, and the report can be sorted in a spreadsheet.
+- **No new index.** Measured with 200,000 orders of one organizer over two years, through the API on a laptop, median of five: the newest page 8 ms, the last 30 days 9 ms, a month a year ago 23 ms, a day two years ago 41 ms, a period with nothing in it 15 ms. The activity with as many entries takes 4 to 5 ms.
+  Both lists already have an index in the order they are read in, so a period only passes over what is newer. The slow question is another one and as old as the list: one status without dates takes 1.9 s at that size, and 0.6 s for a year.
+- **A long list stays quick:** from the press on "Show more" until the next 50 orders can be seen takes about 0.1 s with 200 rows, 0.2 to 0.3 s with 600 and 0.3 to 0.45 s with 1,000, in two runs on a laptop with an API that answers at once. Rows of a list with more than one page open are not asked for again while somebody reads. Beyond 1,000 rows only drawing what is on screen would help, and the search and the dates get there sooner.
+- **Considered:** loading for ever (nobody reaches the foot of the page), pages with numbers (a row moves to another page while somebody reads), the days of each event's venue (two orders of the same minute would fall on two days in one list).
+- **Limits:** the calendar goes back by months, so a day two years ago takes many presses. The address can be written by hand.
+- **Not checked:** a real screen reader. The words and the moves of the keyboard are, in a browser.
+- **Proven by:** `apps/web/e2e/long-lists.spec.ts`, `apps/web/e2e/explore.spec.ts` (28 events, and back), `apps/api/test/sales.e2e.test.ts` (periods with a late payment, a cursor and a stranger) and the unit tests of `wall-clock.ts`, `order-filters.ts` and `activity-filters.ts`.
 
 ## 5. Order of work
 
