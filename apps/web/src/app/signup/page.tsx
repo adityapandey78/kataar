@@ -4,6 +4,8 @@ import { SignupPage } from '@/modules/auth/pages/signup-page';
 
 export const metadata: Metadata = { title: 'Open your store' };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+const Page = async ({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) => {
   return <SignupPage returnTo={pathWithin(ORGANIZER_HOMES, single((await searchParams).next))} />;
-}
+};
+
+export default Page;

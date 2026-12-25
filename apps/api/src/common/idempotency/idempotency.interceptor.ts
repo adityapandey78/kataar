@@ -11,10 +11,13 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { FastifyReply } from 'fastify';
 import { type Observable, catchError, mergeMap, of } from 'rxjs';
+import { IDEMPOTENCY_ERROR } from '@kataar/shared';
+import { CLAIM_KIND } from '@/common/constants/idempotency.js';
+import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
-import type { AuthedRequest, Principal } from '@/common/types/principal.js';
 import { IDEMPOTENCY_EXEMPT } from '@/common/idempotency/idempotency-exempt.decorator.js';
 import { IdempotencyService } from '@/common/idempotency/idempotency.service.js';
+import type { AuthedRequest, Principal } from '@/common/types/principal.js';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MAX_KEY_LENGTH = 255;
@@ -37,7 +40,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const header = req.headers['idempotency-key'];
     const rawKey = Array.isArray(header) ? header[0] : header;
     const exempt = this.reflector.get<boolean | undefined>(IDEMPOTENCY_EXEMPT, ctx.getHandler());
-    if (rawKey === undefined || exempt || !req.principal || !MUTATING_METHODS.has(req.method)) return next.handle();
+    if (rawKey === undefined || exempt || !req.principal || !MUTATING_METHODS.has(req.method)) {
+      return next.handle();
+    }
     if (rawKey.length === 0 || rawKey.length > MAX_KEY_LENGTH) {
       throw new BadRequestException(`Idempotency-Key must be 1 to ${MAX_KEY_LENGTH} characters`);
     }
@@ -50,14 +55,19 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     const claim = await this.store.claim(orgId, key, requestHash);
     switch (claim.kind) {
-      case 'replay':
+      case CLAIM_KIND.REPLAY:
         reply.status(claim.status).header('idempotent-replayed', 'true');
         return of(claim.body);
-      case 'mismatch':
-        throw new UnprocessableEntityException('Idempotency-Key was already used with a different request');
-      case 'in_progress':
-        throw new ConflictError('idempotency.in_progress', 'A request with this Idempotency-Key is still in progress');
-      case 'claimed':
+      case CLAIM_KIND.MISMATCH:
+        throw new UnprocessableEntityException(
+          'Idempotency-Key was already used with a different request',
+        );
+      case CLAIM_KIND.IN_PROGRESS:
+        throw new ConflictError(
+          IDEMPOTENCY_ERROR.IN_PROGRESS,
+          'A request with this Idempotency-Key is still in progress',
+        );
+      case CLAIM_KIND.CLAIMED:
         break;
     }
 
@@ -80,12 +90,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
 }
 
 /** Buyers share their organizer's key space but not each other's keys, or one buyer could be sent another's response. */
-function scopedKey(principal: Principal, key: string): string {
+const scopedKey = (principal: Principal, key: string): string => {
   switch (principal.kind) {
-    case 'buyer':
+    case PRINCIPAL_KIND.BUYER:
       return `buyer:${principal.userId}:${key}`;
-    case 'user':
-    case 'api_key':
+    case PRINCIPAL_KIND.USER:
+    case PRINCIPAL_KIND.API_KEY:
       return key;
   }
-}
+};

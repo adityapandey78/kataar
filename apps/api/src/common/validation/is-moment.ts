@@ -10,7 +10,9 @@ export const IsMoment = () =>
     name: 'isMoment',
     validator: {
       validate: (value: unknown) => {
-        if (!isISO8601(value, { strict: true, strictSeparator: true })) return false;
+        if (!isISO8601(value, { strict: true, strictSeparator: true })) {
+          return false;
+        }
         const moment = Date.parse(value as string);
         return moment >= EARLIEST && moment < LATEST;
       },

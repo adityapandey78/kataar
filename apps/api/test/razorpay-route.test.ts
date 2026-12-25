@@ -18,8 +18,15 @@ describe('Razorpay Route', () => {
   });
   afterAll(() => fake.close());
 
-  const payout = () => ({ payoutId: randomUUID(), accountId, amountMinor: 500_00, currency: 'INR', since: new Date() });
-  const madeFor = (payoutId: string) => [...fake.transfers.values()].filter(({ notes }) => notes.kataar_payout_id === payoutId);
+  const payout = () => ({
+    payoutId: randomUUID(),
+    accountId,
+    amountMinor: 500_00,
+    currency: 'INR',
+    since: new Date(),
+  });
+  const madeFor = (payoutId: string) =>
+    [...fake.transfers.values()].filter(({ notes }) => notes.kataar_payout_id === payoutId);
 
   it.each([
     ['activated', 'active'],
@@ -48,7 +55,9 @@ describe('Razorpay Route', () => {
   it('finds an earlier transfer behind many others', async () => {
     const request = payout();
     await route.transfer(request);
-    for (let i = 0; i < 120; i++) await route.transfer(payout());
+    for (let i = 0; i < 120; i++) {
+      await route.transfer(payout());
+    }
     fake.forgetTransferKeys();
     // Put it last, on the second page
     const [first] = madeFor(request.payoutId);
@@ -60,7 +69,10 @@ describe('Razorpay Route', () => {
 
   it('tells a refusal from an answer that says nothing about the money', async () => {
     fake.refuseTransfers = 'Insufficient balance';
-    expect(await route.transfer(payout())).toEqual({ outcome: 'refused', reason: 'Insufficient balance' });
+    expect(await route.transfer(payout())).toEqual({
+      outcome: 'refused',
+      reason: 'Insufficient balance',
+    });
     fake.refuseTransfers = null;
     for (const status of [409, 429, 500]) {
       fake.failNext(200); // the search answers something unreadable
@@ -82,7 +94,9 @@ describe('Razorpay Route', () => {
 
   it('knows the bank reference only once the bank has the money', async () => {
     const answer = await route.transfer(payout());
-    if (answer.outcome !== 'sent') throw new Error('refused');
+    if (answer.outcome !== 'sent') {
+      throw new Error('refused');
+    }
     expect(await route.bankReference(answer.transferId)).toBeNull();
     const utr = fake.bankReceives(answer.transferId);
     expect(await route.bankReference(answer.transferId)).toBe(utr);

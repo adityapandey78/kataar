@@ -5,7 +5,7 @@ import { Switch } from '@/common/components/switch';
 import { onSoundChange, setSound, soundIsOn } from '@/common/helpers/sound';
 
 /** It answers with a sound, so nothing else has to say that they are on. */
-export function SoundSwitch() {
+export const SoundSwitch = () => {
   const on = useSyncExternalStore(onSoundChange, soundIsOn, () => false);
   const note = useId();
   return (
@@ -21,4 +21,4 @@ export function SoundSwitch() {
       </p>
     </div>
   );
-}
+};

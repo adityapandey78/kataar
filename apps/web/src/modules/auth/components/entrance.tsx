@@ -1,31 +1,27 @@
 'use client';
 import Link from 'next/link';
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef } from 'react';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { SoundSwitch } from '@/common/components/sound-switch';
-
-interface Props {
-  /** Nothing while it is not known who came: then the loader stands alone. */
-  title: string | null;
-  /** How far along someone is, from 0 to 1: the line gets shorter as they go. */
-  progress?: number;
-  error?: string | null;
-  children: ReactNode;
-  footer?: ReactNode;
-}
+import { NOTICE_TONE } from '@/common/constants/looks';
+import type { EntranceProps } from '@/modules/auth/types/components';
 
 const GLOW = { '--glow': '#7a1240', '--glow-x': '15%' } as CSSProperties;
 
 /** The frame around every page an organizer sees before the office: front of house, lights still down. */
-export function Entrance({ title, progress = 0, error, children, footer }: Props) {
+export const Entrance = ({ title, progress = 0, error, children, footer }: EntranceProps) => {
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(title);
   useEffect(() => {
-    if (shown.current === title) return;
+    if (shown.current === title) {
+      return;
+    }
     shown.current = title;
     // The form that had the focus is gone. The heading tells everyone what replaced it, unless a new field took over.
-    if (document.activeElement === document.body) heading.current?.focus();
+    if (document.activeElement === document.body) {
+      heading.current?.focus();
+    }
   }, [title]);
 
   if (title === null) {
@@ -43,13 +39,23 @@ export function Entrance({ title, progress = 0, error, children, footer }: Props
         </Link>
         <div className="grid gap-10 pt-10 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-end lg:gap-20 lg:pt-[14vh]">
           <div>
-            <h1 ref={heading} tabIndex={-1} className="display outline-none text-[clamp(3.25rem,9vw,8rem)]">{title}</h1>
-            <Queue total={32} left={Math.round(32 * (1 - progress))} className="mt-7 max-w-xl lg:mt-10 lg:h-7" />
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="display outline-none text-[clamp(3.25rem,9vw,8rem)]"
+            >
+              {title}
+            </h1>
+            <Queue
+              total={32}
+              left={Math.round(32 * (1 - progress))}
+              className="mt-7 max-w-xl lg:mt-10 lg:h-7"
+            />
           </div>
           <div className="rise" key={title}>
             {error && (
               <div className="mb-6">
-                <Notice tone="failed">{error}</Notice>
+                <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>
               </div>
             )}
             {children}
@@ -62,4 +68,4 @@ export function Entrance({ title, progress = 0, error, children, footer }: Props
       </div>
     </main>
   );
-}
+};

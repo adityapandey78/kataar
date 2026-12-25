@@ -1,34 +1,42 @@
+import { REFUND_STATUS } from '@kataar/shared';
+import { SIGN } from '@/common/constants/moods';
 import { formatMoney, plural } from '@/common/helpers/format';
-import type { Says } from '@/common/helpers/operation';
-import type { OrderDetails } from '@/common/services/sales';
+import type { Says } from '@/common/types/helpers';
+import type { OrderDetails } from '@/common/types/services';
+import type { About } from '@/modules/orders/types/helpers';
 
 /** What the payment company would not send back. */
 export const owedIn = ({ refunds, currency }: Pick<OrderDetails, 'refunds' | 'currency'>): string =>
   formatMoney(
-    refunds.filter(({ status }) => status === 'failed').reduce((sum, { amountMinor }) => sum + amountMinor, 0),
+    refunds
+      .filter(({ status }) => status === REFUND_STATUS.FAILED)
+      .reduce((sum, { amountMinor }) => sum + amountMinor, 0),
     currency,
   );
 
-interface About {
-  money: string;
-  buyer: string;
-  tickets: number;
-}
-
 const unsure = (money: string) => ({
   words: `We could not tell if it was refunded: ${money}`,
-  reason: 'We could not tell whether the refund was started. If this order still says sold, refund it again. The money is sent once.',
+  reason:
+    'We could not tell whether the refund was started. If this order still says sold, refund it again. The money is sent once.',
 });
 
 export const refundSays = ({ money, buyer, tickets }: About): Says => ({
-  done: { words: `Refund on its way: ${money}`, spoken: `${money} is on its way back to ${buyer}. ${plural(tickets, 'ticket')} no longer ${tickets === 1 ? 'works' : 'work'}.`, mark: 'refund' },
-  failed: { words: `Not refunded: ${money}`, mark: 'alert' },
+  done: {
+    words: `Refund on its way: ${money}`,
+    spoken: `${money} is on its way back to ${buyer}. ${plural(tickets, 'ticket')} no longer ${tickets === 1 ? 'works' : 'work'}.`,
+    mark: SIGN.REFUND,
+  },
+  failed: { words: `Not refunded: ${money}`, mark: SIGN.ALERT },
   unsure: unsure(money),
 });
 
 export const retrySays = ({ money, buyer }: Pick<About, 'money' | 'buyer'>): Says => ({
-  done: { words: `Refund on its way again: ${money}`, spoken: `${money} is on its way back to ${buyer} again.`, mark: 'refund' },
-  failed: { words: `The refund was not sent: ${money}`, mark: 'alert' },
+  done: {
+    words: `Refund on its way again: ${money}`,
+    spoken: `${money} is on its way back to ${buyer} again.`,
+    mark: SIGN.REFUND,
+  },
+  failed: { words: `The refund was not sent: ${money}`, mark: SIGN.ALERT },
   unsure: unsure(money),
 });
 

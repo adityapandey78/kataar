@@ -7,10 +7,14 @@ export const fromSnapshot = (message: LiveMessages['snapshot']): AvailabilitySta
   fullBatches: message.fullBatches,
 });
 
-export function countFree(seats: Uint8Array, rows: SeatMapRow[]): number {
+export const countFree = (seats: Uint8Array, rows: SeatMapRow[]): number => {
   let free = 0;
   for (const row of rows) {
-    for (let index = row.firstIndex; index < row.firstIndex + row.seats; index++) if (isFreeAt(seats, index)) free++;
+    for (let index = row.firstIndex; index < row.firstIndex + row.seats; index++) {
+      if (isFreeAt(seats, index)) {
+        free++;
+      }
+    }
   }
   return free;
-}
+};

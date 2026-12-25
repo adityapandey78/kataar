@@ -1,12 +1,28 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
-import type { AvailabilityState, EventAvailability, SeatMap } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { Tx } from '@/common/db/db.js';
-import { eventSeats, eventSections, events, gaBuckets, placesOf, ticketBatches, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
+import {
+  type AvailabilityState,
+  type EventAvailability,
+  type SeatMap,
+  SECTION_KIND,
+} from '@kataar/shared';
+import { CLOCK } from '@/common/clock/clock.js';
+import {
+  eventSeats,
+  eventSections,
+  events,
+  gaBuckets,
+  placesOf,
+  ticketBatches,
+  venueSeats,
+  venueSections,
+  venues,
+} from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import { openTickets } from '@/modules/inventory/domain/batches.js';
+import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { openingAt } from '@/modules/inventory/domain/stretches.js';
 import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
@@ -30,19 +46,40 @@ export class InventoryService {
       join event_sections priced on priced.section_id = seat.section_id and priced.event_id = ${eventId}::uuid`);
 
     const gaSections = await tx
-      .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, capacity: placesOf })
+      .select({
+        sectionId: eventSections.sectionId,
+        ticketTypeId: eventSections.ticketTypeId,
+        capacity: placesOf,
+      })
       .from(eventSections)
       .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
-      .where(and(eq(eventSections.eventId, eventId), eq(venueSections.kind, 'general_admission')));
+      .where(
+        and(
+          eq(eventSections.eventId, eventId),
+          eq(venueSections.kind, SECTION_KIND.GENERAL_ADMISSION),
+        ),
+      );
     const buckets = gaSections.flatMap((section) =>
-      planBuckets(section.capacity).map((capacity, bucketNumber) => ({ orgId, eventId, ...section, bucketNumber, capacity })),
+      planBuckets(section.capacity).map((capacity, bucketNumber) => ({
+        orgId,
+        eventId,
+        ...section,
+        bucketNumber,
+        capacity,
+      })),
     );
-    if (buckets.length > 0) await tx.insert(gaBuckets).values(buckets);
+    if (buckets.length > 0) {
+      await tx.insert(gaBuckets).values(buckets);
+    }
     await stockBatches(tx, eventId);
   }
 
   /** The opening that counts now, and how many places are on sale then: of the batches that are open, or of the one that is next. Between two batches nothing is, and then it opens again. */
-  async openingOf(orgId: string, eventId: string, { salesOpenAt, holdTtlSeconds }: { salesOpenAt: Date | null; holdTtlSeconds: number }): Promise<{ at: Date | null; isFirst: boolean; placesLeft: number }> {
+  async openingOf(
+    orgId: string,
+    eventId: string,
+    { salesOpenAt, holdTtlSeconds }: { salesOpenAt: Date | null; holdTtlSeconds: number },
+  ): Promise<{ at: Date | null; isFirst: boolean; placesLeft: number }> {
     const now = this.clock.now();
     const { sections } = await this.availability(orgId, eventId);
     return this.tenantDb.withTenant(orgId, async (tx) => {
@@ -51,9 +88,26 @@ export class InventoryService {
       const isCounted = [...types.values()].flat().some(({ quantity }) => quantity !== null);
       const free = isCounted ? await freeInBatches(tx, eventId) : new Map<string, number>();
       const then = opening.at && opening.at > now ? opening.at : now;
-      const typeOf = new Map((await tx.select().from(eventSections).where(eq(eventSections.eventId, eventId))).map((section) => [section.sectionId, section.ticketTypeId]));
-      const freeOf = (typeId: string) => sections.reduce((sum, { sectionId, available }) => sum + (typeOf.get(sectionId) === typeId ? available : 0), 0);
-      const placesLeft = [...types].reduce((sum, [id, batches]) => sum + Math.min(freeOf(id), openTickets(batches, (batch) => free.get(batch.id) ?? 0, then)), 0);
+      const typeOf = new Map(
+        (await tx.select().from(eventSections).where(eq(eventSections.eventId, eventId))).map(
+          (section) => [section.sectionId, section.ticketTypeId],
+        ),
+      );
+      const freeOf = (typeId: string) =>
+        sections.reduce(
+          (sum, { sectionId, available }) =>
+            sum + (typeOf.get(sectionId) === typeId ? available : 0),
+          0,
+        );
+      const placesLeft = [...types].reduce(
+        (sum, [id, batches]) =>
+          sum +
+          Math.min(
+            freeOf(id),
+            openTickets(batches, (batch) => free.get(batch.id) ?? 0, then),
+          ),
+        0,
+      );
       return { ...opening, placesLeft };
     });
   }
@@ -78,7 +132,9 @@ export class InventoryService {
           sectionId: eventSeats.sectionId,
           capacity: sql<number>`count(*)`.mapWith(Number),
           available: sql<number>`count(*) filter (where ${eventSeats.status} = 'available'
-            or (${eventSeats.status} = 'held' and ${eventSeats.holdExpiresAt} <= ${now}))`.mapWith(Number),
+            or (${eventSeats.status} = 'held' and ${eventSeats.holdExpiresAt} <= ${now}))`.mapWith(
+            Number,
+          ),
         })
         .from(eventSeats)
         .where(eq(eventSeats.eventId, eventId))
@@ -86,8 +142,8 @@ export class InventoryService {
       const standingCounts = await gaCounts(tx, eventId);
 
       const sections = [
-        ...reservedCounts.map((section) => ({ ...section, kind: 'reserved' as const })),
-        ...standingCounts.map((section) => ({ ...section, kind: 'general_admission' as const })),
+        ...reservedCounts.map((section) => ({ ...section, kind: SECTION_KIND.RESERVED })),
+        ...standingCounts.map((section) => ({ ...section, kind: SECTION_KIND.GENERAL_ADMISSION })),
       ].toSorted((a, b) => a.sectionId.localeCompare(b.sectionId));
       return { eventId, sections };
     });
@@ -96,7 +152,11 @@ export class InventoryService {
   /** The venue's sections with their rows by seat index, and where they sit on its map. Only the places on the map can change once the event is published. */
   seatMap(orgId: string, eventId: string): Promise<SeatMap> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const [venue] = await tx.select({ stage: venues.stage }).from(events).innerJoin(venues, eq(venues.id, events.venueId)).where(eq(events.id, eventId));
+      const [venue] = await tx
+        .select({ stage: venues.stage })
+        .from(events)
+        .innerJoin(venues, eq(venues.id, events.venueId))
+        .where(eq(events.id, eventId));
       const sections = await tx
         .select({ id: venueSections.id, placement: venueSections.placement })
         .from(eventSections)
@@ -122,7 +182,11 @@ export class InventoryService {
         sections: sections.map(({ id, placement }) => ({
           id,
           placement,
-          rows: (rowsBySection.get(id) ?? []).map(({ label, firstIndex, seats }) => ({ label, firstIndex, seats })),
+          rows: (rowsBySection.get(id) ?? []).map(({ label, firstIndex, seats }) => ({
+            label,
+            firstIndex,
+            seats,
+          })),
         })),
       };
     });
@@ -137,7 +201,9 @@ export class InventoryService {
         .where(and(eq(eventSeats.eventId, eventId), eq(eventSeats.sectionId, sectionId)))
         .orderBy(eventSeats.seatIndex);
       const [first] = seats;
-      if (!first) throw new NotFoundException('Section not found');
+      if (!first) {
+        throw new NotFoundException('Section not found');
+      }
       return { firstIndex: first.index, seatIds: seats.map((seat) => seat.seatId) };
     });
   }
@@ -161,8 +227,17 @@ export class InventoryService {
   whatIsLeft(orgId: string, eventId: string): Promise<Omit<AvailabilityState, 'seats'>> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const sections = await gaCounts(tx, eventId);
-      const full = await tx.select({ id: ticketBatches.id }).from(ticketBatches).where(and(eq(ticketBatches.eventId, eventId), isNotNull(ticketBatches.fullAt))).orderBy(ticketBatches.id);
-      return { places: Object.fromEntries(sections.map((section) => [section.sectionId, section.available])), fullBatches: full.map(({ id }) => id) };
+      const full = await tx
+        .select({ id: ticketBatches.id })
+        .from(ticketBatches)
+        .where(and(eq(ticketBatches.eventId, eventId), isNotNull(ticketBatches.fullAt)))
+        .orderBy(ticketBatches.id);
+      return {
+        places: Object.fromEntries(
+          sections.map((section) => [section.sectionId, section.available]),
+        ),
+        fullBatches: full.map(({ id }) => id),
+      };
     });
   }
 
@@ -183,26 +258,34 @@ export class InventoryService {
         .where(and(eq(eventSeats.eventId, eventId), eq(eventSeats.sectionId, sectionId)))
         .orderBy(venueSeats.rowLabel, venueSeats.seatNumber);
       return {
-        seats: rows.map(({ status, holdExpiresAt, ...seat }) => ({ ...seat, available: isSeatFree({ status, holdExpiresAt }, now) })),
+        seats: rows.map(({ status, holdExpiresAt, ...seat }) => ({
+          ...seat,
+          available: isSeatFree({ status, holdExpiresAt }, now),
+        })),
       };
     });
   }
 }
 
 /** Counts places in expired holds as taken until they are reclaimed. */
-function gaCounts(tx: Tx, eventId: string) {
+const gaCounts = (tx: Tx, eventId: string) => {
   return tx
     .select({
       sectionId: gaBuckets.sectionId,
       capacity: sql<number>`sum(${gaBuckets.capacity})`.mapWith(Number),
-      available: sql<number>`sum(${gaBuckets.capacity} - ${gaBuckets.held} - ${gaBuckets.sold})`.mapWith(Number),
+      available:
+        sql<number>`sum(${gaBuckets.capacity} - ${gaBuckets.held} - ${gaBuckets.sold})`.mapWith(
+          Number,
+        ),
     })
     .from(gaBuckets)
     .where(eq(gaBuckets.eventId, eventId))
     .groupBy(gaBuckets.sectionId);
-}
+};
 
-async function assertEventVisible(tx: Tx, eventId: string): Promise<void> {
+const assertEventVisible = async (tx: Tx, eventId: string): Promise<void> => {
   const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
-  if (!event) throw new NotFoundException('Event not found');
-}
+  if (!event) {
+    throw new NotFoundException('Event not found');
+  }
+};

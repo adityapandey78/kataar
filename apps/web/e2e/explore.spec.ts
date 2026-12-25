@@ -2,29 +2,55 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type Discovery, type EventCategory, indiaDay, weekendOf } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
-import { canAnswer, fillWhenReady, holdBack, holdSeat, keptKeys, openEventSignedIn, popupOpened, sayInTitle, showOnSale, titleWord } from '@e2e/support';
+import {
+  canAnswer,
+  fillWhenReady,
+  holdBack,
+  holdSeat,
+  keptKeys,
+  openEventSignedIn,
+  popupOpened,
+  sayInTitle,
+  showOnSale,
+  titleWord,
+} from '@e2e/support';
 
 /** Every other test puts events on sale too, and Explore shows them all. */
 const own = (name: string) => `${name} ${randomUUID().slice(0, 8)}`;
 /** The list itself, and not what the shelves above and below it show again. */
 const list = (page: Page) => page.getByRole('region', { name: 'Everything, by date' });
-const listIsHere = (page: Page) => expect(page.getByRole('main').locator('[data-looking]')).toHaveCount(0);
+const listIsHere = (page: Page) =>
+  expect(page.getByRole('main').locator('[data-looking]')).toHaveCount(0);
 
-test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({ page }) => {
+test('anyone finds an event by place, kind, price and name, and comes back to the same list', async ({
+  page,
+}) => {
   const city = own('Town');
-  const talks = Array.from({ length: 9 }, (_, day) => ({ name: `Evening ${day}`, startsAt: `2030-02-0${day + 1}T14:30:00.000Z` }));
+  const talks = Array.from({ length: 9 }, (_, day) => ({
+    name: `Evening ${day}`,
+    startsAt: `2030-02-0${day + 1}T14:30:00.000Z`,
+  }));
   const [song, play] = await Promise.all([
     showOnSale({ name: 'Raga at Dawn', type: 'music-festivals', city }),
     showOnSale({ name: 'Paper Crown', category: 'theatre', city, free: true }),
     // Enough for filters
-    showOnSale({ name: 'Evening', category: 'talk', city, startsAt: '2030-02-10T14:30:00.000Z', also: talks }),
+    showOnSale({
+      name: 'Evening',
+      category: 'talk',
+      city,
+      startsAt: '2030-02-10T14:30:00.000Z',
+      also: talks,
+    }),
   ]);
   const events = list(page).getByRole('link', { name: /Raga at Dawn|Paper Crown/ });
-  const count = (words: string) => expect(page.getByRole('main').getByText(words, { exact: true })).toBeVisible();
+  const count = (words: string) =>
+    expect(page.getByRole('main').getByText(words, { exact: true })).toBeVisible();
 
   // The API keeps an answer for some seconds, and another test may just have asked for the same one. The shelves above the list are an
   // answer of their own, so it is the list of cities that has to have it.
-  await expect.poll(async () => (await page.request.get('/explore')).text(), { timeout: 20_000 }).toContain(`\\"name\\":\\"${city}\\"`);
+  await expect
+    .poll(async () => (await page.request.get('/explore')).text(), { timeout: 20_000 })
+    .toContain(`\\"name\\":\\"${city}\\"`);
   await page.goto('/explore');
   await sayInTitle(page, 'across India', city, city);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`What's on in ${city}, any day`);
@@ -73,18 +99,25 @@ test('anyone finds an event by place, kind, price and name, and comes back to th
   await count('12 events, soonest first');
   // Two words that stand in different places: in what it is, and in where it is
   await page.goto('/explore');
-  await fillWhenReady(page.getByRole('searchbox', { name: 'Search' }), `festival ${city.toLowerCase()}`);
+  await fillWhenReady(
+    page.getByRole('searchbox', { name: 'Search' }),
+    `festival ${city.toLowerCase()}`,
+  );
   await page.keyboard.press('Enter');
   await count('1 event');
   await events.filter({ hasText: song.name }).click();
   await page.waitForURL(`**${song.path}`);
 });
 
-test('a city is found by its other names, and an empty list says where there is more', async ({ page }) => {
+test('a city is found by its other names, and an empty list says where there is more', async ({
+  page,
+}) => {
   const word = `Zither${randomUUID().slice(0, 8)}`;
   await showOnSale({ name: `${word} Night`, city: 'Bengaluru' });
   await page.goto(`/explore?${new URLSearchParams({ q: word, city: 'Kohima' })}`);
-  await expect(page.getByRole('heading', { name: `Nothing for "${word}" in Kohima` })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: `Nothing for "${word}" in Kohima` }),
+  ).toBeVisible();
   await expect(page.getByText('But 1 event in other cities.')).toBeVisible();
   // While the next answer is on its way, this one still says what was asked
   const answer = Promise.withResolvers<void>();
@@ -94,7 +127,9 @@ test('a city is found by its other names, and an empty list says where there is 
   });
   await page.getByRole('button', { name: 'Look in every city' }).click();
   await expect(titleWord(page, 'across India')).toBeVisible();
-  await expect(page.getByRole('heading', { name: `Nothing for "${word}" in Kohima` })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: `Nothing for "${word}" in Kohima` }),
+  ).toBeVisible();
   answer.resolve();
   await expect(page.getByRole('main').getByRole('link', { name: new RegExp(word) })).toBeVisible();
 
@@ -104,7 +139,9 @@ test('a city is found by its other names, and an empty list says where there is 
   await expect(page.getByRole('main').getByRole('link', { name: new RegExp(word) })).toBeVisible();
 });
 
-test('a city that nobody knows is not repeated in the title, which can take it away', async ({ page }) => {
+test('a city that nobody knows is not repeated in the title, which can take it away', async ({
+  page,
+}) => {
   await page.goto('/explore?city=Atlantis');
   await expect(page.getByRole('heading', { name: 'We do not know this city yet' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).not.toContainText('Atlantis');
@@ -132,7 +169,9 @@ test('an event leads back to the same place in the list', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(before, -1);
 });
 
-test('dates can be picked in any order and cleared again, and the keyboard stays with them', async ({ page }) => {
+test('dates can be picked in any order and cleared again, and the keyboard stays with them', async ({
+  page,
+}) => {
   await page.goto('/explore');
   await sayInTitle(page, 'any day', 'Choose dates');
   await page.getByRole('button', { name: 'Next month' }).click();
@@ -183,7 +222,9 @@ test('opening a list or a calendar leaves the page where it is', async ({ page }
   expect(await scrolled()).toBe(60);
 });
 
-test('on a narrow phone the way to pay for held tickets stands under their name', async ({ page }) => {
+test('on a narrow phone the way to pay for held tickets stands under their name', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 780 });
   const show = await showOnSale();
   await openEventSignedIn(page, show);
@@ -197,14 +238,20 @@ test('on a narrow phone the way to pay for held tickets stands under their name'
 });
 
 /** A town of its own, with one event of each of these kinds. */
-async function townWith(page: Page, ...kinds: EventCategory[]): Promise<string> {
+const townWith = async (page: Page, ...kinds: EventCategory[]): Promise<string> => {
   const city = own('Town');
   await Promise.all(kinds.map((category) => showOnSale({ category, city })));
-  const counted = async () => ((await (await page.request.get(`${API_URL}/v1/discover?${new URLSearchParams({ city })}`)).json()) as Discovery).counts?.total;
+  const counted = async () =>
+    (
+      (await (
+        await page.request.get(`${API_URL}/v1/discover?${new URLSearchParams({ city })}`)
+      ).json()) as Discovery
+    ).counts?.total;
   await expect.poll(counted, { timeout: 20_000 }).toBe(kinds.length);
   return city;
-}
-const kindsIn = (page: Page) => page.getByRole('navigation', { name: 'Kinds of events' }).getByRole('link');
+};
+const kindsIn = (page: Page) =>
+  page.getByRole('navigation', { name: 'Kinds of events' }).getByRole('link');
 const chosenKind = (page: Page) => kindsIn(page).and(page.locator('[aria-current=page]'));
 
 test('every kind that is on stands in a row, a press away', async ({ page }) => {
@@ -232,7 +279,11 @@ test('every kind that is on stands in a row, a press away', async ({ page }) => 
 
 test('the row of kinds keeps the keyboard when only one kind is on', async ({ page }) => {
   const [large, small] = [own('Town'), await townWith(page, 'exhibition')];
-  await showOnSale({ category: 'exhibition', city: large, also: Array.from({ length: 7 }, (_, nth) => ({ name: `Room ${nth}` })) });
+  await showOnSale({
+    category: 'exhibition',
+    city: large,
+    also: Array.from({ length: 7 }, (_, nth) => ({ name: `Room ${nth}` })),
+  });
   const all = kindsIn(page).filter({ hasText: 'All events' });
   const seeAll = async (city: string) => {
     await page.goto(`/explore/exhibitions?${new URLSearchParams({ city })}`);
@@ -249,23 +300,33 @@ test('the row of kinds keeps the keyboard when only one kind is on', async ({ pa
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
-test('a city with a few events opens with the next one, and goes on with other cities', async ({ page }) => {
+test('a city with a few events opens with the next one, and goes on with other cities', async ({
+  page,
+}) => {
   const [city, ...others] = Array.from({ length: 5 }, () => own('Town')) as [string, ...string[]];
   const dawn = own('Raga at Dawn');
   const [show] = await Promise.all([
-    showOnSale({ name: dawn, city, also: [{ name: 'Raga at Dusk', startsAt: '2030-01-19T13:30:00.000Z' }] }),
+    showOnSale({
+      name: dawn,
+      city,
+      also: [{ name: 'Raga at Dusk', startsAt: '2030-01-19T13:30:00.000Z' }],
+    }),
     ...others.map((other) => showOnSale({ city: other })),
   ]);
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`What's on in ${city}`);
-  await expect(page.getByText(`2 events in ${city}, soonest first. More from other cities below.`)).toBeVisible();
+  await expect(
+    page.getByText(`2 events in ${city}, soonest first. More from other cities below.`),
+  ).toBeVisible();
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   await expect(kindsIn(page)).toHaveCount(0);
   // Once, and not in the list as well
   const next = page.getByRole('main').getByRole('link', { name: dawn });
   await expect(next).toHaveCount(1);
   await expect(next).toContainText('Tickets from ₹');
-  await expect(page.getByRole('heading', { level: 3, name: /19\s*Saturday\s*January/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 3, name: /19\s*Saturday\s*January/ }),
+  ).toBeVisible();
   await expect(list(page).getByRole('link', { name: /Raga at Dusk/ })).toContainText('7:00 pm');
 
   await expect(page.getByRole('heading', { name: 'Elsewhere in India' })).toBeVisible();
@@ -277,14 +338,26 @@ test('a city with a few events opens with the next one, and goes on with other c
   await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible();
 });
 
-test('a larger city opens with the weekend, and a full day leads to a list of its own', async ({ page }) => {
+test('a larger city opens with the weekend, and a full day leads to a list of its own', async ({
+  page,
+}) => {
   const city = own('Town');
   const day = weekendOf(indiaDay(Date.now())).at(-1)!;
-  test.skip(Date.now() > Date.parse(`${day}T18:15:00.000Z`), 'This weekend is over in a quarter of an hour');
-  const sunday = (nth: number) => ({ name: `Sunday ${nth}`, startsAt: `${day}T18:2${nth}:00.000Z` });
+  test.skip(
+    Date.now() > Date.parse(`${day}T18:15:00.000Z`),
+    'This weekend is over in a quarter of an hour',
+  );
+  const sunday = (nth: number) => ({
+    name: `Sunday ${nth}`,
+    startsAt: `${day}T18:2${nth}:00.000Z`,
+  });
   await Promise.all([
     showOnSale({ ...sunday(0), city, also: [1, 2, 3].map(sunday) }),
-    showOnSale({ ...sunday(4), city, also: [...[5, 6].map(sunday), { name: 'Much Later', startsAt: '2030-01-19T13:30:00.000Z' }] }),
+    showOnSale({
+      ...sunday(4),
+      city,
+      also: [...[5, 6].map(sunday), { name: 'Much Later', startsAt: '2030-01-19T13:30:00.000Z' }],
+    }),
   ]);
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   const sundays = (within: Locator) => within.getByRole('link', { name: /Sunday \d/ });
@@ -310,7 +383,9 @@ test('a larger city opens with the weekend, and a full day leads to a list of it
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('How we order events');
 });
 
-test('a category with enough of two types offers them as words, under its own drawing', async ({ page }) => {
+test('a category with enough of two types offers them as words, under its own drawing', async ({
+  page,
+}) => {
   const city = own('Town');
   const three = (name: string) => [1, 2].map((nth) => ({ name: `${name} ${nth}` }));
   await Promise.all([
@@ -325,7 +400,9 @@ test('a category with enough of two types offers them as words, under its own dr
   const treks = types.filter({ hasText: 'Treks and hikes' });
   await canAnswer(treks);
   await treks.press('Enter');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Treks and hikes near ${city}, any day`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    `Treks and hikes near ${city}, any day`,
+  );
   await expect(page.getByText('3 events, soonest first')).toBeVisible();
   // They stay, so that the next one is one press away
   await expect(types).toHaveCount(3);
@@ -334,16 +411,23 @@ test('a category with enough of two types offers them as words, under its own dr
   await expect(page).toHaveURL(/\/explore\/outdoors\?/);
 });
 
-test('the drawing of a category comes stroke by stroke, once, and stands still for whoever wants no motion', async ({ page }) => {
+test('the drawing of a category comes stroke by stroke, once, and stands still for whoever wants no motion', async ({
+  page,
+}) => {
   await showOnSale({ name: 'Grin', type: 'stand-up' });
   const strokes = page.locator('.explore-drawing svg:visible rect');
-  const moving = () => strokes.evaluateAll((all) => all.filter((stroke) => stroke.getAnimations().length > 0).length);
+  const moving = () =>
+    strokes.evaluateAll((all) => all.filter((stroke) => stroke.getAnimations().length > 0).length);
   await page.goto('/explore/comedy');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Comedy/);
   await expect(page.locator('.explore-drawing[data-waiting]')).toHaveCount(0);
   await expect.poll(moving).toBe(0);
   expect(await strokes.count()).toBeGreaterThan(50);
-  expect(await strokes.evaluateAll((all) => all.every((stroke) => getComputedStyle(stroke).opacity === '1'))).toBe(true);
+  expect(
+    await strokes.evaluateAll((all) =>
+      all.every((stroke) => getComputedStyle(stroke).opacity === '1'),
+    ),
+  ).toBe(true);
 
   // A filter is no reason to smile again
   const smile = await strokes.first().elementHandle();
@@ -360,8 +444,16 @@ test('the drawing of a category comes stroke by stroke, once, and stands still f
 
 test('more pages of a long list are still there after a look at an event', async ({ page }) => {
   const city = own('Town');
-  const evening = (nth: number) => ({ name: `Evening ${nth}`, startsAt: new Date(Date.UTC(2030, 1, 1 + nth, 14, 30)).toISOString() });
-  await showOnSale({ ...evening(0), city, free: true, also: Array.from({ length: 27 }, (_, nth) => evening(nth + 1)) });
+  const evening = (nth: number) => ({
+    name: `Evening ${nth}`,
+    startsAt: new Date(Date.UTC(2030, 1, 1 + nth, 14, 30)).toISOString(),
+  });
+  await showOnSale({
+    ...evening(0),
+    city,
+    free: true,
+    also: Array.from({ length: 27 }, (_, nth) => evening(nth + 1)),
+  });
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   const evenings = list(page).getByRole('link', { name: /Evening \d/ });
   await expect(evenings).toHaveCount(24);
@@ -372,7 +464,10 @@ test('more pages of a long list are still there after a look at an event', async
   await evenings.last().click();
   await page.waitForURL('**/events/*');
   const again: string[] = [];
-  page.on('request', (request) => request.url().includes('/v1/discover?') && again.push(request.url()));
+  page.on(
+    'request',
+    (request) => request.url().includes('/v1/discover?') && again.push(request.url()),
+  );
   await page.goBack();
   await expect(evenings).toHaveCount(28);
   await expect(evenings.last()).toBeInViewport();
@@ -384,9 +479,21 @@ test('more pages of a long list are still there after a look at an event', async
 
 test('of what runs for weeks a few are shown, with a way to the rest', async ({ page }) => {
   const city = own('Town');
-  const weeks = { startsAt: '2030-02-01T04:30:00.000Z', endsAt: '2030-03-20T12:30:00.000Z', salesEndAt: '2030-03-20T12:30:00.000Z' };
-  await showOnSale({ name: 'Opening Night', city, free: true, startsAt: '2030-02-10T14:30:00.000Z', also: Array.from({ length: 7 }, (_, nth) => ({ name: `Room ${nth}`, ...weeks })) });
-  await page.goto(`/explore?${new URLSearchParams({ city, from: '2030-02-10', to: '2030-02-12' })}`);
+  const weeks = {
+    startsAt: '2030-02-01T04:30:00.000Z',
+    endsAt: '2030-03-20T12:30:00.000Z',
+    salesEndAt: '2030-03-20T12:30:00.000Z',
+  };
+  await showOnSale({
+    name: 'Opening Night',
+    city,
+    free: true,
+    startsAt: '2030-02-10T14:30:00.000Z',
+    also: Array.from({ length: 7 }, (_, nth) => ({ name: `Room ${nth}`, ...weeks })),
+  });
+  await page.goto(
+    `/explore?${new URLSearchParams({ city, from: '2030-02-10', to: '2030-02-12' })}`,
+  );
   const rooms = list(page).getByRole('link', { name: /Room \d/ });
   await expect(rooms).toHaveCount(6);
   await page.getByRole('link', { name: 'See what else is on' }).click();
@@ -409,15 +516,24 @@ test('the chosen kind is in sight, also at the end of the row on a phone', async
   await sayInTitle(page, 'Exhibitions', 'All events');
   await expect(chosenKind(page)).toHaveText('All events');
   await expect(chosenKind(page)).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollY === 0)).toBe(true);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollY === 0),
+  ).toBe(true);
 });
 
 const suggested = (page: Page) => page.getByRole('listbox', { name: 'Suggestions' });
 
-test('while somebody types, kinds, cities and events are suggested, each a press away', async ({ page }) => {
+test('while somebody types, kinds, cities and events are suggested, each a press away', async ({
+  page,
+}) => {
   const word = `Zither${randomUUID().slice(0, 8)}`;
   // Enough of them for a search in this city
-  const { path } = await showOnSale({ name: `${word} Night`, type: 'treks', city: 'Pune', also: Array.from({ length: 7 }, (_, nth) => ({ name: `Hill ${nth}` })) });
+  const { path } = await showOnSale({
+    name: `${word} Night`,
+    type: 'treks',
+    city: 'Pune',
+    also: Array.from({ length: 7 }, (_, nth) => ({ name: `Hill ${nth}` })),
+  });
   await page.goto('/explore?price=free');
   const box = page.getByRole('searchbox', { name: 'Search' });
   await fillWhenReady(box, 'trek pune');
@@ -438,7 +554,9 @@ test('while somebody types, kinds, cities and events are suggested, each a press
   await page.keyboard.press('Enter');
   // A new list, without what was set before
   await expect(page).toHaveURL('/explore/pune?type=treks');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Treks and hikes near Pune, any day');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Treks and hikes near Pune, any day',
+  );
   await expect(box).toHaveValue('');
   await expect(suggested(page)).toHaveCount(0);
   // One step back, however many letters were typed
@@ -449,13 +567,20 @@ test('while somebody types, kinds, cities and events are suggested, each a press
   await expect(page).toHaveURL('/explore/pune');
 
   await box.fill(word.toLowerCase());
-  await suggested(page).getByRole('option', { name: new RegExp(`^${word} Night.*15 Jan.*Pune`) }).click();
+  await suggested(page)
+    .getByRole('option', { name: new RegExp(`^${word} Night.*15 Jan.*Pune`) })
+    .click();
   await page.waitForURL(`**${path}`);
 });
 
-test('a search goes away with its words, and Escape closes the list before it clears the box', async ({ page }) => {
+test('a search goes away with its words, and Escape closes the list before it clears the box', async ({
+  page,
+}) => {
   const city = await townWith(page, 'talk');
-  const [there, searched] = [`/explore?${new URLSearchParams({ city })}`, `/explore?${new URLSearchParams({ q: 'zither', city })}`];
+  const [there, searched] = [
+    `/explore?${new URLSearchParams({ city })}`,
+    `/explore?${new URLSearchParams({ q: 'zither', city })}`,
+  ];
   await page.goto(searched);
   const box = page.getByRole('searchbox', { name: 'Search' });
   await canAnswer(box);
@@ -479,7 +604,9 @@ test('a search goes away with its words, and Escape closes the list before it cl
   await expect(box).toBeFocused();
 });
 
-test('without suggestions the search is still offered, and a late answer does not take the place of a newer one', async ({ page }) => {
+test('without suggestions the search is still offered, and a late answer does not take the place of a newer one', async ({
+  page,
+}) => {
   const asked = '**/v1/discover/suggestions?*';
   const options = suggested(page).getByRole('option');
   await page.route(asked, (route) => route.abort());
@@ -504,7 +631,10 @@ test('without suggestions the search is still offered, and a late answer does no
   await expect(options.first()).toHaveText(/^Treks and hikes/);
 });
 
-test('on a phone the suggestions have all the room, and on a computer they hang under the box', async ({ page, isMobile }) => {
+test('on a phone the suggestions have all the room, and on a computer they hang under the box', async ({
+  page,
+  isMobile,
+}) => {
   await page.goto('/explore');
   const box = page.getByRole('searchbox', { name: 'Search' });
   await fillWhenReady(box, 'comedy');
@@ -548,38 +678,63 @@ test('every list has one address, and an old link leads to it', async ({ page, r
   const opened = await page.goto('/explore?city=bangalore&category=comedy&when=weekend');
   expect(new URL(page.url()).pathname).toBe('/explore/bengaluru/comedy/this-weekend');
   expect((await opened!.request().redirectedFrom()!.response())!.status()).toBe(308);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Comedy in Bengaluru, this weekend');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Comedy in Bengaluru, this weekend',
+  );
   // Finer than anybody searches for
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
   await titleWord(page, 'this weekend').click();
   await (await popupOpened(page)).getByRole('option', { name: 'Any day' }).click();
   await expect(page).toHaveURL('/explore/bengaluru/comedy');
-  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/explore\/bengaluru\/comedy$/);
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+    'href',
+    /\/explore\/bengaluru\/comedy$/,
+  );
   await page.goBack();
   await expect(titleWord(page, 'this weekend')).toBeVisible();
 
-  for (const nowhere of ['/explore/atlantis', '/explore/pune/goa']) expect((await request.get(nowhere)).status()).toBe(404);
+  for (const nowhere of ['/explore/atlantis', '/explore/pune/goa']) {
+    expect((await request.get(nowhere)).status()).toBe(404);
+  }
 });
 
-test('search engines find an event with its date and price, and nothing that is private', async ({ page, request }) => {
+test('search engines find an event with its date and price, and nothing that is private', async ({
+  page,
+  request,
+}) => {
   const { path, name } = await showOnSale({ name: 'Raga at Dawn', city: 'Pune' });
   await page.goto(path);
-  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!) as Record<string, unknown>;
-  expect(data).toMatchObject({ '@type': 'Event', name, startDate: '2030-01-15T20:00:00+05:30', url: new URL(path, page.url()).href, offers: { priceCurrency: 'INR' } });
+  const data = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').textContent())!,
+  ) as Record<string, unknown>;
+  expect(data).toMatchObject({
+    '@type': 'Event',
+    name,
+    startDate: '2030-01-15T20:00:00+05:30',
+    url: new URL(path, page.url()).href,
+    offers: { priceCurrency: 'INR' },
+  });
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', new RegExp(`${path}$`));
-  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', /15 Jan.*8:00 pm\. Rang Bhavan, Pune\. From ₹/);
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+    'content',
+    /15 Jan.*8:00 pm\. Rang Bhavan, Pune\. From ₹/,
+  );
 
   // The API keeps its answer for some seconds
   const sitemap = async () => (await request.get('/sitemap.xml')).text();
   await expect.poll(sitemap, { timeout: 20_000 }).toContain(`${path}</loc>`);
-  for (const other of ['/explore', path.split('/events/')[0]]) expect(await sitemap()).toContain(`${other}</loc>`);
+  for (const other of ['/explore', path.split('/events/')[0]]) {
+    expect(await sitemap()).toContain(`${other}</loc>`);
+  }
   await page.goto('/explore');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/explore$/);
   await expect(page.locator('meta[name=robots]')).toHaveCount(0);
 
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('/sitemap.xml');
-  for (const own of ['/dashboard/', '/tickets$', '/*/checkout/', '/*/tickets']) expect(robots).toContain(`Disallow: ${own}\n`);
+  for (const own of ['/dashboard/', '/tickets$', '/*/checkout/', '/*/tickets']) {
+    expect(robots).toContain(`Disallow: ${own}\n`);
+  }
   // A store may be called "tickets-in-goa"
   expect(robots).not.toMatch(/^Disallow: \/(tickets)?$/m);
 });

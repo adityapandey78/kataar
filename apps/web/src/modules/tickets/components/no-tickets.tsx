@@ -3,7 +3,15 @@ import { Empty } from '@/common/components/empty';
 import { BlankSeat, BlankTicket } from '@/common/components/ticket';
 
 /** For somebody who has never bought: a ticket that is waiting for them. */
-export const NoTickets = ({ title, children, action }: { title: string; children: string; action: ReactNode }) => (
+export const NoTickets = ({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: string;
+  action: ReactNode;
+}) => (
   <Empty
     as="h1"
     title={title}

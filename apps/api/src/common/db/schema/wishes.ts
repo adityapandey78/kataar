@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { boolean, foreignKey, index, pgTable, primaryKey, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  foreignKey,
+  index,
+  pgTable,
+  primaryKey,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { user } from '@/common/db/schema/auth.js';
 import { events } from '@/common/db/schema/catalog.js';
 import { kataarServes, personOwns, tenantOrgId } from '@/common/db/schema/rls.js';
@@ -40,12 +48,19 @@ export const ticketWaits = pgTable(
     /** They do not want to hear any more. Kept until the event is over: whoever asks again has the place in the order they had, and hears no second time that day. */
     stopped: boolean('stopped').notNull().default(false),
     /** In the link of the mail that stops it, for whoever is not signed in where they read it. */
-    stopCode: uuid('stop_code').notNull().default(sql`gen_random_uuid()`).unique(),
+    stopCode: uuid('stop_code')
+      .notNull()
+      .default(sql`gen_random_uuid()`)
+      .unique(),
   },
   (table) => [
     primaryKey({ columns: [table.eventId, table.userId] }),
     index('ticket_waits_user_idx').on(table.userId),
-    foreignKey({ name: 'ticket_waits_event_same_org_fk', columns: [table.orgId, table.eventId], foreignColumns: [events.orgId, events.id] }).onDelete('cascade'),
+    foreignKey({
+      name: 'ticket_waits_event_same_org_fk',
+      columns: [table.orgId, table.eventId],
+      foreignColumns: [events.orgId, events.id],
+    }).onDelete('cascade'),
     personOwns(table.userId),
     kataarServes(),
   ],

@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import {
+  assertBuyerMayHold,
+  assertWithinPersonLimit,
+} from '@/modules/inventory/domain/buyer-limits.js';
+import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertBuyerMayHold, assertWithinPersonLimit, type BuyerRecord } from '@/modules/inventory/domain/buyer-limits.js';
 
 const newcomer: BuyerRecord = { tickets: 0, boughtInTurn: false, unpaid: 0 };
-const mayHold = (record: Partial<BuyerRecord>, quantity = 1, maxTicketsPerPerson: number | null = 4) =>
-  errorCode(() => assertBuyerMayHold({ maxTicketsPerPerson }, { ...newcomer, ...record }, quantity));
+const mayHold = (
+  record: Partial<BuyerRecord>,
+  quantity = 1,
+  maxTicketsPerPerson: number | null = 4,
+) =>
+  errorCode(() =>
+    assertBuyerMayHold({ maxTicketsPerPerson }, { ...newcomer, ...record }, quantity),
+  );
 
 describe('assertWithinPersonLimit', () => {
   it('allows as many as the limit, all orders together', () => {
@@ -21,9 +31,14 @@ describe('assertWithinPersonLimit', () => {
     [1, 1, 1, 0, 'You have 1 ticket for this event, the most for one person.'],
     [4, 3, 2, 1, 'You can take 1 more ticket for this event.'],
     [4, 2, 3, 2, 'You can take 2 more tickets for this event.'],
-  ])('of %i, says to someone with %i who wants %i that %i are left', (max, tickets, quantity, left, message) => {
-    expect(() => assertWithinPersonLimit(max, tickets, quantity)).toThrow(expect.objectContaining({ code: 'hold.person_limit', message, details: { max, left } }));
-  });
+  ])(
+    'of %i, says to someone with %i who wants %i that %i are left',
+    (max, tickets, quantity, left, message) => {
+      expect(() => assertWithinPersonLimit(max, tickets, quantity)).toThrow(
+        expect.objectContaining({ code: 'hold.person_limit', message, details: { max, left } }),
+      );
+    },
+  );
 });
 
 describe('assertBuyerMayHold', () => {

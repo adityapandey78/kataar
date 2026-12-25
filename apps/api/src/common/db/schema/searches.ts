@@ -23,5 +23,8 @@ export const emptySearches = pgTable(
     kind: text('kind').notNull(),
     times: integer('times').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.day, table.words, table.city, table.kind] }), check('empty_searches_times', sql`${table.times} > 0`)],
+  (table) => [
+    primaryKey({ columns: [table.day, table.words, table.city, table.kind] }),
+    check('empty_searches_times', sql`${table.times} > 0`),
+  ],
 );

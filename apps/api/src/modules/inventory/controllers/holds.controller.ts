@@ -17,13 +17,20 @@ export class HoldsController {
 
   @Post(':id/confirm')
   @HttpCode(200)
-  confirm(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body?: ConfirmHoldDto) {
+  confirm(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+    @Body() body?: ConfirmHoldDto,
+  ) {
     return this.bookings.confirm(principal, id, body);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  release(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<void> {
+  release(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<void> {
     return this.holds.release(principal, id);
   }
 }
@@ -36,7 +43,10 @@ export class SoldHoldsController {
 
   @Post(':id/cancel')
   @HttpCode(204)
-  cancel(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<void> {
+  cancel(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<void> {
     return this.bookings.cancelOutside(principal, id);
   }
 }

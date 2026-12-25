@@ -1,6 +1,5 @@
-import type { Json, TeamView } from '@kataar/shared';
+import { HTTP_METHOD } from '@kataar/shared';
 import { api } from '@/common/services/api';
+import type { Team } from '@/common/types/services';
 
-export type Team = Json<TeamView>;
-
-export const teamQuestion = { key: ['team'], ask: () => api<Team>('GET', '/v1/team') };
+export const teamQuestion = { key: ['team'], ask: () => api<Team>(HTTP_METHOD.GET, '/v1/team') };

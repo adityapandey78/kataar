@@ -3,6 +3,8 @@ import { PayoutAccountPage } from '@/modules/money/pages/payout-account-page';
 
 export const metadata: Metadata = { title: 'Bank account' };
 
-export default function Page() {
+const Page = () => {
   return <PayoutAccountPage />;
-}
+};
+
+export default Page;

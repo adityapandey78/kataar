@@ -37,14 +37,22 @@ beforeEach(() => {
   vi.useFakeTimers();
   // Later than the last test, so that no pause of its sounds is left. The clock of `performance` starts at nothing each time
   vi.advanceTimersByTime((round += 60_000));
-  [finger, still, quiet, page.hidden, activation.hasBeenActive] = [false, false, false, false, true];
+  [finger, still, quiet, page.hidden, activation.hasBeenActive] = [
+    false,
+    false,
+    false,
+    false,
+    true,
+  ];
   vibrate.mockClear();
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('StorageEvent', class extends Event {});
   vi.stubGlobal('document', page);
   vi.stubGlobal('localStorage', storage());
   vi.stubGlobal('sessionStorage', storage());
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') ? finger : still }));
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('coarse') ? finger : still,
+  }));
   vi.stubGlobal('navigator', { userActivation: activation, vibrate });
 });
 afterEach(() => {

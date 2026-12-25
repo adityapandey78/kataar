@@ -2,17 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
+import { AUDIT_ACTION, AUDIT_ACTOR_TYPE, PERMISSION, REFUND_STATUS } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
-import type { AuditActor } from '@/common/audit/audit.types.js';
 import { paidFor } from '@/common/db/booking-payment.js';
-import type { Tx } from '@/common/db/db.js';
 import { bookings, checkouts, events, holds, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { QUICK_RETRIES, RETRY_ROUND_MS, untilDone } from '@/common/workflows/until-done.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { type PaidOrder, type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import type { CancelledEvent, PaidOrder, RefundOrder } from '@/modules/checkout/types/services.js';
 
 /**
  * How many orders are given back in a second, and so how many refunds a provider is asked for. 1,000 orders take about two minutes.
@@ -20,13 +21,6 @@ import { type PaidOrder, type RefundOrder, RefundsService } from '@/modules/chec
  * "too many", put the refunds into one queue of the workflow engine with a limit for all of them.
  */
 const A_SECOND = 10;
-
-interface CancelledEvent {
-  orgId: string;
-  eventId: string;
-  /** Who cancelled it, or tries its refunds again. */
-  actor: AuditActor;
-}
 
 /**
  * Gives every order of a cancelled event back, as a durable workflow: one step for each order, so that it carries on where it was after a
@@ -42,8 +36,13 @@ export class EventRefundsService {
     private readonly tenantDb: TenantDb,
     private readonly refunds: RefundsService,
   ) {
-    this.workflow = DBOS.registerWorkflow((event: CancelledEvent, isOnePass: boolean) => this.refundAll(event, isOnePass), { name: 'refund_event' });
-    this.retries = DBOS.registerWorkflow((event: CancelledEvent) => this.retryAll(event), { name: 'retry_refused' });
+    this.workflow = DBOS.registerWorkflow(
+      (event: CancelledEvent, isOnePass: boolean) => this.refundAll(event, isOnePass),
+      { name: 'refund_event' },
+    );
+    this.retries = DBOS.registerWorkflow((event: CancelledEvent) => this.retryAll(event), {
+      name: 'retry_refused',
+    });
   }
 
   /**
@@ -57,22 +56,35 @@ export class EventRefundsService {
 
   /** Sends every refund of this event that the provider refused once more, in the background, and answers how many. Of two that ask at once, each is sent by one. */
   async retryRefused(principal: Principal, eventId: string): Promise<number> {
-    assertCan(principal, 'order.refund');
+    assertCan(principal, PERMISSION.ORDER_REFUND);
     const { orgId } = principal;
     const refused = await this.tenantDb.withTenant(orgId, async (tx) => {
       const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
-      if (!event) throw new NotFoundException('Event not found');
-      const [found] = await tx.select({ refused: count() }).from(refusedOf(tx, eventId).as('refused'));
+      if (!event) {
+        throw new NotFoundException('Event not found');
+      }
+      const [found] = await tx
+        .select({ refused: count() })
+        .from(refusedOf(tx, eventId).as('refused'));
       return found!.refused;
     });
-    if (refused > 0) await DBOS.startWorkflow(this.retries, { workflowID: `retry_refused:${eventId}:${randomUUID()}` })({ orgId, eventId, actor: auditActorFor(principal) });
+    if (refused > 0) {
+      await DBOS.startWorkflow(this.retries, {
+        workflowID: `retry_refused:${eventId}:${randomUUID()}`,
+      })({ orgId, eventId, actor: auditActorFor(principal) });
+    }
     return refused;
   }
 
   /** Cancelled since then, in whichever organization. */
   async cancelledSince(since: Date): Promise<CancelledEvent[]> {
-    const found = await this.tenantDb.asPublic((tx) => tx.select({ orgId: events.orgId, eventId: events.id }).from(events).where(gt(events.cancelledAt, since)));
-    return found.map((event) => ({ ...event, actor: { type: 'system' } }));
+    const found = await this.tenantDb.asPublic((tx) =>
+      tx
+        .select({ orgId: events.orgId, eventId: events.id })
+        .from(events)
+        .where(gt(events.cancelledAt, since)),
+    );
+    return found.map((event) => ({ ...event, actor: { type: AUDIT_ACTOR_TYPE.SYSTEM } }));
   }
 
   private async refundAll(event: CancelledEvent, isOnePass: boolean): Promise<void> {
@@ -83,16 +95,27 @@ export class EventRefundsService {
       const orders: PaidOrder[] = await untilDone('next_orders', () => this.standing(event, after));
       for (const order of orders) {
         try {
-          const refund = await DBOS.runStep(() => this.takeBack(event, order), { name: 'take_back', ...QUICK_RETRIES });
-          if (refund) await this.refunds.start(refund);
+          const refund = await DBOS.runStep(() => this.takeBack(event, order), {
+            name: 'take_back',
+            ...QUICK_RETRIES,
+          });
+          if (refund) {
+            await this.refunds.start(refund);
+          }
         } catch (error) {
           hasFailed = true;
-          this.logger.error(`Booking ${order.bookingId} of cancelled event ${event.eventId} is tried again later: ${describeError(error)}`);
+          this.logger.error(
+            `Booking ${order.bookingId} of cancelled event ${event.eventId} is tried again later: ${describeError(error)}`,
+          );
         }
       }
       after = orders.at(-1)?.bookingId ?? null;
-      if (after === null && (isOnePass || !hasFailed)) return;
-      if (after === null) hasFailed = false;
+      if (after === null && (isOnePass || !hasFailed)) {
+        return;
+      }
+      if (after === null) {
+        hasFailed = false;
+      }
       // After the last one it begins again with those that are left
       await DBOS.sleep(after === null ? RETRY_ROUND_MS : 1_000);
     }
@@ -103,24 +126,39 @@ export class EventRefundsService {
    * comes after this lock sees that the event is off. Here and not in the request: during a rush one follows the other, and this can take its turn late.
    */
   private async lastBookings({ orgId, eventId }: CancelledEvent): Promise<void> {
-    await this.tenantDb.withTenant(orgId, (tx) => tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update'));
+    await this.tenantDb.withTenant(orgId, (tx) =>
+      tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update'),
+    );
   }
 
   /** Each at most once, and one that is refused again waits for the next person who asks. */
   private async retryAll({ orgId, eventId, actor }: CancelledEvent): Promise<void> {
     let after: string | null = null;
     for (;;) {
-      const refused: { id: string }[] = await untilDone('next_refused', () => this.tenantDb.withTenant(orgId, (tx) => refusedOf(tx, eventId, after).orderBy(asc(refunds.id)).limit(A_SECOND)));
+      const refused: { id: string }[] = await untilDone('next_refused', () =>
+        this.tenantDb.withTenant(orgId, (tx) =>
+          refusedOf(tx, eventId, after).orderBy(asc(refunds.id)).limit(A_SECOND),
+        ),
+      );
       for (const { id } of refused) {
         try {
-          const { order, isPending } = await DBOS.runStep(() => this.refunds.tryAgain(orgId, id, actor), { name: 'try_again', ...QUICK_RETRIES });
-          if (isPending) await this.refunds.start(order);
+          const { order, isPending } = await DBOS.runStep(
+            () => this.refunds.tryAgain(orgId, id, actor),
+            { name: 'try_again', ...QUICK_RETRIES },
+          );
+          if (isPending) {
+            await this.refunds.start(order);
+          }
         } catch (error) {
-          this.logger.error(`Refund ${id} of event ${eventId} was not tried again: ${describeError(error)}`);
+          this.logger.error(
+            `Refund ${id} of event ${eventId} was not tried again: ${describeError(error)}`,
+          );
         }
       }
       after = refused.at(-1)?.id ?? null;
-      if (after === null) return;
+      if (after === null) {
+        return;
+      }
       await DBOS.sleep(1_000);
     }
   }
@@ -131,14 +169,25 @@ export class EventRefundsService {
         .select({ bookingId: bookings.id, checkoutId: checkouts.id })
         .from(bookings)
         .leftJoin(checkouts, paidFor)
-        .where(and(eq(bookings.eventId, eventId), isNull(bookings.cancelledAt), after === null ? undefined : gt(bookings.id, after)))
+        .where(
+          and(
+            eq(bookings.eventId, eventId),
+            isNull(bookings.cancelledAt),
+            after === null ? undefined : gt(bookings.id, after),
+          ),
+        )
         .orderBy(asc(bookings.id))
         .limit(A_SECOND),
     );
   }
 
-  private takeBack({ orgId, actor }: CancelledEvent, order: PaidOrder): Promise<RefundOrder | null> {
-    return this.tenantDb.withTenant(orgId, (tx) => this.refunds.takeBack(tx, orgId, order, { actor, action: 'booking.cancelled' }));
+  private takeBack(
+    { orgId, actor }: CancelledEvent,
+    order: PaidOrder,
+  ): Promise<RefundOrder | null> {
+    return this.tenantDb.withTenant(orgId, (tx) =>
+      this.refunds.takeBack(tx, orgId, order, { actor, action: AUDIT_ACTION.BOOKING_CANCELLED }),
+    );
   }
 }
 
@@ -148,5 +197,11 @@ const refusedOf = (tx: Tx, eventId: string, after: string | null = null) =>
     .from(refunds)
     .innerJoin(checkouts, eq(checkouts.id, refunds.checkoutId))
     .innerJoin(holds, eq(holds.id, checkouts.holdId))
-    .where(and(eq(holds.eventId, eventId), eq(refunds.status, 'failed'), after === null ? undefined : gt(refunds.id, after)))
+    .where(
+      and(
+        eq(holds.eventId, eventId),
+        eq(refunds.status, REFUND_STATUS.FAILED),
+        after === null ? undefined : gt(refunds.id, after),
+      ),
+    )
     .$dynamic();

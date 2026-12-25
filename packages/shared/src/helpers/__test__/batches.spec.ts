@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { asBuyerPays } from '../booking-fee.ts';
 import { atPriceNow, batchNow, isBatchOpen } from '../batches.ts';
+import { asBuyerPays } from '../booking-fee.ts';
 
 const at = (hour: string) => new Date(`2027-01-15T${hour}:00Z`);
 
 describe('which batch sells', () => {
-  const early = { name: 'Early bird', opensAt: null, endsAt: '2027-01-15T10:00:00Z', soldOut: false };
-  const second = { name: 'Second release', opensAt: at('12:00'), endsAt: at('14:00'), soldOut: false };
+  const early = {
+    name: 'Early bird',
+    opensAt: null,
+    endsAt: '2027-01-15T10:00:00Z',
+    soldOut: false,
+  };
+  const second = {
+    name: 'Second release',
+    opensAt: at('12:00'),
+    endsAt: at('14:00'),
+    soldOut: false,
+  };
   const rest = { name: 'Regular', opensAt: null, endsAt: null, soldOut: false };
   const all = [early, second, rest];
 
@@ -23,7 +33,10 @@ describe('which batch sells', () => {
   });
 
   it('is the next one as soon as its tickets are gone, also before that opens', () => {
-    const [gone, soldOut] = [{ ...early, soldOut: true }, { ...second, soldOut: true }];
+    const [gone, soldOut] = [
+      { ...early, soldOut: true },
+      { ...second, soldOut: true },
+    ];
     expect(batchNow([gone, second, rest], at('09:00'))).toBe(second);
     expect(isBatchOpen(second, at('09:00'))).toBe(false);
     expect(batchNow([gone, soldOut, rest], at('09:00'))).toBe(rest);
@@ -36,13 +49,26 @@ describe('which batch sells', () => {
   it('gives a section its price, and one without batches keeps its own', () => {
     const floor = { name: 'Floor', priceMinor: 300 };
     const priced = all.map((batch, index) => ({ ...batch, priceMinor: 100 * (index + 1) }));
-    expect(['09:59', '10:00', '14:00'].map((time) => atPriceNow(floor, priced, at(time)).priceMinor)).toEqual([100, 200, 300]);
+    expect(
+      ['09:59', '10:00', '14:00'].map((time) => atPriceNow(floor, priced, at(time)).priceMinor),
+    ).toEqual([100, 200, 300]);
     expect(atPriceNow(floor, [], at('09:00'))).toEqual(floor);
   });
 
   it('gives a buyer the booking fee of the batch with its price, and an organizer neither', () => {
     const [cheap, dear] = [asBuyerPays(100_000), asBuyerPays(250_000)];
-    expect(atPriceNow({ name: 'Floor', ...dear }, [{ ...early, ...cheap }, { ...rest, ...dear }], at('09:00'))).toEqual({ name: 'Floor', priceMinor: 103_540, bookingFeeMinor: 3_540 });
-    expect(atPriceNow({ priceMinor: 300 }, [{ ...early, priceMinor: 100 }], at('09:00'))).toEqual({ priceMinor: 100 });
+    expect(
+      atPriceNow(
+        { name: 'Floor', ...dear },
+        [
+          { ...early, ...cheap },
+          { ...rest, ...dear },
+        ],
+        at('09:00'),
+      ),
+    ).toEqual({ name: 'Floor', priceMinor: 103_540, bookingFeeMinor: 3_540 });
+    expect(atPriceNow({ priceMinor: 300 }, [{ ...early, priceMinor: 100 }], at('09:00'))).toEqual({
+      priceMinor: 100,
+    });
   });
 });

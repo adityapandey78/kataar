@@ -1,10 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { BlankSeat, BlankTicket, SeatNumbers, type Stock, TicketObject } from '@/common/components/ticket';
+import { BlankSeat, BlankTicket, SeatNumbers, TicketObject } from '@/common/components/ticket';
+import type { TicketStock } from '@/common/constants/looks';
 
 export default { title: 'Tickets' } satisfies Meta;
 
-const EVENT = { id: 'midnight', name: 'Midnight Qawwali', startsAt: '2027-01-16T15:30:00.000Z', timezone: 'Asia/Kolkata', venue: 'Rang Bhavan' };
-const STOCKS: { stock: Stock; says: string }[] = [
+const EVENT = {
+  id: 'midnight',
+  name: 'Midnight Qawwali',
+  startsAt: '2027-01-16T15:30:00.000Z',
+  timezone: 'Asia/Kolkata',
+  venue: 'Rang Bhavan',
+};
+const STOCKS: { stock: TicketStock; says: string }[] = [
   { stock: 'printed', says: 'Lower Stand' },
   { stock: 'blank', says: 'Held for you' },
   { stock: 'void', says: 'Cancelled' },
@@ -28,7 +35,15 @@ export const Tickets: StoryObj = {
   ),
 };
 
-const FESTIVAL = { id: 'courtyard', name: 'Winter Courtyard Weekend', startsAt: '2027-01-30T06:30:00.000Z', endsAt: '2027-01-31T19:30:00.000Z', doorsAt: '2027-01-30T05:30:00.000Z', timezone: 'Asia/Kolkata', venue: 'Old Haveli Lawn' };
+const FESTIVAL = {
+  id: 'courtyard',
+  name: 'Winter Courtyard Weekend',
+  startsAt: '2027-01-30T06:30:00.000Z',
+  endsAt: '2027-01-31T19:30:00.000Z',
+  doorsAt: '2027-01-30T05:30:00.000Z',
+  timezone: 'Asia/Kolkata',
+  venue: 'Old Haveli Lawn',
+};
 
 export const SeveralDays: StoryObj = {
   render: () => (

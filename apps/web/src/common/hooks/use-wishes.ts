@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
+import { WISH_LIST, type WishList } from '@/common/constants/progress';
 import { forgetAfter, keepForAfter, takeAfter } from '@/common/helpers/after-sign-in';
 import { announceDone, announceFailed, Stopped } from '@/common/helpers/operation';
 import { signInPath } from '@/common/helpers/sign-in-path';
@@ -9,11 +10,13 @@ import { useAction } from '@/common/hooks/use-action';
 import { useCheck } from '@/common/hooks/use-check';
 import { ApiError } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
-import { fetchWishes, setWish, type Wishes, type WishList } from '@/common/services/wishes';
+import { fetchWishes, setWish } from '@/common/services/wishes';
+import type { About, Passing } from '@/common/types/hooks';
+import type { Wishes } from '@/common/types/services';
 
 // One copy for all cards of a page, and for one person. Signing out loads the page afresh, and with it this is gone. In another tab it does not.
 
-const NONE: Wishes = { saved: [], waits: [] };
+const NONE: Wishes = { [WISH_LIST.SAVED]: [], [WISH_LIST.WAITS]: [] };
 const AFTER = 'wish';
 const CARRIED_ON = {};
 let wishes = NONE;
@@ -22,22 +25,27 @@ const listeners = new Set<() => void>();
 
 const change = (next: Wishes) => {
   wishes = next;
-  for (const tell of listeners) tell();
+  for (const tell of listeners) {
+    tell();
+  }
 };
-const show = (list: WishList, id: string, on: boolean) => change({ ...wishes, [list]: [...wishes[list].filter((one) => one !== id), ...(on ? [id] : [])] });
+const show = (list: WishList, id: string, on: boolean) =>
+  change({ ...wishes, [list]: [...wishes[list].filter((one) => one !== id), ...(on ? [id] : [])] });
 const listen = (tell: () => void) => {
   listeners.add(tell);
   return () => listeners.delete(tell);
 };
 /** What is kept for `email`, when it was somebody else until now. */
 const startFor = (email: string | null) => {
-  if (!asked || asked.by === email) return;
+  if (!asked || asked.by === email) {
+    return;
+  }
   asked = null;
   change(NONE);
 };
 
 /** An extra: when it does not load, nobody is told, and the signs are as for something that was not saved. Saving twice does no harm. */
-function load(email: string): Promise<void> {
+const load = (email: string): Promise<void> => {
   startFor(email);
   asked ??= {
     by: email,
@@ -46,13 +54,10 @@ function load(email: string): Promise<void> {
     }),
   };
   return asked.answer;
-}
-
-/** Sends a request, and once more with a solved check when the API asks for one. */
-type Passing = ReturnType<typeof useCheck>['passing'];
+};
 
 /** Shows at once, and goes back when it was refused. */
-async function put(passing: Passing, list: WishList, id: string, on: boolean): Promise<void> {
+const put = async (passing: Passing, list: WishList, id: string, on: boolean): Promise<void> => {
   const before = wishes[list].includes(id);
   show(list, id, on);
   try {
@@ -61,18 +66,17 @@ async function put(passing: Passing, list: WishList, id: string, on: boolean): P
     show(list, id, before);
     throw failure;
   }
-}
+};
 
-interface About {
-  id: string;
-  name: string;
-}
-const saysOf = (passing: Passing, list: WishList, { id, name }: About, on: boolean) => wishSays(list, on, name, () => put(passing, list, id, true));
+const saysOf = (passing: Passing, list: WishList, { id, name }: About, on: boolean) =>
+  wishSays(list, on, name, () => put(passing, list, id, true));
 
 /** What was pressed before signing in, or when the session had ended. */
-async function carryOn(email: string, passing: Passing): Promise<void> {
+const carryOn = async (email: string, passing: Passing): Promise<void> => {
   const kept = takeAfter<About & { list: WishList; on: boolean }>(AFTER);
-  if (!kept) return;
+  if (!kept) {
+    return;
+  }
   await load(email);
   const says = saysOf(passing, kept.list, kept, kept.on);
   try {
@@ -81,23 +85,33 @@ async function carryOn(email: string, passing: Passing): Promise<void> {
   } catch (failure) {
     announceFailed(CARRIED_ON, says, failure);
   }
-}
+};
 
 /** What the signed-in person keeps for later. Nothing while nobody is known to be signed in. `quiet`: a crowd waits here, and only whoever presses asks. */
-export function useWishes(email: string | null, quiet = false): Wishes {
+export const useWishes = (email: string | null, quiet = false): Wishes => {
   useEffect(() => {
     startFor(email);
-    if (email && !quiet) void load(email);
+    if (email && !quiet) {
+      void load(email);
+    }
   }, [email, quiet]);
-  const kept = useSyncExternalStore(listen, () => wishes, () => NONE);
+  const kept = useSyncExternalStore(
+    listen,
+    () => wishes,
+    () => NONE,
+  );
   return email ? kept : NONE;
-}
+};
 
 /**
  * One event on one of the lists. Whoever is signed out is asked to sign in, in the store or in none, and it is done when they come back
  * to a page with such a button. `check` has to be on the page, beside the button.
  */
-export function useWish(list: WishList, event: About, { storeSlug, quiet }: { storeSlug: string | null; quiet?: boolean }) {
+export const useWish = (
+  list: WishList,
+  event: About,
+  { storeSlug, quiet }: { storeSlug: string | null; quiet?: boolean },
+) => {
   const router = useRouter();
   const { viewer, signedOut } = useViewer();
   const email = viewer?.email ?? null;
@@ -105,8 +119,12 @@ export function useWish(list: WishList, event: About, { storeSlug, quiet }: { st
   const { busy, run } = useAction();
   const { passing, check } = useCheck();
   useEffect(() => {
-    if (signedOut) forgetAfter(AFTER);
-    if (email) void carryOn(email, passing);
+    if (signedOut) {
+      forgetAfter(AFTER);
+    }
+    if (email) {
+      void carryOn(email, passing);
+    }
   }, [signedOut, email, passing]);
 
   const askToSignIn = () => {
@@ -115,14 +133,20 @@ export function useWish(list: WishList, event: About, { storeSlug, quiet }: { st
     router.push(signInPath(storeSlug, window.location.pathname + window.location.search));
   };
   const press = async () => {
-    if (signedOut) return askToSignIn();
+    if (signedOut) {
+      return askToSignIn();
+    }
     const act = async () => {
       // Or the answer would come later and know nothing of this
-      if (email) await load(email);
+      if (email) {
+        await load(email);
+      }
       try {
         await put(passing, list, event.id, !on);
       } catch (failure) {
-        if (!(failure instanceof ApiError && failure.status === 401)) throw failure;
+        if (!(failure instanceof ApiError && failure.status === 401)) {
+          throw failure;
+        }
         askToSignIn();
         throw new Stopped();
       }
@@ -130,4 +154,4 @@ export function useWish(list: WishList, event: About, { storeSlug, quiet }: { st
     await run(act, saysOf(passing, list, event, !on));
   };
   return { on, busy, check, press: () => void press() };
-}
+};

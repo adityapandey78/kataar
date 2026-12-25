@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import { IdempotencyExempt } from '@/common/idempotency/idempotency-exempt.decorator.js';
@@ -24,18 +35,29 @@ export class GreetingsController {
   @Post('events/:id/greetings')
   // The answer has the link, which is kept nowhere
   @IdempotencyExempt()
-  ask(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) eventId: string, @Body() body: AskGreetingDto) {
+  ask(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) eventId: string,
+    @Body() body: AskGreetingDto,
+  ) {
     return this.greetings.ask(principal, eventId, body);
   }
 
   @Put('greetings/:id')
-  change(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeGreetingDto) {
+  change(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+    @Body() body: ChangeGreetingDto,
+  ) {
     return this.greetings.change(principal, id, body);
   }
 
   @Delete('greetings/:id')
   @HttpCode(204)
-  remove(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<void> {
+  remove(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<void> {
     return this.greetings.remove(principal, id);
   }
 }

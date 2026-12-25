@@ -1,23 +1,21 @@
 'use client';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DateRangePicker } from '@/common/components/aria/date-picker';
 import { Select } from '@/common/components/aria/select';
-import type { DayRange, Limits } from '@/common/helpers/calendar';
-import type { Option } from '@/common/helpers/listbox';
+import { DROP_LOOK } from '@/common/constants/looks';
+import type { DaysFilterProps } from '@/common/types/components';
 
 const DATES = 'dates';
 
-interface Props extends Limits {
-  label: string;
-  icon?: ReactNode;
-  /** The usual days. The first is what an empty calendar goes back to. */
-  options: Option[];
-  value: string | DayRange;
-  onChange(value: string | DayRange): void;
-}
-
 /** A list of the usual days. "Choose dates" turns it into a calendar, and a calendar without dates turns back. */
-export function DaysFilter({ label, icon, options, value, onChange, ...limits }: Props) {
+export const DaysFilter = ({
+  label,
+  icon,
+  options,
+  value,
+  onChange,
+  ...limits
+}: DaysFilterProps) => {
   const place = useRef<HTMLDivElement>(null);
   const usual = options[0]?.value ?? '';
   const [open, setOpen] = useState(false);
@@ -27,17 +25,29 @@ export function DaysFilter({ label, icon, options, value, onChange, ...limits }:
 
   useEffect(() => {
     // The button that had the keyboard has just been replaced by this one
-    if (wasCalendar.current && !calendar) place.current?.querySelector('button')?.focus();
+    if (wasCalendar.current && !calendar) {
+      place.current?.querySelector('button')?.focus();
+    }
     wasCalendar.current = calendar;
   }, [calendar]);
 
   return (
     <div ref={place} className="min-w-0">
       {calendar ? (
-        <DateRangePicker look="pill" icon={icon} label="Dates" placeholder="Choose dates" {...limits} value={range} open={open} onOpen={setOpen} onChange={(days) => onChange(days ?? usual)} />
+        <DateRangePicker
+          look={DROP_LOOK.PILL}
+          icon={icon}
+          label="Dates"
+          placeholder="Choose dates"
+          {...limits}
+          value={range}
+          open={open}
+          onOpen={setOpen}
+          onChange={(days) => onChange(days ?? usual)}
+        />
       ) : (
         <Select
-          look="pill"
+          look={DROP_LOOK.PILL}
           icon={icon}
           label={label}
           value={typeof value === 'string' ? value : usual}
@@ -47,4 +57,4 @@ export function DaysFilter({ label, icon, options, value, onChange, ...limits }:
       )}
     </div>
   );
-}
+};

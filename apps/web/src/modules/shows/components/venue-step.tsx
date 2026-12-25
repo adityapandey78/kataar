@@ -1,32 +1,34 @@
 'use client';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { SearchField } from '@/common/components/field';
-import { Waiting } from '@/common/components/waiting';
 import { Strokes } from '@/common/components/strokes';
+import { Waiting } from '@/common/components/waiting';
 import { plural } from '@/common/helpers/format';
 import { matching } from '@/common/helpers/listbox';
-import type { Venue } from '@/modules/shows/services/shows-api';
+import type { VenueStepProps } from '@/modules/shows/types/components';
+import type { Venue } from '@/modules/shows/types/services';
 
 /** From here on, reading the list takes longer than typing a name. */
 const MANY = 6;
 const NAMED = 3;
 
-interface Props {
-  /** Undefined while they load. */
-  venues: Venue[] | undefined;
-  loadError: string | null;
-  onRetry(): unknown;
-  chosen: string | null;
-  error: string | undefined;
-  onChoose(venueId: string): void;
-  onAdd(): void;
-  /** The form for a new venue. While it is open it stands in place of the list. */
-  adding: ReactNode;
-}
-
-export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose, onAdd, adding }: Props) {
+export const VenueStep = ({
+  venues,
+  loadError,
+  onRetry,
+  chosen,
+  error,
+  onChoose,
+  onAdd,
+  adding,
+}: VenueStepProps) => {
   const [typed, setTyped] = useState('');
-  const found = new Set(matching((venues ?? []).map(({ id, name, city }) => ({ value: id, label: name, note: city ?? '' })), typed).map(({ value }) => value));
+  const found = new Set(
+    matching(
+      (venues ?? []).map(({ id, name, city }) => ({ value: id, label: name, note: city ?? '' })),
+      typed,
+    ).map(({ value }) => value),
+  );
   const problem = error && (
     <p id="venue-error" className="font-medium text-alert">
       {error}
@@ -48,7 +50,14 @@ export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose,
           <VenuesBlank />
         </Waiting>
       )}
-      {venues && venues.length > MANY && <SearchField label="Find a venue" value={typed} onChange={(event) => setTyped(event.target.value)} onClear={() => setTyped('')} />}
+      {venues && venues.length > MANY && (
+        <SearchField
+          label="Find a venue"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          onClear={() => setTyped('')}
+        />
+      )}
       {venues && venues.length > 0 && (
         <fieldset aria-label="Your venues" aria-describedby={error ? 'venue-error' : undefined}>
           <ul className="grid gap-2">
@@ -57,15 +66,30 @@ export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose,
               .map((venue) => (
                 <li key={venue.id}>
                   <label className="option-card flex-wrap" htmlFor={`venue-${venue.id}`}>
-                    <input id={`venue-${venue.id}`} type="radio" name="venue" checked={chosen === venue.id} onChange={() => onChoose(venue.id)} data-wrong={error ? true : undefined} />
-                    <strong className="min-w-0 grow basis-40 text-[1.125rem] break-words">{venue.name}</strong>
+                    <input
+                      id={`venue-${venue.id}`}
+                      type="radio"
+                      name="venue"
+                      checked={chosen === venue.id}
+                      onChange={() => onChoose(venue.id)}
+                      data-wrong={error ? true : undefined}
+                    />
+                    <strong className="min-w-0 grow basis-40 text-[1.125rem] break-words">
+                      {venue.name}
+                    </strong>
                     <span className="figures">{plural(venue.capacity, 'place')}</span>
-                    <span className="-mt-3 basis-full pl-[2.125rem] break-words text-mute">{[venue.city, sectionNames(venue)].filter(Boolean).join('. ')}</span>
+                    <span className="-mt-3 basis-full pl-[2.125rem] break-words text-mute">
+                      {[venue.city, sectionNames(venue)].filter(Boolean).join('. ')}
+                    </span>
                   </label>
                 </li>
               ))}
           </ul>
-          {found.size === 0 && <p className="py-3 text-mute">No venue matches &apos;{typed.trim()}&apos;. You can add a new one below.</p>}
+          {found.size === 0 && (
+            <p className="py-3 text-mute">
+              No venue matches &apos;{typed.trim()}&apos;. You can add a new one below.
+            </p>
+          )}
         </fieldset>
       )}
       {problem}
@@ -77,7 +101,7 @@ export function VenueStep({ venues, loadError, onRetry, chosen, error, onChoose,
       </button>
     </div>
   );
-}
+};
 
 const VenuesBlank = () => (
   <div className="grid gap-2">
@@ -95,8 +119,8 @@ const VenuesBlank = () => (
 );
 
 /** The first three by name, the rest by number. */
-function sectionNames({ sections }: Venue): string {
+const sectionNames = ({ sections }: Venue): string => {
   const names = sections.slice(0, NAMED).map(({ name }) => name);
   const more = sections.length - names.length;
   return names.join(', ') + (more > 0 ? ` and ${more} more` : '');
-}
+};

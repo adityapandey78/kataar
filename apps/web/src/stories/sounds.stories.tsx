@@ -21,14 +21,16 @@ const ABOUT: Record<Sound, [title: string, when: string]> = {
 };
 
 export const Sounds: StoryObj = {
-  render: function Page() {
+  render: () => {
     const on = useSyncExternalStore(onSoundChange, soundIsOn);
     // Or the first press is silent
     useEffect(warmUp, [on]);
     return (
       <>
         <h1 className="display story-title">Sounds</h1>
-        <p className="story-lead text-mute">Soft keys and ticket paper, as quiet as on the site. Each sound answers a press.</p>
+        <p className="story-lead text-mute">
+          Soft keys and ticket paper, as quiet as on the site. Each sound answers a press.
+        </p>
         <div className="sound-switch">
           <SoundSwitch />
         </div>
@@ -37,7 +39,13 @@ export const Sounds: StoryObj = {
             <li key={sound}>
               <strong className="text-lg">{title}</strong>
               <span className="text-mute">{when}</span>
-              <Button size="small" tone="quiet" disabled={!on} aria-label={`Play ${title}`} onClick={() => play(sound)}>
+              <Button
+                size="small"
+                tone="quiet"
+                disabled={!on}
+                aria-label={`Play ${title}`}
+                onClick={() => play(sound)}
+              >
                 <SoundOn />
                 Play
               </Button>

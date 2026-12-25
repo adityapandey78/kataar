@@ -1,19 +1,28 @@
 import { and, eq, gt, gte, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { NIGHT_ENDS_HOUR } from '@kataar/shared';
+import { EVENT_STATUS, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { stillSelling } from '@/common/db/event-times.js';
 import { mayBeOnExplore } from '@/common/db/explore-state.js';
 import { events, venues } from '@/common/db/schema/index.js';
 
 /** What Explore shows at all. A pass stands on the page of its series. */
-export const listed = (now: Date): SQL | undefined => and(eq(events.status, 'on_sale'), eq(events.isPass, false), stillSelling(now), mayBeOnExplore);
+export const listed = (now: Date): SQL | undefined =>
+  and(
+    eq(events.status, EVENT_STATUS.ON_SALE),
+    eq(events.isPass, false),
+    stillSelling(now),
+    mayBeOnExplore,
+  );
 
 /** The same for all dates of a series: whatever is counted or listed, they are one. */
 export const seriesKey = sql<string>`coalesce(${events.seriesId}, ${events.id})`;
 export const countOfSeries = sql<number>`count(distinct ${seriesKey})::int`;
 
 /** When the first date of its series went on sale, also one that is over by now. */
-export const firstOnSale = sql<Date | null>`coalesce((select min(first.published_at) from ${events} first where first.series_id = ${events.seriesId} and not first.is_pass), ${events.publishedAt})`.mapWith(events.publishedAt);
+export const firstOnSale =
+  sql<Date | null>`coalesce((select min(first.published_at) from ${events} first where first.series_id = ${events.seriesId} and not first.is_pass), ${events.publishedAt})`.mapWith(
+    events.publishedAt,
+  );
 
 /** 1 for the date that stands for its series among those that were asked for: the first that is not known to be sold out. */
 export const nthOfSeries = (soldOut: string[] = []) =>
@@ -23,9 +32,13 @@ const NIGHT_MS = NIGHT_ENDS_HOUR * 60 * 60 * 1000;
 
 /** What is on in a period. Last night's party is still on when the day begins, and yet no part of it. */
 export const isOn = (from: Date | undefined, to: Date | undefined): SQL | undefined =>
-  and(from && or(gte(events.startsAt, from), gt(events.endsAt, new Date(from.getTime() + NIGHT_MS))), to && lt(events.startsAt, to));
+  and(
+    from && or(gte(events.startsAt, from), gt(events.endsAt, new Date(from.getTime() + NIGHT_MS))),
+    to && lt(events.startsAt, to),
+  );
 
 export const cityKey = sql<string>`lower(${venues.city})`;
 
 /** By how words begin: "art" is no part of a party. A term has only letters, digits and spaces, so nothing in it means anything to the pattern, and "Don't" is dont. */
-export const hasWord = (column: AnyPgColumn | SQL, text: string): SQL => sql`translate(${column}, '''’', '') ~* ${`\\m${text}`}`;
+export const hasWord = (column: AnyPgColumn | SQL, text: string): SQL =>
+  sql`translate(${column}, '''’', '') ~* ${`\\m${text}`}`;

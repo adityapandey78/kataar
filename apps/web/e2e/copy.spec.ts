@@ -5,16 +5,19 @@ import { openDashboard, showOnSale } from '@e2e/support';
 
 const button = (page: Page) => page.getByRole('button', { name: /^Copy link/ });
 
-async function openShow(page: Page) {
+const openShow = async (page: Page) => {
   const show = await showOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(button(page)).toBeVisible();
   return show;
-}
+};
 
 const width = async (page: Page) => (await button(page).boundingBox())!.width;
 
-test('a copied link is said on the button, for its full time after every press, and nothing moves', async ({ page, context }) => {
+test('a copied link is said on the button, for its full time after every press, and nothing moves', async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { slug, eventId } = await openShow(page);
   const before = await width(page);
@@ -23,7 +26,9 @@ test('a copied link is said on the button, for its full time after every press, 
   await page.clock.pauseAt(Date.now() + 60_000);
   await button(page).click();
   await expect(button(page).getByText('Copied', { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/${slug}/events/${eventId}$`));
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    new RegExp(`/${slug}/events/${eventId}$`),
+  );
   expect(await width(page)).toBe(before);
 
   await page.clock.runFor(1_500);
@@ -38,8 +43,12 @@ test('a copied link is said on the button, for its full time after every press, 
   await expect(button(page).getByText('Copy link', { exact: true })).toBeVisible();
 });
 
-test('without a clipboard, as on an address without https, the link is there to copy by hand', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+test('without a clipboard, as on an address without https, the link is there to copy by hand', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: undefined }),
+  );
   const { slug, eventId } = await openShow(page);
   const before = await width(page);
   await button(page).click();
@@ -47,7 +56,9 @@ test('without a clipboard, as on an address without https, the link is there to 
   expect(await width(page)).toBe(before);
   const link = page.getByRole('textbox', { name: 'Copy it from here' });
   await expect(link).toBeFocused();
-  expect(await page.evaluate(() => getSelection()?.toString())).toMatch(new RegExp(`/${slug}/events/${eventId}$`));
+  expect(await page.evaluate(() => getSelection()?.toString())).toMatch(
+    new RegExp(`/${slug}/events/${eventId}$`),
+  );
 
   await page.keyboard.press('Escape');
   await expect(link).toBeHidden();

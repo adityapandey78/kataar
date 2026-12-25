@@ -1,9 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
-import { type AccountView, DEFAULT_PREFERENCES, isOrgRole, type Membership, type Preferences, ROLE_PERMISSIONS } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { DB, type Db } from '@/common/db/db.js';
+import {
+  type AccountView,
+  DEFAULT_PREFERENCES,
+  isOrgRole,
+  type Membership,
+  type Preferences,
+  ROLE_PERMISSIONS,
+} from '@kataar/shared';
+import { CLOCK } from '@/common/clock/clock.js';
+import { DB } from '@/common/db/db.js';
 import { account, member, organization, userPreferences } from '@/common/db/schema/index.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Db } from '@/common/types/db.js';
 import type { SignedIn } from '@/common/types/principal.js';
 
 @Injectable()
@@ -14,7 +23,11 @@ export class AccountService {
   ) {}
 
   async view({ userId, name, email, activeOrgId }: SignedIn): Promise<AccountView> {
-    const [organizations, preferences, hasPassword] = await Promise.all([this.memberships(userId), this.preferences(userId), this.hasPassword(userId)]);
+    const [organizations, preferences, hasPassword] = await Promise.all([
+      this.memberships(userId),
+      this.preferences(userId),
+      this.hasPassword(userId),
+    ]);
     // Not in the list when they have been removed since choosing it.
     const active = organizations.find(({ id }) => id === activeOrgId);
     return {
@@ -26,18 +39,29 @@ export class AccountService {
     };
   }
 
-  async savePreferences(userId: string, { theme, hourCycle, timezone }: Preferences): Promise<Preferences> {
+  async savePreferences(
+    userId: string,
+    { theme, hourCycle, timezone }: Preferences,
+  ): Promise<Preferences> {
     const saved = { theme, hourCycle, timezone };
     await this.db
       .insert(userPreferences)
       .values({ userId, ...saved })
-      .onConflictDoUpdate({ target: userPreferences.userId, set: { ...saved, updatedAt: this.clock.now() } });
+      .onConflictDoUpdate({
+        target: userPreferences.userId,
+        set: { ...saved, updatedAt: this.clock.now() },
+      });
     return saved;
   }
 
   private async memberships(userId: string): Promise<Membership[]> {
     const rows = await this.db
-      .select({ id: organization.id, name: organization.name, slug: organization.slug, role: member.role })
+      .select({
+        id: organization.id,
+        name: organization.name,
+        slug: organization.slug,
+        role: member.role,
+      })
       .from(member)
       .innerJoin(organization, eq(organization.id, member.organizationId))
       .where(eq(member.userId, userId))
@@ -48,7 +72,11 @@ export class AccountService {
 
   private async preferences(userId: string): Promise<Preferences> {
     const [saved] = await this.db
-      .select({ theme: userPreferences.theme, hourCycle: userPreferences.hourCycle, timezone: userPreferences.timezone })
+      .select({
+        theme: userPreferences.theme,
+        hourCycle: userPreferences.hourCycle,
+        timezone: userPreferences.timezone,
+      })
       .from(userPreferences)
       .where(eq(userPreferences.userId, userId));
     return saved ?? DEFAULT_PREFERENCES;

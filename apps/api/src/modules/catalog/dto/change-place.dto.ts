@@ -1,6 +1,25 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsNumber, IsObject, IsString, IsUUID, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { type Coordinates, MAX_ADDRESS, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_SECTIONS } from '@kataar/shared';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsNumber,
+  IsObject,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import {
+  type Coordinates,
+  MAX_ADDRESS,
+  MAX_GATE_NAME,
+  MAX_GATE_NOTE,
+  MAX_GATES,
+  MAX_SECTIONS,
+} from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 
 // Null says "there is none". Something left out is refused, because everything here replaces what was there.

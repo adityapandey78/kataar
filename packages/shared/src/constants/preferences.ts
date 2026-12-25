@@ -1,9 +1,14 @@
-export const THEMES = ['system', 'light', 'dark'] as const;
-export type Theme = (typeof THEMES)[number];
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
+
+export const THEME = { SYSTEM: 'system', LIGHT: 'light', DARK: 'dark' } as const;
+export type Theme = ValueOf<typeof THEME>;
+export const THEMES = valuesOf(THEME);
 
 /** As Intl names them: 7:30 pm or 19:30. */
-export const HOUR_CYCLES = ['h12', 'h23'] as const;
-export type HourCycle = (typeof HOUR_CYCLES)[number];
+export const HOUR_CYCLE = { TWELVE_HOURS: 'h12', TWENTY_FOUR_HOURS: 'h23' } as const;
+export type HourCycle = ValueOf<typeof HOUR_CYCLE>;
+export const HOUR_CYCLES = valuesOf(HOUR_CYCLE);
 
 /** How one person wants the organizer app, in every organization they belong to. */
 export interface Preferences {
@@ -14,4 +19,8 @@ export interface Preferences {
 }
 
 /** Dark, so the organizer's side looks like the store it runs; light is a choice. */
-export const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', hourCycle: 'h12', timezone: null };
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: THEME.DARK,
+  hourCycle: HOUR_CYCLE.TWELVE_HOURS,
+  timezone: null,
+};

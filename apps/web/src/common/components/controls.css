@@ -8,7 +8,9 @@
   }
   .drop-button,
   .pill {
-    background-image: linear-gradient(45deg, #0000 50%, currentColor 50%), linear-gradient(-45deg, #0000 50%, currentColor 50%);
+    background-image:
+      linear-gradient(45deg, #0000 50%, currentColor 50%),
+      linear-gradient(-45deg, #0000 50%, currentColor 50%);
     background-position:
       right 1.375rem center,
       right 1rem center;
@@ -21,10 +23,10 @@
     cursor: not-allowed;
   }
   /* One ring and never two: on the edge, or where the ring of the keyboard is */
-  :is(.drop-button[data-wrong], .field[aria-invalid="true"]):not(:focus-visible) {
+  :is(.drop-button[data-wrong], .field[aria-invalid='true']):not(:focus-visible) {
     box-shadow: inset 0 0 0 2px var(--color-alert);
   }
-  :is(.drop-button[data-wrong], .field[aria-invalid="true"]):focus-visible {
+  :is(.drop-button[data-wrong], .field[aria-invalid='true']):focus-visible {
     outline-color: var(--color-alert);
   }
   .field-wrong {
@@ -158,7 +160,7 @@
     width: 19rem;
     padding: 1.25rem;
   }
-  .drop > [role="dialog"] {
+  .drop > [role='dialog'] {
     outline: none;
   }
   .drop-title {
@@ -186,7 +188,7 @@
     font-weight: 700;
   }
   .drop-option[data-selected]::after {
-    content: "";
+    content: '';
     position: absolute;
     top: 50%;
     right: 1rem;
@@ -355,7 +357,7 @@
     text-underline-offset: 0.13em;
   }
   .title-word::after {
-    content: "";
+    content: '';
     display: inline-block;
     width: 0.17em;
     height: 0.17em;
@@ -426,7 +428,7 @@
   }
   /* Today carries a stroke of the queue */
   .calendar-day.is-today::after {
-    content: "";
+    content: '';
     position: absolute;
     bottom: 0.3rem;
     width: 1rem;
@@ -556,7 +558,7 @@
     transition: background-color 140ms ease;
   }
   .switch::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0.25rem auto 0.25rem 0.25rem;
     width: 1.375rem;
@@ -573,7 +575,7 @@
   }
 
   /* A question */
-  .btn.btn[data-tone="danger"] {
+  .btn.btn[data-tone='danger'] {
     --face: var(--color-alert);
     --lip: color-mix(in oklab, var(--color-alert), black 42%);
     --edge: rgb(255 255 255 / 0.4);

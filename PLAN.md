@@ -230,7 +230,7 @@ workers (email, webhooks) → SSE updates back to every buyer viewing the seat m
 | Language | TypeScript 7 (native Go compiler, stable since Jul 2026) | 8 to 12x faster builds; one language end to end |
 | Runtime | Node 24 LTS | Stable, long support |
 | Monorepo | pnpm workspaces | Apps and the shared package change in one pull request |
-| Lint/format | oxlint + oxfmt (or ESLint flat config if a rule we need is missing) | Rust-speed, what modern TS repos are moving to |
+| Lint/format | oxlint + Prettier | oxlint is fast; Prettier was chosen by the owner, and everybody knows it |
 | API | NestJS 12 + Fastify 5, class-validator DTOs, OpenAPI | You know it deeply; DI suits a modular monolith; OpenAPI drives the SDK |
 | DB | Postgres 19 (current major; native `uuidv7()`, async I/O since 18) | Time-ordered IDs, faster reads, RLS for tenancy |
 | ORM | Drizzle (recommended) | SQL-first: conditional updates, partial indexes, RLS, `SKIP LOCKED` stay explicit |

@@ -1,8 +1,9 @@
 'use client';
-import { MAX_ORGANIZATION_NAME } from '@kataar/shared';
+import { MAX_ORGANIZATION_NAME, PERMISSION } from '@kataar/shared';
 import { Field } from '@/common/components/field';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ConfirmButton } from '@/common/components/text-button';
+import { ROUTE } from '@/common/constants/routes';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAccount } from '@/common/hooks/use-account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
@@ -10,15 +11,35 @@ import { WhoSells } from '@/modules/settings/components/who-sells';
 import { left, saved } from '@/modules/settings/helpers/says';
 import { leaveOrganization, renameOrganization } from '@/modules/settings/services/settings-api';
 
-export function OrganizationPage() {
+export const OrganizationPage = () => {
   const { active, can, reload } = useAccount();
   return (
     <>
       <Panel title="Organization">
-        {can('organization.update') ? (
-          <SettingsForm button="Save" says={saved("the organization's name")} onSave={(values) => renameOrganization(active.id, String(values.get('name')).trim()).then(reload)}>
-            <Field label="Name" name="name" required pattern=".*\S.*" maxLength={MAX_ORGANIZATION_NAME} defaultValue={active.name} autoComplete="off" hint="Buyers see this on your store and their tickets." />
-            <Field label="Store address" value={`/${active.slug}`} readOnly hint="This cannot change, because buyers already have links to it." />
+        {can(PERMISSION.ORGANIZATION_UPDATE) ? (
+          <SettingsForm
+            button="Save"
+            says={saved("the organization's name")}
+            onSave={(values) =>
+              renameOrganization(active.id, String(values.get('name')).trim()).then(reload)
+            }
+          >
+            <Field
+              label="Name"
+              name="name"
+              required
+              pattern=".*\S.*"
+              maxLength={MAX_ORGANIZATION_NAME}
+              defaultValue={active.name}
+              autoComplete="off"
+              hint="Buyers see this on your store and their tickets."
+            />
+            <Field
+              label="Store address"
+              value={`/${active.slug}`}
+              readOnly
+              hint="This cannot change, because buyers already have links to it."
+            />
           </SettingsForm>
         ) : (
           <Rows>
@@ -26,7 +47,7 @@ export function OrganizationPage() {
           </Rows>
         )}
       </Panel>
-      <WhoSells mayChange={can('organization.update')} />
+      <WhoSells mayChange={can(PERMISSION.ORGANIZATION_UPDATE)} />
       <Panel title="Leave">
         <Rows>
           <Row
@@ -42,7 +63,7 @@ export function OrganizationPage() {
                 explain={explainAuth}
                 says={left(active.name)}
                 onConfirm={() => leaveOrganization(active.id)}
-                leave={() => window.location.assign('/dashboard')}
+                leave={() => window.location.assign(ROUTE.DASHBOARD)}
               >
                 Leave
               </ConfirmButton>
@@ -52,4 +73,4 @@ export function OrganizationPage() {
       </Panel>
     </>
   );
-}
+};

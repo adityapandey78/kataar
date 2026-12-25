@@ -14,7 +14,9 @@ import { eventReports } from '@/common/db/schema/trust.js';
 export const mailQueue = pgTable(
   'mail_queue',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     /** Text and not an enum, so that a new kind needs no migration. */
     kind: text('kind').$type<MailKind>().notNull(),
     orgId: tenantOrgId(),

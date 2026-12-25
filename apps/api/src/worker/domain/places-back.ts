@@ -1,4 +1,5 @@
 import { ADMISSION_MS } from '@kataar/shared';
+import type { Watch } from '@/worker/types/domain.js';
 
 // When places of a sold out event count as back, and how many people hear of them.
 
@@ -14,25 +15,22 @@ export const ONCE_IN_MS = 24 * 60 * 60 * 1000;
 const MOST_AT_ONCE = 500;
 const LOOK_AGAIN_MS = 10 * 1000;
 
-export interface Watch {
-  since: Date;
-  /** The fewest places that were free at any look since then. */
-  least: number;
-}
-
 /** Null when none are free, and the wait begins anew. */
-export function keepWatch(before: Watch | null, free: number, now: Date): Watch | null {
-  if (free <= 0) return null;
+export const keepWatch = (before: Watch | null, free: number, now: Date): Watch | null => {
+  if (free <= 0) {
+    return null;
+  }
   return before ? { ...before, least: Math.min(before.least, free) } : { since: now, least: free };
-}
+};
 
-export function restedPlaces(watch: Watch | null, now: Date, hasQueue: boolean): number {
+export const restedPlaces = (watch: Watch | null, now: Date, hasQueue: boolean): number => {
   const rest = hasQueue ? REST_BEHIND_A_QUEUE_MS : REST_MS;
   return watch && now.getTime() - watch.since.getTime() >= rest ? watch.least : 0;
-}
+};
 
 /** One person for each place, so that nobody is called to a crowd in front of one seat. `toldJustNow` still have their head start. */
-export const mayHear = (places: number, toldJustNow: number): number => Math.min(Math.max(places - toldJustNow, 0), MOST_AT_ONCE);
+export const mayHear = (places: number, toldJustNow: number): number =>
+  Math.min(Math.max(places - toldJustNow, 0), MOST_AT_ONCE);
 
 /** Looking takes a tenth of the time at most, however many large events people wait for. Then it takes longer until places are noticed. */
 export const lookAgainIn = (tookMs: number): number => Math.max(LOOK_AGAIN_MS, tookMs * 9);

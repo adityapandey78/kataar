@@ -30,7 +30,7 @@
   /* `--arrow`: how far from its left end, set by `placeNote` */
   .note:not([data-over])::after,
   .note-arrow::after {
-    content: "";
+    content: '';
     position: absolute;
     /* 1px inside the note, or a hairline shows between them */
     top: calc(100% - 1px);
@@ -41,10 +41,10 @@
     background: inherit;
     clip-path: polygon(0 0, 100% 0, 100% 1px, 50% 100%, 0 1px);
   }
-  .note[data-side="below"] {
+  .note[data-side='below'] {
     transform-origin: var(--arrow, 50%) 0;
   }
-  .note[data-side="below"]::after {
+  .note[data-side='below']::after {
     top: -7px;
     clip-path: polygon(0 100%, 100% 100%, 100% calc(100% - 1px), 50% 0, 0 calc(100% - 1px));
   }
@@ -59,7 +59,7 @@
     background: inherit;
     clip-path: polygon(0 0, 100% 0, 100% 1px, 50% 100%, 0 1px);
   }
-  .note-tip[data-placement="bottom"] {
+  .note-tip[data-placement='bottom'] {
     clip-path: polygon(0 100%, 100% 100%, 100% calc(100% - 1px), 50% 0, 0 calc(100% - 1px));
   }
 
@@ -77,7 +77,7 @@
   .help:focus-visible {
     outline-offset: -6px;
   }
-  .help[aria-expanded="true"] {
+  .help[aria-expanded='true'] {
     color: var(--color-ink);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -92,7 +92,7 @@
     font-weight: 500;
     line-height: 1.4;
   }
-  .note > [role="dialog"] {
+  .note > [role='dialog'] {
     outline: none;
   }
 
@@ -134,7 +134,7 @@
   }
   /* The edge of the one that waits behind it */
   .toast[data-more]::before {
-    content: "";
+    content: '';
     position: absolute;
     z-index: -1;
     inset: auto 0.625rem -0.375rem;
@@ -169,7 +169,7 @@
       radial-gradient(circle var(--bite) at 100% 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
       radial-gradient(circle var(--bite) at 100% 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
   }
-  .toast[data-tone="failed"] .toast-stub,
+  .toast[data-tone='failed'] .toast-stub,
   .toast-left {
     background: var(--color-alert);
   }
@@ -188,7 +188,7 @@
       radial-gradient(circle var(--bite) at 0 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
   }
   .toast-rest::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: calc(var(--bite) + 4px) auto calc(var(--bite) + 4px) 0;
     width: 3px;
@@ -237,8 +237,8 @@
 
   /* The time of a slip: a line of strokes that go out one by one, as beside held seats. Those that are gone stay to be seen. */
   .toast-clock,
-  .toast:not([data-tone="busy"]) .toast-rest::after {
-    content: "";
+  .toast:not([data-tone='busy']) .toast-rest::after {
+    content: '';
     position: absolute;
     inset: auto 1rem 0.625rem 0.8125rem;
     height: 6px;
@@ -253,7 +253,7 @@
     animation: toast-clock var(--lasts) steps(48) both;
   }
   /* Nobody knows how long it takes */
-  .toast[data-tone="busy"] .toast-clock {
+  .toast[data-tone='busy'] .toast-clock {
     visibility: hidden;
     animation-duration: 1000000s;
   }
@@ -307,17 +307,17 @@
     .mood {
       animation: 440ms var(--ease-out) 140ms backwards;
     }
-    .mood[data-mood="joy"] {
+    .mood[data-mood='joy'] {
       animation-name: mood-joy;
     }
-    .mood[data-mood="welcome"] {
+    .mood[data-mood='welcome'] {
       transform-origin: 100% 50%;
       animation-name: mood-welcome;
     }
-    .mood[data-mood="nod"] {
+    .mood[data-mood='nod'] {
       animation-name: mood-nod;
     }
-    .mood[data-mood="safe"] {
+    .mood[data-mood='safe'] {
       transform-origin: 50% 50%;
       animation-name: mood-safe;
       animation-duration: 280ms;
@@ -325,19 +325,19 @@
     .mood-piece {
       animation: mood-farewell 700ms var(--ease-in-out) 140ms backwards;
     }
-    .mood[data-mood="patience"] {
+    .mood[data-mood='patience'] {
       animation-name: mood-patience;
       animation-duration: 700ms;
     }
-    .mood[data-mood="oops"] {
+    .mood[data-mood='oops'] {
       animation-name: mood-oops;
     }
-    .mood[data-mood="pity"] {
+    .mood[data-mood='pity'] {
       animation-name: mood-pity;
     }
     /* What was there when the page came does not call for a look */
-    .notice:not([role="alert"]) .mood,
-    .notice:not([role="alert"]) .mood-piece,
+    .notice:not([role='alert']) .mood,
+    .notice:not([role='alert']) .mood-piece,
     .toast-left .mood {
       animation: none;
     }
@@ -361,9 +361,10 @@
     text-align: start;
     mask:
       radial-gradient(circle var(--bite) at var(--stub) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
-      radial-gradient(circle var(--bite) at var(--stub) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+      radial-gradient(circle var(--bite) at var(--stub) 100%, #0000 97%, #000) 0 100% / 100% 51%
+        no-repeat;
   }
-  .notice:is([data-tone="careful"], [data-tone="failed"]) {
+  .notice:is([data-tone='careful'], [data-tone='failed']) {
     --tint: var(--color-alert);
   }
   .notice-stub {
@@ -373,10 +374,15 @@
     display: grid;
     place-items: center;
     color: var(--tint);
-    background: radial-gradient(circle, color-mix(in oklab, var(--tint) 60%, transparent) 1.2px, #0000 1.6px) 100% 0 / 3px 7px round;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--tint) 60%, transparent) 1.2px,
+        #0000 1.6px
+      )
+      100% 0 / 3px 7px round;
     background-repeat: no-repeat round;
   }
-  .notice[data-tone="failed"] .notice-stub {
+  .notice[data-tone='failed'] .notice-stub {
     background: var(--color-alert);
     color: var(--color-canvas);
   }

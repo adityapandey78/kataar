@@ -1,5 +1,5 @@
 'use client';
-import { ORG_ROLES } from '@kataar/shared';
+import { ORG_ROLE, ORG_ROLES, PERMISSION } from '@kataar/shared';
 import { Mail, Trash } from '@/common/components/icons';
 import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
@@ -8,25 +8,41 @@ import { PageTitle } from '@/common/components/page-title';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
-import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { teamQuestion } from '@/common/services/team';
+import type { Says } from '@/common/types/helpers';
 import { InviteForm } from '@/modules/team/components/invite-form';
 import { MemberActions } from '@/modules/team/components/member-actions';
-import { explainTeam, invitationCancelled, invitedAgain, roleSays } from '@/modules/team/helpers/says';
-import { cancelInvitation, changeRole, invite, inviteAgain, removeMember, type RoleChange, undoRole } from '@/modules/team/services/team-api';
+import {
+  explainTeam,
+  invitationCancelled,
+  invitedAgain,
+  roleSays,
+} from '@/modules/team/helpers/says';
+import {
+  cancelInvitation,
+  changeRole,
+  invite,
+  inviteAgain,
+  removeMember,
+  undoRole,
+} from '@/modules/team/services/team-api';
+import type { RoleChange } from '@/modules/team/types/services';
 
-export function TeamPage() {
+export const TeamPage = () => {
   const { can } = useAccount();
-  if (!can('team.manage')) return <NoAccess to="the team" />;
+  if (!can(PERMISSION.TEAM_MANAGE)) {
+    return <NoAccess to="the team" />;
+  }
   return <ManageTeam />;
-}
+};
 
-function ManageTeam() {
+const ManageTeam = () => {
   const { active, account } = useAccount();
   const { data: team, error: loadError, reload } = useAnswer(teamQuestion);
   const { busy, pressed, error, run } = useAction(explainTeam);
@@ -36,10 +52,18 @@ function ManageTeam() {
     await action;
     await reload();
   };
-  const change = (id: string, action: Promise<unknown>, says: Says) => void run(() => settle(action), says, { button: id });
-  const giveRole = (given: RoleChange) => change(given.id, changeRole(given.id, given.to), roleSays(given, () => undoRole(given, account).finally(reload)));
+  const change = (id: string, action: Promise<unknown>, says: Says) =>
+    void run(() => settle(action), says, { button: id });
+  const giveRole = (given: RoleChange) =>
+    change(
+      given.id,
+      changeRole(given.id, given.to),
+      roleSays(given, () => undoRole(given, account).finally(reload)),
+    );
   // Only an owner decides who else is one; the API holds to the same rule.
-  const choices = ORG_ROLES.filter((role) => role !== 'owner' || active.role === 'owner');
+  const choices = ORG_ROLES.filter(
+    (role) => role !== ORG_ROLE.OWNER || active.role === ORG_ROLE.OWNER,
+  );
   const { members, invitations } = team ?? { members: [], invitations: [] };
 
   return (
@@ -47,7 +71,7 @@ function ManageTeam() {
       <PageTitle>Team</PageTitle>
       <div className="grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid gap-14">
-          {error && <Notice tone="failed">{error}</Notice>}
+          {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
           <Panel title="People" aside={team && members.length}>
             {(loadError || !team) && (
               <Waiting what="your team" error={loadError} onRetry={reload} lead>
@@ -83,7 +107,10 @@ function ManageTeam() {
             </Rows>
             {members.length === 1 && invitations.length === 0 && (
               <div className="-mt-px">
-                <NothingYet title="It is just you so far">Invite someone to help with events, orders or refunds. A role decides what they see.</NothingYet>
+                <NothingYet title="It is just you so far">
+                  Invite someone to help with events, orders or refunds. A role decides what they
+                  see.
+                </NothingYet>
               </div>
             )}
           </Panel>
@@ -97,7 +124,12 @@ function ManageTeam() {
                     detail={`${ROLES[role].name}. Ends ${formatWhen(expiresAt, account.preferences)}.`}
                     action={
                       <>
-                        <TextButton busy={busy && pressed === id} disabled={busy} aria-label={`Send again to ${email}`} onClick={() => change(id, inviteAgain(email, role), invitedAgain(email))}>
+                        <TextButton
+                          busy={busy && pressed === id}
+                          disabled={busy}
+                          aria-label={`Send again to ${email}`}
+                          onClick={() => change(id, inviteAgain(email, role), invitedAgain(email))}
+                        >
                           <Mail />
                           Send again
                         </TextButton>
@@ -125,8 +157,14 @@ function ManageTeam() {
           )}
         </div>
         {/* Not above a list that is still to grow, or the form would run away on a phone */}
-        {(team || loadError) && <InviteForm choices={choices} disabled={busy} onInvite={(email, role) => settle(invite(email, role))} />}
+        {(team || loadError) && (
+          <InviteForm
+            choices={choices}
+            disabled={busy}
+            onInvite={(email, role) => settle(invite(email, role))}
+          />
+        )}
       </div>
     </Page>
   );
-}
+};

@@ -1,14 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { inWords } from '@/operator/helpers/numbers.js';
 
-const nothing = { sold: 0, fromExplore: 0, searches: { asked: 0, foundNothing: 0, missing: [] }, listings: { listed: 0, whole: 0 }, words: [] };
+const nothing = {
+  sold: 0,
+  fromExplore: 0,
+  searches: { asked: 0, foundNothing: 0, missing: [] },
+  listings: { listed: 0, whole: 0 },
+  words: [],
+};
 
 describe('the numbers of Explore', () => {
   it('are whole sentences, with a share beside each part', () => {
     const text = inWords({
       sold: 40,
       fromExplore: 5,
-      searches: { asked: 200, foundNothing: 9, missing: [{ words: 'pottery', city: 'Bengaluru', kind: '', times: 6 }, { words: '', city: 'Pune', kind: 'treks', times: 3 }] },
+      searches: {
+        asked: 200,
+        foundNothing: 9,
+        missing: [
+          { words: 'pottery', city: 'Bengaluru', kind: '', times: 6 },
+          { words: '', city: 'Pune', kind: 'treks', times: 3 },
+        ],
+      },
       listings: { listed: 10, whole: 8 },
       words: [{ word: 'Kite flying', events: 2 }],
     });

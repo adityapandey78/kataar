@@ -3,6 +3,8 @@ import { StopPage } from '@/modules/tickets/pages/stop-page';
 
 export const metadata: Metadata = { title: 'Stop these mails' };
 
-export default function Page() {
+const Page = () => {
   return <StopPage />;
-}
+};
+
+export default Page;

@@ -14,7 +14,13 @@ const order = (nth: number): Orders['orders'][number] => ({
   status: 'sold',
   refundRefused: false,
   createdAt: '2027-01-10T04:00:00.000Z',
-  event: { id: randomUUID(), name: 'Monsoon Sessions', startsAt: '2030-01-15T14:30:00.000Z', timezone: 'Asia/Kolkata', cancelled: false },
+  event: {
+    id: randomUUID(),
+    name: 'Monsoon Sessions',
+    startsAt: '2030-01-15T14:30:00.000Z',
+    timezone: 'Asia/Kolkata',
+    cancelled: false,
+  },
   buyer: { name: `Buyer ${nth}`, email: `buyer-${nth}@example.test` },
   tickets: 1,
   boxOffice: null,
@@ -25,27 +31,47 @@ const order = (nth: number): Orders['orders'][number] => ({
 });
 
 /** An organizer with five pages of orders, and the pages after the first that were asked for. */
-async function openOrders(page: Page): Promise<{ pages: Orders['orders'][]; asked: number[]; failing: Set<number> }> {
-  const pages = Array.from({ length: 5 }, (_, nth) => Array.from({ length: PAGE }, (_, row) => order(nth * PAGE + row + 1)));
+const openOrders = async (
+  page: Page,
+): Promise<{ pages: Orders['orders'][]; asked: number[]; failing: Set<number> }> => {
+  const pages = Array.from({ length: 5 }, (_, nth) =>
+    Array.from({ length: PAGE }, (_, row) => order(nth * PAGE + row + 1)),
+  );
   const asked: number[] = [];
   const failing = new Set<number>();
   await page.route(/\/v1\/orders\?/, async (route) => {
     const nth = Number(new URL(route.request().url()).searchParams.get('cursor') ?? 0);
-    if (nth > 0) asked.push(nth);
-    if (failing.has(nth)) return route.abort();
-    const answer: Orders = { orders: pages[nth]!, nextCursor: nth < pages.length - 1 ? String(nth + 1) : null };
-    await route.fulfill({ json: answer, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } });
+    if (nth > 0) {
+      asked.push(nth);
+    }
+    if (failing.has(nth)) {
+      return route.abort();
+    }
+    const answer: Orders = {
+      orders: pages[nth]!,
+      nextCursor: nth < pages.length - 1 ? String(nth + 1) : null,
+    };
+    await route.fulfill({
+      json: answer,
+      headers: {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-credentials': 'true',
+      },
+    });
   });
   await openDashboard(page, await showOnSale(), '/orders');
   await expect(rows(page)).toHaveCount(PAGE);
   return { pages, asked, failing };
-}
+};
 
-const rows = (page: Page) => page.getByRole('main').getByRole('listitem').filter({ hasText: 'Monsoon Sessions' });
+const rows = (page: Page) =>
+  page.getByRole('main').getByRole('listitem').filter({ hasText: 'Monsoon Sessions' });
 const more = (page: Page) => page.getByRole('button', { name: 'Show more' });
 const said = (page: Page, words: string) => page.getByRole('status').filter({ hasText: words });
 
-test('the next page comes by itself twice, and then there is a button that leads the keyboard on', async ({ page }) => {
+test('the next page comes by itself twice, and then there is a button that leads the keyboard on', async ({
+  page,
+}) => {
   const { asked } = await openOrders(page);
   // Not before somebody gets near its end
   expect(asked).toEqual([]);
@@ -67,7 +93,11 @@ test('the next page comes by itself twice, and then there is a button that leads
   await expect(rows(page).nth(3 * PAGE)).toBeFocused();
   await expect(said(page, '200 orders shown')).toHaveCount(1);
   await page.keyboard.press('Tab');
-  await expect(rows(page).nth(3 * PAGE).getByRole('link')).toBeFocused();
+  await expect(
+    rows(page)
+      .nth(3 * PAGE)
+      .getByRole('link'),
+  ).toBeFocused();
 
   await more(page).click();
   await expect(rows(page)).toHaveCount(5 * PAGE);
@@ -80,7 +110,9 @@ test('the next page comes by itself twice, and then there is a button that leads
   expect(asked).toEqual([1, 2, 3, 4]);
 });
 
-test('whoever reads further down is told of new orders, and the rows wait until they want them', async ({ page }) => {
+test('whoever reads further down is told of new orders, and the rows wait until they want them', async ({
+  page,
+}) => {
   const { pages } = await openOrders(page);
   await more(page).scrollIntoViewIfNeeded();
   await expect(rows(page)).toHaveCount(2 * PAGE);
@@ -124,7 +156,9 @@ test('a page that did not come is not asked for again by itself', async ({ page 
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
 
-test('orders and the activity can be asked for by day, and the address keeps the days', async ({ page }) => {
+test('orders and the activity can be asked for by day, and the address keeps the days', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await openDashboard(page, show, '/orders');
   await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
@@ -142,8 +176,17 @@ test('orders and the activity can be asked for by day, and the address keeps the
   await expect(page).toHaveURL(/orders\?from=\d{4}-\d\d-10&to=\d{4}-\d\d-20$/);
   // Whole days where this person is: the last one ends when the next begins
   const { searchParams } = new URL((await asked).url());
-  const there = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Los_Angeles', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const dayAndTime = (name: string) => there.formatToParts(new Date(searchParams.get(name)!)).flatMap(({ type, value }) => (type === 'literal' ? [] : [value]));
+  const there = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Los_Angeles',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  const dayAndTime = (name: string) =>
+    there
+      .formatToParts(new Date(searchParams.get(name)!))
+      .flatMap(({ type, value }) => (type === 'literal' ? [] : [value]));
   expect(dayAndTime('from')).toEqual(['10', '00', '00']);
   expect(dayAndTime('to')).toEqual(['21', '00', '00']);
   await expect(page.getByRole('heading', { name: 'No orders like that' })).toBeVisible();
@@ -153,7 +196,10 @@ test('orders and the activity can be asked for by day, and the address keeps the
   await expect(page).toHaveURL('/dashboard/orders');
 
   // The last day counts to its end. Yesterday too, in case midnight passes while the store is opened
-  const day = (ago: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(Date.now() - ago * 86_400_000);
+  const day = (ago: number) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(
+      Date.now() - ago * 86_400_000,
+    );
   await page.goto(`/dashboard/settings/activity?from=${day(1)}&to=${day(0)}`);
   await expect(page.getByText('opened the store')).toBeVisible();
   await chooseDays();

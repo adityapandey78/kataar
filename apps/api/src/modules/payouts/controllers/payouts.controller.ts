@@ -32,7 +32,10 @@ export class PayoutsController {
   @Put('payout-account/bank')
   @HttpCode(204)
   @IdempotencyExempt()
-  changeBank(@CurrentPrincipal() principal: Principal, @Body() body: BankAccountDto): Promise<void> {
+  changeBank(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: BankAccountDto,
+  ): Promise<void> {
     return this.accounts.changeBank(principal, body);
   }
 }

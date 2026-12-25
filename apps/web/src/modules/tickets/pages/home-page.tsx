@@ -3,11 +3,13 @@ import type { CSSProperties, ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { LoadError, Waiting } from '@/common/components/waiting';
+import { BUTTON_TONE, EMPTY_REASON } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
+import { howSoon, sortShows } from '@/common/helpers/my-shows';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { useServerTime } from '@/common/hooks/use-server-time';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
-import type { MyTickets } from '@/common/services/my-tickets';
 import { EventTickets } from '@/modules/tickets/components/event-tickets';
 import { HeldSeats } from '@/modules/tickets/components/held-seats';
 import { MoneyBack } from '@/modules/tickets/components/money-back';
@@ -15,15 +17,15 @@ import { MoreFrom } from '@/modules/tickets/components/more-from';
 import { NextUp } from '@/modules/tickets/components/next-up';
 import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
-import { WishedEvents } from '@/modules/tickets/components/wished-events';
 import { TicketsBlank } from '@/modules/tickets/components/tickets-blank';
-import { howSoon, sortShows } from '@/common/helpers/my-shows';
+import { WishedEvents } from '@/modules/tickets/components/wished-events';
 import { stillMatters } from '@/modules/tickets/helpers/refund-words';
+import type { HomePageProps } from '@/modules/tickets/types/pages';
 
 const MOST_STORES = 3;
 
 /** Everything one person has bought, whichever store sold it. */
-export function HomePage() {
+export const HomePage = () => {
   const me = useSignedIn(null);
   const { data, error, reload } = useMyTickets(me.viewer !== null);
   if (!data) {
@@ -31,31 +33,40 @@ export function HomePage() {
     return (
       <Frame>
         {/* Only with an error: once there is a next event, the page is about that */}
-        <h1 className={problem ? 'display mb-8 text-[clamp(3.75rem,10vw,9rem)]' : 'sr-only'}>My tickets</h1>
+        <h1 className={problem ? 'display mb-8 text-[clamp(3.75rem,10vw,9rem)]' : 'sr-only'}>
+          My tickets
+        </h1>
         <Waiting what="your tickets" error={problem} onRetry={me.error ? me.refresh : reload} lead>
           <TicketsBlank />
         </Waiting>
       </Frame>
     );
   }
-  return <Home email={me.viewer?.email ?? null} mine={data.mine} offset={data.offset} reload={reload} outdated={error && <LoadError onRetry={reload}>{error}</LoadError>} />;
-}
+  return (
+    <Home
+      email={me.viewer?.email ?? null}
+      mine={data.mine}
+      offset={data.offset}
+      reload={reload}
+      outdated={error && <LoadError onRetry={reload}>{error}</LoadError>}
+    />
+  );
+};
 
-interface Props {
-  email: string | null;
-  mine: MyTickets;
-  offset: number;
-  reload(): Promise<unknown>;
-  /** Said above them when they could not be asked for again. */
-  outdated: ReactNode;
-}
-
-function Home({ email, mine: { holds, tickets, refunds }, offset, reload, outdated }: Props) {
+const Home = ({
+  email,
+  mine: { holds, tickets, refunds },
+  offset,
+  reload,
+  outdated,
+}: HomePageProps) => {
   const now = useServerTime(offset);
   const { coming, gone } = sortShows(tickets, now);
   const [next, ...later] = coming;
   const comingBack = refunds.filter((refund) => stillMatters(refund, now));
-  const stores = [...new Map([...coming, ...gone].map(({ store }) => [store.slug, store])).values()].slice(0, MOST_STORES);
+  const stores = [
+    ...new Map([...coming, ...gone].map(({ store }) => [store.slug, store])).values(),
+  ].slice(0, MOST_STORES);
   const theirs = new Set(coming.map(({ event }) => event.id));
 
   return (
@@ -70,7 +81,14 @@ function Home({ email, mine: { holds, tickets, refunds }, offset, reload, outdat
             ))}
           </div>
         )}
-        {next && <NextUp show={next} soon={howSoon(next.event.startsAt, now, next.event.timezone)} now={now} onReturned={reload} />}
+        {next && (
+          <NextUp
+            show={next}
+            soon={howSoon(next.event.startsAt, now, next.event.timezone)}
+            now={now}
+            onReturned={reload}
+          />
+        )}
         {!next && holds.length === 0 && <Nothing before={gone.length > 0} />}
         <PasskeyOffer />
         {later.length > 0 && (
@@ -78,7 +96,15 @@ function Home({ email, mine: { holds, tickets, refunds }, offset, reload, outdat
             <h2 className="mb-7 text-2xl font-bold tracking-[-0.02em] lg:text-3xl">Also coming</h2>
             <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
               {later.map(({ store, event, tickets: theirTickets }) => (
-                <EventTickets key={event.id} as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} onReturned={reload} />
+                <EventTickets
+                  key={event.id}
+                  as="h3"
+                  storeSlug={store.slug}
+                  storeName={store.name}
+                  tickets={theirTickets}
+                  now={now}
+                  onReturned={reload}
+                />
               ))}
             </div>
           </section>
@@ -96,7 +122,16 @@ function Home({ email, mine: { holds, tickets, refunds }, offset, reload, outdat
             </summary>
             <div className="grid gap-x-10 gap-y-12 py-6 lg:grid-cols-2">
               {gone.map(({ store, event, tickets: theirTickets }) => (
-                <EventTickets key={event.id} gone as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} onReturned={reload} />
+                <EventTickets
+                  key={event.id}
+                  gone
+                  as="h3"
+                  storeSlug={store.slug}
+                  storeName={store.name}
+                  tickets={theirTickets}
+                  now={now}
+                  onReturned={reload}
+                />
               ))}
             </div>
           </details>
@@ -104,17 +139,17 @@ function Home({ email, mine: { holds, tickets, refunds }, offset, reload, outdat
       </div>
     </Frame>
   );
-}
+};
 
-function Nothing({ before }: { before: boolean }) {
+const Nothing = ({ before }: { before: boolean }) => {
   const explore = (
-    <ButtonLink href="/explore" tone="rani">
+    <ButtonLink href={ROUTE.EXPLORE} tone={BUTTON_TONE.PRIMARY}>
       Explore events
     </ButtonLink>
   );
   if (before) {
     return (
-      <Empty as="h1" line="none" title="Nothing coming up" action={explore}>
+      <Empty as="h1" line={EMPTY_REASON.NOTHING_YET} title="Nothing coming up" action={explore}>
         What you had before is further down. Ready for the next one?
       </Empty>
     );
@@ -124,12 +159,20 @@ function Nothing({ before }: { before: boolean }) {
       Nothing in your pocket so far. When you buy a ticket, it lands here with its entry code.
     </NoTickets>
   );
-}
+};
 
-function Frame({ glowOf, children }: { glowOf?: string; children: ReactNode }) {
+const Frame = ({ glowOf, children }: { glowOf?: string; children: ReactNode }) => {
   return (
-    <div className="ambient" style={{ '--glow': glowOf ? paletteFor(glowOf).ground : '#3a3340', '--glow-x': '72%' } as CSSProperties}>
+    <div
+      className="ambient"
+      style={
+        {
+          '--glow': glowOf ? paletteFor(glowOf).ground : '#3a3340',
+          '--glow-x': '72%',
+        } as CSSProperties
+      }
+    >
       <div className="mx-auto max-w-[84rem] px-5 pt-26 lg:px-10 lg:pt-32">{children}</div>
     </div>
   );
-}
+};

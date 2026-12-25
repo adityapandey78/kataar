@@ -5,15 +5,26 @@ import { describeError } from '@/common/errors/describe-error.js';
 const RETRY_MS = 2_000;
 
 /** Waits, or returns at once when `signal` stops the worker. */
-export const pause = (ms: number, signal: AbortSignal): Promise<void> => sleep(ms, undefined, { signal }).catch(() => undefined);
+export const pause = (ms: number, signal: AbortSignal): Promise<void> =>
+  sleep(ms, undefined, { signal }).catch(() => undefined);
 
 /** Runs `work` again and again until the worker stops; an outage (Kafka, Postgres) only delays the next run. */
-export async function untilStopped(signal: AbortSignal, logger: Logger, work: () => Promise<void>): Promise<void> {
-  while (!signal.aborted) await retryUntilDone(signal, logger, work);
-}
+export const untilStopped = async (
+  signal: AbortSignal,
+  logger: Logger,
+  work: () => Promise<void>,
+): Promise<void> => {
+  while (!signal.aborted) {
+    await retryUntilDone(signal, logger, work);
+  }
+};
 
 /** Runs `work` until it succeeds once, or the worker stops. */
-export async function retryUntilDone(signal: AbortSignal, logger: Logger, work: () => Promise<void>): Promise<void> {
+export const retryUntilDone = async (
+  signal: AbortSignal,
+  logger: Logger,
+  work: () => Promise<void>,
+): Promise<void> => {
   while (!signal.aborted) {
     try {
       return await work();
@@ -22,4 +33,4 @@ export async function retryUntilDone(signal: AbortSignal, logger: Logger, work: 
       await pause(RETRY_MS, signal);
     }
   }
-}
+};

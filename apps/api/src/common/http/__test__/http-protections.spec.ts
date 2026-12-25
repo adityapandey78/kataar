@@ -13,7 +13,9 @@ describe('securityHeaders', () => {
   });
 
   it('adds HSTS only in production, where the API is served over HTTPS', () => {
-    expect(securityHeaders('production')).toMatchObject({ 'strict-transport-security': 'max-age=31536000; includeSubDomains' });
+    expect(securityHeaders('production')).toMatchObject({
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
+    });
     expect(securityHeaders('test')).not.toHaveProperty('strict-transport-security');
   });
 });

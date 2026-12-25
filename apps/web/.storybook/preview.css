@@ -1,6 +1,6 @@
 /* The site's own styles. Tailwind reads the stories as well, because they stand in `src`. */
-@import "../src/app/globals.css";
-@import "../src/modules/dashboard/workspace.css";
+@import '../src/app/globals.css';
+@import '../src/modules/dashboard/workspace.css';
 
 body {
   background: var(--color-canvas);

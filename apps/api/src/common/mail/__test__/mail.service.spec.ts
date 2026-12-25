@@ -13,12 +13,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mailServer(onConnection: (socket: Socket) => void): Promise<MailService> {
+const mailServer = async (onConnection: (socket: Socket) => void): Promise<MailService> => {
   const server = createServer(onConnection).listen(0, '127.0.0.1');
   await once(server, 'listening');
   onTestFinished(() => void server.close());
-  return new MailService({ SMTP_URL: `smtp://127.0.0.1:${(server.address() as AddressInfo).port}`, MAIL_FROM: 'tickets@example.com' } as Env);
-}
+  return new MailService({
+    SMTP_URL: `smtp://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    MAIL_FROM: 'tickets@example.com',
+  } as Env);
+};
 
 it('gives up after ten seconds on a mail server that does not greet, since every other mail waits', async () => {
   const connected = Promise.withResolvers<void>();
@@ -54,9 +57,19 @@ it('gives one that it reached minutes to accept a mail: giving up would send the
 it('tells who is turned away by the number of the refusal alone: its words name them, and end in a log', async () => {
   const mail = await mailServer((socket) => {
     socket.write('220 ready\r\n');
-    socket.on('data', (said) => socket.write(said.toString().startsWith('RCPT') ? '550 5.1.1 <buyer@example.com>: nobody of this name\r\n' : '250 fine\r\n'));
+    socket.on('data', (said) =>
+      socket.write(
+        said.toString().startsWith('RCPT')
+          ? '550 5.1.1 <buyer@example.com>: nobody of this name\r\n'
+          : '250 fine\r\n',
+      ),
+    );
   });
   const refused: unknown = await mail.send(MAIL).catch((error: unknown) => error);
-  expect(refused).toMatchObject({ responseCode: 550, command: 'RCPT TO', message: 'The mail server answered 550 to RCPT TO' });
+  expect(refused).toMatchObject({
+    responseCode: 550,
+    command: 'RCPT TO',
+    message: 'The mail server answered 550 to RCPT TO',
+  });
   expect(inspect(refused)).not.toContain('buyer@example.com');
 });

@@ -1,14 +1,39 @@
 import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
-import { type Level, LEVELS, MAX_OPENING_HOURS, MAX_THING, MAX_THINGS, type Setting, SETTINGS, type Visit, WEATHER_PLANS, type WeatherPlan } from '@kataar/shared';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  Length,
+  ValidateIf,
+} from 'class-validator';
+import {
+  type Level,
+  LEVELS,
+  MAX_OPENING_HOURS,
+  MAX_THING,
+  MAX_THINGS,
+  type Setting,
+  SETTINGS,
+  type Visit,
+  WEATHER_PLANS,
+  type WeatherPlan,
+} from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 
 /** A few short things, each once. An empty list takes them away, and null is no list. */
 const Things = () =>
   applyDecorators(
     ValidateIf((_, value) => value !== undefined),
-    Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((thing: unknown) => (typeof thing === 'string' ? thing.trim() : thing)) : value)),
+    Transform(({ value }: { value: unknown }) =>
+      Array.isArray(value)
+        ? value.map((thing: unknown) => (typeof thing === 'string' ? thing.trim() : thing))
+        : value,
+    ),
     IsArray(),
     ArrayMaxSize(MAX_THINGS),
     ArrayUnique(),
@@ -55,5 +80,25 @@ export class VisitDto implements Partial<Visit> {
 }
 
 /** What was said, by itself. */
-export const saidIn = ({ level, included, notIncluded, bring, weather, openingHours, setting, forChildren }: VisitDto): Partial<Visit> =>
-  Object.fromEntries(Object.entries({ level, included, notIncluded, bring, weather, openingHours, setting, forChildren }).filter(([, value]) => value !== undefined));
+export const saidIn = ({
+  level,
+  included,
+  notIncluded,
+  bring,
+  weather,
+  openingHours,
+  setting,
+  forChildren,
+}: VisitDto): Partial<Visit> =>
+  Object.fromEntries(
+    Object.entries({
+      level,
+      included,
+      notIncluded,
+      bring,
+      weather,
+      openingHours,
+      setting,
+      forChildren,
+    }).filter(([, value]) => value !== undefined),
+  );

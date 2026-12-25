@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { applyDelta, type AvailabilityState } from '@kataar/shared';
 import { deltaBetween, packSeats } from '@/modules/realtime/domain/availability-delta.js';
 
-const state = (seats: string, places: Record<string, number> = {}, fullBatches: string[] = []): AvailabilityState => ({ seats: packSeats(seats), places, fullBatches });
+const state = (
+  seats: string,
+  places: Record<string, number> = {},
+  fullBatches: string[] = [],
+): AvailabilityState => ({ seats: packSeats(seats), places, fullBatches });
 
 describe('packSeats', () => {
   it('puts seat 0 in the highest bit of the first byte, as Valkey SETBIT does', () => {
@@ -13,11 +17,20 @@ describe('packSeats', () => {
 
 describe('deltaBetween', () => {
   it('names the seats that were taken and freed, and the standing sections whose count moved', () => {
-    expect(deltaBetween(state('1100', { a: 5, b: 9 }), state('1010', { a: 3, b: 9 }))).toEqual({ taken: [1], freed: [2], places: { a: 3 } });
+    expect(deltaBetween(state('1100', { a: 5, b: 9 }), state('1010', { a: 3, b: 9 }))).toEqual({
+      taken: [1],
+      freed: [2],
+      places: { a: 3 },
+    });
   });
 
   it('names every batch that is full, when one more is or one has tickets again', () => {
-    expect(deltaBetween(state('1', {}, ['a']), state('1', {}, ['a', 'b']))).toEqual({ taken: [], freed: [], places: {}, fullBatches: ['a', 'b'] });
+    expect(deltaBetween(state('1', {}, ['a']), state('1', {}, ['a', 'b']))).toEqual({
+      taken: [],
+      freed: [],
+      places: {},
+      fullBatches: ['a', 'b'],
+    });
     const delta = deltaBetween(state('1', {}, ['a']), state('1'))!;
     expect(delta.fullBatches).toEqual([]);
     expect(applyDelta(state('1', {}, ['a']), delta).fullBatches).toEqual([]);
@@ -34,7 +47,10 @@ describe('deltaBetween', () => {
         const bits = (values: boolean[]) => values.slice(0, length).map(Number).join('');
         const [before, after] = [state(bits(left)), state(bits(right))];
         const delta = deltaBetween(before, after);
-        expect(applyDelta(before, delta ?? { taken: [], freed: [], places: {} })).toEqual({ ...after, seats: new Uint8Array(after.seats) });
+        expect(applyDelta(before, delta ?? { taken: [], freed: [], places: {} })).toEqual({
+          ...after,
+          seats: new Uint8Array(after.seats),
+        });
       }),
     );
   });

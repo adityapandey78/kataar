@@ -1,46 +1,62 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { Tx } from '@/common/db/db.js';
-import { eventSeats, gaBuckets, holdBatches, holdGaItems, ticketTypes } from '@/common/db/schema/index.js';
+import { SEAT_STATUS } from '@/common/constants/inventory.js';
+import {
+  eventSeats,
+  gaBuckets,
+  holdBatches,
+  holdGaItems,
+  ticketTypes,
+} from '@/common/db/schema/index.js';
+import type { Tx } from '@/common/types/db.js';
+import { HELD_TICKETS_BECOME } from '@/modules/inventory/constants/inventory.js';
 import { endBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
-
-// What holds have already taken.
-
-interface HeldSeats {
-  id: string;
-  seatIds: string[];
-}
+import type { HeldSeats } from '@/modules/inventory/types/repositories.js';
 
 /** The seats of these holds that still carry their hold id: a seat re-held by a newer hold is not theirs any more. */
-export function seatsStillHeldBy(eventId: string, heldSeats: HeldSeats[]) {
+export const seatsStillHeldBy = (eventId: string, heldSeats: HeldSeats[]) => {
   return and(
     eq(eventSeats.eventId, eventId),
-    inArray(eventSeats.seatId, heldSeats.flatMap((hold) => hold.seatIds)),
-    inArray(eventSeats.holdId, heldSeats.map((hold) => hold.id)),
+    inArray(
+      eventSeats.seatId,
+      heldSeats.flatMap((hold) => hold.seatIds),
+    ),
+    inArray(
+      eventSeats.holdId,
+      heldSeats.map((hold) => hold.id),
+    ),
   );
-}
+};
 
 /** Gives back the seats and general admission places of holds that will not be confirmed. Returns the freed seats' indexes. */
-export async function freeHeldInventory(tx: Tx, eventId: string, heldSeats: HeldSeats[], now: Date): Promise<number[]> {
+export const freeHeldInventory = async (
+  tx: Tx,
+  eventId: string,
+  heldSeats: HeldSeats[],
+  now: Date,
+): Promise<number[]> => {
   let freed: { seatIndex: number }[] = [];
   if (heldSeats.some((hold) => hold.seatIds.length > 0)) {
     freed = await tx
       .update(eventSeats)
-      .set({ status: 'available', holdId: null, holdExpiresAt: null })
+      .set({ status: SEAT_STATUS.AVAILABLE, holdId: null, holdExpiresAt: null })
       .where(seatsStillHeldBy(eventId, heldSeats))
       .returning({ seatIndex: eventSeats.seatIndex });
   }
   const holdIds = heldSeats.map((hold) => hold.id);
   const places = await gaItemsOf(tx, holdIds);
   // After everything that is only read: every buyer wants the few rows that count a batch
-  await endBatchHolds(tx, holdIds, 'free', now);
+  await endBatchHolds(tx, holdIds, HELD_TICKETS_BECOME.FREE, now);
   for (const item of places) {
-    await tx.update(gaBuckets).set({ held: sql`${gaBuckets.held} - ${item.quantity}` }).where(eq(gaBuckets.id, item.bucketId));
+    await tx
+      .update(gaBuckets)
+      .set({ held: sql`${gaBuckets.held} - ${item.quantity}` })
+      .where(eq(gaBuckets.id, item.bucketId));
   }
   return freed.map((seat) => seat.seatIndex);
-}
+};
 
 /** General admission places taken by the holds, one row per bucket, by section and then by bucket: the order in which every transaction locks them. */
-export function gaItemsOf(tx: Tx, holdIds: string[]) {
+export const gaItemsOf = (tx: Tx, holdIds: string[]) => {
   return tx
     .select({
       bucketId: holdGaItems.bucketId,
@@ -53,14 +69,25 @@ export function gaItemsOf(tx: Tx, holdIds: string[]) {
     .where(inArray(holdGaItems.holdId, holdIds))
     .groupBy(holdGaItems.bucketId, gaBuckets.sectionId, gaBuckets.ticketTypeId)
     .orderBy(gaBuckets.sectionId, holdGaItems.bucketId);
-}
+};
 
 /** What a ticket of each type costs in this hold: the price of the batch it is from, or that of the type. */
-export async function pricesOf(tx: Tx, eventId: string, holdId: string): Promise<Map<string, number>> {
+export const pricesOf = async (
+  tx: Tx,
+  eventId: string,
+  holdId: string,
+): Promise<Map<string, number>> => {
   const types = await tx
-    .select({ id: ticketTypes.id, priceMinor: sql<number>`coalesce(${holdBatches.priceMinor}, ${ticketTypes.priceMinor})`.mapWith(Number) })
+    .select({
+      id: ticketTypes.id,
+      priceMinor:
+        sql<number>`coalesce(${holdBatches.priceMinor}, ${ticketTypes.priceMinor})`.mapWith(Number),
+    })
     .from(ticketTypes)
-    .leftJoin(holdBatches, and(eq(holdBatches.holdId, holdId), eq(holdBatches.ticketTypeId, ticketTypes.id)))
+    .leftJoin(
+      holdBatches,
+      and(eq(holdBatches.holdId, holdId), eq(holdBatches.ticketTypeId, ticketTypes.id)),
+    )
     .where(eq(ticketTypes.eventId, eventId));
   return new Map(types.map(({ id, priceMinor }) => [id, priceMinor]));
-}
+};

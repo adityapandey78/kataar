@@ -8,7 +8,7 @@ export const LAST_MINUTE = 60;
 const STROKES = 60;
 
 /** How long someone who was called may still choose. It goes with them, over the seats too, because it runs out. */
-export function TurnTime({ until, now }: { until: string; now: number }) {
+export const TurnTime = ({ until, now }: { until: string; now: number }) => {
   const left = secondsUntil(until, now);
   const last = left <= LAST_MINUTE;
   return (
@@ -17,9 +17,15 @@ export function TurnTime({ until, now }: { until: string; now: number }) {
         <Digits>{formatCountdown(left)}</Digits>
       </p>
       <div className="min-w-0 grow">
-        <p className="mb-1.5 text-[0.9375rem] leading-none font-semibold">{last ? 'Last minute to choose' : 'left to choose'}</p>
-        <Queue total={STROKES} left={Math.min(STROKES, Math.ceil((STROKES * left * 1000) / ADMISSION_MS))} className="block !h-3" />
+        <p className="mb-1.5 text-[0.9375rem] leading-none font-semibold">
+          {last ? 'Last minute to choose' : 'left to choose'}
+        </p>
+        <Queue
+          total={STROKES}
+          left={Math.min(STROKES, Math.ceil((STROKES * left * 1000) / ADMISSION_MS))}
+          className="block !h-3"
+        />
       </div>
     </div>
   );
-}
+};

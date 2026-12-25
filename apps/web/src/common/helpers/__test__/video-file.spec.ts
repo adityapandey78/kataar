@@ -36,7 +36,9 @@ describe('videoProblem', () => {
 
 describe('refusedVideo', () => {
   it('says how to save one that is too much to open', () => {
-    for (const problem of ['too_large', 'too_slow'] as const) expect(refusedVideo(problem)).toContain('Save it in 1080p with 30 pictures a second');
+    for (const problem of ['too_large', 'too_slow'] as const) {
+      expect(refusedVideo(problem)).toContain('Save it in 1080p with 30 pictures a second');
+    }
   });
 
   it.each([...VIDEO_PROBLEMS, null])('says what to do next: %s', (problem) => {

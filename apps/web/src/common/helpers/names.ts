@@ -1,3 +1,4 @@
+import { KEYBOARD_KEY, MOUSE } from '@/common/constants/keyboard';
 import { placeNote } from '@/common/helpers/place-note';
 
 /**
@@ -11,7 +12,7 @@ const WARM_MS = 300;
 /** Time to cross from the button to the note. */
 const GRACE_MS = 120;
 
-export function watchNames(): () => void {
+export const watchNames = (): (() => void) => {
   const note = document.createElement('div');
   note.className = 'note';
   note.popover = 'manual';
@@ -25,13 +26,17 @@ export function watchNames(): () => void {
 
   const hide = () => {
     clearTimeout(timer);
-    if (!isOpen()) return;
+    if (!isOpen()) {
+      return;
+    }
     note.hidePopover();
     hiddenAt = performance.now();
   };
   const show = (thing: HTMLElement, instant: boolean) => {
     const name = nameOf(thing);
-    if (!name || !thing.isConnected) return;
+    if (!name || !thing.isConnected) {
+      return;
+    }
     hide();
     note.textContent = name;
     note.toggleAttribute('data-instant', instant);
@@ -43,10 +48,16 @@ export function watchNames(): () => void {
   };
 
   const over = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse') return;
-    if (event.target === note) return clearTimeout(timer);
+    if (event.pointerType !== MOUSE) {
+      return;
+    }
+    if (event.target === note) {
+      return clearTimeout(timer);
+    }
     const thing = thingAt(event);
-    if (thing && thing === pointed) return isOpen() ? clearTimeout(timer) : undefined;
+    if (thing && thing === pointed) {
+      return isOpen() ? clearTimeout(timer) : undefined;
+    }
     pointed = thing;
     clearTimeout(timer);
     if (!thing) {
@@ -59,17 +70,26 @@ export function watchNames(): () => void {
   const focus = (event: FocusEvent) => {
     hide();
     const thing = thingAt(event);
-    if (thing?.matches(':focus-visible')) show(thing, true);
+    if (thing?.matches(':focus-visible')) {
+      show(thing, true);
+    }
   };
   const scrolled = () => {
     // One that is still waiting finds its place when it opens
-    if (!named || !isOpen()) return;
+    if (!named || !isOpen()) {
+      return;
+    }
     // The keyboard brings a button into view by scrolling, so its name has to come along
-    if (named.matches(':focus-visible')) placeNote(note, named);
-    else hide();
+    if (named.matches(':focus-visible')) {
+      placeNote(note, named);
+    } else {
+      hide();
+    }
   };
   const key = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !isOpen()) return;
+    if (event.key !== KEYBOARD_KEY.ESCAPE || !isOpen()) {
+      return;
+    }
     // The note alone, and not the dialog it stands in
     event.preventDefault();
     event.stopPropagation();
@@ -90,12 +110,15 @@ export function watchNames(): () => void {
     clearTimeout(timer);
     note.remove();
   };
-}
+};
 
-const thingAt = ({ target }: Event) => (target instanceof Element ? target.closest<HTMLElement>('[data-name], [data-cut]') : null);
+const thingAt = ({ target }: Event) =>
+  target instanceof Element ? target.closest<HTMLElement>('[data-name], [data-cut]') : null;
 
-function nameOf(thing: HTMLElement): string | null {
-  if (thing.dataset.cut === undefined) return thing.dataset.name || thing.ariaLabel;
+const nameOf = (thing: HTMLElement): string | null => {
+  if (thing.dataset.cut === undefined) {
+    return thing.dataset.name || thing.ariaLabel;
+  }
   const isCut = thing.scrollWidth > thing.clientWidth || thing.scrollHeight > thing.clientHeight;
   return isCut ? thing.textContent : null;
-}
+};

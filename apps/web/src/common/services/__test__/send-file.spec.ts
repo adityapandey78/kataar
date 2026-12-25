@@ -1,16 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NoAnswer } from '@/common/services/api';
-import { type Progress, sendFile } from '@/common/services/send-file';
+import { sendFile } from '@/common/services/send-file';
+import type { Progress } from '@/common/types/services';
 
 type Answer = { status: 'checking' | 'ready' | 'refused' };
 
-/** What a test decides about the way to the storage. */
-let request: { status: number; upload: { onprogress(event: { loaded: number; total: number }): void }; onload(): void; onerror(): void };
-function Request() {
-  const made = { status: 200, upload: { onprogress: () => {} }, onload: () => {}, onerror: () => {}, onabort: () => {}, open: () => {}, setRequestHeader: () => {}, send: () => {}, abort: () => made.onabort() };
-  request = made;
-  return made;
+/** Stands in for the browser's own, and does what a test tells it. */
+class FakeRequest {
+  status = 200;
+  upload = { onprogress: (_event: { loaded: number; total: number }) => {} };
+  onload = () => {};
+  onerror = () => {};
+  onabort = () => {};
+  open = () => {};
+  setRequestHeader = () => {};
+  send = () => {};
+  abort = () => this.onabort();
+
+  constructor() {
+    requests.push(this);
+  }
 }
+const requests: FakeRequest[] = [];
+const lastRequest = () => requests.at(-1)!;
 
 const file = {} as File;
 const look = vi.fn<(id: string) => Promise<Answer>>();
@@ -21,7 +33,9 @@ const way = {
   sent,
   look,
   resultOf: ({ status }: Answer) => {
-    if (status === 'refused') throw new ApiError(422, 'refused', 'No.');
+    if (status === 'refused') {
+      throw new ApiError(422, 'refused', 'No.');
+    }
     return status === 'ready' ? 'the file' : null;
   },
   lookEveryMs: 1_000,
@@ -31,7 +45,7 @@ const way = {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('XMLHttpRequest', Request);
+  vi.stubGlobal('XMLHttpRequest', FakeRequest);
   look.mockReset();
   sent.mockReset().mockResolvedValue({ status: 'checking' });
 });
@@ -54,27 +68,34 @@ describe('sendFile', () => {
     look.mockResolvedValue({ status: 'ready' });
     const { sending, told } = start();
     await untilSent();
-    request.upload.onprogress({ loaded: 1, total: 4 });
-    request.onload();
+    lastRequest().upload.onprogress({ loaded: 1, total: 4 });
+    lastRequest().onload();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await sending).toBe('the file');
-    expect(told).toEqual([{ step: 'sending', share: 0 }, { step: 'sending', share: 0.25 }, { step: 'checking' }]);
+    expect(told).toEqual([
+      { step: 'sending', share: 0 },
+      { step: 'sending', share: 0.25 },
+      { step: 'checking' },
+    ]);
   });
 
   it('goes on asking when the connection is gone for a moment, because the file is there', async () => {
     look.mockRejectedValueOnce(new NoAnswer(false)).mockResolvedValue({ status: 'ready' });
     const { sending } = start();
     await untilSent();
-    request.onload();
+    lastRequest().onload();
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await sending).toBe('the file');
   });
 
   it('says again that the file is there, instead of sending it again, until somebody hears it', async () => {
-    sent.mockRejectedValueOnce(new NoAnswer(true)).mockRejectedValueOnce(new ApiError(422, 'media.still_checking', 'Three are before it.')).mockResolvedValue({ status: 'ready' });
+    sent
+      .mockRejectedValueOnce(new NoAnswer(true))
+      .mockRejectedValueOnce(new ApiError(422, 'media.still_checking', 'Three are before it.'))
+      .mockResolvedValue({ status: 'ready' });
     const { sending, told } = start();
     await untilSent();
-    request.onload();
+    lastRequest().onload();
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await sending).toBe('the file');
     expect(sent.mock.calls).toEqual([['f'], ['f'], ['f']]);
@@ -86,14 +107,16 @@ describe('sendFile', () => {
     sent.mockRejectedValue(new ApiError(422, 'media.still_checking', 'Three are before it.'));
     const full = start();
     await untilSent();
-    request.onload();
+    lastRequest().onload();
     await vi.advanceTimersByTimeAsync(11_000);
     await expect(full.sending).rejects.toThrow('It takes too long.');
 
-    sent.mockReset().mockRejectedValue(new ApiError(422, 'greeting.event_over', 'This event is over.'));
+    sent
+      .mockReset()
+      .mockRejectedValue(new ApiError(422, 'greeting.event_over', 'This event is over.'));
     const over = start();
     await untilSent();
-    request.onload();
+    lastRequest().onload();
     await untilSent();
     await expect(over.sending).rejects.toThrow('This event is over.');
     expect(sent).toHaveBeenCalledTimes(1);
@@ -103,14 +126,14 @@ describe('sendFile', () => {
     look.mockResolvedValue({ status: 'checking' });
     const slow = start();
     await untilSent();
-    request.onload();
+    lastRequest().onload();
     await vi.advanceTimersByTimeAsync(11_000);
     await expect(slow.sending).rejects.toThrow('It takes too long.');
 
     look.mockResolvedValue({ status: 'refused' });
     const refused = start();
     await untilSent();
-    request.onload();
+    lastRequest().onload();
     await vi.advanceTimersByTimeAsync(1_000);
     await expect(refused.sending).rejects.toThrow('No.');
   });
@@ -118,13 +141,13 @@ describe('sendFile', () => {
   it('knows a file that the storage did not take from a connection that was lost', async () => {
     const notTaken = start();
     await untilSent();
-    request.status = 403;
-    request.onload();
+    lastRequest().status = 403;
+    lastRequest().onload();
     await expect(notTaken.sending).rejects.toThrow('It did not arrive.');
 
     const lost = start();
     await untilSent();
-    request.onerror();
+    lastRequest().onerror();
     await expect(lost.sending).rejects.toBeInstanceOf(NoAnswer);
   });
 
@@ -137,7 +160,7 @@ describe('sendFile', () => {
     look.mockResolvedValue({ status: 'ready' });
     const waiting = start();
     await untilSent();
-    request.onload();
+    lastRequest().onload();
     await untilSent();
     waiting.stopping.abort();
     await vi.advanceTimersByTimeAsync(1_000);

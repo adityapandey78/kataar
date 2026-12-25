@@ -15,10 +15,14 @@ const salesEnd = sql`coalesce(${events.salesEndAt}, ${events.startsAt})`;
 export const stillSelling = (now: Date): SQL => sql`${salesEnd} > ${moment(now)}`;
 
 /** To a buyer, sales are closed once they have ended. Only for what is published. */
-export const publicStatus = (now: Date) => sql<PublicEventStatus>`case when ${stillSelling(now)} then ${events.status} else 'closed' end`;
+export const publicStatus = (now: Date) =>
+  sql<PublicEventStatus>`case when ${stillSelling(now)} then ${events.status} else 'closed' end`;
 
 /** Its organizer has called it off. */
 export const isCancelled = sql<boolean>`${events.cancelledAt} is not null`;
 
 /** When an event's sales open, or null once they have: so buyers' pages need no clock to tell the two apart. */
-export const openingAhead = (now: Date) => sql<Date | null>`case when ${events.salesOpenAt} > ${moment(now)} then ${events.salesOpenAt} end`.mapWith(events.salesOpenAt);
+export const openingAhead = (now: Date) =>
+  sql<Date | null>`case when ${events.salesOpenAt} > ${moment(now)} then ${events.salesOpenAt} end`.mapWith(
+    events.salesOpenAt,
+  );

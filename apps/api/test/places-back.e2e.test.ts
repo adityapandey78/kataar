@@ -12,7 +12,18 @@ import { MailSender } from '@/worker/services/mail-sender.js';
 import { PlacesBack } from '@/worker/services/places-back.js';
 import { eventually } from '@test/checkout-driver.js';
 import { publishedEvent, standingClub, type VenueResponse } from '@test/fixtures.js';
-import { type Client, createOrganizer, createTestApp, FlakyMail, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
+import {
+  type Client,
+  createOrganizer,
+  createTestApp,
+  FlakyMail,
+  type Organizer,
+  ownerQuery,
+  signInWithCode,
+  type TestApp,
+  testEnv,
+  uniqueEmail,
+} from '@test/support.js';
 
 const MINUTE = 60;
 const HALF_AN_HOUR = 30 * MINUTE;
@@ -38,7 +49,18 @@ describe('places that came back', () => {
     t = await createTestApp();
     organizer = await createOrganizer(t, 'back');
     // Without the part that starts everything: only the mails go out by themselves, and a look happens when a test looks
-    const start = () => Test.createTestingModule({ imports: [ConfigModule, ClockModule, DbModule, MailModule], providers: [MailSender, PlacesBack] }).overrideProvider(ENV).useValue(testEnv()).overrideProvider(CLOCK).useValue(t.clock).overrideProvider(MailService).useValue(mail).compile();
+    const start = () =>
+      Test.createTestingModule({
+        imports: [ConfigModule, ClockModule, DbModule, MailModule],
+        providers: [MailSender, PlacesBack],
+      })
+        .overrideProvider(ENV)
+        .useValue(testEnv())
+        .overrideProvider(CLOCK)
+        .useValue(t.clock)
+        .overrideProvider(MailService)
+        .useValue(mail)
+        .compile();
     // Two, since each person hears once also when several look
     workers = await Promise.all([start(), start()]);
     sending = Promise.all(workers.map((worker) => worker.get(MailSender).run(stopping.signal)));
@@ -58,48 +80,97 @@ describe('places that came back', () => {
     await look();
     await quiet();
   };
-  const queued = (eventId: string | null = null) => ownerQuery(`select id from mail_queue where kind = 'waiter.places_back' and event_id = coalesce($1, event_id)`, [eventId]);
-  const quiet = async () => expect(await eventually(() => queued(), (left) => left.length === 0)).toEqual([]);
+  const queued = (eventId: string | null = null) =>
+    ownerQuery(
+      `select id from mail_queue where kind = 'waiter.places_back' and event_id = coalesce($1, event_id)`,
+      [eventId],
+    );
+  const quiet = async () =>
+    expect(
+      await eventually(
+        () => queued(),
+        (left) => left.length === 0,
+      ),
+    ).toEqual([]);
   /** As a look leaves it that has decided to tell all who wait for it. */
   const decided = async (eventId: string) => {
-    await ownerQuery('update ticket_waits set waits = false, told_at = $2 where event_id = $1', [eventId, t.clock.now()]);
-    await ownerQuery(`insert into mail_queue (kind, org_id, event_id, user_id, due_at) select 'waiter.places_back', org_id, event_id, user_id, $2 from ticket_waits where event_id = $1`, [eventId, t.clock.now()]);
+    await ownerQuery('update ticket_waits set waits = false, told_at = $2 where event_id = $1', [
+      eventId,
+      t.clock.now(),
+    ]);
+    await ownerQuery(
+      `insert into mail_queue (kind, org_id, event_id, user_id, due_at) select 'waiter.places_back', org_id, event_id, user_id, $2 from ticket_waits where event_id = $1`,
+      [eventId, t.clock.now()],
+    );
   };
 
   /** Every place is held by the organizer, each on its own. */
-  async function soldOut(capacity: number, event: Record<string, unknown> = {}, { priceMinor = 0 } = {}) {
-    const { event: made, venue } = await publishedEvent(organizer.api, standingClub(capacity), event, priceMinor);
+  const soldOut = async (
+    capacity: number,
+    event: Record<string, unknown> = {},
+    { priceMinor = 0 } = {},
+  ) => {
+    const { event: made, venue } = await publishedEvent(
+      organizer.api,
+      standingClub(capacity),
+      event,
+      priceMinor,
+    );
     return heldByUs(made.id, venue.sections[0]!.id, capacity);
-  }
-  async function heldByUs(eventId: string, sectionId: string, capacity: number) {
+  };
+  const heldByUs = async (eventId: string, sectionId: string, capacity: number) => {
     const made = { id: eventId };
     const hold = async () => {
-      const held = await organizer.api('POST', `/v1/events/${made.id}/holds`, { generalAdmission: [{ sectionId, quantity: 1 }] });
+      const held = await organizer.api('POST', `/v1/events/${made.id}/holds`, {
+        generalAdmission: [{ sectionId, quantity: 1 }],
+      });
       expect(held.statusCode).toBe(201);
       return held.json<{ id: string }>().id;
     };
     const holds: string[] = [];
-    for (let i = 0; i < capacity; i++) holds.push(await hold());
+    for (let i = 0; i < capacity; i++) {
+      holds.push(await hold());
+    }
     // Nothing here is about a hold that runs out by itself
-    await ownerQuery(`update holds set expires_at = expires_at + interval '30 days' where event_id = $1`, [made.id]);
+    await ownerQuery(
+      `update holds set expires_at = expires_at + interval '30 days' where event_id = $1`,
+      [made.id],
+    );
     return {
       id: made.id,
       sectionId,
       release: async (count = 1) => {
-        for (const id of holds.splice(0, count)) expect((await organizer.api('DELETE', `/v1/holds/${id}`)).statusCode).toBeLessThan(300);
+        for (const id of holds.splice(0, count)) {
+          expect((await organizer.api('DELETE', `/v1/holds/${id}`)).statusCode).toBeLessThan(300);
+        }
       },
       holdAgain: async () => {
         holds.push(await hold());
-        await ownerQuery(`update holds set expires_at = expires_at + interval '30 days' where id = $1`, [holds.at(-1)]);
+        await ownerQuery(
+          `update holds set expires_at = expires_at + interval '30 days' where id = $1`,
+          [holds.at(-1)],
+        );
       },
       /** One of them is not kept any more, and has not been let go either. */
-      runOut: () => ownerQuery('update holds set expires_at = $2 where id = $1', [holds.shift(), t.clock.now()]),
+      runOut: () =>
+        ownerQuery('update holds set expires_at = $2 where id = $1', [
+          holds.shift(),
+          t.clock.now(),
+        ]),
       holdFor: async ({ client }: Waiter) => {
-        const held = await client.request('POST', `/v1/store/${organizer.slug}/events/${made.id}/holds`, { body: { generalAdmission: [{ sectionId, quantity: 1 }] } });
+        const held = await client.request(
+          'POST',
+          `/v1/store/${organizer.slug}/events/${made.id}/holds`,
+          { body: { generalAdmission: [{ sectionId, quantity: 1 }] } },
+        );
         expect(held.statusCode).toBe(201);
         return held.json<{ id: string }>().id;
       },
-      buyFor: async ({ client }: Waiter, holdId: string) => expect((await client.request('POST', `/v1/store/${organizer.slug}/holds/${holdId}/claim`)).statusCode).toBeLessThan(300),
+      buyFor: async ({ client }: Waiter, holdId: string) =>
+        expect(
+          (await client.request('POST', `/v1/store/${organizer.slug}/holds/${holdId}/claim`))
+            .statusCode,
+        ).toBeLessThan(300),
       wait: async (count: number): Promise<Waiter[]> => {
         const people: Waiter[] = [];
         for (let i = 0; i < count; i++) {
@@ -111,12 +182,16 @@ describe('places that came back', () => {
         return people;
       },
     };
-  }
-  const ask = async ({ client }: Waiter, eventId: string) => expect((await client.request('PUT', `/v1/account/waits/${eventId}`)).statusCode).toBe(204);
-  const stop = async ({ client }: Waiter, eventId: string) => expect((await client.request('DELETE', `/v1/account/waits/${eventId}`)).statusCode).toBe(204);
+  };
+  const ask = async ({ client }: Waiter, eventId: string) =>
+    expect((await client.request('PUT', `/v1/account/waits/${eventId}`)).statusCode).toBe(204);
+  const stop = async ({ client }: Waiter, eventId: string) =>
+    expect((await client.request('DELETE', `/v1/account/waits/${eventId}`)).statusCode).toBe(204);
   /** How often each of them has heard. */
-  const heard = (people: Waiter[]) => people.map(({ email }) => mail.to(email).filter((subject) => subject === SUBJECT).length);
-  const waitsOf = async ({ client }: Waiter) => (await client.request('GET', '/v1/account/wishes')).json<{ waits: string[] }>().waits;
+  const heard = (people: Waiter[]) =>
+    people.map(({ email }) => mail.to(email).filter((subject) => subject === SUBJECT).length);
+  const waitsOf = async ({ client }: Waiter) =>
+    (await client.request('GET', '/v1/account/wishes')).json<{ waits: string[] }>().waits;
 
   it('are told to as many people as there are places, in the order they asked, and the next ones hear when nobody took them', async () => {
     const show = await soldOut(3);
@@ -135,10 +210,15 @@ describe('places that came back', () => {
     await watch();
     expect(heard(people)).toEqual([1, 1, 1, 0]);
 
-    const letter = mail.sent.find(({ to, subject }) => to === people[0]!.email && subject === SUBJECT)!;
+    const letter = mail.sent.find(
+      ({ to, subject }) => to === people[0]!.email && subject === SUBJECT,
+    )!;
     expect(letter.text).toContain(`/${organizer.slug}/events/${show.id}`);
     const [, code] = letter.text.match(/\/tickets\/stop#(\S+)/)!;
-    expect((await t.http.inject({ method: 'POST', url: '/v1/account/waits/stop', payload: { code } })).statusCode).toBe(204);
+    expect(
+      (await t.http.inject({ method: 'POST', url: '/v1/account/waits/stop', payload: { code } }))
+        .statusCode,
+    ).toBe(204);
     expect(await waitsOf(people[0]!)).toEqual([]);
     expect(await waitsOf(people[1]!)).toEqual([show.id]);
   });
@@ -265,16 +345,28 @@ describe('places that came back', () => {
     await quiet();
     expect(heard(people)).toEqual([0, 0]);
     // One place is still free, and who only held one still has their turn
-    await ownerQuery(`update holds set expires_at = $2 where event_id = $1 and status = 'active' and buyer_id is not null`, [show.id, t.clock.now()]);
+    await ownerQuery(
+      `update holds set expires_at = $2 where event_id = $1 and status = 'active' and buyer_id is not null`,
+      [show.id, t.clock.now()],
+    );
     await watch();
     expect(heard(people)).toEqual([1, 0]);
   });
 
   it('are places of the date that people wait for, which may sell only a part of its venue, and not those of a pass', async () => {
-    const venue = (await organizer.api('POST', '/v1/venues', standingClub(10))).json<VenueResponse>();
+    const venue = (
+      await organizer.api('POST', '/v1/venues', standingClub(10))
+    ).json<VenueResponse>();
     const sectionId = venue.sections[0]!.id;
     const make = async (more: Record<string, unknown>) => {
-      const made = await organizer.api('POST', '/v1/events', { venueId: venue.id, name: 'Opening Night', ticketTypes: [{ name: 'Floor', priceMinor: 0, currency: 'INR', sectionIds: [sectionId] }], sectionLimits: [{ sectionId, places: 1 }], startsAt: '2030-01-15T14:30:00.000Z', ...more });
+      const made = await organizer.api('POST', '/v1/events', {
+        venueId: venue.id,
+        name: 'Opening Night',
+        ticketTypes: [{ name: 'Floor', priceMinor: 0, currency: 'INR', sectionIds: [sectionId] }],
+        sectionLimits: [{ sectionId, places: 1 }],
+        startsAt: '2030-01-15T14:30:00.000Z',
+        ...more,
+      });
       expect(made.statusCode).toBe(201);
       const { id } = made.json<{ id: string }>();
       expect((await organizer.api('POST', `/v1/events/${id}/publish`)).statusCode).toBe(200);
@@ -299,9 +391,17 @@ describe('places that came back', () => {
     await watch();
     expect([heard(one), heard(two)]).toEqual([[0], [0]]);
     await ranOut.runOut();
-    const [sale] = await ownerQuery<{ id: string }>('select id from bookings where event_id = $1', [refunded.id]);
+    const [sale] = await ownerQuery<{ id: string }>('select id from bookings where event_id = $1', [
+      refunded.id,
+    ]);
     // What a refund does with the places
-    expect(await t.app.get(TenantDb).withTenant(organizer.orgId, (tx) => t.app.get(BookingsService).cancelBooking(tx, sale!.id))).toBe(true);
+    expect(
+      await t.app
+        .get(TenantDb)
+        .withTenant(organizer.orgId, (tx) =>
+          t.app.get(BookingsService).cancelBooking(tx, sale!.id),
+        ),
+    ).toBe(true);
     await watch();
     expect([heard(one), heard(two)]).toEqual([[1], [1]]);
   });
@@ -317,15 +417,20 @@ describe('places that came back', () => {
     // Not even written down: the sender would find them closed too
     expect(await queued(show.id)).toEqual([]);
     expect(await waitsOf(people[0]!)).toEqual([show.id]);
-    expect((await organizer.api('POST', `/v1/events/${show.id}/reopen`)).statusCode).toBeLessThan(300);
+    expect((await organizer.api('POST', `/v1/events/${show.id}/reopen`)).statusCode).toBeLessThan(
+      300,
+    );
     await watch();
     expect(heard(people)).toEqual([1]);
   });
 
   it('are nothing that anybody waits for once the event is over, whether they had stopped or not', async () => {
-    const show = await soldOut(1, { startsAt: new Date(t.clock.now().getTime() + 5 * 60 * MINUTE * 1000).toISOString() });
+    const show = await soldOut(1, {
+      startsAt: new Date(t.clock.now().getTime() + 5 * 60 * MINUTE * 1000).toISOString(),
+    });
     const [stops] = (await show.wait(1)) as [Waiter];
-    const rows = () => ownerQuery('select user_id from ticket_waits where event_id = $1', [show.id]);
+    const rows = () =>
+      ownerQuery('select user_id from ticket_waits where event_id = $1', [show.id]);
     await stop(stops, show.id);
     await look();
     expect(await rows()).toHaveLength(1);
@@ -337,7 +442,9 @@ describe('places that came back', () => {
   it('are nothing that anybody waits for once the event is cancelled', async () => {
     const show = await soldOut(1);
     const people = await show.wait(1);
-    expect((await organizer.owner.request('POST', `/v1/events/${show.id}/cancel`)).statusCode).toBe(202);
+    expect((await organizer.owner.request('POST', `/v1/events/${show.id}/cancel`)).statusCode).toBe(
+      202,
+    );
     await show.release();
     await watch();
     expect(heard(people)).toEqual([0]);

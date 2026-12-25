@@ -4,7 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { publishedEvent, standingClub } from '@test/fixtures.js';
-import { createOrganizer, createTestApp, type Organizer, signInWithCode, type TestApp } from '@test/support.js';
+import {
+  createOrganizer,
+  createTestApp,
+  type Organizer,
+  signInWithCode,
+  type TestApp,
+} from '@test/support.js';
 
 /**
  * Model-based test: fast-check runs random sequences of place / confirm / release / clock jumps against the real API.
@@ -17,7 +23,14 @@ const tinyHall = {
   name: 'Tiny Hall',
   timezone: 'Asia/Kolkata',
   sections: [
-    { name: 'Seats', kind: 'reserved', rows: [{ label: 'A', seats: 3 }, { label: 'B', seats: 3 }] },
+    {
+      name: 'Seats',
+      kind: 'reserved',
+      rows: [
+        { label: 'A', seats: 3 },
+        { label: 'B', seats: 3 },
+      ],
+    },
     { name: 'Standing', kind: 'general_admission', capacity: STANDING_CAPACITY },
   ],
 };
@@ -49,25 +62,35 @@ class Model {
   }
 
   isSeatFree(seatId: string): boolean {
-    if (this.soldSeats.has(seatId)) return false;
+    if (this.soldSeats.has(seatId)) {
+      return false;
+    }
     const holder = this.seatHolder.get(seatId);
     return holder === undefined || !this.isLive(holder);
   }
 
   /** Expired holds keep their standing places until they are reclaimed or released. */
   standingAvailable(): number {
-    const held = this.holds.filter((hold) => hold.status === 'active').reduce((sum, hold) => sum + hold.standing, 0);
+    const held = this.holds
+      .filter((hold) => hold.status === 'active')
+      .reduce((sum, hold) => sum + hold.standing, 0);
     return STANDING_CAPACITY - this.standingSold - held;
   }
 
   free(hold: ModelHold, status: HoldStatus): void {
-    for (const [seatId, holder] of this.seatHolder) if (holder === hold) this.seatHolder.delete(seatId);
+    for (const [seatId, holder] of this.seatHolder) {
+      if (holder === hold) {
+        this.seatHolder.delete(seatId);
+      }
+    }
     hold.status = status;
   }
 
   reclaimExpired(): number {
     const expired = this.holds.filter((hold) => hold.status === 'active' && !this.isLive(hold));
-    for (const hold of expired) this.free(hold, 'expired');
+    for (const hold of expired) {
+      this.free(hold, 'expired');
+    }
     return expired.length;
   }
 }
@@ -92,30 +115,47 @@ class PlaceHold implements fc.AsyncCommand<Model, Real> {
     const seatIds = this.seatIndexes.map((index) => model.seatIds[index] ?? '');
     const body = {
       seatIds,
-      generalAdmission: this.standing > 0 ? [{ sectionId: real.sectionId, quantity: this.standing }] : [],
+      generalAdmission:
+        this.standing > 0 ? [{ sectionId: real.sectionId, quantity: this.standing }] : [],
     };
     const res = await real.api('POST', `/v1/events/${real.eventId}/holds`, body);
 
     const expected = predictPlace(model, seatIds, this.standing);
     assert.equal(res.statusCode === 201 ? 'created' : res.json<{ code: string }>().code, expected);
-    if (expected !== 'created') return;
+    if (expected !== 'created') {
+      return;
+    }
 
     const created = res.json<{ id: string; expiresAt: string }>();
-    const hold: ModelHold = { id: created.id, seatIds, standing: this.standing, status: 'active', expiresAt: Date.parse(created.expiresAt) };
+    const hold: ModelHold = {
+      id: created.id,
+      seatIds,
+      standing: this.standing,
+      status: 'active',
+      expiresAt: Date.parse(created.expiresAt),
+    };
     model.holds.push(hold);
-    for (const seatId of seatIds) model.seatHolder.set(seatId, hold);
+    for (const seatId of seatIds) {
+      model.seatHolder.set(seatId, hold);
+    }
   }
 
   toString = () => `place(seats ${this.seatIndexes.join(',') || '-'}, standing ${this.standing})`;
 }
 
-function predictPlace(model: Model, seatIds: string[], standing: number): string {
-  if (!seatIds.every((seatId) => model.isSeatFree(seatId))) return 'hold.seats_unavailable';
-  if (standing <= model.standingAvailable()) return 'created';
+const predictPlace = (model: Model, seatIds: string[], standing: number): string => {
+  if (!seatIds.every((seatId) => model.isSeatFree(seatId))) {
+    return 'hold.seats_unavailable';
+  }
+  if (standing <= model.standingAvailable()) {
+    return 'created';
+  }
   // Looks sold out: the service takes back expired holds and tries once more.
-  if (model.reclaimExpired() === 0) return 'hold.sold_out';
+  if (model.reclaimExpired() === 0) {
+    return 'hold.sold_out';
+  }
   return standing <= model.standingAvailable() ? 'created' : 'hold.sold_out';
-}
+};
 
 class ConfirmHold implements fc.AsyncCommand<Model, Real> {
   constructor(readonly pick: number) {}
@@ -128,13 +168,24 @@ class ConfirmHold implements fc.AsyncCommand<Model, Real> {
 
     let expected = 'hold.not_active';
     // Confirmed again, it answers the same booking and sells nothing
-    if (hold.status === 'confirmed') expected = 'confirmed';
-    if (hold.status === 'active') expected = model.isLive(hold) ? 'confirmed' : 'hold.expired';
-    assert.equal(res.statusCode === 200 ? 'confirmed' : res.json<{ code: string }>().code, expected);
-    if (expected !== 'confirmed' || hold.status === 'confirmed') return;
+    if (hold.status === 'confirmed') {
+      expected = 'confirmed';
+    }
+    if (hold.status === 'active') {
+      expected = model.isLive(hold) ? 'confirmed' : 'hold.expired';
+    }
+    assert.equal(
+      res.statusCode === 200 ? 'confirmed' : res.json<{ code: string }>().code,
+      expected,
+    );
+    if (expected !== 'confirmed' || hold.status === 'confirmed') {
+      return;
+    }
 
     for (const [seatId, holder] of model.seatHolder) {
-      if (holder !== hold) continue;
+      if (holder !== hold) {
+        continue;
+      }
       model.seatHolder.delete(seatId);
       model.soldSeats.add(seatId);
     }
@@ -156,7 +207,9 @@ class ReleaseHold implements fc.AsyncCommand<Model, Real> {
 
     const expected = hold.status === 'confirmed' ? 'hold.already_confirmed' : 'released';
     assert.equal(res.statusCode === 204 ? 'released' : res.json<{ code: string }>().code, expected);
-    if (hold.status === 'active') model.free(hold, 'released');
+    if (hold.status === 'active') {
+      model.free(hold, 'released');
+    }
   }
 
   toString = () => `release(#${this.pick})`;
@@ -175,18 +228,27 @@ class AdvanceClock implements fc.AsyncCommand<Model, Real> {
   toString = () => `advance(${this.seconds}s)`;
 }
 
-async function assertMatchesModel(model: Model, real: Real): Promise<void> {
-  const seats = await real.api('GET', `/v1/events/${real.eventId}/seats?sectionId=${real.seatSectionId}`);
-  const actual = Object.fromEntries(seats.json<{ seats: { seatId: string; available: boolean }[] }>().seats.map((s) => [s.seatId, s.available]));
-  const expected = Object.fromEntries(model.seatIds.map((seatId) => [seatId, model.isSeatFree(seatId)]));
+const assertMatchesModel = async (model: Model, real: Real): Promise<void> => {
+  const seats = await real.api(
+    'GET',
+    `/v1/events/${real.eventId}/seats?sectionId=${real.seatSectionId}`,
+  );
+  const actual = Object.fromEntries(
+    seats
+      .json<{ seats: { seatId: string; available: boolean }[] }>()
+      .seats.map((s) => [s.seatId, s.available]),
+  );
+  const expected = Object.fromEntries(
+    model.seatIds.map((seatId) => [seatId, model.isSeatFree(seatId)]),
+  );
   assert.deepEqual(actual, expected);
 
   const availability = await real.api('GET', `/v1/events/${real.eventId}/availability`);
-  const standing = availability.json<{ sections: { sectionId: string; available: number }[] }>().sections.find(
-    (section) => section.sectionId === real.sectionId,
-  );
+  const standing = availability
+    .json<{ sections: { sectionId: string; available: number }[] }>()
+    .sections.find((section) => section.sectionId === real.sectionId);
   assert.equal(standing?.available, model.standingAvailable());
-}
+};
 
 /** Runs the command, then checks the whole system still matches the model. */
 const checkedAfter = (command: fc.AsyncCommand<Model, Real>): fc.AsyncCommand<Model, Real> => ({
@@ -212,7 +274,10 @@ describe('inventory model-based property test', () => {
   const commands = fc.commands(
     [
       fc
-        .record({ seats: fc.uniqueArray(fc.integer({ min: 0, max: 5 }), { maxLength: 3 }), standing: fc.integer({ min: 0, max: 4 }) })
+        .record({
+          seats: fc.uniqueArray(fc.integer({ min: 0, max: 5 }), { maxLength: 3 }),
+          standing: fc.integer({ min: 0, max: 4 }),
+        })
         .filter((pick) => pick.seats.length + pick.standing > 0)
         .map((pick) => new PlaceHold(pick.seats, pick.standing)),
       fc.nat(30).map((pick) => new ConfirmHold(pick)),
@@ -227,8 +292,13 @@ describe('inventory model-based property test', () => {
       fc.asyncProperty(commands, async (sequence) => {
         const { event, venue } = await publishedEvent(organizer.api, tinyHall);
         const [seatSection, standingSection] = venue.sections;
-        const seats = await organizer.api('GET', `/v1/events/${event.id}/seats?sectionId=${seatSection?.id}`);
-        const seatIds = seats.json<{ seats: { seatId: string }[] }>().seats.map((seat) => seat.seatId);
+        const seats = await organizer.api(
+          'GET',
+          `/v1/events/${event.id}/seats?sectionId=${seatSection?.id}`,
+        );
+        const seatIds = seats
+          .json<{ seats: { seatId: string }[] }>()
+          .seats.map((seat) => seat.seatId);
 
         let advanced = 0;
         const real: Real = {
@@ -258,25 +328,46 @@ describe('inventory model-based property test', () => {
     const buyer = await signInWithCode(testApp);
     const store = `/v1/store/${organizer.slug}`;
     // A number is a hold of that many tickets. Without a size fast-check stops at about ten steps, too few to reach a limit
-    const steps = fc.array(fc.oneof(fc.integer({ min: 1, max: 3 }), fc.constantFrom('buy', 'let go', 'run out', 'refund')), { maxLength: 40, size: 'max' });
+    const steps = fc.array(
+      fc.oneof(
+        fc.integer({ min: 1, max: 3 }),
+        fc.constantFrom('buy', 'let go', 'run out', 'refund'),
+      ),
+      { maxLength: 40, size: 'max' },
+    );
     const run = fc.assert(
       fc.asyncProperty(steps, async (sequence) => {
-        const { event, venue } = await publishedEvent(organizer.api, standingClub(100), { holdTtlSeconds: 60, maxTicketsPerHold: 3, maxTicketsPerPerson: LIMIT }, 0);
+        const { event, venue } = await publishedEvent(
+          organizer.api,
+          standingClub(100),
+          { holdTtlSeconds: 60, maxTicketsPerHold: 3, maxTicketsPerPerson: LIMIT },
+          0,
+        );
         const bought: { bookingId: string; tickets: number }[] = [];
         let held: { id: string; tickets: number } | null = null;
         let [unpaid, advanced] = [0, 0];
         for (const step of sequence) {
           switch (step) {
             case 'buy':
-              if (!held) break;
-              bought.push({ bookingId: (await buyer.request('POST', `${store}/holds/${held.id}/claim`)).json<{ id: string }>().id, tickets: held.tickets });
+              if (!held) {
+                break;
+              }
+              bought.push({
+                bookingId: (await buyer.request('POST', `${store}/holds/${held.id}/claim`)).json<{
+                  id: string;
+                }>().id,
+                tickets: held.tickets,
+              });
               held = null;
               break;
             case 'let go':
             case 'run out':
-              if (!held) break;
-              if (step === 'let go') await buyer.request('DELETE', `${store}/holds/${held.id}`);
-              else {
+              if (!held) {
+                break;
+              }
+              if (step === 'let go') {
+                await buyer.request('DELETE', `${store}/holds/${held.id}`);
+              } else {
                 testApp.clock.advance(61);
                 advanced += 61;
               }
@@ -285,19 +376,33 @@ describe('inventory model-based property test', () => {
               break;
             case 'refund': {
               const last = bought.pop();
-              if (last) await testApp.app.get(TenantDb).withTenant(organizer.orgId, (tx) => testApp.app.get(BookingsService).cancelBooking(tx, last.bookingId));
+              if (last) {
+                await testApp.app
+                  .get(TenantDb)
+                  .withTenant(organizer.orgId, (tx) =>
+                    testApp.app.get(BookingsService).cancelBooking(tx, last.bookingId),
+                  );
+              }
               break;
             }
             default: {
-              const res = await buyer.request('POST', `${store}/events/${event.id}/holds`, { body: { generalAdmission: [{ sectionId: venue.sections[0]?.id, quantity: step }] } });
+              const res = await buyer.request('POST', `${store}/events/${event.id}/holds`, {
+                body: { generalAdmission: [{ sectionId: venue.sections[0]?.id, quantity: step }] },
+              });
               const { id = '', code = 'created' } = res.json<{ id?: string; code?: string }>();
               const tickets = bought.reduce((sum, booking) => sum + booking.tickets, 0);
               let expected = 'created';
-              if (held) expected = 'hold.already_active';
-              else if (tickets + step > LIMIT) expected = 'hold.person_limit';
-              else if (unpaid >= 10) expected = 'hold.too_many_unpaid';
+              if (held) {
+                expected = 'hold.already_active';
+              } else if (tickets + step > LIMIT) {
+                expected = 'hold.person_limit';
+              } else if (unpaid >= 10) {
+                expected = 'hold.too_many_unpaid';
+              }
               assert.equal(code, expected);
-              if (code === 'created') held = { id, tickets: step };
+              if (code === 'created') {
+                held = { id, tickets: step };
+              }
             }
           }
         }

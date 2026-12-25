@@ -1,5 +1,5 @@
-import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
+import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { Language } from '../constants/languages.ts';
 import type { ExploreState } from '../constants/trust.ts';
 import type { Picture } from './media.ts';
@@ -38,7 +38,14 @@ export interface VenueDetails {
   stage: Stage | null;
   createdAt: Date;
   /** Standing sections have no rows. */
-  sections: { id: string; name: string; kind: SectionKind; capacity: number; placement: Placement | null; rows: { label: string; seats: number }[] }[];
+  sections: {
+    id: string;
+    name: string;
+    kind: SectionKind;
+    capacity: number;
+    placement: Placement | null;
+    rows: { label: string; seats: number }[];
+  }[];
   /** In the order they were given. A section belongs to one gate at most. */
   gates: (Gate & { id: string; sectionIds: string[] })[];
 }

@@ -1,13 +1,22 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
-import type { EventSetup } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  EVENT_ERROR,
+  EVENT_STATUS,
+  type EventSetup,
+  PERMISSION,
+} from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import { MAIL_KIND } from '@/common/constants/mails.js';
+import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { waitBriefly } from '@/common/db/lock-wait.js';
 import { events } from '@/common/db/schema/index.js';
 import { besideIn, passesFor } from '@/common/db/series-beside.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { queueMailToHolders } from '@/common/mail/queue-mail.js';
+import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { assertNotOver, assertPublished } from '@/modules/catalog/domain/event-rules.js';
@@ -30,12 +39,16 @@ export class CancellationsService {
   /** Ends its sales now, and gives every order back in the background. Asked again, it only makes sure that this is under way. */
   async cancel(principal: Principal, eventId: string): Promise<EventSetup> {
     // One call sends back all the money of an event and cannot be undone, so a key that has leaked must not be able to make it
-    if (principal.kind === 'api_key') {
-      throw new ForbiddenException({ statusCode: 403, code: 'event.cancel_needs_person', message: 'An API key cannot cancel an event. Someone on the team has to sign in and do it.' });
+    if (principal.kind === PRINCIPAL_KIND.API_KEY) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: EVENT_ERROR.CANCEL_NEEDS_PERSON,
+        message: 'An API key cannot cancel an event. Someone on the team has to sign in and do it.',
+      });
     }
     // It ends an event and sends money back, so it takes both: today that is an owner or an admin
-    assertCan(principal, 'catalog.write');
-    assertCan(principal, 'order.refund');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
+    assertCan(principal, PERMISSION.ORDER_REFUND);
     const { orgId } = principal;
     const setup = await this.tenantDb.withTenant(orgId, async (tx) => {
       // The series too: of two people who cancel its last two dates, the second has to see what the first did. It does not wait for the
@@ -46,15 +59,25 @@ export class CancellationsService {
         const beside = await besideIn(tx, event);
         assertPublished(event.status);
         assertNotOver(event.isPass ? lastOf([event, ...beside]) : event, now);
-        if (!event.isPass) assertPassGoesFirst(beside);
+        if (!event.isPass) {
+          assertPassGoesFirst(beside);
+        }
         // Kataar may have stopped it, and lifting the stop must not open its sales again
         const statusBeforeStop = sql`case when ${events.statusBeforeStop} is not null then 'closed'::event_status end`;
-        await tx.update(events).set({ status: 'closed', cancelledAt: now, statusBeforeStop }).where(eq(events.id, eventId));
-        await this.setups.record(tx, principal, 'event.cancelled', eventId);
+        await tx
+          .update(events)
+          .set({ status: EVENT_STATUS.CLOSED, cancelledAt: now, statusBeforeStop })
+          .where(eq(events.id, eventId));
+        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_CANCELLED, eventId);
         if (!event.isPass) {
           // It does wait for orders of a pass for all dates, since nobody else tells their buyers. Whoever has a ticket for this date hears of it with their money
           await waitBriefly(tx);
-          await queueMailToHolders(tx, now, { kind: 'holder.date_cancelled', orgId, eventId, buyersOf: await passesFor(tx, event) });
+          await queueMailToHolders(tx, now, {
+            kind: MAIL_KIND.HOLDER_DATE_CANCELLED,
+            orgId,
+            eventId,
+            buyersOf: await passesFor(tx, event),
+          });
         }
       }
       return this.setups.find(tx, eventId);

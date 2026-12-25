@@ -7,19 +7,10 @@ import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place'
 import { aboutProblem } from '@/modules/shows/helpers/event-form';
 import { descriptionSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-
-interface Props {
-  /** The event's name. */
-  name: string;
-  text: string | null;
-  mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
-  onSave(words: string): Promise<unknown>;
-}
+import type { AboutPanelProps } from '@/modules/shows/types/components';
 
 /** What buyers read about an event, which can be put better at any time. */
-export function AboutPanel({ name, text, mayChange, asked, onSave }: Props) {
+export const AboutPanel = ({ name, text, mayChange, asked, onSave }: AboutPanelProps) => {
   // Null while nobody is writing
   const [words, setWords] = useState<string | null>(null);
   const { busy, error, run, clearError } = useAction();
@@ -31,9 +22,19 @@ export function AboutPanel({ name, text, mayChange, asked, onSave }: Props) {
     return (
       <Panel
         title="About"
-        aside={mayChange && <ChangeButton ref={opener} what="what buyers read about this event" onClick={open} />}
+        aside={
+          mayChange && (
+            <ChangeButton ref={opener} what="what buyers read about this event" onClick={open} />
+          )
+        }
       >
-        {text ? <p className="border-t border-line pt-4 break-words whitespace-pre-line">{text}</p> : <NothingYet title="No description yet">{mayChange && 'A few lines help people decide.'}</NothingYet>}
+        {text ? (
+          <p className="border-t border-line pt-4 break-words whitespace-pre-line">{text}</p>
+        ) : (
+          <NothingYet title="No description yet">
+            {mayChange && 'A few lines help people decide.'}
+          </NothingYet>
+        )}
       </Panel>
     );
   }
@@ -50,7 +51,9 @@ export function AboutPanel({ name, text, mayChange, asked, onSave }: Props) {
         className="grid gap-4 border-t border-line pt-4"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (await run(() => onSave(words), descriptionSaved(name))) stop();
+          if (await run(() => onSave(words), descriptionSaved(name))) {
+            stop();
+          }
         }}
       >
         <AboutField value={words} error={tooLong ?? error} onChange={setWords} />
@@ -58,4 +61,4 @@ export function AboutPanel({ name, text, mayChange, asked, onSave }: Props) {
       </form>
     </Panel>
   );
-}
+};

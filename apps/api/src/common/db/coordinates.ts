@@ -6,4 +6,7 @@ export const coordinatesOf = ({ latitude, longitude }: Record<keyof Coordinates,
   sql<Coordinates | null>`case when ${latitude} is not null then json_build_object('latitude', ${latitude}, 'longitude', ${longitude}) end`;
 
 /** The other way round, as columns. */
-export const pointColumns = (point: Coordinates | null | undefined) => ({ latitude: point?.latitude ?? null, longitude: point?.longitude ?? null });
+export const pointColumns = (point: Coordinates | null | undefined) => ({
+  latitude: point?.latitude ?? null,
+  longitude: point?.longitude ?? null,
+});

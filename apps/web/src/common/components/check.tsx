@@ -1,24 +1,21 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { CheckNeeded } from '@kataar/shared';
 import { Button } from '@/common/components/button';
-import '@/common/components/controls.css';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { checkLeft } from '@/common/helpers/check';
 import { solveTurnstile } from '@/common/services/turnstile';
-
-export interface CheckProps {
-  needed: CheckNeeded;
-  onSolved(token: string): void;
-  onUnsolved(why: Error): void;
-}
+import type { CheckProps } from '@/common/types/components';
+import '@/common/components/controls.css';
 
 /** The check for bots. It works unseen, and turns into a dialog only when it wants something of this person: over the seats, too. */
-export function Check({ needed, onSolved, onUnsolved }: CheckProps) {
+export const Check = ({ needed, onSolved, onUnsolved }: CheckProps) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [asks, setAsks] = useState(false);
   useEffect(() => {
-    if (asks) dialog.current?.showModal();
+    if (asks) {
+      dialog.current?.showModal();
+    }
   }, [asks]);
   useEffect(() => {
     const leaving = new AbortController();
@@ -52,11 +49,11 @@ export function Check({ needed, onSolved, onUnsolved }: CheckProps) {
         </p>
         <div ref={container} className="min-h-[65px] max-[22rem]:-mx-3" />
         <div className="ask-answers">
-          <Button tone="quiet" onClick={leave}>
+          <Button tone={BUTTON_TONE.QUIET} onClick={leave}>
             Not now
           </Button>
         </div>
       </div>
     </dialog>
   );
-}
+};

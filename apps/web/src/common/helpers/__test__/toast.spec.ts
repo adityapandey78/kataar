@@ -1,5 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { allToasts, bringBack, dismiss, forgetToasts, handOver, putAway, secondsFor, takeHandedOver, toast, toastFailed, undo, withdraw } from '@/common/helpers/toast';
+import {
+  allToasts,
+  bringBack,
+  dismiss,
+  forgetToasts,
+  handOver,
+  putAway,
+  secondsFor,
+  takeHandedOver,
+  toast,
+  toastFailed,
+  undo,
+  withdraw,
+} from '@/common/helpers/toast';
 
 const words = () => allToasts().map((one) => one.words);
 
@@ -15,9 +28,12 @@ describe('how long a toast stays', () => {
     ['Passkey added. Next time, sign in without a code.', undefined, 8],
     ['one two three four five six seven eight nine ten eleven twelve thirteen', undefined, 10],
     ['Role changed to Finance: Farah Khan', { words: 'Undo', go: '/' }, 10],
-  ])('%s', (said, way, seconds) => expect(secondsFor({ tone: 'done', words: said, way })).toBe(seconds));
+  ])('%s', (said, way, seconds) =>
+    expect(secondsFor({ tone: 'done', words: said, way })).toBe(seconds),
+  );
 
-  it('is longer for what failed', () => expect(secondsFor({ tone: 'failed', words: 'Not saved' })).toBe(15));
+  it('is longer for what failed', () =>
+    expect(secondsFor({ tone: 'failed', words: 'Not saved' })).toBe(15));
 });
 
 describe('toasts', () => {
@@ -46,19 +62,35 @@ describe('toasts', () => {
   });
 
   it('says how undoing goes on the same slip, which its old clock can no longer close', async () => {
-    toast('Role changed to Admin: Farah Khan', { way: undo({ meanwhile: 'Changing it back', run: () => Promise.reject(new Error('gone')), refused: () => ({ words: 'Not undone' }) }) });
+    toast('Role changed to Admin: Farah Khan', {
+      way: undo({
+        meanwhile: 'Changing it back',
+        run: () => Promise.reject(new Error('gone')),
+        refused: () => ({ words: 'Not undone' }),
+      }),
+    });
     const [before] = allToasts();
     (before!.way!.go as (slip: typeof before) => void)(before);
-    expect(allToasts()[0]).toMatchObject({ id: before!.id, tone: 'busy', words: 'Changing it back' });
+    expect(allToasts()[0]).toMatchObject({
+      id: before!.id,
+      tone: 'busy',
+      words: 'Changing it back',
+    });
     dismiss(before!);
-    await vi.waitFor(() => expect(allToasts()[0]).toMatchObject({ id: before!.id, tone: 'failed', words: 'Not undone' }));
+    await vi.waitFor(() =>
+      expect(allToasts()[0]).toMatchObject({ id: before!.id, tone: 'failed', words: 'Not undone' }),
+    );
   });
 });
 
 describe('a page that is loaded afresh', () => {
   const kept = () => {
     const store = new Map<string, string>();
-    return { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) };
+    return {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    };
   };
 
   it('goes on with what was said just before, once', () => {
@@ -88,7 +120,10 @@ describe('a page that is loaded afresh', () => {
 
   it('leaves behind what has something to press, which would not work there', () => {
     vi.stubGlobal('sessionStorage', kept());
-    toast('Role changed to Finance: Farah Khan', { spoken: 'Undo is at the top of the page.', way: { words: 'Undo', go: () => {} } });
+    toast('Role changed to Finance: Farah Khan', {
+      spoken: 'Undo is at the top of the page.',
+      way: { words: 'Undo', go: () => {} },
+    });
     handOver();
     forgetInMemory();
     takeHandedOver();
@@ -107,6 +142,8 @@ describe('a page that is loaded afresh', () => {
   });
 
   const forgetInMemory = () => {
-    for (const one of allToasts()) dismiss(one);
+    for (const one of allToasts()) {
+      dismiss(one);
+    }
   };
 });

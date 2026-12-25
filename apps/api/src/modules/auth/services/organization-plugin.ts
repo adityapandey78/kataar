@@ -1,31 +1,38 @@
 import { tryGetCurrentAuthEndpointContext } from '@better-auth/core/context';
 import { APIError } from 'better-auth/api';
-import { organization } from 'better-auth/plugins/organization';
 import { createAccessControl } from 'better-auth/plugins/access';
+import { organization } from 'better-auth/plugins/organization';
 import { defaultStatements } from 'better-auth/plugins/organization/access';
-import { can, isOrgRole, MAX_ORGANIZATION_NAME, ORG_ROLES, type OrgRole, storeSlugProblem } from '@kataar/shared';
-import type { AuditActor, AuditEventInput } from '@/common/audit/audit.types.js';
-import type { MailMessage } from '@/common/mail/mail.service.js';
-
-interface Deps {
-  webUrl: string;
-  sendMail: (message: MailMessage) => Promise<void>;
-  audit: (orgId: string, event: AuditEventInput) => Promise<void>;
-  renamed: (orgId: string) => Promise<void>;
-  /** Undefined when they are not a member. */
-  roleOf: (userId: string, orgId: string) => Promise<string | undefined>;
-}
+import {
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
+  AUTH_ERROR,
+  can,
+  isOrgRole,
+  MAX_ORGANIZATION_NAME,
+  ORG_ROLE,
+  ORG_ROLES,
+  type OrgRole,
+  PERMISSION,
+  storeSlugProblem,
+} from '@kataar/shared';
+import type { AuditActor, AuditEventInput } from '@/common/types/audit.js';
+import type { Deps } from '@/modules/auth/types/services.js';
 
 // The API key plugin asks for its own permission on top of ours.
-const accessControl = createAccessControl({ ...defaultStatements, apiKey: ['create', 'read', 'update', 'delete'] });
+const accessControl = createAccessControl({
+  ...defaultStatements,
+  apiKey: ['create', 'read', 'update', 'delete'],
+});
 
 /** Our permissions in the library's terms, so its own routes follow the same table as ours. */
 const libraryRole = (role: OrgRole) =>
   accessControl.newRole({
-    organization: can(role, 'organization.update') ? ['update'] : [],
-    member: can(role, 'team.manage') ? ['create', 'update', 'delete'] : [],
-    invitation: can(role, 'team.manage') ? ['create', 'cancel'] : [],
-    apiKey: can(role, 'api_key.manage') ? ['create', 'read', 'update', 'delete'] : [],
+    organization: can(role, PERMISSION.ORGANIZATION_UPDATE) ? ['update'] : [],
+    member: can(role, PERMISSION.TEAM_MANAGE) ? ['create', 'update', 'delete'] : [],
+    invitation: can(role, PERMISSION.TEAM_MANAGE) ? ['create', 'cancel'] : [],
+    apiKey: can(role, PERMISSION.API_KEY_MANAGE) ? ['create', 'read', 'update', 'delete'] : [],
   });
 
 /** Organizations, their members and invitations: our roles, our limits, and an audit event for every change. */
@@ -48,97 +55,133 @@ export const organizationPlugin = ({ webUrl, sendMail, audit, renamed, roleOf }:
       beforeCreateOrganization: async ({ organization: org }) => {
         assertSettings(org);
         if (org.slug === undefined || storeSlugProblem(org.slug) !== null) {
-          throw refusal('STORE_ADDRESS_NOT_ALLOWED', 'Use 3 to 40 lowercase letters, digits and dashes. Some words are kept for Kataar.');
+          throw refusal(
+            'STORE_ADDRESS_NOT_ALLOWED',
+            'Use 3 to 40 lowercase letters, digits and dashes. Some words are kept for Kataar.',
+          );
         }
       },
       beforeUpdateOrganization: async ({ organization: org }) => {
         assertSettings(org);
-        if (org.slug !== undefined) throw refusal('STORE_ADDRESS_IS_FIXED', 'A store address cannot change: buyers already have links to it');
+        if (org.slug !== undefined) {
+          throw refusal(
+            'STORE_ADDRESS_IS_FIXED',
+            'A store address cannot change: buyers already have links to it',
+          );
+        }
       },
       beforeCreateInvitation: async ({ invitation }) => assertOneRole(invitation.role),
       // Otherwise someone about to be removed could invite a second mailbox of their own and walk back in.
       beforeAcceptInvitation: async ({ invitation, organization: org }) => {
         const inviter = await roleOf(invitation.inviterId, org.id);
-        const mayInvite = inviter !== undefined && isOrgRole(inviter) && can(inviter, 'team.manage');
-        if (!mayInvite || (invitation.role === 'owner' && inviter !== 'owner')) {
-          throw refusal('INVITATION_NOT_FOUND', 'Whoever sent this invitation may no longer give that role');
+        const mayInvite =
+          inviter !== undefined && isOrgRole(inviter) && can(inviter, PERMISSION.TEAM_MANAGE);
+        if (!mayInvite || (invitation.role === ORG_ROLE.OWNER && inviter !== ORG_ROLE.OWNER)) {
+          throw refusal(
+            AUTH_ERROR.INVITATION_NOT_FOUND,
+            'Whoever sent this invitation may no longer give that role',
+          );
         }
       },
       beforeUpdateMemberRole: async ({ newRole }) => assertOneRole(newRole),
 
       afterCreateOrganization: ({ organization: org, user }) =>
         audit(org.id, {
-          actor: { type: 'user', id: user.id },
-          action: 'organization.created',
-          target: { type: 'organization', id: org.id },
+          actor: { type: AUDIT_ACTOR_TYPE.USER, id: user.id },
+          action: AUDIT_ACTION.ORGANIZATION_CREATED,
+          target: { type: AUDIT_TARGET_TYPE.ORGANIZATION, id: org.id },
         }),
       afterUpdateOrganization: async ({ organization: org, user }) => {
-        if (!org) return;
+        if (!org) {
+          return;
+        }
         await audit(org.id, {
-          actor: { type: 'user', id: user.id },
-          action: 'organization.updated',
-          target: { type: 'organization', id: org.id },
+          actor: { type: AUDIT_ACTOR_TYPE.USER, id: user.id },
+          action: AUDIT_ACTION.ORGANIZATION_UPDATED,
+          target: { type: AUDIT_TARGET_TYPE.ORGANIZATION, id: org.id },
           metadata: { name: org.name },
         });
         await renamed(org.id);
       },
-      afterAddMember: ({ member, organization: org }) => audit(org.id, memberAdded(whoeverAsked(), member)),
-      afterAcceptInvitation: ({ member, user, organization: org }) => audit(org.id, memberAdded({ type: 'user', id: user.id }, member)),
-      afterRemoveMember: ({ member, organization: org }) => audit(org.id, memberRemoved(whoeverAsked(), member.id, member.userId)),
+      afterAddMember: ({ member, organization: org }) =>
+        audit(org.id, memberAdded(whoeverAsked(), member)),
+      afterAcceptInvitation: ({ member, user, organization: org }) =>
+        audit(org.id, memberAdded({ type: AUDIT_ACTOR_TYPE.USER, id: user.id }, member)),
+      afterRemoveMember: ({ member, organization: org }) =>
+        audit(org.id, memberRemoved(whoeverAsked(), member.id, member.userId)),
       afterUpdateMemberRole: ({ member, previousRole, organization: org }) =>
         audit(org.id, {
           actor: whoeverAsked(),
-          action: 'member.role_updated',
-          target: { type: 'member', id: member.id },
+          action: AUDIT_ACTION.MEMBER_ROLE_UPDATED,
+          target: { type: AUDIT_TARGET_TYPE.MEMBER, id: member.id },
           metadata: { userId: member.userId, from: previousRole, to: member.role },
         }),
       afterCreateInvitation: ({ invitation, inviter, organization: org }) =>
         audit(org.id, {
-          actor: { type: 'user', id: inviter.id },
-          action: 'invitation.created',
-          target: { type: 'invitation', id: invitation.id },
+          actor: { type: AUDIT_ACTOR_TYPE.USER, id: inviter.id },
+          action: AUDIT_ACTION.INVITATION_CREATED,
+          target: { type: AUDIT_TARGET_TYPE.INVITATION, id: invitation.id },
           metadata: { email: invitation.email, role: invitation.role },
         }),
       afterCancelInvitation: ({ invitation, cancelledBy, organization: org }) =>
         audit(org.id, {
-          actor: { type: 'user', id: cancelledBy.id },
-          action: 'invitation.cancelled',
-          target: { type: 'invitation', id: invitation.id },
+          actor: { type: AUDIT_ACTOR_TYPE.USER, id: cancelledBy.id },
+          action: AUDIT_ACTION.INVITATION_CANCELLED,
+          target: { type: AUDIT_TARGET_TYPE.INVITATION, id: invitation.id },
           metadata: { email: invitation.email },
         }),
     },
   });
 
-const memberAdded = (actor: AuditActor, member: { id: string; userId: string; role: string }): AuditEventInput => ({
+const memberAdded = (
+  actor: AuditActor,
+  member: { id: string; userId: string; role: string },
+): AuditEventInput => ({
   actor,
-  action: 'member.added',
-  target: { type: 'member', id: member.id },
+  action: AUDIT_ACTION.MEMBER_ADDED,
+  target: { type: AUDIT_TARGET_TYPE.MEMBER, id: member.id },
   metadata: { userId: member.userId, role: member.role },
 });
 
-export const memberRemoved = (actor: AuditActor, memberId: string, userId: string): AuditEventInput => ({
+export const memberRemoved = (
+  actor: AuditActor,
+  memberId: string,
+  userId: string,
+): AuditEventInput => ({
   actor,
-  action: 'member.removed',
-  target: { type: 'member', id: memberId },
+  action: AUDIT_ACTION.MEMBER_REMOVED,
+  target: { type: AUDIT_TARGET_TYPE.MEMBER, id: memberId },
   metadata: { userId },
 });
 
 /** The library does not tell every hook who made the request, but its request context knows. */
-function whoeverAsked(): AuditActor {
+const whoeverAsked = (): AuditActor => {
   const id = tryGetCurrentAuthEndpointContext()?.context.session?.user.id;
-  return id ? { type: 'user', id } : { type: 'system' };
-}
+  return id ? { type: AUDIT_ACTOR_TYPE.USER, id } : { type: AUDIT_ACTOR_TYPE.SYSTEM };
+};
 
 /** The library also accepts its own default roles and several at once; a person here has one of ours. */
-function assertOneRole(role: string): void {
-  if (!isOrgRole(role)) throw refusal('ROLE_NOT_FOUND', `Choose one role: ${ORG_ROLES.join(', ')}`);
-}
+const assertOneRole = (role: string): void => {
+  if (!isOrgRole(role)) {
+    throw refusal('ROLE_NOT_FOUND', `Choose one role: ${ORG_ROLES.join(', ')}`);
+  }
+};
 
-function assertSettings({ name, logo, metadata }: { name?: string; logo?: string | null; metadata?: unknown }): void {
+const assertSettings = ({
+  name,
+  logo,
+  metadata,
+}: {
+  name?: string;
+  logo?: string | null;
+  metadata?: unknown;
+}): void => {
   if (name !== undefined && (name.trim() === '' || name.length > MAX_ORGANIZATION_NAME)) {
     throw refusal('NAME_NOT_ALLOWED', `Use a name of 1 to ${MAX_ORGANIZATION_NAME} characters`);
   }
-  if (logo != null || metadata != null) throw refusal('NOT_SUPPORTED', 'Only the name can be set');
-}
+  if (logo != null || metadata != null) {
+    throw refusal('NOT_SUPPORTED', 'Only the name can be set');
+  }
+};
 
 const refusal = (code: string, message: string) => new APIError('BAD_REQUEST', { code, message });

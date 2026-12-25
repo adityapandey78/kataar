@@ -15,7 +15,7 @@ const GIVE_UP_MS = 20_000;
  * Answers a press on a link until the next page is there. On a slow connection that page's own skeleton is still on its way too.
  * Listens to the whole page, so that no link has to know about it.
  */
-export function Going() {
+export const Going = () => {
   const here = usePathname();
   const [pressed, setPressed] = useState<HTMLAnchorElement | null>(null);
   const [seen, setSeen] = useState(here);
@@ -28,17 +28,28 @@ export function Going() {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       // Whoever goes there without loading a new document has prevented that. Otherwise the browser shows it itself
-      if (!event.defaultPrevented) return;
-      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!event.defaultPrevented) {
+        return;
+      }
+      const link =
+        event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
       // A filter, or a jump within the page, answers by itself
-      if (link && link.origin === window.location.origin && link.pathname !== window.location.pathname) setPressed(link);
+      if (
+        link &&
+        link.origin === window.location.origin &&
+        link.pathname !== window.location.pathname
+      ) {
+        setPressed(link);
+      }
     };
     window.addEventListener('click', onClick);
     return () => window.removeEventListener('click', onClick);
   }, []);
 
   useEffect(() => {
-    if (!pressed) return;
+    if (!pressed) {
+      return;
+    }
     pressed.toggleAttribute('data-going', true);
     beginWait();
     const timer = setTimeout(() => setPressed(null), GIVE_UP_MS);
@@ -50,7 +61,7 @@ export function Going() {
   }, [pressed]);
 
   return <output>{pressed && <Sign />}</output>;
-}
+};
 
 /** The inks for the next sheet, on the edge of the window where a printing press has them. */
 const Sign = () =>

@@ -1,15 +1,33 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { canAnswer, holdBack, holdBackCode, listNamed, openDashboard, popupOpened, showOnSale, signInWithCode, titleWord } from '@e2e/support';
+import {
+  canAnswer,
+  holdBack,
+  holdBackCode,
+  listNamed,
+  openDashboard,
+  popupOpened,
+  showOnSale,
+  signInWithCode,
+  titleWord,
+} from '@e2e/support';
 
 // Where lists and menus open: under their control, and on a phone as a sheet from below
 
 const edges = async (thing: Locator) => {
   const { x, y, width, height } = (await thing.boundingBox())!;
-  return { left: Math.round(x), top: Math.round(y), right: Math.round(x + width), bottom: Math.round(y + height) };
+  return {
+    left: Math.round(x),
+    top: Math.round(y),
+    right: Math.round(x + width),
+    bottom: Math.round(y + height),
+  };
 };
 const panel = (page: Page) => page.locator('.drop');
 
-test('a list opens under its control, also when there is too little room for it', async ({ page, isMobile }) => {
+test('a list opens under its control, also when there is too little room for it', async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'a sheet there');
   await showOnSale();
   await page.setViewportSize({ width: 1280, height: 420 });
@@ -23,7 +41,10 @@ test('a list opens under its control, also when there is too little room for it'
   expect(list.bottom - list.top).toBeGreaterThanOrEqual(4 * 40);
 });
 
-test('the page moves up for a calendar that does not fit under its control', async ({ page, isMobile }) => {
+test('the page moves up for a calendar that does not fit under its control', async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'a sheet there');
   await page.setViewportSize({ width: 1280, height: 800 });
   await openDashboard(page, await showOnSale(), '/shows/new');
@@ -31,23 +52,33 @@ test('the page moves up for a calendar that does not fit under its control', asy
   await popupOpened(page);
   // Whole, and not made shorter with a scrollbar
   await expect(page.getByRole('grid')).toBeInViewport({ ratio: 1 });
-  expect(await panel(page).evaluate((calendar) => calendar.scrollHeight - calendar.clientHeight)).toBe(0);
+  expect(
+    await panel(page).evaluate((calendar) => calendar.scrollHeight - calendar.clientHeight),
+  ).toBe(0);
 });
 
 for (const [name, size] of [
   ['upright', { width: 390, height: 844 }],
   ['on its side', { width: 844, height: 390 }],
 ] as const) {
-  test(`on a phone ${name} lists and the account menu are sheets from below`, async ({ page, isMobile }) => {
+  test(`on a phone ${name} lists and the account menu are sheets from below`, async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(!isMobile, 'they hang under their control there');
     await page.setViewportSize(size);
     await page.goto('/sign-in');
     await signInWithCode(page);
     await page.waitForURL('/explore');
-    for (const control of [titleWord(page, 'any day'), page.getByRole('button', { name: 'Account' })]) {
+    for (const control of [
+      titleWord(page, 'any day'),
+      page.getByRole('button', { name: 'Account' }),
+    ]) {
       await control.click();
       await popupOpened(page);
-      await expect.poll(async () => edges(panel(page))).toMatchObject({ left: 0, right: size.width, bottom: size.height });
+      await expect
+        .poll(async () => edges(panel(page)))
+        .toMatchObject({ left: 0, right: size.width, bottom: size.height });
       expect((await edges(panel(page))).top).toBeGreaterThan(0);
       await page.keyboard.press('Escape');
       await expect(panel(page)).toHaveCount(0);
@@ -55,7 +86,9 @@ for (const [name, size] of [
   });
 }
 
-test('while a list is open, nothing behind it can be reached, and the keyboard goes back to its control', async ({ page }) => {
+test('while a list is open, nothing behind it can be reached, and the keyboard goes back to its control', async ({
+  page,
+}) => {
   await page.goto('/explore');
   await expect(page.getByText('Loading events')).toHaveCount(0);
   const control = titleWord(page, 'any day');
@@ -103,11 +136,11 @@ test('the list of times starts in the evening, or at the time that is chosen', a
 });
 
 /** What the server drew, and not the loading screen before it. */
-async function openExplore(page: Page) {
+const openExplore = async (page: Page) => {
   await page.goto('/explore', { waitUntil: 'commit' });
   await expect(page.getByText(/^(No events|1 event|[\d,]+ events.*first)$/)).toBeVisible();
   await expect(page.locator('[inert]')).toHaveCount(0);
-}
+};
 
 test.describe('on a slow phone, before the code of a list is there', () => {
   test('a press is remembered, and opens the list once it is', async ({ page }) => {

@@ -9,8 +9,12 @@ const event = (id: string, more: Partial<ListedEvent> = {}): ListedEvent => ({
   startsAt: '2030-01-15T14:30:00.000Z',
   endsAt: null,
   status: 'on_sale',
-  category: 'music', type: null, level: null, minAge: null,
-  salesOpenAt: null, nextTicketsAt: null,
+  category: 'music',
+  type: null,
+  level: null,
+  minAge: null,
+  salesOpenAt: null,
+  nextTicketsAt: null,
   venue: { name: 'Rang Bhavan', city: null, timezone: 'Asia/Kolkata' },
   cheapest: { priceMinor: 60_000, currency: 'INR' },
   left: 'many',
@@ -20,7 +24,11 @@ const event = (id: string, more: Partial<ListedEvent> = {}): ListedEvent => ({
 
 describe('a store page', () => {
   it('leads with the first event that still has tickets', () => {
-    const [gone, next, closed] = [event('gone', { left: 'none' }), event('next', { left: 'few' }), event('closed', { status: 'closed' })];
+    const [gone, next, closed] = [
+      event('gone', { left: 'none' }),
+      event('next', { left: 'few' }),
+      event('closed', { status: 'closed' }),
+    ];
     expect(shelvesOf([gone, closed, next])).toEqual({ lead: next, more: [gone], closed: [closed] });
   });
 

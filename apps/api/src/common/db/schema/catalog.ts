@@ -1,6 +1,40 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { EVENT_CATEGORIES, EVENT_STATUSES, type EventType, type Language, type Level, MAX_AGE, MIN_AGE, type Placement, SECTION_KINDS, type Setting, type Stage, type WeatherPlan } from '@kataar/shared';
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  doublePrecision,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import {
+  EVENT_CATEGORIES,
+  EVENT_CATEGORY,
+  EVENT_STATUS,
+  EVENT_STATUSES,
+  type EventType,
+  type Language,
+  type Level,
+  MAX_AGE,
+  MEDIA_FILE_STATUS,
+  MIN_AGE,
+  type Placement,
+  SECTION_KINDS,
+  type Setting,
+  type Stage,
+  type WeatherPlan,
+} from '@kataar/shared';
+import { PERSON_KINDS } from '@/common/constants/people.js';
 import { mediaFiles } from '@/common/db/schema/media.js';
 import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
@@ -9,14 +43,25 @@ import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rl
 // organization's data, even if application code forgets to check.
 
 /** Both or neither: half a point is nowhere. */
-const point = () => ({ latitude: doublePrecision('latitude'), longitude: doublePrecision('longitude') });
-const pointCheck = (name: string, { latitude, longitude }: Record<'latitude' | 'longitude', AnyPgColumn>) =>
-  check(name, sql`(${latitude} is null) = (${longitude} is null) and ${latitude} between -90 and 90 and ${longitude} between -180 and 180`);
+const point = () => ({
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+});
+const pointCheck = (
+  name: string,
+  { latitude, longitude }: Record<'latitude' | 'longitude', AnyPgColumn>,
+) =>
+  check(
+    name,
+    sql`(${latitude} is null) = (${longitude} is null) and ${latitude} between -90 and 90 and ${longitude} between -180 and 180`,
+  );
 
 export const venues = pgTable(
   'venues',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     name: text('name').notNull(),
     city: text('city'),
@@ -42,7 +87,9 @@ export const sectionKind = pgEnum('section_kind', SECTION_KINDS);
 export const venueGates = pgTable(
   'venue_gates',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     venueId: uuid('venue_id').notNull(),
     name: text('name').notNull(),
@@ -50,7 +97,11 @@ export const venueGates = pgTable(
     note: text('note'),
   },
   (table) => [
-    foreignKey({ name: 'venue_gates_venue_same_org_fk', columns: [table.orgId, table.venueId], foreignColumns: [venues.orgId, venues.id] }).onDelete('cascade'),
+    foreignKey({
+      name: 'venue_gates_venue_same_org_fk',
+      columns: [table.orgId, table.venueId],
+      foreignColumns: [venues.orgId, venues.id],
+    }).onDelete('cascade'),
     index('venue_gates_venue_idx').on(table.venueId),
     pointCheck('venue_gates_point_whole', table),
     tenantIsolation(table.orgId),
@@ -60,7 +111,9 @@ export const venueGates = pgTable(
 export const venueSections = pgTable(
   'venue_sections',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     venueId: uuid('venue_id')
       .notNull()
@@ -85,7 +138,9 @@ export const venueSections = pgTable(
 export const venueSeats = pgTable(
   'venue_seats',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     sectionId: uuid('section_id')
       .notNull()
@@ -103,12 +158,18 @@ export const eventStatus = pgEnum('event_status', EVENT_STATUSES);
 
 export const eventCategory = pgEnum('event_category', EVENT_CATEGORIES);
 
-const things = (name: string) => text(name).array().notNull().default(sql`'{}'`);
+const things = (name: string) =>
+  text(name)
+    .array()
+    .notNull()
+    .default(sql`'{}'`);
 
 export const events = pgTable(
   'events',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     /**
      * The same for all dates of a series: the id of the date it was made from. No foreign key, because that one can be deleted as a draft,
@@ -132,7 +193,7 @@ export const events = pgTable(
     videoWords: text('video_words'),
     description: text('description'),
     /** Follows from the type when there is one, and is stored so that lists can ask for it. */
-    category: eventCategory('category').notNull().default('other'),
+    category: eventCategory('category').notNull().default(EVENT_CATEGORY.OTHER),
     /** Text and not an enum, so that a new type needs no migration. Null: it never said, or none of ours fits. */
     type: text('type').$type<EventType>(),
     /** What its organizer calls it when no type fits. Never shown to buyers. */
@@ -141,10 +202,17 @@ export const events = pgTable(
     minAge: integer('min_age'),
     /** Its organizer has said that everybody may come. An age that was said later counts more. */
     allAges: boolean('all_ages').notNull().default(false),
-    languages: text('languages').array().$type<Language[]>().notNull().default(sql`'{}'`),
+    languages: text('languages')
+      .array()
+      .$type<Language[]>()
+      .notNull()
+      .default(sql`'{}'`),
     terms: text('terms'),
     /** From `event_people`, in the same transaction: Explore finds events by them, and only by them, without reading that table. */
-    performerNames: text('performer_names').array().notNull().default(sql`'{}'`),
+    performerNames: text('performer_names')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     // What `Visit` says of each. Text like the type, so that a new word needs no migration
     level: text('level').$type<Level>(),
     included: things('included'),
@@ -161,7 +229,7 @@ export const events = pgTable(
     endIsGuess: boolean('end_is_guess').notNull().default(false),
     /** When people may come in. */
     doorsAt: timestamp('doors_at', { withTimezone: true }),
-    status: eventStatus('status').notNull().default('draft'),
+    status: eventStatus('status').notNull().default(EVENT_STATUS.DRAFT),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
     maxTicketsPerHold: integer('max_tickets_per_hold').notNull(),
     /** For all orders of one buyer together. Null: no limit. */
@@ -188,11 +256,19 @@ export const events = pgTable(
   (table) => [
     index('events_org_idx').on(table.orgId),
     // By the end of sales, so that Explore passes over everything that was sold before
-    index('events_selling_idx').on(sql`coalesce(${table.salesEndAt}, ${table.startsAt})`).where(sql`${table.status} = 'on_sale'`),
+    index('events_selling_idx')
+      .on(sql`coalesce(${table.salesEndAt}, ${table.startsAt})`)
+      .where(sql`${table.status} = 'on_sale'`),
     index('events_venue_idx').on(table.venueId),
-    index('events_series_idx').on(table.seriesId, table.startsAt).where(sql`${table.seriesId} is not null`),
-    index('events_poster_idx').on(table.posterId).where(sql`${table.posterId} is not null`),
-    index('events_video_idx').on(table.videoId).where(sql`${table.videoId} is not null`),
+    index('events_series_idx')
+      .on(table.seriesId, table.startsAt)
+      .where(sql`${table.seriesId} is not null`),
+    index('events_poster_idx')
+      .on(table.posterId)
+      .where(sql`${table.posterId} is not null`),
+    index('events_video_idx')
+      .on(table.videoId)
+      .where(sql`${table.videoId} is not null`),
     unique('events_org_id_unique').on(table.orgId, table.id),
     foreignKey({
       name: 'events_venue_same_org_fk',
@@ -209,22 +285,46 @@ export const events = pgTable(
       columns: [table.orgId, table.videoId],
       foreignColumns: [mediaFiles.orgId, mediaFiles.id],
     }),
-    check('events_words_of_video', sql`${table.videoId} is not null or ${table.videoWords} is null`),
+    check(
+      'events_words_of_video',
+      sql`${table.videoId} is not null or ${table.videoWords} is null`,
+    ),
     check('events_pass_of_series', sql`${table.seriesId} is not null or not ${table.isPass}`),
     check('events_capacity_positive', sql`${table.capacity} > 0`),
-    check('events_poster_with_size', sql`num_nulls(${table.posterId}, ${table.posterWidth}, ${table.posterHeight}) in (0, 3)`),
+    check(
+      'events_poster_with_size',
+      sql`num_nulls(${table.posterId}, ${table.posterWidth}, ${table.posterHeight}) in (0, 3)`,
+    ),
     check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
     check('events_end_after_start', sql`${table.endsAt} > ${table.startsAt}`),
     check('events_doors_before_start', sql`${table.doorsAt} <= ${table.startsAt}`),
-    check('events_sales_end_in_time', sql`${table.salesEndAt} <= coalesce(${table.endsAt}, ${table.startsAt}) and ${table.salesEndAt} > coalesce(${table.salesOpenAt}, '-infinity')`),
-    check('events_type_or_suggestion', sql`${table.type} is null or ${table.suggestedType} is null`),
-    check('events_min_age_range', sql`${table.minAge} between ${sql.raw(`${MIN_AGE} and ${MAX_AGE}`)}`),
+    check(
+      'events_sales_end_in_time',
+      sql`${table.salesEndAt} <= coalesce(${table.endsAt}, ${table.startsAt}) and ${table.salesEndAt} > coalesce(${table.salesOpenAt}, '-infinity')`,
+    ),
+    check(
+      'events_type_or_suggestion',
+      sql`${table.type} is null or ${table.suggestedType} is null`,
+    ),
+    check(
+      'events_min_age_range',
+      sql`${table.minAge} between ${sql.raw(`${MIN_AGE} and ${MAX_AGE}`)}`,
+    ),
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
-    check('events_person_limit_range', sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`),
-    check('events_stopped_is_closed', sql`num_nulls(${table.stoppedBecause}, ${table.statusBeforeStop}) in (0, 2) and (${table.stoppedBecause} is null or ${table.status} = 'closed')`),
+    check(
+      'events_person_limit_range',
+      sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`,
+    ),
+    check(
+      'events_stopped_is_closed',
+      sql`num_nulls(${table.stoppedBecause}, ${table.statusBeforeStop}) in (0, 2) and (${table.stoppedBecause} is null or ${table.status} = 'closed')`,
+    ),
     // Also for a server of the version before, which would open its sales again
-    check('events_cancelled_is_closed', sql`${table.cancelledAt} is null or ${table.status} = 'closed'`),
+    check(
+      'events_cancelled_is_closed',
+      sql`${table.cancelledAt} is null or ${table.status} = 'closed'`,
+    ),
     tenantIsolation(table.orgId),
     publicReads(sql`${table.status} <> 'draft'`),
   ],
@@ -238,7 +338,9 @@ export const events = pgTable(
 export const eventMoves = pgTable(
   'event_moves',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: uuid('event_id').notNull(),
     startsAtBefore: timestamp('starts_at_before', { withTimezone: true }).notNull(),
@@ -258,25 +360,60 @@ export const eventMoves = pgTable(
 );
 
 /** How many places an event sells. Asked of events with their venue. */
-export const capacityOf = sql<number>`coalesce(${events.capacity}, ${venues.capacity})`.mapWith(Number);
+export const capacityOf = sql<number>`coalesce(${events.capacity}, ${venues.capacity})`.mapWith(
+  Number,
+);
 
 /** What people read who take part in an event or drop in to it (`Visit`). */
-export const visitOf = ({ level, included, notIncluded, bring, weather, openingHours, setting, forChildren }: typeof events) => ({ level, included, notIncluded, bring, weather, openingHours, setting, forChildren });
+export const visitOf = ({
+  level,
+  included,
+  notIncluded,
+  bring,
+  weather,
+  openingHours,
+  setting,
+  forChildren,
+}: typeof events) => ({
+  level,
+  included,
+  notIncluded,
+  bring,
+  weather,
+  openingHours,
+  setting,
+  forChildren,
+});
 
 /** What the address of an event's poster is made of (`MediaStorage.picture`). */
-export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({ id: posterId, width: posterWidth, height: posterHeight });
+export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({
+  id: posterId,
+  width: posterWidth,
+  height: posterHeight,
+});
 
 /** What of a video is in `media_files`. */
-export const videoFile = { id: mediaFiles.id, publishedAs: mediaFiles.publishedAs, width: mediaFiles.width, height: mediaFiles.height, seconds: mediaFiles.seconds };
+export const videoFile = {
+  id: mediaFiles.id,
+  publishedAs: mediaFiles.publishedAs,
+  width: mediaFiles.width,
+  height: mediaFiles.height,
+  seconds: mediaFiles.seconds,
+};
 /** The same as `posterOf` for its video: asked of events with that beside them (`isItsVideo`). */
 export const videoOf = ({ videoWords }: typeof events) => ({ ...videoFile, words: videoWords });
 /** How that is beside them. Only what is ready: a video that Kataar took down is gone for everybody at once, whoever still names it. */
-export const isItsVideo = and(eq(mediaFiles.id, events.videoId), eq(mediaFiles.status, 'ready'));
+export const isItsVideo = and(
+  eq(mediaFiles.id, events.videoId),
+  eq(mediaFiles.status, MEDIA_FILE_STATUS.READY),
+);
 
 export const ticketTypes = pgTable(
   'ticket_types',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: uuid('event_id')
       .notNull()
@@ -298,7 +435,9 @@ export const ticketTypes = pgTable(
 export const ticketBatches = pgTable(
   'ticket_batches',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: uuid('event_id')
       .notNull()
@@ -324,7 +463,10 @@ export const ticketBatches = pgTable(
     check('ticket_batches_price_non_negative', sql`${table.priceMinor} >= 0`),
     check('ticket_batches_end_after_opening', sql`${table.endsAt} > ${table.opensAt}`),
     check('ticket_batches_quantity_positive', sql`${table.quantity} > 0`),
-    check('ticket_batches_full_has_quantity', sql`${table.fullAt} is null or ${table.quantity} is not null`),
+    check(
+      'ticket_batches_full_has_quantity',
+      sql`${table.fullAt} is null or ${table.quantity} is not null`,
+    ),
     tenantIsolation(table.orgId),
     publicReads(sql`exists (select 1 from events where events.id = ${table.eventId})`),
   ],
@@ -358,8 +500,9 @@ export const eventSections = pgTable(
 );
 
 /** How many places an event sells in one section. Asked of its sections with those of the venue. */
-export const placesOf = sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);
-export const personKind = pgEnum('person_kind', ['performer', 'sponsor']);
+export const placesOf =
+  sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);
+export const personKind = pgEnum('person_kind', PERSON_KINDS);
 
 /** Who is on stage, and who pays for it. Not open to buyers' lists: names of a draft are nobody's business, and Explore has `events.performer_names`. */
 export const eventPeople = pgTable(
@@ -383,11 +526,27 @@ export const eventPeople = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.eventId, table.id] }),
-    foreignKey({ name: 'event_people_event_same_org_fk', columns: [table.orgId, table.eventId], foreignColumns: [events.orgId, events.id] }).onDelete('cascade'),
-    foreignKey({ name: 'event_people_picture_same_org_fk', columns: [table.orgId, table.pictureId], foreignColumns: [mediaFiles.orgId, mediaFiles.id] }),
-    index('event_people_picture_idx').on(table.pictureId).where(sql`${table.pictureId} is not null`),
-    check('event_people_picture_with_size', sql`num_nulls(${table.pictureId}, ${table.pictureWidth}, ${table.pictureHeight}) in (0, 3)`),
-    check('event_people_link_of_sponsor', sql`${table.link} is null or (${table.kind} = 'sponsor' and ${table.link} ~* '^https://')`),
+    foreignKey({
+      name: 'event_people_event_same_org_fk',
+      columns: [table.orgId, table.eventId],
+      foreignColumns: [events.orgId, events.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'event_people_picture_same_org_fk',
+      columns: [table.orgId, table.pictureId],
+      foreignColumns: [mediaFiles.orgId, mediaFiles.id],
+    }),
+    index('event_people_picture_idx')
+      .on(table.pictureId)
+      .where(sql`${table.pictureId} is not null`),
+    check(
+      'event_people_picture_with_size',
+      sql`num_nulls(${table.pictureId}, ${table.pictureWidth}, ${table.pictureHeight}) in (0, 3)`,
+    ),
+    check(
+      'event_people_link_of_sponsor',
+      sql`${table.link} is null or (${table.kind} = 'sponsor' and ${table.link} ~* '^https://')`,
+    ),
     tenantIsolation(table.orgId),
   ],
 );

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { readRefundRef, refundChange, refundRef } from '@/modules/checkout/domain/refund-attempts.js';
+import {
+  readRefundRef,
+  refundChange,
+  refundRef,
+} from '@/modules/checkout/domain/refund-attempts.js';
 
 const id = '01890a5d-ac96-774b-bcce-b302099a8057';
 
@@ -13,9 +17,12 @@ describe('refund references', () => {
     expect(readRefundRef(refundRef(id, attempt))).toEqual({ refundId: id, attempt });
   });
 
-  it.each([null, '', 'order_1', `${id}:`, `${id}:0`, `${id}:1x`, `${id}:2:3`])('does not take %s for one of ours', (ref) => {
-    expect(readRefundRef(ref)).toBeNull();
-  });
+  it.each([null, '', 'order_1', `${id}:`, `${id}:0`, `${id}:1x`, `${id}:2:3`])(
+    'does not take %s for one of ours',
+    (ref) => {
+      expect(readRefundRef(ref)).toBeNull();
+    },
+  );
 });
 
 describe('refundChange', () => {
@@ -34,7 +41,13 @@ describe('refundChange', () => {
     ['believes money sent after a refusal', refused, 'succeeded', 2, 'paid'],
     ['counts money once', paid, 'succeeded', 2, null],
     ['notices money the bank sent back', paid, 'failed', 2, 'returned'],
-    ['is not fooled by the refusal of an attempt that never paid', { ...paid, paidAttempt: 1 }, 'failed', 2, null],
+    [
+      'is not fooled by the refusal of an attempt that never paid',
+      { ...paid, paidAttempt: 1 },
+      'failed',
+      2,
+      null,
+    ],
     ['does not take old news of a returned refund for new money', returned, 'succeeded', 2, null],
     ['nor once it is sent again', sentAgain, 'succeeded', 2, null],
     ['believes the money when it is sent again', sentAgain, 'succeeded', 3, 'paid'],

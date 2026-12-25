@@ -1,16 +1,37 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { buySeat, canAnswer, fakeRazorpay, holdBack, holdBackCode, holdSeat, lastMailTo, linkIn, openEventSignedIn, openSeats, pickSeat, sayInTitle, showOnSale, signInWithCode, signUp, uniqueEmail } from '@e2e/support';
+import {
+  buySeat,
+  canAnswer,
+  fakeRazorpay,
+  holdBack,
+  holdBackCode,
+  holdSeat,
+  lastMailTo,
+  linkIn,
+  openEventSignedIn,
+  openSeats,
+  pickSeat,
+  sayInTitle,
+  showOnSale,
+  signInWithCode,
+  signUp,
+  uniqueEmail,
+} from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 // What someone sees while a page waits for an answer, and when none comes
 
 const PASSWORD = 'browser-test-password';
 /** Fills in a form and presses Enter. */
-async function typeInto(form: Locator) {
-  for (const field of await form.locator('input').all()) await field.fill((await field.getAttribute('type')) === 'email' ? 'someone@example.com' : PASSWORD);
+const typeInto = async (form: Locator) => {
+  for (const field of await form.locator('input').all()) {
+    await field.fill(
+      (await field.getAttribute('type')) === 'email' ? 'someone@example.com' : PASSWORD,
+    );
+  }
   await form.locator('input').last().press('Enter');
-}
+};
 const says = (page: Page, words: string | RegExp) => expect(page.getByText(words)).toBeVisible();
 
 for (const path of ['/login', '/signup', '/sign-in', '/reset-password?token=made-up']) {
@@ -20,8 +41,16 @@ for (const path of ['/login', '/signup', '/sign-in', '/reset-password?token=made
     const form = page.locator('form').first();
     await expect(form).toBeVisible();
     const sent: string[] = [];
-    page.on('request', (request) => (request.isNavigationRequest() || request.method() === 'POST') && sent.push(request.url()));
-    await page.evaluate(() => addEventListener('submit', ({ defaultPrevented }) => document.body.setAttribute('data-kept', String(defaultPrevented))));
+    page.on(
+      'request',
+      (request) =>
+        (request.isNavigationRequest() || request.method() === 'POST') && sent.push(request.url()),
+    );
+    await page.evaluate(() =>
+      addEventListener('submit', ({ defaultPrevented }) =>
+        document.body.setAttribute('data-kept', String(defaultPrevented)),
+      ),
+    );
     await typeInto(form);
     await expect(page.locator('body')).toHaveAttribute('data-kept', 'true');
     // Nor later: whoever pressed may think differently by then
@@ -45,14 +74,19 @@ test.describe('in a browser that runs no code of ours', () => {
   }
 });
 
-test('without a connection a buyer stays with their tickets, and can try again', async ({ page }) => {
+test('without a connection a buyer stays with their tickets, and can try again', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await page.goto('/tickets');
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
 
   await page.route(`${API_URL}/**`, (route) => route.abort());
-  for (const [path, empty] of [['/tickets', 'No tickets yet'], [`/${show.slug}/tickets`, 'No tickets from this store yet']] as const) {
+  for (const [path, empty] of [
+    ['/tickets', 'No tickets yet'],
+    [`/${show.slug}/tickets`, 'No tickets from this store yet'],
+  ] as const) {
     await page.goto(path);
     const tryAgain = page.getByRole('button', { name: 'Try again' });
     await expect(tryAgain).toBeVisible();
@@ -64,7 +98,9 @@ test('without a connection a buyer stays with their tickets, and can try again',
   }
 });
 
-test('a part that failed shows that it tries again, and does so by itself when the connection is back', async ({ page }) => {
+test('a part that failed shows that it tries again, and does so by itself when the connection is back', async ({
+  page,
+}) => {
   await page.goto('/tickets');
   await signInWithCode(page);
   const empty = page.getByRole('heading', { level: 1, name: 'No tickets yet' });
@@ -72,7 +108,9 @@ test('a part that failed shows that it tries again, and does so by itself when t
 
   await page.route('**/v1/account/tickets', (route) => route.abort());
   await page.reload();
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('We could not reach Kataar');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'We could not reach Kataar',
+  );
   await page.unroute('**/v1/account/tickets');
   const release = await holdBack(page, '**/v1/account/tickets');
   await page.getByRole('button', { name: 'Try again' }).focus();
@@ -92,21 +130,30 @@ test('a part that failed shows that it tries again, and does so by itself when t
   await expect(empty).toBeVisible();
 });
 
-test('somebody who has only been to events before is not told that they never had a ticket', async ({ page }) => {
+test('somebody who has only been to events before is not told that they never had a ticket', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await fakeRazorpay(page);
   await openEventSignedIn(page, show);
   await buySeat(page, 'A', 1);
   await page.route('**/v1/account/tickets', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), now: '2031-01-01T00:00:00.000Z' } });
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), now: '2031-01-01T00:00:00.000Z' },
+    });
   });
   await page.goto('/tickets');
   await expect(page.getByRole('heading', { level: 1, name: 'Nothing coming up' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Been and gone' })).toBeVisible();
 });
 
-const firstRow = (page: Page) => page.locator('[id^=section-]').first().evaluate((row) => Math.round(row.getBoundingClientRect().top + window.scrollY));
+const firstRow = (page: Page) =>
+  page
+    .locator('[id^=section-]')
+    .first()
+    .evaluate((row) => Math.round(row.getBoundingClientRect().top + window.scrollY));
 
 test.describe('an event whose seat map is slow', () => {
   const SEAT_MAP = '**/v1/store/*/events/*/seatmap';
@@ -131,7 +178,9 @@ test.describe('an event whose seat map is slow', () => {
     expect(await firstRow(page)).toBe(before);
   });
 
-  test('stays where a buyer back from signing in has scrolled to, when its code comes', async ({ page }) => {
+  test('stays where a buyer back from signing in has scrolled to, when its code comes', async ({
+    page,
+  }) => {
     const show = await showOnSale({ venue: theatreWithMap });
     const release = await holdBackCode(page);
     await page.goto(`${show.path}#sections`, { waitUntil: 'commit' });
@@ -153,15 +202,24 @@ test.describe('an event whose seat map is slow', () => {
     await page.reload({ waitUntil: 'commit' });
     await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
     release();
-    await expect(page.getByRole('dialog', { name: 'Stalls' }).getByRole('gridcell', { name: 'Row A, seat 1', exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Stalls' })
+        .getByRole('gridcell', { name: 'Row A, seat 1', exact: true }),
+    ).toBeVisible();
   });
 
-  test('does not wait for a map that an older copy of the seats does not have', async ({ page }) => {
+  test('does not wait for a map that an older copy of the seats does not have', async ({
+    page,
+  }) => {
     const show = await showOnSale({ venue: theatreWithMap });
     await page.route(SEAT_MAP, async (route) => {
       const answer = await route.fetch();
       const { sections, ...rest } = (await answer.json()) as { sections: object[] };
-      await route.fulfill({ response: answer, json: { ...rest, sections: sections.map((section) => ({ ...section, placement: null })) } });
+      await route.fulfill({
+        response: answer,
+        json: { ...rest, sections: sections.map((section) => ({ ...section, placement: null })) },
+      });
     });
     await page.goto(show.path);
     await says(page, 'Only 20 left');
@@ -188,7 +246,9 @@ test.describe('an event whose seat map is slow', () => {
 
 test('a store that does not exist says so, under a title', async ({ page }) => {
   await page.goto('/no-such-store');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find this page' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'We could not find this page' }),
+  ).toBeVisible();
   await expect(page).toHaveTitle('Not found | Kataar');
 });
 
@@ -203,7 +263,9 @@ test('nobody is asked to sign in before it is known who they are', async ({ page
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
-test('somebody of whom it is not known who they are can choose, and is asked to sign in when they hold seats', async ({ page }) => {
+test('somebody of whom it is not known who they are can choose, and is asked to sign in when they hold seats', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await page.route('**/v1/auth/get-session', (route) => route.abort());
   await page.goto(show.path);
@@ -212,21 +274,26 @@ test('somebody of whom it is not known who they are can choose, and is asked to 
 });
 
 /** The server takes its time over pages. What the browser fetched in advance is there. */
-async function slowPages(page: Page, url: RegExp) {
+const slowPages = async (page: Page, url: RegExp) => {
   const { promise, resolve } = Promise.withResolvers<void>();
   await page.route(url, async (route) => {
     const headers = route.request().headers();
-    if (!headers['next-router-prefetch'] && !headers['next-router-segment-prefetch']) await promise;
+    if (!headers['next-router-prefetch'] && !headers['next-router-segment-prefetch']) {
+      await promise;
+    }
     await route.continue();
   });
   return resolve;
-}
+};
 
 test('pressing an event shows its poster at once', async ({ page }) => {
   const show = await showOnSale();
   await page.goto(`/${show.slug}`, { waitUntil: 'networkidle' });
   const release = await slowPages(page, new RegExp(`${show.path}\\?`));
-  await page.getByRole('link', { name: new RegExp(show.name) }).first().click();
+  await page
+    .getByRole('link', { name: new RegExp(show.name) })
+    .first()
+    .click();
   await expect(page.getByText('Loading the event')).toBeAttached();
   await says(page, 'Venue');
   await expect(page.locator('.poster svg').first()).toBeAttached();
@@ -234,7 +301,9 @@ test('pressing an event shows its poster at once', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
 });
 
-test('a pressed link answers until the next page is there, and not for a filter', async ({ page }) => {
+test('a pressed link answers until the next page is there, and not for a filter', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await page.goto(show.path, { waitUntil: 'networkidle' });
   let release = await slowPages(page, new RegExp(`/${show.slug}\\?`));
@@ -253,15 +322,22 @@ test('a pressed link answers until the next page is there, and not for a filter'
   await expect(page.getByText('Opening the page')).toHaveCount(0);
   // The title says at once what was chosen, and the events follow
   await sayInTitle(page, 'across India', 'Kohima', 'kohi');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Next weekend in Kohima, all events');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Next weekend in Kohima, all events',
+  );
   release();
 });
 
-test('Explore opens with its search and filters, and a filter never brings blank cards back', async ({ page }) => {
+test('Explore opens with its search and filters, and a filter never brings blank cards back', async ({
+  page,
+}) => {
   const { name, slug } = await showOnSale({ name: 'Raga at Dusk', city: 'Kohima' });
   await page.goto(`/${slug}`, { waitUntil: 'networkidle' });
   let release = await slowPages(page, /\/explore[?/]/);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Explore' })
+    .click();
   await expect(page.getByText('Loading events')).toBeAttached();
   // To be seen, but not to be typed into: the page that comes would lose it
   const waiting = page.locator('[inert]').getByPlaceholder('Artist, event or place');
@@ -277,17 +353,34 @@ test('Explore opens with its search and filters, and a filter never brings blank
   await expect(page.getByText('Loading events')).toHaveCount(0);
   await expect(page.locator('.explore-results li').first()).toBeVisible();
   release();
-  await expect(page.locator('.explore-results').getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
+  await expect(
+    page
+      .locator('.explore-results')
+      .getByRole('link', { name: new RegExp(name) })
+      .first(),
+  ).toBeVisible();
 });
 
-test('no to an invitation is asked about first, because it cannot be taken back', async ({ page }) => {
+test('no to an invitation is asked about first, because it cannot be taken back', async ({
+  page,
+}) => {
   const { organizer } = await showOnSale();
   const email = uniqueEmail('invited');
-  expect((await organizer.post('/v1/auth/organization/invite-member', { data: { email, role: 'gate_staff' } })).ok()).toBe(true);
+  expect(
+    (
+      await organizer.post('/v1/auth/organization/invite-member', {
+        data: { email, role: 'gate_staff' },
+      })
+    ).ok(),
+  ).toBe(true);
   await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
   await page.getByRole('link', { name: 'Create an account' }).click();
   // Too many requests is no answer about the invitation
-  await page.route('**/organization/get-invitation**', (route) => route.fulfill({ status: 429, json: { message: 'Too many requests' } }), { times: 1 });
+  await page.route(
+    '**/organization/get-invitation**',
+    (route) => route.fulfill({ status: 429, json: { message: 'Too many requests' } }),
+    { times: 1 },
+  );
   await signUp(page, email, 'Farah Khan');
   await page.getByRole('button', { name: 'Try again' }).click();
 
@@ -300,19 +393,29 @@ test('no to an invitation is asked about first, because it cannot be taken back'
   await question.getByRole('button', { name: 'Decline' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'You said no' })).toBeFocused();
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'This invitation no longer works' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This invitation no longer works' }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use another account' })).toHaveCount(0);
 });
 
 test('an invitation for somebody else offers to change accounts', async ({ page }) => {
   const { organizer } = await showOnSale();
   const email = uniqueEmail('invited');
-  expect((await organizer.post('/v1/auth/organization/invite-member', { data: { email, role: 'gate_staff' } })).ok()).toBe(true);
+  expect(
+    (
+      await organizer.post('/v1/auth/organization/invite-member', {
+        data: { email, role: 'gate_staff' },
+      })
+    ).ok(),
+  ).toBe(true);
   await page.goto('/tickets');
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
   await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
-  await expect(page.getByRole('heading', { level: 1, name: 'This invitation is for someone else' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This invitation is for someone else' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Use another account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'You are invited' })).toBeVisible();
 });
@@ -370,14 +473,18 @@ test.describe('at the checkout', () => {
     await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
   });
 
-  test('somebody who has paid is not asked to pay again while it is being confirmed', async ({ page }) => {
+  test('somebody who has paid is not asked to pay again while it is being confirmed', async ({
+    page,
+  }) => {
     const show = await showOnSale();
     const razorpay = await fakeRazorpay(page, { confirms: 'later' });
     await page.clock.install();
     await openEventSignedIn(page, show);
     await holdSeat(page, 'A', 6);
     await page.getByRole('button', { name: /^Pay / }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Confirming your payment' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Confirming your payment' }),
+    ).toBeVisible();
     await says(page, /Do not pay again/);
     await expect(page.getByRole('button', { name: /pay/i })).toHaveCount(0);
     await page.clock.fastForward(31_000);
@@ -387,16 +494,26 @@ test.describe('at the checkout', () => {
     await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
   });
 
-  test('the seats, the way out and what happened are on the screen at every step, on a phone too', async ({ page }) => {
+  test('the seats, the way out and what happened are on the screen at every step, on a phone too', async ({
+    page,
+  }) => {
     const show = await showOnSale();
     await fakeRazorpay(page, { closeFirst: true });
     await openEventSignedIn(page, show);
     await holdSeat(page, 'B', 7);
     // On the pay card of a phone, on the ticket elsewhere
-    await expect(page.getByText(/^(Stalls B7|Row B, seat 7)$/).filter({ visible: true }).first()).toBeInViewport({ ratio: 1 });
+    await expect(
+      page
+        .getByText(/^(Stalls B7|Row B, seat 7)$/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeInViewport({ ratio: 1 });
 
     await page.getByRole('button', { name: /^Pay / }).click(); // closes Razorpay's window without paying
-    await says(page, /^The payment window is closed\. If money left your account, wait here and do not pay again\./);
+    await says(
+      page,
+      /^The payment window is closed\. If money left your account, wait here and do not pay again\./,
+    );
     await says(page, /You have started to pay, so these tickets stay held until the time runs out/);
     await expect(page.getByRole('button', { name: 'Let these tickets go' })).toHaveCount(0);
     await page.reload();
@@ -412,7 +529,9 @@ test.describe('at the checkout', () => {
     await expect(news).toBeFocused();
   });
 
-  test('somebody who was signed out in another tab can sign in again and go on paying', async ({ page }) => {
+  test('somebody who was signed out in another tab can sign in again and go on paying', async ({
+    page,
+  }) => {
     const show = await showOnSale();
     await openEventSignedIn(page, show);
     await holdSeat(page, 'B', 1);
@@ -422,9 +541,14 @@ test.describe('at the checkout', () => {
     await page.context().clearCookies();
     await page.getByRole('button', { name: /^Pay / }).click();
     await says(page, 'You have been signed out');
-    await expect(page.locator('.toast')).toContainText('The payment did not open. Nothing was charged.');
+    await expect(page.locator('.toast')).toContainText(
+      'The payment did not open. Nothing was charged.',
+    );
     const way = page.getByRole('main').getByRole('link', { name: 'Sign in' });
-    await expect(way).toHaveAttribute('href', `/${show.slug}/sign-in?next=${encodeURIComponent(new URL(page.url()).pathname)}`);
+    await expect(way).toHaveAttribute(
+      'href',
+      `/${show.slug}/sign-in?next=${encodeURIComponent(new URL(page.url()).pathname)}`,
+    );
     // As the sign-in page leaves it. Signing in itself has its own tests
     await page.context().addCookies(cookies);
     await page.reload();
@@ -441,7 +565,9 @@ test.describe('at the checkout', () => {
     await expect(page.locator('.toast')).toContainText('You let 1 ticket go. It is back on sale.');
   });
 
-  test('an order that the organizer refunded does not say that its tickets are ready', async ({ page }) => {
+  test('an order that the organizer refunded does not say that its tickets are ready', async ({
+    page,
+  }) => {
     const show = await showOnSale();
     await fakeRazorpay(page);
     await openEventSignedIn(page, show);
@@ -450,7 +576,9 @@ test.describe('at the checkout', () => {
     const { id } = (await (await paid).json()) as { id: string };
     expect((await show.organizer.post(`/v1/checkouts/${id}/refund`)).ok()).toBe(true);
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'This order was refunded' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'This order was refunded' }),
+    ).toBeVisible();
     await page.getByRole('main').getByRole('link', { name: 'My tickets' }).click();
     await expect(page.getByRole('heading', { name: 'Money coming back' })).toBeVisible();
   });

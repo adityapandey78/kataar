@@ -1,20 +1,33 @@
-import { type ShowState, showState, stateLabel } from '@/common/helpers/show-state';
-import type { Show } from '@/common/services/sales';
+import { SHOW_STATE, type ShowState } from '@/common/constants/show-state';
+import { showState, stateLabel } from '@/common/helpers/show-state';
+import type { Show } from '@/common/types/services';
 
 const LOOKS: Readonly<Record<ShowState, string>> = {
-  draft: 'text-mute',
-  cancelled: 'text-mute',
-  over: 'text-mute',
-  started: 'text-mute',
-  closed: 'text-mute',
-  opens_later: '',
-  sold_out: 'stamp my-1.5 px-2 py-1 text-[0.8125rem] leading-none uppercase',
-  all_taken: 'text-alert',
-  nearly_gone: 'text-alert',
-  on_sale: '',
+  [SHOW_STATE.DRAFT]: 'text-mute',
+  [SHOW_STATE.CANCELLED]: 'text-mute',
+  [SHOW_STATE.OVER]: 'text-mute',
+  [SHOW_STATE.STARTED]: 'text-mute',
+  [SHOW_STATE.CLOSED]: 'text-mute',
+  [SHOW_STATE.OPENS_LATER]: '',
+  [SHOW_STATE.SOLD_OUT]: 'stamp my-1.5 px-2 py-1 text-[0.8125rem] leading-none uppercase',
+  [SHOW_STATE.ALL_TAKEN]: 'text-alert',
+  [SHOW_STATE.NEARLY_GONE]: 'text-alert',
+  [SHOW_STATE.ON_SALE]: '',
 };
 
-export function ShowLabel({ show, now, className = '' }: { show: Show; now: string; className?: string }) {
+export const ShowLabel = ({
+  show,
+  now,
+  className = '',
+}: {
+  show: Show;
+  now: string;
+  className?: string;
+}) => {
   const state = showState(show, now);
-  return <span className={`inline-block font-bold ${LOOKS[state]} ${className}`}>{stateLabel(state, show)}</span>;
-}
+  return (
+    <span className={`inline-block font-bold ${LOOKS[state]} ${className}`}>
+      {stateLabel(state, show)}
+    </span>
+  );
+};

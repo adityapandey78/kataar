@@ -1,4 +1,5 @@
 'use client';
+import { PERMISSION } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
@@ -6,21 +7,23 @@ import { PageTitle } from '@/common/components/page-title';
 import { Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { EMPTY_REASON } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { venuesQuestion } from '@/modules/shows/services/shows-api';
 
-export function VenuesPage() {
+export const VenuesPage = () => {
   const { can } = useAccount();
   const { data: venues, error, reload } = useAnswer(venuesQuestion);
-  const mayChange = can('catalog.write');
+  const mayChange = can(PERMISSION.CATALOG_WRITE);
   return (
     <Page>
-      <BackLink href="/dashboard/shows">All events</BackLink>
+      <BackLink href={ROUTE.EVENTS}>All events</BackLink>
       <PageTitle>Venues</PageTitle>
       {mayChange && (
-        <ButtonLink href="/dashboard/shows/venues/new" className="mb-8">
+        <ButtonLink href={ROUTE.NEW_VENUE} className="mb-8">
           Add a venue
         </ButtonLink>
       )}
@@ -33,8 +36,10 @@ export function VenuesPage() {
         <>
           {venues.length === 0 && !error && (
             <div className="border-t border-line pt-10">
-              <Empty title="No venues yet" line="none">
-                {mayChange ? 'Add a place once, with its sections and seats, and use it for every event there.' : 'They show up here once your team adds one.'}
+              <Empty title="No venues yet" line={EMPTY_REASON.NOTHING_YET}>
+                {mayChange
+                  ? 'Add a place once, with its sections and seats, and use it for every event there.'
+                  : 'They show up here once your team adds one.'}
               </Empty>
             </div>
           )}
@@ -45,9 +50,14 @@ export function VenuesPage() {
                 <Row
                   key={id}
                   title={name}
-                  detail={[city, plural(capacity, 'place'), hasMap ? 'With a map' : 'No map yet'].filter(Boolean).join('. ')}
+                  detail={[city, plural(capacity, 'place'), hasMap ? 'With a map' : 'No map yet']
+                    .filter(Boolean)
+                    .join('. ')}
                   action={
-                    <ActionLink href={`/dashboard/shows/venues/${id}`} aria-label={`${toDraw ? 'Draw the map of' : 'Open'} ${name}`}>
+                    <ActionLink
+                      href={`${ROUTE.VENUES}/${id}`}
+                      aria-label={`${toDraw ? 'Draw the map of' : 'Open'} ${name}`}
+                    >
                       {toDraw ? 'Draw the map' : 'Open'}
                     </ActionLink>
                   }
@@ -59,4 +69,4 @@ export function VenuesPage() {
       )}
     </Page>
   );
-}
+};

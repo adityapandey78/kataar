@@ -1,17 +1,25 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import type { NewVideo, VideoFile } from '@kataar/shared';
+import {
+  MEDIA_ERROR,
+  MEDIA_FILE_STATUS,
+  MEDIA_KIND,
+  type NewVideo,
+  PERMISSION,
+  type VideoFile,
+} from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { VIDEOS_ARE_ON } from '@/common/constants/media.js';
-import type { Tx } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { UnavailableError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
-import { FilesService, type MediaRow } from '@/modules/media/services/files.service.js';
+import { FilesService } from '@/modules/media/services/files.service.js';
+import type { MediaRow } from '@/modules/media/types/services.js';
 
 /** Videos on their way in, as pictures are. The worker makes each anew, if it has the programs for it. */
 @Injectable()
@@ -28,7 +36,12 @@ export class VideosService {
   /** Before somebody sends 200 MB that nobody could open. */
   async assertOn(): Promise<void> {
     this.storage.assertOn();
-    if (!(await this.areOn())) throw new UnavailableError('media.videos_off', 'Videos are switched off here. Pictures and everything else work.');
+    if (!(await this.areOn())) {
+      throw new UnavailableError(
+        MEDIA_ERROR.VIDEOS_OFF,
+        'Videos are switched off here. Pictures and everything else work.',
+      );
+    }
   }
 
   private async areOn(): Promise<boolean> {
@@ -37,24 +50,30 @@ export class VideosService {
       return (await this.valkey.exists(VIDEOS_ARE_ON)) > 0;
     } catch (error) {
       this.logger.warn(`Nobody can say whether videos are on: ${describeError(error)}`);
-      throw new UnavailableError('media.videos_unknown', 'We cannot take a video this minute. Nothing was changed. Try again in a moment.');
+      throw new UnavailableError(
+        MEDIA_ERROR.VIDEOS_UNKNOWN,
+        'We cannot take a video this minute. Nothing was changed. Try again in a moment.',
+      );
     }
   }
 
   async create(principal: Principal, input: NewVideoDto): Promise<NewVideo> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     await this.assertOn();
-    return this.expect(await this.tenantDb.withTenant(principal.orgId, (tx) => this.place(tx, principal.orgId)), input);
+    return this.expect(
+      await this.tenantDb.withTenant(principal.orgId, (tx) => this.place(tx, principal.orgId)),
+      input,
+    );
   }
 
   async sent(principal: Principal, id: string): Promise<VideoFile> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     this.storage.assertOn();
     return this.tenantDb.withTenant(principal.orgId, (tx) => this.arrived(tx, principal.orgId, id));
   }
 
   async get(principal: Principal, id: string): Promise<VideoFile> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     this.storage.assertOn();
     return this.tenantDb.withTenant(principal.orgId, (tx) => this.find(tx, id));
   }
@@ -62,38 +81,49 @@ export class VideosService {
   // The rest is for other modules, which have checked who asks
 
   place(tx: Tx, orgId: string): Promise<string> {
-    return this.files.place(tx, orgId, 'video');
+    return this.files.place(tx, orgId, MEDIA_KIND.VIDEO);
   }
 
   /** What its sender is told about a place: the address to send the video to. */
   async expect(id: string, { type, bytes }: NewVideoDto): Promise<NewVideo> {
-    return { id, status: 'waiting', problem: null, video: null, upload: await this.files.upload('video', id, type, bytes) };
+    return {
+      id,
+      status: MEDIA_FILE_STATUS.WAITING,
+      problem: null,
+      video: null,
+      upload: await this.files.upload(MEDIA_KIND.VIDEO, id, type, bytes),
+    };
   }
 
   async arrived(tx: Tx, orgId: string, id: string): Promise<VideoFile> {
-    return this.told(await this.files.arrived(tx, orgId, 'video', id));
+    return this.told(await this.files.arrived(tx, orgId, MEDIA_KIND.VIDEO, id));
   }
 
   async find(tx: Tx, id: string): Promise<VideoFile> {
-    return this.told(await this.files.find(tx, 'video', id));
+    return this.told(await this.files.find(tx, MEDIA_KIND.VIDEO, id));
   }
 
   /** For somebody who is about to show it. */
   async take(tx: Tx, id: string): Promise<void> {
-    await this.files.take(tx, 'video', id);
+    await this.files.take(tx, MEDIA_KIND.VIDEO, id);
   }
 
   letGo(tx: Tx, orgId: string, id: string): Promise<void> {
-    return this.files.letGo(tx, orgId, 'video', id);
+    return this.files.letGo(tx, orgId, MEDIA_KIND.VIDEO, id);
   }
 
   takeDown(tx: Tx, orgId: string, id: string): Promise<void> {
-    return this.files.takeDown(tx, orgId, 'video', id);
+    return this.files.takeDown(tx, orgId, MEDIA_KIND.VIDEO, id);
   }
 
   private told(file: MediaRow): VideoFile {
     // `find` leaves out what is removed, and the worker writes only the problems of a video beside one
     const { id, status, problem } = file as MediaRow & Pick<VideoFile, 'status' | 'problem'>;
-    return { id, status, problem, video: status === 'ready' ? this.storage.video(file) : null };
+    return {
+      id,
+      status,
+      problem,
+      video: status === MEDIA_FILE_STATUS.READY ? this.storage.video(file) : null,
+    };
   }
 }

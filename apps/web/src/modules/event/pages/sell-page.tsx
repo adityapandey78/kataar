@@ -1,6 +1,17 @@
 'use client';
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isFreeAt, MAX_BUYER_NAME, PAID_BY, type PaidBy, type PriceChange, referenceOf } from '@kataar/shared';
+import {
+  HOLD_ERROR,
+  isFreeAt,
+  MAX_BUYER_NAME,
+  PAID_BY,
+  PAID_BY_OPTIONS,
+  type PaidBy,
+  PERMISSION,
+  type PriceChange,
+  referenceOf,
+  SECTION_KIND,
+} from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { CancelOrder } from '@/common/components/cancel-order';
 import { Connection } from '@/common/components/connection';
@@ -8,13 +19,18 @@ import { Field } from '@/common/components/field';
 import { Headline } from '@/common/components/headline';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
-import { Notice, type Told } from '@/common/components/notice';
+import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { PrintTickets } from '@/common/components/print-tickets';
 import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { WhenLines } from '@/common/components/when-lines';
+import { BUTTON_NAME } from '@/common/constants/buttons';
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
+import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
+import { MOOD } from '@/common/constants/moods';
+import { ROUTE } from '@/common/constants/routes';
 import { eventDate, formatPrice, plural } from '@/common/helpers/format';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
 import { placeSections } from '@/common/helpers/seat-geometry';
@@ -24,43 +40,76 @@ import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { ApiError, isUnanswered } from '@/common/services/api';
+import type { Told } from '@/common/types/components';
 import type { EventDetails } from '@/common/types/event';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { VenueMap } from '@/modules/event/components/venue-map';
-import { batchesShown, batchLists, dearerInWords, type Quote, totalNow } from '@/modules/event/helpers/batches';
-import { firstPick, type Held, heldAtDoorSays, letGoSays, mayBeSold, soldSays, takenInWords as moneyInWords, typeDigit } from '@/modules/event/helpers/box-office';
+import { batchesShown, batchLists, dearerInWords, totalNow } from '@/modules/event/helpers/batches';
+import {
+  firstPick,
+  heldAtDoorSays,
+  letGoSays,
+  mayBeSold,
+  soldSays,
+  takenInWords as moneyInWords,
+  typeDigit,
+} from '@/modules/event/helpers/box-office';
 import { placesLeft } from '@/modules/event/helpers/places-left';
 import { whyNotHeld } from '@/modules/event/helpers/says';
-import { EMPTY_SELECTION, setQuantity, summarize, takenInWords, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import {
+  EMPTY_SELECTION,
+  setQuantity,
+  summarize,
+  takenInWords,
+  toggleSeat,
+  withoutTakenSeats,
+} from '@/modules/event/helpers/selection';
 import { useBatches } from '@/modules/event/hooks/use-batches';
-import { doorQuestion, holdAtDoor, letGoAtDoor, type Sale, sellAtDoor } from '@/modules/event/services/box-office-api';
+import {
+  doorQuestion,
+  holdAtDoor,
+  letGoAtDoor,
+  sellAtDoor,
+} from '@/modules/event/services/box-office-api';
 import { seatIdsAt, seatMapQuestion } from '@/modules/event/services/event-api';
+import type { Held, Quote } from '@/modules/event/types/helpers';
+import type { PaymentProps, Sold } from '@/modules/event/types/pages';
+import type { Sale } from '@/modules/event/types/services';
 
-const BOX_OFFICE = '/dashboard/shows/box-office';
 /** The latest of this visit. All of them are under Orders. */
 const LISTED = 5;
 /** The places are no longer held, so the sale starts over. */
-const GONE: ReadonlySet<string | null> = new Set(['hold.expired', 'hold.not_active']);
+const GONE: ReadonlySet<string | null> = new Set([HOLD_ERROR.EXPIRED, HOLD_ERROR.NOT_ACTIVE]);
 
-type Sold = Held & { paidBy: PaidBy; cancelled?: true };
+export const SellPage = ({ eventId }: { eventId: string }) => {
+  return useAccount().can(PERMISSION.SALE_OPERATE) ? (
+    <Loaded eventId={eventId} />
+  ) : (
+    <NoAccess cannot="sell at the box office" />
+  );
+};
 
-export function SellPage({ eventId }: { eventId: string }) {
-  return useAccount().can('sale.operate') ? <Loaded eventId={eventId} /> : <NoAccess cannot="sell at the box office" />;
-}
-
-function Loaded({ eventId }: { eventId: string }) {
+const Loaded = ({ eventId }: { eventId: string }) => {
   const { slug } = useAccount().active;
   // An old price must not be taken at the door, nor may a sale that was closed look open
   const { data: found, error, reload } = useAnswer(doorQuestion(slug, eventId), { fresh: true });
   if (found) {
     const { event, onSale } = found;
-    return <Counter key={event.id} storeSlug={slug} event={event} whyNot={onSale && !event.stopped ? null : whyNoSale(event)} onOtherPrices={reload} />;
+    return (
+      <Counter
+        key={event.id}
+        storeSlug={slug}
+        event={event}
+        whyNot={onSale && !event.stopped ? null : whyNoSale(event)}
+        onOtherPrices={reload}
+      />
+    );
   }
   return (
     <Page>
       {found === null ? (
-        <Missing what="event" href={BOX_OFFICE}>
+        <Missing what="event" href={ROUTE.BOX_OFFICE}>
           Box office
         </Missing>
       ) : (
@@ -70,17 +119,35 @@ function Loaded({ eventId }: { eventId: string }) {
       )}
     </Page>
   );
-}
+};
 
-function whyNoSale({ cancelled, stopped }: EventDetails): string {
-  if (cancelled) return 'This event is cancelled.';
-  if (stopped) return 'Kataar has stopped its sales. The reason is on its page.';
+const whyNoSale = ({ cancelled, stopped }: EventDetails): string => {
+  if (cancelled) {
+    return 'This event is cancelled.';
+  }
+  if (stopped) {
+    return 'Kataar has stopped its sales. The reason is on its page.';
+  }
   return "Its sales are closed, also at the door. Open them again on the event's page.";
-}
+};
 
 /** One sale after another: choose, take the money, sell. The keyboard never has to leave the button. */
-function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlug: string; event: EventDetails; whyNot: string | null; onOtherPrices(): unknown }) {
-  const { data: seatMap = null, error: mapError, reload: reloadMap } = useAnswer(seatMapQuestion(storeSlug, loaded.id));
+const Counter = ({
+  storeSlug,
+  event: loaded,
+  whyNot,
+  onOtherPrices,
+}: {
+  storeSlug: string;
+  event: EventDetails;
+  whyNot: string | null;
+  onOtherPrices(): unknown;
+}) => {
+  const {
+    data: seatMap = null,
+    error: mapError,
+    reload: reloadMap,
+  } = useAnswer(seatMapQuestion(storeSlug, loaded.id));
   const { availability, live } = useLiveAvailability(storeSlug, loaded.id);
   // A counter stands open all evening, while batches end and sell out
   const { event, at } = useBatches(loaded, { availability, live });
@@ -91,11 +158,13 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
   const [held, setHeld] = useState<Held | null>(null);
   const [sales, setSales] = useState<Sold[]>([]);
   /** At a door nearly everybody pays like the one before them. */
-  const [usual, setUsual] = useState<PaidBy>('cash');
+  const [usual, setUsual] = useState<PaidBy>(PAID_BY.CASH);
   const { busy, run } = useAction();
 
   /** Where the number keys count: the standing section that was used last. */
-  const [counted, setCounted] = useState(() => event.sections.find(({ kind }) => kind === 'general_admission')?.id);
+  const [counted, setCounted] = useState(
+    () => event.sections.find(({ kind }) => kind === SECTION_KIND.GENERAL_ADMISSION)?.id,
+  );
   const digits = useRef('');
   /** Sent again with the same key it has to be the same request, whatever the tickets cost by now. */
   const attempt = useRef<{ key: string; expectedTotalMinor: number } | null>(null);
@@ -104,19 +173,38 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
 
   // A button that is busy or gone lets go of the keyboard. It comes back to where the next press belongs
   useEffect(() => {
-    if (!busy && !held && document.activeElement === document.body) main.current?.focus({ preventScroll: true });
+    if (!busy && !held && document.activeElement === document.body) {
+      main.current?.focus({ preventScroll: true });
+    }
   }, [busy, held]);
 
-  const stillFree = availability && !busy ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index)) : null;
+  const stillFree =
+    availability && !busy
+      ? withoutTakenSeats(selection, (index) => isFreeAt(availability.seats, index))
+      : null;
   if (stillFree) {
     setSelection(stillFree);
     setTold(takenInWords(selection, stillFree, seatMap));
   }
   const left = useMemo(
-    () => Object.fromEntries(event.sections.map((section) => [section.id, placesLeft(section, { availability, rows: seatMap?.sections.find(({ id }) => id === section.id)?.rows, mapFailed: mapError !== null, live })])),
+    () =>
+      Object.fromEntries(
+        event.sections.map((section) => [
+          section.id,
+          placesLeft(section, {
+            availability,
+            rows: seatMap?.sections.find(({ id }) => id === section.id)?.rows,
+            mapFailed: mapError !== null,
+            live,
+          }),
+        ]),
+      ),
     [availability, seatMap, mapError, live, event.sections],
   );
-  const isFree = useCallback((index: number) => availability !== null && isFreeAt(availability.seats, index), [availability]);
+  const isFree = useCallback(
+    (index: number) => availability !== null && isFreeAt(availability.seats, index),
+    [availability],
+  );
   const { seats: picked } = selection;
   const isSelected = useCallback((index: number) => picked.has(index), [picked]);
   const placed = useMemo(() => seatMap && placeSections(seatMap), [seatMap]);
@@ -130,10 +218,20 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
   const most = event.maxTicketsPerHold;
   const quantity = (sectionId: string, wanted: number) => {
     setCounted(sectionId);
-    change(setQuantity(selection, sectionId, wanted, Math.min(most, left[sectionId]?.left ?? most)));
+    change(
+      setQuantity(selection, sectionId, wanted, Math.min(most, left[sectionId]?.left ?? most)),
+    );
   };
   const typeNumber = (press: KeyboardEvent) => {
-    if (!/^\d$/.test(press.key) || press.ctrlKey || press.metaKey || press.altKey || busy || !counted || openSectionId) {
+    if (
+      !/^\d$/.test(press.key) ||
+      press.ctrlKey ||
+      press.metaKey ||
+      press.altKey ||
+      busy ||
+      !counted ||
+      openSectionId
+    ) {
       digits.current = '';
       return;
     }
@@ -146,29 +244,53 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
   const batches = useMemo(() => batchLists(event, at), [event, at]);
   const hold = () => {
     digits.current = '';
-    if (summary.count === 0) return sections.current?.focus();
+    if (summary.count === 0) {
+      return sections.current?.focus();
+    }
     attempt.current ??= { key: crypto.randomUUID(), expectedTotalMinor: summary.totalMinor };
     const { key, expectedTotalMinor } = attempt.current;
     const says = heldAtDoorSays(summary.count);
     return run(async () => {
       try {
-        const generalAdmission = Object.entries(selection.quantities).flatMap(([sectionId, wanted]) => (wanted > 0 ? [{ sectionId, quantity: wanted }] : []));
-        const got = await holdAtDoor(event.id, { seatIds: await seatIdsAt(storeSlug, event.id, seatMap, selection.seats), generalAdmission, expectedTotalMinor }, key);
+        const generalAdmission = Object.entries(selection.quantities).flatMap(
+          ([sectionId, wanted]) => (wanted > 0 ? [{ sectionId, quantity: wanted }] : []),
+        );
+        const got = await holdAtDoor(
+          event.id,
+          {
+            seatIds: await seatIdsAt(storeSlug, event.id, seatMap, selection.seats),
+            generalAdmission,
+            expectedTotalMinor,
+          },
+          key,
+        );
         setHeld({ ...got, lines: summary.lines });
         change(EMPTY_SELECTION);
         setOpenSectionId(null);
       } catch (failure) {
         // A refusal is an answer: the next press asks anew
-        if (failure instanceof ApiError) attempt.current = null;
-        if (failure instanceof ApiError && failure.code === 'hold.price_changed') {
+        if (failure instanceof ApiError) {
+          attempt.current = null;
+        }
+        if (failure instanceof ApiError && failure.code === HOLD_ERROR.PRICE_CHANGED) {
           const now = failure.details as unknown as PriceChange;
           setQuote({ selection, totalMinor: now.totalMinor });
-          setTold(dearerInWords(now, { count: summary.count, wasMinor: expectedTotalMinor, seen: batchesShown(event, at) }));
+          setTold(
+            dearerInWords(now, {
+              count: summary.count,
+              wasMinor: expectedTotalMinor,
+              seen: batchesShown(event, at),
+            }),
+          );
           // The organizer may have changed the batches since this page was opened
           void onOtherPrices();
           throw failure;
         }
-        setTold(isUnanswered(failure) ? { title: 'We could not tell', text: says.unsure!.reason, mark: 'oops' } : whyNotHeld(failure, event));
+        setTold(
+          isUnanswered(failure)
+            ? { title: 'We could not tell', text: says.unsure!.reason, mark: MOOD.OOPS }
+            : whyNotHeld(failure, event),
+        );
         throw failure;
       }
     }, says);
@@ -181,7 +303,7 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
   const onHold = () => void hold();
   return (
     <Page showId={event.id}>
-      <BackLink href={BOX_OFFICE} className="-mt-4 mb-4">
+      <BackLink href={ROUTE.BOX_OFFICE} className="-mt-4 mb-4">
         Box office
       </BackLink>
       <Headline max={18}>{event.name}</Headline>
@@ -212,14 +334,21 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
           // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- what they do can be done with the buttons too
           <div onKeyDown={typeNumber}>
             <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
-              <h2 ref={sections} tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
+              <h2
+                ref={sections}
+                tabIndex={-1}
+                className="text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl"
+              >
                 Who is next?
               </h2>
               <Connection live={live} />
             </div>
             {event.hasMap && !(seatMap && !placed) && (
               <VenueMap
-                map={seatMap && placed && { sections: placed, stage: seatMap.stage, isFree, isSelected }}
+                map={
+                  seatMap &&
+                  placed && { sections: placed, stage: seatMap.stage, isFree, isSelected }
+                }
                 error={mapError}
                 onRetry={reloadMap}
                 sections={event.sections}
@@ -228,7 +357,9 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
                 whyNot={null}
                 limit={summary.count >= most ? most : null}
                 onToggleSeat={(index) => change(toggleSeat(selection, index, most))}
-                onStandingSection={(id) => document.getElementById(`section-${id}`)?.scrollIntoView({ block: 'center' })}
+                onStandingSection={(id) =>
+                  document.getElementById(`section-${id}`)?.scrollIntoView({ block: 'center' })
+                }
               />
             )}
             <SectionList
@@ -245,10 +376,14 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
               onOpenSection={setOpenSectionId}
               onQuantity={quantity}
             />
-            {counted && <p className="mt-2 text-[0.9375rem] text-faint max-lg:hidden">On a keyboard, type how many and press Enter.</p>}
+            {counted && (
+              <p className="mt-2 text-[0.9375rem] text-faint max-lg:hidden">
+                On a keyboard, type how many and press Enter.
+              </p>
+            )}
             {told && openSectionId === null && (
               <div className="mt-6">
-                <Notice tone="failed" {...told} />
+                <Notice tone={NOTICE_TONE.FAILED} {...told} />
               </div>
             )}
             {/* The sheet has one of its own */}
@@ -256,13 +391,28 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
               <div className="sticky bottom-4 z-20 mt-8 rounded-xl bg-lifted p-4 shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_0_0_1px_var(--color-line),0_30px_60px_rgb(0_0_0/.8)] sm:flex sm:items-center sm:gap-8 lg:pl-7">
                 <div className="flex min-w-0 grow items-end justify-between gap-4 px-1">
                   <output className="min-w-0">
-                    <span className="block font-bold">{summary.count === 0 ? 'Nothing chosen yet' : plural(summary.count, 'ticket')}</span>
-                    <span className="block truncate text-[0.9375rem] text-mute">{linesInWords(summary.lines)}</span>
+                    <span className="block font-bold">
+                      {summary.count === 0 ? 'Nothing chosen yet' : plural(summary.count, 'ticket')}
+                    </span>
+                    <span className="block truncate text-[0.9375rem] text-mute">
+                      {linesInWords(summary.lines)}
+                    </span>
                   </output>
-                  {summary.count > 0 && <p className="display figures shrink-0 text-[2rem]">{formatPrice(summary.totalMinor, summary.currency)}</p>}
+                  {summary.count > 0 && (
+                    <p className="display figures shrink-0 text-[2rem]">
+                      {formatPrice(summary.totalMinor, summary.currency)}
+                    </p>
+                  )}
                 </div>
-                <Button ref={main} busy={busy} onClick={onHold} className="max-sm:mt-4 max-sm:w-full">
-                  {summary.count === 0 ? 'Choose places' : `Hold ${plural(summary.count, 'ticket')}`}
+                <Button
+                  ref={main}
+                  busy={busy}
+                  onClick={onHold}
+                  className="max-sm:mt-4 max-sm:w-full"
+                >
+                  {summary.count === 0
+                    ? 'Choose places'
+                    : `Hold ${plural(summary.count, 'ticket')}`}
                 </Button>
               </div>
             )}
@@ -280,7 +430,12 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
                 live={live}
                 room={null}
                 now={0}
-                openSection={{ id: openSectionId, rows: seatMap?.sections.find(({ id }) => id === openSectionId)?.rows ?? null, isFree, isSelected }}
+                openSection={{
+                  id: openSectionId,
+                  rows: seatMap?.sections.find(({ id }) => id === openSectionId)?.rows ?? null,
+                  isFree,
+                  isSelected,
+                }}
                 onOpenSection={setOpenSectionId}
                 onToggleSeat={(index) => change(toggleSeat(selection, index, most))}
                 onHold={onHold}
@@ -295,14 +450,29 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
                 <Row
                   key={sale.id}
                   title={`${referenceOf(sale.id)}, ${moneyInWords(sale, sale.paidBy)}`}
-                  detail={sale.cancelled ? 'Cancelled' : `${plural(sale.lines.length, 'ticket')}: ${linesInWords(sale.lines)}`}
+                  detail={
+                    sale.cancelled
+                      ? 'Cancelled'
+                      : `${plural(sale.lines.length, 'ticket')}: ${linesInWords(sale.lines)}`
+                  }
                   action={
                     !sale.cancelled && (
                       <>
                         <PrintTickets orderId={sale.id} reference={referenceOf(sale.id)} />
                         <CancelOrder
-                          order={{ ...sale, reference: referenceOf(sale.id), tickets: sale.lines.length, totalMinor: sale.paidBy === 'free' ? 0 : sale.totalMinor }}
-                          onDone={() => setSales((all) => all.map((one) => (one.id === sale.id ? { ...one, cancelled: true } : one)))}
+                          order={{
+                            ...sale,
+                            reference: referenceOf(sale.id),
+                            tickets: sale.lines.length,
+                            totalMinor: sale.paidBy === PAID_BY.FREE ? 0 : sale.totalMinor,
+                          }}
+                          onDone={() =>
+                            setSales((all) =>
+                              all.map((one) =>
+                                one.id === sale.id ? { ...one, cancelled: true } : one,
+                              ),
+                            )
+                          }
                         />
                       </>
                     )
@@ -310,7 +480,7 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
                 />
               ))}
             </Rows>
-            <ActionLink href={`/dashboard/orders?eventId=${event.id}`} className="mt-3">
+            <ActionLink href={`${ROUTE.ORDERS}?eventId=${event.id}`} className="mt-3">
               All orders of this event
             </ActionLink>
           </Panel>
@@ -318,21 +488,14 @@ function Counter({ storeSlug, event: loaded, whyNot, onOtherPrices }: { storeSlu
       </div>
     </Page>
   );
-}
-
-interface PaymentProps {
-  held: Held;
-  timezone: string;
-  usual: PaidBy;
-  onSold(paidBy: PaidBy): void;
-  onLetGo(): void;
-  onGone(why: Told): void;
-}
+};
 
 /** The places are safe, so the money can be taken. Enter sells, the arrow keys choose how it was paid. */
-function Payment({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProps) {
+const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProps) => {
   const isFree = held.totalMinor === 0;
-  const [paidBy, setPaidBy] = useState<PaidBy>(isFree || usual !== 'free' ? usual : 'cash');
+  const [paidBy, setPaidBy] = useState<PaidBy>(
+    isFree || usual !== PAID_BY.FREE ? usual : PAID_BY.CASH,
+  );
   /** What was sent and may be sold, though no answer came. From then on nothing can be changed or let go: only the API knows, so the button asks it. */
   const [asked, setAsked] = useState<Sale | null>(null);
   const { busy, pressed, error, run } = useAction();
@@ -345,17 +508,29 @@ function Payment({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
   }, []);
   // What had the keyboard can no longer be used
   useEffect(() => {
-    if (asked && !busy) sell.current?.focus();
+    if (asked && !busy) {
+      sell.current?.focus();
+    }
   }, [asked, busy]);
 
   const send = async (form: FormData) => {
-    const sale: Sale = asked ?? { paidBy: way, buyerName: String(form.get('name')), buyerEmail: String(form.get('email')).trim() || null };
+    const sale: Sale = asked ?? {
+      paidBy: way,
+      buyerName: String(form.get('name')),
+      buyerEmail: String(form.get('email')).trim() || null,
+    };
     await run(
       async () => {
         try {
           return await sellAtDoor(held.id, sale);
         } catch (failure) {
-          if (failure instanceof ApiError && GONE.has(failure.code)) onGone({ title: 'Not sold', text: 'Time ran out, and the tickets went back on sale. Hold them again. If you have the money already, do not take it twice.', mark: 'pity' });
+          if (failure instanceof ApiError && GONE.has(failure.code)) {
+            onGone({
+              title: 'Not sold',
+              text: 'Time ran out, and the tickets went back on sale. Hold them again. If you have the money already, do not take it twice.',
+              mark: MOOD.PITY,
+            });
+          }
           setAsked(mayBeSold(failure, asked !== null) ? sale : null);
           throw failure;
         }
@@ -370,17 +545,23 @@ function Payment({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
       aria-labelledby="payment"
       onSubmit={(submit) => {
         submit.preventDefault();
-        if (!busy) void send(new FormData(submit.currentTarget));
+        if (!busy) {
+          void send(new FormData(submit.currentTarget));
+        }
       }}
       // A key that is held down has held the tickets. Selling them takes a press of its own
-      onKeyDown={(press) => press.repeat && press.key === 'Enter' && press.preventDefault()}
+      onKeyDown={(press) =>
+        press.repeat && press.key === KEYBOARD_KEY.ENTER && press.preventDefault()
+      }
       className="grid gap-7"
     >
       <div>
         <h2 id="payment" className="text-2xl font-bold tracking-[-0.02em] lg:text-3xl">
-          {way === 'free' ? 'Give the tickets' : 'Take the payment'}
+          {way === PAID_BY.FREE ? 'Give the tickets' : 'Take the payment'}
         </h2>
-        <p className="display figures mt-5 text-[clamp(4rem,20vw,6rem)]">{way === 'free' ? 'Free' : formatPrice(held.totalMinor, held.currency)}</p>
+        <p className="display figures mt-5 text-[clamp(4rem,20vw,6rem)]">
+          {way === PAID_BY.FREE ? 'Free' : formatPrice(held.totalMinor, held.currency)}
+        </p>
         <p className="mt-3 text-lg">
           {plural(count, 'ticket')}: {linesInWords(held.lines)}
         </p>
@@ -390,9 +571,15 @@ function Payment({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
         <fieldset ref={ways} disabled={asked !== null} className="min-w-0">
           <legend className="mb-2.5 font-semibold">Paid by</legend>
           <div className="flex flex-wrap gap-2">
-            {PAID_BY.map((one) => (
+            {PAID_BY_OPTIONS.map((one) => (
               <label key={one} className="chip">
-                <input type="radio" name="paidBy" className="sr-only" checked={one === paidBy} onChange={() => setPaidBy(one)} />
+                <input
+                  type="radio"
+                  name="paidBy"
+                  className="sr-only"
+                  checked={one === paidBy}
+                  onChange={() => setPaidBy(one)}
+                />
                 {PAID_BY_NAMES[one]}
               </label>
             ))}
@@ -400,20 +587,58 @@ function Payment({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
         </fieldset>
       )}
       <fieldset disabled={asked !== null} className="grid min-w-0 gap-5 sm:grid-cols-2">
-        <Field label="Name, if they like" name="name" maxLength={MAX_BUYER_NAME} autoComplete="off" />
-        <Field label="Email, if they like" name="email" type="email" maxLength={254} autoComplete="off" inputMode="email" autoCapitalize="none" spellCheck={false} hint="Their ticket goes there." />
+        <Field
+          label="Name, if they like"
+          name="name"
+          maxLength={MAX_BUYER_NAME}
+          autoComplete="off"
+        />
+        <Field
+          label="Email, if they like"
+          name="email"
+          type="email"
+          maxLength={254}
+          autoComplete="off"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          hint="Their ticket goes there."
+        />
       </fieldset>
-      {error && <Notice tone="failed" title={asked ? 'We could not tell' : 'Not sold'} text={error} />}
+      {error && (
+        <Notice
+          tone={NOTICE_TONE.FAILED}
+          title={asked ? 'We could not tell' : 'Not sold'}
+          text={error}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button ref={sell} type="submit" busy={busy && pressed !== 'letGo'} disabled={busy} className="max-sm:w-full">
+        <Button
+          ref={sell}
+          type="submit"
+          busy={busy && pressed !== BUTTON_NAME.LET_GO}
+          disabled={busy}
+          className="max-sm:w-full"
+        >
           {asked ? 'Ask again' : `Sell ${plural(count, 'ticket')}`}
         </Button>
         {!asked && (
-          <Button tone="quiet" busy={busy && pressed === 'letGo'} disabled={busy} onClick={() => void run(() => letGoAtDoor(held.id), letGoSays(count), { button: 'letGo', leave: onLetGo })} className="max-sm:w-full">
+          <Button
+            tone={BUTTON_TONE.QUIET}
+            busy={busy && pressed === BUTTON_NAME.LET_GO}
+            disabled={busy}
+            onClick={() =>
+              void run(() => letGoAtDoor(held.id), letGoSays(count), {
+                button: BUTTON_NAME.LET_GO,
+                leave: onLetGo,
+              })
+            }
+            className="max-sm:w-full"
+          >
             Let them go
           </Button>
         )}
       </div>
     </form>
   );
-}
+};

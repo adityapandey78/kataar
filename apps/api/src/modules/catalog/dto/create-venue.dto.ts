@@ -1,6 +1,34 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsTimeZone, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { MAP_EDGE, MAX_ADDRESS, MAX_CITY, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_VENUE_NAME, SECTION_KINDS, type SectionKind, STAGE_SHAPES, type StageShape } from '@kataar/shared';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsTimeZone,
+  Length,
+  Max,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import {
+  MAP_EDGE,
+  MAX_ADDRESS,
+  MAX_CITY,
+  MAX_SECTION_NAME,
+  MAX_SECTIONS,
+  MAX_STAGE_LABEL,
+  MAX_VENUE_NAME,
+  SECTION_KIND,
+  SECTION_KINDS,
+  type SectionKind,
+  STAGE_SHAPES,
+  type StageShape,
+} from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 import { CoordinatesDto } from '@/modules/catalog/dto/change-place.dto.js';
 
@@ -82,14 +110,14 @@ export class SectionDto {
   @IsIn(SECTION_KINDS)
   kind!: SectionKind;
 
-  @ValidateIf((section: SectionDto) => section.kind === 'reserved')
+  @ValidateIf((section: SectionDto) => section.kind === SECTION_KIND.RESERVED)
   @IsArray()
   @ArrayMaxSize(500)
   @ValidateNested({ each: true })
   @Type(() => RowDto)
   rows?: RowDto[];
 
-  @ValidateIf((section: SectionDto) => section.kind === 'general_admission')
+  @ValidateIf((section: SectionDto) => section.kind === SECTION_KIND.GENERAL_ADMISSION)
   @IsInt()
   capacity?: number;
 

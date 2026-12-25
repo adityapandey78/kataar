@@ -1,10 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { peopleFrom } from '@/modules/shows/helpers/people-form';
-import { changeOpening, changePeople, moveShow, publishShow, putMapBack, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import {
+  changeOpening,
+  changePeople,
+  moveShow,
+  publishShow,
+  putMapBack,
+  sayAllAges,
+  sayEnd,
+} from '@/modules/shows/services/shows-api';
 
 /** Refuses the change, and shows the event as `status` to whoever looks. */
 const refusing = (code: string, status = 'on_sale') =>
-  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (_, init) => (init?.method === 'GET' ? Response.json({ status }) : Response.json({ code, message: 'No.' }, { status: 409 }))));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (_, init) =>
+      init?.method === 'GET'
+        ? Response.json({ status })
+        : Response.json({ code, message: 'No.' }, { status: 409 }),
+    ),
+  );
 const at = { salesOpenAt: '2030-01-02T06:30:00.000Z', waitingRoom: false };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -21,7 +36,9 @@ describe('asking again after an answer that was lost', () => {
     refusing('event.not_draft', 'closed');
     await expect(publishShow('e1')).rejects.toMatchObject({ code: 'event.not_draft' });
     refusing('event.sales_opened', 'closed');
-    await expect(changeOpening('e1', { ...at, salesOpenAt: null })).rejects.toMatchObject({ code: 'event.sales_opened' });
+    await expect(changeOpening('e1', { ...at, salesOpenAt: null })).rejects.toMatchObject({
+      code: 'event.sales_opened',
+    });
   });
 
   it('is refused for everything else', async () => {
@@ -35,7 +52,9 @@ describe('asking again after an answer that was lost', () => {
 describe('putting a map back', () => {
   const map = { sections: [] };
   const venueWith = (placement: object | null) => {
-    const asked = vi.fn<typeof fetch>(async () => Response.json({ id: 'v1', stage: null, sections: [{ id: 's1', placement }] }));
+    const asked = vi.fn<typeof fetch>(async () =>
+      Response.json({ id: 'v1', stage: null, sections: [{ id: 's1', placement }] }),
+    );
     vi.stubGlobal('fetch', asked);
     return () => asked.mock.calls.map(([, init]) => init?.method);
   };
@@ -54,11 +73,21 @@ describe('putting a map back', () => {
 });
 
 describe('an answer given with one press, on a page that may be an hour old', () => {
-  const event = { startsAt: '2030-01-02T12:30:00.000Z', endsAt: '2030-01-02T15:30:00.000Z', minAge: null, allAges: false, languages: ['hi'], terms: 'No re-entry' };
+  const event = {
+    startsAt: '2030-01-02T12:30:00.000Z',
+    endsAt: '2030-01-02T15:30:00.000Z',
+    minAge: null,
+    allAges: false,
+    languages: ['hi'],
+    terms: 'No re-entry',
+  };
   const eventNow = (change: object = {}) => {
     const asked = vi.fn<typeof fetch>(async () => Response.json({ ...event, ...change }));
     vi.stubGlobal('fetch', asked);
-    return () => asked.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(String(init?.body)) as object);
+    return () =>
+      asked.mock.calls
+        .filter(([, init]) => init?.method === 'PUT')
+        .map(([, init]) => JSON.parse(String(init?.body)) as object);
   };
 
   it('says the end of the event that was looked at', async () => {
@@ -69,7 +98,9 @@ describe('an answer given with one press, on a page that may be an hour old', ()
 
   it('confirms no end of an event that has been moved meanwhile', async () => {
     const sent = eventNow({ startsAt: '2030-01-02T11:30:00.000Z' });
-    await expect(sayEnd('e1', event, event.endsAt)).rejects.toMatchObject({ code: 'event.changed' });
+    await expect(sayEnd('e1', event, event.endsAt)).rejects.toMatchObject({
+      code: 'event.changed',
+    });
     expect(sent()).toEqual([]);
   });
 
@@ -83,7 +114,10 @@ describe('an answer given with one press, on a page that may be an hour old', ()
     });
 
     it('moves nothing that a colleague has moved meanwhile, or that ends at another time by now', async () => {
-      for (const change of [{ startsAt: '2030-01-16T12:30:00.000Z' }, { endsAt: '2030-01-02T17:30:00.000Z' }]) {
+      for (const change of [
+        { startsAt: '2030-01-16T12:30:00.000Z' },
+        { endsAt: '2030-01-02T17:30:00.000Z' },
+      ]) {
         const sent = eventNow(change);
         await expect(moveShow('e1', event, to)).rejects.toMatchObject({ code: 'event.changed' });
         expect(sent()).toEqual([]);
@@ -100,21 +134,37 @@ describe('an answer given with one press, on a page that may be an hour old', ()
   it('keeps the languages and terms that somebody has written meanwhile', async () => {
     const sent = eventNow();
     await sayAllAges('e1');
-    expect(sent()).toEqual([{ minAge: null, allAges: true, languages: ['hi'], terms: 'No re-entry' }]);
+    expect(sent()).toEqual([
+      { minAge: null, allAges: true, languages: ['hi'], terms: 'No re-entry' },
+    ]);
   });
 
   describe('about who is on stage', () => {
-    const named = (...names: string[]) => ({ performers: names.map((name) => ({ id: name, name, role: null, picture: null })), sponsors: [] });
+    const named = (...names: string[]) => ({
+      performers: names.map((name) => ({ id: name, name, role: null, picture: null })),
+      sponsors: [],
+    });
 
     it('replaces the lists that were looked at, and nothing that comes between', async () => {
       const sent = eventNow({ ...named('Meera'), version: 'v7' });
       await changePeople('e1', named('Meera'), peopleFrom(named('Tara')));
-      expect(sent()).toEqual([{ performers: [{ id: 'Tara', name: 'Tara', role: null, pictureId: null }], sponsors: [], version: 'v7' }]);
+      expect(sent()).toEqual([
+        {
+          performers: [{ id: 'Tara', name: 'Tara', role: null, pictureId: null }],
+          sponsors: [],
+          version: 'v7',
+        },
+      ]);
     });
 
     it('does not undo what somebody else has saved meanwhile', async () => {
       const sent = eventNow({ ...named('Meera', 'Arjun Rao'), version: 'v8' });
-      await expect(changePeople('e1', named('Meera'), peopleFrom(named('Tara')))).rejects.toMatchObject({ code: 'event.changed', message: expect.stringMatching(/^Somebody has changed this event meanwhile\./) });
+      await expect(
+        changePeople('e1', named('Meera'), peopleFrom(named('Tara'))),
+      ).rejects.toMatchObject({
+        code: 'event.changed',
+        message: expect.stringMatching(/^Somebody has changed this event meanwhile\./),
+      });
       expect(sent()).toEqual([]);
     });
 

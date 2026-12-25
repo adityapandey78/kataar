@@ -3,7 +3,8 @@ import { check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { HOUR_CYCLES, THEMES } from '@kataar/shared';
 import { user } from '@/common/db/schema/auth.js';
 
-const oneOf = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));
+const oneOf = (values: readonly string[]) =>
+  sql.raw(values.map((value) => `'${value}'`).join(', '));
 
 /** Belongs to a person, not to an organization, so row-level security by organization does not apply. */
 export const userPreferences = pgTable(

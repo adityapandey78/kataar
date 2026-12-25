@@ -1,28 +1,44 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
+import { BUSY_ERROR } from '@kataar/shared';
+import { DB, PUBLIC_DB, REPORT_DB } from '@/common/db/db.js';
 import { ConflictError, UnavailableError } from '@/common/errors/domain-error.js';
-import { DB, PUBLIC_DB, REPORT_DB, type Db, type Tx } from '@/common/db/db.js';
+import type { Db, Tx } from '@/common/types/db.js';
 
 /** Postgres codes for "this transaction lost a race and was rolled back": deadlock, serialization failure, lock timeout. */
 const LOST_RACE_CODES = new Set(['40P01', '40001', '55P03']);
 
 /** True when Postgres rolled the transaction back only because of a race, so the same request can simply be retried. */
-export const isLostRace = (error: unknown) => someCause(error, (cause) => 'code' in cause && LOST_RACE_CODES.has(String(cause.code)));
+export const isLostRace = (error: unknown) =>
+  someCause(error, (cause) => 'code' in cause && LOST_RACE_CODES.has(String(cause.code)));
 
 const STATEMENT_TIMEOUT = '57014';
-/** No connection became free in time (the driver gives this one no code), or a query took too long. */
+/** The driver gives this one no code. */
+const NO_FREE_CONNECTION = 'timeout exceeded when trying to connect';
+/** No connection became free in time, or a query took too long. */
 const isCrowded = (error: unknown) =>
-  someCause(error, (cause) => ('code' in cause && cause.code === STATEMENT_TIMEOUT) || cause.message === 'timeout exceeded when trying to connect');
+  someCause(
+    error,
+    (cause) =>
+      ('code' in cause && cause.code === STATEMENT_TIMEOUT) || cause.message === NO_FREE_CONNECTION,
+  );
 
-function someCause(error: unknown, fits: (cause: Error) => boolean): boolean {
+const someCause = (error: unknown, fits: (cause: Error) => boolean): boolean => {
   for (let current = error; current instanceof Error; current = current.cause) {
-    if (fits(current)) return true;
+    if (fits(current)) {
+      return true;
+    }
   }
   return false;
-}
+};
 
-const inTenant = <T>(db: Db, orgId: string, fn: (tx: Tx) => Promise<T>, config?: PgTransactionConfig): Promise<T> =>
+const inTenant = <T>(
+  db: Db,
+  orgId: string,
+  fn: (tx: Tx) => Promise<T>,
+  config?: PgTransactionConfig,
+): Promise<T> =>
   db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
     return fn(tx);
@@ -45,7 +61,12 @@ export class TenantDb {
     try {
       return await inTenant(this.db, orgId, fn);
     } catch (error) {
-      if (isLostRace(error)) throw new ConflictError('busy.retry', 'Nothing was changed, because somebody else was changing it at the same moment. Try again.');
+      if (isLostRace(error)) {
+        throw new ConflictError(
+          BUSY_ERROR.RETRY,
+          'Nothing was changed, because somebody else was changing it at the same moment. Try again.',
+        );
+      }
       throw error;
     }
   }
@@ -55,7 +76,12 @@ export class TenantDb {
     try {
       return await inTenant(this.reportDb, orgId, fn, { accessMode: 'read only' });
     } catch (error) {
-      if (isCrowded(error)) throw new UnavailableError('busy.reports', 'Too many reports are being made at once. Try again in a moment.');
+      if (isCrowded(error)) {
+        throw new UnavailableError(
+          BUSY_ERROR.REPORTS,
+          'Too many reports are being made at once. Try again in a moment.',
+        );
+      }
       throw error;
     }
   }
@@ -88,7 +114,9 @@ export class TenantDb {
    */
   asKataar<T>(orgId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.db.transaction(async (tx) => {
-      await tx.execute(sql`select set_config('app.audience', 'kataar', true), set_config('app.org_id', ${orgId ?? ''}, true)`);
+      await tx.execute(
+        sql`select set_config('app.audience', 'kataar', true), set_config('app.org_id', ${orgId ?? ''}, true)`,
+      );
       return fn(tx);
     });
   }
@@ -104,7 +132,12 @@ export class TenantDb {
         { accessMode: 'read only' },
       );
     } catch (error) {
-      if (isCrowded(error)) throw new UnavailableError('busy.too_many', 'Kataar is very busy right now. Try again in a few seconds.');
+      if (isCrowded(error)) {
+        throw new UnavailableError(
+          BUSY_ERROR.TOO_MANY,
+          'Kataar is very busy right now. Try again in a few seconds.',
+        );
+      }
       throw error;
     }
   }

@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
-import { HoldsController, SoldHoldsController } from '@/modules/inventory/controllers/holds.controller.js';
+import {
+  HoldsController,
+  SoldHoldsController,
+} from '@/modules/inventory/controllers/holds.controller.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';

@@ -1,10 +1,4 @@
 import { Module } from '@nestjs/common';
-import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
-import { GreetingsModule } from '@/modules/greetings/greetings.module.js';
-import { InventoryModule } from '@/modules/inventory/inventory.module.js';
-import { MediaModule } from '@/modules/media/media.module.js';
-import { RoomsModule } from '@/modules/rooms/rooms.module.js';
-import { TrustModule } from '@/modules/trust/trust.module.js';
 import { EventsController } from '@/modules/catalog/controllers/events.controller.js';
 import { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
 import { BatchesService } from '@/modules/catalog/services/batches.service.js';
@@ -18,11 +12,36 @@ import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { VenuesService } from '@/modules/catalog/services/venues.service.js';
+import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
+import { GreetingsModule } from '@/modules/greetings/greetings.module.js';
+import { InventoryModule } from '@/modules/inventory/inventory.module.js';
+import { MediaModule } from '@/modules/media/media.module.js';
+import { RoomsModule } from '@/modules/rooms/rooms.module.js';
+import { TrustModule } from '@/modules/trust/trust.module.js';
 
 @Module({
-  imports: [InventoryModule, CheckoutModule, RoomsModule, MediaModule, GreetingsModule, TrustModule],
+  imports: [
+    InventoryModule,
+    CheckoutModule,
+    RoomsModule,
+    MediaModule,
+    GreetingsModule,
+    TrustModule,
+  ],
   controllers: [VenuesController, EventsController],
-  providers: [VenuesService, SetupsService, PostersService, EventVideosService, PeopleService, EventsService, BatchesService, DetailsService, CancellationsService, MovesService, RulingsService],
+  providers: [
+    VenuesService,
+    SetupsService,
+    PostersService,
+    EventVideosService,
+    PeopleService,
+    EventsService,
+    BatchesService,
+    DetailsService,
+    CancellationsService,
+    MovesService,
+    RulingsService,
+  ],
   exports: [RulingsService],
 })
 export class CatalogModule {}

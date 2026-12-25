@@ -1,14 +1,10 @@
 import type { CheckNeeded } from '@kataar/shared';
-import { loadScript } from '@/common/helpers/load-script';
 import { checkBlocked, checkFailed } from '@/common/helpers/check';
+import { loadScript } from '@/common/helpers/load-script';
+import type { Turnstile } from '@/common/types/services';
 
 /** For the script and an unseen check together. A person who is asked something may take their time. */
 const GIVE_UP_MS = 20_000;
-
-interface Turnstile {
-  render(container: HTMLElement, options: Record<string, unknown>): string | undefined;
-  remove(widgetId: string): void;
-}
 
 declare global {
   interface Window {
@@ -20,18 +16,30 @@ declare global {
  * Cloudflare's check, in `container`. Most people never see it; `onAsk` is called when it wants something of this one. The container
  * has to be laid out from the start, since the check measures itself. `signal` takes it away again.
  */
-export async function solveTurnstile({ siteKey, script }: CheckNeeded, container: HTMLElement, onAsk: () => void, signal: AbortSignal): Promise<string> {
+export const solveTurnstile = async (
+  { siteKey, script }: CheckNeeded,
+  container: HTMLElement,
+  onAsk: () => void,
+  signal: AbortSignal,
+): Promise<string> => {
   let widget: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise<string>((resolve, reject) => {
       const fail = () => reject(checkFailed());
-      timer = setTimeout(() => reject(window.turnstile ? checkFailed() : checkBlocked()), GIVE_UP_MS);
+      timer = setTimeout(
+        () => reject(window.turnstile ? checkFailed() : checkBlocked()),
+        GIVE_UP_MS,
+      );
       signal.addEventListener('abort', fail);
       const render = () => {
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
         // Loaded, and still nothing there: something else has answered in its place
-        if (!window.turnstile) return reject(checkBlocked());
+        if (!window.turnstile) {
+          return reject(checkBlocked());
+        }
         widget = window.turnstile.render(container, {
           sitekey: siteKey,
           appearance: 'interaction-only',
@@ -59,6 +67,8 @@ export async function solveTurnstile({ siteKey, script }: CheckNeeded, container
     });
   } finally {
     clearTimeout(timer);
-    if (widget) window.turnstile?.remove(widget);
+    if (widget) {
+      window.turnstile?.remove(widget);
+    }
   }
-}
+};

@@ -3,6 +3,8 @@ import { OrdersPage } from '@/modules/orders/pages/orders-page';
 
 export const metadata: Metadata = { title: 'Orders' };
 
-export default function Page() {
+const Page = () => {
   return <OrdersPage />;
-}
+};
+
+export default Page;

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { Figure, type Mark } from '@/common/components/moods';
+import { Figure } from '@/common/components/moods';
+import type { Mark } from '@/common/types/components';
 
 export default { title: 'Moods' } satisfies Meta;
 

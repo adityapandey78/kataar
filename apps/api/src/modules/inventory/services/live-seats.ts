@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
+import { LIVE_SEAT_STATE, type LiveSeatState } from '@/modules/inventory/constants/inventory.js';
 
 /** Unwatched events drop out of Valkey after this long; watched ones are rebuilt far more often. */
 const TTL_MS = 60_000;
@@ -44,11 +45,22 @@ export class LiveSeats {
   constructor(@Inject(VALKEY) private readonly valkey: Redis) {}
 
   /** Call after the change commits. Never fails or delays the caller: the next rebuild covers a missed update. */
-  mark(eventId: string, seatIndexes: number[], state: 'free' | 'taken'): void {
-    if (seatIndexes.length === 0) return;
+  mark(eventId: string, seatIndexes: number[], state: LiveSeatState): void {
+    if (seatIndexes.length === 0) {
+      return;
+    }
     this.valkey
-      .eval(MARK, 2, seatsKey(eventId), changesKey(eventId), state === 'free' ? 1 : 0, ...seatIndexes)
-      .catch((error: unknown) => this.logger.warn(`Live seats not updated: ${describeError(error)}`));
+      .eval(
+        MARK,
+        2,
+        seatsKey(eventId),
+        changesKey(eventId),
+        state === LIVE_SEAT_STATE.FREE ? 1 : 0,
+        ...seatIndexes,
+      )
+      .catch((error: unknown) =>
+        this.logger.warn(`Live seats not updated: ${describeError(error)}`),
+      );
   }
 
   read(eventId: string): Promise<Buffer | null> {

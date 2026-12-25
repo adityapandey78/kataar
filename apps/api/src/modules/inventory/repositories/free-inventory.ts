@@ -1,10 +1,17 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { Tx } from '@/common/db/db.js';
-import { eventSeats, eventSections, gaBuckets, ticketTypes, venueSections } from '@/common/db/schema/index.js';
+import { HOLD_ERROR, SECTION_KIND } from '@kataar/shared';
+import {
+  eventSeats,
+  eventSections,
+  gaBuckets,
+  ticketTypes,
+  venueSections,
+} from '@/common/db/schema/index.js';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
-import { allocateAcrossBuckets, type BucketAllocation } from '@/modules/inventory/domain/ga-buckets.js';
+import type { Tx } from '@/common/types/db.js';
+import { allocateAcrossBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
-import type { GeneralAdmissionLine } from '@/modules/inventory/domain/hold-request.js';
+import type { BucketAllocation, GeneralAdmissionLine } from '@/modules/inventory/types/domain.js';
 
 // Finding and locking what a new hold wants: seats first, in id order, then the sections in id order, and each section's buckets in id order.
 
@@ -12,8 +19,10 @@ import type { GeneralAdmissionLine } from '@/modules/inventory/domain/hold-reque
  * Locks the requested seats in seat-id order, skipping any another buyer has locked right now, and checks each is free.
  * Throws `hold.unknown_seat` (422) for seats that are not part of the event and `hold.seats_unavailable` (409) for taken ones.
  */
-export async function lockFreeSeats(tx: Tx, eventId: string, seatIds: string[], now: Date) {
-  if (seatIds.length === 0) return [];
+export const lockFreeSeats = async (tx: Tx, eventId: string, seatIds: string[], now: Date) => {
+  if (seatIds.length === 0) {
+    return [];
+  }
   const lockedSeats = await tx
     .select({
       seatId: eventSeats.seatId,
@@ -33,53 +42,92 @@ export async function lockFreeSeats(tx: Tx, eventId: string, seatIds: string[], 
 
   const lockedIds = new Set(lockedSeats.map((seat) => seat.seatId));
   const lockedByOthers = seatIds.filter((id) => !lockedIds.has(id));
-  if (lockedByOthers.length > 0) await assertSeatsBelongToEvent(tx, eventId, lockedByOthers);
+  if (lockedByOthers.length > 0) {
+    await assertSeatsBelongToEvent(tx, eventId, lockedByOthers);
+  }
 
-  const taken = [...lockedByOthers, ...lockedSeats.filter((seat) => !isSeatFree(seat, now)).map((seat) => seat.seatId)];
+  const taken = [
+    ...lockedByOthers,
+    ...lockedSeats.filter((seat) => !isSeatFree(seat, now)).map((seat) => seat.seatId),
+  ];
   if (taken.length > 0) {
-    throw new ConflictError('hold.seats_unavailable', 'Someone just took a seat you picked. Choose another.', { seatIds: taken.toSorted() });
+    throw new ConflictError(
+      HOLD_ERROR.SEATS_UNAVAILABLE,
+      'Someone just took a seat you picked. Choose another.',
+      { seatIds: taken.toSorted() },
+    );
   }
   return lockedSeats;
-}
+};
 
-async function assertSeatsBelongToEvent(tx: Tx, eventId: string, seatIds: string[]): Promise<void> {
+const assertSeatsBelongToEvent = async (
+  tx: Tx,
+  eventId: string,
+  seatIds: string[],
+): Promise<void> => {
   const known = await tx
     .select({ seatId: eventSeats.seatId })
     .from(eventSeats)
     .where(and(eq(eventSeats.eventId, eventId), inArray(eventSeats.seatId, seatIds)));
   const knownIds = new Set(known.map((seat) => seat.seatId));
   const unknown = seatIds.filter((id) => !knownIds.has(id));
-  if (unknown.length > 0) throw new DomainError('hold.unknown_seat', 'We do not know one of these seats. Nothing is held yet. Load the page again, then choose.', { seatIds: unknown });
-}
+  if (unknown.length > 0) {
+    throw new DomainError(
+      HOLD_ERROR.UNKNOWN_SEAT,
+      'We do not know one of these seats. Nothing is held yet. Load the page again, then choose.',
+      { seatIds: unknown },
+    );
+  }
+};
 
 /** The price of each general admission line. Throws `hold.unknown_section` for a section that is not general admission in this event. */
-export async function gaPriceLines(tx: Tx, eventId: string, lines: GeneralAdmissionLine[]) {
-  if (lines.length === 0) return [];
+export const gaPriceLines = async (tx: Tx, eventId: string, lines: GeneralAdmissionLine[]) => {
+  if (lines.length === 0) {
+    return [];
+  }
   // Priced from the event's static section map, never from ga_buckets: every hold and sale rewrites those few rows,
   // and reading them here made concurrent buyers queue on the same pages (7.5 ms a query at 150 checkouts/s).
   const sections = await tx
-    .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
+    .select({
+      sectionId: eventSections.sectionId,
+      ticketTypeId: eventSections.ticketTypeId,
+      priceMinor: ticketTypes.priceMinor,
+      currency: ticketTypes.currency,
+    })
     .from(eventSections)
     .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
     .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
     .where(
       and(
         eq(eventSections.eventId, eventId),
-        inArray(eventSections.sectionId, lines.map((line) => line.sectionId)),
-        eq(venueSections.kind, 'general_admission'),
+        inArray(
+          eventSections.sectionId,
+          lines.map((line) => line.sectionId),
+        ),
+        eq(venueSections.kind, SECTION_KIND.GENERAL_ADMISSION),
       ),
     );
   const priceBySection = new Map(sections.map(({ sectionId, ...price }) => [sectionId, price]));
 
   return lines.map((line) => {
     const price = priceBySection.get(line.sectionId);
-    if (!price) throw new DomainError('hold.unknown_section', 'Not a general admission section of this event', { sectionId: line.sectionId });
+    if (!price) {
+      throw new DomainError(
+        HOLD_ERROR.UNKNOWN_SECTION,
+        'Not a general admission section of this event',
+        { sectionId: line.sectionId },
+      );
+    }
     return { ...price, quantity: line.quantity };
   });
-}
+};
 
 /** Fast path: one random bucket that fits the whole quantity and that no other buyer is touching right now. */
-export async function takeFromOneBucket(tx: Tx, eventId: string, line: GeneralAdmissionLine): Promise<BucketAllocation[] | null> {
+export const takeFromOneBucket = async (
+  tx: Tx,
+  eventId: string,
+  line: GeneralAdmissionLine,
+): Promise<BucketAllocation[] | null> => {
   const [bucket] = await tx
     .select({ id: gaBuckets.id })
     .from(gaBuckets)
@@ -93,28 +141,51 @@ export async function takeFromOneBucket(tx: Tx, eventId: string, line: GeneralAd
     .orderBy(sql`random()`)
     .limit(1)
     .for('update', { skipLocked: true });
-  if (!bucket) return null;
+  if (!bucket) {
+    return null;
+  }
 
-  await tx.update(gaBuckets).set({ held: sql`${gaBuckets.held} + ${line.quantity}` }).where(eq(gaBuckets.id, bucket.id));
+  await tx
+    .update(gaBuckets)
+    .set({ held: sql`${gaBuckets.held} + ${line.quantity}` })
+    .where(eq(gaBuckets.id, bucket.id));
   return [{ bucketId: bucket.id, quantity: line.quantity }];
-}
+};
 
 /**
  * Slow path, near sell-out: waits for every bucket of the section, locked in id order so two buyers can never
  * deadlock each other, then spreads the quantity across whatever is left.
  */
-export async function takeAcrossBuckets(tx: Tx, eventId: string, line: GeneralAdmissionLine): Promise<BucketAllocation[]> {
+export const takeAcrossBuckets = async (
+  tx: Tx,
+  eventId: string,
+  line: GeneralAdmissionLine,
+): Promise<BucketAllocation[]> => {
   const buckets = await tx
-    .select({ bucketId: gaBuckets.id, remaining: sql<number>`${gaBuckets.capacity} - ${gaBuckets.held} - ${gaBuckets.sold}`.mapWith(Number) })
+    .select({
+      bucketId: gaBuckets.id,
+      remaining: sql<number>`${gaBuckets.capacity} - ${gaBuckets.held} - ${gaBuckets.sold}`.mapWith(
+        Number,
+      ),
+    })
     .from(gaBuckets)
     .where(and(eq(gaBuckets.eventId, eventId), eq(gaBuckets.sectionId, line.sectionId)))
     .orderBy(gaBuckets.id)
     .for('update');
   const allocation = allocateAcrossBuckets(buckets, line.quantity);
-  if (!allocation) throw new ConflictError('hold.sold_out', 'There are not that many places left here. Choose fewer, or another section.', { sectionId: line.sectionId });
+  if (!allocation) {
+    throw new ConflictError(
+      HOLD_ERROR.SOLD_OUT,
+      'There are not that many places left here. Choose fewer, or another section.',
+      { sectionId: line.sectionId },
+    );
+  }
 
   for (const part of allocation) {
-    await tx.update(gaBuckets).set({ held: sql`${gaBuckets.held} + ${part.quantity}` }).where(eq(gaBuckets.id, part.bucketId));
+    await tx
+      .update(gaBuckets)
+      .set({ held: sql`${gaBuckets.held} + ${part.quantity}` })
+      .where(eq(gaBuckets.id, part.bucketId));
   }
   return allocation;
-}
+};

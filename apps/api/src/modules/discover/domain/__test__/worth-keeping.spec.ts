@@ -6,10 +6,23 @@ describe('what is kept of a search', () => {
     const looked = { words: 'pottery', city: 'Bengaluru', kind: '' };
     expect(worthKeeping({ q: 'Pottery', city: 'Bangalore' })).toEqual(looked);
     expect(worthKeeping({ q: ' the POTTERY ', city: 'bengaluru' })).toEqual(looked);
-    expect(worthKeeping({ category: 'outdoors', type: 'treks' })).toEqual({ words: '', city: '', kind: 'treks' });
+    expect(worthKeeping({ category: 'outdoors', type: 'treks' })).toEqual({
+      words: '',
+      city: '',
+      kind: 'treks',
+    });
   });
 
-  it.each(['asha@example.test', '98765 43210', '4111-1111-1111-1111', 'call 9876543210', '98765.43210', '(98765) 43210', '98765,43210', '९८७६५४३२१०'])('is not what could tell who somebody is: %s', (q) => {
+  it.each([
+    'asha@example.test',
+    '98765 43210',
+    '4111-1111-1111-1111',
+    'call 9876543210',
+    '98765.43210',
+    '(98765) 43210',
+    '98765,43210',
+    '९८७६५४३२१०',
+  ])('is not what could tell who somebody is: %s', (q) => {
     expect(worthKeeping({ q })).toEqual({ words: '', city: '', kind: '' });
     expect(worthKeeping({ city: q }).city).toBe('');
   });
@@ -20,7 +33,9 @@ describe('what is kept of a search', () => {
   });
 
   it('never ends in half a letter, or two searches would be the same row for the database', () => {
-    const cut = ['\u{10400}', '\u{1D400}'].map((letter) => worthKeeping({ q: 'a'.repeat(59) + letter }).words);
+    const cut = ['\u{10400}', '\u{1D400}'].map(
+      (letter) => worthKeeping({ q: 'a'.repeat(59) + letter }).words,
+    );
     expect(cut.every((words) => words.isWellFormed())).toBe(true);
     expect(new Set(cut).size).toBe(2);
   });
@@ -30,6 +45,11 @@ describe('what is kept of a search', () => {
   });
 
   it('needs a question', () => {
-    expect([isSearch({}), isSearch({ q: 'jazz' }), isSearch({ maxPriceMinor: 0 }), isSearch({ level: 'easy' })]).toEqual([false, true, true, true]);
+    expect([
+      isSearch({}),
+      isSearch({ q: 'jazz' }),
+      isSearch({ maxPriceMinor: 0 }),
+      isSearch({ level: 'easy' }),
+    ]).toEqual([false, true, true, true]);
   });
 });

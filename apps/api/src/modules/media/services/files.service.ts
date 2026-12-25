@@ -1,33 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt, notInArray, or } from 'drizzle-orm';
-import { type MediaKind, UPLOAD_SECONDS } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { MAX_CHECKING_PER_ORGANIZATION, MAX_CHECKING_VIDEOS, MAX_FILES_PER_ORGANIZATION, MAX_VIDEOS_PER_ORGANIZATION, UNSENT_VIDEO_MS, UNUSED_FILE_MS } from '@/common/constants/media.js';
-import { oneRow, type Tx } from '@/common/db/db.js';
-import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
+import {
+  MEDIA_ERROR,
+  MEDIA_FILE_STATUS,
+  MEDIA_KIND,
+  type MediaKind,
+  UPLOAD_SECONDS,
+} from '@kataar/shared';
+import { CLOCK } from '@/common/clock/clock.js';
+import {
+  MAX_CHECKING_PER_ORGANIZATION,
+  MAX_CHECKING_VIDEOS,
+  MAX_FILES_PER_ORGANIZATION,
+  MAX_VIDEOS_PER_ORGANIZATION,
+  UNSENT_VIDEO_MS,
+  UNUSED_FILE_MS,
+} from '@/common/constants/media.js';
+import { oneRow } from '@/common/db/db.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
+import type { MediaRow, Rules } from '@/modules/media/types/services.js';
 
 /** Pages drawn a moment ago still show the file that was replaced. */
 const STILL_SHOWN_MS = 60 * 60 * 1000;
 
-interface Rules {
-  /** Of this kind, in one organization. */
-  most: number;
-  /** Of them, at the same time in front of the worker. */
-  checking: number;
-  /** A place that no file was sent to is empty again after this. */
-  unsentMs: number;
-  notFound: string;
-  tooMany: string;
-  stillChecking: string;
-  notReady: string;
-}
-
 const RULES: Readonly<Record<MediaKind, Rules>> = {
-  picture: {
+  [MEDIA_KIND.PICTURE]: {
     most: MAX_FILES_PER_ORGANIZATION,
     checking: MAX_CHECKING_PER_ORGANIZATION,
     unsentMs: UNUSED_FILE_MS,
@@ -36,7 +39,7 @@ const RULES: Readonly<Record<MediaKind, Rules>> = {
     stillChecking: 'We are still checking your last pictures. Send this one again in a minute.',
     notReady: 'This picture cannot be used, because it is still being checked or was refused.',
   },
-  video: {
+  [MEDIA_KIND.VIDEO]: {
     most: MAX_VIDEOS_PER_ORGANIZATION,
     checking: MAX_CHECKING_VIDEOS,
     unsentMs: UNSENT_VIDEO_MS,
@@ -46,8 +49,6 @@ const RULES: Readonly<Record<MediaKind, Rules>> = {
     notReady: 'This video cannot be used, because it is still being prepared or was refused.',
   },
 };
-
-export type MediaRow = typeof mediaFiles.$inferSelect;
 
 /** What pictures and videos have in common from the first word about a file until nobody uses it. Whoever calls has checked who asks. */
 @Injectable()
@@ -63,51 +64,98 @@ export class FilesService {
     const { most, tooMany, unsentMs } = RULES[kind];
     const now = this.clock.now();
     // What never came or was refused is no file any more, but a greeting can go on naming it
-    const isFile = or(notInArray(mediaFiles.status, ['refused', 'waiting']), and(eq(mediaFiles.status, 'waiting'), gt(mediaFiles.createdAt, new Date(now.getTime() - unsentMs))));
-    if ((await tx.$count(mediaFiles, and(eq(mediaFiles.kind, kind), isFile))) >= most) throw new DomainError('media.too_many', tooMany);
-    const publishedAs = kind === 'video' ? randomUUID() : null;
-    const { id } = oneRow(await tx.insert(mediaFiles).values({ orgId, kind, publishedAs, createdAt: now }).returning({ id: mediaFiles.id }));
+    const isFile = or(
+      notInArray(mediaFiles.status, [MEDIA_FILE_STATUS.REFUSED, MEDIA_FILE_STATUS.WAITING]),
+      and(
+        eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING),
+        gt(mediaFiles.createdAt, new Date(now.getTime() - unsentMs)),
+      ),
+    );
+    if ((await tx.$count(mediaFiles, and(eq(mediaFiles.kind, kind), isFile))) >= most) {
+      throw new DomainError(MEDIA_ERROR.TOO_MANY, tooMany);
+    }
+    const publishedAs = kind === MEDIA_KIND.VIDEO ? randomUUID() : null;
+    const { id } = oneRow(
+      await tx
+        .insert(mediaFiles)
+        .values({ orgId, kind, publishedAs, createdAt: now })
+        .returning({ id: mediaFiles.id }),
+    );
     await this.look(tx, orgId, kind, id, unsentMs);
     return id;
   }
 
   /** The address to send it to. */
-  async upload(kind: MediaKind, id: string, type: string, bytes: number): Promise<{ url: string; headers: Record<string, string>; expiresAt: Date }> {
+  async upload(
+    kind: MediaKind,
+    id: string,
+    type: string,
+    bytes: number,
+  ): Promise<{ url: string; headers: Record<string, string>; expiresAt: Date }> {
     const upload = await this.storage.uploadAddress(kind, id, type, bytes);
-    return { ...upload, expiresAt: new Date(this.clock.now().getTime() + UPLOAD_SECONDS[kind] * 1000) };
+    return {
+      ...upload,
+      expiresAt: new Date(this.clock.now().getTime() + UPLOAD_SECONDS[kind] * 1000),
+    };
   }
 
   /** The file is there, so the worker can check it. Said twice, it is checked once. */
   async arrived(tx: Tx, orgId: string, kind: MediaKind, id: string): Promise<MediaRow> {
     await oneAtATime(tx, orgId);
     const isThis = and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind));
-    const [arrived] = await tx.update(mediaFiles).set({ status: 'checking' }).where(and(isThis, eq(mediaFiles.status, 'waiting'))).returning({ id: mediaFiles.id });
+    const [arrived] = await tx
+      .update(mediaFiles)
+      .set({ status: MEDIA_FILE_STATUS.CHECKING })
+      .where(and(isThis, eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING)))
+      .returning({ id: mediaFiles.id });
     if (arrived) {
       const { checking, stillChecking } = RULES[kind];
-      if ((await tx.$count(mediaFiles, and(eq(mediaFiles.kind, kind), eq(mediaFiles.status, 'checking')))) > checking) throw new DomainError('media.still_checking', stillChecking);
+      if (
+        (await tx.$count(
+          mediaFiles,
+          and(eq(mediaFiles.kind, kind), eq(mediaFiles.status, MEDIA_FILE_STATUS.CHECKING)),
+        )) > checking
+      ) {
+        throw new DomainError(MEDIA_ERROR.STILL_CHECKING, stillChecking);
+      }
       await this.look(tx, orgId, kind, id, 0);
     }
     return this.find(tx, kind, id);
   }
 
   async find(tx: Tx, kind: MediaKind, id: string): Promise<MediaRow> {
-    const [file] = await tx.select().from(mediaFiles).where(and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind)));
-    if (!file || file.status === 'removed') throw new NotFoundException(RULES[kind].notFound);
+    const [file] = await tx
+      .select()
+      .from(mediaFiles)
+      .where(and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind)));
+    if (!file || file.status === MEDIA_FILE_STATUS.REMOVED) {
+      throw new NotFoundException(RULES[kind].notFound);
+    }
     return file;
   }
 
   /** For somebody who is about to show it. Holds the file until the end of the transaction, so that the worker does not delete it meanwhile. */
   async take(tx: Tx, kind: MediaKind, id: string): Promise<MediaRow> {
-    await tx.select({ id: mediaFiles.id }).from(mediaFiles).where(eq(mediaFiles.id, id)).for('key share');
+    await tx
+      .select({ id: mediaFiles.id })
+      .from(mediaFiles)
+      .where(eq(mediaFiles.id, id))
+      .for('key share');
     const file = await this.find(tx, kind, id);
-    if (file.status !== 'ready') throw new DomainError('media.not_ready', RULES[kind].notReady);
+    if (file.status !== MEDIA_FILE_STATUS.READY) {
+      throw new DomainError(MEDIA_ERROR.NOT_READY, RULES[kind].notReady);
+    }
     return file;
   }
 
   /** Somebody no longer shows it. The worker deletes it in a while, unless something else does. */
   async letGo(tx: Tx, orgId: string, kind: MediaKind, id: string): Promise<void> {
     // The worker locks it too before it looks who uses it
-    await tx.select({ id: mediaFiles.id }).from(mediaFiles).where(eq(mediaFiles.id, id)).for('update');
+    await tx
+      .select({ id: mediaFiles.id })
+      .from(mediaFiles)
+      .where(eq(mediaFiles.id, id))
+      .for('update');
     await this.look(tx, orgId, kind, id, STILL_SHOWN_MS);
   }
 
@@ -117,19 +165,34 @@ export class FilesService {
    */
   async takeDown(tx: Tx, orgId: string, kind: MediaKind, id: string): Promise<void> {
     await this.letGo(tx, orgId, kind, id);
-    await tx.update(mediaFiles).set({ status: 'removed', problem: null }).where(eq(mediaFiles.id, id));
+    await tx
+      .update(mediaFiles)
+      .set({ status: MEDIA_FILE_STATUS.REMOVED, problem: null })
+      .where(eq(mediaFiles.id, id));
   }
 
   /** Tells the worker to look at it after this long. */
-  private async look(tx: Tx, orgId: string, kind: MediaKind, fileId: string, afterMs: number): Promise<void> {
+  private async look(
+    tx: Tx,
+    orgId: string,
+    kind: MediaKind,
+    fileId: string,
+    afterMs: number,
+  ): Promise<void> {
     const due = { dueAt: new Date(this.clock.now().getTime() + afterMs), tries: 0 };
     const place = { fileId, orgId, ...due };
     switch (kind) {
-      case 'picture':
-        await tx.insert(mediaQueue).values(place).onConflictDoUpdate({ target: mediaQueue.fileId, set: due });
+      case MEDIA_KIND.PICTURE:
+        await tx
+          .insert(mediaQueue)
+          .values(place)
+          .onConflictDoUpdate({ target: mediaQueue.fileId, set: due });
         return;
-      case 'video':
-        await tx.insert(videoQueue).values(place).onConflictDoUpdate({ target: videoQueue.fileId, set: due });
+      case MEDIA_KIND.VIDEO:
+        await tx
+          .insert(videoQueue)
+          .values(place)
+          .onConflictDoUpdate({ target: videoQueue.fileId, set: due });
     }
   }
 }

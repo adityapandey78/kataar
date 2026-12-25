@@ -1,22 +1,14 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { exploreHref } from '@/modules/explore/helpers/address';
 import { isForSearchEngines } from '@/modules/explore/helpers/search-engines';
-import type { Filters } from '@/modules/explore/types';
-
-interface Props {
-  to: Filters;
-  isChosen: boolean;
-  className: string;
-  onChange(next: Filters): void;
-  children: ReactNode;
-}
+import type { ListLinkProps } from '@/modules/explore/types/components';
+import type { Filters } from '@/modules/explore/types/explore';
 
 /** Else a crawler asks for every kind of every search. */
 export const relOf = (to: Filters) => (isForSearchEngines(to, null) ? undefined : 'nofollow');
 
 /** To another list. It changes this page, which shows at once, and is no way to another one, which `Going` would announce. */
-export const ListLink = ({ to, isChosen, className, onChange, children }: Props) => (
+export const ListLink = ({ to, isChosen, className, onChange, children }: ListLinkProps) => (
   <Link
     href={exploreHref(to)}
     prefetch={false}

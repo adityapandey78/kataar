@@ -4,12 +4,16 @@ import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/com
 @Injectable()
 export class RefuseNulPipe implements PipeTransform {
   transform(value: unknown): unknown {
-    if (hasNul(value)) throw new BadRequestException('Text must not contain the NUL character');
+    if (hasNul(value)) {
+      throw new BadRequestException('Text must not contain the NUL character');
+    }
     return value;
   }
 }
 
-function hasNul(value: unknown): boolean {
-  if (typeof value === 'string') return value.includes('\0');
+const hasNul = (value: unknown): boolean => {
+  if (typeof value === 'string') {
+    return value.includes('\0');
+  }
   return typeof value === 'object' && value !== null && Object.values(value).some(hasNul);
-}
+};

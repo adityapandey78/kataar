@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { assertCanChangeGreeting, assertLinkWorks, linkOf, orgOfToken, tokenFor, hashOf } from '@/modules/greetings/domain/greeting-link.js';
+import {
+  assertCanChangeGreeting,
+  assertLinkWorks,
+  linkOf,
+  orgOfToken,
+  tokenFor,
+  hashOf,
+} from '@/modules/greetings/domain/greeting-link.js';
 
 const now = new Date('2026-06-01T12:00:00Z');
 const later = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
@@ -32,7 +39,16 @@ describe("the token in a performer's link", () => {
 
   it('is nothing at all when it is not as long as ours, or has other letters', () => {
     const token = tokenFor(orgId);
-    for (const wrong of ['', 'x', token.slice(1), `${token}a`, `${token.slice(1)}!`, `${token.slice(1)}=`]) expect(orgOfToken(wrong)).toBeNull();
+    for (const wrong of [
+      '',
+      'x',
+      token.slice(1),
+      `${token}a`,
+      `${token.slice(1)}!`,
+      `${token.slice(1)}=`,
+    ]) {
+      expect(orgOfToken(wrong)).toBeNull();
+    }
   });
 
   it('stands in the address of our page', () => {
@@ -43,23 +59,37 @@ describe("the token in a performer's link", () => {
 describe('whether a link still works', () => {
   it('does for seven days, for an event that is to come', () => {
     expect(codeOf(() => assertLinkWorks(link, event, now))).toBeNull();
-    expect(codeOf(() => assertLinkWorks({ ...link, linkExpiresAt: now }, event, now))).toBe('greeting.link_expired');
+    expect(codeOf(() => assertLinkWorks({ ...link, linkExpiresAt: now }, event, now))).toBe(
+      'greeting.link_expired',
+    );
   });
 
   it('does until the event is over, by its end or else by its start', () => {
-    expect(codeOf(() => assertLinkWorks(link, { ...event, startsAt: later(-2), endsAt: later(1) }, now))).toBeNull();
-    expect(codeOf(() => assertLinkWorks(link, { ...event, startsAt: later(-2) }, now))).toBe('greeting.event_over');
-    expect(codeOf(() => assertLinkWorks(link, { ...event, startsAt: later(-2), endsAt: now }, now))).toBe('greeting.event_over');
+    expect(
+      codeOf(() => assertLinkWorks(link, { ...event, startsAt: later(-2), endsAt: later(1) }, now)),
+    ).toBeNull();
+    expect(codeOf(() => assertLinkWorks(link, { ...event, startsAt: later(-2) }, now))).toBe(
+      'greeting.event_over',
+    );
+    expect(
+      codeOf(() => assertLinkWorks(link, { ...event, startsAt: later(-2), endsAt: now }, now)),
+    ).toBe('greeting.event_over');
   });
 
   it('does not while Kataar has stopped the event, or once it is cancelled', () => {
-    expect(codeOf(() => assertLinkWorks(link, { ...event, stoppedBecause: 'We ask the venue.' }, now))).toBe('greeting.event_off');
-    expect(codeOf(() => assertLinkWorks(link, { ...event, cancelledAt: now }, now))).toBe('greeting.event_off');
+    expect(
+      codeOf(() => assertLinkWorks(link, { ...event, stoppedBecause: 'We ask the venue.' }, now)),
+    ).toBe('greeting.event_off');
+    expect(codeOf(() => assertLinkWorks(link, { ...event, cancelledAt: now }, now))).toBe(
+      'greeting.event_off',
+    );
   });
 
   it('does not after ten files that were no use', () => {
     expect(codeOf(() => assertLinkWorks({ ...link, tries: 9 }, event, now))).toBeNull();
-    expect(codeOf(() => assertLinkWorks({ ...link, tries: 10 }, event, now))).toBe('greeting.too_many_tries');
+    expect(codeOf(() => assertLinkWorks({ ...link, tries: 10 }, event, now))).toBe(
+      'greeting.too_many_tries',
+    );
   });
 });
 

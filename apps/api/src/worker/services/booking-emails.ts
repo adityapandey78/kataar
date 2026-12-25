@@ -1,18 +1,34 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { asc, eq, sql } from 'drizzle-orm';
 import { paidFor } from '@/common/db/booking-payment.js';
-import type { Tx } from '@/common/db/db.js';
 import { reference } from '@/common/db/reference.js';
-import { bookings, checkouts, events, holds, organization, processedEvents, refunds, tickets, user, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import {
+  bookings,
+  checkouts,
+  events,
+  holds,
+  organization,
+  processedEvents,
+  refunds,
+  tickets,
+  user,
+  venueGates,
+  venues,
+  venueSeats,
+  venueSections,
+} from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import type { DomainEvent } from '@/common/events/domain-events.js';
-import { plain } from '@/common/mail/plain.js';
 import { MailService } from '@/common/mail/mail.service.js';
+import { plain } from '@/common/mail/plain.js';
+import type { Tx } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
-import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
+import { MAIL_REFUSAL } from '@/worker/constants/worker.js';
+import { bookingEmail } from '@/worker/domain/booking-email.js';
 import { followBookingEvents } from '@/worker/helpers/follow-booking-events.js';
 import { refusalOf } from '@/worker/helpers/mail-refusal.js';
+import type { EmailedBooking } from '@/worker/types/domain.js';
 
 const CONSUMER = 'booking-emails';
 /** Tries for an address the mail server turns away for now (full mailbox); every other buyer waits meanwhile. */
@@ -30,7 +46,13 @@ export class BookingEmails {
   ) {}
 
   run(signal: AbortSignal): Promise<void> {
-    return followBookingEvents({ name: CONSUMER, brokers: this.env.KAFKA_BROKERS, logger: this.logger, signal, handle: (event, tries) => this.sendOrSkip(event, tries) });
+    return followBookingEvents({
+      name: CONSUMER,
+      brokers: this.env.KAFKA_BROKERS,
+      logger: this.logger,
+      signal,
+      handle: (event, tries) => this.sendOrSkip(event, tries),
+    });
   }
 
   /** Throws for an outage (mail server, database), which would fail every other email too. An address that is turned away is logged and skipped. */
@@ -39,7 +61,9 @@ export class BookingEmails {
       await this.handle(event);
     } catch (error) {
       const refusal = refusalOf(error);
-      if (refusal === null || (refusal === 'for_now' && tries < MAX_ADDRESS_TRIES)) throw error;
+      if (refusal === null || (refusal === MAIL_REFUSAL.FOR_NOW && tries < MAX_ADDRESS_TRIES)) {
+        throw error;
+      }
       this.logger.error(`Email for event ${event.id} was refused: ${describeError(error)}`);
     }
   }
@@ -55,9 +79,13 @@ export class BookingEmails {
         .values({ consumer: CONSUMER, eventId: event.id })
         .onConflictDoNothing()
         .returning({ eventId: processedEvents.eventId });
-      if (claimed.length === 0) return;
+      if (claimed.length === 0) {
+        return;
+      }
       const booking = await this.findBooking(tx, event.bookingId);
-      if (booking) await this.mail.send(bookingEmail(event.type, booking));
+      if (booking) {
+        await this.mail.send(bookingEmail(event.type, booking));
+      }
     });
   }
 
@@ -80,12 +108,19 @@ export class BookingEmails {
         endsAt: events.endsAt,
         doorsAt: events.doorsAt,
         // Neither a free ticket nor one from the box office has a checkout
-        paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(Number),
-        bookingFeeMinor: sql<number>`coalesce(${checkouts.amountMinor} - ${bookings.totalMinor}, 0)`.mapWith(Number),
+        paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(
+          Number,
+        ),
+        bookingFeeMinor:
+          sql<number>`coalesce(${checkouts.amountMinor} - ${bookings.totalMinor}, 0)`.mapWith(
+            Number,
+          ),
         // Not for an order that was refunded before that
         isEventOff: sql<boolean>`coalesce(${bookings.cancelledAt} >= ${events.cancelledAt}, false)`,
         isGivenBack: sql<boolean>`exists (select 1 from ${refunds} where ${refunds.checkoutId} = ${checkouts.id} and ${refunds.reason} = 'buyer_request')`,
-        paidTo: sql<EmailedBooking['paidTo']>`case when ${bookings.totalMinor} = 0 then null when ${checkouts.id} is null then 'organizer' else 'kataar' end`,
+        paidTo: sql<
+          EmailedBooking['paidTo']
+        >`case when ${bookings.totalMinor} = 0 then null when ${checkouts.id} is null then 'organizer' else 'kataar' end`,
         currency: bookings.currency,
       })
       .from(bookings)
@@ -96,11 +131,17 @@ export class BookingEmails {
       .innerJoin(venues, eq(venues.id, events.venueId))
       .leftJoin(checkouts, paidFor)
       .where(eq(bookings.id, bookingId));
-    if (!booking?.to) return null;
+    if (!booking?.to) {
+      return null;
+    }
     const { slug, eventId, isPass, to, ...details } = booking;
     const store = `${this.env.WEB_URL}/${slug}`;
     const booked = await tx
-      .select({ section: venueSections.name, gate: venueGates.name, seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber } })
+      .select({
+        section: venueSections.name,
+        gate: venueGates.name,
+        seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
+      })
       .from(tickets)
       .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
       .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
@@ -108,6 +149,12 @@ export class BookingEmails {
       .where(eq(tickets.bookingId, bookingId))
       .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
     // The organizer chose these words, and can choose who gets them too
-    return { ...plain(details), to, tickets: booked.map((ticket) => plain(ticket)), ticketsUrl: `${store}/tickets`, calendarUrl: isPass ? null : `${store}/events/${eventId}/calendar.ics` };
+    return {
+      ...plain(details),
+      to,
+      tickets: booked.map((ticket) => plain(ticket)),
+      ticketsUrl: `${store}/tickets`,
+      calendarUrl: isPass ? null : `${store}/events/${eventId}/calendar.ics`,
+    };
   }
 }

@@ -4,7 +4,17 @@ import { indiaDay } from '@kataar/shared';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { SearchTally } from '@/modules/discover/services/search-tally.js';
 import { publishedEvent, smallTheatre, standingClub } from '@test/fixtures.js';
-import { approve, Client, createOrganizer, createTestApp, type Organizer, ownerQuery, signInWithCode, type TestApp, uniqueEmail } from '@test/support.js';
+import {
+  approve,
+  Client,
+  createOrganizer,
+  createTestApp,
+  type Organizer,
+  ownerQuery,
+  signInWithCode,
+  type TestApp,
+  uniqueEmail,
+} from '@test/support.js';
 
 const DAY_MS = 86_400_000;
 
@@ -20,20 +30,45 @@ describe("Kataar's own figures (e2e)", () => {
   });
   afterAll(() => t.app.close());
 
-  const inHours = (hours: number) => new Date(t.clock.now().getTime() + hours * 3_600_000).toISOString();
+  const inHours = (hours: number) =>
+    new Date(t.clock.now().getTime() + hours * 3_600_000).toISOString();
 
   describe('of what Explore is worth', () => {
-    const figures = () => t.app.get(FiguresService, { strict: false }).since(new Date(t.clock.now().getTime() - 28 * DAY_MS));
-    const onSale = (change: object = {}) => publishedEvent(organizer.api, { ...smallTheatre, address: 'MG Road' }, { startsAt: inHours(100), endsAt: inHours(103), endIsGuess: true, ...change }, 0);
+    const figures = () =>
+      t.app
+        .get(FiguresService, { strict: false })
+        .since(new Date(t.clock.now().getTime() - 28 * DAY_MS));
+    const onSale = (change: object = {}) =>
+      publishedEvent(
+        organizer.api,
+        { ...smallTheatre, address: 'MG Road' },
+        { startsAt: inHours(100), endsAt: inHours(103), endIsGuess: true, ...change },
+        0,
+      );
 
     it('add up the tickets of all stores, and what organizers call an event of no type', async () => {
       const { event, venue } = await onSale({ suggestedType: 'Kite flying' });
       const floor = venue.sections[1]!.id;
       const before = await figures();
       const buyer = await signInWithCode(t, uniqueEmail('kite'));
-      const hold = await buyer.request('POST', `/v1/store/${organizer.slug}/events/${event.id}/holds`, { body: { generalAdmission: [{ sectionId: floor, quantity: 4 }], fromExplore: true } });
-      expect((await buyer.request('POST', `/v1/store/${organizer.slug}/holds/${hold.json<{ id: string }>().id}/claim`)).statusCode).toBe(201);
-      const desk = (await organizer.api('POST', `/v1/events/${event.id}/holds`, { generalAdmission: [{ sectionId: floor, quantity: 5 }] })).json<{ id: string }>();
+      const hold = await buyer.request(
+        'POST',
+        `/v1/store/${organizer.slug}/events/${event.id}/holds`,
+        { body: { generalAdmission: [{ sectionId: floor, quantity: 4 }], fromExplore: true } },
+      );
+      expect(
+        (
+          await buyer.request(
+            'POST',
+            `/v1/store/${organizer.slug}/holds/${hold.json<{ id: string }>().id}/claim`,
+          )
+        ).statusCode,
+      ).toBe(201);
+      const desk = (
+        await organizer.api('POST', `/v1/events/${event.id}/holds`, {
+          generalAdmission: [{ sectionId: floor, quantity: 5 }],
+        })
+      ).json<{ id: string }>();
       expect((await organizer.api('POST', `/v1/holds/${desk.id}/confirm`)).statusCode).toBe(200);
 
       const after = await figures();
@@ -51,10 +86,19 @@ describe("Kataar's own figures (e2e)", () => {
         return listings.whole - whole === 1;
       };
       const poster = randomUUID();
-      await ownerQuery("insert into media_files (id, org_id, status, width, height, created_at) select $1, org_id, 'ready', 800, 1000, now() from events where id = $2", [poster, event.id]);
+      await ownerQuery(
+        "insert into media_files (id, org_id, status, width, height, created_at) select $1, org_id, 'ready', 800, 1000, now() from events where id = $2",
+        [poster, event.id],
+      );
 
-      expect(await isWholeWith("description = repeat('x', 100), min_age = 5, languages = '{hi}', end_is_guess = false")).toBe(false);
-      expect(await isWholeWith('poster_id = $2, poster_width = 800, poster_height = 1000', poster)).toBe(true);
+      expect(
+        await isWholeWith(
+          "description = repeat('x', 100), min_age = 5, languages = '{hi}', end_is_guess = false",
+        ),
+      ).toBe(false);
+      expect(
+        await isWholeWith('poster_id = $2, poster_width = 800, poster_height = 1000', poster),
+      ).toBe(true);
       expect(await isWholeWith('end_is_guess = true')).toBe(false);
       expect(await isWholeWith("end_is_guess = false, description = repeat('x', 99)")).toBe(false);
       expect(await isWholeWith("description = repeat('x', 100), min_age = null")).toBe(false);
@@ -70,14 +114,24 @@ describe("Kataar's own figures (e2e)", () => {
       expect(answer.statusCode).toBe(200);
       return answer.json<{ nextCursor: string | null }>();
     };
-    const rows = async () => ownerQuery<{ day: string; words: string; times: number }>('select day::text, words, times from empty_searches order by day, words');
+    const rows = async () =>
+      ownerQuery<{ day: string; words: string; times: number }>(
+        'select day::text, words, times from empty_searches order by day, words',
+      );
     beforeAll(() => {
       tally = t.app.get(SearchTally, { strict: false });
     });
 
     it('say what found nothing, by day and without who asked', async () => {
       const city = 'Bhuj-figures';
-      for (const name of ['One', 'Two']) await publishedEvent(organizer.api, { ...standingClub(20), city }, { name, startsAt: inHours(100) }, 0);
+      for (const name of ['One', 'Two']) {
+        await publishedEvent(
+          organizer.api,
+          { ...standingClub(20), city },
+          { name, startsAt: inHours(100) },
+          0,
+        );
+      }
       await tally.write();
       const before = await tally.since(t.clock.now());
 
@@ -98,13 +152,21 @@ describe("Kataar's own figures (e2e)", () => {
     });
 
     it('forget the words after 90 days', async () => {
-      const dayBefore = (days: number) => indiaDay(new Date(t.clock.now().getTime() - days * DAY_MS));
+      const dayBefore = (days: number) =>
+        indiaDay(new Date(t.clock.now().getTime() - days * DAY_MS));
       t.clock.advance(86_400);
-      await ownerQuery("insert into empty_searches (day, words, city, kind, times) values ($1, 'too old', '', '', 1), ($2, 'just in time', '', '', 1)", [dayBefore(91), dayBefore(89)]);
+      await ownerQuery(
+        "insert into empty_searches (day, words, city, kind, times) values ($1, 'too old', '', '', 1), ($2, 'just in time', '', '', 1)",
+        [dayBefore(91), dayBefore(89)],
+      );
       tally.note({ words: 'today', city: '', kind: '' }, 0);
       await tally.write();
       const kept = (await rows()).map(({ words }) => words);
-      expect([kept.includes('too old'), kept.includes('just in time'), kept.includes('today')]).toEqual([false, true, true]);
+      expect([
+        kept.includes('too old'),
+        kept.includes('just in time'),
+        kept.includes('today'),
+      ]).toEqual([false, true, true]);
     });
 
     it('take only so many words from strangers, and go on counting those that are there', async () => {
@@ -113,12 +175,19 @@ describe("Kataar's own figures (e2e)", () => {
       const today = async () => (await rows()).filter((row) => row.day === day);
       const search = (words: string) => tally.note({ words, city: '', kind: '' }, 0);
 
-      for (let n = 0; n < 250; n++) search(`invented ${String(n).padStart(3, '0')}`);
+      for (let n = 0; n < 250; n++) {
+        search(`invented ${String(n).padStart(3, '0')}`);
+      }
       await tally.write();
       expect(await today()).toHaveLength(200);
 
-      await ownerQuery("insert into empty_searches (day, words, city, kind, times) select $1, 'filled ' || n, '', '', 1 from generate_series(1, 1799) n", [day]);
-      for (const words of ['a new one', 'another new one', 'invented 007']) search(words);
+      await ownerQuery(
+        "insert into empty_searches (day, words, city, kind, times) select $1, 'filled ' || n, '', '', 1 from generate_series(1, 1799) n",
+        [day],
+      );
+      for (const words of ['a new one', 'another new one', 'invented 007']) {
+        search(words);
+      }
       await tally.write();
       const full = await today();
       expect(full).toHaveLength(2_000);

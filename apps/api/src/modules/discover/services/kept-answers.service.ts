@@ -1,15 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
+import type { Clock } from '@/common/types/clock.js';
+import type { Kept } from '@/modules/discover/types/services.js';
 
 /** Long enough for the crowd that comes when a sale is announced, and too short for anybody to notice. */
 const KEEP_MS = 15_000;
 /** Whoever asks for something else each time must not fill the memory. About 25 MB at the very most. */
 const MOST_KEPT = 500;
-
-interface Kept {
-  until: number;
-  answer: Promise<unknown>;
-}
 
 /**
  * In each process, the same question reaches the database once in this time, however many people ask it.
@@ -27,10 +24,15 @@ export class KeptAnswersService {
     const key = JSON.stringify(question);
     const now = this.clock.now().getTime();
     const before = this.kept.get(key);
-    const entry = before && before.until > now ? before : { until: now + KEEP_MS, answer: this.asked(key, ask) };
+    const entry =
+      before && before.until > now
+        ? before
+        : { until: now + KEEP_MS, answer: this.asked(key, ask) };
     this.kept.delete(key);
     this.kept.set(key, entry);
-    if (this.kept.size > MOST_KEPT) this.kept.delete(this.kept.keys().next().value!);
+    if (this.kept.size > MOST_KEPT) {
+      this.kept.delete(this.kept.keys().next().value!);
+    }
     return entry.answer as Promise<T>;
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addressLine } from '../address.ts';
 import { PHONE_PATTERN } from '../../constants/organizer-profile.ts';
+import { addressLine } from '../address.ts';
 
 describe('an address in one line', () => {
   it.each([
@@ -14,5 +14,12 @@ describe('an address in one line', () => {
 });
 
 describe('a phone number', () => {
-  it.each([['+91 98765 43210', true], ['(022) 5550-0100', true], ['(022) 12', false], ['--------', false], ['98765432', true], ['call me', false]])('%s', (typed, fits) => expect(PHONE_PATTERN.test(typed)).toBe(fits));
+  it.each([
+    ['+91 98765 43210', true],
+    ['(022) 5550-0100', true],
+    ['(022) 12', false],
+    ['--------', false],
+    ['98765432', true],
+    ['call me', false],
+  ])('%s', (typed, fits) => expect(PHONE_PATTERN.test(typed)).toBe(fits));
 });

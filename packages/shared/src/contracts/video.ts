@@ -1,4 +1,4 @@
-import type { MediaFileStatus } from '../constants/media.ts';
+import { MEDIA_FILE_STATUS, type MediaFileStatus } from '../constants/media.ts';
 import type { GreetingState, VideoProblem } from '../constants/video.ts';
 
 /** A video as we made it anew: MP4 with H.264 and AAC, at most 1280 by 720 or the other way up. */
@@ -20,7 +20,7 @@ export interface ShownVideo extends Video {
 
 export interface VideoFile {
   id: string;
-  status: Exclude<MediaFileStatus, 'removed'>;
+  status: Exclude<MediaFileStatus, typeof MEDIA_FILE_STATUS.REMOVED>;
   problem: VideoProblem | null;
   /** Once it is `ready`. */
   video: Video | null;

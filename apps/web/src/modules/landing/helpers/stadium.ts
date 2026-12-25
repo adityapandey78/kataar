@@ -1,8 +1,9 @@
-import { type PlacedSection, placeSections } from '@/common/helpers/seat-geometry';
+import { placeSections } from '@/common/helpers/seat-geometry';
 import { stadiumBlocks } from '@/common/helpers/stadium';
+import type { PlacedSection } from '@/common/types/helpers';
 
 /** The example ground, placed for drawing. */
-export function stadium(): { seatCount: number; sections: PlacedSection[] } {
+export const stadium = (): { seatCount: number; sections: PlacedSection[] } => {
   let seatCount = 0;
   const sections = stadiumBlocks().map(({ tier, block, placement, rows }) => ({
     id: `${tier}-${block}`,
@@ -14,4 +15,4 @@ export function stadium(): { seatCount: number; sections: PlacedSection[] } {
     }),
   }));
   return { seatCount, sections: placeSections({ seatCount, stage: null, sections })! };
-}
+};

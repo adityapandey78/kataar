@@ -12,7 +12,14 @@ import { FAKE_RAZORPAY, FakePaymentProviders } from './fakes/payment-providers.t
 import { FakeTurnstile } from './fakes/turnstile.ts';
 import { startStorage } from './storage-container.ts';
 
-const { API_URL = '', GATE_URL = '', WEB_URL = '', FAKE_PORT = '', MAILPIT_PORT = '', OPERATOR_PORT = '' } = process.env;
+const {
+  API_URL = '',
+  GATE_URL = '',
+  WEB_URL = '',
+  FAKE_PORT = '',
+  MAILPIT_PORT = '',
+  OPERATOR_PORT = '',
+} = process.env;
 
 const [stores, mailpit, fake, turnstile, storage] = await Promise.all([
   startStores(),
@@ -40,9 +47,20 @@ const GATE_SECRET = 'browser-tests-only-gate-0123456789abcdef';
 const gate = spawn(process.execPath, ['src/main.ts'], {
   cwd: fileURLToPath(new URL('../../gate', import.meta.url)),
   stdio: 'inherit',
-  env: { ...process.env, GATE_PORT: new URL(GATE_URL).port, WEB_URL, VALKEY_URL: stores.valkeyUrl, GATE_SECRET },
+  env: {
+    ...process.env,
+    GATE_PORT: new URL(GATE_URL).port,
+    WEB_URL,
+    VALKEY_URL: stores.valkeyUrl,
+    GATE_SECRET,
+  },
 });
-const built = (file: string) => spawn(process.execPath, [`dist/${file}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'inherit', env });
+const built = (file: string) =>
+  spawn(process.execPath, [`dist/${file}`], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    stdio: 'inherit',
+    env,
+  });
 const env = {
   ...process.env,
   NODE_ENV: 'test', // no sign-up limit: every test signs up an organizer from this one address
@@ -71,14 +89,27 @@ const worker = built('worker.js');
 /** `pnpm operator` for the tests: its words come as a JSON array. */
 const operator = createServer((request, response) => {
   void json(request).then((words) =>
-    execFile(process.execPath, ['dist/operator.js', ...(words as string[])], { cwd: fileURLToPath(new URL('..', import.meta.url)), env }, (error, said, trouble) => response.writeHead(error ? 422 : 200).end(said || trouble)),
+    execFile(
+      process.execPath,
+      ['dist/operator.js', ...(words as string[])],
+      { cwd: fileURLToPath(new URL('..', import.meta.url)), env },
+      (error, said, trouble) => response.writeHead(error ? 422 : 200).end(said || trouble),
+    ),
   );
 }).listen(Number(OPERATOR_PORT));
 
-for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => api.kill('SIGTERM'));
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => api.kill('SIGTERM'));
+}
 api.once('exit', () => {
   gate.kill('SIGTERM');
   worker.kill('SIGTERM');
   operator.close();
-  void Promise.all([stores.stop(), mailpit.stop(), fake.close(), turnstile.close(), storage.stop()]).then(() => process.exit());
+  void Promise.all([
+    stores.stop(),
+    mailpit.stop(),
+    fake.close(),
+    turnstile.close(),
+    storage.stop(),
+  ]).then(() => process.exit());
 });

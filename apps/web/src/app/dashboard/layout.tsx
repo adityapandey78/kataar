@@ -4,6 +4,8 @@ import { DashboardLayout } from '@/modules/dashboard/pages/dashboard-layout';
 
 export const metadata: Metadata = { title: 'Dashboard', robots: { index: false } };
 
-export default function Layout({ children }: { children: ReactNode }) {
+const Layout = ({ children }: { children: ReactNode }) => {
   return <DashboardLayout>{children}</DashboardLayout>;
-}
+};
+
+export default Layout;

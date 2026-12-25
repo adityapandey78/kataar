@@ -1,9 +1,10 @@
 import { BlankShowCard } from '@/common/components/show-card';
 import { Strokes } from '@/common/components/strokes';
 import { Loading } from '@/common/components/waiting';
+import { CARD_SHAPE } from '@/common/constants/looks';
 import { MonthStrip } from '@/modules/explore/components/month-list';
 import { RESULT_GRID, ROWS } from '@/modules/explore/components/result-list';
-import type { View } from '@/modules/explore/helpers/page';
+import { LIST_LAYOUT, type ListLayout } from '@/modules/explore/constants/page';
 
 /** Names are not all as long as each other. */
 const BLANKS = [
@@ -20,25 +21,32 @@ const OF_A_DAY = 4;
 const OF_A_MONTH = 3;
 
 /** The list before anybody knows what is on it. */
-export const BlankResults = ({ view }: { view: View }) => (
+export const BlankResults = ({ view }: { view: ListLayout }) => (
   <Loading what="events" lead>
     <Blank view={view} />
   </Loading>
 );
 
-function Blank({ view }: { view: View }) {
+const Blank = ({ view }: { view: ListLayout }) => {
   switch (view) {
-    case 'days':
-    case 'weekends':
-      return [0, 1].map((day) => <BlankDay key={day} cards={BLANKS.slice(day * OF_A_DAY, (day + 1) * OF_A_DAY)} />);
-    case 'months':
-      return [0, 1].map((month) => <BlankMonth key={month} cards={BLANKS.slice(month * OF_A_MONTH, (month + 1) * OF_A_MONTH)} />);
-    case 'posters':
+    case LIST_LAYOUT.DAYS:
+    case LIST_LAYOUT.WEEKENDS:
+      return [0, 1].map((day) => (
+        <BlankDay key={day} cards={BLANKS.slice(day * OF_A_DAY, (day + 1) * OF_A_DAY)} />
+      ));
+    case LIST_LAYOUT.MONTHS:
+      return [0, 1].map((month) => (
+        <BlankMonth
+          key={month}
+          cards={BLANKS.slice(month * OF_A_MONTH, (month + 1) * OF_A_MONTH)}
+        />
+      ));
+    case LIST_LAYOUT.POSTERS:
       return <Cards cards={BLANKS} className={RESULT_GRID} />;
-    case 'rows':
+    case LIST_LAYOUT.ROWS:
       return <Cards cards={BLANKS} className={ROWS} lying />;
   }
-}
+};
 
 const FLAT = Array<'day'>(31).fill('day');
 /** Nobody knows yet which days are tall. */
@@ -50,7 +58,7 @@ const BlankMonth = ({ cards }: { cards: readonly BlankCard[] }) => (
     <ul className="grid min-w-0 gap-9 lg:gap-11">
       {cards.map(([title, venue]) => (
         <li key={title} className="explore-festival">
-          <BlankShowCard title={title} venue={venue} shape="lying" />
+          <BlankShowCard title={title} venue={venue} shape={CARD_SHAPE.LYING} />
           <FlatMonth />
         </li>
       ))}
@@ -80,11 +88,23 @@ const BlankDay = ({ cards }: { cards: readonly BlankCard[] }) => (
 );
 
 type BlankCard = (typeof BLANKS)[number];
-const Cards = ({ cards, className, lying = false }: { cards: readonly BlankCard[]; className: string; lying?: boolean }) => (
+const Cards = ({
+  cards,
+  className,
+  lying = false,
+}: {
+  cards: readonly BlankCard[];
+  className: string;
+  lying?: boolean;
+}) => (
   <ul className={className}>
     {cards.map(([title, venue]) => (
       <li key={title}>
-        <BlankShowCard title={title} venue={venue} shape={lying ? 'lying' : 'standing'} />
+        <BlankShowCard
+          title={title}
+          venue={venue}
+          shape={lying ? CARD_SHAPE.LYING : CARD_SHAPE.STANDING}
+        />
       </li>
     ))}
   </ul>

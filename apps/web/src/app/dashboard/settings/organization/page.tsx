@@ -3,6 +3,8 @@ import { OrganizationPage } from '@/modules/settings/pages/organization-page';
 
 export const metadata: Metadata = { title: 'Organization' };
 
-export default function Page() {
+const Page = () => {
   return <OrganizationPage />;
-}
+};
+
+export default Page;

@@ -1,5 +1,7 @@
 import { AUDIT_KINDS, type AuditFilter, NOT_SALES } from '@kataar/shared';
-import { type DayRange, readRange } from '@/common/helpers/calendar';
+import { ROUTE } from '@/common/constants/routes';
+import { readRange } from '@/common/helpers/calendar';
+import type { DayRange } from '@/common/types/helpers';
 
 export const EVERYTHING = 'all';
 export const ACTOR_SYSTEM = 'system';
@@ -25,7 +27,10 @@ const KIND_NAMES: Readonly<Record<ActivityFilters['kind'], string>> = {
   downloads: 'Downloads',
   sales: 'Sales',
 };
-export const KIND_OPTIONS = ([NOT_SALES, EVERYTHING, ...AUDIT_KINDS] as const).map((value) => ({ value, label: KIND_NAMES[value] }));
+export const KIND_OPTIONS = ([NOT_SALES, EVERYTHING, ...AUDIT_KINDS] as const).map((value) => ({
+  value,
+  label: KIND_NAMES[value],
+}));
 
 /** What the address asks for. A kind it may not ask for is the usual one. */
 export const readActivity = (address: URLSearchParams): ActivityFilters => ({
@@ -34,9 +39,13 @@ export const readActivity = (address: URLSearchParams): ActivityFilters => ({
   days: readRange(address.get('from'), address.get('to')),
 });
 
-export function activityPath({ actor, kind, days }: ActivityFilters): string {
+export const activityPath = ({ actor, kind, days }: ActivityFilters): string => {
   const address = new URLSearchParams({ ...days });
-  if (actor) address.set('actor', actor);
-  if (kind !== NOT_SALES) address.set('kind', kind);
-  return `/dashboard/settings/activity${address.size > 0 ? `?${address}` : ''}`;
-}
+  if (actor) {
+    address.set('actor', actor);
+  }
+  if (kind !== NOT_SALES) {
+    address.set('kind', kind);
+  }
+  return `${ROUTE.ACTIVITY}${address.size > 0 ? `?${address}` : ''}`;
+};

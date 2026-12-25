@@ -6,12 +6,13 @@ import { Button } from '@/common/components/button';
 import { Queue } from '@/common/components/queue';
 import { EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
+import { TICKET_STOCK } from '@/common/constants/looks';
 import { qrPath } from '@/common/helpers/qr';
 import { useEvery } from '@/common/hooks/use-every';
-import { useVisible } from '@/modules/landing/hooks/use-visible';
 import { useShow } from '@/modules/landing/components/show';
+import { useVisible } from '@/modules/landing/hooks/use-visible';
 
-export function LiveTicket() {
+export const LiveTicket = () => {
   const [seconds, setSeconds] = useState(0);
   const [shotOf, setShotOf] = useState<number | null>(null);
   const [area, visible] = useVisible<HTMLDivElement>();
@@ -22,10 +23,17 @@ export function LiveTicket() {
   const stale = shotOf !== null && shotOf !== code;
 
   return (
-    <div ref={area} className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div
+      ref={area}
+      className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+    >
       <div>
-        <h2 className="display text-[clamp(3.25rem,15vw,4.5rem)] lg:text-[clamp(5rem,7.4vw,7.75rem)]">Screenshots stay outside</h2>
-        <p className="mt-6 max-w-[30rem] text-xl leading-snug font-semibold lg:mt-8 lg:text-2xl">The code on a ticket changes every 30 seconds, so a screenshot is soon worth nothing.</p>
+        <h2 className="display text-[clamp(3.25rem,15vw,4.5rem)] lg:text-[clamp(5rem,7.4vw,7.75rem)]">
+          Screenshots stay outside
+        </h2>
+        <p className="mt-6 max-w-[30rem] text-xl leading-snug font-semibold lg:mt-8 lg:text-2xl">
+          The code on a ticket changes every 30 seconds, so a screenshot is soon worth nothing.
+        </p>
         <div className="mt-7 flex flex-wrap items-center gap-3.5">
           {shotOf === null && (
             <Button className="land-dark" onClick={() => setShotOf(code)}>
@@ -33,7 +41,10 @@ export function LiveTicket() {
             </Button>
           )}
           {shotOf !== null && !stale && (
-            <Button className="land-dark" onClick={() => setSeconds((code + 1) * TICKET_CODE_SECONDS)}>
+            <Button
+              className="land-dark"
+              onClick={() => setSeconds((code + 1) * TICKET_CODE_SECONDS)}
+            >
               Skip to the next code
             </Button>
           )}
@@ -43,7 +54,10 @@ export function LiveTicket() {
             </Button>
           )}
           <output className="font-semibold">
-            {shotOf !== null && (stale ? 'Your screenshot no longer works.' : 'Got it. Now wait for the code to change.')}
+            {shotOf !== null &&
+              (stale
+                ? 'Your screenshot no longer works.'
+                : 'Got it. Now wait for the code to change.')}
           </output>
         </div>
       </div>
@@ -63,13 +77,25 @@ export function LiveTicket() {
       </div>
     </div>
   );
-}
+};
 
-function Pass({ code, left }: { code: number; left: number | null }) {
+const Pass = ({ code, left }: { code: number; left: number | null }) => {
   const { name, seed, seat } = useShow();
-  const qr = useMemo(() => qrPath(`Kataar example ticket, not valid anywhere. Code ${code}`), [code]);
+  const qr = useMemo(
+    () => qrPath(`Kataar example ticket, not valid anywhere. Code ${code}`),
+    [code],
+  );
   return (
-    <TicketObject stock="printed" event={{ id: seed, name, startsAt: '2027-01-16T15:30:00.000Z', timezone: 'Asia/Kolkata', venue: 'Your venue' }}>
+    <TicketObject
+      stock={TICKET_STOCK.PRINTED}
+      event={{
+        id: seed,
+        name,
+        startsAt: '2027-01-16T15:30:00.000Z',
+        timezone: 'Asia/Kolkata',
+        venue: 'Your venue',
+      }}
+    >
       <div className="flex items-end justify-between gap-5">
         <p className="pb-1 leading-tight font-semibold">
           {seat.section}
@@ -78,8 +104,14 @@ function Pass({ code, left }: { code: number; left: number | null }) {
         <SeatNumbers row={seat.row} number={seat.number} />
       </div>
       <EntryCode qr={qr} label="Example entry code" className="mt-4 w-full rounded bg-white" />
-      <Queue total={TICKET_CODE_SECONDS} left={left ?? TICKET_CODE_SECONDS} className="mt-4 !h-3.5" />
-      <p className="figures mt-2 text-[0.9375rem] font-semibold">{left === null ? 'A picture of a code' : `New code in ${left} s`}</p>
+      <Queue
+        total={TICKET_CODE_SECONDS}
+        left={left ?? TICKET_CODE_SECONDS}
+        className="mt-4 !h-3.5"
+      />
+      <p className="figures mt-2 text-[0.9375rem] font-semibold">
+        {left === null ? 'A picture of a code' : `New code in ${left} s`}
+      </p>
     </TicketObject>
   );
-}
+};

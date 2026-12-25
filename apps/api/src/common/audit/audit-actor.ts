@@ -1,12 +1,14 @@
+import { AUDIT_ACTOR_TYPE } from '@kataar/shared';
+import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
+import type { AuditActor } from '@/common/types/audit.js';
 import type { Principal } from '@/common/types/principal.js';
-import type { AuditActor } from '@/common/audit/audit.types.js';
 
-export function auditActorFor(principal: Principal): AuditActor {
+export const auditActorFor = (principal: Principal): AuditActor => {
   switch (principal.kind) {
-    case 'user':
-    case 'buyer':
-      return { type: 'user', id: principal.userId };
-    case 'api_key':
-      return { type: 'api_key', id: principal.keyId };
+    case PRINCIPAL_KIND.USER:
+    case PRINCIPAL_KIND.BUYER:
+      return { type: AUDIT_ACTOR_TYPE.USER, id: principal.userId };
+    case PRINCIPAL_KIND.API_KEY:
+      return { type: AUDIT_ACTOR_TYPE.API_KEY, id: principal.keyId };
   }
-}
+};

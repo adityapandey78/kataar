@@ -1,13 +1,8 @@
-import type { OrganizerProfile } from '@kataar/shared';
 import { TextLink } from '@/common/components/text-link';
-
-interface Props {
-  store: { name: string; slug: string };
-  seller: OrganizerProfile | null;
-}
+import type { SellerProps } from '@/modules/event/types/components';
 
 /** Whom a buyer has a contract with, and how to reach them. */
-export const Seller = ({ store, seller }: Props) => (
+export const Seller = ({ store, seller }: SellerProps) => (
   <section aria-label="Who sells this" className="mt-14 border-t border-line pt-5 text-mute">
     <p>
       Sold by {store.name}. <TextLink href={`/${store.slug}`}>See everything they sell</TextLink>
@@ -24,7 +19,10 @@ export const Seller = ({ store, seller }: Props) => (
         {seller.phone && (
           <>
             {', '}
-            <a href={`tel:${seller.phone.replaceAll(/[^+\d]/g, '')}`} className="underline underline-offset-4">
+            <a
+              href={`tel:${seller.phone.replaceAll(/[^+\d]/g, '')}`}
+              className="underline underline-offset-4"
+            >
               {seller.phone}
             </a>
           </>

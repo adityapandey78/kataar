@@ -1,22 +1,34 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import {
+  normalizeHoldRequest,
+  quantitiesBySection,
+} from '@/modules/inventory/domain/hold-request.js';
+import type { HoldRequestInput, NormalizedHoldRequest } from '@/modules/inventory/types/domain.js';
 import { errorCode, type Outcome, outcomeOf } from '@test/unit/domain-error.js';
-import { type HoldRequestInput, type NormalizedHoldRequest, normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 
 const limits = { maxTicketsPerHold: 10 };
 
 describe('normalizeHoldRequest', () => {
   it('sorts seats and sections so concurrent holds always lock rows in the same order', () => {
-    const generalAdmission = [{ sectionId: 'lawn', quantity: 1 }, { sectionId: 'floor', quantity: 2 }];
+    const generalAdmission = [
+      { sectionId: 'lawn', quantity: 1 },
+      { sectionId: 'floor', quantity: 2 },
+    ];
     expect(normalizeHoldRequest({ seatIds: ['c', 'a', 'b'], generalAdmission }, limits)).toEqual({
       seatIds: ['a', 'b', 'c'],
-      generalAdmission: [{ sectionId: 'floor', quantity: 2 }, { sectionId: 'lawn', quantity: 1 }],
+      generalAdmission: [
+        { sectionId: 'floor', quantity: 2 },
+        { sectionId: 'lawn', quantity: 1 },
+      ],
       totalTickets: 6,
     });
   });
 
   it('accepts general admission alone and counts its tickets', () => {
-    expect(normalizeHoldRequest({ generalAdmission: [{ sectionId: 'floor', quantity: 4 }] }, limits)).toEqual({
+    expect(
+      normalizeHoldRequest({ generalAdmission: [{ sectionId: 'floor', quantity: 4 }] }, limits),
+    ).toEqual({
       seatIds: [],
       generalAdmission: [{ sectionId: 'floor', quantity: 4 }],
       totalTickets: 4,
@@ -35,10 +47,31 @@ describe('normalizeHoldRequest', () => {
     ['an empty request', {}, 'hold.empty'],
     ['empty lists', { seatIds: [], generalAdmission: [] }, 'hold.empty'],
     ['the same seat twice', { seatIds: ['s1', 's1'] }, 'hold.duplicate_seat'],
-    ['the same section twice', { generalAdmission: [{ sectionId: 'f', quantity: 1 }, { sectionId: 'f', quantity: 1 }] }, 'hold.duplicate_section'],
-    ['a zero quantity', { generalAdmission: [{ sectionId: 'f', quantity: 0 }] }, 'hold.invalid_quantity'],
-    ['a fractional quantity', { generalAdmission: [{ sectionId: 'f', quantity: 1.5 }] }, 'hold.invalid_quantity'],
-    ['more tickets than allowed', { seatIds: ['a', 'b'], generalAdmission: [{ sectionId: 'f', quantity: 9 }] }, 'hold.too_many_tickets'],
+    [
+      'the same section twice',
+      {
+        generalAdmission: [
+          { sectionId: 'f', quantity: 1 },
+          { sectionId: 'f', quantity: 1 },
+        ],
+      },
+      'hold.duplicate_section',
+    ],
+    [
+      'a zero quantity',
+      { generalAdmission: [{ sectionId: 'f', quantity: 0 }] },
+      'hold.invalid_quantity',
+    ],
+    [
+      'a fractional quantity',
+      { generalAdmission: [{ sectionId: 'f', quantity: 1.5 }] },
+      'hold.invalid_quantity',
+    ],
+    [
+      'more tickets than allowed',
+      { seatIds: ['a', 'b'], generalAdmission: [{ sectionId: 'f', quantity: 9 }] },
+      'hold.too_many_tickets',
+    ],
   ])('rejects %s', (_case, input, code) => {
     expect(errorCode(() => normalizeHoldRequest(input, limits))).toBe(code);
   });
@@ -62,13 +95,23 @@ describe('normalizeHoldRequest', () => {
 });
 
 /** An independent statement of the rule, written as plainly as possible. */
-function expectedOutcome(request: Required<HoldRequestInput>, maxTicketsPerHold: number): Outcome<NormalizedHoldRequest> {
-  const totalTickets = request.seatIds.length + request.generalAdmission.reduce((sum, line) => sum + line.quantity, 0);
-  if (totalTickets === 0) return { error: 'hold.empty' };
-  if (totalTickets > maxTicketsPerHold) return { error: 'hold.too_many_tickets' };
-  const generalAdmission = request.generalAdmission.toSorted((a, b) => (a.sectionId < b.sectionId ? -1 : 1));
+const expectedOutcome = (
+  request: Required<HoldRequestInput>,
+  maxTicketsPerHold: number,
+): Outcome<NormalizedHoldRequest> => {
+  const totalTickets =
+    request.seatIds.length + request.generalAdmission.reduce((sum, line) => sum + line.quantity, 0);
+  if (totalTickets === 0) {
+    return { error: 'hold.empty' };
+  }
+  if (totalTickets > maxTicketsPerHold) {
+    return { error: 'hold.too_many_tickets' };
+  }
+  const generalAdmission = request.generalAdmission.toSorted((a, b) =>
+    a.sectionId < b.sectionId ? -1 : 1,
+  );
   return { ok: { seatIds: request.seatIds.toSorted(), generalAdmission, totalTickets } };
-}
+};
 
 describe('quantitiesBySection', () => {
   it('adds up the buckets of each section, in section order', () => {

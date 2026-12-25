@@ -46,10 +46,21 @@ export const personOwns = (userId: AnyPgColumn) =>
   });
 
 /** Lets Kataar do for people what they asked it for, whoever they are (`TenantDb.asKataar`). */
-export const kataarServes = () => pgPolicy('kataar_serves', { for: 'all', to: appRole, using: sql`current_setting('app.audience', true) = 'kataar'`, withCheck: sql`current_setting('app.audience', true) = 'kataar'` });
+export const kataarServes = () =>
+  pgPolicy('kataar_serves', {
+    for: 'all',
+    to: appRole,
+    using: sql`current_setting('app.audience', true) = 'kataar'`,
+    withCheck: sql`current_setting('app.audience', true) = 'kataar'`,
+  });
 
 /** Lets Kataar's own commands read across organizations, in the few tables that hold what waits for somebody here (`TenantDb.asOperator`). Read only. */
-export const operatorReads = () => pgPolicy('operator_reads', { for: 'select', to: appRole, using: sql`current_setting('app.audience', true) = 'operator'` });
+export const operatorReads = () =>
+  pgPolicy('operator_reads', {
+    for: 'select',
+    to: appRole,
+    using: sql`current_setting('app.audience', true) = 'operator'`,
+  });
 
 /**
  * Tenant isolation: a row is visible and writable only inside a transaction whose

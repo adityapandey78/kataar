@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { nextCall, type Queue } from '../calling.ts';
+import { nextCall } from '../calling.ts';
+import type { Queue } from '../types/gate.ts';
 
-const queue: Queue = { waiting: 10_000, inside: 0, expected: 0, placesLeft: 50_000, rate: 40, slowestHoldMs: 5 };
+const queue: Queue = {
+  waiting: 10_000,
+  inside: 0,
+  expected: 0,
+  placesLeft: 50_000,
+  rate: 40,
+  slowestHoldMs: 5,
+};
 
 describe('how many are called next', () => {
   it('calls as many as the rate allows, and tries a little more after that', () => {

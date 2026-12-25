@@ -9,14 +9,20 @@ import { SecretOnce } from '@/common/components/secret-once';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
 import { Waiting } from '@/common/components/waiting';
+import { BUTTON_SIZE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { keyMade, keyRevoked } from '@/modules/settings/helpers/says';
-import { apiKeysQuestion, createApiKey, revokeApiKey } from '@/modules/settings/services/developers-api';
+import {
+  apiKeysQuestion,
+  createApiKey,
+  revokeApiKey,
+} from '@/modules/settings/services/developers-api';
 
-export function ApiKeys() {
+export const ApiKeys = () => {
   const { account } = useAccount();
   const { data: keys, error, reload } = useAnswer(apiKeysQuestion);
   const [naming, setNaming] = useState(false);
@@ -35,7 +41,10 @@ export function ApiKeys() {
         )
       }
     >
-      <p className="mb-5 text-mute">A key lets your own software sell, refund and read orders. Keep it out of websites and apps. <TextLink href="/docs">How the API works</TextLink></p>
+      <p className="mb-5 text-mute">
+        A key lets your own software sell, refund and read orders. Keep it out of websites and apps.{' '}
+        <TextLink href={ROUTE.DOCS}>How the API works</TextLink>
+      </p>
       {naming && (
         <NewKey
           onCancel={() => setNaming(false)}
@@ -57,7 +66,9 @@ export function ApiKeys() {
           <RowsBlank rows={2} />
         </Waiting>
       )}
-      {keys?.length === 0 && <NothingYet title="No keys yet">You only need one to connect your own software.</NothingYet>}
+      {keys?.length === 0 && (
+        <NothingYet title="No keys yet">You only need one to connect your own software.</NothingYet>
+      )}
       <Rows>
         {keys?.map(({ id, name, start, createdAt, lastRequest }) => (
           <Row
@@ -81,22 +92,43 @@ export function ApiKeys() {
       </Rows>
     </Panel>
   );
-}
+};
 
-function NewKey({ onCreated, onCancel, onFailed }: { onCreated(key: string): void; onCancel(): void; onFailed(): unknown }) {
+const NewKey = ({
+  onCreated,
+  onCancel,
+  onFailed,
+}: {
+  onCreated(key: string): void;
+  onCancel(): void;
+  onFailed(): unknown;
+}) => {
   const { busy, error, run } = useAction();
   const [missing, setMissing] = useState(false);
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get('name')).trim();
     setMissing(!name);
-    if (name && !(await run(async () => onCreated((await createApiKey(name)).key), keyMade(name)))) void onFailed();
+    if (
+      name &&
+      !(await run(async () => onCreated((await createApiKey(name)).key), keyMade(name)))
+    ) {
+      void onFailed();
+    }
   };
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="mb-6 grid max-w-md gap-4">
-      <Field ref={(field) => field?.focus()} label="Name" name="name" maxLength={MAX_API_KEY_NAME} autoComplete="off" hint="What will use it, for example Box office till." error={missing ? 'Give the key a name.' : error} />
+      <Field
+        ref={(field) => field?.focus()}
+        label="Name"
+        name="name"
+        maxLength={MAX_API_KEY_NAME}
+        autoComplete="off"
+        hint="What will use it, for example Box office till."
+        error={missing ? 'Give the key a name.' : error}
+      />
       <div className="flex items-center gap-6">
-        <Button type="submit" size="small" busy={busy}>
+        <Button type="submit" size={BUTTON_SIZE.SMALL} busy={busy}>
           Create key
         </Button>
         <TextButton disabled={busy} onClick={onCancel}>
@@ -105,4 +137,4 @@ function NewKey({ onCreated, onCancel, onFailed }: { onCreated(key: string): voi
       </div>
     </form>
   );
-}
+};

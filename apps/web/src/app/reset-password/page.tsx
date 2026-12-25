@@ -3,6 +3,8 @@ import { ResetPasswordPage } from '@/modules/auth/pages/reset-password-page';
 
 export const metadata: Metadata = { title: 'Choose a new password' };
 
-export default function Page() {
+const Page = () => {
   return <ResetPasswordPage />;
-}
+};
+
+export default Page;

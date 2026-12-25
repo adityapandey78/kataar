@@ -3,7 +3,15 @@ import { BlankPoster, Poster } from '@/common/components/poster';
 
 export default { title: 'Posters' } satisfies Meta;
 
-const EVENTS = { midnight: 'Midnight Qawwali', vinyl: 'Vinyl Night', final: 'City Cup Final', open: 'Open Mic', monsoon: 'Monsoon Ragas', puppets: 'Shadow Theatre', print: 'Learn to Print' };
+const EVENTS = {
+  midnight: 'Midnight Qawwali',
+  vinyl: 'Vinyl Night',
+  final: 'City Cup Final',
+  open: 'Open Mic',
+  monsoon: 'Monsoon Ragas',
+  puppets: 'Shadow Theatre',
+  print: 'Learn to Print',
+};
 
 export const Posters: StoryObj = {
   render: () => (

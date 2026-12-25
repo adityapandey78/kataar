@@ -4,13 +4,15 @@ import { MIN_PASSWORD_LENGTH } from '@kataar/shared';
 import { Button, ButtonLink } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { TextLink } from '@/common/components/text-link';
+import { BUTTON_TONE } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
+import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { explainAuth } from '@/common/helpers/auth-message';
 import { PASSWORD_RESET } from '@/modules/auth/helpers/says';
 import { resetPassword } from '@/modules/auth/services/auth-api';
 
-export function ResetPasswordPage() {
+export const ResetPasswordPage = () => {
   const { busy, error, run } = useAction(explainAuth);
   const [done, setDone] = useState(false);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -24,22 +26,37 @@ export function ResetPasswordPage() {
   if (done) {
     return (
       <Entrance title="Your password is changed" progress={1}>
-        <p className="mb-6 text-lg leading-snug">Every device is signed out. Log in with the new one.</p>
-        <ButtonLink href="/login" tone="rani" className="w-full">
+        <p className="mb-6 text-lg leading-snug">
+          Every device is signed out. Log in with the new one.
+        </p>
+        <ButtonLink href={ROUTE.LOGIN} tone={BUTTON_TONE.PRIMARY} className="w-full">
           Log in
         </ButtonLink>
       </Entrance>
     );
   }
   return (
-    <Entrance title="Choose a new password" progress={0.6} error={error} footer={<TextLink href="/forgot-password">Ask for a new link</TextLink>}>
+    <Entrance
+      title="Choose a new password"
+      progress={0.6}
+      error={error}
+      footer={<TextLink href="/forgot-password">Ask for a new link</TextLink>}
+    >
       {/* `post` as on the login page, to keep the password out of the address */}
       <form method="post" onSubmit={submit} className="grid gap-5">
-        <Field label="New password" name="password" type="password" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters. A few words in a row work well.`} />
-        <Button type="submit" tone="rani" busy={busy}>
+        <Field
+          label="New password"
+          name="password"
+          type="password"
+          required
+          minLength={MIN_PASSWORD_LENGTH}
+          autoComplete="new-password"
+          hint={`At least ${MIN_PASSWORD_LENGTH} characters. A few words in a row work well.`}
+        />
+        <Button type="submit" tone={BUTTON_TONE.PRIMARY} busy={busy}>
           Save it
         </Button>
       </form>
     </Entrance>
   );
-}
+};

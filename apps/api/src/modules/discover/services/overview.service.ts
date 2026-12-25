@@ -1,10 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { OnSaleGroup, OnSaleOverview } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { cityKey, countOfSeries, listed, nthOfSeries, seriesKey } from '@/modules/discover/helpers/listed.js';
+import type { Clock } from '@/common/types/clock.js';
+import {
+  cityKey,
+  countOfSeries,
+  listed,
+  nthOfSeries,
+  seriesKey,
+} from '@/modules/discover/helpers/listed.js';
 import { tellsEnough } from '@/modules/discover/helpers/visits.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 
@@ -26,7 +33,13 @@ export class OverviewService {
     return this.keptAnswers.of({ all: 'groups' }, () =>
       this.tenantDb.asPublic((tx) =>
         tx
-          .select({ city: sql<string | null>`min(${venues.city})`, category: events.category, type: events.type, events: countOfSeries, outings: sql<number>`(count(distinct ${seriesKey}) filter (where ${tellsEnough}))::int` })
+          .select({
+            city: sql<string | null>`min(${venues.city})`,
+            category: events.category,
+            type: events.type,
+            events: countOfSeries,
+            outings: sql<number>`(count(distinct ${seriesKey}) filter (where ${tellsEnough}))::int`,
+          })
           .from(events)
           .innerJoin(venues, eq(venues.id, events.venueId))
           .where(listed(this.clock.now()))
@@ -47,12 +60,22 @@ export class OverviewService {
     return this.keptAnswers.of({ all: 'events' }, () =>
       this.tenantDb.asPublic((tx) => {
         const one = tx
-          .select({ store: organization.slug, id: events.id, startsAt: events.startsAt, nth: nthOfSeries().as('nth') })
+          .select({
+            store: organization.slug,
+            id: events.id,
+            startsAt: events.startsAt,
+            nth: nthOfSeries().as('nth'),
+          })
           .from(events)
           .innerJoin(organization, eq(organization.id, events.orgId))
           .where(listed(this.clock.now()))
           .as('one');
-        return tx.select({ store: one.store, id: one.id }).from(one).where(eq(one.nth, 1)).orderBy(asc(one.startsAt), asc(one.id)).limit(MOST_EVENTS);
+        return tx
+          .select({ store: one.store, id: one.id })
+          .from(one)
+          .where(eq(one.nth, 1))
+          .orderBy(asc(one.startsAt), asc(one.id))
+          .limit(MOST_EVENTS);
       }),
     );
   }

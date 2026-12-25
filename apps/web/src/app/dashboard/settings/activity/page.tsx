@@ -3,6 +3,8 @@ import { ActivityPage } from '@/modules/settings/pages/activity-page';
 
 export const metadata: Metadata = { title: 'Activity' };
 
-export default function Page() {
+const Page = () => {
   return <ActivityPage />;
-}
+};
+
+export default Page;

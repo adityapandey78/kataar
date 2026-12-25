@@ -1,41 +1,47 @@
-/** Whether an organizer's bank account can be paid. */
-export const PAYOUT_ACCOUNT_STATUSES = [
-  // The payment provider is still looking at the details.
-  'checking',
-  'active',
-  // The provider refuses to pay it until something is corrected.
-  'needs_attention',
-] as const;
-export type PayoutAccountStatus = (typeof PAYOUT_ACCOUNT_STATUSES)[number];
+import { valuesOf } from '../helpers/values-of.ts';
+import type { ValueOf } from '../types/helpers.ts';
 
-export const PAYOUT_STATUSES = [
+/** Whether an organizer's bank account can be paid. */
+export const PAYOUT_ACCOUNT_STATUS = {
+  // The payment provider is still looking at the details.
+  CHECKING: 'checking',
+  ACTIVE: 'active',
+  // The provider refuses to pay it until something is corrected.
+  NEEDS_ATTENTION: 'needs_attention',
+} as const;
+export type PayoutAccountStatus = ValueOf<typeof PAYOUT_ACCOUNT_STATUS>;
+export const PAYOUT_ACCOUNT_STATUSES = valuesOf(PAYOUT_ACCOUNT_STATUS);
+
+export const PAYOUT_STATUS = {
   // Written down, and being handed to the provider.
-  'pending',
+  PENDING: 'pending',
   // The provider has it and is paying the bank.
-  'sent',
+  SENT: 'sent',
   // The bank has it.
-  'paid',
+  PAID: 'paid',
   // It never left. The money is part of the next payout.
-  'failed',
-] as const;
-export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
+  FAILED: 'failed',
+} as const;
+export type PayoutStatus = ValueOf<typeof PAYOUT_STATUS>;
+export const PAYOUT_STATUSES = valuesOf(PAYOUT_STATUS);
 
 /** What kind of business is paid. The names are the payment provider's. */
-export const BUSINESS_TYPES = [
-  'individual',
-  'proprietorship',
-  'partnership',
-  'llp',
-  'private_limited',
-  'public_limited',
-  'trust',
-  'society',
-  'ngo',
-  'educational_institutes',
-  'not_yet_registered',
-  'other',
-] as const;
-export type BusinessType = (typeof BUSINESS_TYPES)[number];
+export const BUSINESS_TYPE = {
+  INDIVIDUAL: 'individual',
+  PROPRIETORSHIP: 'proprietorship',
+  PARTNERSHIP: 'partnership',
+  LLP: 'llp',
+  PRIVATE_LIMITED: 'private_limited',
+  PUBLIC_LIMITED: 'public_limited',
+  TRUST: 'trust',
+  SOCIETY: 'society',
+  NGO: 'ngo',
+  EDUCATIONAL_INSTITUTES: 'educational_institutes',
+  NOT_YET_REGISTERED: 'not_yet_registered',
+  OTHER: 'other',
+} as const;
+export type BusinessType = ValueOf<typeof BUSINESS_TYPE>;
+export const BUSINESS_TYPES = valuesOf(BUSINESS_TYPE);
 
 /** Payouts are in this currency only. */
 export const PAYOUT_CURRENCY = 'INR';

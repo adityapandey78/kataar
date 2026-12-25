@@ -1,10 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
-import type { MyTickets } from '@kataar/shared';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { HOLD_STATUS, type MyTickets, REFUND_STATUS } from '@kataar/shared';
+import { CLOCK } from '@/common/clock/clock.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
-import { checkouts, events, holds, organization, refunds, venues } from '@/common/db/schema/index.js';
+import {
+  checkouts,
+  events,
+  holds,
+  organization,
+  refunds,
+  venues,
+} from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
 import { eventOfTicket } from '@/modules/tickets/helpers/event-of-ticket.js';
 import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 
@@ -26,7 +34,10 @@ export class MyTicketsService {
     const now = this.clock.now();
     const mine: MyTickets = { now, holds: [], tickets: [], refunds: [] };
     for (const { orgId, ...store } of await this.storesOf(userId)) {
-      const [{ tickets }, open] = await Promise.all([this.tickets.wallet(orgId, userId), this.unfinished(orgId, userId, now)]);
+      const [{ tickets }, open] = await Promise.all([
+        this.tickets.wallet(orgId, userId),
+        this.unfinished(orgId, userId, now),
+      ]);
       mine.tickets.push(...tickets.map((ticket) => ({ ...ticket, store })));
       mine.holds.push(...open.holds.map((hold) => ({ ...hold, store })));
       mine.refunds.push(...open.refunds.map((refund) => ({ ...refund, store })));
@@ -41,7 +52,15 @@ export class MyTicketsService {
         .select({ orgId: organization.id, name: organization.name, slug: organization.slug })
         .from(holds)
         .innerJoin(organization, eq(organization.id, holds.orgId))
-        .where(and(eq(holds.buyerId, userId), or(inArray(holds.status, ['active', 'confirmed']), isNotNull(holds.checkoutId))))
+        .where(
+          and(
+            eq(holds.buyerId, userId),
+            or(
+              inArray(holds.status, [HOLD_STATUS.ACTIVE, HOLD_STATUS.CONFIRMED]),
+              isNotNull(holds.checkoutId),
+            ),
+          ),
+        )
         .groupBy(organization.id)
         .orderBy(desc(max(holds.createdAt)))
         .limit(STORES),
@@ -52,11 +71,27 @@ export class MyTicketsService {
   private unfinished(orgId: string, userId: string, now: Date) {
     return this.tenantDb.withTenant(orgId, async (tx) => ({
       holds: await tx
-        .select({ id: holds.id, event: eventOfTicket, tickets: ticketsInHold, totalMinor: holds.totalMinor, bookingFeeMinor: holds.bookingFeeMinor, currency: holds.currency, heldAt: holds.createdAt, expiresAt: holds.expiresAt })
+        .select({
+          id: holds.id,
+          event: eventOfTicket,
+          tickets: ticketsInHold,
+          totalMinor: holds.totalMinor,
+          bookingFeeMinor: holds.bookingFeeMinor,
+          currency: holds.currency,
+          heldAt: holds.createdAt,
+          expiresAt: holds.expiresAt,
+        })
         .from(holds)
         .innerJoin(events, eq(events.id, holds.eventId))
         .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(and(eq(holds.buyerId, userId), eq(holds.status, 'active'), gt(holds.expiresAt, now), isNull(events.cancelledAt)))
+        .where(
+          and(
+            eq(holds.buyerId, userId),
+            eq(holds.status, HOLD_STATUS.ACTIVE),
+            gt(holds.expiresAt, now),
+            isNull(events.cancelledAt),
+          ),
+        )
         .orderBy(asc(holds.expiresAt)),
       refunds: await tx
         .select({
@@ -74,7 +109,15 @@ export class MyTicketsService {
         .innerJoin(holds, eq(holds.id, checkouts.holdId))
         .innerJoin(events, eq(events.id, holds.eventId))
         .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(and(eq(holds.buyerId, userId), or(ne(refunds.status, 'succeeded'), gt(refunds.updatedAt, new Date(now.getTime() - REFUND_NEWS_MS)))))
+        .where(
+          and(
+            eq(holds.buyerId, userId),
+            or(
+              ne(refunds.status, REFUND_STATUS.SUCCEEDED),
+              gt(refunds.updatedAt, new Date(now.getTime() - REFUND_NEWS_MS)),
+            ),
+          ),
+        )
         .orderBy(desc(refunds.id)),
     }));
   }

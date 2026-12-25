@@ -5,16 +5,20 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 import { GenericContainer, Wait } from 'testcontainers';
 
-const initSql = fileURLToPath(new URL('../../../infra/postgres/initdb/01-roles.sql', import.meta.url));
+const initSql = fileURLToPath(
+  new URL('../../../infra/postgres/initdb/01-roles.sql', import.meta.url),
+);
 const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
 
 /** A migrated Postgres (same roles and migrations as production) and a Valkey, both real and both throwaway. */
-export async function startStores() {
+export const startStores = async () => {
   const [postgres, valkey] = await Promise.all([
     new PostgreSqlContainer('postgres:19-alpine')
       // Every test file runs its own API with its own pools: together about 90 connections, and the default is 100
       .withCommand(['postgres', '-c', 'fsync=off', '-c', 'max_connections=300'])
-      .withCopyFilesToContainer([{ source: initSql, target: '/docker-entrypoint-initdb.d/01-roles.sql' }])
+      .withCopyFilesToContainer([
+        { source: initSql, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
+      ])
       .start(),
     new GenericContainer('valkey/valkey:9.2-alpine')
       .withExposedPorts(6379)
@@ -36,4 +40,4 @@ export async function startStores() {
       await Promise.all([postgres.stop(), valkey.stop()]);
     },
   };
-}
+};

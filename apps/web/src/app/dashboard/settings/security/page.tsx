@@ -3,6 +3,8 @@ import { SecurityPage } from '@/modules/settings/pages/security-page';
 
 export const metadata: Metadata = { title: 'Security' };
 
-export default function Page() {
+const Page = () => {
   return <SecurityPage />;
-}
+};
+
+export default Page;

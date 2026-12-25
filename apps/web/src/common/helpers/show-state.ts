@@ -1,60 +1,92 @@
-import { endOf, FEW_LEFT, salesEndOf, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
+import { endOf, EVENT_STATUS, FEW_LEFT, salesEndOf, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
+import { SHOW_STATE, type ShowState } from '@/common/constants/show-state';
 import { formatCount, formatDateTime } from '@/common/helpers/format';
-import type { Show } from '@/common/services/sales';
-
-export type ShowState = 'draft' | 'cancelled' | 'over' | 'started' | 'closed' | 'opens_later' | 'sold_out' | 'all_taken' | 'nearly_gone' | 'on_sale';
+import type { Told } from '@/common/types/helpers';
+import type { Show } from '@/common/types/services';
 
 const OVER_AFTER_MS = SHOW_OVER_AFTER_HOURS * 3_600_000;
 
-export const isOver = (event: { startsAt: string; endsAt: string | null }, now: number) => now >= Date.parse(endOf(event)) + OVER_AFTER_MS;
+export const isOver = (event: { startsAt: string; endsAt: string | null }, now: number) =>
+  now >= Date.parse(endOf(event)) + OVER_AFTER_MS;
 
 /** Nothing more is sold, and nobody goes there any more. */
-export const hasEnded = (state: ShowState) => state === 'cancelled' || state === 'over';
-
-type Told = Pick<Show, 'status' | 'cancelledAt' | 'startsAt' | 'endsAt' | 'salesOpenAt' | 'salesEndAt' | 'capacity' | 'held' | 'available'>;
+export const hasEnded = (state: ShowState) =>
+  state === SHOW_STATE.CANCELLED || state === SHOW_STATE.OVER;
 
 /** How a show is doing, in one word. The first rule that fits wins. */
-export function showState(show: Told, now: string): ShowState {
+export const showState = (show: Told, now: string): ShowState => {
   const { status, cancelledAt, startsAt, salesOpenAt, capacity, held, available } = show;
   const moment = Date.parse(now);
-  if (status === 'draft') return 'draft';
-  if (cancelledAt !== null) return 'cancelled';
-  if (isOver(show, moment)) return 'over';
+  if (status === EVENT_STATUS.DRAFT) {
+    return SHOW_STATE.DRAFT;
+  }
+  if (cancelledAt !== null) {
+    return SHOW_STATE.CANCELLED;
+  }
+  if (isOver(show, moment)) {
+    return SHOW_STATE.OVER;
+  }
   // An event of several days can sell on after its start, and any event can stop before it
-  if (moment >= Date.parse(salesEndOf(show))) return moment >= Date.parse(startsAt) ? 'started' : 'closed';
-  if (status === 'closed') return 'closed';
-  if (salesOpenAt && moment < Date.parse(salesOpenAt)) return 'opens_later';
-  if (available === 0) return held > 0 ? 'all_taken' : 'sold_out';
-  return available <= capacity * FEW_LEFT ? 'nearly_gone' : 'on_sale';
-}
+  if (moment >= Date.parse(salesEndOf(show))) {
+    return moment >= Date.parse(startsAt) ? SHOW_STATE.STARTED : SHOW_STATE.CLOSED;
+  }
+  if (status === EVENT_STATUS.CLOSED) {
+    return SHOW_STATE.CLOSED;
+  }
+  if (salesOpenAt && moment < Date.parse(salesOpenAt)) {
+    return SHOW_STATE.OPENS_LATER;
+  }
+  if (available === 0) {
+    return held > 0 ? SHOW_STATE.ALL_TAKEN : SHOW_STATE.SOLD_OUT;
+  }
+  return available <= capacity * FEW_LEFT ? SHOW_STATE.NEARLY_GONE : SHOW_STATE.ON_SALE;
+};
 
-export function stateLabel(state: ShowState, { held, available, salesOpenAt, stoppedBecause, venue }: Pick<Show, 'held' | 'available' | 'salesOpenAt' | 'stoppedBecause' | 'venue'>): string {
+export const stateLabel = (
+  state: ShowState,
+  {
+    held,
+    available,
+    salesOpenAt,
+    stoppedBecause,
+    venue,
+  }: Pick<Show, 'held' | 'available' | 'salesOpenAt' | 'stoppedBecause' | 'venue'>,
+): string => {
   switch (state) {
-    case 'draft':
+    case SHOW_STATE.DRAFT:
       return 'Draft';
-    case 'cancelled':
+    case SHOW_STATE.CANCELLED:
       return 'Cancelled';
-    case 'over':
+    case SHOW_STATE.OVER:
       return 'Over';
-    case 'started':
+    case SHOW_STATE.STARTED:
       return 'Started';
-    case 'closed':
+    case SHOW_STATE.CLOSED:
       return stoppedBecause === null ? 'Sales closed' : 'Sales stopped';
-    case 'opens_later':
+    case SHOW_STATE.OPENS_LATER:
       return `Opens ${formatDateTime(salesOpenAt!, venue.timezone)}`;
-    case 'sold_out':
+    case SHOW_STATE.SOLD_OUT:
       return 'Sold out';
-    case 'all_taken':
+    case SHOW_STATE.ALL_TAKEN:
       return `All taken, ${formatCount(held)} being paid for`;
-    case 'nearly_gone':
+    case SHOW_STATE.NEARLY_GONE:
       return `${formatCount(available)} left`;
-    case 'on_sale':
+    case SHOW_STATE.ON_SALE:
       return 'On sale';
   }
-}
+};
 
 /** Shows with a sale going on at this moment, the busiest first. */
-export const sellingNow = <T extends Told & Pick<Show, 'soldLastHour'>>(shows: T[], now: string): T[] =>
+export const sellingNow = <T extends Told & Pick<Show, 'soldLastHour'>>(
+  shows: T[],
+  now: string,
+): T[] =>
   shows
-    .filter((show) => show.status !== 'draft' && show.cancelledAt === null && !isOver(show, Date.parse(now)) && (show.held > 0 || show.soldLastHour > 0))
+    .filter(
+      (show) =>
+        show.status !== EVENT_STATUS.DRAFT &&
+        show.cancelledAt === null &&
+        !isOver(show, Date.parse(now)) &&
+        (show.held > 0 || show.soldLastHour > 0),
+    )
     .toSorted((a, b) => b.soldLastHour - a.soldLastHour || b.held - a.held);

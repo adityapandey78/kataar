@@ -6,6 +6,8 @@ import { Back, Ticket, Trash } from '@/common/components/icons';
 import { Loader } from '@/common/components/loader';
 import { Queue } from '@/common/components/queue';
 import { placeOf, TicketObject } from '@/common/components/ticket';
+import { BUTTON_TONE, TICKET_STOCK } from '@/common/constants/looks';
+import { ROUTE } from '@/common/constants/routes';
 import { formatCountdown, formatMoney, plural } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { linesInWords } from '@/common/helpers/seat-words';
@@ -14,21 +16,33 @@ import { backToExplore } from '@/common/hooks/use-last-explore';
 import type { TicketLine } from '@/common/types/event';
 import { CheckoutFrame, DIM } from '@/modules/checkout/components/checkout-frame';
 import { ProblemNotice } from '@/modules/checkout/components/problem-notice';
-import { LONG_CONFIRMATION_MS, URGENT } from '@/modules/checkout/constants';
+import { CHECKOUT_STATE } from '@/modules/checkout/constants/checkout';
+import { LONG_CONFIRMATION_MS, URGENT } from '@/modules/checkout/constants/timing';
 import { refundWords } from '@/modules/checkout/helpers/refund-words';
 import { OFFLINE } from '@/modules/checkout/helpers/says';
-import type { CheckoutScreenProps } from '@/modules/checkout/types';
+import type { CheckoutScreenProps } from '@/modules/checkout/types/checkout';
 
-export function CheckoutScreen(props: CheckoutScreenProps) {
+export const CheckoutScreen = (props: CheckoutScreenProps) => {
   const { event, lines, state } = props;
-  const confirmed = state === 'confirmed';
-  const hurry = (state === 'ready' || state === 'paying') && props.secondsLeft <= URGENT;
+  const confirmed = state === CHECKOUT_STATE.CONFIRMED;
+  const hurry =
+    (state === CHECKOUT_STATE.READY || state === CHECKOUT_STATE.PAYING) &&
+    props.secondsLeft <= URGENT;
   return (
     <CheckoutFrame
       glow={glow(confirmed, hurry, event.id)}
-      hideTicket={state === 'expired' || state === 'refunding' || state === 'cancelled'}
+      hideTicket={
+        state === CHECKOUT_STATE.EXPIRED ||
+        state === CHECKOUT_STATE.REFUNDING ||
+        state === CHECKOUT_STATE.CANCELLED
+      }
       ticket={
-        <TicketObject key={confirmed ? 'printed' : 'held'} event={{ ...event, venue: event.venue.name, timezone: event.venue.timezone }} stock={confirmed ? 'printed' : 'blank'} className={confirmed ? 'print' : ''}>
+        <TicketObject
+          key={confirmed ? 'printed' : 'held'}
+          event={{ ...event, venue: event.venue.name, timezone: event.venue.timezone }}
+          stock={confirmed ? TICKET_STOCK.PRINTED : TICKET_STOCK.UNPAID}
+          className={confirmed ? 'print' : ''}
+        >
           <Lines lines={lines} />
         </TicketObject>
       }
@@ -36,14 +50,16 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
       <Status {...props} />
     </CheckoutFrame>
   );
-}
+};
 
-function glow(confirmed: boolean, hurry: boolean, eventId: string): string {
-  if (confirmed) return paletteFor(eventId).a;
+const glow = (confirmed: boolean, hurry: boolean, eventId: string): string => {
+  if (confirmed) {
+    return paletteFor(eventId).a;
+  }
   return hurry ? '#8a1240' : DIM;
-}
+};
 
-function Lines({ lines }: { lines: TicketLine[] }) {
+const Lines = ({ lines }: { lines: TicketLine[] }) => {
   return (
     <ul className="grid gap-3.5">
       {[...Map.groupBy(lines, (line) => line.section)].map(([section, group]) => (
@@ -61,21 +77,28 @@ function Lines({ lines }: { lines: TicketLine[] }) {
       ))}
     </ul>
   );
-}
+};
 
-function Status(props: CheckoutScreenProps) {
+const Status = (props: CheckoutScreenProps) => {
   const { storeSlug, event, state, lines } = props;
   switch (state) {
-    case 'ready':
-    case 'paying':
+    case CHECKOUT_STATE.READY:
+    case CHECKOUT_STATE.PAYING:
       return <Pay {...props} />;
-    case 'confirming':
+    case CHECKOUT_STATE.CONFIRMING:
       return <Confirming eventId={event.id} />;
-    case 'confirmed':
+    case CHECKOUT_STATE.CONFIRMED:
       return (
-        <Outcome title={lines.length === 1 ? 'You are in' : `All ${lines.length} are yours`} body={`${plural(lines.length, 'ticket')} for ${event.name}. The entry code is in My tickets, ready for the gate.`}>
+        <Outcome
+          title={lines.length === 1 ? 'You are in' : `All ${lines.length} are yours`}
+          body={`${plural(lines.length, 'ticket')} for ${event.name}. The entry code is in My tickets, ready for the gate.`}
+        >
           <div className="flex flex-wrap gap-3.5">
-            <ButtonLink href={props.ticketHref} tone="rani" className="max-sm:w-full">
+            <ButtonLink
+              href={props.ticketHref}
+              tone={BUTTON_TONE.PRIMARY}
+              className="max-sm:w-full"
+            >
               <Ticket />
               Show ticket
             </ButtonLink>
@@ -86,35 +109,44 @@ function Status(props: CheckoutScreenProps) {
           </div>
         </Outcome>
       );
-    case 'expired':
+    case CHECKOUT_STATE.EXPIRED:
       return (
-        <Outcome title="Time ran out" body="Your tickets went back on sale. They may still be there if you are quick. If a payment went through after time ran out, you get all of it back.">
-          <ButtonLink href={`/${storeSlug}/events/${event.id}`} tone="rani">
+        <Outcome
+          title="Time ran out"
+          body="Your tickets went back on sale. They may still be there if you are quick. If a payment went through after time ran out, you get all of it back."
+        >
+          <ButtonLink href={`/${storeSlug}/events/${event.id}`} tone={BUTTON_TONE.PRIMARY}>
             Choose again
           </ButtonLink>
         </Outcome>
       );
-    case 'refunding':
+    case CHECKOUT_STATE.REFUNDING:
       return (
         <Outcome {...refundWords(props.refund, props.storeName, event.cancelled)}>
-          <ButtonLink href="/tickets">My tickets</ButtonLink>
+          <ButtonLink href={ROUTE.MY_TICKETS}>My tickets</ButtonLink>
         </Outcome>
       );
-    case 'cancelled':
+    case CHECKOUT_STATE.CANCELLED:
       return (
         <Outcome
           {...(event.cancelled
-            ? { title: 'This event is cancelled', body: 'The organizer called it off, so there are no tickets any more. Whatever you have paid goes back to you, and My tickets says where it is.' }
-            : { title: 'This order was refunded', body: 'Its tickets no longer work. The refund is under My tickets.' })}
+            ? {
+                title: 'This event is cancelled',
+                body: 'The organizer called it off, so there are no tickets any more. Whatever you have paid goes back to you, and My tickets says where it is.',
+              }
+            : {
+                title: 'This order was refunded',
+                body: 'Its tickets no longer work. The refund is under My tickets.',
+              })}
         >
-          <ButtonLink href="/tickets">My tickets</ButtonLink>
+          <ButtonLink href={ROUTE.MY_TICKETS}>My tickets</ButtonLink>
         </Outcome>
       );
   }
-}
+};
 
 /** They have paid as far as Razorpay is concerned. Nothing here may look like a way to pay again. */
-function Confirming({ eventId }: { eventId: string }) {
+const Confirming = ({ eventId }: { eventId: string }) => {
   const long = useAfter(LONG_CONFIRMATION_MS);
   return (
     // The loader stands where the clock was, and on a large screen level with the middle of the ticket
@@ -128,25 +160,49 @@ function Confirming({ eventId }: { eventId: string }) {
       }
     />
   );
-}
+};
 
-function Pay({ storeSlug, inTurns, lines, totalMinor, bookingFeeMinor, currency, secondsLeft, state, started, problem, unreachable, release, onPay, onRelease }: CheckoutScreenProps) {
+const Pay = ({
+  storeSlug,
+  inTurns,
+  lines,
+  totalMinor,
+  bookingFeeMinor,
+  currency,
+  secondsLeft,
+  state,
+  started,
+  problem,
+  unreachable,
+  release,
+  onPay,
+  onRelease,
+}: CheckoutScreenProps) => {
   const [asking, setAsking] = useState(false);
   const urgent = secondsLeft <= URGENT;
-  const paying = state === 'paying';
+  const paying = state === CHECKOUT_STATE.PAYING;
   const free = totalMinor === 0;
   const said = problem ?? (unreachable ? OFFLINE : null);
   return (
     // Nothing may lie over the payment window
     <div data-quiet={(paying && !free) || undefined} className="contents lg:block">
       <section aria-label="Time left" className={urgent ? 'text-rani' : ''}>
-        <h1 className="text-xl font-bold tracking-[-0.01em] text-ink lg:text-2xl">{urgent ? 'Last minute to pay' : 'Held for you'}</h1>
+        <h1 className="text-xl font-bold tracking-[-0.01em] text-ink lg:text-2xl">
+          {urgent ? 'Last minute to pay' : 'Held for you'}
+        </h1>
         <p role="timer" className="display mt-1 text-[clamp(8rem,38vw,17rem)] !leading-[0.86]">
-          <span key={urgent ? secondsLeft : 'calm'} className={`inline-block origin-left ${urgent ? 'urgent' : ''}`}>
+          <span
+            key={urgent ? secondsLeft : 'calm'}
+            className={`inline-block origin-left ${urgent ? 'urgent' : ''}`}
+          >
             <Digits>{formatCountdown(secondsLeft)}</Digits>
           </span>
         </p>
-        <Queue total={60} left={secondsLeft > 0 ? ((secondsLeft - 1) % 60) + 1 : 0} className="mt-5 lg:h-7" />
+        <Queue
+          total={60}
+          left={secondsLeft > 0 ? ((secondsLeft - 1) % 60) + 1 : 0}
+          className="mt-5 lg:h-7"
+        />
         <p aria-live="assertive" className="sr-only">
           {warning(secondsLeft)}
         </p>
@@ -164,23 +220,40 @@ function Pay({ storeSlug, inTurns, lines, totalMinor, bookingFeeMinor, currency,
             {/* This card lies over the ticket on a phone, just where the seats are */}
             <p className="leading-snug text-mute lg:hidden">{linesInWords(lines)}</p>
           </div>
-          <p className="display figures shrink-0 text-[2rem] lg:text-5xl">{free ? 'Free' : formatMoney(totalMinor, currency)}</p>
+          <p className="display figures shrink-0 text-[2rem] lg:text-5xl">
+            {free ? 'Free' : formatMoney(totalMinor, currency)}
+          </p>
         </div>
         {bookingFeeMinor > 0 && (
           <p className="figures mt-1 px-1 leading-snug text-mute lg:mt-2 lg:px-0">
-            {formatMoney(totalMinor - bookingFeeMinor, currency)} and a booking fee of {formatMoney(bookingFeeMinor, currency)}, GST included
+            {formatMoney(totalMinor - bookingFeeMinor, currency)} and a booking fee of{' '}
+            {formatMoney(bookingFeeMinor, currency)}, GST included
           </p>
         )}
-        <Button tone="rani" busy={paying} onClick={onPay} className="mt-4 w-full lg:mt-7 lg:min-h-16 lg:text-xl">
+        <Button
+          tone={BUTTON_TONE.PRIMARY}
+          busy={paying}
+          onClick={onPay}
+          className="mt-4 w-full lg:mt-7 lg:min-h-16 lg:text-xl"
+        >
           {payLabel(paying, free, formatMoney(totalMinor, currency))}
         </Button>
         {!paying && !started && (
-          <button type="button" onClick={() => setAsking(true)} className="mt-3 -mb-2 flex min-h-11 w-full items-center justify-center gap-2 font-semibold text-mute hover:text-ink">
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="mt-3 -mb-2 flex min-h-11 w-full items-center justify-center gap-2 font-semibold text-mute hover:text-ink"
+          >
             <Trash />
             Let these tickets go
           </button>
         )}
-        {!paying && started && <p className="mt-4 px-1 leading-snug text-mute lg:px-0">You have started to pay, so these tickets stay held until the time runs out. If you do not finish, they go back on sale by themselves.</p>}
+        {!paying && started && (
+          <p className="mt-4 px-1 leading-snug text-mute lg:px-0">
+            You have started to pay, so these tickets stay held until the time runs out. If you do
+            not finish, they go back on sale by themselves.
+          </p>
+        )}
         <ConfirmDialog
           open={asking && !paying}
           danger
@@ -196,36 +269,63 @@ function Pay({ storeSlug, inTurns, lines, totalMinor, bookingFeeMinor, currency,
       </div>
     </div>
   );
-}
+};
 
-function payLabel(paying: boolean, free: boolean, total: string): string {
-  if (paying) return free ? 'Getting your tickets' : 'Waiting for your payment';
+const payLabel = (paying: boolean, free: boolean, total: string): string => {
+  if (paying) {
+    return free ? 'Getting your tickets' : 'Waiting for your payment';
+  }
   return free ? 'Get tickets' : `Pay ${total}`;
-}
+};
 
 /** Changes three times in a hold, so a screen reader is interrupted three times and not every second. */
-function warning(secondsLeft: number): string {
-  if (secondsLeft <= 10) return '10 seconds left';
-  if (secondsLeft <= URGENT) return 'One minute left to pay';
-  if (secondsLeft <= 180) return 'Three minutes left to pay';
+const warning = (secondsLeft: number): string => {
+  if (secondsLeft <= 10) {
+    return '10 seconds left';
+  }
+  if (secondsLeft <= URGENT) {
+    return 'One minute left to pay';
+  }
+  if (secondsLeft <= 180) {
+    return 'Three minutes left to pay';
+  }
   return '';
-}
+};
 
 /** Takes the place of everything that stood here, and with it the button that was just pressed and the part of the page they looked at. */
-function Outcome({ title, body, waiting, children }: { title: string; body: string; /** What moves above the title while it is not over yet. */ waiting?: React.ReactNode; children?: React.ReactNode }) {
+const Outcome = ({
+  title,
+  body,
+  waiting,
+  children,
+}: {
+  title: string;
+  body: string;
+  /** What moves above the title while it is not over yet. */ waiting?: React.ReactNode;
+  children?: React.ReactNode;
+}) => {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, []);
   return (
-    <section aria-live="polite" className={waiting ? 'rise pt-3 text-center lg:pt-34' : 'rise lg:pt-10'}>
+    <section
+      aria-live="polite"
+      className={waiting ? 'rise pt-3 text-center lg:pt-34' : 'rise lg:pt-10'}
+    >
       {waiting && <div className="mb-8 grid justify-items-center lg:mb-10">{waiting}</div>}
-      <h1 ref={heading} tabIndex={-1} className="display text-[clamp(4rem,10.5vw,9.75rem)] outline-none">
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="display text-[clamp(4rem,10.5vw,9.75rem)] outline-none"
+      >
         {title}
       </h1>
-      <p className="mx-auto mt-6 mb-8 max-w-lg text-lg leading-snug text-mute lg:mt-9 lg:text-xl">{body}</p>
+      <p className="mx-auto mt-6 mb-8 max-w-lg text-lg leading-snug text-mute lg:mt-9 lg:text-xl">
+        {body}
+      </p>
       {children}
     </section>
   );
-}
+};

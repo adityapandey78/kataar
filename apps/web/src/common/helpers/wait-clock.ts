@@ -4,14 +4,15 @@
  */
 let wait: { began: number; withLoader: boolean } | null = null;
 
-export function beginWait(waited = 0, withLoader = false) {
+export const beginWait = (waited = 0, withLoader = false) => {
   wait = { began: performance.now() - waited, withLoader };
-}
+};
 
-export function endWait() {
+export const endWait = () => {
   wait = null;
-}
+};
 
-export const waitSoFar = () => (wait ? { waited: performance.now() - wait.began, withLoader: wait.withLoader } : NONE);
+export const waitSoFar = () =>
+  wait ? { waited: performance.now() - wait.began, withLoader: wait.withLoader } : NONE;
 
 export const NONE = { waited: 0, withLoader: false };

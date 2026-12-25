@@ -5,7 +5,8 @@ paths:
 # Storefront code
 
 - `app/` holds routes only: read the address, fetch, render a module's page.
-- In a module, `pages/` own data, session, timers and navigation; `components/` only show what they are given; `helpers/` are plain functions; `services/` talk to the API.
+- In a module, `pages/` own data, session, timers and navigation; `components/` only show what they are given; `helpers/` are plain functions; `services/` talk to the API; `constants/` hold the fixed words and `types/` the types.
+- Addresses of pages come from `ROUTE` in `common/constants/routes.ts`.
 - A page asks the API through `useAnswer` or `useList` (`common/hooks`) with a question from a `services` file, where its key stands beside its request. A change goes through `useAction`. Only those hooks and `memory.tsx` import TanStack Query.
 - Modules never import each other. What two of them need moves to `common`.
 - Types of API answers come from `@kataar/shared` as `Json<T>`. Do not write one by hand.

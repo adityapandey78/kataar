@@ -9,7 +9,9 @@ import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 export const tickets = pgTable(
   'tickets',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: uuid('event_id')
       .notNull()
@@ -36,9 +38,13 @@ export const tickets = pgTable(
   },
   (table) => [
     // Two valid tickets for one seat are impossible, even if the code that sells seats is wrong.
-    uniqueIndex('tickets_valid_seat_unique').on(table.eventId, table.seatId).where(sql`${table.cancelledAt} is null and ${table.seatId} is not null`),
+    uniqueIndex('tickets_valid_seat_unique')
+      .on(table.eventId, table.seatId)
+      .where(sql`${table.cancelledAt} is null and ${table.seatId} is not null`),
     index('tickets_booking_idx').on(table.bookingId),
-    index('tickets_owner_idx').on(table.ownerId).where(sql`${table.ownerId} is not null`),
+    index('tickets_owner_idx')
+      .on(table.ownerId)
+      .where(sql`${table.ownerId} is not null`),
     check('tickets_price_not_negative', sql`${table.priceMinor} >= 0`),
     tenantIsolation(table.orgId),
   ],

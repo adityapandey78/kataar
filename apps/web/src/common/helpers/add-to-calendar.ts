@@ -1,20 +1,5 @@
 import { addressLine } from '@kataar/shared';
-
-/** An event as somebody's own calendar has it. */
-export interface CalendarEntry {
-  id: string;
-  name: string;
-  startsAt: string;
-  /** Null: nobody has said. */
-  endsAt: string | null;
-  /** Filled in by a form. The event's page shows it, because it helps to plan. In a calendar it would stand beside other plans as a fact. */
-  endIsGuess: boolean;
-  venue: string;
-  address: string | null;
-  city: string | null;
-  /** The event's page. */
-  url: string;
-}
+import type { CalendarEntry } from '@/common/types/helpers';
 
 /** RFC 5545, 3.1. In octets, not in letters. */
 const LINE_OCTETS = 75;
@@ -22,7 +7,8 @@ const LINE_OCTETS = 75;
 /** 20300115T143000Z: in UTC, so the calendar shows it in the time of wherever its owner is. */
 const inUtc = (iso: string) => new Date(iso).toISOString().replaceAll(/[-:]|\.\d+/g, '');
 const endSaid = ({ endsAt, endIsGuess }: CalendarEntry) => (endIsGuess ? null : endsAt);
-const placeOf = (entry: CalendarEntry) => [entry.venue, addressLine(entry)].filter(Boolean).join(', ');
+const placeOf = (entry: CalendarEntry) =>
+  [entry.venue, addressLine(entry)].filter(Boolean).join(', ');
 
 /** Text as RFC 5545, 3.3.11 wants it: what an organizer wrote can neither end its line nor begin another. */
 const escaped = (text: string) =>
@@ -33,7 +19,7 @@ const escaped = (text: string) =>
     .replaceAll(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '');
 
 /** A line that is too long goes on in the next one, after a space. */
-function folded(line: string): string {
+const folded = (line: string): string => {
   const encoder = new TextEncoder();
   let used = 0;
   let text = '';
@@ -47,10 +33,10 @@ function folded(line: string): string {
     used += size;
   }
   return text;
-}
+};
 
 /** An .ics file, which the calendar of every phone and computer can read. `now` says which of two files about the same event is newer. */
-export function calendarFile(entry: CalendarEntry, now: string): string {
+export const calendarFile = (entry: CalendarEntry, now: string): string => {
   const end = endSaid(entry);
   const lines = [
     'BEGIN:VCALENDAR',
@@ -71,10 +57,10 @@ export function calendarFile(entry: CalendarEntry, now: string): string {
     '',
   ];
   return lines.map(folded).join('\r\n');
-}
+};
 
 /** Opens Google Calendar with everything filled in. A plain link: Google hears nothing until somebody presses it. */
-export function googleCalendarLink(entry: CalendarEntry): string {
+export const googleCalendarLink = (entry: CalendarEntry): string => {
   const dates = `${inUtc(entry.startsAt)}/${inUtc(endSaid(entry) ?? entry.startsAt)}`;
   return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: entry.name, dates, location: placeOf(entry), details: entry.url })}`;
-}
+};

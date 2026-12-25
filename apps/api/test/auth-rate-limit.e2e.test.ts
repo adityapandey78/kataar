@@ -25,9 +25,11 @@ describe('sign-in rate limit (e2e)', () => {
       payload: { email: 'nobody@kataar.test', password: 'wrong-password-123' },
     });
 
-  async function useUpAttempts(remoteAddress: string): Promise<void> {
-    for (let i = 0; i < ATTEMPTS_ALLOWED; i++) expect((await signIn(remoteAddress)).statusCode).not.toBe(429);
-  }
+  const useUpAttempts = async (remoteAddress: string): Promise<void> => {
+    for (let i = 0; i < ATTEMPTS_ALLOWED; i++) {
+      expect((await signIn(remoteAddress)).statusCode).not.toBe(429);
+    }
+  };
 
   it('limits each client on its own: one client hitting the limit does not lock out another', async () => {
     const attacker = clientAddress();

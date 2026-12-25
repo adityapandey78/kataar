@@ -2,11 +2,13 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { PERMISSION } from '@kataar/shared';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { BackLink } from '@/common/components/text-button';
+import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -17,11 +19,11 @@ import { EMPTY_VENUE, toVenueBody, venueErrors } from '@/modules/shows/helpers/v
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { createVenue, venuesQuestion } from '@/modules/shows/services/shows-api';
 
-export function NewVenuePage() {
-  return useAccount().can('catalog.write') ? <Create /> : <NoAccess cannot="add venues" />;
-}
+export const NewVenuePage = () => {
+  return useAccount().can(PERMISSION.CATALOG_WRITE) ? <Create /> : <NoAccess cannot="add venues" />;
+};
 
-function Create() {
+const Create = () => {
   const router = useRouter();
   const body = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState(EMPTY_VENUE);
@@ -39,14 +41,14 @@ function Create() {
     await run(() => createVenue(toVenueBody(form)).finally(reload), venueSaved(form.name.trim()), {
       leave: ({ id }) => {
         guard.release();
-        router.replace(`/dashboard/shows/venues/${id}`);
+        router.replace(`${ROUTE.VENUES}/${id}`);
       },
     });
   };
 
   return (
     <Page>
-      <BackLink href="/dashboard/shows/venues">All venues</BackLink>
+      <BackLink href={ROUTE.VENUES}>All venues</BackLink>
       <PageTitle>New venue</PageTitle>
       <div ref={body} className="max-w-[42rem]">
         <NewVenue
@@ -61,7 +63,16 @@ function Create() {
           onCancel={null}
         />
       </div>
-      <ConfirmDialog open={guard.asking} danger title="Leave without saving?" body="What you typed for this venue will be lost." confirmLabel="Leave" cancelLabel="Keep editing" onConfirm={guard.leave} onCancel={guard.stay} />
+      <ConfirmDialog
+        open={guard.asking}
+        danger
+        title="Leave without saving?"
+        body="What you typed for this venue will be lost."
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        onConfirm={guard.leave}
+        onCancel={guard.stay}
+      />
     </Page>
   );
-}
+};

@@ -1,44 +1,62 @@
 import { Injectable } from '@nestjs/common';
 import { sum } from 'drizzle-orm';
-import type { MoneyView } from '@kataar/shared';
-import type { Tx } from '@/common/db/db.js';
+import { type MoneyView, PERMISSION } from '@kataar/shared';
 import { bookings } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { receiptsByShow, showsOf, soldOutside } from '@/modules/sales/services/receipts.js';
+import type { Total } from '@/modules/sales/types/services.js';
 
 const LISTED_SHOWS = 100;
-
-type Total = MoneyView['totals'][number];
 
 @Injectable()
 export class MoneyService {
   constructor(private readonly tenantDb: TenantDb) {}
 
   view(principal: Principal): Promise<MoneyView> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const receipts = await receiptsByShow(tx);
       const totals = new Map<string, Total>();
       const totalOf = (currency: string): Total => {
-        const total = totals.get(currency) ?? { currency, salesMinor: 0, refundedMinor: 0, feeMinor: 0, gstMinor: 0, yoursMinor: 0, owedToBuyersMinor: 0, outsideMinor: 0 };
+        const total = totals.get(currency) ?? {
+          currency,
+          salesMinor: 0,
+          refundedMinor: 0,
+          feeMinor: 0,
+          gstMinor: 0,
+          yoursMinor: 0,
+          owedToBuyersMinor: 0,
+          outsideMinor: 0,
+        };
         totals.set(currency, total);
         return total;
       };
       for (const { eventId: _eventId, currency, ...amounts } of receipts) {
         const total = totalOf(currency);
-        for (const name of Object.keys(amounts) as (keyof typeof amounts)[]) total[name] += amounts[name];
+        for (const name of Object.keys(amounts) as (keyof typeof amounts)[]) {
+          total[name] += amounts[name];
+        }
       }
-      for (const { currency, outsideMinor } of await outsideTotals(tx)) totalOf(currency).outsideMinor = outsideMinor;
+      for (const { currency, outsideMinor } of await outsideTotals(tx)) {
+        totalOf(currency).outsideMinor = outsideMinor;
+      }
 
       // A late payment that went straight back is no sale
       const sold = receipts.filter(({ salesMinor }) => salesMinor > 0);
-      const shows = await showsOf(tx, sold.map(({ eventId }) => eventId));
+      const shows = await showsOf(
+        tx,
+        sold.map(({ eventId }) => eventId),
+      );
       return {
         totals: [...totals.values()].toSorted((a, b) => a.currency.localeCompare(b.currency)),
         shows: sold
-          .map(({ eventId, owedToBuyersMinor: _owed, ...receipt }) => ({ ...receipt, event: shows.get(eventId)! }))
+          .map(({ eventId, owedToBuyersMinor: _owed, ...receipt }) => ({
+            ...receipt,
+            event: shows.get(eventId)!,
+          }))
           .toSorted((a, b) => b.event.startsAt.getTime() - a.event.startsAt.getTime())
           .slice(0, LISTED_SHOWS),
       };
@@ -46,10 +64,10 @@ export class MoneyService {
   }
 }
 
-function outsideTotals(tx: Tx) {
+const outsideTotals = (tx: Tx) => {
   return tx
     .select({ currency: bookings.currency, outsideMinor: sum(bookings.totalMinor).mapWith(Number) })
     .from(bookings)
     .where(soldOutside)
     .groupBy(bookings.currency);
-}
+};

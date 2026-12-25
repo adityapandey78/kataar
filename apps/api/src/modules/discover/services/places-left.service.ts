@@ -1,22 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { PLACES_LEFT, type PlacesLeft } from '@kataar/shared';
+import { PLACES_LEFT_OPTIONS, type PlacesLeft } from '@kataar/shared';
 import { SharedAnswers } from '@/common/cache/shared-answers.js';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
-import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { CLOCK } from '@/common/clock/clock.js';
 import { takenPlaces } from '@/common/db/free-places.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import type { Clock } from '@/common/types/clock.js';
 import { placesLeft } from '@/modules/discover/domain/places-left.js';
+import type { House } from '@/modules/discover/types/services.js';
 
 /** An event is counted at most about once in this time, however many people are looking. */
 const REMEMBER_SECONDS = 30;
 const keyOf = (eventId: string) => `discover:left:${eventId}`;
-
-export interface House {
-  id: string;
-  orgId: string;
-  capacity: number;
-}
 
 /**
  * Whether there is room, in a word. Holds and bookings are not public, so they are counted inside each organization.
@@ -33,26 +29,54 @@ export class PlacesLeftService {
   ) {}
 
   async of(houses: House[]): Promise<Map<string, PlacesLeft>> {
-    if (houses.length === 0) return new Map();
-    const remembered = await this.unlessDown(() => this.valkey.mget(houses.map(({ id }) => keyOf(id))));
+    if (houses.length === 0) {
+      return new Map();
+    }
+    const remembered = await this.unlessDown(() =>
+      this.valkey.mget(houses.map(({ id }) => keyOf(id))),
+    );
     const left = new Map<string, PlacesLeft>();
     houses.forEach(({ id }, i) => {
-      const word = PLACES_LEFT.find((known) => known === remembered?.[i]);
-      if (word) left.set(id, word);
+      const word = PLACES_LEFT_OPTIONS.find((known) => known === remembered?.[i]);
+      if (word) {
+        left.set(id, word);
+      }
     });
 
     // One organization after another, so that one visitor never uses up the database connections
-    for (const [orgId, theirs] of Map.groupBy(houses.filter(({ id }) => !left.has(id)), (house) => house.orgId)) {
-      const words = await this.counting.of(theirs.map(({ id }) => id), (ids) => this.count(orgId, theirs.filter(({ id }) => ids.includes(id))));
-      for (const [id, word] of words) left.set(id, word);
+    for (const [orgId, theirs] of Map.groupBy(
+      houses.filter(({ id }) => !left.has(id)),
+      (house) => house.orgId,
+    )) {
+      const words = await this.counting.of(
+        theirs.map(({ id }) => id),
+        (ids) =>
+          this.count(
+            orgId,
+            theirs.filter(({ id }) => ids.includes(id)),
+          ),
+      );
+      for (const [id, word] of words) {
+        left.set(id, word);
+      }
     }
     return left;
   }
 
   private async count(orgId: string, houses: House[]): Promise<Map<string, PlacesLeft>> {
-    const taken = await this.tenantDb.withTenant(orgId, (tx) => takenPlaces(tx, houses.map(({ id }) => id), this.clock.now()));
-    const words = new Map(houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]));
-    for (const [id, word] of words) await this.unlessDown(() => this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS));
+    const taken = await this.tenantDb.withTenant(orgId, (tx) =>
+      takenPlaces(
+        tx,
+        houses.map(({ id }) => id),
+        this.clock.now(),
+      ),
+    );
+    const words = new Map(
+      houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]),
+    );
+    for (const [id, word] of words) {
+      await this.unlessDown(() => this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS));
+    }
     return words;
   }
 

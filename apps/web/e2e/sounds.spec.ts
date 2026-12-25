@@ -1,12 +1,22 @@
 import { expect, type Page, test } from '@playwright/test';
-import { fakeRazorpay, holdBack, holdSeat, openEventSignedIn, openSeats, showNewTicket, showOnSale, standsStill } from '@e2e/support';
+import {
+  fakeRazorpay,
+  holdBack,
+  holdSeat,
+  openEventSignedIn,
+  openSeats,
+  showNewTicket,
+  showOnSale,
+  standsStill,
+} from '@e2e/support';
 
 const sounds = (page: Page) => page.getByRole('switch', { name: 'Sounds' });
 /** Tones since the page was loaded. */
-const heard = (page: Page) => page.evaluate(() => Number(document.documentElement.dataset.tones ?? 0));
+const heard = (page: Page) =>
+  page.evaluate(() => Number(document.documentElement.dataset.tones ?? 0));
 
 /** Returns how many tones the seat itself made, without those of the buttons around it. */
-async function chooseSeat(page: Page, number: number): Promise<number> {
+const chooseSeat = async (page: Page, number: number): Promise<number> => {
   await openSeats(page);
   const seat = page.getByRole('gridcell', { name: `Row A, seat ${number}`, exact: true });
   const before = await heard(page);
@@ -15,9 +25,12 @@ async function chooseSeat(page: Page, number: number): Promise<number> {
   const tones = (await heard(page)) - before;
   await page.getByRole('button', { name: 'Done' }).click();
   return tones;
-}
+};
 
-test('what a buyer presses can be heard, unless the switch is off, which the device remembers', async ({ page, isMobile }) => {
+test('what a buyer presses can be heard, unless the switch is off, which the device remembers', async ({
+  page,
+  isMobile,
+}) => {
   await page.addInitScript(() => {
     const { start } = OscillatorNode.prototype;
     OscillatorNode.prototype.start = function (when) {

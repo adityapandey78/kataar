@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { cleared, daysOf, discoverQuery, extras, firstDay, knownCity, NO_FILTERS, parseFilters, setFilters, writeFilters } from '@/modules/explore/helpers/filters';
-import type { Filters } from '@/modules/explore/types';
+import {
+  cleared,
+  daysOf,
+  discoverQuery,
+  extras,
+  firstDay,
+  knownCity,
+  NO_FILTERS,
+  parseFilters,
+  setFilters,
+  writeFilters,
+} from '@/modules/explore/helpers/filters';
+import type { Filters } from '@/modules/explore/types/explore';
 
 /** Wednesday 23 December 2026, half past midnight in India, where it is still Tuesday in UTC. */
 const WEDNESDAY = Date.parse('2026-12-22T19:00:00Z');
 const noonOn = (day: string) => Date.parse(`${day}T12:00:00+05:30`);
-const asked = (filters: Partial<Filters>) => Object.fromEntries(new URLSearchParams(discoverQuery({ ...NO_FILTERS, ...filters }, WEDNESDAY)));
+const asked = (filters: Partial<Filters>) =>
+  Object.fromEntries(new URLSearchParams(discoverQuery({ ...NO_FILTERS, ...filters }, WEDNESDAY)));
 
 describe('parseFilters', () => {
   it('finds nothing in an empty address', () => {
@@ -13,7 +25,17 @@ describe('parseFilters', () => {
   });
 
   it.each<[string, Parameters<typeof parseFilters>[0]]>([
-    ['a word that is no choice', { category: 'opera', type: 'polka', when: 'someday', price: '7', language: 'xx', sort: 'random' }],
+    [
+      'a word that is no choice',
+      {
+        category: 'opera',
+        type: 'polka',
+        when: 'someday',
+        price: '7',
+        language: 'xx',
+        sort: 'random',
+      },
+    ],
     ['a repeated value', { q: ['a', 'b'], city: ['Pune', 'Goa'] }],
     ['a day that does not exist', { from: '2027-02-31', to: '2027-03-02' }],
     ['days in the wrong order', { from: '2027-01-12', to: '2027-01-10' }],
@@ -48,7 +70,20 @@ describe('writeFilters', () => {
   });
 
   it.each<Filters>([
-    { q: 'rock & roll', category: 'music', type: null, city: 'Jaipur', when: 'weekend', price: '500', language: 'mr', setting: 'outdoors', forChildren: true, level: 'easy', picked: true, sort: 'price' },
+    {
+      q: 'rock & roll',
+      category: 'music',
+      type: null,
+      city: 'Jaipur',
+      when: 'weekend',
+      price: '500',
+      language: 'mr',
+      setting: 'outdoors',
+      forChildren: true,
+      level: 'easy',
+      picked: true,
+      sort: 'price',
+    },
     { ...NO_FILTERS, type: 'stand-up' },
     { ...NO_FILTERS, when: { from: '2027-01-10', to: '2027-01-12' } },
   ])('is read back as it was written: $when', (filters) => {
@@ -76,7 +111,12 @@ describe('daysOf', () => {
 describe('firstDay', () => {
   it('is today, or the first day of a time that is still to come', () => {
     const first = (when: Filters['when']) => firstDay({ ...NO_FILTERS, when }, WEDNESDAY);
-    expect([first(null), first('week'), first('weekend'), first({ from: '2026-12-01', to: '2026-12-30' })]).toEqual(['2026-12-23', '2026-12-23', '2026-12-26', '2026-12-23']);
+    expect([
+      first(null),
+      first('week'),
+      first('weekend'),
+      first({ from: '2026-12-01', to: '2026-12-30' }),
+    ]).toEqual(['2026-12-23', '2026-12-23', '2026-12-26', '2026-12-23']);
   });
 });
 
@@ -88,11 +128,20 @@ describe('discoverQuery', () => {
   it('asks for a few events of each day, and for all of them when it is about one day or not by date', () => {
     const { language, perDay } = asked({ language: 'mr', when: 'week' });
     expect([language, perDay]).toEqual(['mr', '6']);
-    for (const filters of [{ when: 'today' }, { when: { from: '2027-01-10', to: '2027-01-10' } }, { sort: 'price' }] as const) expect(asked(filters)).not.toHaveProperty('perDay');
+    for (const filters of [
+      { when: 'today' },
+      { when: { from: '2027-01-10', to: '2027-01-10' } },
+      { sort: 'price' },
+    ] as const) {
+      expect(asked(filters)).not.toHaveProperty('perDay');
+    }
   });
 
   it('ends a range at the start of the day after, in India', () => {
-    expect(asked({ when: { from: '2027-01-10', to: '2027-01-12' } })).toMatchObject({ from: '2027-01-09T18:30:00.000Z', to: '2027-01-12T18:30:00.000Z' });
+    expect(asked({ when: { from: '2027-01-10', to: '2027-01-12' } })).toMatchObject({
+      from: '2027-01-09T18:30:00.000Z',
+      to: '2027-01-12T18:30:00.000Z',
+    });
   });
 
   it('asks for the kind and the city', () => {
@@ -101,11 +150,19 @@ describe('discoverQuery', () => {
   });
 
   it('asks for what is about the person: a place, children, how hard', () => {
-    expect(asked({ setting: 'indoors', forChildren: true, level: 'fitness', picked: true })).toMatchObject({ setting: 'indoors', forChildren: 'true', level: 'fitness', picked: 'true' });
+    expect(
+      asked({ setting: 'indoors', forChildren: true, level: 'fitness', picked: true }),
+    ).toMatchObject({ setting: 'indoors', forChildren: 'true', level: 'fitness', picked: 'true' });
   });
 
   it('asks for all outings and all festivals, which stand by weekend and by month', () => {
-    for (const filters of [{ category: 'outdoors' }, { type: 'camping' }, { category: 'festival' }] as const) expect(asked(filters)).not.toHaveProperty('perDay');
+    for (const filters of [
+      { category: 'outdoors' },
+      { type: 'camping' },
+      { category: 'festival' },
+    ] as const) {
+      expect(asked(filters)).not.toHaveProperty('perDay');
+    }
     expect(asked({ type: 'garba' })).toHaveProperty('perDay');
   });
 
@@ -117,7 +174,12 @@ describe('discoverQuery', () => {
 
 describe('setFilters', () => {
   it('names what is set and takes off one at a time, but not the sort', () => {
-    const filters: Filters = { ...NO_FILTERS, city: 'Goa', when: { from: '2027-01-10', to: '2027-01-12' }, sort: 'price' };
+    const filters: Filters = {
+      ...NO_FILTERS,
+      city: 'Goa',
+      when: { from: '2027-01-10', to: '2027-01-12' },
+      sort: 'price',
+    };
     const set = setFilters(filters);
     expect(set.map(({ name }) => name)).toEqual(['Goa', '10 Jan to 12 Jan']);
     expect(set[0]!.without).toEqual({ ...filters, city: null });
@@ -126,14 +188,36 @@ describe('setFilters', () => {
 
 describe('extras', () => {
   it('names what stands neither in the title nor in the search, the order too', () => {
-    const filters: Filters = { ...NO_FILTERS, q: 'raga', city: 'Goa', when: 'today', price: 'free', sort: 'new' };
+    const filters: Filters = {
+      ...NO_FILTERS,
+      q: 'raga',
+      city: 'Goa',
+      when: 'today',
+      price: 'free',
+      sort: 'new',
+    };
     expect(extras(filters).map(({ name }) => name)).toEqual(['Free', 'Newly added']);
     expect(extras(filters)[1]!.without).toEqual({ ...filters, sort: 'soonest' });
     expect(extras({ ...filters, price: null, sort: 'soonest' })).toEqual([]);
     // How hard an outing is stands on the page itself
-    const finer: Filters = { ...NO_FILTERS, category: 'outdoors', setting: 'outdoors', forChildren: true, picked: true, level: 'easy' };
-    expect(extras(finer).map(({ name }) => name)).toEqual(['Outdoors', 'For children', 'Picked by Kataar']);
-    expect(cleared(finer, extras(finer))).toEqual({ ...NO_FILTERS, category: 'outdoors', level: 'easy' });
+    const finer: Filters = {
+      ...NO_FILTERS,
+      category: 'outdoors',
+      setting: 'outdoors',
+      forChildren: true,
+      picked: true,
+      level: 'easy',
+    };
+    expect(extras(finer).map(({ name }) => name)).toEqual([
+      'Outdoors',
+      'For children',
+      'Picked by Kataar',
+    ]);
+    expect(cleared(finer, extras(finer))).toEqual({
+      ...NO_FILTERS,
+      category: 'outdoors',
+      level: 'easy',
+    });
     expect(setFilters(finer).map(({ name }) => name)).toContain('Easy');
   });
 });

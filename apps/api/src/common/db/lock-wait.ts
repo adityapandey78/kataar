@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@/common/db/db.js';
+import type { Tx } from '@/common/types/db.js';
 
 /**
  * From here on this transaction waits for a lock as long as a buyer's page may take, and not longer. For those who wait until the orders of an

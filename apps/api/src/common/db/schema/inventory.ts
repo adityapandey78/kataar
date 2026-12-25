@@ -1,9 +1,31 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, boolean, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { HOLD_STATUSES, PAID_BY } from '@kataar/shared';
-import { SEAT_STATUSES } from '@/common/constants/inventory.js';
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { HOLD_STATUS, HOLD_STATUSES, PAID_BY } from '@kataar/shared';
+import { SEAT_STATUS, SEAT_STATUSES } from '@/common/constants/inventory.js';
 import { user } from '@/common/db/schema/auth.js';
-import { events, ticketBatches, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
+import {
+  events,
+  ticketBatches,
+  ticketTypes,
+  venueSeats,
+  venueSections,
+} from '@/common/db/schema/catalog.js';
 import { buyerReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Every inventory table carries event_id, so a hot event can later move to its own shard (PLAN.md section 2.1).
@@ -35,11 +57,13 @@ export const eventSeats = pgTable(
       .references(() => ticketTypes.id, { onDelete: 'restrict' }),
     // The seat's position in the event, from 0, in section and row order: its bit in the live seat map. Never changes.
     seatIndex: integer('seat_index').notNull(),
-    status: seatStatus('status').notNull().default('available'),
+    status: seatStatus('status').notNull().default(SEAT_STATUS.AVAILABLE),
     holdId: uuid('hold_id'),
     holdExpiresAt: timestamp('hold_expires_at', { withTimezone: true }),
     // No index needed: Postgres checks the reference against bookings' primary key.
-    bookingId: uuid('booking_id').references((): AnyPgColumn => bookings.id, { onDelete: 'restrict' }),
+    bookingId: uuid('booking_id').references((): AnyPgColumn => bookings.id, {
+      onDelete: 'restrict',
+    }),
   },
   (table) => [
     // One row per event and seat, with a single booking_id: a seat cannot be sold twice.
@@ -53,7 +77,10 @@ export const eventSeats = pgTable(
       'event_seats_held_has_hold',
       sql`(${table.status} = 'held') = (${table.holdId} is not null and ${table.holdExpiresAt} is not null)`,
     ),
-    check('event_seats_sold_has_booking', sql`(${table.status} = 'sold') = (${table.bookingId} is not null)`),
+    check(
+      'event_seats_sold_has_booking',
+      sql`(${table.status} = 'sold') = (${table.bookingId} is not null)`,
+    ),
     tenantIsolation(table.orgId),
   ],
 );
@@ -65,7 +92,9 @@ export const eventSeats = pgTable(
 export const gaBuckets = pgTable(
   'ga_buckets',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: eventId(),
     sectionId: uuid('section_id')
@@ -94,13 +123,15 @@ export const holdStatus = pgEnum('hold_status', HOLD_STATUSES);
 export const holds = pgTable(
   'holds',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     // Client-supplied, so the foreign key includes org_id (see events_org_id_unique).
     eventId: uuid('event_id').notNull(),
     // Who holds it in the storefront; null when the organizer placed it (box office, API).
     buyerId: uuid('buyer_id').references(() => user.id, { onDelete: 'restrict' }),
-    status: holdStatus('status').notNull().default('active'),
+    status: holdStatus('status').notNull().default(HOLD_STATUS.ACTIVE),
     // The organizer's prices, set when placed: with the fee below, exactly what the buyer was shown.
     totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
     // On top of the total, GST included, for whoever pays through Kataar. What the box office sells is without it.
@@ -126,10 +157,16 @@ export const holds = pgTable(
     // Both together: what a buyer has done at an event is asked on every hold, and with the event alone Postgres reads all of its holds.
     index('holds_event_buyer_idx').on(table.eventId, table.buyerId),
     // One live hold per buyer and event, so one person cannot fence off seats with many holds.
-    uniqueIndex('holds_buyer_active_unique').on(table.eventId, table.buyerId).where(sql`${table.status} = 'active' and ${table.buyerId} is not null`),
+    uniqueIndex('holds_buyer_active_unique')
+      .on(table.eventId, table.buyerId)
+      .where(sql`${table.status} = 'active' and ${table.buyerId} is not null`),
     // Finds the stores someone has bought from.
-    index('holds_buyer_idx').on(table.buyerId).where(sql`${table.buyerId} is not null`),
-    index('holds_active_expiry_idx').on(table.expiresAt).where(sql`${table.status} = 'active'`),
+    index('holds_buyer_idx')
+      .on(table.buyerId)
+      .where(sql`${table.buyerId} is not null`),
+    index('holds_active_expiry_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'active'`),
     tenantIsolation(table.orgId),
     buyerReads(table.buyerId),
   ],
@@ -161,7 +198,9 @@ export const paidBy = pgEnum('paid_by', PAID_BY);
 export const batchBuckets = pgTable(
   'batch_buckets',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: eventId(),
     batchId: uuid('batch_id')
@@ -206,8 +245,12 @@ export const holdBatches = pgTable(
   (table) => [
     primaryKey({ columns: [table.holdId, table.ticketTypeId] }),
     index('hold_batches_batch_idx').on(table.batchId),
-    index('hold_batches_held_idx').on(table.batchId, table.heldUntil).where(sql`${table.heldUntil} is not null`),
-    index('hold_batches_bucket_idx').on(table.bucketId).where(sql`${table.bucketId} is not null`),
+    index('hold_batches_held_idx')
+      .on(table.batchId, table.heldUntil)
+      .where(sql`${table.heldUntil} is not null`),
+    index('hold_batches_bucket_idx')
+      .on(table.bucketId)
+      .where(sql`${table.bucketId} is not null`),
     check('hold_batches_quantity_positive', sql`${table.quantity} > 0`),
     tenantIsolation(table.orgId),
   ],
@@ -216,7 +259,9 @@ export const holdBatches = pgTable(
 export const bookings = pgTable(
   'bookings',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: eventId(),
     holdId: uuid('hold_id')

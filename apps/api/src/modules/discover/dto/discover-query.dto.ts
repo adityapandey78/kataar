@@ -1,6 +1,23 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
-import { ASKED_SETTINGS, type AskedSetting, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_CITY, MAX_SEARCH, OUTING_LEVELS, type OutingLevel } from '@kataar/shared';
+import {
+  ASKED_SETTINGS,
+  type AskedSetting,
+  DISCOVER_SORT,
+  DISCOVER_SORTS,
+  type DiscoverSort,
+  EVENT_CATEGORIES,
+  EVENT_TYPES,
+  type EventCategory,
+  type EventType,
+  type Language,
+  LANGUAGES,
+  MAX_CITY,
+  MAX_SEARCH,
+  OUTING_LEVELS,
+  type OutingLevel,
+  QUERY_FLAG,
+} from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
@@ -58,8 +75,8 @@ export class DiscoverQueryDto {
   setting?: AskedSetting;
 
   @IsOptional()
-  @IsIn(['true'])
-  forChildren?: 'true';
+  @IsIn([QUERY_FLAG.TRUE])
+  forChildren?: typeof QUERY_FLAG.TRUE;
 
   /** How hard an outing is. Nothing else is found by it. */
   @IsOptional()
@@ -68,8 +85,8 @@ export class DiscoverQueryDto {
 
   /** What a person at Kataar chose. */
   @IsOptional()
-  @IsIn(['true'])
-  picked?: 'true';
+  @IsIn([QUERY_FLAG.TRUE])
+  picked?: typeof QUERY_FLAG.TRUE;
 
   /** Of each day, the first so many. Only for a list by date. */
   @IsOptional()
@@ -81,7 +98,7 @@ export class DiscoverQueryDto {
 
   @IsOptional()
   @IsIn(DISCOVER_SORTS)
-  sort: DiscoverSort = 'soonest';
+  sort: DiscoverSort = DISCOVER_SORT.SOONEST;
 
   @IsOptional()
   @Type(() => Number)

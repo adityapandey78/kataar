@@ -21,9 +21,11 @@ export const BEFORE_THE_CODE = `for (const type of ['pointerdown', 'keydown', 'c
   addEventListener(type, ({ target }) => { window.lastPress = { button: target.closest?.('button'), type, at: performance.now() } }, true);
 addEventListener('submit', (event) => event.preventDefault())`;
 
-export function answerPress(button: HTMLButtonElement | null): void {
+export const answerPress = (button: HTMLButtonElement | null): void => {
   const press = window.lastPress;
-  if (!button || press?.button !== button || performance.now() - press.at > EXPECTED_MS) return;
+  if (!button || press?.button !== button || performance.now() - press.at > EXPECTED_MS) {
+    return;
+  }
   window.lastPress = undefined;
   if (press.type === 'click') {
     // Not while React is still at work
@@ -43,4 +45,4 @@ export function answerPress(button: HTMLButtonElement | null): void {
     },
     { signal },
   );
-}
+};

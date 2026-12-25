@@ -5,21 +5,31 @@ import { ENV, type Env } from '@/config/env.js';
 /** Injection token for the shared Valkey client (Redis protocol). */
 export const VALKEY = Symbol('VALKEY');
 
+const CONNECTED: Redis['status'] = 'ready';
+
 /** While it reconnects, the client would hold every request for up to 15 seconds before it gives up. For whoever can do without. */
-export function assertConnected(client: Redis): void {
-  if (client.status !== 'ready') throw new Error('Valkey is not connected');
-}
+export const assertConnected = (client: Redis): void => {
+  if (client.status !== CONNECTED) {
+    throw new Error('Valkey is not connected');
+  }
+};
 
 /**
  * Counts a hit and returns the new count. The TTL is set only when the counter is created (EXPIRE NX),
  * so a rate-limit window never slides forward while hits keep coming.
  */
-export async function incrementWithExpiry(client: Redis, key: string, ttlSeconds: number): Promise<number> {
+export const incrementWithExpiry = async (
+  client: Redis,
+  key: string,
+  ttlSeconds: number,
+): Promise<number> => {
   const results = await client.multi().incr(key).expire(key, ttlSeconds, 'NX').exec();
   const [incrError, count] = results?.[0] ?? [new Error('Valkey transaction aborted')];
-  if (incrError) throw incrError;
+  if (incrError) {
+    throw incrError;
+  }
   return Number(count);
-}
+};
 
 @Global()
 @Module({

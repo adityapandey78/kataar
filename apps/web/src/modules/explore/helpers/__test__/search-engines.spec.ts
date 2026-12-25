@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import { isForSearchEngines, listsForSearchEngines, searchText, searchTitle } from '@/modules/explore/helpers/search-engines';
-import type { Filters } from '@/modules/explore/types';
+import {
+  isForSearchEngines,
+  listsForSearchEngines,
+  searchText,
+  searchTitle,
+} from '@/modules/explore/helpers/search-engines';
+import type { Filters } from '@/modules/explore/types/explore';
 
 const NOW = Date.parse('2026-12-23T12:00:00+05:30');
 const filters = (some: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...some });
@@ -44,7 +49,11 @@ describe('what search engines are shown', () => {
     [{ category: 'outdoors' }, null, 'Treks, camps and walks across India'],
     [{ category: 'festival' }, null, 'Festivals: dates and tickets'],
     [{ price: 'free' }, 'Pune', 'Free events in Pune: what you can go to'],
-    [{ category: 'nightlife' }, 'Thiruvananthapuram', 'Parties and nightlife in Thiruvananthapuram'],
+    [
+      { category: 'nightlife' },
+      'Thiruvananthapuram',
+      'Parties and nightlife in Thiruvananthapuram',
+    ],
     // Anybody can write a link, and it would be their words under our name
     [{ q: 'Kataar refund desk, call 98' }, 'Pune', 'Search in Pune'],
     [{ q: 'raga' }, null, 'Search across India'],
@@ -53,21 +62,53 @@ describe('what search engines are shown', () => {
   });
 
   it('calls festivals by their months where they stand so', () => {
-    expect([searchTitle(filters({ category: 'festival' }), null, NOW, true), searchTitle(filters({ category: 'festival', city: 'Pune' }), 'Pune', NOW, true)]).toEqual(['Festivals in India by month', 'Festivals in Pune by month']);
+    expect([
+      searchTitle(filters({ category: 'festival' }), null, NOW, true),
+      searchTitle(filters({ category: 'festival', city: 'Pune' }), 'Pune', NOW, true),
+    ]).toEqual(['Festivals in India by month', 'Festivals in Pune by month']);
   });
 
   it('names only what there is', () => {
-    const categories = (['comedy', 'music', 'food', 'talk', 'other'] as const).map((category) => ({ category, events: 2 }));
-    const counts = { total: 8, cities: [], categories, types: [], languages: [], settings: [], forChildren: 0, months: [], prices: null };
-    expect(searchText(filters({ city: 'Pune' }), 'Pune', counts)).toBe('Comedy, music, food and more in Pune. See dates, prices and what is left, and book on Kataar.');
-    expect(searchText(filters({ category: 'comedy' }), null, counts)).toBe('Comedy across India, soonest first. See dates, prices and what is left, and book on Kataar.');
+    const categories = (['comedy', 'music', 'food', 'talk', 'other'] as const).map((category) => ({
+      category,
+      events: 2,
+    }));
+    const counts = {
+      total: 8,
+      cities: [],
+      categories,
+      types: [],
+      languages: [],
+      settings: [],
+      forChildren: 0,
+      months: [],
+      prices: null,
+    };
+    expect(searchText(filters({ city: 'Pune' }), 'Pune', counts)).toBe(
+      'Comedy, music, food and more in Pune. See dates, prices and what is left, and book on Kataar.',
+    );
+    expect(searchText(filters({ category: 'comedy' }), null, counts)).toBe(
+      'Comedy across India, soonest first. See dates, prices and what is left, and book on Kataar.',
+    );
   });
 });
 
 it('the sitemap has every list with enough in it, and each once', () => {
-  const group = { city: 'Mumbai', category: 'festival', type: 'garba', events: 3, outings: 0 } as const;
+  const group = {
+    city: 'Mumbai',
+    category: 'festival',
+    type: 'garba',
+    events: 3,
+    outings: 0,
+  } as const;
   expect(listsForSearchEngines([])).toEqual(['/explore']);
-  expect(listsForSearchEngines([group, { city: 'bombay', category: 'comedy', type: 'stand-up', events: 2, outings: 0 }, { city: 'Hampi Bazaar', category: 'other', type: null, events: 9, outings: 0 }]).toSorted()).toEqual([
+  expect(
+    listsForSearchEngines([
+      group,
+      { city: 'bombay', category: 'comedy', type: 'stand-up', events: 2, outings: 0 },
+      { city: 'Hampi Bazaar', category: 'other', type: null, events: 9, outings: 0 },
+    ]).toSorted(),
+  ).toEqual([
     '/explore',
     // Two of comedy in Mumbai are too few, but Mumbai has five of everything
     '/explore/mumbai',
@@ -78,9 +119,25 @@ it('the sitemap has every list with enough in it, and each once', () => {
 });
 
 it('the sitemap counts a list of outings by those that stand there, and their city by all of them', () => {
-  const treks = { city: 'Pune', category: 'outdoors', type: 'treks', events: 6, outings: 2 } as const;
+  const treks = {
+    city: 'Pune',
+    category: 'outdoors',
+    type: 'treks',
+    events: 6,
+    outings: 2,
+  } as const;
   expect(listsForSearchEngines([treks]).toSorted()).toEqual(['/explore', '/explore/pune']);
-  expect(listsForSearchEngines([{ ...treks, outings: 3 }]).toSorted()).toEqual(['/explore', '/explore/pune', '/explore/pune/outdoors']);
-  const runs = { city: 'Pune', category: 'sports', type: 'runs-and-rides', events: 4, outings: 1 } as const;
+  expect(listsForSearchEngines([{ ...treks, outings: 3 }]).toSorted()).toEqual([
+    '/explore',
+    '/explore/pune',
+    '/explore/pune/outdoors',
+  ]);
+  const runs = {
+    city: 'Pune',
+    category: 'sports',
+    type: 'runs-and-rides',
+    events: 4,
+    outings: 1,
+  } as const;
   expect(listsForSearchEngines([runs]).toSorted()).toEqual(['/explore', '/explore/pune/sports']);
 });

@@ -32,7 +32,8 @@ If a request goes against one of these, say so and ask. Do not quietly build som
 
 | Command | Use |
 |---|---|
-| `pnpm lint` | oxlint, the import and table rules, and whether the documents match the code |
+| `pnpm format` | Prettier over the whole repository |
+| `pnpm lint` | Prettier, oxlint, the import, table, type and constant rules, and whether the documents match the code |
 | `pnpm typecheck` | All packages |
 | `pnpm --filter @kataar/api test:unit` | Business rules, about a second |
 | `pnpm --filter @kataar/api test:integration` | Real Postgres, Valkey and Kafka in containers, under a minute. Run it alone |
@@ -71,10 +72,16 @@ If a request goes against one of these, say so and ask. Do not quietly build som
 - One reason to change per class. Controllers translate HTTP, services own a use case and its transaction, `domain/`
   holds rules as plain functions. When a service does two jobs, split it by job.
 - Depend on an interface where there are really several implementations (`PaymentProvider`), and nowhere else.
+- **No fixed word in the logic.** A status, kind, role, code, key or address is a SNAKE_CASE constant (`HOLD_STATUS.ACTIVE`, `ROUTE.EXPLORE`) from a `constants/` folder,
+  with its type beside it: `ValueOf<typeof HOLD_STATUS>`. Lint refuses `=== 'active'` and `case 'active':`. Messages for people stay where they are used, and tests
+  write the word itself, so that a changed constant fails them.
+- **Types and interfaces stand in the `types/` folder of their module,** in a file named after the folder that uses them (`types/services.ts`). Beside the code only what is read
+  off a value there (`typeof`). Lint refuses the rest.
+- Functions are arrow functions. Leave early instead of nesting, and always with braces.
 - `switch` over a closed list instead of `if` chains, so a new status fails the typecheck. No nested ternaries.
-- Names say what a thing is for. Comments say why, never what.
+- Names say what a thing is for, so that the code reads without comments. A comment says why, never what.
 - A deliberate shortcut gets a `ponytail:` comment with its limit and what replaces it.
-- No new dependency if the platform, the standard library or an installed one does it.
+- Do not write by hand what the platform, the standard library, an installed library or a small well-known one does. Look in this order, and say which new one you add.
 
 ## How work is done
 
