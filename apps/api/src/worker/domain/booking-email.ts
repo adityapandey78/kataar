@@ -13,14 +13,16 @@ export interface EmailedBooking {
   startsAt: Date;
   endsAt: Date | null;
   doorsAt: Date | null;
-  totalMinor: number;
+  /** All that the buyer paid, and which part of it was Kataar's. */
+  paidMinor: number;
+  bookingFeeMinor: number;
   currency: string;
   tickets: { section: string; gate: string | null; seat: { row: string; number: number } | null }[];
   ticketsUrl: string;
 }
 
 export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking): MailMessage {
-  const total = formatMoney(booking.totalMinor, booking.currency);
+  const paid = formatMoney(booking.paidMinor, booking.currency);
   const what = `${booking.event}\n${whenLines(booking).join('\n')}\n${[booking.venue, addressLine(booking)].filter(Boolean).join(', ')}\n\n${ticketLines(booking.tickets, type === 'booking.confirmed').join('\n')}`;
   const from = `${booking.organizer}, through Kataar`;
   switch (type) {
@@ -31,7 +33,7 @@ export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking)
         text: [
           "You're going!",
           what,
-          booking.totalMinor === 0 ? 'Free' : `Paid: ${total}`,
+          paidLine(booking, paid),
           `Your tickets: ${booking.ticketsUrl}`,
           'Open that page at the gate. The code on it changes every 30 seconds, so a screenshot will not work.\nIf the signal is weak there, open the page a few minutes before you go in.',
           from,
@@ -44,11 +46,16 @@ export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking)
         text: [
           `${booking.organizer} has refunded this order, so its tickets no longer work.`,
           what,
-          `${total} is on its way back to where you paid from. Banks usually take 5 to 7 working days.\nYou do not need to do anything.`,
+          `${paid} is on its way back to where you paid from. Banks usually take 5 to 7 working days.\nYou do not need to do anything.`,
           from,
         ].join('\n\n'),
       };
   }
+}
+
+function paidLine({ paidMinor, bookingFeeMinor, currency }: EmailedBooking, paid: string): string {
+  if (paidMinor === 0) return 'Free';
+  return bookingFeeMinor === 0 ? `Paid: ${paid}` : `Paid: ${paid}. That includes Kataar's booking fee of ${formatMoney(bookingFeeMinor, currency)}, with GST.`;
 }
 
 /** The start, the end when it is on another day, and the doors. */

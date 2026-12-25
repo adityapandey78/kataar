@@ -4,6 +4,7 @@
  * except where a rule says so.
  */
 
+import { GST_ON_FEES_BPS } from '@kataar/shared';
 import { MAX_PLATFORM_FEE_BPS, type LedgerAccount } from '@/common/constants/ledger.js';
 
 export interface Posting {
@@ -11,12 +12,11 @@ export interface Posting {
   amountMinor: number;
 }
 
-/** GST on Kataar's fee: 18% on online platform services. */
-const GST_ON_FEE_BPS = 1800n;
+const GST_BPS = BigInt(GST_ON_FEES_BPS);
 const BPS = 10_000n;
 
-/** `amount × bps / 10,000`, rounded half up. */
-const percentOf = (amount: bigint, bps: bigint) => (amount * bps + BPS / 2n) / BPS;
+/** `amount × bps / whole`, rounded half up. */
+const percentOf = (amount: bigint, bps: bigint, whole = BPS) => (amount * bps + whole / 2n) / whole;
 
 export interface SaleSplit {
   feeMinor: number;
@@ -24,18 +24,18 @@ export interface SaleSplit {
   payableMinor: number;
 }
 
-/** How a buyer's payment divides: Kataar's fee and the GST on it come out of the organizer's share. */
+/** How the price of a sale divides: Kataar's fee and the GST on it come out of the organizer's share. */
 export function splitSale(totalMinor: number, feeBps: number): SaleSplit {
   if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0) throw new RangeError(`Invalid sale total ${totalMinor}`);
   if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > MAX_PLATFORM_FEE_BPS) throw new RangeError(`Invalid fee ${feeBps} bps`);
 
   const total = BigInt(totalMinor);
   const fee = percentOf(total, BigInt(feeBps));
-  const gst = percentOf(fee, GST_ON_FEE_BPS);
+  const gst = percentOf(fee, GST_BPS);
   return { feeMinor: Number(fee), gstMinor: Number(gst), payableMinor: Number(total - fee - gst) };
 }
 
-/** The journal entry for a captured payment. Zero lines are left out. */
+/** The journal entry for the price of a sale, without the booking fee. Zero lines are left out. */
 export function salePostings(totalMinor: number, feeBps: number): Posting[] {
   const { feeMinor, gstMinor, payableMinor } = splitSale(totalMinor, feeBps);
   const postings: Posting[] = [
@@ -47,17 +47,26 @@ export function salePostings(totalMinor: number, feeBps: number): Posting[] {
   return postings.filter((posting) => posting.amountMinor !== 0);
 }
 
+/** What the buyer paid on top of the price, GST included: Kataar's, and nothing of the organizer's. */
+export function bookingFeePostings(bookingFeeMinor: number): Posting[] {
+  const gst = Number(percentOf(BigInt(bookingFeeMinor), GST_BPS, BPS + GST_BPS));
+  const postings: Posting[] = [
+    { account: 'gateway_clearing', amountMinor: bookingFeeMinor },
+    { account: 'booking_fee_revenue', amountMinor: gst - bookingFeeMinor },
+    { account: 'booking_fee_gst_payable', amountMinor: -gst },
+  ];
+  return postings.filter((posting) => posting.amountMinor !== 0);
+}
+
 /**
- * Undoes a sale: every line the sale credited is debited back, and the buyer's money becomes owed to them
+ * Undoes what a payment credited: every line is debited back, and the buyer's money becomes owed to them
  * (`refunds_payable`) until the gateway pays the refund out.
  */
-export function saleReversalPostings(totalMinor: number, feeBps: number): Posting[] {
-  return salePostings(totalMinor, feeBps).map((posting) =>
-    posting.account === 'gateway_clearing'
-      ? { account: 'refunds_payable', amountMinor: -posting.amountMinor }
-      : { account: posting.account, amountMinor: -posting.amountMinor },
-  );
-}
+const owedBack = (postings: Posting[]): Posting[] =>
+  postings.map(({ account, amountMinor }) => ({ account: account === 'gateway_clearing' ? 'refunds_payable' : account, amountMinor: -amountMinor }));
+
+export const saleReversalPostings = (totalMinor: number, feeBps: number): Posting[] => owedBack(salePostings(totalMinor, feeBps));
+export const bookingFeeReversalPostings = (bookingFeeMinor: number): Posting[] => owedBack(bookingFeePostings(bookingFeeMinor));
 
 /** A captured payment that cannot become a sale: the gateway holds it, and it is owed back to the buyer. */
 export function paymentToRefundPostings(totalMinor: number): Posting[] {

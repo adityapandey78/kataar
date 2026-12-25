@@ -9,7 +9,7 @@ import { BadRequestError, ConflictError } from '@/common/errors/domain-error.js'
 import { actionForPaymentEvent } from '@/modules/checkout/domain/checkout-lifecycle.js';
 import { readRefundRef } from '@/modules/checkout/domain/refund-attempts.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
-import { salePostings } from '@/modules/ledger/domain/postings.js';
+import { bookingFeePostings, salePostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
 import { type CapturedPayment, InvalidWebhookError, type PaymentEvent, type PaymentProvider, type WebhookHeaders } from '@/modules/payments/providers/payment-provider.js';
 import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
@@ -137,7 +137,7 @@ export class PaymentEventsService {
     };
   }
 
-  /** The sale: booking, ledger entry and completed checkout commit together or not at all. */
+  /** The sale: booking, ledger entries and completed checkout commit together or not at all. */
   private async settle(
     tx: Tx,
     orgId: string,
@@ -147,7 +147,9 @@ export class PaymentEventsService {
     checkout: { holdId: string; amountMinor: number; currency: string; feeBps: number },
   ): Promise<void> {
     const booking = await this.bookingsService.confirmForCheckout(tx, orgId, checkout.holdId, checkoutId);
-    await postEntry(tx, { orgId, kind: 'sale', referenceId: checkoutId, currency: checkout.currency, postings: salePostings(checkout.amountMinor, checkout.feeBps) });
+    await postEntry(tx, { orgId, kind: 'sale', referenceId: checkoutId, currency: checkout.currency, postings: salePostings(booking.totalMinor, checkout.feeBps) });
+    const bookingFeeMinor = checkout.amountMinor - booking.totalMinor;
+    if (bookingFeeMinor > 0) await postEntry(tx, { orgId, kind: 'booking_fee', referenceId: checkoutId, currency: checkout.currency, postings: bookingFeePostings(bookingFeeMinor) });
     await tx
       .update(checkouts)
       .set({ status: 'completed', bookingId: booking.id, providerPaymentId: event.providerPaymentId, updatedAt: this.clock.now() })

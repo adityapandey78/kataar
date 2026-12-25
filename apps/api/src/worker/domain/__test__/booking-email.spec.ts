@@ -12,7 +12,8 @@ const booking: EmailedBooking = {
   startsAt: new Date('2030-01-15T14:30:00.000Z'),
   endsAt: null,
   doorsAt: null,
-  totalMinor: 599_800,
+  paidMinor: 621_032,
+  bookingFeeMinor: 21_232,
   currency: 'INR',
   tickets: [
     { section: 'Stalls', gate: null, seat: { row: 'A', number: 1 } },
@@ -29,7 +30,7 @@ describe('bookingEmail', () => {
 
     expect({ to, subject }).toEqual({ to: 'asha@example.test', subject: 'Your tickets for Opening Night' });
     expect(text).toMatch(/15 January 2030.*8:00 pm/i);
-    for (const part of ['Rang Bhavan', 'Stalls, row A, seat 1', 'Stalls, row A, seat 2', '2 x Floor', '₹5,998.00', booking.ticketsUrl]) {
+    for (const part of ['Rang Bhavan', 'Stalls, row A, seat 1', 'Stalls, row A, seat 2', '2 x Floor', "Paid: ₹6,210.32. That includes Kataar's booking fee of ₹212.32, with GST.", booking.ticketsUrl]) {
       expect(text).toContain(part);
     }
   });
@@ -60,21 +61,26 @@ describe('bookingEmail', () => {
   });
 
   it('does not speak of paying when the tickets were free', () => {
-    const { text } = bookingEmail('booking.confirmed', { ...booking, totalMinor: 0 });
+    const { text } = bookingEmail('booking.confirmed', { ...booking, paidMinor: 0, bookingFeeMinor: 0 });
 
     expect(text).toMatch(/^Free$/m);
     expect(text).not.toMatch(/paid|₹/i);
+  });
+
+  it('names no booking fee when none was paid', () => {
+    const { text } = bookingEmail('booking.confirmed', { ...booking, paidMinor: 599_800, bookingFeeMinor: 0 });
+    expect(text).toMatch(/^Paid: ₹5,998.00$/m);
   });
 
   it('says a cancelled booking is refunded, and does not link to tickets that no longer work', () => {
     const { subject, text } = bookingEmail('booking.cancelled', booking);
 
     expect(subject).toBe('Your order for Opening Night is being refunded');
-    expect(text).toContain('₹5,998.00');
+    expect(text).toContain('₹6,210.32 is on its way back');
     expect(text).not.toContain(booking.ticketsUrl);
   });
 
   it('shows currencies without decimals correctly', () => {
-    expect(bookingEmail('booking.confirmed', { ...booking, totalMinor: 5000, currency: 'JPY' }).text).toMatch(/5,000/);
+    expect(bookingEmail('booking.confirmed', { ...booking, paidMinor: 5000, bookingFeeMinor: 0, currency: 'JPY' }).text).toMatch(/5,000/);
   });
 });

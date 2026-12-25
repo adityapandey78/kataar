@@ -113,7 +113,7 @@ export interface Checkout {
   holdId: string;
   provider: 'razorpay' | 'stripe';
   status: 'opening' | 'awaiting_payment' | 'completed' | 'refunding' | 'refunded' | 'failed' | 'expired';
-  /** In the currency's smallest unit, such as paise. */
+  /** All that the buyer pays: the hold's `totalMinor` and its `bookingFeeMinor`. */
   amountMinor: number;
   /** ISO 4217, such as INR. */
   currency: string;
@@ -210,6 +210,8 @@ export interface Hold {
   status: 'active' | 'confirmed' | 'released' | 'expired';
   /** In the currency's smallest unit, such as paise. */
   totalMinor: number;
+  /** What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales. */
+  bookingFeeMinor: number;
   /** ISO 4217, such as INR. */
   currency: string;
   seatIds: string[];
@@ -343,6 +345,8 @@ export interface Order {
   tickets: number;
   /** In the currency's smallest unit, such as paise. */
   totalMinor: number;
+  /** What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales. */
+  bookingFeeMinor: number;
   /** ISO 4217, such as INR. */
   currency: string;
   provider: 'razorpay' | 'stripe' | null;
@@ -407,6 +411,8 @@ export interface OrderRow {
   tickets: number;
   /** In the currency's smallest unit, such as paise. */
   totalMinor: number;
+  /** What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales. */
+  bookingFeeMinor: number;
   /** ISO 4217, such as INR. */
   currency: string;
   provider: 'razorpay' | 'stripe' | null;

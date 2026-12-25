@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, lte, or, type SQL, sql } from 'drizzle-orm';
-import { alsoShownIn, cityNamed, type Discovery, type DiscoveryCounts, type DiscoverSort, type EventCategory, NIGHT_ENDS_HOUR, SECOND_CATEGORY } from '@kataar/shared';
+import { alsoShownIn, asBuyerPays, cityNamed, dearestWithin, type Discovery, type DiscoveryCounts, type DiscoverSort, type EventCategory, NIGHT_ENDS_HOUR, SECOND_CATEGORY } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { moment, openingAhead } from '@/common/db/event-times.js';
@@ -17,7 +17,7 @@ import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
-/** Correlated, so that an event is one row however many prices it has. */
+/** The organizer's price, without the booking fee. Correlated, so that an event is one row however many prices it has. */
 const cheapest = sql<number>`(select min(${ticketTypes.priceMinor}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`.mapWith(Number);
 // One currency per event, so its smallest is simply its currency
 const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
@@ -59,7 +59,7 @@ export class DiscoverService {
       // Last night's party is still on when the day begins, and yet no part of it
       since && or(gte(events.startsAt, since), gt(events.endsAt, new Date(since.getTime() + NIGHT_MS))),
       to === undefined ? undefined : lt(events.startsAt, new Date(to)),
-      maxPriceMinor === undefined ? undefined : lte(cheapest, maxPriceMinor),
+      maxPriceMinor === undefined ? undefined : lte(cheapest, dearestWithin(maxPriceMinor)),
     );
     const orderedAt = last?.now ?? now;
     const { value, after, orderBy } = ordered(sort, last, whereRunningStands(since, orderedAt));
@@ -102,7 +102,7 @@ export class DiscoverService {
     const left = await this.placesLeft.of(page);
     const end = found.length > limit ? page.at(-1) : undefined;
     return {
-      events: page.map(({ orgId: _orgId, capacity: _capacity, sortedBy: _sortedBy, ...event }) => ({ ...event, poster: this.storage.picture(event.poster), left: left.get(event.id)! })),
+      events: page.map(({ orgId: _orgId, capacity: _capacity, sortedBy: _sortedBy, ...event }) => ({ ...event, poster: this.storage.picture(event.poster), cheapest: { ...event.cheapest, priceMinor: asBuyerPays(event.cheapest.priceMinor).priceMinor }, left: left.get(event.id)! })),
       counts,
       nextCursor: end ? writeCursor(sort, { now: orderedAt, value: Number(end.sortedBy), startsAt: end.startsAt, id: end.id }) : null,
       now,

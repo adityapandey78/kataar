@@ -37,7 +37,7 @@ export class CheckoutService {
 
     const opening = await this.tenantDb.withTenant(orgId, async (tx) => {
       const hold = await this.holdsService.lockForCheckout(tx, holdId, buyerId);
-      const columns = { id: checkouts.id, provider: checkouts.provider, status: checkouts.status, createdAt: checkouts.createdAt };
+      const columns = { id: checkouts.id, provider: checkouts.provider, status: checkouts.status, amountMinor: checkouts.amountMinor, createdAt: checkouts.createdAt };
       if (hold.checkoutId !== null) {
         const existing = oneRow(await tx.select(columns).from(checkouts).where(eq(checkouts.id, hold.checkoutId)));
         if (existing.provider !== providerName) throw new ConflictError('checkout.exists', 'A payment for these tickets is open already. Finish that one, or wait until your time runs out.');
@@ -47,7 +47,7 @@ export class CheckoutService {
       const checkout = oneRow(
         await tx
           .insert(checkouts)
-          .values({ orgId, holdId, provider: providerName, amountMinor: hold.totalMinor, currency: hold.currency, feeBps: this.env.PLATFORM_FEE_BPS })
+          .values({ orgId, holdId, provider: providerName, amountMinor: hold.totalMinor + hold.bookingFeeMinor, currency: hold.currency, feeBps: this.env.PLATFORM_FEE_BPS })
           .returning(columns),
       );
       await this.holdsService.setCheckout(tx, holdId, checkout.id);
@@ -63,7 +63,7 @@ export class CheckoutService {
       holdId,
       provider: providerName,
       status: visibleStatus('awaiting_payment', opening.expiresAt, this.clock.now()),
-      amountMinor: opening.totalMinor,
+      amountMinor: opening.amountMinor,
       currency: opening.currency,
       clientParams,
       bookingId: null,
@@ -111,13 +111,13 @@ export class CheckoutService {
    */
   private async openPayment(
     orgId: string,
-    checkout: { id: string; holdId: string; totalMinor: number; currency: string },
+    checkout: { id: string; holdId: string; amountMinor: number; currency: string },
     provider: PaymentProvider,
   ): Promise<Record<string, string> | null> {
     const checkoutId = checkout.id;
     let payment: ProviderPayment;
     try {
-      payment = await provider.createPayment({ checkoutId, amountMinor: checkout.totalMinor, currency: checkout.currency });
+      payment = await provider.createPayment({ checkoutId, amountMinor: checkout.amountMinor, currency: checkout.currency });
     } catch (error) {
       if (!(error instanceof PaymentProviderError)) throw error;
       if (error.retryable) throw new UpstreamError('payments.provider_unavailable', 'The payment company is not answering right now. Nothing was charged. Your tickets stay held until your time runs out, so try again in a moment.');

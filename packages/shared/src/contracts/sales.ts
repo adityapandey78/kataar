@@ -95,7 +95,10 @@ export interface OrderRow {
   /** Null when the organizer placed it (box office, API). */
   buyer: { name: string; email: string } | null;
   tickets: number;
+  /** The tickets, at the organizer's prices. */
   totalMinor: number;
+  /** What the buyer paid Kataar on top, GST included. It goes back with a refund. */
+  bookingFeeMinor: number;
   currency: string;
   provider: PaymentProviderName | null;
 }

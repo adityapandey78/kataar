@@ -5,8 +5,12 @@ export const LEDGER_ACCOUNTS = [
   'organizer_payable',
   // Kataar's fee, charged to the organizer (income).
   'platform_fee_revenue',
-  // GST collected on Kataar's fee, owed to the government (a liability).
+  // GST collected on that fee, owed to the government (a liability).
   'gst_payable',
+  // Kataar's booking fee, charged to the buyer on top of the price (income).
+  'booking_fee_revenue',
+  // GST collected on the booking fee (a liability). Apart from the other, which the organizer can claim back.
+  'booking_fee_gst_payable',
   // Money owed back to buyers for refunds not yet paid out by the gateway (a liability).
   'refunds_payable',
 ] as const;
@@ -15,8 +19,12 @@ export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
 export const JOURNAL_ENTRY_KINDS = [
   // A captured payment that became a booking.
   'sale',
+  // What the buyer of that booking paid on top of its price. An entry of its own: it is no part of the organizer's sale.
+  'booking_fee',
   // A sold booking being refunded: what the sale credited is now owed back to the buyer.
   'sale_reversal',
+  // The booking fee of a sold booking being refunded, owed back to the buyer with the rest.
+  'booking_fee_reversal',
   // A captured payment that could not become a booking (paid too late, seats lost): owed back to the buyer.
   'payment_to_refund',
   // The gateway paid a refund out to the buyer.

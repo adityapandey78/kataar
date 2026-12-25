@@ -184,7 +184,7 @@ Phase 0. Ids are `uuidv7()`, so ordering by id is ordering by creation.
 |---|---|---|---|
 | `event_seats` | `event_id`, `seat_id`, `section_id`, `ticket_type_id`, `status` (`available`, `held`, `sold`), `hold_id`, `hold_expires_at`, `booking_id` | **PK `(event_id, seat_id)` is the only index.** `CHECK (status = 'held') = (hold_id IS NOT NULL AND hold_expires_at IS NOT NULL)`; `CHECK (status = 'sold') = (booking_id IS NOT NULL)`; fillfactor 70 | The only place a seat's state lives. One row per event and seat with one `booking_id`, so a seat cannot be sold twice even by buggy code |
 | `ga_buckets` | `event_id`, `section_id`, `ticket_type_id`, `bucket_number`, `capacity`, `held`, `sold` | `UNIQUE (event_id, section_id, bucket_number)`; `CHECK held >= 0 AND sold >= 0 AND held + sold <= capacity`; fillfactor 50 | GA capacity split across rows so buyers update different rows; the check makes overselling impossible |
-| `holds` | `event_id`, `status` (`active`, `confirmed`, `released`, `expired`), `total_minor`, `currency`, `seat_ids uuid[]`, `expires_at`, `created_at` | FK `(org_id, event_id)` to `events (org_id, id)`; index `(event_id, buyer_id)` (`phase-5.md`, D26); partial index `(expires_at) WHERE status = 'active'` | Priced when placed; remembers its seats so confirm and release find them without an index on `event_seats.hold_id` |
+| `holds` | `event_id`, `status` (`active`, `confirmed`, `released`, `expired`), `total_minor`, `booking_fee_minor` (`phase-5.md`, D36), `currency`, `seat_ids uuid[]`, `expires_at`, `created_at` | FK `(org_id, event_id)` to `events (org_id, id)`; index `(event_id, buyer_id)` (`phase-5.md`, D26); partial index `(expires_at) WHERE status = 'active'` | Priced when placed; remembers its seats so confirm and release find them without an index on `event_seats.hold_id` |
 | `hold_ga_items` | `hold_id`, `bucket_id`, `event_id`, `quantity` | PK `(hold_id, bucket_id)`; `CHECK quantity > 0` | Which buckets a hold took places from; kept after confirm as the booking's GA record |
 | `bookings` | `event_id`, `hold_id`, `total_minor`, `currency`, `created_at` | `UNIQUE (hold_id)`; index `(event_id)` | One booking per hold; the sold seats point back with `event_seats.booking_id` |
 
@@ -325,7 +325,7 @@ chain, become `409 busy.retry` in `TenantDb.withTenant`.
 | `POST /v1/events/:id/publish` | Owner, admin or API key | `200` event on sale | `403`; `404`; `409 event.not_draft` |
 | `GET /v1/events/:eventId/availability` | Any principal | `200 { eventId, sections: [{ sectionId, kind, capacity, available }] }` | `404` |
 | `GET /v1/events/:eventId/seats?sectionId=` | Any principal | `200 { seats: [{ seatId, rowLabel, seatNumber, available }] }` | `400` bad uuid; `404` |
-| `POST /v1/events/:eventId/holds` | Owner, admin or API key | `201 { id, status, expiresAt, eventId, totalMinor, currency, seatIds, generalAdmission }` | `400` shape (at most 50 seat ids, 20 GA lines); `403`; `404`; `409 hold.event_not_on_sale`, `hold.seats_unavailable`, `hold.sold_out`, `busy.retry`; `422 hold.duplicate_seat`, `hold.duplicate_section`, `hold.invalid_quantity`, `hold.empty`, `hold.too_many_tickets`, `hold.unknown_seat`, `hold.unknown_section`, `pricing.overflow` |
+| `POST /v1/events/:eventId/holds` | Owner, admin or API key | `201 { id, status, expiresAt, eventId, totalMinor, bookingFeeMinor, currency, seatIds, generalAdmission }` | `400` shape (at most 50 seat ids, 20 GA lines); `403`; `404`; `409 hold.event_not_on_sale`, `hold.seats_unavailable`, `hold.sold_out`, `busy.retry`; `422 hold.duplicate_seat`, `hold.duplicate_section`, `hold.invalid_quantity`, `hold.empty`, `hold.too_many_tickets`, `hold.unknown_seat`, `hold.unknown_section`, `pricing.overflow` |
 | `POST /v1/holds/:id/confirm` | Owner, admin or API key | `200` booking with seat ids and GA quantities per section | `403`; `404`; `409 hold.expired`, `hold.not_active`, `busy.retry` |
 | `DELETE /v1/holds/:id` | Owner, admin or API key | `204` | `403`; `404`; `409 hold.already_confirmed` |
 
@@ -465,7 +465,8 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
 - **Alternatives considered:** price at confirm (price can change between hold and pay); decimal strings (heavier,
   and minor units are what payment gateways use).
 - **Consequences:** JSON carries numbers, safe up to 2^53 paise (about 90 trillion rupees).
-- **Revisit when:** fees, taxes or discounts join the total (Phase 2 ledger computes fees from this total).
+- **Revisit when:** taxes or discounts join the total. The buyer's booking fee did not: it stands beside it in `booking_fee_minor`
+  (`phase-5.md`, D36), so the total stays what the organizer sells for.
 
 ### D9. A hold remembers its seats, and confirm proves it still owns all of them
 

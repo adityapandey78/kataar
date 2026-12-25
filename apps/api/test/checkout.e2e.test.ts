@@ -54,12 +54,12 @@ describe('checkout (e2e)', () => {
   // --- opening a payment ---
 
   describe('opening a payment', () => {
-    it('Razorpay: opens an order for the hold total and returns what Razorpay Checkout needs', async () => {
+    it('Razorpay: opens an order for all that the buyer pays and returns what Razorpay Checkout needs', async () => {
       const { hold, checkout, orderRef } = await driver.openCheckout('razorpay');
 
-      expect(checkout).toMatchObject({ holdId: hold.id, provider: 'razorpay', amountMinor: hold.totalMinor, currency: 'INR' });
+      expect(checkout).toMatchObject({ holdId: hold.id, provider: 'razorpay', amountMinor: 517_700, currency: 'INR' });
       expect(checkout.clientParams).toEqual({ keyId: FAKE_RAZORPAY.keyId, orderId: orderRef });
-      expect(fake.orders.get(orderRef)).toMatchObject({ amount: hold.totalMinor, currency: 'INR', receipt: checkout.id });
+      expect(fake.orders.get(orderRef)).toMatchObject({ amount: 517_700, currency: 'INR', receipt: checkout.id });
     });
 
     it('Stripe: opens a PaymentIntent and returns its client secret', async () => {
@@ -79,7 +79,7 @@ describe('checkout (e2e)', () => {
 
       expect(first.statusCode).toBe(201);
       expect(again.statusCode).toBe(200);
-      expect(again.json<Checkout>().id).toBe(first.json<Checkout>().id);
+      expect(again.json()).toMatchObject({ id: first.json<Checkout>().id, amountMinor: 517_700 });
       expect(otherProvider.statusCode).toBe(409);
       expect(otherProvider.json()).toMatchObject({ code: 'checkout.exists' });
     });
@@ -131,10 +131,13 @@ describe('checkout (e2e)', () => {
       const fee = Math.round((hold.totalMinor * FEE_BPS) / 10_000);
       const gst = Math.round(fee * 0.18);
       expect(await ledgerFor(checkout.id)).toEqual({
-        gateway_clearing: hold.totalMinor,
+        // Two tickets of ₹2,500, and ₹88.50 on each of them: 3% and the GST on it
+        gateway_clearing: hold.totalMinor + 2 * 8_850,
         organizer_payable: -(hold.totalMinor - fee - gst),
         platform_fee_revenue: -fee,
         gst_payable: -gst,
+        booking_fee_revenue: -2 * 7_500,
+        booking_fee_gst_payable: -2 * 1_350,
       });
     });
 
@@ -147,7 +150,7 @@ describe('checkout (e2e)', () => {
       await driver.deliver(delivery);
 
       expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200, 200]);
-      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+      expect(await entriesFor(checkout.id)).toEqual(['sale', 'booking_fee']);
       expect((await ownerQuery('select id from bookings where hold_id = $1', [checkout.holdId])).length).toBe(1);
     });
 
@@ -172,7 +175,7 @@ describe('checkout (e2e)', () => {
       expect((await driver.deliver(lateFailure)).statusCode).toBe(200);
 
       expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'completed' });
-      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+      expect(await entriesFor(checkout.id)).toEqual(['sale', 'booking_fee']);
     });
   });
 
@@ -211,7 +214,7 @@ describe('checkout (e2e)', () => {
       const afterSecond = await driver.settled(checkout.id, (current) => current.refunds.length > 0);
 
       expect(afterSecond).toMatchObject({ status: 'completed', refunds: [{ reason: 'duplicate_payment', amountMinor: checkout.amountMinor }] });
-      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+      expect(await entriesFor(checkout.id)).toEqual(['sale', 'booking_fee']);
     });
   });
 
@@ -229,6 +232,26 @@ describe('checkout (e2e)', () => {
       expect(refunded.refunds).toMatchObject([{ reason: 'organizer_request', status: 'succeeded', amountMinor: checkout.amountMinor }]);
       expect(fake.refundsOf(paymentId)).toMatchObject([{ amount: checkout.amountMinor }]);
       expect(await driver.availableIn(event.event.id)).toBe(10);
+      const refundId = refunded.refunds[0]?.id ?? '';
+      expect(await entriesFor(refundId)).toEqual(['sale_reversal', 'booking_fee_reversal', 'refund']);
+      expect(Object.values(await ledgerFor(checkout.id, refundId)).every((balance) => balance === 0)).toBe(true);
+    });
+
+    it('charges no booking fee for a hold that has none, and a refund gives back what was paid', async () => {
+      const event = await driver.theatre();
+      const hold = await driver.heldSeats(event);
+      // As placed before there was a booking fee
+      await ownerQuery('update holds set booking_fee_minor = 0 where id = $1', [hold.id]);
+      const checkout = (await driver.startCheckout(hold.id, 'stripe')).json<Checkout>();
+      expect(checkout.amountMinor).toBe(hold.totalMinor);
+
+      await driver.deliver(driver.buyerPays(checkout));
+      await driver.settled(checkout.id, (current) => current.status === 'completed');
+      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+
+      await driver.refund(checkout.id);
+      const refunded = await driver.settled(checkout.id, (current) => current.status === 'refunded');
+      expect(refunded.refunds).toMatchObject([{ status: 'succeeded', amountMinor: hold.totalMinor }]);
       const refundId = refunded.refunds[0]?.id ?? '';
       expect(await entriesFor(refundId)).toEqual(['sale_reversal', 'refund']);
       expect(Object.values(await ledgerFor(checkout.id, refundId)).every((balance) => balance === 0)).toBe(true);
@@ -281,7 +304,7 @@ describe('checkout (e2e)', () => {
       expect(await driver.availableIn(event.event.id)).toBe(10);
       const refunds = (await driver.getCheckout(checkout.id)).refunds;
       expect(refunds).toHaveLength(1);
-      expect(await entriesFor(refunds[0]?.id ?? '')).toEqual(['sale_reversal', 'refund']);
+      expect(await entriesFor(refunds[0]?.id ?? '')).toEqual(['sale_reversal', 'booking_fee_reversal', 'refund']);
     });
 
     it('keeps retrying through a provider outage', async () => {
@@ -312,7 +335,7 @@ describe('checkout (e2e)', () => {
 
       expect(refunds).toMatchObject([{ status: 'succeeded' }]);
       expect(fake.refundsOf(paymentId)).toHaveLength(1);
-      expect(await entriesFor(refunds[0]?.id ?? '')).toEqual(['sale_reversal', 'refund']);
+      expect(await entriesFor(refunds[0]?.id ?? '')).toEqual(['sale_reversal', 'booking_fee_reversal', 'refund']);
     });
 
     it('marks the refund failed when the provider refuses it, and the money stays owed to the buyer', async () => {
@@ -338,7 +361,7 @@ describe('checkout (e2e)', () => {
 
         expect(done).toMatchObject({ status: 'refunded', refunds: [{ id: refundId, status: 'succeeded' }] });
         expect(fake.refundsOf(paymentId)).toHaveLength(1);
-        expect(await entriesFor(refundId)).toEqual(['sale_reversal', 'refund']);
+        expect(await entriesFor(refundId)).toEqual(['sale_reversal', 'booking_fee_reversal', 'refund']);
         expect((await ledgerFor(checkout.id, refundId)).refunds_payable ?? 0).toBe(0);
         expect((await retry(refundId)).statusCode).toBe(202);
         expect(fake.refundsOf(paymentId)).toHaveLength(1);
@@ -393,7 +416,7 @@ describe('checkout (e2e)', () => {
 
         await retry(refundId);
         await driver.settled(checkout.id, (current) => current.status === 'refunded');
-        expect((await entriesFor(refundId)).toSorted()).toEqual(['refund', 'refund', 'refund_returned', 'sale_reversal']);
+        expect((await entriesFor(refundId)).toSorted()).toEqual(['booking_fee_reversal', 'refund', 'refund', 'refund_returned', 'sale_reversal']);
         expect(Object.values(await ledgerFor(checkout.id, refundId)).every((balance) => balance === 0)).toBe(true);
       });
 
@@ -461,7 +484,7 @@ describe('checkout (e2e)', () => {
       await reconcile();
 
       expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'completed', bookingId: expect.any(String) });
-      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+      expect(await entriesFor(checkout.id)).toEqual(['sale', 'booking_fee']);
     });
 
     it('refunds a late payment whose webhook never arrived', async () => {
@@ -482,7 +505,7 @@ describe('checkout (e2e)', () => {
       await reconcile();
 
       expect(await driver.getCheckout(checkout.id)).toMatchObject({ status: 'completed', refunds: [] });
-      expect(await entriesFor(checkout.id)).toEqual(['sale']);
+      expect(await entriesFor(checkout.id)).toEqual(['sale', 'booking_fee']);
       expect(fake.refundsOf(paymentId)).toEqual([]);
     });
 

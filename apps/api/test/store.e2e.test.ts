@@ -89,15 +89,15 @@ describe('storefront (e2e)', () => {
       const list = (await anyone.request('GET', store)).json<{ name: string; events: { id: string }[] }>();
       expect(list.name).toBe('store org');
       const listed = list.events.filter((event) => event.id === onSale.event.id);
-      expect(listed).toMatchObject([{ venue: { name: 'Rang Bhavan' }, cheapest: { priceMinor: 99_900, currency: 'INR' } }]);
+      expect(listed).toMatchObject([{ venue: { name: 'Rang Bhavan' }, cheapest: { priceMinor: 103_436, currency: 'INR' } }]);
 
       const event = (await anyone.request('GET', `${store}/events/${onSale.event.id}`)).json();
       expect(event).toMatchObject({
         id: onSale.event.id,
         venue: { name: 'Rang Bhavan', timezone: 'Asia/Kolkata' },
         sections: [
-          { name: 'Stalls', kind: 'reserved', priceMinor: 250_000, currency: 'INR' },
-          { name: 'Floor', kind: 'general_admission', priceMinor: 99_900, currency: 'INR' },
+          { name: 'Stalls', kind: 'reserved', priceMinor: 258_850, bookingFeeMinor: 8_850, currency: 'INR' },
+          { name: 'Floor', kind: 'general_admission', priceMinor: 103_436, bookingFeeMinor: 3_536, currency: 'INR' },
         ],
       });
     });
@@ -232,7 +232,7 @@ describe('storefront (e2e)', () => {
         async () => (await buyer.request('GET', `${store}/checkouts/${checkout.id}`)).json<Checkout>(),
         (current) => current.status === 'completed',
       );
-      expect(paid).toMatchObject({ status: 'completed', amountMinor: 199_800 });
+      expect(paid).toMatchObject({ status: 'completed', amountMinor: 2 * 103_436 });
     });
 
     it('needs a signed-in buyer; an organizer key is not one', async () => {
@@ -285,7 +285,8 @@ describe('storefront (e2e)', () => {
     const { seatIds } = (await buyer.request('GET', `${store}/events/${onSale.event.id}/sections/${stalls?.id}/seats`)).json<{ seatIds: string[] }>();
     const placed = await buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, { body: { seatIds: [seatIds[6], seatIds[0]] } });
 
-    const hold = (await buyer.request('GET', `${store}/holds/${placed.json<Hold>().id}`)).json<{ seats: object[]; now: string }>();
+    const hold = (await buyer.request('GET', `${store}/holds/${placed.json<Hold>().id}`)).json<{ seats: object[]; totalMinor: number; bookingFeeMinor: number; now: string }>();
+    expect([hold.totalMinor, hold.bookingFeeMinor]).toEqual([500_000, 17_700]);
     expect(hold.seats).toEqual([
       { section: 'Stalls', row: 'A', number: 1 },
       { section: 'Stalls', row: 'B', number: 2 },

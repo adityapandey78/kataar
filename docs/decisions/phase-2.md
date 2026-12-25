@@ -85,10 +85,12 @@ Checkout flow:
 |---|---|---|
 | `gateway_clearing` | asset | Money a gateway collected for us and has not yet settled to our bank |
 | `organizer_payable` | liability | What we owe the organizer |
-| `platform_fee_revenue` | income | Kataar's fee |
-| `gst_payable` | liability | GST collected on Kataar's fee, owed to the government |
+| `platform_fee_revenue` | income | Kataar's fee, charged to the organizer |
+| `gst_payable` | liability | GST collected on that fee, owed to the government |
+| `booking_fee_revenue` | income | The booking fee, charged to the buyer (Phase 5, D36) |
+| `booking_fee_gst_payable` | liability | GST collected on the booking fee |
 
-**A sale** of `P` with fee rate `f` (basis points): `fee = round_half_up(P × f / 10,000)`,
+**A sale** at the organizer's price `P` with fee rate `f` (basis points): `fee = round_half_up(P × f / 10,000)`,
 `gst = round_half_up(fee × 18%)`, `payable = P − fee − gst`.
 
 | Account | Amount | Example: ₹2,500.00 at 2% |
@@ -99,6 +101,14 @@ Checkout flow:
 | `gst_payable` | −gst | −900 |
 
 Zero lines are dropped. A refund is the reversal: the same lines with opposite signs.
+
+**The booking fee** `B` of the same payment is an entry of its own, `booking_fee`. `B` includes GST, so `gst = round_half_up(B × 18 / 118)`.
+
+| Account | Amount | Example: 3% of ₹2,500.00, and GST |
+|---|---|---|
+| `gateway_clearing` | +B | +8,850 |
+| `booking_fee_revenue` | −(B − gst) | −7,500 |
+| `booking_fee_gst_payable` | −gst | −1,350 |
 
 **Tables** (`apps/api/src/common/db/schema/ledger.ts`, migration `apps/api/drizzle/0005_ledger.sql`):
 
@@ -191,7 +201,7 @@ signs them. Tests choose when, how often and in what order deliveries arrive.
 
 | Table | Tenant? | Holds | Key constraints |
 |---|---|---|---|
-| `checkouts` | yes (RLS) | one buyer paying for one hold: provider, status, amount, currency and fee snapshot, provider order and payment ids, `client_params`, booking id, last failure | unique `hold_id` among checkouts that are not `failed`; `completed` must have a booking; amount > 0; `org_id` restrict |
+| `checkouts` | yes (RLS) | one buyer paying for one hold: provider, status, amount (the hold's total and its booking fee), currency and the organizer's fee rate, provider order and payment ids, `client_params`, booking id, last failure | unique `hold_id` among checkouts that are not `failed`; `completed` must have a booking; amount > 0; `org_id` restrict |
 | `refunds` | yes (RLS) | money going back for one payment: reason, status, amount, provider refund id | unique `(checkout_id, provider_payment_id)`; same-org FK to `checkouts` |
 | `payment_routes` | no (platform) | provider + order or payment id, mapped to organization and checkout | primary key `(provider, provider_ref)`; API role may insert and read, never update or delete |
 | `holds.checkout_id` | | the checkout that owns the hold while its payment is open | |
@@ -319,6 +329,7 @@ instance applies the same schedule; DBOS runs each occurrence once.
 - **Revisit when:** test keys are in `.env`.
 
 ### D3. The organizer pays Kataar's fee; the buyer pays the ticket price only
+- **Changed by the owner on 2026-12-25:** both pay. The organizer's fee is as described here, and buyers pay a booking fee on top (`phase-5.md`, D36).
 - **Context:** PLAN.md's business model is a per-ticket fee charged to the organizer. Indian ticketing sites mostly
   charge buyers a convenience fee instead.
 - **Decision:** the buyer is charged the hold total. Kataar's fee, and 18% GST on that fee, come out of the
@@ -354,7 +365,7 @@ instance applies the same schedule; DBOS runs each occurrence once.
 - **Context:** percentages of money produce fractions of a paisa.
 - **Decision:** amounts are integer minor units (`bigint` in Postgres, safe integers in TypeScript). Percentages are
   computed in BigInt and rounded half up; the organizer's payable is what remains, so fee + GST + payable always equals
-  the amount paid. The fee is capped at 20% so fee plus GST can never exceed the price.
+  the price of the sale. The fee is capped at 20% so fee plus GST can never exceed the price.
 - **Alternatives considered:** floating point (cannot represent 0.1 exactly); decimal libraries (unneeded for one
   multiplication and one division); rounding the payable too (the three parts could then miss the total by a paisa).
 - **Consequences:** rounding error lands only on the organizer's side, at most half a paisa per line.
@@ -714,7 +725,7 @@ Checking first in the app leaves a race between the check and the insert.
 **Rounding half up on integers.** `(amount × bps + 5,000) / 10,000` in integer division rounds `x.5` up and anything
 below down, with no floating point involved.
 
-**GST on Kataar's fee.** Kataar's fee is an online service, taxed at 18% GST, which Kataar collects and owes to the
+**GST on Kataar's fees.** What Kataar charges, to the organizer and to the buyer, is an online service, taxed at 18% GST, which Kataar collects and owes to the
 government. The ticket price itself is the organizer's supply; its GST is the organizer's matter. The e-commerce
 operator rules (TCS, TDS) are noted in section 7.
 
@@ -757,8 +768,8 @@ the other way round.
 
 | Promise | Proof |
 |---|---|
-| Fee + GST + payable equals the amount paid, never negative | Property test over any total and fee rate, `apps/api/src/modules/ledger/domain/__test__/postings.spec.ts` |
-| Every sale entry balances; a reversal undoes it exactly | Property tests, same file |
+| Fee + GST + payable equals the price of the sale, never negative | Property test over any total and fee rate, `apps/api/src/modules/ledger/domain/__test__/postings.spec.ts` |
+| Every sale and booking fee entry balances; a reversal undoes it exactly | Property tests, same file |
 | Rounding is half up, to the paisa | Example tests at the 0.5 boundary, same file |
 | The database refuses an unbalanced or empty entry at commit, even if the app check is skipped | `apps/api/test/ledger.test.ts` (raw inserts, expects `23514`) |
 | The API cannot edit or delete ledger rows | Same file (expects `42501`) |
@@ -774,7 +785,7 @@ the other way round.
 | Health checks are never rate limited, with or without a query string | `apps/api/test/http-protections.e2e.test.ts` |
 | Every capture either settles, refunds, or is the completed payment again; nothing keeps money without a booking | `apps/api/src/modules/checkout/domain/__test__/checkout-lifecycle.spec.ts` |
 | A refunded payment leaves every account at zero | Property tests, `postings.spec.ts` |
-| Checkout opens a Razorpay order or Stripe PaymentIntent for the hold total; one live checkout per hold | `apps/api/test/checkout.e2e.test.ts` |
+| Checkout opens a Razorpay order or Stripe PaymentIntent for the hold's total and booking fee; one live checkout per hold | `apps/api/test/checkout.e2e.test.ts` |
 | A captured payment (both providers) becomes a booking and a balanced sale entry with the right fee and GST | Same file |
 | A webhook delivered three times at once books once and posts once | Same file |
 | A failed attempt keeps the checkout open; a failure delivered after the success changes nothing | Same file |
@@ -803,7 +814,7 @@ the other way round.
 
 - **E-commerce operator tax rules.** As a marketplace collecting on organizers' behalf, Kataar will likely have to
   collect TCS under GST section 52 and deduct TDS under income tax section 194-O on organizers' sales, and issue GST
-  invoices for its fee. Needs a tax adviser's confirmation before launch; the ledger will gain `tcs_payable` and
+  invoices for its fees, to buyers too. Needs a tax adviser's confirmation before launch; the ledger will gain `tcs_payable` and
   `tds_payable` accounts when it does.
 - **Gateway fees and settlement.** Razorpay and Stripe deduct their fees at settlement. Recording settlements (bank,
   gateway fees) comes with reconciliation.

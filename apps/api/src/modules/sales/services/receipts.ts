@@ -30,7 +30,7 @@ const orderLedger = (tx: Tx) =>
     })
     .from(journalEntries)
     .innerJoin(ledgerLines, eq(ledgerLines.entryId, journalEntries.id))
-    // A sale is recorded against its checkout, everything else against a refund of one
+    // A sale and its booking fee are recorded against the checkout, everything else against a refund of one
     .leftJoin(refunds, eq(refunds.id, journalEntries.referenceId))
     .innerJoin(checkouts, sql`${checkouts.id} = coalesce(${refunds.checkoutId}, ${journalEntries.referenceId})`)
     .innerJoin(holds, eq(holds.id, checkouts.holdId))

@@ -12,7 +12,7 @@ const LAST_MINUTE = 60;
 const STROKES = 60;
 
 /** The only thing on the page that runs out, so it stands first and says what happened when it did. */
-export function HeldSeats({ hold: { id, store, event, tickets, totalMinor, currency, heldAt, expiresAt }, now }: { hold: MyHold; now: number }) {
+export function HeldSeats({ hold: { id, store, event, tickets, totalMinor, bookingFeeMinor, currency, heldAt, expiresAt }, now }: { hold: MyHold; now: number }) {
   const left = secondsUntil(expiresAt, now);
   const allTime = secondsUntil(expiresAt, Date.parse(heldAt));
   const urgent = left <= LAST_MINUTE;
@@ -35,7 +35,7 @@ export function HeldSeats({ hold: { id, store, event, tickets, totalMinor, curre
         <p className="mt-1 mb-4 text-mute">
           {event.name}, {store.name}
           <br />
-          {plural(tickets, 'ticket')}, {formatPrice(totalMinor, currency)}
+          {plural(tickets, 'ticket')}, {formatPrice(totalMinor + bookingFeeMinor, currency)}
         </p>
         <Queue total={STROKES} left={Math.ceil((STROKES * left) / allTime)} className={urgent ? 'text-rani' : ''} />
       </div>

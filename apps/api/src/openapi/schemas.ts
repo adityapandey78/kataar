@@ -308,10 +308,11 @@ export const availability = object<EventAvailability>({
 type Seats = Answer<EventInventoryController, 'seats'>;
 export const seats = object<Seats>({ seats: list(object<Seats['seats'][number]>({ seatId: id, rowLabel: text, seatNumber: whole, available: yesNo })) });
 
+const bookingFee = about(money, 'What the buyer pays Kataar on top of the total when they pay through a checkout, GST included. No part of your sales.');
 type Hold = Answer<EventInventoryController, 'placeHold'>;
 export const hold: Schema<Hold> = name(
   'Hold',
-  object<Hold>({ id, eventId: id, status: oneOf(HOLD_STATUSES), totalMinor: money, currency, seatIds: list(id), generalAdmission: list(object<Hold['generalAdmission'][number]>({ sectionId: id, quantity: whole })), expiresAt: time }),
+  object<Hold>({ id, eventId: id, status: oneOf(HOLD_STATUSES), totalMinor: money, bookingFeeMinor: bookingFee, currency, seatIds: list(id), generalAdmission: list(object<Hold['generalAdmission'][number]>({ sectionId: id, quantity: whole })), expiresAt: time }),
 );
 type Booking = Answer<HoldsController, 'confirm'>;
 export const booking: Schema<Booking> = name(
@@ -326,7 +327,7 @@ export const checkout = name(
     holdId: id,
     provider,
     status: oneOf([...CHECKOUT_STATUSES, 'expired']),
-    amountMinor: money,
+    amountMinor: about(money, "All that the buyer pays: the hold's `totalMinor` and its `bookingFeeMinor`."),
     currency,
     clientParams: about(orNull(byKey(text)), "What the payment provider's own checkout needs to open."),
     bookingId: orNull(id),
@@ -347,6 +348,7 @@ const orderFields: { [K in keyof OrderRow]: Schema<OrderRow[K]> } = {
   buyer: about(orNull(object<NonNullable<OrderRow['buyer']>>({ name: text, email: text })), 'Null when you placed it yourself.'),
   tickets: whole,
   totalMinor: money,
+  bookingFeeMinor: bookingFee,
   currency,
   provider: orNull(provider),
 };

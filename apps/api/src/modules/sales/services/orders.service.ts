@@ -95,6 +95,7 @@ export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Pr
       buyer: { name: user.name, email: user.email },
       tickets: sql<number>`(select count(*)::int from ${tickets} where ${tickets.bookingId} = ${bookings.id})`,
       totalMinor: holds.totalMinor,
+      bookingFeeMinor: sql<number>`coalesce(${checkouts.amountMinor} - ${holds.totalMinor}, 0)`.mapWith(Number),
       currency: holds.currency,
       provider: checkouts.provider,
       venue: venues.name,

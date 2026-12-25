@@ -101,8 +101,10 @@ export const holds = pgTable(
     // Who holds it in the storefront; null when the organizer placed it (box office, API).
     buyerId: uuid('buyer_id').references(() => user.id, { onDelete: 'restrict' }),
     status: holdStatus('status').notNull().default('active'),
-    // Priced when placed, so the booking charges exactly what the buyer was shown.
+    // The organizer's prices, set when placed: with the fee below, exactly what the buyer was shown.
     totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
+    // On top of the total, GST included, for whoever pays through Kataar. What the box office sells is without it.
+    bookingFeeMinor: bigint('booking_fee_minor', { mode: 'number' }).notNull().default(0),
     currency: text('currency').notNull(),
     // The seats this hold took. Confirm checks it sold every one, so a seat lost to another buyer never goes unnoticed.
     seatIds: uuid('seat_ids').array().notNull(),

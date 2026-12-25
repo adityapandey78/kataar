@@ -42,7 +42,7 @@ function Ledger() {
       )}
       {data?.totals.length === 0 && (
         <Empty title="No money yet" size="part" picture={<ReceiptPaper receipt={NOTHING} title={active.name} />}>
-          From the first paid ticket, this page shows what buyers paid, Kataar&apos;s fee and what is yours.
+          From the first paid ticket, this page shows what your tickets sold for, Kataar&apos;s fee and what is yours.
         </Empty>
       )}
       {data && data.totals.length > 0 && (
@@ -70,7 +70,7 @@ function Outside({ total: { owedToBuyersMinor, outsideMinor, currency } }: { tot
     <div className="mt-7 grid gap-3 px-1">
       {owedToBuyersMinor > 0 && (
         <p>
-          <strong className="figures block text-lg">{formatMoney(owedToBuyersMinor, currency)}</strong> <span className="text-mute">On its way back to buyers</span>
+          <strong className="figures block text-lg">{formatMoney(owedToBuyersMinor, currency)}</strong> <span className="text-mute">On its way back to buyers, booking fees included</span>
         </p>
       )}
       {outsideMinor > 0 && (

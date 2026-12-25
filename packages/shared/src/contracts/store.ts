@@ -24,6 +24,7 @@ export interface EventSummary {
 }
 
 export interface ListedEvent extends EventSummary {
+  /** What a buyer pays for it in full, booking fee and GST included. */
   cheapest: { priceMinor: number; currency: string };
   /** A word and not a number: it may be half a minute old, and how much was sold is the organizer's business. */
   left: PlacesLeft;
@@ -45,8 +46,10 @@ export interface EventSection {
   /** The way in for this section. Null: any. */
   gateId: string | null;
   ticketType: string;
-  /** In the currency's smallest unit (paise). */
+  /** What a buyer pays in full, in the currency's smallest unit (paise). The organizer's own price is less by the booking fee. */
   priceMinor: number;
+  /** The part of it that is Kataar's booking fee, GST included. */
+  bookingFeeMinor: number;
   currency: string;
 }
 

@@ -1,14 +1,15 @@
 import { type Dispatch, type SetStateAction, useId } from 'react';
-import { type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
+import { asBuyerPays, type HourCycle, MAX_TICKET_NAME, MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
-import { plural } from '@/common/helpers/format';
+import { BOOKING_FEE } from '@/common/constants/booking-fee';
+import { formatMoney, plural } from '@/common/helpers/format';
 import { OpeningFields } from '@/modules/shows/components/opening-fields';
 import { SalesEndFields } from '@/modules/shows/components/sales-end-fields';
-import { type EventForm, pricesBack, type TicketRow, ticketRows, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { CURRENCY, type EventForm, pricesBack, priceToMinor, type TicketRow, ticketRows, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { samePrice } from '@/modules/shows/helpers/says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import type { Venue } from '@/modules/shows/services/shows-api';
@@ -63,6 +64,7 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
                       label="Price"
                       before="₹"
                       value={row.price}
+                      hint={buyersPay(row.price)}
                       inputMode="decimal"
                       autoComplete="off"
                       className="figures"
@@ -81,7 +83,7 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
             </li>
           ))}
         </ul>
-        {!form.free && <p className="mt-4 text-mute">Buyers pay exactly this. Kataar&apos;s fee comes out of it, never on top.</p>}
+        {!form.free && <p className="mt-4 text-mute">On top of your price, buyers pay a {BOOKING_FEE} booking fee with GST. What Kataar charges you comes out of your price.</p>}
       </div>
       <div className="grid items-start gap-6 sm:grid-cols-2">
         <Amount label="Most tickets in one order" value={form.maxTickets} min={1} onChange={(maxTickets) => change(withMaxTickets(form, maxTickets))} />
@@ -104,6 +106,12 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
       </div>
     </>
   );
+}
+
+/** Its place is kept while there is no price yet, or the list would jump at the first digit. */
+function buyersPay(price: string): string {
+  const minor = priceToMinor(price);
+  return minor ? `Buyers pay ${formatMoney(asBuyerPays(minor).priceMinor, CURRENCY)}` : '\u00a0';
 }
 
 /** A draft made through the API may have a time of its own, which must survive being opened here. */
