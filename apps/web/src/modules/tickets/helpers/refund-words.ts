@@ -11,6 +11,8 @@ export function whyRefunded(reason: RefundReason, store: string, isEventOff: boo
       return 'You were charged twice. The second payment goes back.';
     case 'organizer_request':
       return isEventOff ? `${store} cancelled this event. You get back everything you paid.` : `${store} refunded this order.`;
+    case 'buyer_request':
+      return 'You gave these tickets back, because the event was moved.';
   }
 }
 

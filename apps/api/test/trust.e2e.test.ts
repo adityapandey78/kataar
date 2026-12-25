@@ -70,9 +70,9 @@ describe('trust', () => {
     return { organizer, place, ...published, address: `/v1/store/${organizer.slug}/events/${published.event.id}` };
   }
   const read = async (organizer: Organizer, { id }: PublishedEvent['event']) => (await organizer.api('GET', `/v1/events/${id}`)).json<Json<EventSetup>>();
-  const floorOf = ({ venue }: PublishedEvent) => venue.sections[1]!.id;
+  const floorOf = ({ venue }: Pick<PublishedEvent, 'venue'>) => venue.sections.at(-1)!.id;
   /** Takes places on the floor, which cost nothing. */
-  async function holderOf(show: PublishedEvent & { address: string }, quantity = 2) {
+  async function holderOf(show: Pick<PublishedEvent, 'venue'> & { address: string }, quantity = 2) {
     const email = uniqueEmail('holder');
     const buyer = await signInWithCode(t, email);
     const hold = await buyer.request('POST', `${show.address}/holds`, { body: { generalAdmission: [{ sectionId: floorOf(show), quantity }] } });
@@ -281,6 +281,138 @@ describe('trust', () => {
     });
   });
 
+  describe('a new date', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const moving = async (show: Awaited<ReturnType<typeof selling>>, days: number) => {
+      const { startsAt } = await read(show.organizer, show.event);
+      return show.organizer.owner.request('PUT', `/v1/events/${show.event.id}/date`, { body: { startsAt: new Date(Date.parse(startsAt) + days * DAY).toISOString() } });
+    };
+    const toldOf = (email: string) => mail.sent.filter(({ to, subject }) => to === email && subject === 'Moonrise has a new date');
+
+    it('is told to every buyer once, with several workers and a mail server that fails in between', async () => {
+      const show = await selling({ name: 'Moonrise' });
+      const [one, two, without] = [await holderOf(show), await holderOf(show, 1), await holderOf(show)];
+      await one.claim();
+      await two.claim();
+      const down = new Error('connect ECONNREFUSED');
+      mail.failures.set(one.email, [down, down]);
+      expect((await moving(show, 7)).statusCode).toBe(200);
+      await eventually(async () => {
+        t.clock.advance(60);
+        return toldOf(one.email).length > 0;
+      });
+      await quiet(show.organizer.orgId);
+      expect([one, two, without].map(({ email }) => toldOf(email).length)).toEqual([1, 1, 0]);
+      const { text, replyTo } = toldOf(one.email)[0]!;
+      expect(replyTo).toBe(HELP);
+      expect(text).toMatch(/It was: Tuesday,? 15 January 2030/);
+      expect(text).toMatch(/It is now: Tuesday,? 22 January 2030/);
+      expect(text).toContain('Your 2 tickets are good for the new date');
+      expect(text).toContain('Give your tickets back in My tickets by');
+    });
+
+    it('is told once to an address left at the box office, however many orders it has', async () => {
+      const show = await selling({ name: 'Moonrise' });
+      const at = uniqueEmail('door');
+      for (const buyerEmail of [at, at.toUpperCase()]) {
+        const { id } = (await show.organizer.api('POST', `/v1/events/${show.event.id}/holds`, { generalAdmission: [{ sectionId: show.venue.sections[1]!.id, quantity: 1 }] })).json<{ id: string }>();
+        expect((await show.organizer.api('POST', `/v1/holds/${id}/confirm`, { paidBy: 'cash', buyerEmail })).statusCode).toBe(200);
+      }
+      expect((await moving(show, 7)).statusCode).toBe(200);
+      await quiet(show.organizer.orgId);
+      const told = mail.sent.filter(({ to, subject }) => to.toLowerCase() === at && subject === 'Moonrise has a new date');
+      expect(told).toHaveLength(1);
+      expect(told[0]!.text).toContain('Your 2 tickets are good for the new date');
+      // Kataar never had their money, so they are sent to whoever has it
+      expect(told[0]!.text).toContain(WHO.email);
+      expect(told[0]!.text).not.toContain('/tickets');
+    });
+
+    it('is told by the next worker when one dies with the mail in its hands', async () => {
+      const show = await selling({ name: 'Moonrise' });
+      const holder = await holderOf(show);
+      await holder.claim();
+      const server = Promise.withResolvers<void>();
+      mail.stuck.set(holder.email, server.promise);
+      await moving(show, 7);
+      // One of the two workers has it, and waits for a mail server that does not answer
+      await eventually(async () => !mail.stuck.has(holder.email));
+      const [taken] = await ownerQuery<{ due_at: Date; tries: number }>('select due_at, tries from mail_queue where org_id = $1', [show.organizer.orgId]);
+      expect(taken!.tries).toBe(1);
+      expect(taken!.due_at.getTime() - t.clock.now().getTime()).toBeGreaterThan(14 * 60_000);
+      expect(toldOf(holder.email)).toEqual([]);
+      t.clock.advance(15 * 60 + 1);
+      await quiet(show.organizer.orgId);
+      expect(toldOf(holder.email)).toHaveLength(1);
+      // The first one is told that its connection is gone, and has nothing left to do
+      server.reject(new Error('read ECONNRESET'));
+      await quiet(show.organizer.orgId);
+      expect(toldOf(holder.email)).toHaveLength(1);
+    });
+
+    it('counts what each had before it, and sends them for their money to whoever has it', async () => {
+      const organizer = await createOrganizer(t, 'trust');
+      await organizer.owner.request('PUT', '/v1/organizer-profile', { body: WHO });
+      const published = await publishedEvent(organizer.api, smallTheatre, { name: 'Moonrise' });
+      const show = { organizer, place: '', ...published, address: `/v1/store/${organizer.slug}/events/${published.event.id}` };
+      const { email, buyer, claim: _claim } = await holderOf(show);
+      const holding = async (quantity: number) => (await buyer.request('POST', `${show.address}/holds`, { body: { generalAdmission: [{ sectionId: floorOf(show), quantity }] } })).json<{ id: string }>().id;
+      const confirm = async (id: string, paidBy: string) => expect((await organizer.api('POST', `/v1/holds/${id}/confirm`, { paidBy })).statusCode).toBe(200);
+      const [{ id: first }] = (await ownerQuery<{ id: string }>('select id from holds where event_id = $1', [published.event.id])) as [{ id: string }];
+      await confirm(first, 'free');
+      await confirm(await holding(1), 'cash');
+      const down = new Error('connect ECONNREFUSED');
+      mail.failures.set(email, [down]);
+      await moving(show, 7);
+      await eventually(async () => mail.failures.get(email)!.length === 0);
+      // Chosen for the new date, so it is not what this mail is about
+      await confirm(await holding(4), 'free');
+      t.clock.advance(60);
+      await quiet(organizer.orgId);
+      const [told, another] = toldOf(email);
+      expect(another).toBeUndefined();
+      expect(told!.text).toContain('Your 3 tickets are good for the new date');
+      expect(told!.text).toContain('Give 2 tickets back in My tickets by');
+      expect(told!.text).toContain(`for 1 ticket more. Ask trust org: ${WHO.email}.`);
+    });
+
+    it('is still told when Kataar has stopped the event since, but calls no ticket good', async () => {
+      const show = await selling({ name: 'Moonrise' });
+      const holder = await holderOf(show);
+      await holder.claim();
+      mail.failures.set(holder.email, [new Error('connect ECONNREFUSED')]);
+      await moving(show, 7);
+      await eventually(async () => mail.failures.get(holder.email)!.length === 0);
+      await kataar('stop', show.event.id, 'The venue does not know about it.');
+      expect((await moving(show, 7)).json()).toMatchObject({ statusCode: 409, code: 'event.stopped' });
+      t.clock.advance(60);
+      await quiet(show.organizer.orgId);
+      const [told] = toldOf(holder.email);
+      expect(told!.text).toMatch(/It is now: Tuesday,? 22 January 2030/);
+      expect(told!.text).toContain('Please do not travel before we write to you');
+      expect(told!.text).not.toContain('good for the new date');
+      expect(mail.to(holder.email)).toContain('Please read this before you go to Moonrise');
+    });
+
+    it('says the date that counts by the time it is sent, and nothing to those who have no ticket left', async () => {
+      const show = await selling({ name: 'Moonrise' });
+      const [stays, leaves] = [await holderOf(show), await holderOf(show)];
+      await stays.claim();
+      const { id } = (await leaves.claim()).json<{ id: string }>();
+      const down = new Error('connect ECONNREFUSED');
+      for (const { email } of [stays, leaves]) mail.failures.set(email, [down]);
+      await moving(show, 7);
+      await eventually(async () => [stays, leaves].every(({ email }) => mail.failures.get(email)!.length === 0));
+      expect((await leaves.buyer.request('POST', `/v1/store/${show.organizer.slug}/bookings/${id}/return`)).statusCode).toBe(204);
+      await moving(show, 7);
+      t.clock.advance(60);
+      await quiet(show.organizer.orgId);
+      expect(toldOf(leaves.email)).toEqual([]);
+      // Two moves, two mails, and both name the day it is on now
+      expect(toldOf(stays.email).map(({ text }) => /It is now: \S+ (\d+)/.exec(text)?.[1])).toEqual(['29', '29']);
+    });
+  });
+
   describe('stopped sales', () => {
     it('sell to nobody, not even to those who have their places already', async () => {
       const show = await selling();
@@ -451,8 +583,27 @@ describe('trust', () => {
       await make(`/${pass.id}/publish`);
       const dates = (await ownerQuery<{ id: string }>('select id from events where series_id = $1 and not is_pass order by starts_at', [id])).map((date) => date.id);
       const states = async () => (await ownerQuery<{ status: string; stopped_because: string | null }>('select status, stopped_because from events where id = any($1) order by is_pass, starts_at', [[...dates, pass.id]])).map((event) => (event.stopped_because === null ? event.status : 'stopped'));
-      return { organizer, place, dates, pass: pass.id, at, make, states, section };
+      return { organizer, place, venue, dates, pass: pass.id, at, make, states, section };
     }
+
+    it('loses one night, and everybody with a pass is told once, but nobody beside the letter about their money', async () => {
+      const { organizer, venue, dates, pass, at, section } = await nights(3);
+      const second = dates[1]!;
+      const show = (id: string) => ({ venue, address: `/v1/store/${organizer.slug}/events/${id}` });
+      const [withPass, onlyThatNight, both] = [await holderOf(show(pass)), await holderOf(show(second)), await holderOf(show(pass), 1)];
+      for (const { claim } of [withPass, onlyThatNight, both]) expect((await claim()).statusCode).toBe(201);
+      const own = (await both.buyer.request('POST', `${show(second).address}/holds`, { body: { generalAdmission: [{ sectionId: section, quantity: 1 }] } })).json<{ id: string }>();
+      expect((await both.buyer.request('POST', `/v1/store/${organizer.slug}/holds/${own.id}/claim`)).statusCode).toBe(201);
+
+      const cancel = () => organizer.owner.request('POST', `/v1/events/${second}/cancel`);
+      expect((await Promise.all([cancel(), cancel()])).map(({ statusCode }) => statusCode)).toEqual([202, 202]);
+      await quiet(organizer.orgId);
+      const night = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(at(1, 1)));
+      const told = ({ email }: { email: string }) => mail.sent.filter(({ to, subject }) => to === email && subject === `Garba Nights on ${night} is cancelled`);
+      // Those with a ticket for that night get the letter of their order, from the events of bookings, which `worker.test.ts` proves
+      expect([withPass, onlyThatNight, both].map((one) => told(one).length)).toEqual([1, 0, 0]);
+      expect(told(withPass)[0]!.text).toContain('Your pass is good for all the other dates');
+    });
 
     it('is stopped with its pass, which goes on selling after the first night, and not where it is over', async () => {
       const { organizer, dates, pass, states, section } = await nights(4);

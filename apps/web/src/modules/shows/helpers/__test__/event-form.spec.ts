@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, leftForPass, limitWords, minorToPrice, openingErrors, passOf, pricesBack, priceToMinor, reachable, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { copyOf, EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, leftForPass, limitWords, minorToPrice, openingErrors, passOf, pricesBack, priceToMinor, reachable, sameAgain, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { startOf } from '@/modules/shows/helpers/form-times';
 import { newPerson } from '@/modules/shows/helpers/people-form';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
@@ -50,8 +50,8 @@ const savedAs = (body: EventBody): Setup => ({
   onExplore: body.onExplore ?? true,
   explore: { state: 'shown', reason: null },
   stoppedBecause: null,
-  cancelledAt: null,
   publishedAt: null,
+  cancelledAt: null,
   createdAt: '',
   version: 'v1',
   ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })),
@@ -351,5 +351,62 @@ describe('a series', () => {
   it('has no pass where the dates sell every place of a section', () => {
     expect(leftForPass(savedAs(toBody({ ...form, places: { a: '150', b: '80' } }, venue)), venue)).toBeNull();
     expect(leftForPass(savedAs(toBody(form, venue)), venue)).toBeNull();
+  });
+});
+
+describe('another event like this one', () => {
+  const full: EventForm = {
+    ...form,
+    about: 'Bring a torch.',
+    minAge: '18',
+    languages: ['hi'],
+    terms: 'No re-entry.',
+    poster: PICTURE,
+    video: VIDEO,
+    videoWords: 'See you there!',
+    doorsTime: '18:30',
+    endTime: '23:00',
+    salesEnd: 'set',
+    salesEndDate: '2027-01-09',
+    salesEndTime: '12:00',
+    ...later('2027-01-02', '12:00'),
+    waitingRoom: true,
+    onExplore: false,
+    places: { a: '120' },
+    people: { performers: [{ ...newPerson(), name: 'Asha Rao', role: 'Vocals', picture: PICTURE }], sponsors: [{ ...newPerson(), name: 'Chai Co', link: 'https://chai.example' }] },
+  };
+  const setup = savedAs(toBody(full, venue));
+
+  it('keeps all but the days, which are asked for', () => {
+    const copy = copyOf(setup, venue);
+    expect(errorsIn('details', copy, venue, now)).toEqual({ date: 'Choose a date.' });
+    // Whoever plays elsewhere next time is taken off the bill here, and the first event keeps them
+    expect(copy.people).toMatchObject({ performers: [{ name: 'Asha Rao', role: 'Vocals', picture: PICTURE }], sponsors: [{ name: 'Chai Co', link: 'https://chai.example' }] });
+    const chosen = { ...copy, date: '2027-02-07' };
+    expect(errorsIn('tickets', chosen, venue, now)).toEqual({ opensDate: 'Choose the day sales open.', salesEndDate: 'Choose the day sales end.' });
+    const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, ...same } = toBody(full, venue);
+    expect(toBody({ ...chosen, people: full.people, opensDate: '2027-01-30', salesEndDate: '2027-02-06' }, venue)).toEqual({
+      ...same,
+      // Four weeks on, at the same times of day
+      ...Object.fromEntries(Object.entries({ startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt }).map(([field, at]) => [field, new Date(Date.parse(at!) + 28 * 86_400_000).toISOString()])),
+    });
+  });
+
+  it('asks for both days of a festival', () => {
+    const festival = savedAs(toBody({ ...form, shape: 'days', lastDay: '2027-01-12', endTime: '22:00' }, venue));
+    expect(Object.keys(errorsIn('details', copyOf(festival, venue), venue, now))).toEqual(['date', 'lastDay']);
+  });
+
+  it('sells as many places as the first, and none of its limits in another venue', () => {
+    expect(ifAllSell(ticketTypes(copyOf(setup, venue), venue))).toBe(120 * 180_000 + 150 * 90_050);
+    expect(toBody(full, { ...venue, sections: [section('z', 'Lawn', 10)] })).toHaveProperty('sectionLimits', []);
+  });
+
+  it('is made just as it was after it was deleted', () => {
+    expect(savedAs(sameAgain(setup))).toEqual(setup);
+    // Also what only another type is asked, because it may be that type again
+    const trek: Setup = { ...setup, type: 'treks', level: 'fitness', included: ['guide'], notIncluded: ['the bus'], bring: ['2 litres of water'], weather: 'may_move', openingHours: '6 am to 6 pm', setting: 'outdoors', forChildren: false };
+    expect(savedAs(sameAgain(trek))).toEqual(trek);
+    expect(sameAgain({ ...setup, type: null, suggestedType: null, category: 'comedy' })).toMatchObject({ category: 'comedy' });
   });
 });

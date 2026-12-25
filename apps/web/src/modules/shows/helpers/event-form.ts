@@ -1,4 +1,4 @@
-import { categoryOfType, type EventKind, type EventType, type Json, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture, type Video, type Visit } from '@kataar/shared';
+import { categoryOfType, type EventCategory, type EventKind, type EventType, type Json, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, type Picture, type Video, type Visit } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
 import { PASSED } from '@/modules/shows/helpers/series-form';
 import { NO_TIMES, salesEndErrors, startOf, timeErrors, type DateTimes, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
@@ -375,5 +375,49 @@ export function passOf(setup: Setup, venue: Venue | null, dates: Pick<Setup, 'st
     places: (venue && leftForPass(setup, venue)) ?? {},
     // The page of the dates shows it, and Explore shows those
     onExplore: false,
+  };
+}
+
+/** Another event like this one: its words, prices, rules and times of day, and every day to be chosen. */
+export const copyOf = (setup: Setup, venue: Venue | null): EventForm => ({ ...fromSetup(setup, venue), date: null, lastDay: null, opensDate: null, salesEndDate: null });
+
+/** A draft that was deleted, for the API to make once more just as it was. */
+export function sameAgain(setup: Setup): EventBody & { category?: EventCategory } {
+  const { venueId, name, allAges, languages, startsAt, endIsGuess, holdTtlSeconds, maxTicketsPerHold, waitingRoom, onExplore, sectionLimits, type, suggestedType } = setup;
+  const { level, included, notIncluded, bring, weather, openingHours, setting, forChildren } = setup;
+  return {
+    venueId,
+    name,
+    allAges,
+    languages,
+    startsAt,
+    endIsGuess,
+    holdTtlSeconds,
+    maxTicketsPerHold,
+    waitingRoom,
+    onExplore,
+    sectionLimits,
+    level,
+    included,
+    notIncluded,
+    bring,
+    weather,
+    openingHours,
+    setting,
+    forChildren,
+    ...(type === null && suggestedType === null ? { category: setup.category } : { type: type ?? undefined, suggestedType: suggestedType ?? undefined }),
+    posterId: setup.poster?.id ?? null,
+    videoId: setup.video?.id ?? null,
+    videoWords: setup.video?.words ?? null,
+    description: setup.description ?? undefined,
+    minAge: setup.minAge ?? undefined,
+    terms: setup.terms ?? undefined,
+    endsAt: setup.endsAt ?? undefined,
+    doorsAt: setup.doorsAt ?? undefined,
+    salesOpenAt: setup.salesOpenAt ?? undefined,
+    salesEndAt: setup.salesEndAt ?? undefined,
+    maxTicketsPerPerson: setup.maxTicketsPerPerson ?? undefined,
+    ticketTypes: setup.ticketTypes.map(({ id: _id, ...type }) => type),
+    ...peopleBody(peopleFrom(setup)),
   };
 }

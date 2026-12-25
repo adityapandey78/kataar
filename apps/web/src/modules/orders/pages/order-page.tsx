@@ -64,10 +64,12 @@ function OneOrder({ orderId }: { orderId: string }) {
     <OrderScreen
       order={order}
       mayRefund={can('order.refund') && order.status === 'sold' && checkoutId !== null}
+      mayCancel={order.status === 'sold' && checkoutId === null && can(order.boxOffice ? 'sale.operate' : 'order.refund')}
       mayRetry={can('order.refund') && order.refundRefused}
       outdated={loadError && <LoadError onRetry={reload}>{loadError}</LoadError>}
       onRefund={refund}
       onRetry={retry}
+      onCancelled={reload}
     />
   );
 }

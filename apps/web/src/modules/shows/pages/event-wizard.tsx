@@ -90,6 +90,8 @@ export const WizardPage = ({ title, seed, name, picture, caption, bar, heading, 
 
 interface Props {
   title: string;
+  /** Over the first step: what is filled in already, and what is not. */
+  note?: string;
   initial: EventForm;
   /** The draft that is changed, as it was opened; null for a new event. */
   draft: Pick<Setup, 'id' | 'version' | 'startsAt' | 'seriesId' | 'isPass'> | null;
@@ -102,7 +104,7 @@ interface Props {
   onRetryVenues(): unknown;
 }
 
-export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues: loaded, venuesError, onRetryVenues }: Props) {
+export function EventWizard({ title, note, initial, draft, drafts = 1, passFor, venues: loaded, venuesError, onRetryVenues }: Props) {
   const router = useRouter();
   const asked = useSearchParams().get('step');
   const { account } = useAccount();
@@ -283,6 +285,7 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
+          {step === 'details' && note && <Notice>{note}</Notice>}
           {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} film={film} people={<PeopleFields people={form.people} pictures={pictures} errors={errors} onChange={changePeople} leaveField={leaveField} />} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
           {step === 'venue' && <VenueHint event={eventKindOf(form)} />}
           {step === 'venue' && (
@@ -437,7 +440,7 @@ const keepField = (event: MouseEvent) => {
   if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
 };
 
-/** With what else it says: which event a pass is for. */
+/** With what else it says: which event a pass is for, or which one this copies. */
 function addressOf(step: Step): string {
   const { pathname, search } = window.location;
   const says = new URLSearchParams(search);

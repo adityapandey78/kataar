@@ -2,10 +2,12 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { asc, eq, sql } from 'drizzle-orm';
 import { paidFor } from '@/common/db/booking-payment.js';
 import type { Tx } from '@/common/db/db.js';
-import { bookings, checkouts, events, holds, organization, processedEvents, tickets, user, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import { reference } from '@/common/db/reference.js';
+import { bookings, checkouts, events, holds, organization, processedEvents, refunds, tickets, user, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import type { DomainEvent } from '@/common/events/domain-events.js';
+import { plain } from '@/common/mail/plain.js';
 import { MailService } from '@/common/mail/mail.service.js';
 import { ENV, type Env } from '@/config/env.js';
 import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
@@ -59,11 +61,12 @@ export class BookingEmails {
     });
   }
 
-  /** Null for a booking with no buyer to write to (box office). */
+  /** Null for a booking with nobody to write to: at the box office an address can be left out. */
   private async findBooking(tx: Tx, bookingId: string): Promise<EmailedBooking | null> {
     const [booking] = await tx
       .select({
-        to: user.email,
+        to: sql<string | null>`coalesce(${user.email}, ${bookings.buyerEmail})`,
+        reference: sql<string | null>`case when ${holds.buyerId} is null then ${reference} end`,
         organizer: organization.name,
         slug: organization.slug,
         event: events.name,
@@ -76,24 +79,25 @@ export class BookingEmails {
         startsAt: events.startsAt,
         endsAt: events.endsAt,
         doorsAt: events.doorsAt,
-        // The box office writes to nobody, but a free ticket has no checkout
+        // Neither a free ticket nor one from the box office has a checkout
         paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(Number),
         bookingFeeMinor: sql<number>`coalesce(${checkouts.amountMinor} - ${bookings.totalMinor}, 0)`.mapWith(Number),
         // Not for an order that was refunded before that
         isEventOff: sql<boolean>`coalesce(${bookings.cancelledAt} >= ${events.cancelledAt}, false)`,
+        isGivenBack: sql<boolean>`exists (select 1 from ${refunds} where ${refunds.checkoutId} = ${checkouts.id} and ${refunds.reason} = 'buyer_request')`,
         paidTo: sql<EmailedBooking['paidTo']>`case when ${bookings.totalMinor} = 0 then null when ${checkouts.id} is null then 'organizer' else 'kataar' end`,
         currency: bookings.currency,
       })
       .from(bookings)
       .innerJoin(holds, eq(holds.id, bookings.holdId))
-      .innerJoin(user, eq(user.id, holds.buyerId))
+      .leftJoin(user, eq(user.id, holds.buyerId))
       .innerJoin(organization, eq(organization.id, bookings.orgId))
       .innerJoin(events, eq(events.id, bookings.eventId))
       .innerJoin(venues, eq(venues.id, events.venueId))
       .leftJoin(checkouts, paidFor)
       .where(eq(bookings.id, bookingId));
-    if (!booking) return null;
-    const { slug, eventId, isPass, ...details } = booking;
+    if (!booking?.to) return null;
+    const { slug, eventId, isPass, to, ...details } = booking;
     const store = `${this.env.WEB_URL}/${slug}`;
     const booked = await tx
       .select({ section: venueSections.name, gate: venueGates.name, seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber } })
@@ -103,6 +107,7 @@ export class BookingEmails {
       .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
       .where(eq(tickets.bookingId, bookingId))
       .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
-    return { ...details, tickets: booked, ticketsUrl: `${store}/tickets`, calendarUrl: isPass ? null : `${store}/events/${eventId}/calendar.ics` };
+    // The organizer chose these words, and can choose who gets them too
+    return { ...plain(details), to, tickets: booked.map((ticket) => plain(ticket)), ticketsUrl: `${store}/tickets`, calendarUrl: isPass ? null : `${store}/events/${eventId}/calendar.ics` };
   }
 }

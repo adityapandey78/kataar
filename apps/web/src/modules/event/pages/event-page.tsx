@@ -14,7 +14,7 @@ import { useViewer } from '@/common/services/auth-client';
 import type { EventDetails, SeriesDates } from '@/common/types/event';
 import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
 import { EventScreen } from '@/modules/event/components/event-screen';
-import { carriedTo, elsewhereInWords, EMPTY_SELECTION, fewerInWords, findSeat, fittedTo, letGoInWords, type Selection, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { carriedTo, elsewhereInWords, EMPTY_SELECTION, fewerInWords, fittedTo, letGoInWords, type Selection, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { useLoaded } from '@/common/hooks/use-loaded';
@@ -26,7 +26,7 @@ import { useCheck } from '@/common/hooks/use-check';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
-import { getEvent, getSeatMap, getSectionSeats, getSeries, placeHold, reportEvent } from '@/modules/event/services/event-api';
+import { getEvent, getSeatMap, getSeries, placeHold, reportEvent, seatIdsAt } from '@/modules/event/services/event-api';
 import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
@@ -219,12 +219,6 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   const openRows = seatMap?.sections.find((section) => section.id === openSectionId)?.rows ?? null;
   const openSection = openSectionId ? { id: openSectionId, rows: openRows, isFree, isSelected } : null;
 
-  const seatIdsOf = async (indexes: number[]): Promise<string[]> => {
-    const sectionIds = new Set(indexes.flatMap((index) => (seatMap && findSeat(seatMap, index))?.sectionId ?? []));
-    const sections = await Promise.all([...sectionIds].map((id) => getSectionSeats(storeSlug, event.id, id)));
-    return indexes.flatMap((index) => sections.map(({ firstIndex, seatIds }) => seatIds[index - firstIndex]).filter((id) => id !== undefined));
-  };
-
   const hold = async () => {
     if (signedOut) return signInToHold();
     setBusy(true);
@@ -234,7 +228,7 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
       const generalAdmission = Object.entries(selection.quantities)
         .filter(([, quantity]) => quantity > 0)
         .map(([sectionId, quantity]) => ({ sectionId, quantity }));
-      const seatIds = await seatIdsOf([...selection.seats]);
+      const seatIds = await seatIdsAt(storeSlug, event.id, seatMap, selection.seats);
       const { id, expiresAt } = await passing((solved) => placeHold(storeSlug, event.id, { seatIds, generalAdmission, ...(fromExplore && { fromExplore }) }, { admission: waitingRoom.admission, check: solved }));
       announceDone(HOLDING, holdSays(event, ticketCount(selection)), expiresAt);
       router.push(`/${storeSlug}/checkout/${id}`); // stays busy until the page changes

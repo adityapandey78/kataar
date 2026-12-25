@@ -13,25 +13,27 @@ import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { orNull } from '@/common/services/api';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
-import { CURRENCY, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
+import { copyOf, CURRENCY, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
 import { EventWizard, HEADINGS, WizardPage } from '@/modules/shows/pages/event-wizard';
 import { comingDrafts } from '@/modules/shows/helpers/dates';
 import { fetchDates, fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
 
 export function EditPage({ eventId }: { eventId: string }) {
-  return useAccount().can('catalog.write') ? <Edit eventId={eventId} /> : <NoAccess cannot="change events" />;
+  return useAccount().can('catalog.write') ? <SavedForm eventId={eventId} /> : <NoAccess cannot="change events" />;
 }
 
-function Edit({ eventId }: { eventId: string }) {
+/** The form of an event that exists: of a draft to change it, or of any to make another one like it (`copy`). */
+export function SavedForm({ eventId, copy = false }: { eventId: string; copy?: boolean }) {
   const { data, error, reload } = useLoaded(
     useCallback(async () => {
       const [setup, venues, dates] = await Promise.all([orNull(fetchSetup(eventId)), fetchVenues(), orNull(fetchDates(eventId))]);
       return { setup, venues, drafts: setup && dates ? comingDrafts(setup, dates) : 1 };
     }, [eventId]),
   );
+  const does = copy ? 'Copy' : 'Change';
   if (!data) {
     return (
-      <Blank eventId={eventId} title={error ? 'Change event' : <BlankTitle />}>
+      <Blank eventId={eventId} title={error ? `${does} event` : <BlankTitle does={does} />}>
         <Waiting what="this event" error={error} onRetry={reload} lead>
           <FieldsBlank fields={3} />
         </Waiting>
@@ -48,27 +50,30 @@ function Edit({ eventId }: { eventId: string }) {
       </Page>
     );
   }
-  if (setup.status !== 'draft') {
+  if (!copy && setup.status !== 'draft') {
     return (
       <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
-        Its date, venue and prices can no longer be changed, because it has been put on sale. You can still change the poster and the description, and the opening until sales open.
+        Its venue and prices can no longer be changed, because it has been put on sale. You can still change its date, poster and description on its page, and the opening until sales open.
       </Refused>
     );
   }
   if (setup.ticketTypes.some(({ currency }) => currency !== CURRENCY)) {
     return (
       <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
-        Its prices are not in rupees, and this form only knows rupees. For now it can only be changed through the Kataar API. Nothing has changed.
+        Its prices are not in rupees, and this form only knows rupees. For now it can only be {copy ? 'copied' : 'changed'} through the Kataar API. Nothing has changed.
       </Refused>
     );
   }
-  const initial = fromSetup(setup, venues.find(({ id }) => id === setup.venueId) ?? null);
-  return <Draft key={eventId} title={`Change ${setup.name}`} {...{ draft: setup, drafts, venues, initial }} />;
+  const venue = venues.find(({ id }) => id === setup.venueId) ?? null;
+  if (copy) return <Draft title={`Copy ${setup.name}`} note={COPIED} draft={null} venues={venues} initial={copyOf(setup, venue)} />;
+  return <Draft key={eventId} title={`Change ${setup.name}`} {...{ draft: setup, drafts, venues, initial: fromSetup(setup, venue) }} />;
 }
 
-const BlankTitle = () => (
+const COPIED = 'Everything is filled in as before, but the day. Choose it under "When?", and change whatever else is different this time. The first event stays as it is.';
+
+const BlankTitle = ({ does }: { does: string }) => (
   <>
-    Change <Strokes w="9ch" />
+    {does} <Strokes w="9ch" />
   </>
 );
 
@@ -89,9 +94,9 @@ function Blank({ eventId, title, children }: { eventId: string; title: ReactNode
 }
 
 /** Everything is there before the form opens, so the venues cannot fail on their own. */
-const Draft = (props: Pick<Parameters<typeof EventWizard>[0], 'title' | 'draft' | 'drafts' | 'venues' | 'initial'>) => <EventWizard {...props} venuesError={null} onRetryVenues={() => undefined} />;
+const Draft = (props: Pick<Parameters<typeof EventWizard>[0], 'title' | 'note' | 'draft' | 'drafts' | 'venues' | 'initial'>) => <EventWizard {...props} venuesError={null} onRetryVenues={() => undefined} />;
 
-const Refused = ({ title, children, href, link }: { title: string; children: string; href: string; link: string }) => (
+const Refused = ({ title, children, href, link }: { title: string; children: ReactNode; href: string; link: string }) => (
   <Page>
     <Empty as="h1" size="part" title={title} action={<ActionLink href={href}>{link}</ActionLink>}>
       {children}

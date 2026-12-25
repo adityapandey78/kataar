@@ -14,3 +14,14 @@ export class ReportQueryDto {
   @IsUUID()
   eventId?: string;
 }
+
+export class TillQueryDto {
+  /** A day in India. Left out: today. */
+  @IsOptional()
+  @Matches(DAY, { message: 'day must be a date like 2027-01-31' })
+  day?: string;
+
+  @IsOptional()
+  @IsUUID()
+  eventId?: string;
+}

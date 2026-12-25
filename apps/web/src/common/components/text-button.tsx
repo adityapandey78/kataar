@@ -7,7 +7,8 @@ import { Back } from '@/common/components/icons';
 import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
 
-const LOOK = 'inline-flex min-h-11 items-center gap-2 font-bold underline underline-offset-3 not-aria-busy:disabled:text-faint not-aria-busy:disabled:no-underline';
+// Above what stands beside it: letters as large as a title or a count reach out of their lines, and would take the press
+const LOOK = 'relative z-1 inline-flex min-h-11 items-center gap-2 font-bold underline underline-offset-3 not-aria-busy:disabled:text-faint not-aria-busy:disabled:no-underline';
 
 /** For everything that is not the page's one main action. */
 export function TextButton({ busy = false, disabled, className = '', children, ...rest }: ComponentProps<'button'> & { busy?: boolean }) {
@@ -33,7 +34,7 @@ export const BackLink = ({ children, ...rest }: ComponentProps<typeof ActionLink
   </ActionLink>
 );
 
-interface ConfirmProps {
+interface ConfirmProps<Answer> {
   /** What it does, in a word or two. */
   children: string;
   /** Stands before the words. */
@@ -54,11 +55,11 @@ interface ConfirmProps {
   /** For what the question says and what may have changed since the page was loaded. */
   onAsk?(): unknown;
   /** The question stays, busy, until this is done, and shows why when it fails. */
-  onConfirm(): Promise<unknown>;
+  onConfirm(): Promise<Answer>;
   /** Goes to the next page after that. The question stays, busy, until that page is there. */
   leave?(): void;
   /** How it went, for whoever is told by a toast. */
-  says?: Says;
+  says?: Says<Answer>;
   explain?: (error: unknown) => string;
 }
 
@@ -66,7 +67,7 @@ interface ConfirmProps {
 export const focusLost = () => document.activeElement === document.body;
 
 /** Asks once more before something that cannot be taken back. */
-export function ConfirmButton({ children, icon, label, title, body, confirmLabel = children, keep = 'Keep', danger, raised = false, disabled, onAsk, onConfirm, leave, says, explain }: ConfirmProps) {
+export function ConfirmButton<Answer>({ children, icon, label, title, body, confirmLabel = children, keep = 'Keep', danger, raised = false, disabled, onAsk, onConfirm, leave, says, explain }: ConfirmProps<Answer>) {
   const [asking, setAsking] = useState(false);
   const { busy, error, run, clearError } = useAction(explain);
   const confirmed = useRef(false);

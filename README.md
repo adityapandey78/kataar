@@ -94,6 +94,8 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/audit-events` | session (`audit.read`) | Who did what in the organization |
 | `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id`, `PUT /v1/venues/:id/map` | session or API key (`catalog.write` to create or change) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map. Only the map can be changed later, also while events there are on sale |
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
+| `DELETE /v1/events/:id` | session or API key (`catalog.write`) | Deletes a draft. What has ever been on sale stays (409 `event.was_on_sale`) |
+| `PUT /v1/events/:id/date` | session (`catalog.write` and `order.refund`) | Moves an event that is on sale to another day or time, three times a day at most, and to an earlier time only 24 hours ahead. Everybody with a ticket gets one mail, and may give it back for the full price |
 | `POST /v1/events/:id/dates`, and `?dates=coming` on every change below | session or API key (`catalog.write`) | One event on many dates: `moreDates` when it is created, or more of them later, as drafts. With `?dates=coming` a change, putting on sale and closing are for all dates to come. `passFor` makes a season pass, whose places and those of a date together are at most what a section holds |
 | `PUT /v1/events/:id/description`, `PUT /v1/events/:id/type` | session or API key (`catalog.write`) | What buyers read about an event, and what it is (a `type`, or a `suggestedType` of your own when none fits). At any time, also while it is on sale |
 | `PUT /v1/events/:id/visit` | session or API key (`catalog.write`) | What somebody has to know who takes part or drops in: how hard, what is included, what to bring, bad weather, opening hours, indoors or outdoors, for children. At any time, also while it is on sale |
@@ -106,8 +108,9 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/events/:id/fairness` | session or API key | How fair the sale was: tickets for each buyer, the check for robots, waiting times. Counts, no names |
 | `GET /v1/events/:id/availability`, `GET /v1/events/:id/seats?sectionId=` | session or API key | Places left per section, and the seat map of one section |
 | `POST /v1/events/:id/holds` | session or API key (`sale.operate`) | Hold seats and general admission places for the event's hold time, all or nothing |
-| `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (`sale.operate`) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), or release it; refused while a checkout's payment is open |
+| `POST /v1/holds/:id/confirm`, `DELETE /v1/holds/:id` | session or API key (`sale.operate`) | Turn a hold into a booking sold outside Kataar's payments (box office, complimentary), if wanted with `paidBy` (`cash`, `upi`, `card`, `free`), `buyerName` and `buyerEmail`, or release it; refused while a checkout's payment is open. Confirmed again, it sells nothing and answers the booking as it was made |
 | `POST /v1/holds/:id/checkout` | session or API key (`sale.operate`) | Open the buyer's payment at Razorpay or Stripe for the hold's total and booking fee; answers with what the provider's checkout script needs (201, or 200 with the checkout already open) |
+| `POST /v1/orders/:id/cancel` | session or API key (`sale.operate`, for a buyer's free order `order.refund`) | Take back an order that was not paid through Kataar: its places go back on sale, and its money is given back by hand |
 | `GET /v1/checkouts/:id` | session or API key (`order.read`) | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
 | `POST /v1/checkouts/:id/refund` | session or API key (`order.refund`) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
 | `GET /v1/store/:store`, `GET /v1/store/:store/events/:id`, `GET /v1/store/:store/series/:id` | public | An organizer's store (by slug): upcoming events, one event with sections and prices, and the dates of one that has several |
@@ -117,9 +120,11 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/store/:store/events/:id/live` | public | Seat availability as server-sent events: a snapshot, then changes twice a second |
 | `GET /v1/store/:store/events/:id/seatmap`, `GET /v1/store/:store/events/:id/sections/:id/seats` | public | The seat map, and one section's seat ids |
 | `POST /v1/store/:store/holds/:id/claim` | signed-in buyer | Take free tickets without a payment |
+| `POST /v1/store/:store/bookings/:id/return` | signed-in buyer | Give an order back for the full price, for 7 days after its event was moved, or until it starts |
 | `POST /v1/store/:store/holds/:id/checkout`, `GET /v1/store/:store/checkouts/:id` | signed-in buyer | Pay for your hold |
 | `GET /v1/store/:store/tickets`, `GET /v1/store/:store/tickets/:id/codes` | signed-in buyer | Your tickets, and the next five minutes of entry codes for one |
 | `GET /v1/reports/sales`, `GET /v1/reports/orders.csv` | session or API key (`order.read`) | Sales by day and event for up to a year, and every order of that time as a file |
+| `GET /v1/reports/till?day&eventId` | session or API key (`order.read`) | What the box office took on one day in India, by the way it was paid |
 | `GET /v1/payouts` | session or API key (`payout.read`) | What was paid to the organizer's bank, and what comes next |
 | `POST /v1/payout-account`, `PUT /v1/payout-account/bank` | session (`payout_account.manage`) | Where the money goes |
 | `GET/POST /v1/webhooks`, `GET/PATCH/DELETE /v1/webhooks/:id`, and under it `/test`, `/deliveries`, `/deliveries/:id/resend` | session (`webhook.manage`) | Addresses that hear about bookings, and every message sent to them |

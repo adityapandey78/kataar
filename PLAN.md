@@ -374,6 +374,7 @@ Planned 2026-12-24 at the owner's request, first as "Event page and search", the
 - **DoD:** with a switch off, a request made by hand is refused; after a transfer the old owner gets no code any more, and the new one does; nobody can sell above what stands on the ticket.
 
 ### Phase 6.5: Everyday tools
+Built 2026-12-25: B1 to B13 for buyers and O1 to O10 for organizers in `docs/decisions/phase-6.5.md`.
 - **Buyers:** save an event, "tell me if tickets come back", add to calendar, share, choose seats before signing in.
 - **Organizers:** copy an event, delete a draft, box office sales, change the date of an event on sale with a message to every buyer.
 - **Cancel an event and refund everyone:** built with R2.3 (D24 in `docs/decisions/phase-5.5.md`).

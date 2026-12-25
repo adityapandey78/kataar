@@ -364,6 +364,20 @@ describe('what an organizer and a buyer read (e2e)', () => {
       expect([await linesFor(organizer), await linesFor(stranger)]).toEqual([2, 1]);
     });
 
+    it('says of a sale at the box office how it was paid, and to whom, but not as if a program had typed it', async () => {
+      const seller = await createOrganizer(t, 'door-file');
+      const { event, venue } = await publishedEvent(seller.api, smallTheatre);
+      for (const body of [{ paidBy: 'upi', buyerName: '=1+1', buyerEmail: 'asha@example.test' }, undefined]) {
+        const { id } = (await seller.api('POST', `/v1/events/${event.id}/holds`, { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 1 }] })).json<{ id: string }>();
+        await seller.api('POST', `/v1/holds/${id}/confirm`, body);
+      }
+      const [head, ...lines] = (await seller.owner.request('GET', '/v1/reports/orders.csv?from=2026-06-01&to=2027-05-31')).body.trimEnd().split('\r\n');
+      expect(head).toMatch(/,Payment company,Payment id,Paid at the box office$/);
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toMatch(/,,,1,INR,999\.00,0\.00,0\.00,0\.00,0\.00,,,$/);
+      expect(lines[1]).toMatch(/,'=1\+1,asha@example\.test,1,INR,999\.00,0\.00,0\.00,0\.00,0\.00,,,upi$/);
+    });
+
     it('writes orders beyond the first page into the file', async () => {
       const seller = await createOrganizer(t, 'pages');
       const { event, venue } = await publishedEvent(seller.api, smallTheatre);

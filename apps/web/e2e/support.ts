@@ -315,7 +315,7 @@ export async function choose(page: Page, list: string, option: string, word?: st
   await popup.getByRole('option', { name: new RegExp(`^${option}`) }).click();
 }
 
-/** Picks a day from our own calendar, which opens at this month. */
+/** Picks a day from our own calendar, which opens at the day that is chosen already, or at this month. */
 export async function chooseDay(page: Page, label: string, day: number, { nextMonth = false } = {}): Promise<void> {
   await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
   await popupOpened(page);

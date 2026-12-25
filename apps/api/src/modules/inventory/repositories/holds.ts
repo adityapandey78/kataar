@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { oneRow, type Tx } from '@/common/db/db.js';
+import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { stands, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
@@ -35,9 +36,17 @@ export async function buyerRecord(tx: Tx, eventId: string, buyerId: string, turn
 /** Another buyer's hold does not match, so it is "not found" rather than "forbidden": ids reveal nothing. */
 export const ownHold = (holdId: string, buyerId: string | null) => and(eq(holds.id, holdId), buyerId === null ? undefined : eq(holds.buyerId, buyerId));
 
-/** What counts at once, also for those who have their places already: Kataar has stopped its sales, or its organizer has called it off. */
-export const haltOf = async (tx: Tx, eventId: string) =>
-  oneRow(await tx.select({ stopped: sql<boolean>`${events.stoppedBecause} is not null`, cancelled: isCancelled }).from(events).where(eq(events.id, eventId)));
+/**
+ * What counts at once, also for those who have their places already: Kataar has stopped its sales, or its organizer has called it off or
+ * given it another date (`moveId`: the latest since the hold was placed).
+ */
+export const haltOf = async (tx: Tx, eventId: string, holdId: string) =>
+  oneRow(
+    await tx
+      .select({ stopped: sql<boolean>`${events.stoppedBecause} is not null`, cancelled: isCancelled, isPass: events.isPass, moveId: sql<string | null>`${movesSince(events.id, holdId).lastId}` })
+      .from(events)
+      .where(eq(events.id, eventId)),
+  );
 
 export async function lockHold(tx: Tx, holdId: string, buyerId: string | null) {
   const [hold] = await tx

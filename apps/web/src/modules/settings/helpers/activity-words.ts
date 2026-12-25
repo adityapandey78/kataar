@@ -1,8 +1,9 @@
-import { type AuditAction, isOrgRole, referenceOf } from '@kataar/shared';
+import { type AuditAction, isOrgRole, PAID_BY, type PaidBy, referenceOf } from '@kataar/shared';
 import { ROLES } from '@/common/constants/roles';
 import { ageInWords } from '@/common/helpers/age';
 import { addDays, todayIn } from '@/common/helpers/calendar';
-import { formatDay, formatMoney, plural } from '@/common/helpers/format';
+import { formatDay, formatDayTime, formatMoney, plural } from '@/common/helpers/format';
+import { PAID_BY_NAMES } from '@/common/helpers/order-words';
 import type { Entry } from '@/modules/settings/services/activity-api';
 
 /** A name in a sentence, which may lead somewhere. */
@@ -11,6 +12,8 @@ export interface Named {
   href?: string;
 }
 type Sentence = (string | Named)[];
+
+const isPaidBy = (way: string): way is PaidBy => (PAID_BY as readonly string[]).includes(way);
 
 /** What is gone, or never had a name, is told apart by the end of its id. */
 const nameless = (kind: string, id: string): Named => ({ name: `${kind.replaceAll('_', ' ')} ${referenceOf(id)}` });
@@ -35,6 +38,7 @@ export function whatWasDone(entry: Entry): Sentence {
   const role = (key: string) => (isOrgRole(said(key)) ? ROLES[said(key) as keyof typeof ROLES].name : said(key));
   const money = (key = 'amountMinor') => formatMoney(counted(key), said('currency') || 'INR');
   const target = targetOf(entry);
+  const way = said('paidBy');
   const itself = actor.id !== null && actor.id === said('userId');
 
   // Every action has its case, or the typecheck fails; the address may still bring one from a newer version
@@ -43,6 +47,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['created ', target];
     case 'event.updated':
       return ['changed the draft of ', target];
+    case 'event.deleted':
+      return ['deleted the draft of ', word('name')];
     case 'event.published':
       return ['put ', target, ' on sale'];
     case 'event.sales_closed':
@@ -87,6 +93,10 @@ export function whatWasDone(entry: Entry): Sentence {
       return [`could not finish checking the store. ${said('reason')}`];
     case 'event.end_said':
       return metadata.endsAt === metadata.endsAtBefore ? ['said that ', target, ' ends when we guessed'] : ['said when ', target, ' ends'];
+    case 'event.date_changed':
+      return ['moved ', target, ` from ${momentOf(said('startsAtBefore'))} to ${momentOf(said('startsAt'))}`];
+    case 'event.pass_followed':
+      return ['let ', target, ' reach one of its dates that was moved'];
     case 'event.rules_changed':
       return ['changed the age, the languages or the terms of ', target, metadata.minAgeBefore === metadata.minAge ? '' : `. Before: ${ageInWords(counted('minAgeBefore') || null)}`];
     case 'event.visit_changed':
@@ -105,6 +115,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return [`refunded ${money()} on order `, target];
     case 'booking.cancelled':
       return counted('amountMinor') > 0 ? [`gave ${money()} back for a cancelled event, order `, target] : ['took back the tickets of a cancelled event, order ', target];
+    case 'booking.returned':
+      return ['gave back order ', target, ', because the event was moved'];
     case 'refund.retried':
       return [`tried the refund of ${money()} on order `, target, ' again'];
     case 'invitation.created':
@@ -151,11 +163,15 @@ export function whatWasDone(entry: Entry): Sentence {
       return [`downloaded the orders from ${dayOf(said('from'))} to ${dayOf(said('to'))}`];
     case 'booking.created':
       return counted('totalMinor') > 0 ? [`sold ${money('totalMinor')}, order `, target] : ['gave out free tickets, order ', target];
+    case 'booking.taken_back':
+      return ['cancelled order ', target, counted('amountMinor') > 0 ? `. To give back by hand: ${money()}${isPaidBy(way) ? ` (${PAID_BY_NAMES[way]})` : ''}` : ''];
     default:
       return [action];
   }
 }
 
+/** Whoever reads it is in the office, and so is nearly every venue. */
+const momentOf = (iso: string) => (iso ? formatDayTime(iso, 'Asia/Kolkata') : '');
 const dayOf = (day: string) => (day ? formatDay(`${day}T00:00:00Z`, 'UTC') : '');
 
 function targetOf({ target }: Entry): Named {

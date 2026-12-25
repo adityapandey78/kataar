@@ -12,12 +12,15 @@ import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
 import { comingDates } from '@/modules/shows/helpers/dates';
 import { EMPTY_EVENT, leftForPass, passOf } from '@/modules/shows/helpers/event-form';
+import { SavedForm } from '@/modules/shows/pages/edit-page';
 import { EventWizard } from '@/modules/shows/pages/event-wizard';
 import { fetchDates, fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
 
 export function CreatePage() {
-  const passFor = useSearchParams().get('passFor');
+  const says = useSearchParams();
+  const [from, passFor] = [says.get('from'), says.get('passFor')];
   if (!useAccount().can('catalog.write')) return <NoAccess cannot="create events" />;
+  if (from !== null) return <SavedForm key={from} copy eventId={from} />;
   return passFor === null ? <Create /> : <CreatePass key={passFor} eventId={passFor} />;
 }
 

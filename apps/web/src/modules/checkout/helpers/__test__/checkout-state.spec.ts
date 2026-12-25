@@ -32,7 +32,8 @@ describe('checkoutState', () => {
     expect(checkoutState(hold('expired'), givenBack('late_payment'), 'open', false)).toBe('refunding');
   });
 
-  it('no longer says that the tickets are theirs once the organizer has refunded the order', () => {
+  it('no longer says that the tickets are theirs once the organizer has refunded the order, or they gave it back', () => {
+    expect(checkoutState(hold('confirmed'), givenBack('buyer_request'), 'closed', false)).toBe('cancelled');
     expect(checkoutState(hold('confirmed'), givenBack('organizer_request'), 'closed', false)).toBe('cancelled');
     expect(checkoutState(hold('confirmed'), givenBack('organizer_request', 'succeeded'), 'closed', false)).toBe('cancelled');
   });

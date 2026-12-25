@@ -132,7 +132,7 @@ export class HoldsService {
    */
   async lockForCheckout(tx: Tx, holdId: string, buyerId: string | null) {
     const hold = await lockHold(tx, holdId, buyerId);
-    const { stopped, cancelled } = await haltOf(tx, hold.eventId);
+    const { stopped, cancelled } = await haltOf(tx, hold.eventId, holdId);
     // Also for a payment that is open: whoever pays now gets it back
     if (hold.status === 'active') assertNotCancelled(cancelled);
     if (hold.checkoutId === null) {

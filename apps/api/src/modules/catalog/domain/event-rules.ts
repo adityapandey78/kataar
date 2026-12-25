@@ -167,6 +167,11 @@ export function assertCanChange(status: EventStatus): void {
   if (status !== 'draft') throw new ConflictError('event.not_draft', 'This event is no longer a draft, so this cannot be changed.');
 }
 
+/** Buyers have seen the others, and may have their address or a ticket. */
+export function assertNeverOnSale({ status, publishedAt }: { status: EventStatus; publishedAt: Date | null }): void {
+  if (status !== 'draft' || publishedAt !== null) throw new ConflictError('event.was_on_sale', 'This event has been on sale, so it cannot be deleted. You can close its sales or cancel it.');
+}
+
 /** `seen` is the version someone acts on. Without one they accept whatever is there. */
 export function assertUnchanged(version: string, seen: string | undefined): void {
   if (seen !== undefined && seen !== version) {

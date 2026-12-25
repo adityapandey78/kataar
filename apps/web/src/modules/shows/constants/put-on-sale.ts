@@ -10,7 +10,7 @@ export function putOnSale(name: string, opening: string | null, explore: Explore
   const from = opening === null ? '' : `, and buy from ${opening}`;
   if (dates > 1) {
     const words = `Put ${formatCount(dates)} dates on sale`;
-    return { title: `${words}?`, body: `Buyers can choose any of them at once${from}. Dates, venue and prices can no longer be changed. ${exploreOnSale(explore)}`, confirmLabel: words };
+    return { title: `${words}?`, body: `Buyers can choose any of them at once${from}. Venue and prices can no longer be changed, and everybody with a ticket hears of a new date. ${exploreOnSale(explore)}`, confirmLabel: words };
   }
-  return { title: `Put ${name} on sale?`, body: `Buyers can see it at once${opening === null ? ' and buy' : from}. The date, venue and prices can no longer be changed. ${exploreOnSale(explore)}`, confirmLabel: 'Put on sale' };
+  return { title: `Put ${name} on sale?`, body: `Buyers can see it at once${opening === null ? ' and buy' : from}. The venue and prices can no longer be changed, and everybody with a ticket hears of a new date. ${exploreOnSale(explore)}`, confirmLabel: 'Put on sale' };
 }

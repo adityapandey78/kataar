@@ -149,6 +149,7 @@ flowchart LR
 - Three exceptions. The first: the worker finishes what `media` begins. It writes `media_files`, `media_queue` and `video_queue`, because a picture is checked and drawn anew, and a video made anew, outside the process that sells tickets. It starts `ffmpeg` for that,
   the only other program that anything of ours starts (`worker/helpers/run-program.ts`), and tells the API through Valkey once a minute that it can.
 - The second: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
+  `queueMailToHolders` puts one there for everybody with a ticket, or with a pass for the whole series: once for each account, and once for each address that somebody left at the box office.
 - The third: the worker tells the people in `ticket_waits` that places of a sold out event came back, and notes there who has been told. It is the only one that looks, so nothing is written while tickets are held or given back.
 - **Kataar's own decisions have no route.** Whoever may decide about every organizer works on the server, with `pnpm operator`. So there is no account whose password would open all of them.
 - The diagram above, and every path these documents name, must match the code.
@@ -160,11 +161,13 @@ agents the same rules and run the checks as they work.
 
 - **Tables stay together** in `common/db/schema`. They reference each other (tickets to bookings to holds to events), so
   a schema per module would bring the loops back.
+- **`events.series_id` has no foreign key.** It is the id of the first date, and stays when that date is deleted as a draft. Whoever changes a series locks all of its rows (`SetupsService.lock`).
+- **A new date is a row in `event_moves`,** written once and never changed. Tickets, letters and the right to give a ticket back read it (`common/db/event-moves.ts`), so nobody has to be told apart by a flag.
 - **Status lists are in `packages/shared`, or `common/constants` when only the API uses them**, because a table's check constraint and the rules about it need the same list.
 - **Writing the audit log is in `common/audit`; reading it is a module.** Sign-in writes audit events and the audit route
   needs sign-in, which was a loop.
-- **Checkout is four services**: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
-  provider reports one), `RefundsService` (the money of one order goes back) and `EventRefundsService` (that of every order of a
-  cancelled event). `catalog` cancels the event and starts the last one.
+- **Checkout is five services**: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
+  provider reports one), `RefundsService` (one order goes back, with its money if Kataar has it), `ReturnsService` (a buyer asks for that
+  after a move) and `EventRefundsService` (every order of a cancelled event). `catalog` cancels the event and starts the last one.
 - **Holds and bookings are separate services.** `HoldsService` takes and gives back inventory, `BookingsService` sells it
   and takes a sale back. Both use the queries in `inventory/repositories`, so there is one place for each lock.

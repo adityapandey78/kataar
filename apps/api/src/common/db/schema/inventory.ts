@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, bigint, boolean, check, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { HOLD_STATUSES } from '@kataar/shared';
+import { HOLD_STATUSES, PAID_BY } from '@kataar/shared';
 import { SEAT_STATUSES } from '@/common/constants/inventory.js';
 import { user } from '@/common/db/schema/auth.js';
 import { events, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
@@ -156,6 +156,8 @@ export const holdGaItems = pgTable(
   ],
 );
 
+export const paidBy = pgEnum('paid_by', PAID_BY);
+
 export const bookings = pgTable(
   'bookings',
   {
@@ -170,6 +172,10 @@ export const bookings = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     // Set when the booking is refunded and its seats go back on sale.
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    // Only of a sale at the box office. The address is as somebody typed it, and nobody has shown that it is theirs
+    paidBy: paidBy('paid_by'),
+    buyerName: text('buyer_name'),
+    buyerEmail: text('buyer_email'),
   },
   (table) => [
     unique('bookings_hold_unique').on(table.holdId),

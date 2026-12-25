@@ -752,6 +752,36 @@
             "$ref": "#/components/responses/Problem"
           }
         }
+      },
+      "delete": {
+        "operationId": "events.delete",
+        "tags": [
+          "events"
+        ],
+        "summary": "Delete a draft",
+        "description": "For good, and only what was never on sale. Of a series, this date alone.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Delete a draft"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
       }
     },
     "/v1/events/{id}/dates": {
@@ -3658,7 +3688,7 @@
           "holds"
         ],
         "summary": "Sell a hold outside of Kataar",
-        "description": "For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead.",
+        "description": "For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead. Sent again, it sells nothing twice and answers the order as it was made.",
         "parameters": [
           {
             "name": "id",
@@ -3673,6 +3703,16 @@
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoxOfficeSale"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Sell a hold outside of Kataar",
@@ -4020,6 +4060,38 @@
         }
       }
     },
+    "/v1/orders/{id}/cancel": {
+      "post": {
+        "operationId": "orders.cancel",
+        "tags": [
+          "orders"
+        ],
+        "summary": "Cancel an order that was not paid through Kataar",
+        "description": "A sale at the box office, or free tickets. Its places are on sale again, and you give the money back yourself. An order paid through Kataar is refunded instead.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancel an order that was not paid through Kataar"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/orders/{id}": {
       "get": {
         "operationId": "orders.get",
@@ -4283,6 +4355,51 @@
         }
       }
     },
+    "/v1/reports/till": {
+      "get": {
+        "operationId": "reports.till",
+        "tags": [
+          "reports"
+        ],
+        "summary": "What was sold at the box office on one day, by the way it was paid",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "description": "In India. Left out: today.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was sold at the box office on one day, by the way it was paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Till"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/reports/orders.csv": {
       "get": {
         "operationId": "reports.ordersFile",
@@ -4419,6 +4536,23 @@
             "type": "string",
             "description": "ISO 4217, such as INR."
           },
+          "paidBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cash",
+                  "upi",
+                  "card",
+                  "free"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: you did not say."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4456,10 +4590,59 @@
           "eventId",
           "totalMinor",
           "currency",
+          "paidBy",
           "createdAt",
           "seatIds",
           "generalAdmission"
         ]
+      },
+      "BoxOfficeSale": {
+        "type": "object",
+        "properties": {
+          "paidBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cash",
+                  "upi",
+                  "card",
+                  "free"
+                ],
+                "description": "How you took the money. `free` makes the order cost nothing."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyerName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyerEmail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 254,
+                "description": "Kataar sends the ticket there, and tells them when the event is moved or cancelled."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": []
       },
       "ChangedEvent": {
         "type": "object",
@@ -5299,7 +5482,8 @@
                   "enum": [
                     "late_payment",
                     "duplicate_payment",
-                    "organizer_request"
+                    "organizer_request",
+                    "buyer_request"
                   ]
                 },
                 "status": {
@@ -7307,7 +7491,14 @@
                     "type": "string"
                   },
                   "email": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -7319,7 +7510,39 @@
                 "type": "null"
               }
             ],
-            "description": "Null when you placed it yourself."
+            "description": "Null when nobody asked at the box office."
+          },
+          "boxOffice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "paidBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "cash",
+                          "upi",
+                          "card",
+                          "free"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "paidBy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when you sold it yourself, and not the store."
           },
           "tickets": {
             "type": "integer"
@@ -7481,7 +7704,8 @@
                   "enum": [
                     "late_payment",
                     "duplicate_payment",
-                    "organizer_request"
+                    "organizer_request",
+                    "buyer_request"
                   ]
                 },
                 "status": {
@@ -7540,6 +7764,7 @@
           "createdAt",
           "event",
           "buyer",
+          "boxOffice",
           "tickets",
           "totalMinor",
           "bookingFeeMinor",
@@ -7619,7 +7844,14 @@
                     "type": "string"
                   },
                   "email": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -7631,7 +7863,39 @@
                 "type": "null"
               }
             ],
-            "description": "Null when you placed it yourself."
+            "description": "Null when nobody asked at the box office."
+          },
+          "boxOffice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "paidBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "cash",
+                          "upi",
+                          "card",
+                          "free"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "paidBy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when you sold it yourself, and not the store."
           },
           "tickets": {
             "type": "integer"
@@ -7671,6 +7935,7 @@
           "createdAt",
           "event",
           "buyer",
+          "boxOffice",
           "tickets",
           "totalMinor",
           "bookingFeeMinor",
@@ -8351,6 +8616,71 @@
           "url",
           "stillUrl",
           "words"
+        ]
+      },
+      "Till": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "ways": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "paidBy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "cash",
+                        "upi",
+                        "card",
+                        "free"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null: nobody said."
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "ISO 4217, such as INR."
+                },
+                "orders": {
+                  "type": "integer",
+                  "description": "Sold that day, whatever has become of them."
+                },
+                "tickets": {
+                  "type": "integer"
+                },
+                "soldMinor": {
+                  "type": "integer",
+                  "description": "In the currency's smallest unit, such as paise."
+                },
+                "returnedMinor": {
+                  "type": "integer",
+                  "description": "Given back that day, also for older orders."
+                }
+              },
+              "required": [
+                "paidBy",
+                "currency",
+                "orders",
+                "tickets",
+                "soldMinor",
+                "returnedMinor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "day",
+          "ways"
         ]
       },
       "Venue": {

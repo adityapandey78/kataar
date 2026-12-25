@@ -32,6 +32,15 @@ export interface RefundOrder {
   attempt?: number;
 }
 
+export interface PaidOrder {
+  bookingId: string;
+  /** Null: free, or paid to the organizer. */
+  checkoutId: string | null;
+}
+
+/** Who takes an order back, and what that is called in the activity. */
+type By = Pick<AuditEventInput, 'actor' | 'action'> & { reason?: RefundReason };
+
 const workflowIdOf = ({ provider, providerPaymentId, attempt = 1 }: RefundOrder) => `refund:${provider}:${refundRef(providerPaymentId, attempt)}`;
 
 /** What the provider said to a refund request. A refusal is an answer, not an error: only a person tries again. */
@@ -66,8 +75,19 @@ export class RefundsService {
     if (refundOrder) await this.start(refundOrder);
   }
 
-  /** The part of it that is written down, once, inside the caller's transaction. Answers the refund to start after that, or null when the money has arrived already. */
-  async giveBack(tx: Tx, orgId: string, checkoutId: string, by: Pick<AuditEventInput, 'actor' | 'action'>): Promise<RefundOrder | null> {
+  /**
+   * Takes one order back, once, inside the caller's transaction. What was not paid through Kataar has no money here to send, so it only frees
+   * its places. Answers the refund to start after that, if there is one.
+   */
+  async takeBack(tx: Tx, orgId: string, { bookingId, checkoutId }: PaidOrder, by: By): Promise<RefundOrder | null> {
+    if (checkoutId !== null) return this.giveBack(tx, orgId, checkoutId, by);
+    const { actor, action } = by;
+    if (await this.bookingsService.cancelBooking(tx, bookingId)) await this.audit.record(tx, orgId, { actor, action, target: { type: 'booking', id: bookingId } });
+    return null;
+  }
+
+  /** The part of a refund that is written down, once. Null when the money has arrived already. */
+  private async giveBack(tx: Tx, orgId: string, checkoutId: string, { reason = 'organizer_request', ...by }: By): Promise<RefundOrder | null> {
     const [checkout] = await tx
       .select({
         status: checkouts.status,
@@ -89,7 +109,7 @@ export class RefundsService {
       providerPaymentId: checkout.providerPaymentId,
       amountMinor: checkout.amountMinor,
       currency: checkout.currency,
-      reason: 'organizer_request',
+      reason,
     };
     switch (checkout.status) {
       case 'completed':
@@ -229,7 +249,8 @@ export class RefundsService {
       case 'duplicate_payment':
         await postEntry(tx, { ...entry, kind: 'payment_to_refund', postings: paymentToRefundPostings(order.amountMinor) });
         break;
-      case 'organizer_request': {
+      case 'organizer_request':
+      case 'buyer_request': {
         const [sold] = await tx
           .select({ feeBps: checkouts.feeBps, bookingId: bookings.id, totalMinor: bookings.totalMinor })
           .from(checkouts)

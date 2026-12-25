@@ -46,7 +46,7 @@ function Asked({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> 
   return (
     <Panel title={`Cancel ${what}`}>
       <div className="border-t border-line pt-4">
-        <p className="max-w-xl text-mute">{`Sales and tickets end at once. Everybody with an account and a ticket for ${what} gets an email, and whoever paid for it through Kataar gets all of it back.`}</p>
+        <p className="max-w-xl text-mute">{`Sales and tickets end at once. Everybody with a ticket whom we can write to gets an email, and whoever paid for it through Kataar gets all of it back.`}</p>
         {error && !data && <LoadError onRetry={reload}>{error}</LoadError>}
         {data && !passFirst && (
           <ConfirmButton danger icon={<Cross />} {...askToCancel(show, data)} keep="Keep it" onAsk={reload} onConfirm={cancel} says={eventCancelled(show.name)}>
@@ -114,12 +114,12 @@ function Progress({ eventId }: { eventId: string }) {
   );
 }
 
-/** Cash and the like: nobody but the organizer can give it back, and we have no address to write to. */
+/** Cash and the like: nobody but the organizer can give it back. */
 function Outside({ eventId, outside: { count, totalMinor, currency, orders } }: { eventId: string; outside: Cancellation['outside'] }) {
   const money = (minor: number) => formatMoney(minor, currency ?? 'INR');
   return (
     <Panel title="You give this back yourself" aside={money(totalMinor)}>
-      <p className="mb-3 max-w-xl text-mute">{plural(count, 'order')} not paid through Kataar. We have not written to these buyers, unless they have an account.</p>
+      <p className="mb-3 max-w-xl text-mute">{plural(count, 'order')} not paid through Kataar. We have written to those with an account, and to those who left an address at the box office.</p>
       <Rows>
         {orders.map(({ id, reference, tickets, totalMinor: paid }) => (
           <Row

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, eq, isNotNull, isNull, lte, not, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, isNull, lt, lte, not, or, type SQL, sql } from 'drizzle-orm';
+import { returnBy } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { paidFor } from '@/common/db/booking-payment.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
@@ -7,7 +8,7 @@ import { isCancelled } from '@/common/db/event-times.js';
 import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
 import { ticketsInHold, waiting } from '@/common/db/hold-size.js';
-import { bookings, checkouts, eventGreetings, eventPeople, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, ticketWaits, user, venues } from '@/common/db/schema/index.js';
+import { bookings, checkouts, eventGreetings, eventMoves, eventPeople, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, ticketWaits, user, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
@@ -97,7 +98,7 @@ export class MailSender {
   }
 
   private async look(tx: Tx, queued: Queued): Promise<Told | null> {
-    const { kind, orgId, eventId, userId, reportId } = queued;
+    const { kind, orgId, eventId, userId, reportId, moveId } = queued;
     const [store] = await tx.select({ name: organization.name, slug: organization.slug }).from(organization).where(eq(organization.id, orgId));
     if (!store) return null;
     const [seller] = await tx.select({ legalName: organizerProfiles.legalName, phone: organizerProfiles.phone, email: organizerProfiles.email }).from(organizerProfiles);
@@ -111,6 +112,8 @@ export class MailSender {
               name: events.name,
               type: events.type,
               startsAt: events.startsAt,
+              endsAt: events.endsAt,
+              doorsAt: events.doorsAt,
               timezone: venues.timezone,
               venue: venues.name,
               onSale: sql<boolean>`${events.status} = 'on_sale'`,
@@ -124,10 +127,24 @@ export class MailSender {
     const videos = reportId === null || eventId === null ? { ofEvent: false, greetings: [] } : await videosOf(tx, eventId);
     const [report] = reportId === null ? [] : await tx.select().from(eventReports).where(eq(eventReports.id, reportId));
     const about = userId === null || eventId === null ? null : { eventId, userId };
-    const holder = about && (await ticketsFor(tx, about));
+    const theirs = ordersOf(queued);
+    const holder = event && theirs ? await ticketsFor(tx, theirs, eq(holds.eventId, event.id)) : null;
+    const hasPass = event !== undefined && theirs !== null && (await ticketsFor(tx, theirs, isPassFor(event.id))) !== null;
+    const move = event && theirs && moveId !== null ? await this.moveFor(tx, moveId, event, theirs) : null;
     const waiter = about && kind === 'waiter.places_back' ? await this.placesFor(tx, about, queued.tries === 1) : null;
     // Strangers and organizers chose these words, and beside them stand links and commands of ours
-    return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, videos: { ...videos, greetings: videos.greetings.map(plain) }, holder, waiter, report: report ? plain(report) : null };
+    return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, videos: { ...videos, greetings: videos.greetings.map(plain) }, holder, hasAccount: userId !== null, hasPass, move, waiter, report: report ? plain(report) : null };
+  }
+
+  private async moveFor(tx: Tx, moveId: string, event: { id: string; startsAt: Date }, theirs: SQL): Promise<Told['move']> {
+    const [move] = await tx.select({ startsAtBefore: eventMoves.startsAtBefore, movedAt: eventMoves.movedAt }).from(eventMoves).where(eq(eventMoves.id, moveId));
+    if (!move) return null;
+    const { startsAtBefore, movedAt } = move;
+    const until = returnBy(movedAt, event.startsAt);
+    const before = and(eq(holds.eventId, event.id), lt(holds.id, moveId));
+    // As `assertMayReturn` has it, and it takes an account
+    const canGoBack = and(before, isNotNull(holds.buyerId), or(isNotNull(checkouts.id), eq(bookings.totalMinor, 0)));
+    return { startsAtBefore, returnBy: until, holder: await ticketsFor(tx, theirs, before), returnable: this.clock.now() < until ? await ticketsFor(tx, theirs, canGoBack) : null };
   }
 
   /**
@@ -160,7 +177,7 @@ export class MailSender {
 }
 
 /** Who it goes to, and who hears an answer to it. */
-async function addresses(tx: Tx, { kind, orgId, userId }: Queued, { report }: Told, us: string): Promise<[to: string | null, replyTo: string | null]> {
+async function addresses(tx: Tx, { kind, orgId, userId, bookingId }: Queued, { report }: Told, us: string): Promise<[to: string | null, replyTo: string | null]> {
   const [whom] = kind.split('.');
   switch (whom) {
     case 'kataar':
@@ -170,7 +187,8 @@ async function addresses(tx: Tx, { kind, orgId, userId }: Queued, { report }: To
     case 'holder':
     case 'waiter': {
       const [person] = userId === null ? [] : await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
-      return [person?.email ?? null, us];
+      const [typed] = bookingId === null ? [] : await tx.select({ email: bookings.buyerEmail }).from(bookings).where(eq(bookings.id, bookingId));
+      return [person?.email ?? typed?.email ?? null, us];
     }
     default: {
       const owners = await tx.select({ email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(and(eq(member.organizationId, orgId), eq(member.role, 'owner')));
@@ -186,13 +204,27 @@ async function videosOf(tx: Tx, eventId: string): Promise<Told['videos']> {
   return { ofEvent: event.videoId !== null, greetings };
 }
 
-/** Null for somebody who has none left. The money is all that they paid, booking fee included. */
-async function ticketsFor(tx: Tx, { eventId, userId }: About): Promise<Told['holder']> {
+/** Of an account, or of everybody at the box office who left the address of this booking. */
+function ordersOf({ userId, bookingId }: Queued): SQL | null {
+  if (userId !== null) return eq(holds.buyerId, userId);
+  if (bookingId === null) return null;
+  return sql`${holds.buyerId} is null and lower(${bookings.buyerEmail}) = (select lower(told.buyer_email) from ${bookings} told where told.id = ${bookingId})`;
+}
+
+/** Of the orders for a pass that lets people in on this date too. */
+const isPassFor = (eventId: string): SQL => sql`${holds.eventId} in (select pass.id from ${events} pass join ${events} date on date.series_id = pass.series_id where date.id = ${eventId} and pass.is_pass and pass.cancelled_at is null)`;
+
+/**
+ * Null for somebody who has none left. What went back because the event is cancelled counts as theirs. The money is all that they paid,
+ * booking fee included.
+ */
+async function ticketsFor(tx: Tx, theirs: SQL, which: SQL | undefined): Promise<Told['holder']> {
   const [has] = await tx
     .select({ tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number), totalMinor: sql<number>`sum(coalesce(${checkouts.amountMinor}, ${bookings.totalMinor}))`.mapWith(Number), currency: sql<string>`min(${bookings.currency})` })
     .from(holds)
     .innerJoin(bookings, eq(bookings.holdId, holds.id))
+    .innerJoin(events, eq(events.id, holds.eventId))
     .leftJoin(checkouts, paidFor)
-    .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), isNull(bookings.cancelledAt)));
+    .where(and(which, theirs, or(isNull(bookings.cancelledAt), gte(bookings.cancelledAt, events.cancelledAt))));
   return has && has.tickets > 0 ? has : null;
 }

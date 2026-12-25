@@ -15,6 +15,7 @@ const booking: EmailedBooking = {
   paidMinor: 621_032,
   bookingFeeMinor: 21_232,
   isEventOff: false,
+  isGivenBack: false,
   currency: 'INR',
   paidTo: 'kataar',
   tickets: [
@@ -25,6 +26,7 @@ const booking: EmailedBooking = {
   ],
   ticketsUrl: 'https://kataar.test/rang/tickets',
   calendarUrl: 'https://kataar.test/rang/events/e1/calendar.ics',
+  reference: null,
 };
 
 describe('bookingEmail', () => {
@@ -102,7 +104,32 @@ describe('bookingEmail', () => {
     expect(text).not.toContain(booking.ticketsUrl);
   });
 
+  it('tells who has given tickets back that it worked, and accuses nobody of a refund', () => {
+    const { subject, text } = bookingEmail('booking.cancelled', { ...booking, isGivenBack: true });
+    expect(subject).toBe('You gave back your tickets for Opening Night');
+    expect(text).toContain('₹6,210.32 is on its way back');
+    expect(text).not.toContain('Rang Concerts has refunded');
+  });
+
+  it('sends no money back for free tickets', () => {
+    const { subject, text } = bookingEmail('booking.cancelled', { ...booking, paidMinor: 0, bookingFeeMinor: 0, paidTo: null });
+    expect(subject).toBe('Your order for Opening Night is cancelled');
+    expect(text).toContain('Your tickets were free, so there is no money to send back.');
+    expect(text).not.toContain('₹');
+  });
+
   it('shows currencies without decimals correctly', () => {
     expect(bookingEmail('booking.confirmed', { ...booking, paidMinor: 5000, bookingFeeMinor: 0, currency: 'JPY' }).text).toMatch(/5,000/);
+  });
+
+  it('gives whoever bought at the box office a number to say at the door, and sends them back there for their money', () => {
+    const atTheDoor: EmailedBooking = { ...booking, paidMinor: 599_800, bookingFeeMinor: 0, paidTo: 'organizer', reference: '7F3A91C2' };
+    const { text } = bookingEmail('booking.confirmed', atTheDoor);
+    expect(text).toContain('Your order number: 7F3A91C2');
+    // They have no account to open that page with
+    expect(text).not.toContain(booking.ticketsUrl);
+    const cancelled = bookingEmail('booking.cancelled', atTheDoor).text;
+    expect(cancelled).toContain('You paid Rang Concerts directly, so please ask them for your ₹5,998.00 back.');
+    expect(cancelled).not.toContain('Banks');
   });
 });

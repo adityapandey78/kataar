@@ -313,6 +313,19 @@ describe('waiting room', () => {
     expect((await passFor(show)).json()).toMatchObject({ statusCode: 409, code: 'hold.sales_ended' });
   });
 
+  it('keeps the room of an event that was moved, past its old start, and tells the gate the new one at once', async () => {
+    const show = await withRoom({ startsAt: inHours(1) });
+    await passFor(show);
+    await valkey.set(reporter(show), '1', 'PX', 60_000); // the next report was a minute away
+    const startsAt = inHours(5);
+    expect((await organizer.owner.request('PUT', `/v1/events/${show.event.id}/date`, { body: { startsAt } })).statusCode).toBe(200);
+    expect(await reported(show)).toMatchObject({ status: 'on_sale', startsAt: Date.parse(startsAt) });
+    t.clock.advance(2 * HOUR);
+    await expectReport(show, { status: 'on_sale', placesLeft: 310 });
+    expect((await passFor(show)).statusCode).toBe(201);
+    expect((await hold(show, await sign(show.event.id))).statusCode).toBe(201);
+  });
+
   it('reports again and again by itself while sales are open, and rarely before', async () => {
     const show = await withRoom();
     const later = await withRoom({ salesOpenAt: inHours(1) });

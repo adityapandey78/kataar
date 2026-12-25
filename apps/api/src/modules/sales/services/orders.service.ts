@@ -1,17 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, exists, inArray, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
-import { type OrderList, type OrderRow, type OrderStatus, type OrderView, REFERENCE_LENGTH } from '@kataar/shared';
+import { type OrderList, type OrderRow, type OrderStatus, type OrderView } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
+import { reference } from '@/common/db/reference.js';
 import { bookings, checkouts, events, holds, refunds, tickets, ticketTypes, user, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { OrdersQueryDto } from '@/modules/sales/dto/list-query.dto.js';
-import { saleSplit } from '@/modules/sales/services/receipts.js';
-
-export const reference = sql<string>`upper(right(${holds.id}::text, ${sql.raw(String(REFERENCE_LENGTH))}))`;
+import { atBoxOffice, saleSplit } from '@/modules/sales/services/receipts.js';
 
 const status = sql<OrderStatus>`case when ${checkouts.status} = 'refunding' then 'refunding' when ${checkouts.status} = 'refunded' then 'refunded' when ${bookings.cancelledAt} is not null then 'cancelled' else 'sold' end`;
 
@@ -61,7 +60,7 @@ interface Wanted {
   limit: number;
 }
 
-export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Promise<FoundOrder[]> {
+export async function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Promise<FoundOrder[]> {
   const sold = tx
     .select({ holdId: bookings.holdId })
     .from(bookings)
@@ -85,7 +84,7 @@ export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Pr
     void paidForNothing.orderBy(desc(checkouts.holdId)).limit(limit);
   }
   const orders = unionAll(sold, paidForNothing).as('orders');
-  return tx
+  const rows = await tx
     .select({
       id: holds.id,
       reference,
@@ -93,7 +92,10 @@ export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Pr
       refundRefused: exists(refusedRefund(tx)).mapWith(Boolean) as SQL<boolean>,
       createdAt: placedAt.mapWith(holds.createdAt),
       event: { id: events.id, name: events.name, startsAt: events.startsAt, timezone: venues.timezone, cancelled: isCancelled },
-      buyer: { name: user.name, email: user.email },
+      buyerName: sql<string | null>`coalesce(${user.name}, ${bookings.buyerName})`,
+      buyerEmail: sql<string | null>`coalesce(${user.email}, ${bookings.buyerEmail})`,
+      isBoxOffice: atBoxOffice.mapWith(Boolean) as SQL<boolean>,
+      paidBy: bookings.paidBy,
       tickets: sql<number>`(select count(*)::int from ${tickets} where ${tickets.bookingId} = ${bookings.id})`,
       totalMinor: holds.totalMinor,
       bookingFeeMinor: sql<number>`coalesce(${checkouts.amountMinor} - ${holds.totalMinor}, 0)`.mapWith(Number),
@@ -113,6 +115,11 @@ export function orderRows(tx: Tx, { eventId, before, where, limit }: Wanted): Pr
     .where(where)
     .orderBy(desc(orders.holdId))
     .limit(limit);
+  return rows.map(({ buyerName, buyerEmail, isBoxOffice, paidBy, ...order }) => ({
+    ...order,
+    buyer: buyerName === null && buyerEmail === null ? null : { name: buyerName ?? '', email: buyerEmail },
+    boxOffice: isBoxOffice ? { paidBy } : null,
+  }));
 }
 
 export const refusedRefund = (tx: Tx) =>
@@ -127,7 +134,7 @@ function matching(tx: Tx, { status: wanted, refundRefused, q }: Pick<OrdersQuery
     wanted === undefined ? undefined : eq(status, wanted),
     refundRefused === 'true' ? exists(refusedRefund(tx)) : undefined,
     // `position` and not `like`, so that % and _ are only themselves
-    text ? or(sql`position(lower(${text}) in lower(${user.email})) > 0`, eq(reference, text.toUpperCase())) : undefined,
+    text ? or(sql`position(lower(${text}) in lower(coalesce(${user.email}, ${bookings.buyerEmail}))) > 0`, eq(reference, text.toUpperCase())) : undefined,
   );
 }
 
@@ -138,7 +145,8 @@ function ticketLines(tx: Tx, holdId: string): Promise<OrderView['lines']> {
       section: venueSections.name,
       seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
       ticketType: ticketTypes.name,
-      priceMinor: ticketTypes.priceMinor,
+      // What was given away cost nothing, whatever stands on the price list
+      priceMinor: sql<number>`case when ${bookings.paidBy} = 'free' then 0 else ${ticketTypes.priceMinor} end`.mapWith(Number),
       cancelled: sql<boolean>`${tickets.cancelledAt} is not null`,
     })
     .from(bookings)

@@ -109,6 +109,6 @@ test('an organizer reads how many of their buyers came from Explore', async ({ p
   await expect(panel).toContainText(`Buyers find it under Music and ${city}.`);
   await expect(panel).toContainText('1 of 2 tickets sold began on Explore.');
   await theirs.goto('/dashboard/shows');
-  await expect(theirs.getByRole('link', { name: new RegExp(show.name) })).toContainText('On Explore');
+  await expect(theirs.getByRole('link', { name: new RegExp(`^${show.name}`) })).toContainText('On Explore');
   await theirs.close();
 });

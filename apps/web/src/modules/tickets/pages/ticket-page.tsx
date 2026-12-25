@@ -76,6 +76,9 @@ export function TicketPage({ storeSlug, ticketId }: { storeSlug: string; ticketI
     <TicketScreen
       storeSlug={storeSlug}
       ticket={ticket}
+      order={wallet.tickets!.filter(({ bookingId }) => bookingId === ticket.bookingId)}
+      now={now}
+      onReturned={wallet.reload}
       over={over}
       qr={qr}
       changesIn={shown ? secondsUntil(shown.validUntil, now) : 0}

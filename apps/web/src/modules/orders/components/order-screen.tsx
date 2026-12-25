@@ -1,18 +1,20 @@
 'use client';
 import type { ReactNode } from 'react';
 import { Button } from '@/common/components/button';
+import { CancelOrder } from '@/common/components/cancel-order';
 import { Help } from '@/common/components/controls';
 import { CopyButton } from '@/common/components/copy-button';
 import { Return } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
+import { PrintTickets } from '@/common/components/print-tickets';
 import { ABOUT_MONEY } from '@/common/components/receipt';
 import { Strokes } from '@/common/components/strokes';
 import { BackLink, ConfirmButton } from '@/common/components/text-button';
 import { BlankTicket, placeOf, sectionOf, TicketObject } from '@/common/components/ticket';
 import { formatMoney, formatPrice, plural } from '@/common/helpers/format';
-import { orderStatus, PROVIDERS, REFUND_REASON_NAMES, REFUND_STATUS_NAMES } from '@/common/helpers/order-words';
+import { orderStatus, PAID_BY_NAMES, PROVIDERS, REFUND_REASON_NAMES, REFUND_STATUS_NAMES } from '@/common/helpers/order-words';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
@@ -64,14 +66,17 @@ interface Props {
   order: OrderDetails;
   mayRefund: boolean;
   mayRetry: boolean;
+  /** Of an order that was not paid through Kataar. */
+  mayCancel: boolean;
   /** Shown when the order could not be read again. */
   outdated: ReactNode;
   onRefund(): Promise<unknown>;
   /** Sends what was refused once more. */
   onRetry(): Promise<unknown>;
+  onCancelled(): unknown;
 }
 
-export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, onRetry }: Props) {
+export function OrderScreen({ order, mayRefund, mayRetry, mayCancel, outdated, onRefund, onRetry, onCancelled }: Props) {
   const { account } = useAccount();
   const { event, buyer, lines, totalMinor, bookingFeeMinor, currency, refunds } = order;
   // A buyer gets back all that they paid
@@ -87,8 +92,8 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
             <h1 className={NAME}>{buyer ? buyer.name || `Order ${order.reference}` : 'Box office'}</h1>
             {buyer && (
               <p className="mt-4 flex flex-wrap items-center gap-x-5 text-lg">
-                <span className="break-all">{buyer.email}</span>
-                <CopyButton value={buyer.email} label={`Copy email: ${buyer.email}`} />
+                <span className="break-all">{buyer.email ?? 'No email'}</span>
+                {buyer.email && <CopyButton value={buyer.email} label={`Copy email: ${buyer.email}`} />}
               </p>
             )}
             <p className="figures text-mute">
@@ -116,6 +121,12 @@ export function OrderScreen({ order, mayRefund, mayRetry, outdated, onRefund, on
                   >
                     {`Refund ${paid}`}
                   </ConfirmButton>
+                </div>
+              )}
+              {(mayCancel || order.boxOffice) && order.status === 'sold' && (
+                <div className="flex flex-wrap items-center gap-x-6">
+                  {mayCancel && <CancelOrder order={order} raised onDone={onCancelled} />}
+                  {order.boxOffice && <PrintTickets orderId={order.id} reference={order.reference} />}
                 </div>
               )}
             </div>
@@ -200,11 +211,16 @@ function Refused({ order, onRetry }: { order: OrderDetails; onRetry: Props['onRe
 
 const Sentence = ({ children }: { children: ReactNode }) => <p className="max-w-xl text-lg leading-snug">{children}</p>;
 
-function Payment({ order: { payment, totalMinor, bookingFeeMinor, currency, status, lines } }: { order: OrderDetails }) {
+function outsideInWords(totalMinor: number, boxOffice: OrderDetails['boxOffice']): string {
+  if (totalMinor === 0) return boxOffice ? 'Given away at the box office' : 'Free tickets, no payment';
+  return boxOffice?.paidBy ? `Paid at the box office: ${PAID_BY_NAMES[boxOffice.paidBy]}` : "Sold outside Kataar's payments";
+}
+
+function Payment({ order: { payment, boxOffice, totalMinor, bookingFeeMinor, currency, status, lines } }: { order: OrderDetails }) {
   if (!payment) {
     return (
       <Panel title="Payment">
-        <p className="border-t border-line pt-4">{totalMinor === 0 ? 'Free tickets, no payment' : "Sold outside Kataar's payments"}</p>
+        <p className="border-t border-line pt-4">{outsideInWords(totalMinor, boxOffice)}</p>
       </Panel>
     );
   }

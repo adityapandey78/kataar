@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { AddDatesDto, ChangeDateDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
@@ -11,6 +11,7 @@ import { VisitDto } from '@/modules/catalog/dto/visit.dto.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
+import { MovesService } from '@/modules/catalog/services/moves.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 
 @Controller('v1/events')
@@ -22,6 +23,7 @@ export class EventsController {
     private readonly videos: EventVideosService,
     private readonly people: PeopleService,
     private readonly cancellations: CancellationsService,
+    private readonly moves: MovesService,
   ) {}
 
   @Post()
@@ -37,6 +39,13 @@ export class EventsController {
   @Put(':id')
   change(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeEventDto) {
     return this.events.change(principal, id, body, dates);
+  }
+
+  /** Drafts only. */
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<void> {
+    return this.events.remove(principal, id);
   }
 
   /** The same event on more dates, as drafts. */
@@ -68,6 +77,12 @@ export class EventsController {
   @HttpCode(202)
   cancel(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     return this.cancellations.cancel(principal, id);
+  }
+
+  /** Of what is on sale. Everybody with a ticket is written to, and can give it back. */
+  @Put(':id/date')
+  changeDate(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeDateDto) {
+    return this.moves.move(principal, id, body);
   }
 
   /** Until sales have opened. */

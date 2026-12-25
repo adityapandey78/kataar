@@ -10,3 +10,5 @@ export const getStoreHome = (storeSlug: string) => api<Json<StoreHome>>('GET', `
 
 /** `code` is from the mail, so nobody has to be signed in. */
 export const stopWaiting = (code: string) => api<void>('POST', '/v1/account/waits/stop', { code });
+/** All tickets of one order, after its event was moved. Safe to send twice. */
+export const giveBack = (storeSlug: string, bookingId: string) => api('POST', `/v1/store/${storeSlug}/bookings/${bookingId}/return`);

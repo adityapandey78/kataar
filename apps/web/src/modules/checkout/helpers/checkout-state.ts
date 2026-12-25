@@ -15,7 +15,7 @@ function stateOf(hold: Hold, checkout: Checkout | null, payment: PaymentWindow):
     case 'refunding':
     case 'refunded':
       // A hold that was sold stays confirmed after a refund, so it cannot tell
-      return checkout.refunds.some(({ reason }) => reason === 'organizer_request') ? 'cancelled' : 'refunding';
+      return checkout.refunds.some(({ reason }) => reason === 'organizer_request' || reason === 'buyer_request') ? 'cancelled' : 'refunding';
     case 'expired':
     case 'opening':
     case 'awaiting_payment':

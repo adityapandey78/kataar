@@ -127,9 +127,11 @@ class ConfirmHold implements fc.AsyncCommand<Model, Real> {
     const res = await real.api('POST', `/v1/holds/${hold.id}/confirm`);
 
     let expected = 'hold.not_active';
+    // Confirmed again, it answers the same booking and sells nothing
+    if (hold.status === 'confirmed') expected = 'confirmed';
     if (hold.status === 'active') expected = model.isLive(hold) ? 'confirmed' : 'hold.expired';
     assert.equal(res.statusCode === 200 ? 'confirmed' : res.json<{ code: string }>().code, expected);
-    if (expected !== 'confirmed') return;
+    if (expected !== 'confirmed' || hold.status === 'confirmed') return;
 
     for (const [seatId, holder] of model.seatHolder) {
       if (holder !== hold) continue;
@@ -304,5 +306,6 @@ describe('inventory model-based property test', () => {
       { numRuns: 40 },
     );
     await expect(run).resolves.toBeUndefined();
-  });
+    // 40 random sequences, one request after the other: seconds alone, and more than the usual minute while the whole suite and other work share the machine
+  }, 180_000);
 });

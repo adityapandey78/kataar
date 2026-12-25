@@ -87,7 +87,7 @@ test('an event is cancelled whose tickets were sold at the box office, and the o
 
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await page.getByRole('button', { name: 'Cancel this event' }).click();
-  await expect(page.getByRole('alertdialog')).toContainText(/Nobody has a ticket with an account yet\. ₹[\d,]+ of 1 order was not paid through Kataar, so you give that back yourself\. This cannot be undone\./);
+  await expect(page.getByRole('alertdialog')).toContainText(/Nobody whom we can write to has a ticket\. ₹[\d,]+ of 1 order was not paid through Kataar, so you give that back yourself\. This cannot be undone\./);
   await page.keyboard.press('Escape');
   await cancel(page, 'Cancel this event', `Cancel ${show.name}?`);
   await expect(page.getByText('Nobody had paid through Kataar, so there is no money to send back.')).toBeVisible();

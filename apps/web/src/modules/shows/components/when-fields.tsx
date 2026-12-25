@@ -21,7 +21,7 @@ const PAIR = 'grid items-start gap-5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)
 interface Props extends StepProps {
   form: TimesForm;
   hourCycle: HourCycle;
-  /** It is part of a series already: one of its dates, or the pass for all of them. */
+  /** It is part of a series already: one of its dates, or the pass for all of them. Or it is on sale, and is only moved. */
   inSeries: boolean;
 }
 

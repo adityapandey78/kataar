@@ -2,6 +2,7 @@
 export * from './constants/access.ts';
 export * from './constants/account.ts';
 export * from './constants/audit.ts';
+export * from './constants/box-office.ts';
 export * from './constants/checkout.ts';
 export * from './constants/waiting-room.ts';
 export * from './constants/webhooks.ts';

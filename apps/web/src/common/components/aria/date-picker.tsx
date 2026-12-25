@@ -17,7 +17,7 @@ interface PickerProps extends DropLabels, Limits {
 const dated = (day: string | undefined) => (day ? parseDate(day) : undefined);
 
 /** What both calendars share. They open at the day that is chosen, or at today, which is where the events are, whatever the device says. */
-const usual = ({ min, max }: Limits, chosen: string | undefined) => ({ firstDayOfWeek: 'mon', minValue: dated(min), maxValue: dated(max), defaultFocusedValue: parseDate(chosen ?? clampDay(todayIn(), { min, max })), autoFocus: true }) as const;
+const usual = ({ min, max }: Limits, chosen = todayIn()) => ({ firstDayOfWeek: 'mon', minValue: dated(min), maxValue: dated(max), defaultFocusedValue: parseDate(clampDay(chosen, { min, max })), autoFocus: true }) as const;
 
 /** One day, as 'YYYY-MM-DD'. */
 export function DatePicker({ value, min, max, onChange, ...rest }: PickerProps & { value: string | null; onChange(day: string): void }) {

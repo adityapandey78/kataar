@@ -108,6 +108,28 @@ export class ChangeEndDto {
   endsAt!: string;
 }
 
+/** Not the venue: other seats would be other tickets. */
+export class ChangeDateDto {
+  @IsMoment()
+  startsAt!: string;
+
+  /** Left out: as long after the start as before. */
+  @ValidateIf((_, value) => value !== undefined)
+  @IsMoment()
+  endsAt?: string;
+
+  /** Left out: as long before the start as before. Null: no longer said. */
+  @IsOptional()
+  @IsMoment()
+  doorsAt?: string | null;
+
+  /** The `version` of the event as it was seen. Left out: whatever is saved now. */
+  @IsOptional()
+  @IsString()
+  @Length(1, 64)
+  version?: string;
+}
+
 export class ChangeOpeningDto {
   /** Null: at once. */
   @ValidateIf((body: ChangeOpeningDto) => body.salesOpenAt !== null)

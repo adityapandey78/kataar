@@ -1,11 +1,13 @@
 import type { KeyObject } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import type { TicketCodes, TicketView } from '@kataar/shared';
+import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
+import { returnBy, type TicketCodes, type TicketView } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
+import { paidFor } from '@/common/db/booking-payment.js';
+import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
-import { events, tickets, ticketTypes, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import { bookings, checkouts, events, tickets, ticketTypes, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { ENV, type Env } from '@/config/env.js';
@@ -32,6 +34,7 @@ export class TicketsService {
   // ponytail: the latest 200 tickets, no paging; add a cursor when a buyer owns more in one store.
   wallet(orgId: string, ownerId: string): Promise<{ tickets: TicketView[] }> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
+      const moves = movesSince(tickets.eventId, bookings.holdId);
       const rows = await tx
         .select({
           id: tickets.id,
@@ -43,8 +46,15 @@ export class TicketsService {
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
           event: eventOfTicket,
           gate: { name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note },
+          boughtFor: moves.boughtFor.mapWith(events.startsAt) as SQL<Date | null>,
+          movedAt: moves.lastAt.mapWith(events.startsAt) as SQL<Date | null>,
+          paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(Number),
+          currency: bookings.currency,
+          paidOutside: sql<boolean>`${checkouts.id} is null and ${bookings.totalMinor} > 0`,
         })
         .from(tickets)
+        .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
+        .leftJoin(checkouts, paidFor)
         .innerJoin(events, eq(events.id, tickets.eventId))
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(ticketTypes, eq(ticketTypes.id, tickets.ticketTypeId))
@@ -54,7 +64,12 @@ export class TicketsService {
         .where(eq(tickets.ownerId, ownerId))
         .orderBy(desc(events.startsAt), asc(events.id), asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber), asc(tickets.id))
         .limit(WALLET_SIZE);
-      return { tickets: rows };
+      return {
+        tickets: rows.map(({ boughtFor, movedAt, paidMinor, currency, paidOutside, ...ticket }) => ({
+          ...ticket,
+          moved: boughtFor && movedAt && { from: boughtFor, returnBy: paidOutside ? null : returnBy(movedAt, ticket.event.startsAt), paidMinor, currency },
+        })),
+      };
     });
   }
 

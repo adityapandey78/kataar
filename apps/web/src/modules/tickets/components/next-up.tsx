@@ -6,10 +6,11 @@ import { placeOf, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
 import { plural } from '@/common/helpers/format';
 import { Stubs } from '@/modules/tickets/components/event-tickets';
+import { MovedNotice } from '@/modules/tickets/components/moved-notice';
 import type { MyShow } from '@/common/helpers/my-shows';
 
 /** The next night out: how far away it is, and the ticket itself. */
-export function NextUp({ show: { store, event, tickets }, soon }: { show: MyShow; soon: string }) {
+export function NextUp({ show: { store, event, tickets }, soon, now, onReturned }: { show: MyShow; soon: string; now: number; onReturned(): Promise<unknown> }) {
   const first = tickets.find(({ status }) => status === 'valid')!;
   const others = tickets.filter((ticket) => ticket !== first);
   const href = `/${store.slug}/tickets/${first.id}`;
@@ -30,6 +31,9 @@ export function NextUp({ show: { store, event, tickets }, soon }: { show: MyShow
             <Code />
             Show code
           </ButtonLink>
+          <div className="mt-9 max-w-xl empty:hidden">
+            <MovedNotice storeSlug={store.slug} {...{ tickets, now, onReturned }} />
+          </div>
           {others.length > 0 && (
             <div className="mt-9 max-w-xl">
               <h3 className="mb-4 text-lg font-bold">Also for this event</h3>

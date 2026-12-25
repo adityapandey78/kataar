@@ -62,7 +62,7 @@ export class PayoutsService {
     return this.tenantDb.withTenant(principal.orgId, async (tx) => ({
       now: this.clock.now(),
       account: await this.accounts.view(tx),
-      upcoming: (await owedByEvent(tx)).map(({ event: { endsAt, stopped, ...event }, amountMinor }) => ({ event, amountMinor, payableAt: payableAt({ ...event, endsAt }), stopped })),
+      upcoming: (await owedByEvent(tx)).map(({ event: { overAt, stopped, ...event }, amountMinor }) => ({ event, amountMinor, payableAt: payableAt(overAt), stopped })),
       payouts: await listed(tx),
       elsewhere: await owedElsewhere(tx),
     }));
@@ -109,7 +109,7 @@ export class PayoutsService {
     const [account] = await tx.select().from(payoutAccounts).for('update');
     const now = this.clock.now();
     if (!account || !canReceive(account, now)) return;
-    const due = (await owedByEvent(tx)).filter((owed) => isDue(owed.event, now) && mayLeave(owed.event.stopped, owed.amountMinor));
+    const due = (await owedByEvent(tx)).filter((owed) => isDue(owed.event.overAt, now) && mayLeave(owed.event.stopped, owed.amountMinor));
     const payout = payoutFor(due.map(({ event, amountMinor }) => ({ eventId: event.id, amountMinor })));
     if (!payout) return;
     const { amountMinor, lines } = payout;

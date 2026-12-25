@@ -11,7 +11,7 @@ import { Stepper } from '@/modules/event/components/stepper';
 
 const FEW = 20;
 
-type Props = EventScreenProps & {
+type Props = Pick<EventScreenProps, 'event' | 'availability' | 'quantities' | 'selection' | 'busy' | 'onOpenSection' | 'onQuantity'> & {
   canChoose: boolean;
   closed: boolean;
   /** Whether it is known which places are free. For someone in the waiting room it is not. */

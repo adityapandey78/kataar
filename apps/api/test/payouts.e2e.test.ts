@@ -40,6 +40,7 @@ describe('payouts (e2e)', () => {
     const [{ id }] = (await ownerQuery<{ id: string }>("insert into payouts (org_id, provider_account_id, amount_minor, currency, created_at) values ($1, $2, $3, 'INR', now()) returning id", [organizer.orgId, accountAtRazorpay().id, amountMinor])) as [{ id: string }];
     return id;
   };
+  const move = async (eventId: string, body: object) => (await organizer.owner.request('PUT', `/v1/events/${eventId}/date`, { body })).statusCode;
   const inDays = (days: number) => new Date(store.t.clock.now().getTime() + days * DAY * 1000).toISOString();
   /** Sells two seats of an event. */
   const sellSeatsOf = async (event: PublishedEvent, provider: ProviderName = 'razorpay') => {
@@ -103,6 +104,47 @@ describe('payouts (e2e)', () => {
     await runPayouts();
     await settled('sent');
     expect(sentTo()).toMatchObject([{ amount: 2 * SHARE }]);
+  });
+
+  it('waits for the new date of an event that was moved', async () => {
+    await setUp();
+    const { eventId } = await sell(1);
+    const startsAt = inDays(8);
+    expect(await move(eventId, { startsAt })).toBe(200);
+    expect((await view()).upcoming).toMatchObject([{ event: { id: eventId, startsAt }, payableAt: new Date(Date.parse(startsAt) + 2 * DAY * 1000).toISOString() }]);
+
+    // By its old date it would be paid now
+    store.t.clock.advance(3 * DAY + 60);
+    await runPayouts();
+    expect((await view()).payouts).toEqual([]);
+    store.t.clock.advance(7 * DAY);
+    await runPayouts();
+    await settled('sent');
+    expect(sentTo()).toMatchObject([{ amount: SHARE }]);
+  });
+
+  it('pays nothing sooner for an event that is moved closer, or whose last day is moved closer', async () => {
+    await setUp();
+    const night = await sell(60);
+    const festival = await sellSeatsOf(await publishedEvent(organizer.api, smallTheatre, { startsAt: inDays(60), endsAt: inDays(63) }));
+    const [soon, overBefore, lastDay] = [inDays(2), inDays(60), inDays(63)];
+    expect(await move(night.eventId, { startsAt: soon })).toBe(200);
+    // Twice, so that the end in between is not what counts
+    expect(await move(festival.eventId, { startsAt: soon, endsAt: inDays(4) })).toBe(200);
+    expect(await move(festival.eventId, { startsAt: inDays(2.5), endsAt: inDays(2.6) })).toBe(200);
+    const due = (iso: string) => Date.parse(iso) + 2 * DAY * 1000;
+    const { upcoming } = await view();
+    expect(upcoming.map(({ event }) => event.id)).toEqual([night.eventId, festival.eventId]);
+    for (const [n, over] of [overBefore, lastDay].entries()) expect(Math.abs(Date.parse(upcoming[n]!.payableAt) - due(over))).toBeLessThan(60_000);
+
+    store.t.clock.advance(5 * DAY);
+    await runPayouts();
+    expect((await view()).payouts).toEqual([]);
+    store.t.clock.advance(57 * DAY + 600);
+    await runPayouts();
+    await settled('sent');
+    expect(sentTo()).toMatchObject([{ amount: SHARE }]);
+    expect((await view()).payouts).toMatchObject([{ events: [{ id: night.eventId }] }]);
   });
 
   it('pays several events together, and takes a late refund from the next payout', async () => {

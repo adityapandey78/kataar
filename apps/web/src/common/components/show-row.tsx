@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import type { ExploreState } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { Rows } from '@/common/components/panel';
@@ -15,11 +16,11 @@ const NAME = 'display block text-[1.625rem] !leading-[1.02] lg:text-[1.875rem]';
 const HOUSE = 'block h-6 max-lg:col-span-3 lg:h-7';
 
 /** One show in a list: its poster, its house, and what it has brought in for those who may know. */
-export function ShowRow({ show, now }: { show: Show; now: string }) {
+export function ShowRow({ show, now, action }: { show: Show; now: string; /** What can be done with it from here, beside the way to its page. */ action?: ReactNode }) {
   const { id, name, poster, venue, capacity, sold, held, sales, status } = show;
   return (
-    <li>
-      <Link href={`/dashboard/shows/${id}`} className={`poster-link row-link ${LINE}`}>
+    <li className={action ? 'flex items-center gap-x-1 lg:gap-x-4' : undefined}>
+      <Link href={`/dashboard/shows/${id}`} className={`poster-link row-link min-w-0 grow ${LINE}`}>
         <PosterPile seed={id} more={show.dates - 1}>
           <Poster seed={id} name={name} picture={poster} className="aspect-[4/5] w-full" />
         </PosterPile>
@@ -45,6 +46,7 @@ export function ShowRow({ show, now }: { show: Show; now: string }) {
           {sales && sales.grossMinor > 0 && <span className="text-mute">{formatMoney(sales.grossMinor, sales.currency)}</span>}
         </span>
       </Link>
+      {action}
     </li>
   );
 }
