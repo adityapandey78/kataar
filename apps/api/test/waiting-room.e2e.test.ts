@@ -4,12 +4,12 @@ import {
   ADMISSION_HEADER,
   ADMISSION_MS,
   noteKey,
-  readNote,
+  verifyToken,
   type RoomEvent,
   roomKeys,
   type RoomPass,
   ROOMS_KEY,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -75,7 +75,7 @@ describe('waiting room', () => {
   const passFor = ({ event }: PublishedEvent, by = buyer, store = organizer.slug) =>
     by.request('POST', `/v1/store/${store}/events/${event.id}/room-pass`);
   const sign = (eventId: string, change: object = {}) =>
-    signNote(key, {
+    signToken(key, {
       purpose: 'admission',
       eventId,
       buyerId,
@@ -138,7 +138,7 @@ describe('waiting room', () => {
       'one for another event': await sign('another-event'),
       "someone else's": await sign(id, { buyerId: 'someone-else' }),
       'one that is over': await sign(id, { until: t.clock.now().getTime() }),
-      'one signed by someone else': await signNote(
+      'one signed by someone else': await signToken(
         await noteKey('another-secret-of-32-characters-or-more'),
         {
           purpose: 'admission',
@@ -183,7 +183,9 @@ describe('waiting room', () => {
     const show = await withRoom();
     const answer = await passFor(show);
     expect(answer.statusCode).toBe(201);
-    expect(await readNote(key, 'pass', answer.json<RoomPass>().pass, t.clock.now())).toMatchObject({
+    expect(
+      await verifyToken(key, 'pass', answer.json<RoomPass>().pass, t.clock.now()),
+    ).toMatchObject({
       eventId: show.event.id,
       buyerId,
     });
@@ -203,7 +205,7 @@ describe('waiting room', () => {
     const { id } = show.event;
     const capitals = { ...show, event: { ...show.event, id: id.toUpperCase() } };
     const { pass } = (await passFor(capitals)).json<RoomPass>();
-    expect(await readNote(key, 'pass', pass, t.clock.now())).toMatchObject({ eventId: id });
+    expect(await verifyToken(key, 'pass', pass, t.clock.now())).toMatchObject({ eventId: id });
     expect(await valkey.hmget(ROOMS_KEY, id, id.toUpperCase())).toEqual([organizer.orgId, null]);
     expect((await hold(capitals, await sign(id.toUpperCase()))).json()).toMatchObject({
       statusCode: 409,

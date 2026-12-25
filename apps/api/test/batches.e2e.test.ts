@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import {
   ADMISSION_HEADER,
   ADMISSION_MS,
-  asBuyerPays,
+  toBuyerPrice,
   type DiscoveredEvent,
   type Discovery,
   type EventDetails,
@@ -13,7 +13,7 @@ import {
   noteKey,
   type OrderView,
   type ShowSales,
-  signNote,
+  signToken,
   type StoreHome,
 } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -38,7 +38,7 @@ const HOUR = 3600;
 /** No other test file has events here. */
 const CITY = 'Nashik';
 /** So many tickets at an organizer's price, as a buyer pays for them. */
-const full = (priceMinor: number, tickets = 1) => asBuyerPays(priceMinor).priceMinor * tickets;
+const full = (priceMinor: number, tickets = 1) => toBuyerPrice(priceMinor).priceMinor * tickets;
 
 interface BatchBody {
   name: string;
@@ -535,7 +535,7 @@ describe('tickets that go on sale in batches (e2e)', () => {
       }>().user.id;
       const key = await noteKey(testEnv().GATE_SECRET);
       const turnAt = async (began: number) => ({
-        [ADMISSION_HEADER]: await signNote(key, {
+        [ADMISSION_HEADER]: await signToken(key, {
           purpose: 'admission',
           eventId: id,
           buyerId,
@@ -937,8 +937,8 @@ describe('tickets that go on sale in batches (e2e)', () => {
       };
       const opensAt = (await page(id)).batches[1]!.opensAt;
       expect((await page(id)).batches).toMatchObject([
-        { name: 'Early bird', ...asBuyerPays(199_900) },
-        { name: 'Regular', ...asBuyerPays(279_900), opensAt },
+        { name: 'Early bird', ...toBuyerPrice(199_900) },
+        { name: 'Regular', ...toBuyerPrice(279_900), opensAt },
       ]);
       const [cheap, dear] = [full(199_900), full(279_900)];
       expect(await seen()).toEqual([cheap, cheap, cheap, null, null, null]);

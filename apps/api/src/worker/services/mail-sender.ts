@@ -1,14 +1,15 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { addMilliseconds } from 'date-fns';
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, not, or, type SQL, sql } from 'drizzle-orm';
-import { returnBy } from '@kataar/shared';
+import { MINUTE_MS, returnBy } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
-import { paidFor } from '@/common/db/booking-payment.js';
+import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import { DB } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { vacanciesOf } from '@/common/db/free-places.js';
-import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
-import { ticketsInHold, waiting } from '@/common/db/hold-size.js';
+import { greetingsOf, isGreetingOfPerson } from '@/common/db/greeting-of-person.js';
+import { ticketsInHold, isActiveHold } from '@/common/db/hold-size.js';
 import {
   bookings,
   checkouts,
@@ -40,12 +41,12 @@ import { retryDelayMs } from '@/worker/domain/retry.js';
 import { trustMail } from '@/worker/domain/trust-mail.js';
 import { refusalOf } from '@/worker/helpers/mail-refusal.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
-import type { Told } from '@/worker/types/domain.js';
+import type { MailContext } from '@/worker/types/domain.js';
 import type { About, MailSenderQueued } from '@/worker/types/services.js';
 
 const IDLE_MS = 1_000;
 /** Longer than a mail server may take. A worker that dies with one in hand leaves it to the next one after this. */
-const LEASE_MS = 15 * 60 * 1000;
+const LEASE_MS = 15 * MINUTE_MS;
 /** The mails about one event come one after another, and each asks whether there still are places. */
 const COUNT_GOOD_FOR_MS = 5_000;
 /** About a day and a half. */
@@ -90,7 +91,7 @@ export class MailSender {
       .for('update', { skipLocked: true });
     const [queued] = await this.db
       .update(mailQueue)
-      .set({ dueAt: this.later(LEASE_MS), tries: sql`${mailQueue.tries} + 1` })
+      .set({ dueAt: this.inFuture(LEASE_MS), tries: sql`${mailQueue.tries} + 1` })
       // Not `in`: with that, Postgres may look for the one that is due again and again, and take them all
       .where(eq(mailQueue.id, due))
       .returning();
@@ -109,7 +110,7 @@ export class MailSender {
         this.logger.warn(`Mail ${queued.id} is sent again later: ${describeError(error)}`);
         await this.db
           .update(mailQueue)
-          .set({ dueAt: this.later(retryDelayMs(tries)) })
+          .set({ dueAt: this.inFuture(retryDelayMs(tries)) })
           .where(eq(mailQueue.id, queued.id));
         return;
       }
@@ -121,7 +122,7 @@ export class MailSender {
   /** Null when there is nothing to tell any more, or nobody to tell it to. */
   private write(queued: MailSenderQueued): Promise<MailMessage | null> {
     const write = async (tx: Tx) => {
-      const told = await this.look(tx, queued);
+      const told = await this.loadMailContext(tx, queued);
       const letter = told && trustMail(queued.kind, told);
       if (!letter) {
         return null;
@@ -136,7 +137,7 @@ export class MailSender {
       : this.tenantDb.withTenant(queued.orgId, write);
   }
 
-  private async look(tx: Tx, queued: MailSenderQueued): Promise<Told | null> {
+  private async loadMailContext(tx: Tx, queued: MailSenderQueued): Promise<MailContext | null> {
     const { kind, orgId, eventId, userId, reportId, moveId } = queued;
     const [store] = await tx
       .select({ name: organization.name, slug: organization.slug })
@@ -220,7 +221,7 @@ export class MailSender {
     moveId: string,
     event: { id: string; startsAt: Date },
     theirs: SQL,
-  ): Promise<Told['move']> {
+  ): Promise<MailContext['move']> {
     const [move] = await tx
       .select({ startsAtBefore: eventMoves.startsAtBefore, movedAt: eventMoves.movedAt })
       .from(eventMoves)
@@ -253,7 +254,7 @@ export class MailSender {
     tx: Tx,
     { eventId, userId }: About,
     isFirstTry: boolean,
-  ): Promise<Told['waiter']> {
+  ): Promise<MailContext['waiter']> {
     const theirs = and(
       eq(ticketWaits.eventId, eventId),
       eq(ticketWaits.userId, userId),
@@ -271,7 +272,7 @@ export class MailSender {
     const vacancy = await this.vacancy(tx, eventId, now);
     const holding = await tx.$count(
       holds,
-      and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), waiting(now)),
+      and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), isActiveHold(now)),
     );
     if (vacancy?.isSelling && vacancy.free > 0 && holding === 0) {
       return { places: vacancy.free, stopCode: wait.stopCode };
@@ -292,8 +293,8 @@ export class MailSender {
     return vacancy;
   }
 
-  private later(ms: number): Date {
-    return new Date(this.clock.now().getTime() + ms);
+  private inFuture(ms: number): Date {
+    return addMilliseconds(this.clock.now(), ms);
   }
 }
 
@@ -301,7 +302,7 @@ export class MailSender {
 const addresses = async (
   tx: Tx,
   { kind, orgId, userId, bookingId }: MailSenderQueued,
-  { report }: Told,
+  { report }: MailContext,
   us: string,
 ): Promise<[to: string | null, replyTo: string | null]> => {
   const [whom] = kind.split('.');
@@ -336,7 +337,7 @@ const addresses = async (
   }
 };
 
-const videosOf = async (tx: Tx, eventId: string): Promise<Told['videos']> => {
+const videosOf = async (tx: Tx, eventId: string): Promise<MailContext['videos']> => {
   const [event] = await tx
     .select({ id: events.id, seriesId: events.seriesId, videoId: events.videoId })
     .from(events)
@@ -347,7 +348,7 @@ const videosOf = async (tx: Tx, eventId: string): Promise<Told['videos']> => {
   const greetings = await tx
     .select({ id: eventGreetings.id, performer: eventPeople.name })
     .from(eventGreetings)
-    .innerJoin(eventPeople, isFrom)
+    .innerJoin(eventPeople, isGreetingOfPerson)
     .where(and(greetingsOf(tx, event), isNotNull(eventGreetings.shownAt)));
   return { ofEvent: event.videoId !== null, greetings };
 };
@@ -371,7 +372,11 @@ const isPassFor = (eventId: string): SQL =>
  * Null for somebody who has none left. What went back because the event is cancelled counts as theirs. The money is all that they paid,
  * booking fee included.
  */
-const ticketsFor = async (tx: Tx, theirs: SQL, which: SQL | undefined): Promise<Told['holder']> => {
+const ticketsFor = async (
+  tx: Tx,
+  theirs: SQL,
+  which: SQL | undefined,
+): Promise<MailContext['holder']> => {
   const [has] = await tx
     .select({
       tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number),
@@ -384,7 +389,7 @@ const ticketsFor = async (tx: Tx, theirs: SQL, which: SQL | undefined): Promise<
     .from(holds)
     .innerJoin(bookings, eq(bookings.holdId, holds.id))
     .innerJoin(events, eq(events.id, holds.eventId))
-    .leftJoin(checkouts, paidFor)
+    .leftJoin(checkouts, isCheckoutOfBooking)
     .where(
       and(
         which,

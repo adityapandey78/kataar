@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { asBuyerPays, type DiscoveredEvent, EVENT_STATUS, outingLevelOf } from '@kataar/shared';
+import { toBuyerPrice, type DiscoveredEvent, EVENT_STATUS, outingLevelOf } from '@kataar/shared';
 import { openingAhead } from '@/common/db/event-times.js';
 import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import {
@@ -73,7 +73,7 @@ export const asCard = (
   salesOpenAt,
   nextTicketsAt: next,
   venue,
-  cheapest: { ...price, priceMinor: asBuyerPays(price.priceMinor).priceMinor },
+  cheapest: { ...price, priceMinor: toBuyerPrice(price.priceMinor).priceMinor },
   store,
   left,
   series,

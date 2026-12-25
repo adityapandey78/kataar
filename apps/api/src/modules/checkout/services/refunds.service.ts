@@ -29,7 +29,7 @@ import { REFUND_CHANGE } from '@/modules/checkout/constants/checkout.js';
 import { refundChange, refundRef } from '@/modules/checkout/domain/refund-attempts.js';
 import type { RefundAttempt } from '@/modules/checkout/types/domain.js';
 import type {
-  By,
+  RefundRequestedBy,
   PaidOrder,
   ProviderAnswer,
   RefundOrder,
@@ -77,7 +77,7 @@ export class RefundsService {
     assertCan(principal, PERMISSION.ORDER_REFUND);
     const { orgId } = principal;
     const refundOrder = await this.tenantDb.withTenant(orgId, (tx) =>
-      this.giveBack(tx, orgId, checkoutId, {
+      this.recordRefund(tx, orgId, checkoutId, {
         actor: auditActorFor(principal),
         action: AUDIT_ACTION.BOOKING_REFUNDED,
       }),
@@ -91,14 +91,14 @@ export class RefundsService {
    * Takes one order back, once, inside the caller's transaction. What was not paid through Kataar has no money here to send, so it only frees
    * its places. Answers the refund to start after that, if there is one.
    */
-  async takeBack(
+  async cancelOrder(
     tx: Tx,
     orgId: string,
     { bookingId, checkoutId }: PaidOrder,
-    by: By,
+    by: RefundRequestedBy,
   ): Promise<RefundOrder | null> {
     if (checkoutId !== null) {
-      return this.giveBack(tx, orgId, checkoutId, by);
+      return this.recordRefund(tx, orgId, checkoutId, by);
     }
     const { actor, action } = by;
     if (await this.bookingsService.cancelBooking(tx, bookingId)) {
@@ -112,11 +112,11 @@ export class RefundsService {
   }
 
   /** The part of a refund that is written down, once. Null when the money has arrived already. */
-  private async giveBack(
+  private async recordRefund(
     tx: Tx,
     orgId: string,
     checkoutId: string,
-    { reason = REFUND_REASON.ORGANIZER_REQUEST, ...by }: By,
+    { reason = REFUND_REASON.ORGANIZER_REQUEST, ...by }: RefundRequestedBy,
   ): Promise<RefundOrder | null> {
     const [checkout] = await tx
       .select({

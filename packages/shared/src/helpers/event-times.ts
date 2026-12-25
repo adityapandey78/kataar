@@ -1,3 +1,4 @@
+import { DAY_MS } from '../constants/durations.ts';
 import { NIGHT_ENDS_HOUR } from '../constants/event.ts';
 import { RETURN_DAYS } from '../constants/order.ts';
 
@@ -15,8 +16,6 @@ export const salesEndOf = <T>({
   startsAt: T;
   salesEndAt?: T | null;
 }): T => salesEndAt ?? startsAt;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Until when somebody who began to buy before an event was moved can give the tickets back. Not longer than until it begins: then it takes place. */
 export const returnBy = (movedAt: Date, startsAt: Date): Date =>

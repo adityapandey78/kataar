@@ -22,7 +22,7 @@ import { plain } from '@/common/mail/plain.js';
 import { queueMail, queueMailToHolders } from '@/common/mail/queue-mail.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
-import { asRead } from '@/modules/catalog/domain/event-people.js';
+import { normalizeName } from '@/modules/catalog/domain/event-people.js';
 import { classify } from '@/modules/catalog/domain/event-rules.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { lockSeries } from '@/modules/catalog/services/setups.service.js';
@@ -37,7 +37,7 @@ import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
  * Each is written down in the organizer's own Activity, and said again it changes nothing.
  */
 @Injectable()
-export class RulingsService {
+export class ModerationService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
@@ -50,7 +50,7 @@ export class RulingsService {
 
   /** When in doubt. The event keeps its page and its sales. */
   async takeOff(eventId: string, reason: string): Promise<void> {
-    await this.rule(eventId, async (tx, event) => {
+    await this.applyToSeries(eventId, async (tx, event) => {
       if (event.takenOffBecause === reason) {
         return;
       }
@@ -68,7 +68,7 @@ export class RulingsService {
   }
 
   async putBack(eventId: string): Promise<void> {
-    await this.rule(eventId, async (tx, event) => {
+    await this.applyToSeries(eventId, async (tx, event) => {
       if (event.takenOffBecause === null) {
         return;
       }
@@ -79,7 +79,7 @@ export class RulingsService {
 
   /** When it looks fake. Nobody can buy, its money stays here, and tickets that were sold stay as they are. */
   async stop(eventId: string, reason: string): Promise<void> {
-    const ruled = await this.rule(eventId, async (tx, event) => {
+    const ruled = await this.applyToSeries(eventId, async (tx, event) => {
       // A draft has no sales, and cannot go on sale while another event is stopped. Whoever was there on an earlier date has nothing to fear
       if (
         event.stoppedBecause === reason ||
@@ -114,7 +114,7 @@ export class RulingsService {
 
   /** Everything is in order after all. Sales are as they were before: an organizer who had closed them finds them closed. */
   async lift(eventId: string): Promise<void> {
-    const ruled = await this.rule(eventId, async (tx, event) => {
+    const ruled = await this.applyToSeries(eventId, async (tx, event) => {
       if (event.statusBeforeStop === null) {
         return;
       }
@@ -138,7 +138,7 @@ export class RulingsService {
 
   /** The drawn poster again. */
   async takePoster(eventId: string): Promise<void> {
-    await this.rule(eventId, async (tx, { id, orgId, posterId }) => {
+    await this.applyToSeries(eventId, async (tx, { id, orgId, posterId }) => {
       // Everything with this picture loses it, so the event that was named is enough
       if (posterId !== null && id === eventId) {
         await this.takeDown(tx, orgId, posterId);
@@ -148,13 +148,13 @@ export class RulingsService {
 
   /** The same for the picture of somebody on stage, or of a sponsor. `of`: their name, or the id of the entry, since letters of another script can look the same. */
   async takePicture(eventId: string, of: string): Promise<void> {
-    await this.rule(eventId, async (tx, { id, orgId }) => {
+    await this.applyToSeries(eventId, async (tx, { id, orgId }) => {
       if (id !== eventId) {
         return;
       }
       const all = await this.people.withPicture(tx, eventId);
       const meant = all.filter(
-        (one) => one.id === of.toLowerCase() || asRead(one.name) === asRead(of),
+        (one) => one.id === of.toLowerCase() || normalizeName(one.name) === normalizeName(of),
       );
       if (meant.length === 0) {
         throw new NotFoundException(
@@ -174,7 +174,7 @@ export class RulingsService {
 
   /** The same for its video. Greetings of performers are taken down one by one (`GreetingsService.takeDown`). */
   async takeVideo(eventId: string): Promise<void> {
-    await this.rule(eventId, async (tx, { id, orgId, videoId }) => {
+    await this.applyToSeries(eventId, async (tx, { id, orgId, videoId }) => {
       if (videoId === null || id !== eventId) {
         return;
       }
@@ -196,7 +196,7 @@ export class RulingsService {
 
   /** To another type, and so to another category. */
   async move(eventId: string, type: EventType): Promise<void> {
-    await this.rule(eventId, async (tx, event) => {
+    await this.applyToSeries(eventId, async (tx, event) => {
       if (event.type === type) {
         return;
       }
@@ -210,7 +210,7 @@ export class RulingsService {
 
   /** Onto the shelf "Picked by Kataar", with every date that is published. Said again, also those that were added since. `/explore/how` promises that no organizer stands there twice for one city, so a second one has to wait. */
   async pick(eventId: string): Promise<void> {
-    await this.rule(eventId, async (tx, event) => {
+    await this.applyToSeries(eventId, async (tx, event) => {
       if (
         event.pickedAt !== null ||
         event.cancelledAt !== null ||
@@ -224,7 +224,7 @@ export class RulingsService {
   }
 
   async unpick(eventId: string): Promise<void> {
-    await this.rule(eventId, async (tx, event) => {
+    await this.applyToSeries(eventId, async (tx, event) => {
       if (event.pickedAt !== null) {
         await this.change(tx, event, { pickedAt: null }, AUDIT_ACTION.EVENT_UNPICKED);
       }
@@ -264,7 +264,7 @@ export class RulingsService {
    * `decide` answers what the organizer has to hear, if it changed something. They hear it once: about the event that was named, or when that
    * one is cancelled, about another one that still takes place.
    */
-  private async rule(
+  private async applyToSeries(
     eventId: string,
     decide: (tx: Tx, event: Event) => Promise<OwnersMailKind | void>,
   ): Promise<Pick<Event, 'id' | 'orgId'>[]> {

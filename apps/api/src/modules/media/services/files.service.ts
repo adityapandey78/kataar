@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { subMilliseconds } from 'date-fns';
 import { and, eq, gt, notInArray, or } from 'drizzle-orm';
 import {
+  HOUR_MS,
   MEDIA_ERROR,
   MEDIA_FILE_STATUS,
   MEDIA_KIND,
@@ -18,7 +20,7 @@ import {
   UNUSED_FILE_MS,
 } from '@/common/constants/media.js';
 import { oneRow } from '@/common/db/db.js';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -27,7 +29,7 @@ import type { Tx } from '@/common/types/db.js';
 import type { MediaRow, Rules } from '@/modules/media/types/services.js';
 
 /** Pages drawn a moment ago still show the file that was replaced. */
-const STILL_SHOWN_MS = 60 * 60 * 1000;
+const STILL_SHOWN_MS = HOUR_MS;
 
 const RULES: Readonly<Record<MediaKind, Rules>> = {
   [MEDIA_KIND.PICTURE]: {
@@ -60,7 +62,7 @@ export class FilesService {
 
   /** A place for one file. */
   async place(tx: Tx, orgId: string, kind: MediaKind): Promise<string> {
-    await oneAtATime(tx, orgId);
+    await lockUntilCommit(tx, orgId);
     const { most, tooMany, unsentMs } = RULES[kind];
     const now = this.clock.now();
     // What never came or was refused is no file any more, but a greeting can go on naming it
@@ -68,7 +70,7 @@ export class FilesService {
       notInArray(mediaFiles.status, [MEDIA_FILE_STATUS.REFUSED, MEDIA_FILE_STATUS.WAITING]),
       and(
         eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING),
-        gt(mediaFiles.createdAt, new Date(now.getTime() - unsentMs)),
+        gt(mediaFiles.createdAt, subMilliseconds(now, unsentMs)),
       ),
     );
     if ((await tx.$count(mediaFiles, and(eq(mediaFiles.kind, kind), isFile))) >= most) {
@@ -101,7 +103,7 @@ export class FilesService {
 
   /** The file is there, so the worker can check it. Said twice, it is checked once. */
   async arrived(tx: Tx, orgId: string, kind: MediaKind, id: string): Promise<MediaRow> {
-    await oneAtATime(tx, orgId);
+    await lockUntilCommit(tx, orgId);
     const isThis = and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind));
     const [arrived] = await tx
       .update(mediaFiles)

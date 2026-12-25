@@ -20,7 +20,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MailService } from '@/common/mail/mail.service.js';
 import type { MailMessage } from '@/common/types/mail.js';
 import { ENV } from '@/config/env.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
@@ -72,7 +72,7 @@ describe('trust', () => {
       the(TenantDb),
       the(ChecksService),
       the(ReportsService),
-      the(RulingsService),
+      the(ModerationService),
       the(GreetingsService),
       the(FiguresService),
       t.clock,

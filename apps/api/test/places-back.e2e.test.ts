@@ -72,7 +72,8 @@ describe('places that came back', () => {
     await Promise.all([...workers, t?.app].map((app) => app?.close()));
   });
 
-  const look = () => Promise.all(workers.map((worker) => worker.get(PlacesBack).look()));
+  const look = () =>
+    Promise.all(workers.map((worker) => worker.get(PlacesBack).checkWaitedEvents()));
   /** Long enough for places to count as back, with a look at its beginning and its end. */
   const watch = async (seconds = 31) => {
     await look();
@@ -457,7 +458,9 @@ describe('places that came back', () => {
     await show.release();
     await look();
     t.clock.advance(31);
-    await Promise.all(workers.map((worker) => worker.get(PlacesBack).look(AbortSignal.abort())));
+    await Promise.all(
+      workers.map((worker) => worker.get(PlacesBack).checkWaitedEvents(AbortSignal.abort())),
+    );
     expect(await queued(show.id)).toEqual([]);
     await watch(0);
     expect(heard(people)).toEqual([1]);

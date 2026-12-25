@@ -3,11 +3,11 @@ import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 
 import { z } from 'zod';
 import {
   NOTE_PURPOSE,
-  readNote,
+  verifyToken,
   ROOM_ERROR,
   type RoomAdmission,
   type RoomPlace,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { ROOM_REFUSAL, ROOMS_UNREAD } from './constants/room.ts';
 import { speedLimit } from './speed.ts';
@@ -76,7 +76,7 @@ export const buildApp = async ({
 
   app.post('/rooms/:eventId/places', async (request, reply) => {
     const { eventId } = roomPath.parse(request.params);
-    const pass = await readNote(
+    const pass = await verifyToken(
       key,
       NOTE_PURPOSE.PASS,
       joining.parse(request.body).pass,
@@ -95,7 +95,7 @@ export const buildApp = async ({
     }
     const { number, isNew, until } = joined;
     const place: RoomPlace = {
-      place: await signNote(key, {
+      place: await signToken(key, {
         purpose: NOTE_PURPOSE.PLACE,
         eventId,
         buyerId: pass.buyerId,
@@ -109,7 +109,7 @@ export const buildApp = async ({
 
   app.post('/rooms/:eventId/admissions', async (request, reply) => {
     const { eventId } = roomPath.parse(request.params);
-    const place = await readNote(
+    const place = await verifyToken(
       key,
       NOTE_PURPOSE.PLACE,
       entering.parse(request.body).place,
@@ -131,7 +131,7 @@ export const buildApp = async ({
     if ('until' in answer) {
       const { until } = answer;
       const admission: RoomAdmission = {
-        admission: await signNote(key, {
+        admission: await signToken(key, {
           purpose: NOTE_PURPOSE.ADMISSION,
           eventId,
           buyerId: place.buyerId,

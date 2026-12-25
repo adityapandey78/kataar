@@ -1,4 +1,4 @@
-import { asBuyerPays } from '@kataar/shared';
+import { toBuyerPrice } from '@kataar/shared';
 import { formatMoney } from '@/common/helpers/format';
 
 /** The one currency events are priced in here. */
@@ -21,7 +21,7 @@ export const priceToMinor = (typed: string): number | null => {
 /** Its place is kept while there is no price yet, or what stands below would jump at the first digit. */
 export const buyersPay = (typed: string): string => {
   const minor = priceToMinor(typed);
-  return minor ? `Buyers pay ${formatMoney(asBuyerPays(minor).priceMinor, CURRENCY)}` : '\u00a0';
+  return minor ? `Buyers pay ${formatMoney(toBuyerPrice(minor).priceMinor, CURRENCY)}` : '\u00a0';
 };
 
 /** The other way round, as someone would type it. */

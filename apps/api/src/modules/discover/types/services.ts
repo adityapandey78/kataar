@@ -2,18 +2,13 @@ import type { SQL } from 'drizzle-orm';
 import type { DiscoverFilter } from '@/modules/discover/constants/filters.js';
 import type { SearchKept } from '@/modules/discover/types/domain.js';
 
-export interface Kept {
-  until: number;
-  answer: Promise<unknown>;
-}
-
-export interface House {
+export interface EventCapacity {
   id: string;
   orgId: string;
   capacity: number;
 }
 
-export type Shown = House & { seriesId: string | null; startsAt: Date };
+export type Shown = EventCapacity & { seriesId: string | null; startsAt: Date };
 
 export interface SearchReport {
   asked: number;

@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto';
 import {
   ADMISSION_MS,
   commitmentTo,
+  DAY_MS,
   EVENT_STATUS,
+  MINUTE_MS,
   positionOf,
   ROOM_STATE,
   type RoomEvent,
@@ -23,7 +25,7 @@ const EXPECTED_MS = 30_000;
 /** So far the clocks of two gates may be apart. */
 const CLOCKS_APART_MS = 5_000;
 /** How long a room is kept once its sales end. */
-const KEPT_MS = 24 * 60 * 60 * 1000;
+const KEPT_MS = DAY_MS;
 /** The organizer reads how long people waited later too. */
 const WAITS_KEPT_MS = 90 * KEPT_MS;
 
@@ -128,7 +130,7 @@ export class Rooms {
     const until = now + ADMISSION_MS; // also when sales end before that: the API tells from it when the turn began
     // Whoever came later did not wait since the opening
     const waited =
-      opensAt === null || number > size ? '' : Math.max(0, Math.floor((now - opensAt) / 60_000));
+      opensAt === null || number > size ? '' : Math.max(0, Math.floor((now - opensAt) / MINUTE_MS));
     const { admitted, inside, places, queue, waits } = keys;
     const answer = String(
       await valkey.eval(

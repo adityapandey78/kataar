@@ -1,13 +1,15 @@
 import { normalizeIP } from '@better-auth/core/utils/ip';
 import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { subHours } from 'date-fns';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
+import { HOUR_SECONDS } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import type { ReportAnswer } from '@/common/constants/trust.js';
 import { oneRow } from '@/common/db/db.js';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { eventReports } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { countRequest, tooManyRequests } from '@/common/http/rate-limit.js';
@@ -16,7 +18,6 @@ import type { Clock } from '@/common/types/clock.js';
 import { ENV, type Env } from '@/config/env.js';
 import type { ReportEventDto } from '@/modules/trust/dto/report-event.dto.js';
 
-const HOUR_SECONDS = 60 * 60;
 /** From one address. */
 const MAX_REPORTS_PER_HOUR = 5;
 /** Of one event for one reason in an hour, whoever sends them. All of them are kept, and the first ones say enough. */
@@ -56,13 +57,13 @@ export class ReportsService {
 
     const now = this.clock.now();
     await this.tenantDb.withTenant(orgId, async (tx) => {
-      await oneAtATime(tx, eventId);
+      await lockUntilCommit(tx, eventId);
       const before = await tx.$count(
         eventReports,
         and(
           eq(eventReports.eventId, eventId),
           eq(eventReports.reason, reason),
-          gt(eventReports.createdAt, new Date(now.getTime() - HOUR_SECONDS * 1000)),
+          gt(eventReports.createdAt, subHours(now, 1)),
         ),
       );
       const { id } = oneRow(

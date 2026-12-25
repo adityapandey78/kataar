@@ -3,7 +3,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
 import { returnBy, TICKET_ERROR, type TicketCodes, type TicketView } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
-import { paidFor } from '@/common/db/booking-payment.js';
+import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
@@ -72,7 +72,7 @@ export class TicketsService {
         })
         .from(tickets)
         .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
-        .leftJoin(checkouts, paidFor)
+        .leftJoin(checkouts, isCheckoutOfBooking)
         .innerJoin(events, eq(events.id, tickets.eventId))
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(ticketTypes, eq(ticketTypes.id, tickets.ticketTypeId))

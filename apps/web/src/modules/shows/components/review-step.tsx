@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { asBuyerPays, MAX_AGE } from '@kataar/shared';
+import { toBuyerPrice, MAX_AGE } from '@kataar/shared';
 import { Edit } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
@@ -129,7 +129,7 @@ export const ReviewStep = ({
                 </span>
                 {priceMinor > 0 && (
                   <span className="figures block text-mute">
-                    Buyers pay {formatMoney(asBuyerPays(priceMinor).priceMinor, CURRENCY)}
+                    Buyers pay {formatMoney(toBuyerPrice(priceMinor).priceMinor, CURRENCY)}
                   </span>
                 )}
               </span>

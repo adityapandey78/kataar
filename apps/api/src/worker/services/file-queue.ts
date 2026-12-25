@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { addMilliseconds } from 'date-fns';
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { MEDIA_FILE_STATUS, MEDIA_KIND, type MediaKind } from '@kataar/shared';
+import { MEDIA_FILE_STATUS, MEDIA_KIND, type MediaKind, MINUTE_MS } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { UNUSED_FILE_MS } from '@/common/constants/media.js';
 import { DB } from '@/common/db/db.js';
@@ -19,7 +20,7 @@ const IDLE_MS = 500;
 /** Also ends a file that stops the worker each time it is opened. */
 const MAX_TRIES = 8;
 /** Until somebody else may be there who can check it. */
-const ELSEWHERE_MS = 60_000;
+const ELSEWHERE_MS = MINUTE_MS;
 
 const QUEUES: Readonly<Record<MediaKind, Queue>> = {
   [MEDIA_KIND.PICTURE]: mediaQueue,
@@ -76,7 +77,7 @@ export class FileQueue {
       .for('update', { skipLocked: true });
     const [queued] = await this.db
       .update(queue)
-      .set({ dueAt: this.later(leaseMs), tries: sql`${queue.tries} + 1`, takenAt: now })
+      .set({ dueAt: this.inFuture(leaseMs), tries: sql`${queue.tries} + 1`, takenAt: now })
       // Not `in`: with that, Postgres may look for the one that is due again and again, and take them all
       .where(eq(queue.fileId, due))
       .returning();
@@ -93,7 +94,7 @@ export class FileQueue {
           .where(eq(mediaFiles.id, fileId)),
       );
       if (file?.status !== MEDIA_FILE_STATUS.CHECKING) {
-        await this.sweep(queued, work);
+        await this.deleteIfUnused(queued, work);
       } else if (work.check === null) {
         await this.giveBack(queued, work, ELSEWHERE_MS);
       } else {
@@ -115,7 +116,7 @@ export class FileQueue {
       } else {
         await this.db
           .update(QUEUES[work.kind])
-          .set({ dueAt: this.later(retryDelayMs(tries)) })
+          .set({ dueAt: this.inFuture(retryDelayMs(tries)) })
           .where(stillOurs(queued, work));
       }
     }
@@ -125,7 +126,7 @@ export class FileQueue {
   private async giveBack(queued: Queued, work: FileWork, afterMs: number): Promise<void> {
     await this.db
       .update(QUEUES[work.kind])
-      .set({ dueAt: this.later(afterMs), tries: queued.tries - 1 })
+      .set({ dueAt: this.inFuture(afterMs), tries: queued.tries - 1 })
       .where(stillOurs(queued, work));
   }
 
@@ -150,7 +151,7 @@ export class FileQueue {
       if (finished) {
         await tx
           .update(queue)
-          .set({ dueAt: this.later(UNUSED_FILE_MS), tries: 0 })
+          .set({ dueAt: this.inFuture(UNUSED_FILE_MS), tries: 0 })
           .where(eq(queue.fileId, fileId));
       }
     });
@@ -163,7 +164,7 @@ export class FileQueue {
   }
 
   /** Deletes a file that nobody uses. One that is used leaves the queue until whoever names it lets go of it. */
-  private async sweep(queued: Queued, work: FileWork): Promise<void> {
+  private async deleteIfUnused(queued: Queued, work: FileWork): Promise<void> {
     const { fileId, orgId } = queued;
     const { kind, isUsed } = work;
     const found = await this.tenantDb.withTenant(orgId, async (tx) => {
@@ -205,8 +206,8 @@ export class FileQueue {
     }
   }
 
-  private later(ms: number): Date {
-    return new Date(this.clock.now().getTime() + ms);
+  private inFuture(ms: number): Date {
+    return addMilliseconds(this.clock.now(), ms);
   }
 }
 

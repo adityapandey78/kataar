@@ -65,7 +65,7 @@ export class SetupsService {
    * The same change for an event and for the other dates it `goesAlong` to, all of them or none. Answers the event, and which were changed.
    * `change` refuses what cannot be; to the dates that go along it would never have to.
    */
-  each(
+  changeDates(
     principal: Principal,
     eventId: string,
     which: WhichDates,
@@ -77,13 +77,13 @@ export class SetupsService {
       const all = [event, ...others.filter((other) => goesAlong(other, event))];
       // Everybody has been told that it is off. Another date that is off goes along with nothing (`others`)
       assertNotCancelled(event.cancelledAt);
-      await this.onEach(tx, event, all, (one) => change(tx, one));
+      await this.applyToEachDate(tx, event, all, (one) => change(tx, one));
       return { setup: await this.find(tx, eventId), changed: all.map(({ id }) => id) };
     });
   }
 
   /** One after the other. Whoever looks at one date and changes all has to read which of the others is in the way. */
-  async onEach(
+  async applyToEachDate(
     tx: Tx,
     event: EventSetup,
     all: EventSetup[],
@@ -94,7 +94,10 @@ export class SetupsService {
         await change(one);
       } catch (error) {
         if (one.id !== event.id && error instanceof DomainError) {
-          error.happenedTo(await this.dayOf(tx, one), { eventId: one.id, startsAt: one.startsAt });
+          error.addEventContext(await this.dayOf(tx, one), {
+            eventId: one.id,
+            startsAt: one.startsAt,
+          });
         }
         throw error;
       }
@@ -358,7 +361,7 @@ export class SetupsService {
           stoppedBecause,
           cancelledAt,
           version: createHash('sha256')
-            .update(JSON.stringify(said, withoutNoBatches))
+            .update(JSON.stringify(said, omitEmptyBatches))
             .digest('base64url'),
         };
       },
@@ -369,5 +372,5 @@ export class SetupsService {
 const BATCHES_FIELD = 'batches';
 
 /** The same for a ticket type with one price, which is inside of `ticketTypes`. */
-const withoutNoBatches = (key: string, value: unknown) =>
+const omitEmptyBatches = (key: string, value: unknown) =>
   key === BATCHES_FIELD && Array.isArray(value) && value.length === 0 ? undefined : value;

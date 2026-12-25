@@ -1,4 +1,4 @@
-import { ADMISSION_MS } from '@kataar/shared';
+import { ADMISSION_MS, DAY_MS, MINUTE_MS } from '@kataar/shared';
 import type { Watch } from '@/worker/types/domain.js';
 
 // When places of a sold out event count as back, and how many people hear of them.
@@ -6,11 +6,11 @@ import type { Watch } from '@/worker/types/domain.js';
 /** A hold runs out and somebody else takes it, all day long. Only what nobody wanted for this long is worth a mail. */
 const REST_MS = 30 * 1000;
 /** With a waiting room they go to whoever is next in the queue, who has a whole turn to choose. */
-const REST_BEHIND_A_QUEUE_MS = ADMISSION_MS + 2 * 60 * 1000;
+const REST_BEHIND_A_QUEUE_MS = ADMISSION_MS + 2 * MINUTE_MS;
 /** Whoever was told has this long before the next ones hear of the same place. */
-export const HEAD_START_MS = 10 * 60 * 1000;
+export const HEAD_START_MS = 10 * MINUTE_MS;
 /** About one event. */
-export const ONCE_IN_MS = 24 * 60 * 60 * 1000;
+export const ONCE_IN_MS = DAY_MS;
 /** In one transaction. The rest follow with the next look. */
 const MOST_AT_ONCE = 500;
 const LOOK_AGAIN_MS = 10 * 1000;

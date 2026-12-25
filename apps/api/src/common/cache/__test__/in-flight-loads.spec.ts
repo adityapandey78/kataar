@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SharedAnswers } from '@/common/cache/shared-answers.js';
+import { InFlightLoads } from '@/common/cache/in-flight-loads.js';
 
 describe('an answer that many ask for at once', () => {
   it('is worked out once, and only for the ids that nobody is asking for already', async () => {
-    const shared = new SharedAnswers<string>();
+    const shared = new InFlightLoads<string>();
     const asked: string[][] = [];
     const { promise: ready, resolve } = Promise.withResolvers<void>();
     const ask = async (ids: string[]) => {
@@ -27,7 +27,7 @@ describe('an answer that many ask for at once', () => {
   });
 
   it('that fails, fails for all of them, and the next one tries again', async () => {
-    const shared = new SharedAnswers<number>();
+    const shared = new InFlightLoads<number>();
     const fails = () => Promise.reject(new Error('no'));
     const both = await Promise.allSettled([shared.of(['a'], fails), shared.of(['a'], fails)]);
     expect(both.map(({ status }) => status)).toEqual(['rejected', 'rejected']);

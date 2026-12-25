@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { folded, othersOf } from '@/modules/discover/domain/series.js';
+import { onePerSeries, summarizeOtherDates } from '@/modules/discover/domain/series.js';
 import type { ComingDate } from '@/modules/discover/types/domain.js';
 
 const date = (id: string, day: string, hour = 6, more: Partial<ComingDate> = {}): ComingDate => ({
@@ -16,7 +16,7 @@ describe('what a card says about the other dates of a series', () => {
   it('counts days, and not the times on them', () => {
     const shown = date('a', '2027-01-02');
     expect(
-      othersOf(shown, [
+      summarizeOtherDates(shown, [
         shown,
         date('b', '2027-01-02', 16),
         date('c', '2027-01-09'),
@@ -29,7 +29,7 @@ describe('what a card says about the other dates of a series', () => {
   it('counts times when all that is left is on one day', () => {
     const shown = date('a', '2027-01-02', 11);
     expect(
-      othersOf(shown, [
+      summarizeOtherDates(shown, [
         shown,
         date('b', '2027-01-02', 14),
         date('c', '2027-01-02', 17),
@@ -41,9 +41,9 @@ describe('what a card says about the other dates of a series', () => {
   it('leaves out what is sold out, unless everything is', () => {
     const shown = date('a', '2027-01-02');
     const others = [date('b', '2027-01-09', 6, soldOut), date('c', '2027-01-16')];
-    expect(othersOf(shown, [shown, ...others])).toEqual({ dates: 1, times: 0 });
+    expect(summarizeOtherDates(shown, [shown, ...others])).toEqual({ dates: 1, times: 0 });
     expect(
-      othersOf(
+      summarizeOtherDates(
         shown,
         [shown, ...others].map((one) => ({ ...one, ...soldOut })),
       ),
@@ -52,12 +52,12 @@ describe('what a card says about the other dates of a series', () => {
 
   it('says nothing about the last one', () => {
     const shown = date('a', '2027-01-02');
-    expect(othersOf(shown, [shown])).toEqual({ dates: 0, times: 0 });
+    expect(summarizeOtherDates(shown, [shown])).toEqual({ dates: 0, times: 0 });
   });
 });
 
 describe('a list in which a series is one', () => {
-  const ids = (events: ComingDate[]) => folded(events).map(({ id }) => id);
+  const ids = (events: ComingDate[]) => onePerSeries(events).map(({ id }) => id);
 
   it('shows its first date with places, and what stands alone', () => {
     expect(

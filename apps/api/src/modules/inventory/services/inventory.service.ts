@@ -24,7 +24,7 @@ import type { Tx } from '@/common/types/db.js';
 import { openTickets } from '@/modules/inventory/domain/batches.js';
 import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
-import { openingAt } from '@/modules/inventory/domain/stretches.js';
+import { currentOpening } from '@/modules/inventory/domain/sales-windows.js';
 import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
 import { batchesByType } from '@/modules/inventory/repositories/batches.js';
 import { stockBatches } from '@/modules/inventory/services/set-batches.js';
@@ -84,7 +84,7 @@ export class InventoryService {
     const { sections } = await this.availability(orgId, eventId);
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const types = await batchesByType(tx, eventId, now);
-      const opening = openingAt(salesOpenAt, [...types.values()], now, holdTtlSeconds * 1000);
+      const opening = currentOpening(salesOpenAt, [...types.values()], now, holdTtlSeconds * 1000);
       const isCounted = [...types.values()].flat().some(({ quantity }) => quantity !== null);
       const free = isCounted ? await freeInBatches(tx, eventId) : new Map<string, number>();
       const then = opening.at && opening.at > now ? opening.at : now;
@@ -224,7 +224,7 @@ export class InventoryService {
   }
 
   /** Places left per general admission section, and the batches without a ticket left. */
-  whatIsLeft(orgId: string, eventId: string): Promise<Omit<AvailabilityState, 'seats'>> {
+  remainingPlaces(orgId: string, eventId: string): Promise<Omit<AvailabilityState, 'seats'>> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const sections = await gaCounts(tx, eventId);
       const full = await tx

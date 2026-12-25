@@ -1,7 +1,8 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { subMilliseconds } from 'date-fns';
 import { and, eq, lt, sql } from 'drizzle-orm';
-import { REFUND_STATUS } from '@kataar/shared';
+import { DAY_MS, HOUR_MS, REFUND_STATUS } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { checkouts, organization, refunds } from '@/common/db/schema/index.js';
@@ -18,9 +19,9 @@ import { PaymentProviders } from '@/modules/payments/services/payment-providers.
 import type { PaymentProvider } from '@/modules/payments/types/providers.js';
 
 /** How far back each run looks. Runs overlap on purpose: replaying a payment is safe, missing one is not. */
-const LOOKBACK_MS = 48 * 60 * 60 * 1000;
+const LOOKBACK_MS = 48 * HOUR_MS;
 /** How long the orders of a cancelled event are looked for once more. */
-const CANCELLED_MS = 7 * 24 * 60 * 60 * 1000;
+const CANCELLED_MS = 7 * DAY_MS;
 /** A pending refund this old may be one a crash left unstarted. Compared on the database clock, like `created_at`. */
 const UNSTARTED_AFTER = sql`now() - interval '15 minutes'`;
 
@@ -63,12 +64,12 @@ export class ReconciliationService {
   }
 
   private async reconcile(until: Date): Promise<void> {
-    const from = new Date(until.getTime() - LOOKBACK_MS);
+    const from = subMilliseconds(until, LOOKBACK_MS);
     const report: ReconciliationReport = { paymentsChecked: 0, failures: 0, refunds: 0 };
     // First what is ours to finish: a provider that does not answer ends this run. A crash right after an event was cancelled, or a sale by
     // a server that did not know it could be. With nothing left, this does nothing
     const cancelled = await DBOS.runStep(
-      () => this.eventRefunds.cancelledSince(new Date(until.getTime() - CANCELLED_MS)),
+      () => this.eventRefunds.cancelledSince(subMilliseconds(until, CANCELLED_MS)),
       { name: 'cancelled_events', ...QUICK_RETRIES },
     );
     for (const event of cancelled) {

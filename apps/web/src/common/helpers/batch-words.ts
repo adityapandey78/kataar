@@ -1,4 +1,4 @@
-import { batchNow, isBatchOpen, isBatchOver } from '@kataar/shared';
+import { currentBatch, isBatchOpen, isBatchOver } from '@kataar/shared';
 import { BATCH_PHASE } from '@/common/constants/progress';
 import { formatDayTime, formatPrice, plural } from '@/common/helpers/format';
 import type { Around, Batch, BatchLine } from '@/common/types/helpers';
@@ -11,7 +11,7 @@ export const batchLines = (
 ): BatchLine[] => {
   const at = new Date(now);
   const beforeSales = salesOpenAt !== null && Date.parse(salesOpenAt) > now;
-  const current = batchNow(batches, at);
+  const current = currentBatch(batches, at);
   const starts = ({ opensAt }: Batch, sells: boolean, before: Batch | undefined): string => {
     if (sells) {
       return beforeSales ? 'When sales open' : 'On sale now';

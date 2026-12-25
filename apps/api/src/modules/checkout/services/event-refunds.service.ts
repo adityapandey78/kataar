@@ -4,7 +4,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
 import { AUDIT_ACTION, AUDIT_ACTOR_TYPE, PERMISSION, REFUND_STATUS } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
-import { paidFor } from '@/common/db/booking-payment.js';
+import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import { bookings, checkouts, events, holds, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
@@ -20,7 +20,7 @@ import type { CancelledEvent, PaidOrder, RefundOrder } from '@/modules/checkout/
  * ponytail: one speed for everybody, and each event has its own. When several large events are cancelled at once and a provider says
  * "too many", put the refunds into one queue of the workflow engine with a limit for all of them.
  */
-const A_SECOND = 10;
+const ORDERS_PER_SECOND = 10;
 
 /**
  * Gives every order of a cancelled event back, as a durable workflow: one step for each order, so that it carries on where it was after a
@@ -92,7 +92,9 @@ export class EventRefundsService {
     let after: string | null = null;
     let hasFailed = false;
     for (;;) {
-      const orders: PaidOrder[] = await untilDone('next_orders', () => this.standing(event, after));
+      const orders: PaidOrder[] = await untilDone('next_orders', () =>
+        this.nextPaidOrders(event, after),
+      );
       for (const order of orders) {
         try {
           const refund = await DBOS.runStep(() => this.takeBack(event, order), {
@@ -137,7 +139,7 @@ export class EventRefundsService {
     for (;;) {
       const refused: { id: string }[] = await untilDone('next_refused', () =>
         this.tenantDb.withTenant(orgId, (tx) =>
-          refusedOf(tx, eventId, after).orderBy(asc(refunds.id)).limit(A_SECOND),
+          refusedOf(tx, eventId, after).orderBy(asc(refunds.id)).limit(ORDERS_PER_SECOND),
         ),
       );
       for (const { id } of refused) {
@@ -163,12 +165,15 @@ export class EventRefundsService {
     }
   }
 
-  private standing({ orgId, eventId }: CancelledEvent, after: string | null): Promise<PaidOrder[]> {
+  private nextPaidOrders(
+    { orgId, eventId }: CancelledEvent,
+    after: string | null,
+  ): Promise<PaidOrder[]> {
     return this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({ bookingId: bookings.id, checkoutId: checkouts.id })
         .from(bookings)
-        .leftJoin(checkouts, paidFor)
+        .leftJoin(checkouts, isCheckoutOfBooking)
         .where(
           and(
             eq(bookings.eventId, eventId),
@@ -177,7 +182,7 @@ export class EventRefundsService {
           ),
         )
         .orderBy(asc(bookings.id))
-        .limit(A_SECOND),
+        .limit(ORDERS_PER_SECOND),
     );
   }
 
@@ -186,7 +191,7 @@ export class EventRefundsService {
     order: PaidOrder,
   ): Promise<RefundOrder | null> {
     return this.tenantDb.withTenant(orgId, (tx) =>
-      this.refunds.takeBack(tx, orgId, order, { actor, action: AUDIT_ACTION.BOOKING_CANCELLED }),
+      this.refunds.cancelOrder(tx, orgId, order, { actor, action: AUDIT_ACTION.BOOKING_CANCELLED }),
     );
   }
 }

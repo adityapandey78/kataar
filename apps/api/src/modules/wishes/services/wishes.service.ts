@@ -53,7 +53,7 @@ export class WishesService {
         .where(and(inArray(events.id, [...new Set([...saved, ...waits])]), not(isOver(now))))
         .orderBy(asc(events.startsAt), asc(events.id)),
     );
-    const left = await this.placesLeft.of(found);
+    const left = await this.placesLeft.countPlacesLeft(found);
     return {
       events: found.map((event) => ({
         ...asCard(event, { left: left.get(event.id)!, series: null }, this.storage),

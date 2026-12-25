@@ -37,7 +37,12 @@ const RUN_BY_NODE =
   /^(packages\/|apps\/(gate\/|web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/(payment-providers|turnstile))\.ts$))/;
 /** The only common code business rules may use: no framework, database or network. */
 const DOMAIN_MAY_USE =
-  /\/common\/(constants|types|errors\/domain-error|events\/domain-events|mail\/mail\.service)\b/;
+  /\/common\/(constants|types|helpers|errors\/domain-error|events\/domain-events|mail\/mail\.service)\b/;
+
+/** Libraries that only calculate. */
+const PURE_LIBRARIES = ['@kataar/shared', 'date-fns', 'es-toolkit'];
+/** `common/helpers` is used by business rules, so it keeps to what they may use. */
+const BUSINESS_RULES = /\/domain\/|^apps\/api\/src\/common\/helpers\//;
 
 /** Where a type may stand besides `types/`: constants name their own values, and a table is its own type. `app/` holds routes. */
 const MAY_HOLD_TYPES =
@@ -228,14 +233,14 @@ const placeOf = (path: string): Place | null => {
     app,
     area,
     module: area === 'modules' ? (name ?? null) : null,
-    isDomain: path.includes('/domain/'),
+    isDomain: BUSINESS_RULES.test(path),
     isPlain: /\/(constants|types)\//.test(path),
   };
 };
 
 const domainMayImport = (from: Place, target: string | null, specifier: string): boolean => {
   if (target === null) {
-    return specifier.startsWith('node:') || specifier === '@kataar/shared';
+    return specifier.startsWith('node:') || PURE_LIBRARIES.includes(specifier);
   }
   const to = placeOf(target);
   return (

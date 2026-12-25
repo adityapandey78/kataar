@@ -2,7 +2,7 @@ import type { OtherDates } from '@kataar/shared';
 import type { ComingDate } from '@/modules/discover/types/domain.js';
 
 /** What a card says about a series besides the date it shows: what else one could go to. Only when nothing is left it is about all of them. */
-export const othersOf = (
+export const summarizeOtherDates = (
   shown: Pick<ComingDate, 'id' | 'day'>,
   dates: ComingDate[],
 ): Omit<OtherDates, 'id'> => {
@@ -14,7 +14,7 @@ export const othersOf = (
 };
 
 /** One of each series, the first with places or else the first, and whatever stands alone. By when they start, as they came. */
-export const folded = <T extends ComingDate>(events: T[]): T[] => {
+export const onePerSeries = <T extends ComingDate>(events: T[]): T[] => {
   const shown = new Set(
     [...Map.groupBy(events, ({ id, seriesId }) => seriesId ?? id).values()].map(
       (dates) => dates.find(({ hasPlaces }) => hasPlaces) ?? dates[0]!,

@@ -8,12 +8,12 @@ import type { Clock } from '@/common/types/clock.js';
 import {
   cityKey,
   countOfSeries,
-  listed,
+  isOnExplore,
   nthOfSeries,
   seriesKey,
-} from '@/modules/discover/helpers/listed.js';
+} from '@/modules/discover/helpers/on-explore.js';
 import { tellsEnough } from '@/modules/discover/helpers/visits.js';
-import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
+import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
 
 // ponytail: a sitemap holds 50,000 addresses, so with more events than this there have to be several. Explore gets a table of its own long before.
 const MOST_EVENTS = 45_000;
@@ -26,11 +26,11 @@ export class OverviewService {
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
-    private readonly keptAnswers: KeptAnswersService,
+    private readonly responseCache: ResponseCache,
   ) {}
 
   groups(): Promise<OnSaleGroup[]> {
-    return this.keptAnswers.of({ all: 'groups' }, () =>
+    return this.responseCache.getOrLoad({ all: 'groups' }, () =>
       this.tenantDb.asPublic((tx) =>
         tx
           .select({
@@ -42,7 +42,7 @@ export class OverviewService {
           })
           .from(events)
           .innerJoin(venues, eq(venues.id, events.venueId))
-          .where(listed(this.clock.now()))
+          .where(isOnExplore(this.clock.now()))
           .groupBy(cityKey, events.category, events.type)
           .orderBy(desc(countOfSeries), cityKey)
           .limit(MOST_GROUPS),
@@ -57,7 +57,7 @@ export class OverviewService {
   }
 
   private addresses(): Promise<OnSaleOverview['events']> {
-    return this.keptAnswers.of({ all: 'events' }, () =>
+    return this.responseCache.getOrLoad({ all: 'events' }, () =>
       this.tenantDb.asPublic((tx) => {
         const one = tx
           .select({
@@ -68,7 +68,7 @@ export class OverviewService {
           })
           .from(events)
           .innerJoin(organization, eq(organization.id, events.orgId))
-          .where(listed(this.clock.now()))
+          .where(isOnExplore(this.clock.now()))
           .as('one');
         return tx
           .select({ store: one.store, id: one.id })

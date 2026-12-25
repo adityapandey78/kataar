@@ -22,7 +22,7 @@ export interface Batch extends BatchTimes {
   isHeld: boolean;
 }
 
-export type OverBatch = PriceChange['over'][number];
+export type SkippedBatch = PriceChange['over'][number];
 
 export interface SoldBatch extends Times {
   isTaken: boolean;

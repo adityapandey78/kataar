@@ -1,6 +1,6 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import type { BatchSales } from '@kataar/shared';
-import { waiting } from '@/common/db/hold-size.js';
+import { isActiveHold } from '@/common/db/hold-size.js';
 import {
   bookings,
   events,
@@ -10,7 +10,7 @@ import {
   ticketTypes,
 } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
-import { changesOf } from '@/modules/inventory/domain/batches.js';
+import { allowedChanges } from '@/modules/inventory/domain/batches.js';
 
 /** What each batch of an event has sold, also one without a number, which nothing counts while it sells. */
 export const batchSales = async (tx: Tx, eventId: string, now: Date): Promise<BatchSales[]> => {
@@ -32,8 +32,8 @@ export const batchSales = async (tx: Tx, eventId: string, now: Date): Promise<Ba
       currency: ticketTypes.currency,
       salesOpenAt: events.salesOpenAt,
       sold: sumOf(sql`${bookings.id} is not null`),
-      held: sumOf(sql`${bookings.id} is null and ${waiting(now)}`),
-      hasBuyers: sql<boolean>`coalesce(bool_or(${holds.buyerId} is not null and (${bookings.id} is not null or ${waiting(now)})), false)`,
+      held: sumOf(sql`${bookings.id} is null and ${isActiveHold(now)}`),
+      hasBuyers: sql<boolean>`coalesce(bool_or(${holds.buyerId} is not null and (${bookings.id} is not null or ${isActiveHold(now)})), false)`,
     })
     .from(ticketBatches)
     .innerJoin(events, eq(events.id, ticketBatches.eventId))
@@ -45,7 +45,7 @@ export const batchSales = async (tx: Tx, eventId: string, now: Date): Promise<Ba
     .groupBy(ticketBatches.id, ticketTypes.id, events.id)
     .orderBy(asc(ticketBatches.ticketTypeId), asc(ticketBatches.position));
   return [...Map.groupBy(found, ({ batch }) => batch.ticketTypeId).values()].flatMap((own) => {
-    const changes = changesOf(
+    const changes = allowedChanges(
       own.map(({ batch, sold, held, hasBuyers }) => ({
         ...batch,
         isTaken: sold + held > 0,

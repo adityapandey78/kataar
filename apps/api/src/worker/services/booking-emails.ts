@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { asc, eq, sql } from 'drizzle-orm';
-import { paidFor } from '@/common/db/booking-payment.js';
+import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import { reference } from '@/common/db/reference.js';
 import {
   bookings,
@@ -129,7 +129,7 @@ export class BookingEmails {
       .innerJoin(organization, eq(organization.id, bookings.orgId))
       .innerJoin(events, eq(events.id, bookings.eventId))
       .innerJoin(venues, eq(venues.id, events.venueId))
-      .leftJoin(checkouts, paidFor)
+      .leftJoin(checkouts, isCheckoutOfBooking)
       .where(eq(bookings.id, bookingId));
     if (!booking?.to) {
       return null;

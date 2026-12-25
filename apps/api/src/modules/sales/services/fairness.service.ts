@@ -3,7 +3,7 @@ import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { type FairnessReport, roomKeys } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
-import { stands, ticketsInHold } from '@/common/db/hold-size.js';
+import { isSoldAndNotCancelled, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -29,7 +29,7 @@ export class FairnessService {
         .select({ tickets: sql<number>`sum(${ticketsInHold})::int`.as('tickets') })
         .from(holds)
         .innerJoin(bookings, eq(bookings.holdId, holds.id))
-        .where(and(eq(holds.eventId, eventId), isNotNull(holds.buyerId), stands))
+        .where(and(eq(holds.eventId, eventId), isNotNull(holds.buyerId), isSoldAndNotCancelled))
         .groupBy(holds.buyerId)
         .as('buyers');
       return tx

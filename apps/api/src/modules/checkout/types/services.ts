@@ -22,7 +22,9 @@ export interface PaidOrder {
 }
 
 /** Who takes an order back, and what that is called in the activity. */
-export type By = Pick<AuditEventInput, 'actor' | 'action'> & { reason?: RefundReason };
+export type RefundRequestedBy = Pick<AuditEventInput, 'actor' | 'action'> & {
+  reason?: RefundReason;
+};
 
 /** What the provider said to a refund request. A refusal is an answer, not an error: only a person tries again. */
 export type ProviderAnswer =

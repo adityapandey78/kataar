@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { addMilliseconds } from 'date-fns';
 import { and, asc, eq, inArray, lte, notInArray } from 'drizzle-orm';
-import { DELIVERY_STATE } from '@kataar/shared';
+import { DELIVERY_STATE, MINUTE_MS } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { webhookDeliveries, webhookEndpoints, webhookQueue } from '@/common/db/schema/index.js';
@@ -24,7 +25,7 @@ const MAX_ON_THE_WAY = 400;
 const MAX_FOR_ONE_ORGANIZATION = 60;
 const MAX_TO_ONE_ADDRESS = 20;
 /** Longer than any try takes. A worker that dies with a message in hand leaves it to the next one after this. */
-const LEASE_MS = 60_000;
+const LEASE_MS = MINUTE_MS;
 
 /** Sends what is due, and decides after each try whether it arrived, is tried again, or is given up. */
 @Injectable()
@@ -84,7 +85,7 @@ export class WebhookSender {
       .for('update', { skipLocked: true });
     return this.db
       .update(webhookQueue)
-      .set({ dueAt: new Date(now.getTime() + LEASE_MS) })
+      .set({ dueAt: addMilliseconds(now, LEASE_MS) })
       .where(inArray(webhookQueue.deliveryId, due))
       .returning();
   }

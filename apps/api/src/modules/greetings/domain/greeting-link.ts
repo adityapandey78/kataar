@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  DAY_MS,
   endOf,
   EVENT_ERROR,
   GREETING_DAYS,
@@ -11,7 +12,7 @@ import {
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import type { GreetedEvent } from '@/modules/greetings/types/domain.js';
 
-export const LINK_MS = GREETING_DAYS * 24 * 60 * 60 * 1000;
+export const LINK_MS = GREETING_DAYS * DAY_MS;
 /** Files that were asked for through one link, whether they came or not. */
 const MAX_TRIES = 10;
 

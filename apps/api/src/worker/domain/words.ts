@@ -2,7 +2,7 @@ import { daysOf } from '@kataar/shared';
 import type { When } from '@/worker/types/domain.js';
 
 /** "Tuesday, 15 January 2030 at 8:00 pm". */
-export const inFull = (at: Date, timezone: string): string =>
+export const formatDateTime = (at: Date, timezone: string): string =>
   new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'full',
     timeStyle: 'short',
@@ -19,8 +19,8 @@ export const dayAndMonth = ({ startsAt, timezone }: Pick<When, 'startsAt' | 'tim
 export const whenLines = ({ startsAt, endsAt, doorsAt, timezone }: When): string[] => {
   const { first, last } = daysOf({ startsAt, endsAt }, timezone);
   return [
-    inFull(startsAt, timezone),
-    ...(endsAt && last > first ? [`Until ${inFull(endsAt, timezone)}`] : []),
+    formatDateTime(startsAt, timezone),
+    ...(endsAt && last > first ? [`Until ${formatDateTime(endsAt, timezone)}`] : []),
     ...(doorsAt
       ? [
           `Doors open ${new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: timezone }).format(doorsAt)}`,

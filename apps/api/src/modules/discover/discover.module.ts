@@ -3,9 +3,9 @@ import { DiscoverController } from '@/modules/discover/controllers/discover.cont
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { DiscoverService } from '@/modules/discover/services/discover.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
-import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { OverviewService } from '@/modules/discover/services/overview.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
 import { SearchTally } from '@/modules/discover/services/search-tally.js';
 import { ShelvesService } from '@/modules/discover/services/shelves.service.js';
 import { StandingService } from '@/modules/discover/services/standing.service.js';
@@ -18,7 +18,7 @@ import { SuggestionsService } from '@/modules/discover/services/suggestions.serv
     ChosenDatesService,
     DiscoverService,
     FiguresService,
-    KeptAnswersService,
+    ResponseCache,
     OverviewService,
     PlacesLeftService,
     SearchTally,
@@ -26,6 +26,6 @@ import { SuggestionsService } from '@/modules/discover/services/suggestions.serv
     StandingService,
     SuggestionsService,
   ],
-  exports: [FiguresService, KeptAnswersService, PlacesLeftService, StandingService],
+  exports: [FiguresService, ResponseCache, PlacesLeftService, StandingService],
 })
 export class DiscoverModule {}

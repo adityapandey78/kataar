@@ -9,7 +9,12 @@ import {
   type PriceChange,
 } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
-import type { Batch, BatchTimes, OverBatch, SoldBatch } from '@/modules/inventory/types/domain.js';
+import type {
+  Batch,
+  BatchTimes,
+  SkippedBatch,
+  SoldBatch,
+} from '@/modules/inventory/types/domain.js';
 
 /**
  * Buyers wait until a batch opens. At the door the organizer sells whenever they want, before sales open and between two batches too, at the price of what comes next.
@@ -17,7 +22,7 @@ import type { Batch, BatchTimes, OverBatch, SoldBatch } from '@/modules/inventor
  */
 export const assertBuyersCanHave = (
   { opensAt }: BatchTimes,
-  over: OverBatch[],
+  over: SkippedBatch[],
   now: Date,
 ): void => {
   if (isBatchOpen({ opensAt }, now)) {
@@ -45,12 +50,12 @@ export const assertBuyersCanHave = (
 export const bestBatch = (
   batches: Batch[],
   { now, isLastTry }: { now: Date; isLastTry: boolean },
-): { batch: Batch; over: OverBatch[] } => {
+): { batch: Batch; over: SkippedBatch[] } => {
   const from = batches.findIndex(
     (batch) =>
       !isBatchOver({ ...batch, soldOut: batch.soldOut && (isLastTry || !batch.hasLapsed) }, now),
   );
-  const over = batches.slice(0, from).map((batch): OverBatch => ({
+  const over = batches.slice(0, from).map((batch): SkippedBatch => ({
     id: batch.id,
     name: batch.name,
     because: hasEnded(batch, now) ? BATCH_OVER_REASON.ENDED : BATCH_OVER_REASON.SOLD_OUT,
@@ -77,7 +82,7 @@ export const assertPriceSeen = (
 const hasEnded = (batch: Times, now: Date) => isBatchOver({ ...batch, soldOut: false }, now);
 
 /** What of each batch of a ticket type can still change (`BATCH_CHANGES`). `batches` are in the order they sell. */
-export const changesOf = (
+export const allowedChanges = (
   batches: readonly SoldBatch[],
   salesOpenAt: Date | null,
   now: Date,

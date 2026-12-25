@@ -80,7 +80,7 @@ export class VisitDto implements Partial<Visit> {
 }
 
 /** What was said, by itself. */
-export const saidIn = ({
+export const definedVisitFields = ({
   level,
   included,
   notIncluded,

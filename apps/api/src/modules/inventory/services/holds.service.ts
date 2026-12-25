@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { addSeconds } from 'date-fns';
 import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { HOLD_ERROR, HOLD_STATUS, type HoldView, PERMISSION } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
@@ -45,10 +46,10 @@ import {
   quantitiesBySection,
 } from '@/modules/inventory/domain/hold-request.js';
 import { byTicketType, holdTotal } from '@/modules/inventory/domain/pricing.js';
-import { openingAt } from '@/modules/inventory/domain/stretches.js';
+import { currentOpening } from '@/modules/inventory/domain/sales-windows.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { takeFromBatches } from '@/modules/inventory/repositories/batch-buckets.js';
-import { batchesByType, keepPrices } from '@/modules/inventory/repositories/batches.js';
+import { batchesByType, insertHoldBatches } from '@/modules/inventory/repositories/batches.js';
 import {
   gaPriceLines,
   lockFreeSeats,
@@ -59,14 +60,14 @@ import { freeHeldInventory, gaItemsOf } from '@/modules/inventory/repositories/h
 import {
   buyerRecord,
   findActiveHold,
-  haltOf,
+  eventSalesState,
   lockHold,
   ownHold,
 } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
-import type { Batch, OverBatch } from '@/modules/inventory/types/domain.js';
+import type { Batch, SkippedBatch } from '@/modules/inventory/types/domain.js';
 import type { BatchLine } from '@/modules/inventory/types/repositories.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
@@ -225,7 +226,7 @@ export class HoldsService {
    */
   async lockForCheckout(tx: Tx, holdId: string, buyerId: string | null) {
     const hold = await lockHold(tx, holdId, buyerId);
-    const { stopped, cancelled } = await haltOf(tx, hold.eventId, holdId);
+    const { stopped, cancelled } = await eventSalesState(tx, hold.eventId, holdId);
     // Also for a payment that is open: whoever pays now gets it back
     if (hold.status === HOLD_STATUS.ACTIVE) {
       assertNotCancelled(cancelled);
@@ -313,7 +314,7 @@ export class HoldsService {
       const seats = await lockFreeSeats(tx, eventId, request.seatIds, now);
       const places = await gaPriceLines(tx, eventId, request.generalAdmission);
       const lines = byTicketType([...seats.map((seat) => ({ ...seat, quantity: 1 })), ...places]);
-      const assertSeen = (over: OverBatch[]) => {
+      const assertSeen = (over: SkippedBatch[]) => {
         const total = holdTotal(lines);
         // A buyer has seen what they pay. An organizer has their own prices, and at the door nobody pays a fee
         const seen = buyerId === null ? total.totalMinor : total.totalMinor + total.bookingFeeMinor;
@@ -324,7 +325,7 @@ export class HoldsService {
         });
         return total;
       };
-      const overAlready: OverBatch[] = [];
+      const overAlready: SkippedBatch[] = [];
       for (const line of lines) {
         const batches = types.get(line.ticketTypeId) ?? [];
         if (batches.length === 0) {
@@ -340,7 +341,7 @@ export class HoldsService {
       assertSeen(overAlready);
 
       // 2. Take the tickets of its batches, because what they cost depends on it.
-      const over: OverBatch[] = [];
+      const over: SkippedBatch[] = [];
       const fromBatches: BatchLine[] = [];
       for (const line of lines) {
         const batches = types.get(line.ticketTypeId) ?? [];
@@ -371,7 +372,7 @@ export class HoldsService {
           admittedAt,
           fromExplore: buyerId !== null && input.fromExplore === true,
           createdAt: now,
-          expiresAt: new Date(now.getTime() + event.holdTtlSeconds * 1000),
+          expiresAt: addSeconds(now, event.holdTtlSeconds),
         })
         // Only holds_buyer_active_unique can conflict: the same buyer's other request got here first.
         .onConflictDoNothing()
@@ -390,7 +391,7 @@ export class HoldsService {
           .where(and(eq(eventSeats.eventId, eventId), inArray(eventSeats.seatId, request.seatIds)));
       }
       if (fromBatches.length > 0) {
-        await keepPrices(tx, hold, fromBatches);
+        await insertHoldBatches(tx, hold, fromBatches);
       }
       for (const line of request.generalAdmission) {
         const allocation =
@@ -499,7 +500,7 @@ const openedAt = (
   if (types.size === 0) {
     return salesOpenAt;
   }
-  const { at } = openingAt(salesOpenAt, [...types.values()], now, holdTtlSeconds * 1000);
+  const { at } = currentOpening(salesOpenAt, [...types.values()], now, holdTtlSeconds * 1000);
   return at && at > now ? salesOpenAt : at;
 };
 

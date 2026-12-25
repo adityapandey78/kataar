@@ -7,7 +7,7 @@ import { events, holds } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
 
 /** What else of its series has been on sale and is not cancelled: other dates, those that have taken place too, and passes for all of them. */
-export const besideIn = async (
+export const otherEventsOfSeries = async (
   tx: Tx,
   { id, seriesId }: { id: string; seriesId: string | null },
 ) => {
@@ -41,7 +41,9 @@ export const passesFor = async (
   tx: Tx,
   date: { id: string; seriesId: string | null },
 ): Promise<string[]> => {
-  const ids = (await besideIn(tx, date)).filter(({ isPass }) => isPass).map(({ id }) => id);
+  const ids = (await otherEventsOfSeries(tx, date))
+    .filter(({ isPass }) => isPass)
+    .map(({ id }) => id);
   if (ids.length > 0) {
     await tx
       .select({ id: events.id })
@@ -54,7 +56,7 @@ export const passesFor = async (
 };
 
 /** The dates of a pass that were cancelled or moved (`moveId`: for the last time) after somebody had chosen it. */
-export const changedSince = (tx: Tx, passId: string, holdId: string) => {
+export const datesChangedSincePurchase = (tx: Tx, passId: string, holdId: string) => {
   const pass = alias(events, 'pass');
   const { lastId } = movesSince(events.id, holdId);
   return tx

@@ -1,10 +1,12 @@
 import {
   categoryOfType,
+  DAY_MS,
   endOf,
   EVENT_CATEGORY,
   EVENT_ERROR,
   EVENT_STATUS,
   type EventStatus,
+  HOUR_MS,
   MAX_EVENT_DAYS,
   MAX_TICKETS_PER_HOLD,
   salesEndOf,
@@ -108,7 +110,7 @@ const validatePrice = (type: TicketTypeSpec): void => {
 };
 
 /** Where fewer places are sold than there are: the rest is for guests, or for whoever has a pass. `capacity` is what the event sells in all, or null for the whole venue. */
-export const limited = (
+export const resolveSectionLimits = (
   sections: { id: string; kind: SectionKind; capacity: number }[],
   asked: SectionLimit[],
 ): { limits: SectionLimit[]; capacity: number | null } => {
@@ -183,7 +185,13 @@ export const classify = ({ type, category, suggestedType }: Kind) => {
 };
 
 /** Who may come, and whether that is all of them because somebody said so. */
-export const agesOf = ({ minAge, allAges }: { minAge?: number | null; allAges?: boolean }) => {
+export const toAgeColumns = ({
+  minAge,
+  allAges,
+}: {
+  minAge?: number | null;
+  allAges?: boolean;
+}) => {
   if (allAges && minAge) {
     throw new DomainError(
       EVENT_ERROR.AGE_AND_ALL_AGES,
@@ -328,8 +336,6 @@ export const assertUnchanged = (version: string, seen: string | undefined): void
   }
 };
 
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 /** No evening is guessed to be longer. */
 const LONGEST_GUESS_HOURS = 6;
 

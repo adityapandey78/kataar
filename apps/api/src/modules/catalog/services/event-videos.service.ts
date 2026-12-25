@@ -27,13 +27,18 @@ export class EventVideosService {
     which: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup } = await this.setups.each(principal, eventId, which, async (tx, { id }) => {
-      const videoBefore = await this.replace(tx, principal.orgId, id, videoId, words);
-      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_VIDEO_CHANGED, id, {
-        videoId,
-        videoBefore,
-      });
-    });
+    const { setup } = await this.setups.changeDates(
+      principal,
+      eventId,
+      which,
+      async (tx, { id }) => {
+        const videoBefore = await this.replace(tx, principal.orgId, id, videoId, words);
+        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_VIDEO_CHANGED, id, {
+          videoId,
+          videoBefore,
+        });
+      },
+    );
     return setup;
   }
 

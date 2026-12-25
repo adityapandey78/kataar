@@ -8,13 +8,13 @@ const encoder = new TextEncoder();
 export const noteKey = (secret: string): Promise<NoteKey> =>
   crypto.subtle.importKey('raw', encoder.encode(secret), ALGORITHM, false, ['sign', 'verify']);
 
-export const signNote = async (key: NoteKey, note: Note): Promise<string> => {
+export const signToken = async (key: NoteKey, note: Note): Promise<string> => {
   const body = encoder.encode(JSON.stringify(note));
   return `${toText(body)}.${toText(new Uint8Array(await crypto.subtle.sign('HMAC', key, body)))}`;
 };
 
 /** The note, or null when it is not ours, not for this purpose or over. */
-export const readNote = async (
+export const verifyToken = async (
   key: NoteKey,
   purpose: NotePurpose,
   text: string,

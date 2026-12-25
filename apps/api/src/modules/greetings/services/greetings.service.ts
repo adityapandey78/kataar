@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { addMilliseconds } from 'date-fns';
 import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
 import {
   AUDIT_ACTION,
@@ -19,8 +20,8 @@ import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { PERSON_KIND } from '@/common/constants/people.js';
 import { oneRow } from '@/common/db/db.js';
-import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { greetingsOf, isGreetingOfPerson } from '@/common/db/greeting-of-person.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import {
   eventGreetings,
   eventPeople,
@@ -84,7 +85,7 @@ export class GreetingsService {
     const token = tokenFor(orgId);
     const greeting = await this.tenantDb.withTenant(orgId, async (tx) => {
       assertTakesGreetings(await eventBy(tx, eventId), now);
-      await oneAtATime(tx, eventId);
+      await lockUntilCommit(tx, eventId);
       const [person] = await tx
         .select({ performer: eventPeople.name })
         .from(eventPeople)
@@ -115,7 +116,7 @@ export class GreetingsService {
             eventId,
             personId: performerId,
             tokenHash: hashOf(token),
-            linkExpiresAt: new Date(now.getTime() + LINK_MS),
+            linkExpiresAt: addMilliseconds(now, LINK_MS),
             createdAt: now,
           })
           .returning({ id: eventGreetings.id }),
@@ -166,7 +167,7 @@ export class GreetingsService {
     performerIds: string[],
   ): Promise<void> {
     // Whoever asks one of them for a greeting at this moment is first, or finds nobody
-    await oneAtATime(tx, eventId);
+    await lockUntilCommit(tx, eventId);
     const theirs = await lockedOnes(
       tx,
       and(eq(eventGreetings.eventId, eventId), inArray(eventGreetings.personId, performerIds)),
@@ -273,7 +274,7 @@ const lockedOnes = (tx: Tx, which: SQL | undefined) => {
   return tx
     .select({ id, performer: eventPeople.name, eventId, fileId, shownAt })
     .from(eventGreetings)
-    .innerJoin(eventPeople, isFrom)
+    .innerJoin(eventPeople, isGreetingOfPerson)
     .where(which)
     .orderBy(asc(id))
     .for('update', { of: eventGreetings });
@@ -304,7 +305,7 @@ const rows = (tx: Tx) =>
       file: { ...videoFile, status: mediaFiles.status, problem: mediaFiles.problem },
     })
     .from(eventGreetings)
-    .innerJoin(eventPeople, isFrom)
+    .innerJoin(eventPeople, isGreetingOfPerson)
     .leftJoin(mediaFiles, eq(mediaFiles.id, eventGreetings.fileId))
     .$dynamic();
 

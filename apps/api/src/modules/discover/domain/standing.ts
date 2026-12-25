@@ -11,7 +11,7 @@ import {
 } from '@kataar/shared';
 import type { Seen } from '@/modules/discover/types/domain.js';
 
-/** Where an event stands at the top of its city's page, or why it does not. By what is on the shelves (`onShelf`), so that this can never say something else than the page. */
+/** Where an event stands at the top of its city's page, or why it does not. By what is on the shelves (`selectForShelf`), so that this can never say something else than the page. */
 export const placeOnShelves = ({
   event,
   isOfWeekend,

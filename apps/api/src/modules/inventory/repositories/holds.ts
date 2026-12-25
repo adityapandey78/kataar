@@ -4,7 +4,7 @@ import { HOLD_STATUS } from '@kataar/shared';
 import { oneRow } from '@/common/db/db.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
-import { stands, ticketsInHold } from '@/common/db/hold-size.js';
+import { isSoldAndNotCancelled, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
 import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
@@ -37,7 +37,7 @@ export const buyerRecord = async (
   return oneRow(
     await tx
       .select({
-        tickets: sql<number>`coalesce(sum(${ticketsInHold}) filter (where ${stands}), 0)::int`,
+        tickets: sql<number>`coalesce(sum(${ticketsInHold}) filter (where ${isSoldAndNotCancelled}), 0)::int`,
         boughtInTurn: sql<boolean>`coalesce(bool_or(${holds.status} = 'confirmed' and ${holds.admittedAt} = ${turn?.toISOString() ?? null}::timestamptz), false)`,
         unpaid: sql<number>`(count(*) filter (where ${holds.status} in ('released', 'expired') and ${holds.createdAt} > ${since.toISOString()}::timestamptz))::int`,
       })
@@ -55,7 +55,7 @@ export const ownHold = (holdId: string, buyerId: string | null) =>
  * What counts at once, also for those who have their places already: Kataar has stopped its sales, or its organizer has called it off or
  * given it another date (`moveId`: the latest since the hold was placed).
  */
-export const haltOf = async (tx: Tx, eventId: string, holdId: string) =>
+export const eventSalesState = async (tx: Tx, eventId: string, holdId: string) =>
   oneRow(
     await tx
       .select({

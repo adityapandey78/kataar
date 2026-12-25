@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
+import { isSearch, toSearchRecord } from '@/modules/discover/domain/search-record.js';
 
 describe('what is kept of a search', () => {
   it('is what somebody looked for, written the same way however it was typed', () => {
     const looked = { words: 'pottery', city: 'Bengaluru', kind: '' };
-    expect(worthKeeping({ q: 'Pottery', city: 'Bangalore' })).toEqual(looked);
-    expect(worthKeeping({ q: ' the POTTERY ', city: 'bengaluru' })).toEqual(looked);
-    expect(worthKeeping({ category: 'outdoors', type: 'treks' })).toEqual({
+    expect(toSearchRecord({ q: 'Pottery', city: 'Bangalore' })).toEqual(looked);
+    expect(toSearchRecord({ q: ' the POTTERY ', city: 'bengaluru' })).toEqual(looked);
+    expect(toSearchRecord({ category: 'outdoors', type: 'treks' })).toEqual({
       words: '',
       city: '',
       kind: 'treks',
@@ -23,25 +23,25 @@ describe('what is kept of a search', () => {
     '98765,43210',
     '९८७६५४३२१०',
   ])('is not what could tell who somebody is: %s', (q) => {
-    expect(worthKeeping({ q })).toEqual({ words: '', city: '', kind: '' });
-    expect(worthKeeping({ city: q }).city).toBe('');
+    expect(toSearchRecord({ q })).toEqual({ words: '', city: '', kind: '' });
+    expect(toSearchRecord({ city: q }).city).toBe('');
   });
 
   it('is a year or an age, which are no secrets, and never a whole page', () => {
-    expect(worthKeeping({ q: 'nye 2026' }).words).toBe('nye 2026');
-    expect(worthKeeping({ q: 'x'.repeat(200) }).words).toHaveLength(60);
+    expect(toSearchRecord({ q: 'nye 2026' }).words).toBe('nye 2026');
+    expect(toSearchRecord({ q: 'x'.repeat(200) }).words).toHaveLength(60);
   });
 
   it('never ends in half a letter, or two searches would be the same row for the database', () => {
     const cut = ['\u{10400}', '\u{1D400}'].map(
-      (letter) => worthKeeping({ q: 'a'.repeat(59) + letter }).words,
+      (letter) => toSearchRecord({ q: 'a'.repeat(59) + letter }).words,
     );
     expect(cut.every((words) => words.isWellFormed())).toBe(true);
     expect(new Set(cut).size).toBe(2);
   });
 
   it('is only letters, digits and spaces, also of a place that we do not know', () => {
-    expect(worthKeeping({ city: 'Pu\u001b[2Jne \u202eabc' }).city).toBe('pu 2jne abc');
+    expect(toSearchRecord({ city: 'Pu\u001b[2Jne \u202eabc' }).city).toBe('pu 2jne abc');
   });
 
   it('needs a question', () => {

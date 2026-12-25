@@ -1,7 +1,7 @@
 import { inArray, sql } from 'drizzle-orm';
-import { moment } from '@/common/db/event-times.js';
+import { buyerIdentity } from '@/common/db/buyer-identity.js';
+import { toTimestamptz } from '@/common/db/event-times.js';
 import { bookings, holds, mailQueue } from '@/common/db/schema/index.js';
-import { someone } from '@/common/db/someone.js';
 import type { Tx } from '@/common/types/db.js';
 import type { NewMail, ToHolders } from '@/common/types/mail.js';
 
@@ -21,8 +21,8 @@ export const queueMailToHolders = async (
   }
   await tx.execute(sql`
     insert into ${mailQueue} (kind, org_id, event_id, move_id, user_id, booking_id, due_at)
-    select ${kind}, ${orgId}::uuid, ${eventId}::uuid, ${moveId ?? null}::uuid, ${holds.buyerId}, case when ${holds.buyerId} is null then min(${bookings.id}::text)::uuid end, ${moment(now)}
+    select ${kind}, ${orgId}::uuid, ${eventId}::uuid, ${moveId ?? null}::uuid, ${holds.buyerId}, case when ${holds.buyerId} is null then min(${bookings.id}::text)::uuid end, ${toTimestamptz(now)}
     from ${holds} join ${bookings} on ${bookings.holdId} = ${holds.id}
-    where ${inArray(holds.eventId, buyersOf)} and ${bookings.cancelledAt} is null and ${someone} is not null
-    group by ${holds.buyerId}, ${someone}`);
+    where ${inArray(holds.eventId, buyersOf)} and ${bookings.cancelledAt} is null and ${buyerIdentity} is not null
+    group by ${holds.buyerId}, ${buyerIdentity}`);
 };

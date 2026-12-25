@@ -7,7 +7,7 @@ import {
   positionOf,
   type RoomPlace,
   type RoomView,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { ASHA, QUEUE_OPENS_MS, STORE } from './seed.ts';
 
@@ -35,7 +35,7 @@ export const queue = async (eventId: string): Promise<void> => {
 };
 
 const join = async (key: NoteKey, eventId: string): Promise<RoomPlace> => {
-  const pass = await signNote(key, {
+  const pass = await signToken(key, {
     purpose: 'pass',
     eventId,
     buyerId: randomUUID(),

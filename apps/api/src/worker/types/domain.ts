@@ -39,7 +39,7 @@ export interface EmailedBooking {
 }
 
 /** What a mail about Explore, a report, stopped sales or places that came back is written from, as it is at this moment. */
-export interface Told {
+export interface MailContext {
   /** Where the storefront is, without a slash at its end. */
   web: string;
   store: { name: string; slug: string };

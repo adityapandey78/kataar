@@ -6,7 +6,7 @@ import {
   LEDGER_ACCOUNT,
   type LedgerAccount,
 } from '@/common/constants/ledger.js';
-import { paidFor } from '@/common/db/booking-payment.js';
+import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import {
   bookings,
   checkouts,
@@ -27,7 +27,7 @@ export const reportDay = (moment: typeof journalEntries.createdAt | typeof booki
 /** A booking the organizer confirmed without a payment through Kataar, whatever has become of it. */
 export const notThroughKataar: SQL = and(
   gt(bookings.totalMinor, 0),
-  sql`not exists (select 1 from ${checkouts} where ${paidFor})`,
+  sql`not exists (select 1 from ${checkouts} where ${isCheckoutOfBooking})`,
 )!;
 /** An order that the organizer sold and not the store. Of one that the organizer paid for through Kataar, the checkout stays on its hold. */
 export const atBoxOffice = sql`(${bookings.id} is not null and ${holds.checkoutId} is null and (${holds.buyerId} is null or ${bookings.paidBy} is not null))`;

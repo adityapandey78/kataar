@@ -1,16 +1,17 @@
+import { addMilliseconds, differenceInMilliseconds, subHours } from 'date-fns';
+import { maxBy } from 'es-toolkit';
 import {
+  DAY_MS,
   daysOf,
   endOf,
   MAX_SERIES_DATES,
   NIGHT_ENDS_HOUR,
-  passGoingFirst,
+  passToCancelFirst,
   SERIES_ERROR,
 } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
+import { shiftDate } from '@/common/helpers/dates.js';
 import type { AssertHasDates, EventTimes, SharedSection } from '@/modules/catalog/types/domain.js';
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 /** Places that are put on sale in one go. ponytail: a row for each seat, all in one transaction, which takes some seconds; a job of the worker when an organizer has more. */
 export const MOST_SEATS_AT_ONCE = 200_000;
@@ -67,19 +68,19 @@ export const assertPassFits = (sections: SharedSection[]): void => {
   const { name, capacity, ofPasses, ofDate } = full;
   const why =
     ofDate >= capacity
-      ? `${inWords(capacity)}, and the dates sell all of them, so none is left for a pass`
-      : `${inWords(capacity)}. A date sells ${ofDate.toLocaleString('en-IN')} of them and the pass ${ofPasses.toLocaleString('en-IN')}, which is too many together`;
+      ? `${formatPlaces(capacity)}, and the dates sell all of them, so none is left for a pass`
+      : `${formatPlaces(capacity)}. A date sells ${ofDate.toLocaleString('en-IN')} of them and the pass ${ofPasses.toLocaleString('en-IN')}, which is too many together`;
   throw new DomainError(
     SERIES_ERROR.PASS_TOO_BIG,
     `${name} has ${why}. Sell fewer places on the dates or with the pass.`,
   );
 };
 
-const inWords = (places: number) => `${places.toLocaleString('en-IN')} places`;
+const formatPlaces = (places: number) => `${places.toLocaleString('en-IN')} places`;
 
 /** Nobody can come with a pass once its last date is off. */
 export const assertPassGoesFirst = (beside: { id: string; isPass: boolean }[]): void => {
-  const passId = passGoingFirst(beside);
+  const passId = passToCancelFirst(beside);
   if (passId !== null) {
     throw new ConflictError(
       SERIES_ERROR.CANCEL_PASS_FIRST,
@@ -90,8 +91,8 @@ export const assertPassGoesFirst = (beside: { id: string; isPass: boolean }[]): 
 };
 
 /** The one that ends last: a pass is over with its last date, also when nobody said when it ends. */
-export const lastOf = <T extends Pick<EventTimes, 'startsAt' | 'endsAt'>>(all: [T, ...T[]]): T =>
-  all.reduce((last, one) => (endOf(one) > endOf(last) ? one : last));
+export const lastToEnd = <T extends Pick<EventTimes, 'startsAt' | 'endsAt'>>(all: [T, ...T[]]): T =>
+  maxBy(all, (event) => endOf(event).getTime())!;
 
 /** `others` are what else its series has and is not cancelled, drafts too. */
 export const assertPassKeepsDates = (
@@ -117,17 +118,16 @@ const daysBetween = (one: Date, other: Date, timezone: string): number => {
   const between = (day: (at: Date) => string) =>
     Math.round((Date.parse(day(other)) - Date.parse(day(one))) / DAY_MS);
   const dayOf = (at: Date) => daysOf({ startsAt: at }, timezone).first;
-  const nightOf = (at: Date) => dayOf(new Date(at.getTime() - NIGHT_ENDS_HOUR * HOUR_MS));
+  const nightOf = (at: Date) => dayOf(subHours(at, NIGHT_ENDS_HOUR));
   return between(nightOf) === 0 ? 0 : between(dayOf);
 };
-const later = (at: Date | null, by: number) => at && new Date(at.getTime() + by);
 
 /**
  * The times of another date of a series, after one of them has changed for all. Each keeps its day. What began at the same time of day
  * goes along with the new time, end and doors: a trek at six is at seven now. An afternoon show stays where it is.
  * ponytail: a day has 24 hours here. Where clocks are changed, dates on both sides of that night do not go along. India has no such night.
  */
-export const alongWith = (
+export const shiftWithSeries = (
   other: EventTimes,
   before: EventTimes,
   after: EventTimes,
@@ -143,17 +143,17 @@ export const alongWith = (
     };
   }
   // A date that goes to another day takes only its new time to the others
-  const by =
-    after.startsAt.getTime() -
-    before.startsAt.getTime() -
+  const newTimeOfDayMs =
+    differenceInMilliseconds(after.startsAt, before.startsAt) -
     daysBetween(before.startsAt, after.startsAt, timezone) * DAY_MS;
-  const startsAt = new Date(other.startsAt.getTime() + by);
-  const like = (at: Date | null) => later(at, startsAt.getTime() - after.startsAt.getTime());
+  const startsAt = addMilliseconds(other.startsAt, newTimeOfDayMs);
+  const daysApartMs = differenceInMilliseconds(startsAt, after.startsAt);
+  const shift = (date: Date | null) => shiftDate(date, daysApartMs);
   return {
     startsAt,
-    endsAt: like(after.endsAt),
-    doorsAt: like(after.doorsAt),
+    endsAt: shift(after.endsAt),
+    doorsAt: shift(after.doorsAt),
     salesOpenAt: after.salesOpenAt,
-    salesEndAt: like(after.salesEndAt),
+    salesEndAt: shift(after.salesEndAt),
   };
 };

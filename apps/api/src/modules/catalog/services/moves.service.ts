@@ -12,10 +12,11 @@ import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { oneRow } from '@/common/db/db.js';
-import { waitBriefly } from '@/common/db/lock-wait.js';
+import { passesFor } from '@/common/db/events-of-series.js';
+import { setShortLockTimeout } from '@/common/db/lock-timeout.js';
 import { eventMoves, events } from '@/common/db/schema/index.js';
-import { passesFor } from '@/common/db/series-beside.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { isSameMoment } from '@/common/helpers/dates.js';
 import { queueMailToHolders } from '@/common/mail/queue-mail.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
@@ -32,8 +33,8 @@ import {
   assertMoves,
   assertNotMovedTooOften,
   isSameDate,
-  movedTo,
-  reaching,
+  timesAfterMove,
+  extendPassTimes,
 } from '@/modules/catalog/domain/move.js';
 import type { ChangeDateDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
@@ -71,12 +72,12 @@ export class MovesService {
     const { orgId } = principal;
     const { setup, changed } = await this.tenantDb.withTenant(orgId, async (tx) => {
       const { event } = await this.setups.lock(tx, eventId);
-      await waitBriefly(tx);
+      await setShortLockTimeout(tx);
       const passIds = await passesFor(tx, event);
       // Also waits for places that are being held or booked: those before it are of the old date, and those after it see the new one
       await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update');
       const now = this.clock.now();
-      const times = movedTo(
+      const times = timesAfterMove(
         event,
         {
           startsAt: new Date(startsAt),
@@ -136,11 +137,11 @@ export class MovesService {
         principal,
         AUDIT_ACTION.EVENT_DATE_CHANGED,
         eventId,
-        bothTimes(times, event),
+        timesAuditMetadata(times, event),
       );
       const followed = [];
       for (const passId of passIds) {
-        if (await this.follow(tx, principal, passId, times)) {
+        if (await this.extendPass(tx, principal, passId, times)) {
           followed.push(passId);
         }
       }
@@ -156,14 +157,14 @@ export class MovesService {
    * A pass reaches from the first date to the last: until then it lets people in, and after that it is paid out. It has no move of its own,
    * since its buyers can still come on every date. They hear of the one that has moved. False when it reaches the date already.
    */
-  private async follow(
+  private async extendPass(
     tx: Tx,
     principal: Principal,
     passId: string,
     date: EventTimes,
   ): Promise<boolean> {
     const pass = await this.setups.find(tx, passId);
-    const times = reaching(pass, date);
+    const times = extendPassTimes(pass, date);
     if (isSameDate(times, pass)) {
       return false;
     }
@@ -173,7 +174,7 @@ export class MovesService {
       .update(events)
       .set({
         ...times,
-        endIsGuess: pass.endIsGuess && times.endsAt?.getTime() === pass.endsAt?.getTime(),
+        endIsGuess: pass.endIsGuess && isSameMoment(times.endsAt, pass.endsAt),
       })
       .where(eq(events.id, passId));
     await this.setups.record(
@@ -181,14 +182,17 @@ export class MovesService {
       principal,
       AUDIT_ACTION.EVENT_PASS_FOLLOWED,
       passId,
-      bothTimes(times, pass),
+      timesAuditMetadata(times, pass),
     );
     return true;
   }
 }
 
 /** For whoever asks later what buyers had been told. */
-const bothTimes = ({ startsAt, endsAt, doorsAt, salesEndAt }: EventTimes, before: EventTimes) => ({
+const timesAuditMetadata = (
+  { startsAt, endsAt, doorsAt, salesEndAt }: EventTimes,
+  before: EventTimes,
+) => ({
   startsAt,
   startsAtBefore: before.startsAt,
   endsAt,

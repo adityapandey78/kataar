@@ -16,7 +16,12 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
 import { placeOnShelves } from '@/modules/discover/domain/standing.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
-import { cityKey, countOfSeries, firstOnSale, listed } from '@/modules/discover/helpers/listed.js';
+import {
+  cityKey,
+  countOfSeries,
+  firstOnSale,
+  isOnExplore,
+} from '@/modules/discover/helpers/on-explore.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import { NEW_MS, ShelvesService } from '@/modules/discover/services/shelves.service.js';
 
@@ -53,7 +58,7 @@ export class StandingService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
-        .where(and(listed(now), eq(events.id, eventId)));
+        .where(and(isOnExplore(now), eq(events.id, eventId)));
       if (!event) {
         return null;
       }
@@ -62,7 +67,7 @@ export class StandingService {
         .select({ events: countOfSeries })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(and(listed(now), city ? inArray(cityKey, spellingsOf(city)) : undefined));
+        .where(and(isOnExplore(now), city ? inArray(cityKey, spellingsOf(city)) : undefined));
       return { event, city, eventsThere: there?.events ?? 0 };
     });
     if (!found) {
@@ -71,7 +76,7 @@ export class StandingService {
 
     const { event, city, eventsThere } = found;
     const { weekend, picked, fresh } = await this.shelves.for(city ?? undefined);
-    const left = await this.placesLeft.of([event]);
+    const left = await this.placesLeft.countPlacesLeft([event]);
     const isAhead = event.startsAt > now;
     return {
       city,

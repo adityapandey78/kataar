@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asBuyerPays } from '@kataar/shared';
+import { toBuyerPrice } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { standingClub, type VenueResponse } from '@test/fixtures.js';
@@ -250,7 +250,7 @@ describe('batches with a number, for any sequence', () => {
             case 'hold': {
               const buyer = next.atDoor ? undefined : waiting.next().value;
               const pays = (priceMinor: number) =>
-                (buyer ? asBuyerPays(priceMinor).priceMinor : priceMinor) * next.tickets;
+                (buyer ? toBuyerPrice(priceMinor).priceMinor : priceMinor) * next.tickets;
               const most = next.seen === null ? null : pays(next.seen);
               const expected = model.hold(
                 next.tickets,
@@ -353,7 +353,7 @@ describe('batches with a number, for any sequence', () => {
                     const answer = await hold(
                       eventId,
                       next.tickets,
-                      next.seen === null ? null : asBuyerPays(next.seen).priceMinor * next.tickets,
+                      next.seen === null ? null : toBuyerPrice(next.seen).priceMinor * next.tickets,
                       next.atDoor ? undefined : buyer,
                     );
                     if (answer.code) {

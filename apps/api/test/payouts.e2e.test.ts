@@ -1,7 +1,7 @@
 import { Client as Database } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import type { Json, PayoutsView } from '@kataar/shared';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { PayoutsService } from '@/modules/payouts/services/payouts.service.js';
 import {
   type Checkout,
@@ -250,7 +250,7 @@ describe('payouts (e2e)', () => {
     await setUp();
     const stopped = await sell(1);
     const other = await sell(1);
-    const rulings = store.t.app.get(RulingsService);
+    const rulings = store.t.app.get(ModerationService);
     await rulings.stop(stopped.eventId, 'We are asking the venue.');
     store.t.clock.advance(3 * DAY);
     await runPayouts();
@@ -290,7 +290,7 @@ describe('payouts (e2e)', () => {
         body: { provider: 'razorpay' },
       })
     ).json<Checkout>();
-    await store.t.app.get(RulingsService).stop(eventId, 'We are asking the venue.');
+    await store.t.app.get(ModerationService).stop(eventId, 'We are asking the venue.');
     await driver.deliver(driver.buyerPays(checkout));
     await driver.settled(checkout.id, (current) => current.status === 'completed');
     expect((await view()).upcoming).toMatchObject([{ event: { id: eventId }, stopped: true }]);
@@ -317,7 +317,9 @@ describe('payouts (e2e)', () => {
     try {
       await booking.query('begin');
       await booking.query('select 1 from events where id = $1 for key share', [event.id]);
-      const stopping = store.t.app.get(RulingsService).stop(event.id, 'We are asking the venue.');
+      const stopping = store.t.app
+        .get(ModerationService)
+        .stop(event.id, 'We are asking the venue.');
       await vi.waitFor(async () => {
         const { rows } = await booking.query(
           'select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))',
@@ -348,7 +350,7 @@ describe('payouts (e2e)', () => {
       'insert into payout_lines (org_id, payout_id, event_id, amount_minor) values ($1, $2, $3, $4)',
       [organizer.orgId, id, eventId, SHARE],
     );
-    const rulings = store.t.app.get(RulingsService);
+    const rulings = store.t.app.get(ModerationService);
     await rulings.stop(eventId, 'We are asking the venue.');
     await runPayouts();
     await new Promise((resolve) => setTimeout(resolve, 1_500));
@@ -367,7 +369,7 @@ describe('payouts (e2e)', () => {
     await settled('sent');
     await sell(1);
     await sell(1);
-    await store.t.app.get(RulingsService).stop(stopped.eventId, 'We are asking the venue.');
+    await store.t.app.get(ModerationService).stop(stopped.eventId, 'We are asking the venue.');
     await driver.refund(stopped.checkoutId);
     store.t.clock.advance(3 * DAY);
     await runPayouts();

@@ -8,6 +8,7 @@ import {
   AUDIT_TARGET_TYPE,
   GREETING_ERROR,
   type GreetingInvitation,
+  HOUR_SECONDS,
   MEDIA_FILE_STATUS,
   type NewVideo,
   type VideoFile,
@@ -39,7 +40,6 @@ import type { Row } from '@/modules/greetings/types/services.js';
 import type { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 
-const HOUR_SECONDS = 60 * 60;
 /** From one address, through whatever links. A band in one house sends a handful. */
 const MAX_VIDEOS_PER_HOUR = 20;
 

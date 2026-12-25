@@ -10,7 +10,7 @@ import {
   assertStillToCome,
   assertTimesFit,
   classify,
-  limited,
+  resolveSectionLimits,
   nextStatusOnPublish,
   validateEventSettings,
   validateTicketTypes,
@@ -386,30 +386,30 @@ describe('fewer places than the venue has', () => {
   ];
 
   it('add up to what the event sells, and none at all is the whole venue', () => {
-    expect(limited(sections, [{ sectionId: 'floor', places: 20 }])).toEqual({
+    expect(resolveSectionLimits(sections, [{ sectionId: 'floor', places: 20 }])).toEqual({
       limits: [{ sectionId: 'floor', places: 20 }],
       capacity: 170,
     });
-    expect(limited(sections, [])).toEqual({ limits: [], capacity: null });
-    expect(limited(sections, [{ sectionId: 'floor', places: 300 }])).toEqual({
+    expect(resolveSectionLimits(sections, [])).toEqual({ limits: [], capacity: null });
+    expect(resolveSectionLimits(sections, [{ sectionId: 'floor', places: 300 }])).toEqual({
       limits: [],
       capacity: null,
     });
   });
 
   it('are of standing sections of this venue, each once', () => {
-    expect(errorCode(() => limited(sections, [{ sectionId: 'stalls', places: 20 }]))).toBe(
-      'event.limit_not_standing',
-    );
-    expect(errorCode(() => limited(sections, [{ sectionId: 'floor', places: 301 }]))).toBe(
-      'event.limit_too_high',
-    );
-    expect(errorCode(() => limited(sections, [{ sectionId: 'elsewhere', places: 1 }]))).toBe(
-      'event.unknown_section',
-    );
+    expect(
+      errorCode(() => resolveSectionLimits(sections, [{ sectionId: 'stalls', places: 20 }])),
+    ).toBe('event.limit_not_standing');
+    expect(
+      errorCode(() => resolveSectionLimits(sections, [{ sectionId: 'floor', places: 301 }])),
+    ).toBe('event.limit_too_high');
+    expect(
+      errorCode(() => resolveSectionLimits(sections, [{ sectionId: 'elsewhere', places: 1 }])),
+    ).toBe('event.unknown_section');
     expect(
       errorCode(() =>
-        limited(sections, [
+        resolveSectionLimits(sections, [
           { sectionId: 'floor', places: 1 },
           { sectionId: 'floor', places: 2 },
         ]),

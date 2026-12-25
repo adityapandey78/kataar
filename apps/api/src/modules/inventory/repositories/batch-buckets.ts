@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { BATCH_ERROR, BATCH_OVER_REASON, HOLD_ERROR, isBatchOver } from '@kataar/shared';
-import { moment } from '@/common/db/event-times.js';
+import { toTimestamptz } from '@/common/db/event-times.js';
 import { batchBuckets, ticketBatches } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Tx } from '@/common/types/db.js';
@@ -13,7 +13,7 @@ import {
 import { assertBuyersCanHave } from '@/modules/inventory/domain/batches.js';
 import { resizeBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { pricesChanged } from '@/modules/inventory/repositories/batches.js';
-import type { Batch, OverBatch } from '@/modules/inventory/types/domain.js';
+import type { Batch, SkippedBatch } from '@/modules/inventory/types/domain.js';
 import type { Want } from '@/modules/inventory/types/repositories.js';
 
 // Counts the tickets of batches with a number. Every transaction locks in the same order: ticket types by id, their batches in the order they sell,
@@ -29,8 +29,8 @@ export const takeFromBatches = async (
   tx: Tx,
   batches: Batch[],
   { quantity, now, isBuyer, isLastTry }: Want,
-): Promise<{ batch: Batch; bucketId: string | null; over: OverBatch[] }> => {
-  const over: OverBatch[] = [];
+): Promise<{ batch: Batch; bucketId: string | null; over: SkippedBatch[] }> => {
+  const over: SkippedBatch[] = [];
   for (const batch of batches) {
     const { id, name } = batch;
     if (isBatchOver({ ...batch, soldOut: false }, now)) {
@@ -88,7 +88,7 @@ const takeFromBucket = async (
   };
   const taken = (await take(BUCKET_CHOICE.UNUSED)) ?? (await take(BUCKET_CHOICE.ANY));
   if (taken?.free === 0) {
-    await countAgain(tx, batchId, now);
+    await updateBatchFullAt(tx, batchId, now);
   }
   return taken?.id ?? null;
 };
@@ -102,7 +102,7 @@ const mostInOneBucket = async (tx: Tx, batchId: string): Promise<number> => {
 };
 
 /** Whether a batch is full. Asked when a bucket has none left, and when one that had none gets some back. */
-const countAgain = async (tx: Tx, batchId: string, now: Date): Promise<void> => {
+const updateBatchFullAt = async (tx: Tx, batchId: string, now: Date): Promise<void> => {
   await tx
     .select({ id: ticketBatches.id })
     .from(ticketBatches)
@@ -112,7 +112,7 @@ const countAgain = async (tx: Tx, batchId: string, now: Date): Promise<void> => 
   await tx
     .update(ticketBatches)
     .set({
-      fullAt: sql`case when exists (select 1 from batch_buckets where batch_id = ${batchId} and ${FREE} > 0) then null else coalesce(${ticketBatches.fullAt}, ${moment(now)}) end`,
+      fullAt: sql`case when exists (select 1 from batch_buckets where batch_id = ${batchId} and ${FREE} > 0) then null else coalesce(${ticketBatches.fullAt}, ${toTimestamptz(now)}) end`,
     })
     .where(eq(ticketBatches.id, batchId));
 };
@@ -151,7 +151,7 @@ export const resizeBatch = async (
     }
   }
   await tx.update(ticketBatches).set({ quantity }).where(eq(ticketBatches.id, batchId));
-  await countAgain(tx, batchId, now);
+  await updateBatchFullAt(tx, batchId, now);
 };
 
 /** What these holds have of batches with a number is sold, or goes back on sale. Once: they do not hold it any more after that. */
@@ -187,7 +187,7 @@ export const endBatchHolds = async (
       wasFull ||= become === HELD_TICKETS_BECOME.FREE && buckets[0]!.free === quantity;
     }
     if (wasFull) {
-      await countAgain(tx, batchId, now);
+      await updateBatchFullAt(tx, batchId, now);
     }
   }
 };

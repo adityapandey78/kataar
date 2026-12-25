@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertBuyersCanHave,
   bestBatch,
-  changesOf,
+  allowedChanges,
   openTickets,
 } from '@/modules/inventory/domain/batches.js';
 import type { Batch } from '@/modules/inventory/types/domain.js';
@@ -119,22 +119,22 @@ describe('what of a batch can still change', () => {
     [12, ['nothing', 'quantity_and_end', 'all']],
     [14, ['nothing', 'nothing', 'nothing']],
   ])('at %i:00: %s', (hour, changes) => {
-    expect(changesOf(list, null, at(hour))).toEqual(changes);
+    expect(allowedChanges(list, null, at(hour))).toEqual(changes);
   });
 
   it('is all of it before sales open, and only its times once the door has sold tickets of it or of one behind it', () => {
-    expect(changesOf(list, at(10), at(9))).toEqual(['all', 'all', 'all']);
-    expect(changesOf(taken(1), at(10), at(9))).toEqual(['times', 'times', 'all']);
-    expect(changesOf(taken(2), null, at(9))).toEqual(['quantity_and_end', 'times', 'times']);
-    expect(changesOf(taken(2), null, at(11))).toEqual(['nothing', 'times', 'times']);
-    expect(changesOf([], null, at(9))).toEqual([]);
+    expect(allowedChanges(list, at(10), at(9))).toEqual(['all', 'all', 'all']);
+    expect(allowedChanges(taken(1), at(10), at(9))).toEqual(['times', 'times', 'all']);
+    expect(allowedChanges(taken(2), null, at(9))).toEqual(['quantity_and_end', 'times', 'times']);
+    expect(allowedChanges(taken(2), null, at(11))).toEqual(['nothing', 'times', 'times']);
+    expect(allowedChanges([], null, at(9))).toEqual([]);
   });
 
   it('goes by the clock and not by the door, which can empty one before it opens', () => {
     const emptied = changed(1, { soldOut: true, isTaken: true });
     // The one behind it is on sale until a ticket comes back
-    expect(changesOf(emptied, null, at(11))).toEqual(['nothing', 'times', 'nothing']);
-    expect(changesOf(changed(0, { soldOut: true, isTaken: true }), at(10), at(9))).toEqual([
+    expect(allowedChanges(emptied, null, at(11))).toEqual(['nothing', 'times', 'nothing']);
+    expect(allowedChanges(changed(0, { soldOut: true, isTaken: true }), at(10), at(9))).toEqual([
       'times',
       'all',
       'all',
@@ -144,14 +144,14 @@ describe('what of a batch can still change', () => {
   it('is the number and the end while buyers can have it or already do, and nothing once it is over', () => {
     const early = changed(0, { endsAt: null, quantity: 5 });
     const bought = { isTaken: true, hasBuyers: true };
-    expect(changesOf(early, null, at(13))).toEqual(['quantity_and_end', 'all', 'all']);
-    expect(changesOf(changed(1, bought, early), null, at(13))).toEqual([
+    expect(allowedChanges(early, null, at(13))).toEqual(['quantity_and_end', 'all', 'all']);
+    expect(allowedChanges(changed(1, bought, early), null, at(13))).toEqual([
       'quantity_and_end',
       'quantity_and_end',
       'all',
     ]);
-    expect(changesOf(early, null, at(14))).toEqual(['quantity_and_end', 'nothing', 'all']);
-    expect(changesOf(changed(0, { ...bought, soldOut: true }, early), null, at(13))).toEqual([
+    expect(allowedChanges(early, null, at(14))).toEqual(['quantity_and_end', 'nothing', 'all']);
+    expect(allowedChanges(changed(0, { ...bought, soldOut: true }, early), null, at(13))).toEqual([
       'nothing',
       'quantity_and_end',
       'all',
@@ -159,12 +159,16 @@ describe('what of a batch can still change', () => {
   });
 
   it('is nothing for the last batch once it is on sale or bought, because it has no number and no end', () => {
-    expect(changesOf(list, null, at(14))).toEqual(['nothing', 'nothing', 'nothing']);
+    expect(allowedChanges(list, null, at(14))).toEqual(['nothing', 'nothing', 'nothing']);
     const lastIsBought = changed(
       2,
       { isTaken: true, hasBuyers: true },
       changed(0, { endsAt: null, quantity: 5 }),
     );
-    expect(changesOf(lastIsBought, null, at(13))).toEqual(['quantity_and_end', 'times', 'nothing']);
+    expect(allowedChanges(lastIsBought, null, at(13))).toEqual([
+      'quantity_and_end',
+      'times',
+      'nothing',
+    ]);
   });
 });

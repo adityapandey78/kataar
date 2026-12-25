@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { subHours } from 'date-fns';
 import { and, asc, desc, eq, inArray, ne, not, type SQL, sql, sum } from 'drizzle-orm';
 import {
-  atPriceNow,
   EVENT_STATUS,
   type ExplorePlace,
   PERMISSION,
@@ -16,12 +16,13 @@ import {
   type ShowRow,
   type ShowSales,
   WAITING_STEP,
+  withCurrentPrice,
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
-import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
+import { isSoldAndNotCancelled, ticketsInHold, isActiveHold } from '@/common/db/hold-size.js';
 import {
   bookings,
   events,
@@ -50,7 +51,6 @@ import { batchSales } from '@/modules/sales/services/batch-sales.js';
 import { receiptsByShow } from '@/modules/sales/services/receipts.js';
 import type { List } from '@/modules/sales/types/services.js';
 
-const HOUR_MS = 60 * 60 * 1000;
 /** ponytail: no paging. A weekly series passes this after four years; then its oldest dates need a page of their own. */
 const MOST_DATES = 200;
 /** ponytail: no paging. Whoever has had more events than this finds the oldest by their page; then the choice needs a search of its own. */
@@ -184,7 +184,7 @@ export class ShowsService {
       const people = await peopleOf(tx, this.storage, [eventId]);
       const batches = await batchSales(tx, eventId, now);
       const sections = (await sectionSales(tx, eventId, now)).map((section) =>
-        atPriceNow(
+        withCurrentPrice(
           section,
           batches.filter(({ ticketType }) => ticketType === section.ticketType),
           now,
@@ -245,18 +245,18 @@ export class ShowsService {
       .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
       .where(inArray(eventSections.eventId, ids))
       .groupBy(eventSections.eventId);
-    const hourAgo = new Date(now.getTime() - HOUR_MS).toISOString();
+    const hourAgo = subHours(now, 1).toISOString();
     // One statement, so a hold that becomes a booking meanwhile is counted once
     const counts = await tx
       .select({
         eventId: holds.eventId,
-        sold: total(ticketsInHold, stands),
-        held: total(ticketsInHold, waiting(now)),
+        sold: total(ticketsInHold, isSoldAndNotCancelled),
+        held: total(ticketsInHold, isActiveHold(now)),
         soldLastHour: total(
           ticketsInHold,
-          sql`${stands} and ${bookings.createdAt} > ${hourAgo}::timestamptz`,
+          sql`${isSoldAndNotCancelled} and ${bookings.createdAt} > ${hourAgo}::timestamptz`,
         ),
-        grossMinor: total(sql`${bookings.totalMinor}`, stands),
+        grossMinor: total(sql`${bookings.totalMinor}`, isSoldAndNotCancelled),
       })
       .from(holds)
       .leftJoin(bookings, eq(bookings.holdId, holds.id))
@@ -307,7 +307,7 @@ const addUp = (sections: Places[]): Places => {
 
 /** Which shows a list has, in which order, and after which one it continues. */
 const listed = (when: ShowListName, now: Date, cursor: string | undefined): List => {
-  const over = isOver(new Date(now.getTime() - SHOW_OVER_AFTER_HOURS * HOUR_MS));
+  const over = isOver(subHours(now, SHOW_OVER_AFTER_HOURS));
   const published = ne(events.status, EVENT_STATUS.DRAFT);
   const first = [asc(events.startsAt), asc(events.id)];
   const latest = [desc(events.startsAt), desc(events.id)];
@@ -406,7 +406,9 @@ const rowsOf = (tx: Tx, ids: SQL<string[]> | SQL.Aliased<string[]>) =>
 
 const soldFromExplore = async (tx: Tx, eventId: string): Promise<number> => {
   const [found] = await tx
-    .select({ tickets: total(ticketsInHold, sql`${stands} and ${holds.fromExplore}`) })
+    .select({
+      tickets: total(ticketsInHold, sql`${isSoldAndNotCancelled} and ${holds.fromExplore}`),
+    })
     .from(holds)
     .leftJoin(bookings, eq(bookings.holdId, holds.id))
     .where(eq(holds.eventId, eventId));
@@ -444,8 +446,8 @@ const sectionSales = async (tx: Tx, eventId: string, now: Date): Promise<Section
   const standing = await tx
     .select({
       sectionId: gaBuckets.sectionId,
-      sold: sql<number>`coalesce(sum(${holdGaItems.quantity}) filter (where ${stands}), 0)::int`,
-      held: sql<number>`coalesce(sum(${holdGaItems.quantity}) filter (where ${waiting(now)}), 0)::int`,
+      sold: sql<number>`coalesce(sum(${holdGaItems.quantity}) filter (where ${isSoldAndNotCancelled}), 0)::int`,
+      held: sql<number>`coalesce(sum(${holdGaItems.quantity}) filter (where ${isActiveHold(now)}), 0)::int`,
     })
     .from(holds)
     .innerJoin(holdGaItems, eq(holdGaItems.holdId, holds.id))

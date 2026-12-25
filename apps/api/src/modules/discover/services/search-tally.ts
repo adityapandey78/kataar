@@ -6,7 +6,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { desc, eq, gte, lt, sql, sum } from 'drizzle-orm';
-import { indiaDay } from '@kataar/shared';
+import { DAY_MS, indiaDay } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { emptySearches, searchDays } from '@/common/db/schema/index.js';
@@ -20,7 +20,7 @@ const WRITE_MS = 10_000;
 /** Strangers choose the words, so neither the memory nor the table may grow with them. */
 const MOST_AT_ONCE = 200;
 const MOST_A_DAY = 2_000;
-const KEPT_MS = 90 * 24 * 60 * 60 * 1000;
+const KEPT_MS = 90 * DAY_MS;
 const TOLD = 25;
 
 /** Counts how often Explore finds nothing, and what was looked for then. */

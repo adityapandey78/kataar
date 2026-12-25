@@ -5,7 +5,7 @@ import type { Entry } from '@/modules/catalog/types/domain.js';
 const key = ({ name }: Entry) => name.toLowerCase();
 
 /** A name as people read it: two spaces, a character that nobody can see or other capitals make no other name. */
-export const asRead = (name: string): string =>
+export const normalizeName = (name: string): string =>
   name
     .normalize('NFKC')
     .replaceAll(/\p{Default_Ignorable_Code_Point}|(?!\s)\p{Cc}/gu, '')
@@ -30,7 +30,7 @@ export const assertNamesDiffer = (entries: Entry[]): void => {
  * Gives every entry of a new list the id that it had: what others keep for an entry, by its id, outlives a new order and a corrected name.
  * An id that this event does not know counts for nothing, because a client may send any. Without one, the name decides.
  */
-export const withIds = <T extends Entry>(
+export const assignIds = <T extends Entry>(
   entries: T[],
   saved: { id: string; name: string }[],
   fresh: (entry: T) => string,

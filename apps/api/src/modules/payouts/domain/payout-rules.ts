@@ -1,4 +1,7 @@
+import { addMilliseconds } from 'date-fns';
 import {
+  DAY_MS,
+  HOUR_MS,
   MIN_PAYOUT_MINOR,
   PAYOUT_ACCOUNT_STATUS,
   PAYOUT_COOLING_HOURS,
@@ -7,11 +10,10 @@ import {
 } from '@kataar/shared';
 import type { EventShare } from '@/modules/payouts/types/domain.js';
 
-const HOUR_MS = 60 * 60 * 1000;
-const DELAY_MS = PAYOUT_DELAY_DAYS * 24 * HOUR_MS;
+const DELAY_MS = PAYOUT_DELAY_DAYS * DAY_MS;
 
 /** `overAt` is the latest end that the event has ever had. */
-export const payableAt = (overAt: Date): Date => new Date(overAt.getTime() + DELAY_MS);
+export const payableAt = (overAt: Date): Date => addMilliseconds(overAt, DELAY_MS);
 
 export const isDue = (overAt: Date, now: Date): boolean => payableAt(overAt) <= now;
 

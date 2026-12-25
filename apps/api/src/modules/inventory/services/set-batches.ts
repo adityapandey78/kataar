@@ -20,8 +20,9 @@ import {
 } from '@kataar/shared';
 import { batchBuckets, holdBatches, holds, ticketBatches } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import { isSameMoment } from '@/common/helpers/dates.js';
 import type { Tx } from '@/common/types/db.js';
-import { changesOf } from '@/modules/inventory/domain/batches.js';
+import { allowedChanges } from '@/modules/inventory/domain/batches.js';
 import { BATCH_BUCKET_SIZE, planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { resizeBatch } from '@/modules/inventory/repositories/batch-buckets.js';
 import type { Moment, TypeOfEvent } from '@/modules/inventory/types/services.js';
@@ -69,7 +70,7 @@ const withChanges = async (tx: Tx, are: SQL, { salesOpenAt, now }: Moment) => {
     .where(are)
     .orderBy(ticketBatches.ticketTypeId, ticketBatches.position);
   return [...Map.groupBy(found, ({ ticketTypeId }) => ticketTypeId).values()].flatMap((own) => {
-    const changes = changesOf(own, salesOpenAt, now);
+    const changes = allowedChanges(own, salesOpenAt, now);
     return own.map((batch, index) => ({ ...batch, mayChange: changes[index]! }));
   });
 };
@@ -171,8 +172,6 @@ export const changeBatches = async (
   await insertBatches(tx, type, batches.slice(kept.length), kept.length);
   await stockBatches(tx, type.eventId);
 };
-
-const isSameMoment = (one: Date | null, other: Date | null) => one?.getTime() === other?.getTime();
 
 /** Refuses a change of what buyers already know about a batch. */
 const assertKept = (

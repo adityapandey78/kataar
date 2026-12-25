@@ -1,6 +1,9 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { openingAt as openingWith, stretchesOf } from '@/modules/inventory/domain/stretches.js';
+import {
+  currentOpening as openingWith,
+  salesWindowsOf,
+} from '@/modules/inventory/domain/sales-windows.js';
 import type { CountedBatch } from '@/modules/inventory/types/domain.js';
 
 const at = (hour: number) => new Date(Date.UTC(2027, 0, 1, hour));
@@ -114,7 +117,7 @@ describe('when an event sells something', () => {
             );
             return !current || !current.opensAt || current.opensAt <= now;
           });
-          const inside = stretchesOf(at(opens), types).some(
+          const inside = salesWindowsOf(at(opens), types).some(
             ({ from, to }) => from <= now.getTime() && now.getTime() < to,
           );
           expect(inside).toBe(sells);

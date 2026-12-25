@@ -2,11 +2,11 @@ import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/co
 import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { MAX_TICKET_WAITS, WAIT_ERROR, WISH_ERROR } from '@kataar/shared';
-import { SharedAnswers } from '@/common/cache/shared-answers.js';
+import { InFlightLoads } from '@/common/cache/in-flight-loads.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { vacanciesOf } from '@/common/db/free-places.js';
-import { stands } from '@/common/db/hold-size.js';
+import { isSoldAndNotCancelled } from '@/common/db/hold-size.js';
 import { bookings, events, holds, ticketWaits } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
@@ -25,7 +25,7 @@ const REQUESTS_PER_MINUTE = 30;
 @Injectable()
 export class TicketWaitsService {
   /** An event that sells out has thousands press at once, and a count reads all of its holds. */
-  private readonly counting = new SharedAnswers<Vacancy>();
+  private readonly counting = new InFlightLoads<Vacancy>();
 
   constructor(
     @Inject(ENV) private readonly env: Env,
@@ -92,7 +92,7 @@ export class TicketWaitsService {
         .select({ id: bookings.id })
         .from(holds)
         .innerJoin(bookings, eq(bookings.holdId, holds.id))
-        .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), stands))
+        .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), isSoldAndNotCancelled))
         .limit(1);
       if (theirs) {
         throw new ConflictError(

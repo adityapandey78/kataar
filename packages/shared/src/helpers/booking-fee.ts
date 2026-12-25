@@ -13,7 +13,7 @@ export const bookingFeeOn = (priceMinor: number): number =>
   Number((BigInt(priceMinor) * RATE + WHOLE / 2n) / WHOLE);
 
 /** An organizer's price as a buyer must see it, everywhere and from the first time: in full, with the part of it that is the fee. */
-export const asBuyerPays = (
+export const toBuyerPrice = (
   priceMinor: number,
 ): { priceMinor: number; bookingFeeMinor: number } => {
   const bookingFeeMinor = bookingFeeOn(priceMinor);
@@ -21,8 +21,8 @@ export const asBuyerPays = (
 };
 
 /** The highest organizer's price for which a buyer pays no more than this in full. */
-export const dearestWithin = (mostMinor: number): number => {
+export const maxOrganizerPriceFor = (mostMinor: number): number => {
   // Rounding moves it by less than one
   const above = Number((BigInt(mostMinor) * WHOLE) / (WHOLE + RATE)) + 1;
-  return asBuyerPays(above).priceMinor <= mostMinor ? above : above - 1;
+  return toBuyerPrice(above).priceMinor <= mostMinor ? above : above - 1;
 };

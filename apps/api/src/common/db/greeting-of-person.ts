@@ -4,7 +4,7 @@ import { eventGreetings, eventPeople, events } from '@/common/db/schema/index.js
 import type { Tx } from '@/common/types/db.js';
 
 /** Joins a greeting with its performer, who has the name. */
-export const isFrom = and(
+export const isGreetingOfPerson = and(
   eq(eventPeople.eventId, eventGreetings.eventId),
   eq(eventPeople.id, eventGreetings.personId),
 );

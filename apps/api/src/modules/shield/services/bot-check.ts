@@ -3,7 +3,15 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import axios from 'axios';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import { CHECK_REQUIRED, type CheckFigures, type CheckNeeded, SHIELD_ERROR } from '@kataar/shared';
+import {
+  CHECK_REQUIRED,
+  type CheckFigures,
+  type CheckNeeded,
+  DAY_SECONDS,
+  HOUR_SECONDS,
+  MINUTE_MS,
+  SHIELD_ERROR,
+} from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { ENVIRONMENT } from '@/common/constants/environment.js';
@@ -15,9 +23,9 @@ import { ENV, type Env } from '@/config/env.js';
 import { BOT_CHECK_VERDICT, type BotCheckVerdict } from '@/modules/shield/constants/bot-check.js';
 
 /** How long a buyer who has solved it is not asked again for the same event. */
-const PASSED_SECONDS = 60 * 60;
+const PASSED_SECONDS = HOUR_SECONDS;
 /** Cloudflare takes a token for five minutes. */
-const TOKEN_MS = 5 * 60 * 1000;
+const TOKEN_MS = 5 * MINUTE_MS;
 /** Valkey's answer when it has written a key. */
 const WAS_SET = 'OK';
 const MAX_TOKEN_LENGTH = 2048;
@@ -33,9 +41,9 @@ const MAX_ASKING = 100;
 const GIVE_UP_MS = 2_000;
 /** For so long nobody may have had an answer before buyers go on without. One question that goes wrong may be the bot's own doing. */
 const OUTAGE_MS = 10_000;
-const FIGURES_KEPT_SECONDS = 90 * 24 * 60 * 60;
+const FIGURES_KEPT_SECONDS = 90 * DAY_SECONDS;
 /** Until somebody has solved it. Before a hold the event was not looked up yet, so anyone could ask about made-up ones. */
-const QUESTION_KEPT_SECONDS = 60 * 60;
+const QUESTION_KEPT_SECONDS = HOUR_SECONDS;
 
 /** Trouble that is not about the token. Anything else Cloudflare says against it is a no, or a bot could look for words that let it in. */
 const NOT_THE_TOKEN: ReadonlySet<string> = new Set([

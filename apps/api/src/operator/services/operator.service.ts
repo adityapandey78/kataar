@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
-import { AUDIT_ACTION } from '@kataar/shared';
+import { AUDIT_ACTION, DAY_MS } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { ORGANIZER_CHECK_STATE } from '@/common/constants/trust.js';
 import { DB } from '@/common/db/db.js';
@@ -17,7 +17,7 @@ import { plain } from '@/common/mail/plain.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Db } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
@@ -26,7 +26,7 @@ import { OPERATOR_COMMAND } from '@/operator/constants/commands.js';
 import { inWords } from '@/operator/helpers/numbers.js';
 import type { Command } from '@/operator/types/domain.js';
 
-const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
+const FOUR_WEEKS_MS = 28 * DAY_MS;
 
 /**
  * Does what somebody at Kataar has decided. Reached from the command line of our own server and from nowhere else, so whoever can do this can do
@@ -41,7 +41,7 @@ export class OperatorService {
     private readonly tenantDb: TenantDb,
     private readonly checks: ChecksService,
     private readonly reports: ReportsService,
-    private readonly rulings: RulingsService,
+    private readonly moderation: ModerationService,
     private readonly greetings: GreetingsService,
     private readonly figures: FiguresService,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -66,37 +66,37 @@ export class OperatorService {
         });
         return `${command.store} is not on Explore, and has been told why.`;
       case OPERATOR_COMMAND.OFF_EXPLORE:
-        await this.rulings.takeOff(command.eventId, command.reason);
+        await this.moderation.takeOff(command.eventId, command.reason);
         return 'Off Explore within a minute. Its page and its sales go on.';
       case OPERATOR_COMMAND.ON_EXPLORE:
-        await this.rulings.putBack(command.eventId);
+        await this.moderation.putBack(command.eventId);
         return 'Kataar no longer keeps it off Explore.';
       case OPERATOR_COMMAND.STOP:
-        await this.rulings.stop(command.eventId, command.reason);
+        await this.moderation.stop(command.eventId, command.reason);
         return 'Stopped. Everybody with a ticket gets an email. Write to them again within 48 hours: that is what it promises.';
       case OPERATOR_COMMAND.OPEN:
-        await this.rulings.lift(command.eventId);
+        await this.moderation.lift(command.eventId);
         return 'As it was before the stop. Everybody with a ticket hears that it goes ahead.';
       case OPERATOR_COMMAND.TAKE_POSTER:
-        await this.rulings.takePoster(command.eventId);
+        await this.moderation.takePoster(command.eventId);
         return 'It has a drawn poster again. No event of theirs can show that picture any more, and its files are deleted in an hour.';
       case OPERATOR_COMMAND.TAKE_PICTURE:
-        await this.rulings.takePicture(command.eventId, command.of);
+        await this.moderation.takePicture(command.eventId, command.of);
         return 'No event of theirs shows that picture any more, or can choose it again. Its files are deleted in an hour.';
       case OPERATOR_COMMAND.TAKE_VIDEO:
-        await this.rulings.takeVideo(command.eventId);
+        await this.moderation.takeVideo(command.eventId);
         return 'Its video is gone from every event of theirs. Nobody can show it any more, and its files are deleted in an hour.';
       case OPERATOR_COMMAND.TAKE_GREETING:
         await this.greetings.takeDown(command.eventId, command.greetingId);
         return 'That greeting is gone from its event, and its files are deleted in an hour.';
       case OPERATOR_COMMAND.MOVE:
-        await this.rulings.move(command.eventId, command.type);
+        await this.moderation.move(command.eventId, command.type);
         return `It is one of our ${command.type} now.`;
       case OPERATOR_COMMAND.PICK:
-        await this.rulings.pick(command.eventId);
+        await this.moderation.pick(command.eventId);
         return 'Picked. It stands on the shelf within a minute, as long as it is on Explore and has places, and once its city has four picks.';
       case OPERATOR_COMMAND.UNPICK:
-        await this.rulings.unpick(command.eventId);
+        await this.moderation.unpick(command.eventId);
         return 'No longer picked.';
       case OPERATOR_COMMAND.ANSWER:
         await this.reports.answer(command.reportId, command.answer, command.text);

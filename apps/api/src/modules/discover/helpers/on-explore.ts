@@ -1,3 +1,4 @@
+import { addHours } from 'date-fns';
 import { and, eq, gt, gte, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { EVENT_STATUS, NIGHT_ENDS_HOUR } from '@kataar/shared';
@@ -6,7 +7,7 @@ import { mayBeOnExplore } from '@/common/db/explore-state.js';
 import { events, venues } from '@/common/db/schema/index.js';
 
 /** What Explore shows at all. A pass stands on the page of its series. */
-export const listed = (now: Date): SQL | undefined =>
+export const isOnExplore = (now: Date): SQL | undefined =>
   and(
     eq(events.status, EVENT_STATUS.ON_SALE),
     eq(events.isPass, false),
@@ -28,12 +29,10 @@ export const firstOnSale =
 export const nthOfSeries = (soldOut: string[] = []) =>
   sql<number>`row_number() over (partition by ${seriesKey} order by ${events.id} = any(${sql.param(soldOut)}::uuid[]), ${events.startsAt}, ${events.id})`;
 
-const NIGHT_MS = NIGHT_ENDS_HOUR * 60 * 60 * 1000;
-
 /** What is on in a period. Last night's party is still on when the day begins, and yet no part of it. */
 export const isOn = (from: Date | undefined, to: Date | undefined): SQL | undefined =>
   and(
-    from && or(gte(events.startsAt, from), gt(events.endsAt, new Date(from.getTime() + NIGHT_MS))),
+    from && or(gte(events.startsAt, from), gt(events.endsAt, addHours(from, NIGHT_ENDS_HOUR))),
     to && lt(events.startsAt, to),
   );
 

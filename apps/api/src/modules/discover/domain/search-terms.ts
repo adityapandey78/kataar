@@ -3,7 +3,7 @@ import {
   categoryOfType,
   citiesNamed,
   citiesStarting,
-  distance,
+  matchRank,
   EVENT_CATEGORIES,
   EVENT_CATEGORY,
   EVENT_TYPES,
@@ -12,7 +12,7 @@ import {
   phrasesOf,
   TYPE_NAMES,
   TYPE_WORDS,
-  wordAt,
+  indexOfMatchingWord,
   wordsOf,
 } from '@kataar/shared';
 import type { Kind, SearchTerm } from '@/modules/discover/types/domain.js';
@@ -94,10 +94,10 @@ const PHRASES = EVENT_TYPES.map((type) => ({ type, phrases: phrasesOf(type) }));
 /** "Meet new people" */
 const LONGEST_NAME = 4;
 
-export const searchTerms = (q: string): SearchTerm[] => tellingWords(q).map(meaningOf);
+export const searchTerms = (q: string): SearchTerm[] => significantWords(q).map(meaningOf);
 
 /** What was typed, without the words that say nothing. The name of a city stays whole. */
-export const tellingWords = (q: string): string[] => {
+export const significantWords = (q: string): string[] => {
   const texts = withPlacesWhole(
     q
       .toLowerCase()
@@ -160,7 +160,7 @@ const kindsOf = (
   }
   return {
     types: PHRASES.filter(({ phrases }) =>
-      phrases.some((phrase) => wordAt(phrase, plain) >= 0),
+      phrases.some((phrase) => indexOfMatchingWord(phrase, plain) >= 0),
     ).map(({ type }) => type),
     categories: EVENT_CATEGORIES.filter((category) =>
       CATEGORY_WORDS[category].some((known) => known.startsWith(plain)),
@@ -187,7 +187,7 @@ export const kindsLike = (words: string[]): Kind[] => {
   return all
     .map(({ kind, phrases }) => ({
       kind,
-      far: Math.min(...phrases.map((phrase) => distance(phrase, typed))),
+      far: Math.min(...phrases.map((phrase) => matchRank(phrase, typed))),
     }))
     .filter(({ far }) => far < Infinity)
     .toSorted((a, b) => a.far - b.far)

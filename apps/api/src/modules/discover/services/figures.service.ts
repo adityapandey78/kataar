@@ -3,12 +3,12 @@ import { and, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import { listingCheck } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
-import { stands, ticketsInHold } from '@/common/db/hold-size.js';
+import { isSoldAndNotCancelled, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Db } from '@/common/types/db.js';
-import { countOfSeries, listed, nthOfSeries } from '@/modules/discover/helpers/listed.js';
+import { countOfSeries, isOnExplore, nthOfSeries } from '@/modules/discover/helpers/on-explore.js';
 import { SearchTally } from '@/modules/discover/services/search-tally.js';
 import type { Figures } from '@/modules/discover/types/services.js';
 
@@ -44,7 +44,7 @@ export class FiguresService {
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(listed(now));
+        .where(isOnExplore(now));
       const own = await tx
         .select({ word: sql<string>`min(${events.suggestedType})`, events: countOfSeries })
         .from(events)
@@ -82,7 +82,9 @@ export class FiguresService {
           })
           .from(holds)
           .innerJoin(bookings, eq(bookings.holdId, holds.id))
-          .where(and(stands, isNotNull(holds.buyerId), gte(bookings.createdAt, moment))),
+          .where(
+            and(isSoldAndNotCancelled, isNotNull(holds.buyerId), gte(bookings.createdAt, moment)),
+          ),
       );
       all.sold += theirs?.sold ?? 0;
       all.fromExplore += theirs?.fromExplore ?? 0;

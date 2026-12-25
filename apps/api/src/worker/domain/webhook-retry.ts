@@ -1,8 +1,8 @@
-import { WEBHOOK_RETRY_DAYS } from '@kataar/shared';
+import { DAY_MS, HOUR_MS, WEBHOOK_RETRY_DAYS } from '@kataar/shared';
 
 const FIRST_WAIT_MS = 5_000;
-const LONGEST_WAIT_MS = 12 * 3_600_000;
-const GIVE_UP_AFTER_MS = WEBHOOK_RETRY_DAYS * 86_400_000;
+const LONGEST_WAIT_MS = 12 * HOUR_MS;
+const GIVE_UP_AFTER_MS = WEBHOOK_RETRY_DAYS * DAY_MS;
 /** Spread over this part of the wait, so messages that failed together do not all come back together. */
 const JITTER = 0.2;
 

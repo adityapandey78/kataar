@@ -9,7 +9,7 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
   CSV_START,
   csvLine,
-  harmless,
+  escapeFormula,
   inMajorUnits,
   sheetTime,
 } from '@/modules/sales/domain/csv.js';
@@ -109,10 +109,10 @@ const lineOf = (
     reference,
     sheetTime(createdAt, REPORT_TIMEZONE),
     status,
-    harmless(event.name),
+    escapeFormula(event.name),
     sheetTime(event.startsAt, event.timezone),
-    harmless(buyer?.name ?? ''),
-    harmless(buyer?.email ?? ''),
+    escapeFormula(buyer?.name ?? ''),
+    escapeFormula(buyer?.email ?? ''),
     tickets,
     currency,
     ...[order.totalMinor, refundedMinor, feeMinor, gstMinor, yoursMinor].map((minor) =>

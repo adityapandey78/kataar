@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { asRead, assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
+import {
+  normalizeName,
+  assertNamesDiffer,
+  assignIds,
+} from '@/modules/catalog/domain/event-people.js';
 
 describe("the ids of an event's people", () => {
   const saved = [
@@ -8,7 +12,7 @@ describe("the ids of an event's people", () => {
   ];
   /** A new id is the name in capitals, so that a test can tell it. */
   const idsOf = (...entries: { id?: string; name: string }[]) =>
-    withIds(entries, saved, ({ name }) => name.toUpperCase()).map(({ id }) => id);
+    assignIds(entries, saved, ({ name }) => name.toUpperCase()).map(({ id }) => id);
 
   it('stay when they are sent back, in another order and under another name', () => {
     expect(idsOf({ id: 'm', name: 'Meera Joshi' }, { id: 'a', name: 'Arjun Rao' })).toEqual([
@@ -35,13 +39,13 @@ describe("the ids of an event's people", () => {
   });
 
   it('leave everything else of an entry alone', () => {
-    expect(withIds([{ name: 'Meera', role: 'Sitar' }], saved, () => 'new')).toEqual([
+    expect(assignIds([{ name: 'Meera', role: 'Sitar' }], saved, () => 'new')).toEqual([
       { id: 'm', name: 'Meera', role: 'Sitar' },
     ]);
   });
 });
 
-describe('asRead', () => {
+describe('normalizeName', () => {
   it.each([
     ['two spaces', 'Arjun  Rao'],
     ['a space that does not break', 'Arjun\u00A0Rao'],
@@ -53,11 +57,11 @@ describe('asRead', () => {
     ['the mark at the start of a file', 'Ar\uFEFFjun Rao'],
     ['wide letters', 'Ａｒｊｕｎ Rao'],
     ['spaces around it', '\u200B ARJUN RAO \u200B'],
-  ])('sees through %s', (_what, name) => expect(asRead(name)).toBe('arjun rao'));
+  ])('sees through %s', (_what, name) => expect(normalizeName(name)).toBe('arjun rao'));
 
   it('leaves different names different', () => {
-    expect(asRead('Beyoncé')).not.toBe(asRead('Beyonce'));
-    expect(asRead('ArjunRao')).not.toBe(asRead('Arjun Rao'));
+    expect(normalizeName('Beyoncé')).not.toBe(normalizeName('Beyonce'));
+    expect(normalizeName('ArjunRao')).not.toBe(normalizeName('Arjun Rao'));
   });
 });
 

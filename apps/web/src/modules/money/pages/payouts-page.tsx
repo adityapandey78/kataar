@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-  mayLeave,
+  canPayOut,
   MIN_PAYOUT_MINOR,
   PAYOUT_ACCOUNT_STATUS,
   PAYOUT_CURRENCY,
@@ -176,7 +176,7 @@ const NotPaidYet = ({ view }: { view: Payouts }) => {
                       {event.name}
                     </span>
                     <span className="text-mute">
-                      {whenPaid(payableAt, mayLeave(stopped, owed), view.now)}
+                      {whenPaid(payableAt, canPayOut(stopped, owed), view.now)}
                     </span>
                   </span>
                   <span className="figures shrink-0 text-right font-bold">

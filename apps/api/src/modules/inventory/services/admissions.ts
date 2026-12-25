@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { ADMISSION_MS, NOTE_PURPOSE, noteKey, readNote, roomKeys } from '@kataar/shared';
+import { ADMISSION_MS, NOTE_PURPOSE, noteKey, verifyToken, roomKeys } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { describeError } from '@/common/errors/describe-error.js';
@@ -37,7 +37,7 @@ export class Admissions {
     if (!admission) {
       return null;
     }
-    const note = await readNote(
+    const note = await verifyToken(
       await this.key,
       NOTE_PURPOSE.ADMISSION,
       admission,

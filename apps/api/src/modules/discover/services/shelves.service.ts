@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { subMilliseconds } from 'date-fns';
 import {
   and,
   eq,
@@ -15,6 +16,7 @@ import {
 } from 'drizzle-orm';
 import {
   cityNamed,
+  DAY_MS,
   type DiscoveredEvent,
   EVENTS_FOR_CHOICE,
   EVENTS_FOR_TOOLS,
@@ -28,13 +30,13 @@ import {
   weekendOf,
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
-import { moment } from '@/common/db/event-times.js';
+import { toTimestamptz } from '@/common/db/event-times.js';
 import { events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
-import { onShelf } from '@/modules/discover/domain/shelf.js';
+import { selectForShelf } from '@/modules/discover/domain/shelf.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
 import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import {
@@ -42,16 +44,16 @@ import {
   countOfSeries,
   firstOnSale,
   isOn,
-  listed,
+  isOnExplore,
   nthOfSeries,
   seriesKey,
-} from '@/modules/discover/helpers/listed.js';
+} from '@/modules/discover/helpers/on-explore.js';
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
-import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
+import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
 import type { Candidate } from '@/modules/discover/types/domain.js';
 
 /** So long an event is new. */
-export const NEW_MS = 7 * 24 * 60 * 60 * 1000;
+export const NEW_MS = 7 * DAY_MS;
 const OF_EACH_DAY = 4;
 const IN_A_ROW = 5;
 /** ponytail: the soonest complete ones that are looked at for a shelf, because the places of each have to be counted. If most of them are sold out, a shelf stays shorter than it could be. */
@@ -69,14 +71,14 @@ export class ShelvesService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly chosenDates: ChosenDatesService,
-    private readonly keptAnswers: KeptAnswersService,
+    private readonly responseCache: ResponseCache,
     private readonly storage: MediaStorage,
   ) {}
 
   for(city?: string): Promise<Shelves> {
     // By our name for it, so that nobody fills the memory with ways to write one
     const place = city === undefined ? undefined : (cityNamed(city)?.name ?? city.toLowerCase());
-    return this.keptAnswers.of({ shelves: place ?? null }, () => this.choose(place));
+    return this.responseCache.getOrLoad({ shelves: place ?? null }, () => this.choose(place));
   }
 
   private async choose(city: string | undefined): Promise<Shelves> {
@@ -84,7 +86,7 @@ export class ShelvesService {
     const days = weekendOf(indiaDay(now));
     const here = city === undefined ? undefined : inArray(cityKey, spellingsOf(city));
 
-    const { answer, counted } = await this.chosenDates.of(
+    const { answer, counted } = await this.chosenDates.chooseDates(
       (soldOut) => this.find(now, days, here, soldOut),
       ({ weekend, picked, fresh, elsewhere }) => [
         ...new Map(
@@ -100,13 +102,13 @@ export class ShelvesService {
       chosen.map((row) => asCard(row, counted.get(row.id)!, this.storage));
 
     const dayOf = ({ startsAt }: Row) => indiaDay(startsAt);
-    const atWeekend = onShelf<Row & Candidate>(weekend.map(asCandidate), {
+    const atWeekend = selectForShelf<Row & Candidate>(weekend.map(asCandidate), {
       most: days.length * OF_EACH_DAY,
       choosy,
       parts: { of: dayOf, most: OF_EACH_DAY },
     });
     // Also what stands under the weekend: that somebody chose it is news about it
-    const byHand = onShelf(picked.map(asCandidate), { most: IN_A_ROW, choosy: false });
+    const byHand = selectForShelf(picked.map(asCandidate), { most: IN_A_ROW, choosy: false });
     const above = new Set([...atWeekend, ...byHand].map(keyOf));
     return {
       weekend:
@@ -121,13 +123,13 @@ export class ShelvesService {
             },
       picked: cards(byHand),
       fresh: cards(
-        onShelf(fresh.filter((row) => !above.has(keyOf(row))).map(asCandidate), {
+        selectForShelf(fresh.filter((row) => !above.has(keyOf(row))).map(asCandidate), {
           most: IN_A_ROW,
           choosy,
         }),
       ),
       elsewhere: cards(
-        onShelf(elsewhere.map(asCandidate), {
+        selectForShelf(elsewhere.map(asCandidate), {
           most: IN_A_ROW,
           choosy: false,
           parts: {
@@ -147,7 +149,7 @@ export class ShelvesService {
         candidatesOf(tx, now, where, soldOut, manyCities);
       const { total, weekendTotal } = await howMany(
         tx,
-        and(listed(now), here),
+        and(isOnExplore(now), here),
         isOn(startOfIndiaDay(days[0]!), startOfIndiaDay(days.at(-1)!, 1)),
       );
       const isFew = total < EVENTS_FOR_TOOLS;
@@ -176,7 +178,11 @@ export class ShelvesService {
         fresh: isFew
           ? []
           : await candidates(
-              and(here, toCome, sql`${firstOnSale} > ${moment(new Date(now.getTime() - NEW_MS))}`),
+              and(
+                here,
+                toCome,
+                sql`${firstOnSale} > ${toTimestamptz(subMilliseconds(now, NEW_MS))}`,
+              ),
             ),
         elsewhere: isFew && here ? await candidates(and(toCome, not(here)), true) : [],
       };
@@ -204,7 +210,7 @@ const candidatesOf = (
     .select({ id: events.id, nth: nthOfSeries(soldOut).as('nth') })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
-    .where(and(listed(now), where))
+    .where(and(isOnExplore(now), where))
     .as('one');
   const ranked = tx
     .select({

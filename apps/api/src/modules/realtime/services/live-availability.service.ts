@@ -145,7 +145,7 @@ export class LiveAvailability implements BeforeApplicationShutdown {
     }
     const [seats, left] = await Promise.all([
       this.liveSeats.read(eventId),
-      this.inventory.whatIsLeft(orgId, eventId),
+      this.inventory.remainingPlaces(orgId, eventId),
     ]);
 
     if (++channel.ticks % HEARTBEAT_TICKS === 0) {

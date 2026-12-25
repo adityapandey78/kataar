@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { subMilliseconds } from 'date-fns';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
-import { HOLD_STATUS, type MyTickets, REFUND_STATUS } from '@kataar/shared';
+import { DAY_MS, HOLD_STATUS, type MyTickets, REFUND_STATUS } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import {
@@ -17,7 +18,7 @@ import { eventOfTicket } from '@/modules/tickets/helpers/event-of-ticket.js';
 import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 
 /** A settled refund is news for this long. */
-const REFUND_NEWS_MS = 30 * 24 * 60 * 60 * 1000;
+const REFUND_NEWS_MS = 30 * DAY_MS;
 // ponytail: the 20 stores bought from last, read one after another; page by store when buyers have more.
 const STORES = 20;
 
@@ -114,7 +115,7 @@ export class MyTicketsService {
             eq(holds.buyerId, userId),
             or(
               ne(refunds.status, REFUND_STATUS.SUCCEEDED),
-              gt(refunds.updatedAt, new Date(now.getTime() - REFUND_NEWS_MS)),
+              gt(refunds.updatedAt, subMilliseconds(now, REFUND_NEWS_MS)),
             ),
           ),
         )

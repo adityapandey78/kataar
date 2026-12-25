@@ -7,7 +7,7 @@ import { events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import { singular, tellingWords } from '@/modules/discover/domain/search-terms.js';
+import { singular, significantWords } from '@/modules/discover/domain/search-terms.js';
 import {
   citiesLike,
   fullest,
@@ -20,11 +20,11 @@ import {
   cityKey,
   countOfSeries,
   hasWord,
-  listed,
+  isOnExplore,
   nthOfSeries,
-} from '@/modules/discover/helpers/listed.js';
-import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
+} from '@/modules/discover/helpers/on-explore.js';
 import { OverviewService } from '@/modules/discover/services/overview.service.js';
+import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
 
 /** More than this nobody reads while typing, and a phone has no room for it. */
 const MOST = 9;
@@ -37,13 +37,13 @@ export class SuggestionsService {
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
-    private readonly keptAnswers: KeptAnswersService,
+    private readonly responseCache: ResponseCache,
     private readonly overview: OverviewService,
     private readonly storage: MediaStorage,
   ) {}
 
   async for(q: string, chosen: string | undefined): Promise<Suggestions> {
-    const words = tellingWords(q);
+    const words = significantWords(q);
     const typedCity = words.find((word) => cityNamed(word));
     const rest = words.filter((word) => word !== typedCity);
     const city = typedCity ?? chosen;
@@ -57,7 +57,7 @@ export class SuggestionsService {
     const cities = citiesLike(words, groups);
     const named =
       words.length > 0
-        ? await this.keptAnswers.of({ suggest: words, city }, () =>
+        ? await this.responseCache.getOrLoad({ suggest: words, city }, () =>
             this.named(words, rest, typedCity, city),
           )
         : { events: [], performers: [], stores: [] };
@@ -126,7 +126,7 @@ export class SuggestionsService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
-        .where(and(listed(now), isMeant(events.name)))
+        .where(and(isOnExplore(now), isMeant(events.name)))
         .as('one');
       const found = await tx
         .select()
@@ -159,7 +159,7 @@ export class SuggestionsService {
           .select({ name: organization.name, slug: organization.slug, events: countOfSeries })
           .from(events)
           .innerJoin(organization, eq(organization.id, events.orgId))
-          .where(and(listed(now), isCalled(organization.name, words)))
+          .where(and(isOnExplore(now), isCalled(organization.name, words)))
           .groupBy(organization.id)
           .orderBy(desc(countOfSeries), asc(organization.name))
           .limit(MOST_OF_EACH),
@@ -168,7 +168,7 @@ export class SuggestionsService {
           .select({ name: sql<string>`min(${performer})`, events: countOfSeries })
           .from(events)
           .innerJoin(sql`unnest(${events.performerNames}) performer`, isMeant(performer))
-          .where(listed(now))
+          .where(isOnExplore(now))
           .groupBy(sql`lower(${performer})`)
           .orderBy(desc(countOfSeries), sql`lower(${performer})`)
           .limit(MOST_OF_EACH),

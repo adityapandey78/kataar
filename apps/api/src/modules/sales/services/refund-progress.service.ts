@@ -16,14 +16,14 @@ import {
 import {
   CHECKOUT_STATUS,
   type EventCancellation,
-  passGoingFirst,
+  passToCancelFirst,
   PERMISSION,
 } from '@kataar/shared';
+import { buyerIdentity } from '@/common/db/buyer-identity.js';
+import { otherEventsOfSeries } from '@/common/db/events-of-series.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { reference } from '@/common/db/reference.js';
 import { bookings, checkouts, events, holds } from '@/common/db/schema/index.js';
-import { besideIn } from '@/common/db/series-beside.js';
-import { someone } from '@/common/db/someone.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -70,7 +70,9 @@ export class RefundProgressService {
                 ),
               ),
         passFirst:
-          isPass || cancelledAt !== null ? null : passGoingFirst(await besideIn(tx, event)),
+          isPass || cancelledAt !== null
+            ? null
+            : passToCancelFirst(await otherEventsOfSeries(tx, event)),
         refunds: await refundsOf(tx, eventId, cancelledAt),
         outside: await outsideOf(tx, eventId, cancelledAt),
       };
@@ -81,7 +83,7 @@ export class RefundProgressService {
 /** Those we can write to. Whoever left no address at the box office is not among them. */
 const buyersOf = async (tx: Tx, which: SQL | undefined): Promise<number> => {
   const [found] = await tx
-    .select({ people: sql<number>`count(distinct ${someone})::int` })
+    .select({ people: sql<number>`count(distinct ${buyerIdentity})::int` })
     .from(bookings)
     .innerJoin(holds, eq(holds.id, bookings.holdId))
     .innerJoin(events, eq(events.id, bookings.eventId))
@@ -90,7 +92,7 @@ const buyersOf = async (tx: Tx, which: SQL | undefined): Promise<number> => {
 };
 
 /** What was given back before the event was cancelled is another matter. */
-const concerned = (cancelledAt: Date | null) =>
+const wasBookedAtCancellation = (cancelledAt: Date | null) =>
   cancelledAt === null
     ? isNull(bookings.cancelledAt)
     : or(isNull(bookings.cancelledAt), gte(bookings.cancelledAt, cancelledAt));
@@ -127,7 +129,7 @@ const refundsOf = async (
     .where(
       and(
         eq(holds.eventId, eventId),
-        or(and(isNotNull(bookings.id), concerned(cancelledAt)), turnedDown),
+        or(and(isNotNull(bookings.id), wasBookedAtCancellation(cancelledAt)), turnedDown),
       ),
     );
   const { total, refunded, refused } = counts!;
@@ -140,7 +142,11 @@ const outsideOf = async (
   eventId: string,
   cancelledAt: Date | null,
 ): Promise<EventCancellation['outside']> => {
-  const which = and(eq(bookings.eventId, eventId), concerned(cancelledAt), notThroughKataar);
+  const which = and(
+    eq(bookings.eventId, eventId),
+    wasBookedAtCancellation(cancelledAt),
+    notThroughKataar,
+  );
   const [sum] = await tx
     .select({
       count: sql<number>`count(*)::int`,

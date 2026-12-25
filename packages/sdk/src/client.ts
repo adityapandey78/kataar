@@ -58,9 +58,9 @@ const THIS_COMPUTER = 'localhost';
 /** Asking twice changes nothing. */
 const READING = 'GET';
 const FIRST_WAIT_MS = 500;
-const COME_BACK = new Set([429, 500, 502, 503, 504]);
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 /** Lost a race against another change, or met its own first try, still being worked on. Asked again, it gets its answer. */
-const ASK_AGAIN = new Set(['busy.retry', 'idempotency.in_progress']);
+const RETRYABLE_CODES = new Set(['busy.retry', 'idempotency.in_progress']);
 
 export class Client {
   readonly #options: Required<KataarOptions>;
@@ -133,10 +133,10 @@ export class Client {
         ) as T;
       }
 
-      const problem = read(text);
+      const problem = parseErrorBody(text);
       if (
         tries >= maxRetries ||
-        !(COME_BACK.has(response.status) || ASK_AGAIN.has(problem.code ?? ''))
+        !(RETRYABLE_STATUSES.has(response.status) || RETRYABLE_CODES.has(problem.code ?? ''))
       ) {
         throw new KataarError(
           [problem.message ?? `Kataar answered ${response.status}`].flat().join('; '),
@@ -157,16 +157,16 @@ export const part = (id: string): string => {
   return encodeURIComponent(id);
 };
 
-interface Said {
+interface ErrorBody {
   message?: string | string[];
   code?: string;
   details?: Record<string, unknown>;
 }
 
 /** What a refusal says. A proxy in between may answer with something that is not ours. */
-const read = (text: string): Said => {
+const parseErrorBody = (text: string): ErrorBody => {
   try {
-    const { message, code, details } = JSON.parse(text) as Said;
+    const { message, code, details } = JSON.parse(text) as ErrorBody;
     return { ...(message && { message }), ...(code && { code }), ...(details && { details }) };
   } catch {
     return {};

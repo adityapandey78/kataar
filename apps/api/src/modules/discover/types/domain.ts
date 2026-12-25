@@ -11,7 +11,7 @@ export interface ComingDate {
 }
 
 /** The last event of a page, by everything that puts it in its place. */
-export interface Place {
+export interface CursorPosition {
   /** Of the first page. All pages of a list are ordered as at that moment. */
   now: Date;
   /** What the list is sorted by: a price in the smallest unit, or a moment in milliseconds. */

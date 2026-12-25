@@ -1,7 +1,7 @@
 import { Client as Database } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, onTestFinished, vi } from 'vitest';
 import {
-  asBuyerPays,
+  toBuyerPrice,
   type EventDetails,
   type EventSetup,
   type Json,
@@ -14,7 +14,7 @@ import {
   type TicketView,
   type WishedEvents,
 } from '@kataar/shared';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import {
   type Checkout,
   CheckoutDriver,
@@ -376,7 +376,7 @@ describe('an event that is moved to another date (e2e)', () => {
       ]);
       const buyer = await person();
       const order = await buys(buyer, event, 2);
-      const paid = asBuyerPays(50_000).priceMinor * 2;
+      const paid = toBuyerPrice(50_000).priceMinor * 2;
       await move(event.event.id, { startsAt: inDays(30) });
       expect((await wallet(buyer))[0]!.moved!.paidMinor).toBe(paid);
       expect(
@@ -541,7 +541,7 @@ describe('an event that is moved to another date (e2e)', () => {
       const { id } = event.event;
       await organizer.api('POST', `/v1/events/${id}/close`);
       expect(await move(id, to)).toMatchObject({ http: 200, body: { status: 'closed' } });
-      const rulings = store.t.app.get(RulingsService);
+      const rulings = store.t.app.get(ModerationService);
       await rulings.stop(id, 'We are asking the venue.');
       expect(await move(id, { startsAt: inDays(31) })).toMatchObject({
         http: 409,
@@ -1181,7 +1181,7 @@ describe('an event that is moved to another date (e2e)', () => {
     });
 
     it('nor does a stop by Kataar, which finds this buyer too', async () => {
-      const rulings = store.t.app.get(RulingsService);
+      const rulings = store.t.app.get(ModerationService);
       const { pass, buyer } = await halfBooked(({ ids }) => {
         // While it lasts, this organizer can put nothing else on sale
         onTestFinished(() => rulings.lift(ids[0]));

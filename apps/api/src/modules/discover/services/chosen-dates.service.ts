@@ -1,19 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { PLACES_LEFT } from '@kataar/shared';
+import { MINUTE_MS, PLACES_LEFT } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { capacityOf, events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
-import { othersOf } from '@/modules/discover/domain/series.js';
-import { listed } from '@/modules/discover/helpers/listed.js';
+import { summarizeOtherDates } from '@/modules/discover/domain/series.js';
+import { isOnExplore } from '@/modules/discover/helpers/on-explore.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import type { ComingDate } from '@/modules/discover/types/domain.js';
 import type { Counted } from '@/modules/discover/types/helpers.js';
 import type { Shown } from '@/modules/discover/types/services.js';
 
 /** So long a date is passed over that was sold out. Somebody may give a ticket back. */
-const REMEMBER_MS = 2 * 60 * 1000;
+const REMEMBER_MS = 2 * MINUTE_MS;
 /** Whoever has more on at once finds a card "sold out" now and then, although a later date has places. */
 const MOST_REMEMBERED = 10_000;
 /** The first question, and once more when it answered with a date that is sold out. The third is for one that sold out in between. */
@@ -32,7 +32,7 @@ export class ChosenDatesService {
   ) {}
 
   /** `ask` gets the dates to pass over, and is asked again when it answered with one that has turned out to be sold out. */
-  async of<Answer>(
+  async chooseDates<Answer>(
     ask: (soldOut: string[]) => Promise<Answer>,
     shownIn: (answer: Answer) => Shown[],
   ): Promise<{ answer: Answer; counted: Map<string, Counted> }> {
@@ -41,7 +41,7 @@ export class ChosenDatesService {
       const answer = await ask(known);
       const shown = shownIn(answer);
       const dates = await this.datesOf(shown);
-      const left = await this.placesLeft.of([
+      const left = await this.placesLeft.countPlacesLeft([
         ...new Map([...shown, ...dates].map((house) => [house.id, house])).values(),
       ]);
       const isGone = ({ id }: { id: string }) => left.get(id) === PLACES_LEFT.NONE;
@@ -64,7 +64,7 @@ export class ChosenDatesService {
           id,
           {
             left: left.get(id)!,
-            series: seriesId && own ? { id: seriesId, ...othersOf(own, theirs) } : null,
+            series: seriesId && own ? { id: seriesId, ...summarizeOtherDates(own, theirs) } : null,
             days: [...new Set(theirs.map(({ day }) => day))],
           },
         ];
@@ -91,7 +91,7 @@ export class ChosenDatesService {
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(and(listed(this.clock.now()), inArray(events.seriesId, ids)))
+        .where(and(isOnExplore(this.clock.now()), inArray(events.seriesId, ids)))
         .orderBy(events.startsAt, events.id),
     );
   }

@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne, not } from 'drizzle-orm';
 import { WISH_ERROR } from '@kataar/shared';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { ticketWaits } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Tx } from '@/common/types/db.js';
@@ -12,7 +12,7 @@ export const roomForOne = async (
   list: List,
   { userId, eventId, most, over, full }: Room,
 ): Promise<void> => {
-  await oneAtATime(tx, userId);
+  await lockUntilCommit(tx, userId);
   if (over.length > 0) {
     await tx.delete(list).where(and(eq(list.userId, userId), inArray(list.eventId, over)));
   }

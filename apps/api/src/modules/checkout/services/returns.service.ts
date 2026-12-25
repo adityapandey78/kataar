@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { AUDIT_ACTION, REFUND_REASON } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { CLOCK } from '@/common/clock/clock.js';
-import { paidFor } from '@/common/db/booking-payment.js';
+import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { bookings, checkouts, events, holds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -37,7 +37,7 @@ export class ReturnsService {
         .from(bookings)
         .innerJoin(holds, eq(holds.id, bookings.holdId))
         .innerJoin(events, eq(events.id, bookings.eventId))
-        .leftJoin(checkouts, paidFor)
+        .leftJoin(checkouts, isCheckoutOfBooking)
         // Somebody else's order is not found, rather than forbidden
         .where(and(eq(bookings.id, bookingId), eq(holds.buyerId, userId)));
       if (!order) {
@@ -47,7 +47,7 @@ export class ReturnsService {
       if (cancelledAt === null) {
         assertMayReturn(order, this.clock.now());
       }
-      return this.refunds.takeBack(
+      return this.refunds.cancelOrder(
         tx,
         orgId,
         { bookingId, checkoutId },

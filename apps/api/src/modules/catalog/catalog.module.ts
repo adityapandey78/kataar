@@ -6,10 +6,10 @@ import { CancellationsService } from '@/modules/catalog/services/cancellations.s
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { MovesService } from '@/modules/catalog/services/moves.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { VenuesService } from '@/modules/catalog/services/venues.service.js';
 import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
@@ -40,8 +40,8 @@ import { TrustModule } from '@/modules/trust/trust.module.js';
     DetailsService,
     CancellationsService,
     MovesService,
-    RulingsService,
+    ModerationService,
   ],
-  exports: [RulingsService],
+  exports: [ModerationService],
 })
 export class CatalogModule {}

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { REPORT_ANSWERS } from '@/common/constants/trust.js';
 import { trustMail } from '@/worker/domain/trust-mail.js';
-import type { Told } from '@/worker/types/domain.js';
+import type { MailContext } from '@/worker/types/domain.js';
 
-const event: NonNullable<Told['event']> = {
+const event: NonNullable<MailContext['event']> = {
   id: 'e1',
   name: 'Opening Night',
   type: 'stand-up',
@@ -17,7 +17,7 @@ const event: NonNullable<Told['event']> = {
   stoppedBecause: null,
   cancelled: false,
 };
-const told: Told = {
+const told: MailContext = {
   web: 'https://kataar.test',
   store: { name: 'Rang Concerts', slug: 'rang' },
   seller: { legalName: 'Rang Concerts LLP', phone: '+91 98765 43210', email: 'office@rang.test' },
@@ -39,7 +39,7 @@ const told: Told = {
   },
 };
 const why = 'The venue does not know about it.';
-const stopped: Told = { ...told, event: { ...event, onSale: false, stoppedBecause: why } };
+const stopped: MailContext = { ...told, event: { ...event, onSale: false, stoppedBecause: why } };
 
 describe('a mail about Explore', () => {
   it('asks an organizer for what is missing before they can be checked', () => {
@@ -90,7 +90,7 @@ describe('a mail about Explore', () => {
     ['waiter.places_back', told],
     ['kataar.store_waiting', { ...told, check: { state: 'approved', reason: null } }],
     ['kataar.report', { ...told, report: { ...told.report!, answer: 'corrected' } }],
-  ] as [Parameters<typeof trustMail>[0], Told][])(
+  ] as [Parameters<typeof trustMail>[0], MailContext][])(
     'is not sent when it does not hold any more: %s',
     (kind, now) => {
       expect(trustMail(kind, now)).toBeNull();
@@ -181,13 +181,13 @@ describe('a mail about a report', () => {
 
 describe('a mail about a new date', () => {
   const tickets = { tickets: 2, totalMinor: 299_900, currency: 'INR' };
-  const move: NonNullable<Told['move']> = {
+  const move: NonNullable<MailContext['move']> = {
     startsAtBefore: new Date('2030-01-08T14:30:00.000Z'),
     returnBy: new Date('2030-01-12T06:30:00.000Z'),
     holder: tickets,
     returnable: tickets,
   };
-  const moved = (change: Partial<typeof move> = {}, more: Partial<Told> = {}) =>
+  const moved = (change: Partial<typeof move> = {}, more: Partial<MailContext> = {}) =>
     trustMail('holder.moved', { ...told, move: { ...move, ...change }, ...more });
 
   it('tells the old and the new date, and how to get the money back until when', () => {
@@ -272,7 +272,12 @@ describe('a mail about a new date', () => {
 });
 
 describe('one date of a series that is cancelled', () => {
-  const off: Told = { ...told, event: { ...event, cancelled: true }, holder: null, hasPass: true };
+  const off: MailContext = {
+    ...told,
+    event: { ...event, cancelled: true },
+    holder: null,
+    hasPass: true,
+  };
 
   it('tells those with a pass which one, that the others stay, and whom to ask', () => {
     const { subject, text } = trustMail('holder.date_cancelled', off)!;

@@ -15,8 +15,8 @@ import { CLOCK } from '@/common/clock/clock.js';
 import { SEAT_STATUS } from '@/common/constants/inventory.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { oneRow } from '@/common/db/db.js';
+import { datesChangedSincePurchase } from '@/common/db/events-of-series.js';
 import { bookings, eventSeats, gaBuckets, holds } from '@/common/db/schema/index.js';
-import { changedSince } from '@/common/db/series-beside.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import { recordEvent } from '@/common/events/record-event.js';
@@ -42,12 +42,12 @@ import {
   pricesOf,
   seatsStillHeldBy,
 } from '@/modules/inventory/repositories/held-inventory.js';
-import { haltOf, lockHold } from '@/modules/inventory/repositories/holds.js';
+import { eventSalesState, lockHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
-import type { Door } from '@/modules/inventory/types/services.js';
+import type { BoxOfficeSale } from '@/modules/inventory/types/services.js';
 import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
 
-const NOBODY_SAID: Door = { paidBy: null, buyerName: null, buyerEmail: null };
+const NO_BOX_OFFICE_DETAILS: BoxOfficeSale = { paidBy: null, buyerName: null, buyerEmail: null };
 
 /** Turns holds into sold bookings, and cancelled bookings back into inventory on sale. */
 @Injectable()
@@ -212,7 +212,7 @@ export class BookingsService {
     holdId: string,
     actor: AuditActor,
     checkoutId: string | null,
-    door: Door = NOBODY_SAID,
+    door: BoxOfficeSale = NO_BOX_OFFICE_DETAILS,
   ) {
     const hold = await lockHold(tx, holdId, null);
     const now = this.clock.now(); // read after the lock, which may have been waited for
@@ -221,7 +221,7 @@ export class BookingsService {
 
     const { totalMinor, paidBy } = takenFor(hold.totalMinor, door.paidBy);
     // An organizer can also confirm what a buyer holds in the store. That order is in their account, so nobody types who they are
-    const { buyerName, buyerEmail } = hold.buyerId === null ? door : NOBODY_SAID;
+    const { buyerName, buyerEmail } = hold.buyerId === null ? door : NO_BOX_OFFICE_DETAILS;
     const booking = oneRow(
       await tx
         .insert(bookings)
@@ -239,7 +239,7 @@ export class BookingsService {
         .returning(soldColumns),
     );
     // Writing the booking has locked its event: a stop or a cancellation is seen here, or waits for this and then finds this buyer among those with tickets
-    const { stopped, cancelled, moveId, isPass } = await haltOf(tx, hold.eventId, holdId);
+    const { stopped, cancelled, moveId, isPass } = await eventSalesState(tx, hold.eventId, holdId);
     assertNotCancelled(cancelled);
     if (checkoutId === null) {
       assertNotStopped(stopped);
@@ -265,7 +265,7 @@ export class BookingsService {
     }
     if (isPass && hold.buyerId !== null) {
       const to = { orgId, userId: hold.buyerId };
-      for (const { eventId, cancelled: isOff, moveId: lastMove } of await changedSince(
+      for (const { eventId, cancelled: isOff, moveId: lastMove } of await datesChangedSincePurchase(
         tx,
         hold.eventId,
         holdId,

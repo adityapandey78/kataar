@@ -1,10 +1,9 @@
+import { DAY_MS, HOUR_MS } from '../constants/durations.ts';
 // Explore sorts all events into the days of one place. India has one timezone and no summer time. A day is plain 'YYYY-MM-DD' text.
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The day it is in India at that moment. */
 export const indiaDay = (at: Date | string | number): string =>
-  new Date(new Date(at).getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  new Date(new Date(at).getTime() + 5.5 * HOUR_MS).toISOString().slice(0, 10);
 
 /** When a day begins there, so many days later. */
 export const startOfIndiaDay = (day: string, later = 0): Date =>

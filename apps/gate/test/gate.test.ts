@@ -9,13 +9,13 @@ import {
   noteKey,
   type NotePurpose,
   positionOf,
-  readNote,
+  verifyToken,
   type RoomAdmission,
   type RoomEvent,
   type RoomPlace,
   ROOMS_KEY,
   type RoomView,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { buildApp } from '../src/app.ts';
 import { gateKeys } from '../src/keys.ts';
@@ -72,7 +72,14 @@ const sign = (
   buyerId: string,
   change: { eventId?: string; number?: number; until?: number } = {},
 ) =>
-  signNote(key, { purpose, eventId, buyerId, number: null, until: clock + 10 * MINUTE, ...change });
+  signToken(key, {
+    purpose,
+    eventId,
+    buyerId,
+    number: null,
+    until: clock + 10 * MINUTE,
+    ...change,
+  });
 const post = (path: string, body: object, app = gate) =>
   app.inject({ method: 'POST', url: `/rooms/${eventId}/${path}`, payload: body });
 const join = async (buyerId: string) =>
@@ -345,7 +352,7 @@ describe('being called', () => {
     const admitted = await enter(place);
     expect(admitted.statusCode).toBe(200);
     const { admission, expiresAt } = admitted.json<Json<RoomAdmission>>();
-    expect(await readNote(key, 'admission', admission, new Date(clock))).toMatchObject({
+    expect(await verifyToken(key, 'admission', admission, new Date(clock))).toMatchObject({
       eventId,
       buyerId: 'asha',
     });

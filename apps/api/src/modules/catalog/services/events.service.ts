@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { differenceInMilliseconds } from 'date-fns';
 import { and, eq, inArray, isNotNull, isNull, ne, not, sql } from 'drizzle-orm';
 import {
   type AddedDates,
@@ -20,6 +21,7 @@ import {
   venueSections,
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { shiftDate } from '@/common/helpers/dates.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
@@ -31,7 +33,7 @@ import {
   validateBatches,
 } from '@/modules/catalog/domain/batches.js';
 import {
-  agesOf,
+  toAgeColumns,
   assertCanChange,
   assertGuessFits,
   assertNeverOnSale,
@@ -44,13 +46,13 @@ import {
   assertTimesFit,
   assertUnchanged,
   classify,
-  limited,
+  resolveSectionLimits,
   nextStatusOnPublish,
   validateEventSettings,
   validateTicketTypes,
 } from '@/modules/catalog/domain/event-rules.js';
 import {
-  alongWith,
+  shiftWithSeries,
   assertFitInOneGo,
   assertHasDates,
   assertIsDate,
@@ -64,7 +66,7 @@ import type {
   EventDateDto,
   EventDto,
 } from '@/modules/catalog/dto/create-event.dto.js';
-import { saidIn } from '@/modules/catalog/dto/visit.dto.js';
+import { definedVisitFields } from '@/modules/catalog/dto/visit.dto.js';
 import { batchesFrom } from '@/modules/catalog/services/batches.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
@@ -96,7 +98,7 @@ export class EventsService {
 
   create(principal: Principal, input: CreateEventDto): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const fields = this.checked(input);
+    const fields = this.toEventColumns(input);
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
@@ -108,7 +110,8 @@ export class EventsService {
         input.videoId ?? null,
         input.videoWords ?? null,
       );
-      const ofSeries = seriesId === null ? {} : { id: idIn(seriesId), seriesId, isPass: true };
+      const ofSeries =
+        seriesId === null ? {} : { id: newIdInSeries(seriesId), seriesId, isPass: true };
       const { id } = oneRow(
         await tx
           .insert(events)
@@ -133,7 +136,8 @@ export class EventsService {
     which: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, ...fields } = this.checked(input);
+    const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, ...fields } =
+      this.toEventColumns(input);
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
@@ -144,7 +148,7 @@ export class EventsService {
       const { limits, capacity, timezone } = await checkPricing(tx, input, times, this.clock.now());
       const drafts = others.filter(({ status }) => status === EVENT_STATUS.DRAFT);
       for (const one of [event, ...drafts]) {
-        const its = one === event ? times : alongWith(one, event, times, timezone);
+        const its = one === event ? times : shiftWithSeries(one, event, times, timezone);
         // Whoever keeps the end keeps what is known of it
         const endIsGuess = isSameTime(one, event)
           ? fields.endIsGuess && its.endsAt !== null
@@ -255,7 +259,7 @@ export class EventsService {
       if (drafts.length > 1) {
         assertFitInOneGo(await this.inventory.seatsOf(tx, ids), drafts.length);
       }
-      await this.setups.onEach(
+      await this.setups.applyToEachDate(
         tx,
         event,
         drafts,
@@ -286,7 +290,7 @@ export class EventsService {
     which: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup, changed } = await this.setups.each(
+    const { setup, changed } = await this.setups.changeDates(
       principal,
       eventId,
       which,
@@ -325,7 +329,7 @@ export class EventsService {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     const now = this.clock.now();
     const opening = salesOpenAt === null ? now : new Date(salesOpenAt);
-    const { setup, changed } = await this.setups.each(
+    const { setup, changed } = await this.setups.changeDates(
       principal,
       eventId,
       which,
@@ -411,7 +415,7 @@ export class EventsService {
           ...same,
           ...fresh,
           ...one,
-          id: idIn(seriesId),
+          id: newIdInSeries(seriesId),
           endIsGuess: event.endIsGuess && one.endsAt !== null,
         })),
       )
@@ -450,7 +454,7 @@ export class EventsService {
       .orderBy(venueSections.id);
   }
 
-  private checked({
+  private toEventColumns({
     venueId,
     name,
     description,
@@ -476,20 +480,20 @@ export class EventsService {
   }: EventDto) {
     const times = {
       startsAt: new Date(startsAt),
-      endsAt: said(endsAt),
-      doorsAt: said(doorsAt),
-      salesOpenAt: said(salesOpenAt),
-      salesEndAt: said(salesEndAt),
+      endsAt: toDateOrNull(endsAt),
+      doorsAt: toDateOrNull(doorsAt),
+      salesOpenAt: toDateOrNull(salesOpenAt),
+      salesEndAt: toDateOrNull(salesEndAt),
     };
     this.checkTimes(times, endIsGuess);
     return {
       venueId,
       name,
       description: description ?? null,
-      ...agesOf({ minAge, allAges }),
+      ...toAgeColumns({ minAge, allAges }),
       languages: languages ?? [],
       terms: terms ?? null,
-      ...saidIn(rest),
+      ...definedVisitFields(rest),
       ...classify({ type, category, suggestedType }),
       ...times,
       endIsGuess: endIsGuess && times.endsAt !== null,
@@ -514,23 +518,22 @@ const timesOf = (
   first: Pick<EventTimes, 'startsAt' | 'endsAt' | 'doorsAt' | 'salesEndAt'>,
 ) => {
   const startsAt = new Date(date.startsAt);
-  const like = (own: string | null | undefined, ofFirst: Date | null) =>
-    own === undefined && ofFirst
-      ? new Date(ofFirst.getTime() - first.startsAt.getTime() + startsAt.getTime())
-      : said(own);
+  const daysApartMs = differenceInMilliseconds(startsAt, first.startsAt);
+  const ownOrShifted = (own: string | null | undefined, ofFirst: Date | null) =>
+    own === undefined ? shiftDate(ofFirst, daysApartMs) : toDateOrNull(own);
   return {
     startsAt,
-    endsAt: like(date.endsAt, first.endsAt),
-    doorsAt: like(date.doorsAt, first.doorsAt),
-    salesEndAt: like(date.salesEndAt, first.salesEndAt),
+    endsAt: ownOrShifted(date.endsAt, first.endsAt),
+    doorsAt: ownOrShifted(date.doorsAt, first.doorsAt),
+    salesEndAt: ownOrShifted(date.salesEndAt, first.salesEndAt),
   };
 };
 
 /** Null and not undefined, so that a change can take it away. Who sends back what the API answered sends null. */
-const said = (moment: string | null | undefined) => (moment ? new Date(moment) : null);
+const toDateOrNull = (moment: string | null | undefined) => (moment ? new Date(moment) : null);
 
 /** A new id for one more event of a series. It ends like that of the first, and the drawn poster is made of that end, so all of them look alike wherever they show. */
-const idIn = (seriesId: string) =>
+const newIdInSeries = (seriesId: string) =>
   sql<string>`(left(uuidv7()::text, 24) || right(${seriesId}::text, 12))::uuid`;
 
 const assertNothingStopped = async (tx: Tx): Promise<void> => {
@@ -553,7 +556,7 @@ const checkPricing = async (
     sections.map((section) => section.id),
     types,
   );
-  const { limits, capacity } = limited(sections, sectionLimits ?? []);
+  const { limits, capacity } = resolveSectionLimits(sections, sectionLimits ?? []);
   const inBatches = types.map((type) => ({ ...type, batches: batchesFrom(type.batches) }));
   assertBatchesFit(inBatches, times, now);
   for (const type of inBatches) {

@@ -150,7 +150,7 @@ export interface EventDetails extends EventSummary, EventPeople, Visit {
   /** Whether there is a map of the venue to choose from. */
   hasMap: boolean;
   sections: EventSection[];
-  /** Of every ticket type that has some, in the order they sell. `batchNow` says which one is on sale. */
+  /** Of every ticket type that has some, in the order they sell. `currentBatch` says which one is on sale. */
   batches: SaleBatch[];
   now: Date;
 }

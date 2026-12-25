@@ -10,6 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import {
   EVENT_STATUS,
+  MINUTE_MS,
   NOTE_PURPOSE,
   noteKey,
   type RoomEvent,
@@ -18,7 +19,7 @@ import {
   type RoomPass,
   ROOMS_KEY,
   salesEndOf,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
@@ -38,11 +39,11 @@ import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
 const REPORT_MS = 2_000;
 /** For a room that opens later than this, or is closed: nothing in it changes that the gate has to know at once. */
-const IDLE_REPORT_MS = 60_000;
+const IDLE_REPORT_MS = MINUTE_MS;
 /** How long after a report is due the gate stops calling people. */
 const GRACE_MS = 8_000;
 /** How long a buyer has to join with a pass. */
-const PASS_MS = 10 * 60 * 1000;
+const PASS_MS = 10 * MINUTE_MS;
 
 /**
  * The API's side of the waiting rooms (the gate has the other): says who may join, and keeps the gate informed about
@@ -98,7 +99,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
       await this.holds.assertMayHaveMore(buyer, eventId, event.maxTicketsPerPerson);
     }
     return {
-      pass: await signNote(await this.key, {
+      pass: await signToken(await this.key, {
         purpose: NOTE_PURPOSE.PASS,
         eventId,
         buyerId: userId,

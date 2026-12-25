@@ -5,7 +5,7 @@ import {
   AUDIT_ACTION,
   AUDIT_ACTOR_TYPE,
   AUDIT_TARGET_TYPE,
-  mayLeave,
+  canPayOut,
   PAYOUT_CURRENCY,
   PAYOUT_STATUS,
   type PayoutsView,
@@ -127,11 +127,13 @@ export class PayoutsService {
 
   /** Every payout of the organization still to be handed over. One organization's trouble must not stop the others. */
   private async dueFor(orgId: string): Promise<string[]> {
-    await this.orLog(`follow up on the payouts of ${orgId}`, () => this.followUp(orgId));
-    await this.orLog(`check the payout account of ${orgId}`, () => this.accounts.refresh(orgId));
-    const due = await this.orLog(`write down the payout of ${orgId}`, () =>
+    await this.logFailure(`follow up on the payouts of ${orgId}`, () => this.followUp(orgId));
+    await this.logFailure(`check the payout account of ${orgId}`, () =>
+      this.accounts.refresh(orgId),
+    );
+    const due = await this.logFailure(`write down the payout of ${orgId}`, () =>
       this.tenantDb.withTenant(orgId, async (tx) => {
-        await this.writeDown(tx, orgId);
+        await this.createPayout(tx, orgId);
         const pending = await tx
           .select({ id: payouts.id })
           .from(payouts)
@@ -143,7 +145,7 @@ export class PayoutsService {
   }
 
   /** For what the next day's run makes good. */
-  private async orLog<T>(what: string, work: () => Promise<T>): Promise<T | undefined> {
+  private async logFailure<T>(what: string, work: () => Promise<T>): Promise<T | undefined> {
     try {
       return await work();
     } catch (error) {
@@ -153,7 +155,7 @@ export class PayoutsService {
   }
 
   /** Records what is due, once: a second run finds nothing left to pay. */
-  private async writeDown(tx: Tx, orgId: string): Promise<void> {
+  private async createPayout(tx: Tx, orgId: string): Promise<void> {
     // Locked, so two runs at once cannot both pay the same events
     const [account] = await tx.select().from(payoutAccounts).for('update');
     const now = this.clock.now();
@@ -161,7 +163,7 @@ export class PayoutsService {
       return;
     }
     const due = (await owedByEvent(tx)).filter(
-      (owed) => isDue(owed.event.overAt, now) && mayLeave(owed.event.stopped, owed.amountMinor),
+      (owed) => isDue(owed.event.overAt, now) && canPayOut(owed.event.stopped, owed.amountMinor),
     );
     const payout = payoutFor(
       due.map(({ event, amountMinor }) => ({ eventId: event.id, amountMinor })),
@@ -295,7 +297,7 @@ export class PayoutsService {
         .where(eq(payouts.status, PAYOUT_STATUS.SENT)),
     );
     for (const { id, transferId } of sent) {
-      await this.orLog(`follow up on payout ${id}`, async () => {
+      await this.logFailure(`follow up on payout ${id}`, async () => {
         const bankReference = transferId && (await route.bankReference(transferId));
         if (!bankReference) {
           return;

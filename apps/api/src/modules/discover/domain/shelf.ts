@@ -2,7 +2,7 @@ import { EVENTS_FOR_SHELF, MOST_OF_ORGANIZER } from '@kataar/shared';
 import type { Candidate, Shelf } from '@/modules/discover/types/domain.js';
 
 /** The events of a shelf, soonest first, and none at all when it would look like a mistake. */
-export const onShelf = <T extends Candidate>(
+export const selectForShelf = <T extends Candidate>(
   events: T[],
   { most, choosy, parts }: Shelf<T>,
 ): T[] => {

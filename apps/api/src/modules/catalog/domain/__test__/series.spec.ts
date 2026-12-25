@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alongWith as alongIn,
+  shiftWithSeries as alongIn,
   assertDatesFit,
   assertFitInOneGo,
   assertPassFits,
   assertPassGoesFirst,
   assertPassKeepsDates,
-  lastOf,
+  lastToEnd,
   MOST_SEATS_AT_ONCE,
 } from '@/modules/catalog/domain/series.js';
 import type { EventTimes } from '@/modules/catalog/types/domain.js';
@@ -99,9 +99,9 @@ describe('cancelling a date', () => {
       times('2027-01-02', '19:00', { end: '22:00' }),
       times('2027-01-09', '19:00'),
     ];
-    expect(lastOf([forAll, first, second])).toBe(second);
-    expect(lastOf([forAll, first])).toBe(first);
-    expect(lastOf([forAll])).toBe(forAll);
+    expect(lastToEnd([forAll, first, second])).toBe(second);
+    expect(lastToEnd([forAll, first])).toBe(first);
+    expect(lastToEnd([forAll])).toBe(forAll);
   });
 });
 

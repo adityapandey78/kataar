@@ -10,7 +10,7 @@ import type {
   ShowSales,
   Suggestions,
 } from '@kataar/shared';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { eventFor, smallTheatre, type VenueResponse } from '@test/fixtures.js';
 import {
   approve,
@@ -107,7 +107,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
       .json<Json<AuditLog>>()
       .data.filter(({ action, target }) => action === 'event.people_changed' && target?.id === id)
       .map(({ metadata }) => metadata);
-  /** Kataar takes a picture down as `RulingsService` does it, and stands still before the end until `meanwhile` waits for it. */
+  /** Kataar takes a picture down as `ModerationService` does it, and stands still before the end until `meanwhile` waits for it. */
   const takenDownDuring = async <T>(pictureId: string, meanwhile: () => Promise<T>): Promise<T> => {
     const taking = new Database({ connectionString: inject('ownerDatabaseUrl') });
     await taking.connect();
@@ -482,7 +482,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
       });
       const other = await create({ sponsors: [{ name: 'Chai Point & Sons', pictureId: bad }] });
       await publish(event.id);
-      const rulings = t.app.get(RulingsService);
+      const rulings = t.app.get(ModerationService);
       await expect(rulings.takePicture(event.id, 'Nobody')).rejects.toThrow(
         `Nobody of this name has a picture on this event. These have one: Meera (${event.performers[0]!.id}), Tara (${event.performers[1]!.id})`,
       );
@@ -527,7 +527,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
         sponsors: [{ name: '\u0410rjun Rao', pictureId: plain }],
       });
       await publish(event.id);
-      const rulings = t.app.get(RulingsService);
+      const rulings = t.app.get(ModerationService);
       const shown = async () => {
         const { performers, sponsors } = await read(event.id);
         return [...performers, ...sponsors].map((one) => one.picture?.id ?? null);
@@ -675,7 +675,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
       sponsors: [{ name: 'Chai Point & Sons', role: 'Tea partner', link: 'https://chai.example' }],
     });
     await publish(event.id);
-    const rulings = t.app.get(RulingsService);
+    const rulings = t.app.get(ModerationService);
     const linkOf = async () =>
       (await seen(event.id))
         .json<Json<EventDetails>>()
@@ -771,7 +771,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
     });
 
     it('never before the event is public, and never once it is off Explore, closed or stopped', async () => {
-      const rulings = t.app.get(RulingsService);
+      const rulings = t.app.get(ModerationService);
       let word = 0;
       const leaks = async (state: (id: string, name: string) => Promise<unknown>) => {
         const name = `Hushname${'abcdefgh'[word++]}`;

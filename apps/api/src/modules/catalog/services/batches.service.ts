@@ -51,62 +51,67 @@ export class BatchesService {
     const { orgId } = principal;
     // Or a hold that ran out would still count as somebody with tickets
     await this.holds.reclaimAllExpiredHolds(orgId, eventId);
-    const { setup } = await this.setups.each(principal, eventId, undefined, async (tx, event) => {
-      assertPublished(event.status);
-      assertUnchanged(event.version, input.version);
-      const type = event.ticketTypes.find(({ name }) => name === input.ticketType);
-      if (!type) {
-        throw new DomainError(
-          BATCH_ERROR.UNKNOWN_TICKET_TYPE,
-          `This event has no ticket called "${input.ticketType}".`,
-        );
-      }
-      if (type.batches.length === 0) {
-        throw new DomainError(
-          BATCH_ERROR.ONE_PRICE,
-          `"${type.name}" is on sale at one price, and that cannot change any more.`,
-        );
-      }
-      const { sections } = await findVenue(tx, event.venueId);
-      const now = this.clock.now();
-      const batches = batchesFrom(
-        input.batches.map((batch) =>
-          batch.endsNow ? { ...batch, endsAt: now.toISOString() } : batch,
-        ),
-      );
-      const { priceMinor } = batches.at(-1)!;
-      const salesEndAt = salesEndOf(event);
-      await changeBatches(
-        tx,
-        { orgId, eventId, ticketTypeId: type.id },
-        batches,
-        { salesOpenAt: event.salesOpenAt, now },
-        (changes) => {
-          assertEndsToCome(batches, {
-            changes,
-            endNow: input.batches.map(({ endsNow = false }) => endsNow),
-            now,
-          });
-          // Once online sales are over, nothing has to fit before their end: a later date may open them again
-          validateBatches(
-            { ...type, priceMinor },
-            batches,
-            {
-              opensAt: event.salesOpenAt ?? new Date(0),
-              endsAt: salesEndAt > now ? salesEndAt : END_OF_TIME,
-            },
-            changes,
+    const { setup } = await this.setups.changeDates(
+      principal,
+      eventId,
+      undefined,
+      async (tx, event) => {
+        assertPublished(event.status);
+        assertUnchanged(event.version, input.version);
+        const type = event.ticketTypes.find(({ name }) => name === input.ticketType);
+        if (!type) {
+          throw new DomainError(
+            BATCH_ERROR.UNKNOWN_TICKET_TYPE,
+            `This event has no ticket called "${input.ticketType}".`,
           );
-          assertFewerThanPlaces(type, batches, sections, event.sectionLimits);
-        },
-      );
-      await tx.update(ticketTypes).set({ priceMinor }).where(eq(ticketTypes.id, type.id));
-      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_BATCHES_CHANGED, eventId, {
-        ticketType: type.name,
-        before: type.batches,
-        after: batches,
-      });
-    });
+        }
+        if (type.batches.length === 0) {
+          throw new DomainError(
+            BATCH_ERROR.ONE_PRICE,
+            `"${type.name}" is on sale at one price, and that cannot change any more.`,
+          );
+        }
+        const { sections } = await findVenue(tx, event.venueId);
+        const now = this.clock.now();
+        const batches = batchesFrom(
+          input.batches.map((batch) =>
+            batch.endsNow ? { ...batch, endsAt: now.toISOString() } : batch,
+          ),
+        );
+        const { priceMinor } = batches.at(-1)!;
+        const salesEndAt = salesEndOf(event);
+        await changeBatches(
+          tx,
+          { orgId, eventId, ticketTypeId: type.id },
+          batches,
+          { salesOpenAt: event.salesOpenAt, now },
+          (changes) => {
+            assertEndsToCome(batches, {
+              changes,
+              endNow: input.batches.map(({ endsNow = false }) => endsNow),
+              now,
+            });
+            // Once online sales are over, nothing has to fit before their end: a later date may open them again
+            validateBatches(
+              { ...type, priceMinor },
+              batches,
+              {
+                opensAt: event.salesOpenAt ?? new Date(0),
+                endsAt: salesEndAt > now ? salesEndAt : END_OF_TIME,
+              },
+              changes,
+            );
+            assertFewerThanPlaces(type, batches, sections, event.sectionLimits);
+          },
+        );
+        await tx.update(ticketTypes).set({ priceMinor }).where(eq(ticketTypes.id, type.id));
+        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_BATCHES_CHANGED, eventId, {
+          ticketType: type.name,
+          before: type.batches,
+          after: batches,
+        });
+      },
+    );
     await this.rooms.refresh(orgId, eventId);
     return setup;
   }

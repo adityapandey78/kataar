@@ -1,17 +1,17 @@
-import { HOLD_ERROR } from '@kataar/shared';
+import { subMilliseconds } from 'date-fns';
+import { HOLD_ERROR, HOUR_MS, SECOND_MS } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
 
 /** Enough to change one's mind, too few to keep seats off sale by holding them again and again. */
 const MAX_UNPAID = 10;
-const HOUR_MS = 3_600_000;
 
 /**
  * Since when unpaid holds count. Twice as long as it takes to let that many run out, so that nobody keeps the same seats for more than
  * half of the time, however long a hold lasts at this event.
  */
 export const unpaidSince = (now: Date, holdTtlSeconds: number) =>
-  new Date(now.getTime() - Math.max(HOUR_MS, 2 * MAX_UNPAID * holdTtlSeconds * 1000));
+  subMilliseconds(now, Math.max(HOUR_MS, 2 * MAX_UNPAID * holdTtlSeconds * SECOND_MS));
 
 export const assertWithinPersonLimit = (
   max: number | null,

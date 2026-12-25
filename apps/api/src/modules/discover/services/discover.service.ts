@@ -14,9 +14,9 @@ import {
   sql,
 } from 'drizzle-orm';
 import {
-  asBuyerPays,
+  toBuyerPrice,
   cityNamed,
-  dearestWithin,
+  maxOrganizerPriceFor,
   DISCOVER_ERROR,
   DISCOVER_SORT,
   type DiscoverSort,
@@ -35,7 +35,7 @@ import {
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
-import { moment } from '@/common/db/event-times.js';
+import { toTimestamptz } from '@/common/db/event-times.js';
 import { cheapestNow } from '@/common/db/on-sale-now.js';
 import { capacityOf, events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -46,10 +46,10 @@ import type { Tx } from '@/common/types/db.js';
 import { DISCOVER_FILTER, type DiscoverFilter } from '@/modules/discover/constants/filters.js';
 import { readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
 import { daysOfPage } from '@/modules/discover/domain/days.js';
-import { whereRunningStands } from '@/modules/discover/domain/running.js';
+import { runningEventsPosition } from '@/modules/discover/domain/running.js';
+import { isSearch, toSearchRecord } from '@/modules/discover/domain/search-record.js';
 import { searchTerms } from '@/modules/discover/domain/search-terms.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
-import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import {
@@ -57,10 +57,10 @@ import {
   firstOnSale,
   hasWord,
   isOn,
-  listed,
+  isOnExplore,
   nthOfSeries,
   seriesKey,
-} from '@/modules/discover/helpers/listed.js';
+} from '@/modules/discover/helpers/on-explore.js';
 import {
   isForChildren,
   isHeld,
@@ -70,10 +70,10 @@ import {
   tellsEnough,
 } from '@/modules/discover/helpers/visits.js';
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
-import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
 import { SearchTally } from '@/modules/discover/services/search-tally.js';
-import type { Place, SearchTerm } from '@/modules/discover/types/domain.js';
+import type { CursorPosition, SearchTerm } from '@/modules/discover/types/domain.js';
 import type { Asked } from '@/modules/discover/types/services.js';
 
 /** When it went on sale, to the millisecond, which is all that a cursor can say. For a series it is its first date: one more Saturday makes it no news. */
@@ -91,7 +91,7 @@ export class DiscoverService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly chosenDates: ChosenDatesService,
-    private readonly keptAnswers: KeptAnswersService,
+    private readonly responseCache: ResponseCache,
     private readonly placesLeft: PlacesLeftService,
     private readonly storage: MediaStorage,
     private readonly tally: SearchTally,
@@ -108,9 +108,9 @@ export class DiscoverService {
         'This cursor belongs to another question. Start again without it',
       );
     }
-    const answer = await this.keptAnswers.of(query, () => this.search(query, last));
+    const answer = await this.responseCache.getOrLoad(query, () => this.search(query, last));
     if (answer.counts && isSearch(query)) {
-      this.tally.note(worthKeeping(query), answer.counts.total);
+      this.tally.note(toSearchRecord(query), answer.counts.total);
     }
     return answer;
   }
@@ -136,11 +136,12 @@ export class DiscoverService {
       sort,
       limit,
     }: DiscoverQueryDto,
-    last: Place | undefined,
+    last: CursorPosition | undefined,
   ): Promise<Discovery> {
     const now = this.clock.now();
     // Organizers' prices are kept without the booking fee, and a buyer names the full price
-    const dearestMinor = maxPriceMinor === undefined ? undefined : dearestWithin(maxPriceMinor);
+    const dearestMinor =
+      maxPriceMinor === undefined ? undefined : maxOrganizerPriceFor(maxPriceMinor);
     const since = from === undefined ? undefined : new Date(from);
     const inCity = city === undefined ? undefined : inArray(cityKey, spellingsOf(city));
     const ofKind = and(
@@ -149,7 +150,7 @@ export class DiscoverService {
       isListOfOutings({ category, type }) ? tellsEnough : undefined,
     );
     const anyDay = and(
-      listed(now),
+      isOnExplore(now),
       q === undefined ? undefined : isAbout(searchTerms(q)),
       picked &&
         and(isNotNull(events.pickedAt), notInArray(events.id, await this.soldOutPicks(now))),
@@ -165,7 +166,7 @@ export class DiscoverService {
       forPrice: dearestMinor === undefined ? undefined : lte(cheapestNow(now), dearestMinor),
     };
     const orderedAt = last?.now ?? now;
-    const running = whereRunningStands(since, orderedAt);
+    const running = runningEventsPosition(since, orderedAt);
     const { value, after, orderBy } = ordered(sort, last, running, cheapestNow(now));
     const byDate = sort === DISCOVER_SORT.SOONEST;
 
@@ -189,7 +190,7 @@ export class DiscoverService {
         .orderBy(...orderBy);
     };
     const pageOf = <T>(rows: T[]) => rows.slice(0, limit);
-    const { answer: found, counted: finished } = await this.chosenDates.of(
+    const { answer: found, counted: finished } = await this.chosenDates.chooseDates(
       (soldOut) => this.tenantDb.asPublic((tx) => find(tx, soldOut)),
       pageOf,
     );
@@ -202,7 +203,7 @@ export class DiscoverService {
             cityNamed(city) !== null ||
             counted.cities.some(({ name }) => name.toLowerCase() === city.toLowerCase());
           if (!isKnown) {
-            counted.cities.push(...(await nameOf(tx, and(listed(now), inCity))));
+            counted.cities.push(...(await nameOf(tx, and(isOnExplore(now), inCity))));
           }
           return category === EVENT_CATEGORY.FESTIVAL
             ? { ...counted, months: await monthsOf(tx, now, isAsked({ ...asked, others: anyDay })) }
@@ -242,9 +243,9 @@ export class DiscoverService {
         .select({ id: events.id, orgId: events.orgId, capacity: capacityOf })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(and(listed(now), isNotNull(events.pickedAt))),
+        .where(and(isOnExplore(now), isNotNull(events.pickedAt))),
     );
-    const left = await this.placesLeft.of(picks);
+    const left = await this.placesLeft.countPlacesLeft(picks);
     return picks.filter(({ id }) => left.get(id) === PLACES_LEFT.NONE).map(({ id }) => id);
   }
 }
@@ -270,7 +271,7 @@ const isAsked = (asked: Asked) => and(...Object.values(asked));
 
 /** For a list by price or by newest, which has no days. */
 const chosenFrom = (tx: Tx, asked: Asked, soldOut: string[], after: SQL | undefined) => {
-  const one = oneOfEach(tx, asked, soldOut);
+  const one = matchingEvents(tx, asked, soldOut);
   return tx
     .select({
       id: events.id,
@@ -283,7 +284,7 @@ const chosenFrom = (tx: Tx, asked: Asked, soldOut: string[], after: SQL | undefi
 };
 
 /** Everything that matches. Of a series only the first in `nth` is listed. */
-const oneOfEach = (tx: Tx, asked: Asked, soldOut: string[]) =>
+const matchingEvents = (tx: Tx, asked: Asked, soldOut: string[]) =>
   tx
     .select({
       id: events.id,
@@ -307,15 +308,15 @@ const chosenByDay = (
     perDay,
     after,
   }: {
-    running: ReturnType<typeof whereRunningStands>;
+    running: ReturnType<typeof runningEventsPosition>;
     perDay: number | undefined;
     after: SQL | undefined;
   },
 ) => {
-  const one = oneOfEach(tx, asked, soldOut);
+  const one = matchingEvents(tx, asked, soldOut);
   const day = sql<
     string | null
-  >`case when ${one.startsAt} >= ${moment(running.since)} then to_char(${one.startsAt} at time zone 'Asia/Kolkata', 'YYYY-MM-DD') end`;
+  >`case when ${one.startsAt} >= ${toTimestamptz(running.since)} then to_char(${one.startsAt} at time zone 'Asia/Kolkata', 'YYYY-MM-DD') end`;
   const matching = tx
     .select({
       id: one.id,
@@ -470,8 +471,8 @@ const count = async (
       price?.lowestMinor == null || price.highestMinor == null
         ? null
         : {
-            lowestMinor: asBuyerPays(price.lowestMinor).priceMinor,
-            highestMinor: asBuyerPays(price.highestMinor).priceMinor,
+            lowestMinor: toBuyerPrice(price.lowestMinor).priceMinor,
+            highestMinor: toBuyerPrice(price.highestMinor).priceMinor,
           },
   };
 };
@@ -487,7 +488,7 @@ const monthsOf = async (
     tx
       .select({
         series: seriesKey.as('series'),
-        first: inIndia(sql`greatest(${events.startsAt}, ${moment(now)})`).as('first'),
+        first: inIndia(sql`greatest(${events.startsAt}, ${toTimestamptz(now)})`).as('first'),
         // Its last night is over when the next morning comes. On the first of a month that is before `first`
         last: inIndia(
           sql`greatest(${events.startsAt}, ${events.endsAt} - make_interval(hours => ${NIGHT_ENDS_HOUR}))`,
@@ -531,17 +532,18 @@ const fullestFirst = <T extends string>(counts: Iterable<[T, number]>): [T, numb
 /** The order of a list, by what, and where it continues after an event. */
 const ordered = (
   sort: DiscoverSort,
-  last: Place | undefined,
-  running: ReturnType<typeof whereRunningStands>,
+  last: CursorPosition | undefined,
+  running: ReturnType<typeof runningEventsPosition>,
   cheapest: SQL<number>,
 ): { value: SQL<number>; after: SQL | undefined; orderBy: SQL[] } => {
   switch (sort) {
     case DISCOVER_SORT.SOONEST: {
-      const place = sql`case when ${events.startsAt} < ${moment(running.since)} then ${moment(running.at)} else ${events.startsAt} end`;
+      const place = sql`case when ${events.startsAt} < ${toTimestamptz(running.since)} then ${toTimestamptz(running.at)} else ${events.startsAt} end`;
       return {
         value: milliseconds(place),
         after:
-          last && sql`(${place}, ${events.id}) > (${moment(new Date(last.value))}, ${last.id})`,
+          last &&
+          sql`(${place}, ${events.id}) > (${toTimestamptz(new Date(last.value))}, ${last.id})`,
         orderBy: [asc(place), asc(events.id)],
       };
     }
@@ -550,7 +552,7 @@ const ordered = (
         value: cheapest,
         after:
           last &&
-          sql`(${cheapest}, ${events.startsAt}, ${events.id}) > (${last.value}, ${moment(last.startsAt)}, ${last.id})`,
+          sql`(${cheapest}, ${events.startsAt}, ${events.id}) > (${last.value}, ${toTimestamptz(last.startsAt)}, ${last.id})`,
         orderBy: [asc(cheapest), asc(events.startsAt), asc(events.id)],
       };
     case DISCOVER_SORT.NEW:
@@ -558,7 +560,7 @@ const ordered = (
         value: milliseconds(publishedAt),
         after:
           last &&
-          sql`(${publishedAt}, ${events.id}) < (${moment(new Date(last.value))}, ${last.id})`,
+          sql`(${publishedAt}, ${events.id}) < (${toTimestamptz(new Date(last.value))}, ${last.id})`,
         orderBy: [desc(publishedAt), desc(events.id)],
       };
   }

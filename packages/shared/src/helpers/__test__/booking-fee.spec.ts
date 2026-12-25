@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { asBuyerPays, bookingFeeOn, dearestWithin } from '../booking-fee.ts';
+import { toBuyerPrice, bookingFeeOn, maxOrganizerPriceFor } from '../booking-fee.ts';
 
 const anyPrice = fc.integer({ min: 0, max: 1_000_000_000_000 });
 
@@ -23,21 +23,21 @@ describe('bookingFeeOn', () => {
 });
 
 it('a buyer reads the full price, and which part of it is the fee', () => {
-  expect(asBuyerPays(39_900)).toEqual({ priceMinor: 41_312, bookingFeeMinor: 1_412 });
+  expect(toBuyerPrice(39_900)).toEqual({ priceMinor: 41_312, bookingFeeMinor: 1_412 });
 });
 
-describe('dearestWithin', () => {
+describe('maxOrganizerPriceFor', () => {
   it('finds the dearest price that costs no more than this with the fee, and never one paisa less', () => {
     fc.assert(
       fc.property(anyPrice, (most) => {
-        const price = dearestWithin(most);
-        expect(asBuyerPays(price).priceMinor).toBeLessThanOrEqual(most);
-        expect(asBuyerPays(price + 1).priceMinor).toBeGreaterThan(most);
+        const price = maxOrganizerPriceFor(most);
+        expect(toBuyerPrice(price).priceMinor).toBeLessThanOrEqual(most);
+        expect(toBuyerPrice(price + 1).priceMinor).toBeGreaterThan(most);
       }),
     );
   });
 
   it('leaves only free tickets for nothing', () => {
-    expect(dearestWithin(0)).toBe(0);
+    expect(maxOrganizerPriceFor(0)).toBe(0);
   });
 });

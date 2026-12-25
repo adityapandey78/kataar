@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { can, type Permission, PERMISSION } from '@kataar/shared';
+import { roleHasPermission, type Permission, PERMISSION } from '@kataar/shared';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import type { Principal } from '@/common/types/principal.js';
 
@@ -41,7 +41,7 @@ export const buyerScope = (principal: Principal, permission: Permission): string
 export const isAllowed = (principal: Principal, permission: Permission): boolean => {
   switch (principal.kind) {
     case PRINCIPAL_KIND.USER:
-      return can(principal.role, permission);
+      return roleHasPermission(principal.role, permission);
     case PRINCIPAL_KIND.API_KEY:
       // ponytail: every key may do all the rest; add scoped keys (read-only, per event) when an organizer needs to
       // hand one to a third party.

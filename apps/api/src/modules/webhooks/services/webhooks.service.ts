@@ -15,7 +15,7 @@ import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { webhookDeliveries, webhookEndpoints, webhookQueue } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
@@ -66,7 +66,7 @@ export class WebhooksService {
     assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
     assertReachable(url);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      await oneAtATime(tx, principal.orgId);
+      await lockUntilCommit(tx, principal.orgId);
       const { existing } = oneRow(await tx.select({ existing: count() }).from(webhookEndpoints));
       if (existing >= MAX_WEBHOOKS) {
         throw new ConflictError(

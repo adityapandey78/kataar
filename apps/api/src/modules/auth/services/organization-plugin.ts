@@ -8,7 +8,7 @@ import {
   AUDIT_ACTOR_TYPE,
   AUDIT_TARGET_TYPE,
   AUTH_ERROR,
-  can,
+  roleHasPermission,
   isOrgRole,
   MAX_ORGANIZATION_NAME,
   ORG_ROLE,
@@ -29,10 +29,12 @@ const accessControl = createAccessControl({
 /** Our permissions in the library's terms, so its own routes follow the same table as ours. */
 const libraryRole = (role: OrgRole) =>
   accessControl.newRole({
-    organization: can(role, PERMISSION.ORGANIZATION_UPDATE) ? ['update'] : [],
-    member: can(role, PERMISSION.TEAM_MANAGE) ? ['create', 'update', 'delete'] : [],
-    invitation: can(role, PERMISSION.TEAM_MANAGE) ? ['create', 'cancel'] : [],
-    apiKey: can(role, PERMISSION.API_KEY_MANAGE) ? ['create', 'read', 'update', 'delete'] : [],
+    organization: roleHasPermission(role, PERMISSION.ORGANIZATION_UPDATE) ? ['update'] : [],
+    member: roleHasPermission(role, PERMISSION.TEAM_MANAGE) ? ['create', 'update', 'delete'] : [],
+    invitation: roleHasPermission(role, PERMISSION.TEAM_MANAGE) ? ['create', 'cancel'] : [],
+    apiKey: roleHasPermission(role, PERMISSION.API_KEY_MANAGE)
+      ? ['create', 'read', 'update', 'delete']
+      : [],
   });
 
 /** Organizations, their members and invitations: our roles, our limits, and an audit event for every change. */
@@ -75,7 +77,9 @@ export const organizationPlugin = ({ webUrl, sendMail, audit, renamed, roleOf }:
       beforeAcceptInvitation: async ({ invitation, organization: org }) => {
         const inviter = await roleOf(invitation.inviterId, org.id);
         const mayInvite =
-          inviter !== undefined && isOrgRole(inviter) && can(inviter, PERMISSION.TEAM_MANAGE);
+          inviter !== undefined &&
+          isOrgRole(inviter) &&
+          roleHasPermission(inviter, PERMISSION.TEAM_MANAGE);
         if (!mayInvite || (invitation.role === ORG_ROLE.OWNER && inviter !== ORG_ROLE.OWNER)) {
           throw refusal(
             AUTH_ERROR.INVITATION_NOT_FOUND,

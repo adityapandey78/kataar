@@ -4,7 +4,7 @@ import type { AuditLog, Discovery, ExploreAnswer, Json, Shelves } from '@kataar/
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
@@ -34,7 +34,7 @@ const DAY_MS = 86_400_000;
 describe('picked by Kataar (e2e)', () => {
   let t: TestApp;
   let anyone: Client;
-  let kataar: RulingsService;
+  let kataar: ModerationService;
   let operator: OperatorService;
   const organizers: Organizer[] = [];
 
@@ -118,7 +118,7 @@ describe('picked by Kataar (e2e)', () => {
     anyone = new Client(t.http);
     const the = <T>(service: new (...args: never[]) => T) =>
       t.app.get<T>(service, { strict: false });
-    kataar = the(RulingsService);
+    kataar = the(ModerationService);
     operator = new OperatorService(
       t.app.get(DB),
       testEnv(),

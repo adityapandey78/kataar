@@ -25,7 +25,7 @@ import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Db } from '@/common/types/db.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { FilesService } from '@/modules/media/services/files.service.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 import { FileQueue } from '@/worker/services/file-queue.js';
@@ -467,7 +467,7 @@ describe('videos (e2e)', () => {
     for (const event of shown) {
       await publish(event.id);
     }
-    await t.app.get(RulingsService).takeVideo(shown[0]!.id);
+    await t.app.get(ModerationService).takeVideo(shown[0]!.id);
     for (const event of shown) {
       expect((await seen(event.id)).video).toBeNull();
       expect((await changeVideo(event.id, id)).statusCode).toBe(404);

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { subMilliseconds } from 'date-fns';
 import {
   and,
   asc,
@@ -17,8 +18,8 @@ import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { vacanciesOf } from '@/common/db/free-places.js';
-import { stands, waiting } from '@/common/db/hold-size.js';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { isSoldAndNotCancelled, isActiveHold } from '@/common/db/hold-size.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { bookings, events, holds, ticketWaits } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
@@ -56,13 +57,13 @@ export class PlacesBack {
   run(signal: AbortSignal): Promise<void> {
     return untilStopped(signal, this.logger, async () => {
       const started = performance.now();
-      await this.look(signal);
+      await this.checkWaitedEvents(signal);
       await pause(lookAgainIn(performance.now() - started), signal);
     });
   }
 
   /** `signal` ends it between two organizations or events. */
-  async look(signal?: AbortSignal): Promise<void> {
+  async checkWaitedEvents(signal?: AbortSignal): Promise<void> {
     const waited = await this.tenantDb.asKataar(null, (tx) =>
       tx
         .select({
@@ -140,7 +141,7 @@ export class PlacesBack {
         and(
           inArray(ticketWaits.eventId, eventIds),
           eq(ticketWaits.waits, false),
-          lte(ticketWaits.toldAt, before(now, HEAD_START_MS)),
+          lte(ticketWaits.toldAt, subMilliseconds(now, HEAD_START_MS)),
         ),
       );
   }
@@ -152,17 +153,26 @@ export class PlacesBack {
     places: number,
     now: Date,
   ): Promise<void> {
-    await oneAtATime(tx, `waits:${eventId}`);
+    await lockUntilCommit(tx, `waits:${eventId}`);
     const theirs = tx
       .select({ one: sql`1` })
       .from(holds)
       .leftJoin(bookings, eq(bookings.holdId, holds.id))
-      .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), stands));
+      .where(
+        and(
+          eq(holds.eventId, eventId),
+          eq(holds.buyerId, ticketWaits.userId),
+          isSoldAndNotCancelled,
+        ),
+      );
     await tx.delete(ticketWaits).where(and(eq(ticketWaits.eventId, eventId), exists(theirs)));
 
     const toldJustNow = await tx.$count(
       ticketWaits,
-      and(eq(ticketWaits.eventId, eventId), gt(ticketWaits.toldAt, before(now, HEAD_START_MS))),
+      and(
+        eq(ticketWaits.eventId, eventId),
+        gt(ticketWaits.toldAt, subMilliseconds(now, HEAD_START_MS)),
+      ),
     );
     const most = mayHear(places, toldJustNow);
     if (most === 0) {
@@ -171,7 +181,9 @@ export class PlacesBack {
     const holding = tx
       .select({ one: sql`1` })
       .from(holds)
-      .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), waiting(now)));
+      .where(
+        and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), isActiveHold(now)),
+      );
     const next = await tx
       .select({ userId: ticketWaits.userId })
       .from(ticketWaits)
@@ -180,7 +192,7 @@ export class PlacesBack {
           eq(ticketWaits.eventId, eventId),
           ticketWaits.waits,
           not(ticketWaits.stopped),
-          or(isNull(ticketWaits.toldAt), lte(ticketWaits.toldAt, before(now, ONCE_IN_MS))),
+          or(isNull(ticketWaits.toldAt), lte(ticketWaits.toldAt, subMilliseconds(now, ONCE_IN_MS))),
           notExists(holding),
         ),
       )
@@ -206,5 +218,3 @@ export class PlacesBack {
     );
   }
 }
-
-const before = (now: Date, ms: number) => new Date(now.getTime() - ms);

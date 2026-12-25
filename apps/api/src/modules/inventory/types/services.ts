@@ -12,6 +12,6 @@ export interface Moment {
 }
 
 /** What somebody at the box office said about the buyer. */
-export type Door = Required<
+export type BoxOfficeSale = Required<
   Pick<typeof bookings.$inferSelect, 'paidBy' | 'buyerName' | 'buyerEmail'>
 >;

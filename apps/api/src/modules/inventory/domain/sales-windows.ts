@@ -12,7 +12,7 @@ const SHORT_PAUSE_MS = 10_000;
  * When an event sells something, by the batches of each of its ticket types. Each stretch begins where nothing was on sale, so
  * it is an opening of its own, for the waiting room too.
  */
-export const stretchesOf = (salesOpenAt: Date | null, types: BatchTimes[][]): Stretch[] => {
+export const salesWindowsOf = (salesOpenAt: Date | null, types: BatchTimes[][]): Stretch[] => {
   const opening = salesOpenAt?.getTime() ?? -Infinity;
   const each = types.flatMap((batches) =>
     batches.length === 0 ? [{ from: opening, to: Infinity }] : ofBatches(opening, batches),
@@ -46,20 +46,20 @@ const ofBatches = (opening: number, batches: BatchTimes[]): Stretch[] => {
  * tickets of a full batch it is not over, and whoever waits for them keeps their place. That ends one hold time before the next opening: the draw for
  * that one has to be made, and what is held now can be paid for until then.
  */
-export const openingAt = (
+export const currentOpening = (
   salesOpenAt: Date | null,
   types: CountedBatch[][],
   now: Date,
   holdMs: number,
 ): Opening => {
-  const next = openingOf(stretchesOf(salesOpenAt, types), now);
+  const next = openingOf(salesWindowsOf(salesOpenAt, types), now);
   if (next.at === null || next.at.getTime() <= now.getTime() + holdMs) {
     return next;
   }
   const withHeld = types.map((batches) =>
     batches.map((batch) => (batch.isHeld ? { ...batch, fullAt: null } : batch)),
   );
-  return openingOf(stretchesOf(salesOpenAt, withHeld), now);
+  return openingOf(salesWindowsOf(salesOpenAt, withHeld), now);
 };
 
 const openingOf = (all: Stretch[], now: Date): Opening => {

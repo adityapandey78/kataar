@@ -5,13 +5,14 @@ import {
   REPORT_ANSWER,
   type ReportAnswer,
 } from '@/common/constants/trust.js';
-import { dayAndMonth, formatMoney, inFull, whenLines } from '@/worker/domain/words.js';
-import type { Letter, Told } from '@/worker/types/domain.js';
+import { isSameMoment } from '@/common/helpers/dates.js';
+import { dayAndMonth, formatMoney, formatDateTime, whenLines } from '@/worker/domain/words.js';
+import type { Letter, MailContext } from '@/worker/types/domain.js';
 
 const ANSWER_US = 'Questions? Answer this email. A person reads it.';
 
 /** Null when it does not hold any more: whoever decided has decided again since. */
-export const trustMail = (kind: MailKind, told: Told): Letter | null => {
+export const trustMail = (kind: MailKind, told: MailContext): Letter | null => {
   const { web, store, seller, check, event, videos, holder, hasAccount, waiter, report } = told;
   const page = event ? `${web}/${store.slug}/events/${event.id}` : '';
   // Its sales and its tickets have ended, and its buyers know that from another mail
@@ -181,9 +182,9 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
 };
 
 /** Of two moves that follow each other closely, both mails tell the date that counts now. */
-const newDate = (told: Told): Letter | null => {
+const newDate = (told: MailContext): Letter | null => {
   const { web, store, event, hasAccount, hasPass, move } = told;
-  if (!event || !move || move.startsAtBefore.getTime() === event.startsAt.getTime()) {
+  if (!event || !move || isSameMoment(move.startsAtBefore, event.startsAt)) {
     return null;
   }
   const { holder, startsAtBefore } = move;
@@ -200,50 +201,50 @@ const newDate = (told: Told): Letter | null => {
     : 'Your pass is good for the new date too. You do not need to do anything.';
   return letter(`${event.name} ${isSameDay ? 'starts at a new time' : 'has a new date'}`, [
     `${store.name} has moved ${event.name}.`,
-    `It was: ${inFull(startsAtBefore, timezone)}\nIt is now: ${whenLines(event).join('\n')}\n${event.venue}`,
+    `It was: ${formatDateTime(startsAtBefore, timezone)}\nIt is now: ${whenLines(event).join('\n')}\n${event.venue}`,
     // Kataar has stopped it since. Another mail says so, and this one must not send anybody there
     event.stoppedBecause === null
       ? good
       : 'We have stopped its sales meanwhile, because something about it has to be checked. Please do not travel before we write to you about that.',
-    `Can you not come then? ${wayOut(told, move)}`,
+    `Can you not come then? ${returnInstructions(told, move)}`,
     `Is it in your calendar? An entry does not move by itself. Add it again, and it takes the place of the old one: ${web}/${store.slug}/events/${event.id}/calendar.ics`,
     `${store.name}, through Kataar`,
   ]);
 };
 
-const wayOut = (
-  told: Told,
-  { holder, returnable, returnBy }: NonNullable<Told['move']>,
+const returnInstructions = (
+  told: MailContext,
+  { holder, returnable, returnBy }: NonNullable<MailContext['move']>,
 ): string => {
   if (!holder || !returnable) {
-    return askThem(told);
+    return contactOrganizerLine(told);
   }
   const { tickets, totalMinor } = returnable;
   const others = holder.tickets - tickets;
   const what = others > 0 ? plural(tickets) : `your ${tickets === 1 ? 'ticket' : 'tickets'}`;
   const back =
     totalMinor > 0 ? `you get all of your ${paid(returnable)} back` : 'others can come instead';
-  return `Give ${what} back in My tickets by ${inFull(returnBy, told.event!.timezone)}, and ${back}.${others > 0 ? ` You paid ${told.store.name} for ${plural(others)} more. ${askThem(told)}` : ''}`;
+  return `Give ${what} back in My tickets by ${formatDateTime(returnBy, told.event!.timezone)}, and ${back}.${others > 0 ? ` You paid ${told.store.name} for ${plural(others)} more. ${contactOrganizerLine(told)}` : ''}`;
 };
 
 /** For those with a pass. Whoever had a ticket for this date reads it beside the money that they get back. */
-const oneDateOff = (told: Told): Letter | null => {
+const oneDateOff = (told: MailContext): Letter | null => {
   const { web, store, event, hasAccount, hasPass, holder } = told;
   if (!event?.cancelled || !hasPass || holder) {
     return null;
   }
   return letter(`${event.name} on ${dayAndMonth(event)} is cancelled`, [
-    `${store.name} has called off this one date, so please do not go there:\n${inFull(event.startsAt, event.timezone)}\n${event.venue}`,
+    `${store.name} has called off this one date, so please do not go there:\n${formatDateTime(event.startsAt, event.timezone)}\n${event.venue}`,
     `Your pass is good for all the other dates. You do not need to do anything${hasAccount ? `: ${web}/tickets` : '.'}`,
-    `Nothing is paid back for one date by itself. Is there something to settle? ${askThem(told)}`,
+    `Nothing is paid back for one date by itself. Is there something to settle? ${contactOrganizerLine(told)}`,
     `${store.name}, through Kataar`,
   ]);
 };
 
 const plural = (tickets: number) => (tickets === 1 ? '1 ticket' : `${tickets} tickets`);
-const askThem = ({ store, seller }: Told) =>
+const contactOrganizerLine = ({ store, seller }: MailContext) =>
   `Ask ${store.name}${seller ? `: ${seller.email}` : ''}.`;
-const contactOf = ({ legalName, phone, email }: NonNullable<Told['seller']>) =>
+const contactOf = ({ legalName, phone, email }: NonNullable<MailContext['seller']>) =>
   [legalName, phone ?? 'No phone number', email].join('\n');
 const letter = (subject: string, paragraphs: string[]): Letter => ({
   subject,
@@ -251,7 +252,7 @@ const letter = (subject: string, paragraphs: string[]): Letter => ({
 });
 
 /** What it shows, each with the way to take it down. */
-const takeDowns = (eventId: string, { ofEvent, greetings }: Told['videos']): string =>
+const takeDowns = (eventId: string, { ofEvent, greetings }: MailContext['videos']): string =>
   [
     ...(ofEvent ? [`It shows a video:\npnpm operator take-video ${eventId}`] : []),
     ...greetings.map(

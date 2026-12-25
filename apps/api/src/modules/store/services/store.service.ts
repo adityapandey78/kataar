@@ -1,8 +1,8 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, isNotNull, isNull, ne, not, type SQL, sql } from 'drizzle-orm';
 import {
-  asBuyerPays,
-  atPriceNow,
+  toBuyerPrice,
+  withCurrentPrice,
   EVENT_STATUS,
   type EventDetails,
   MEDIA_FILE_STATUS,
@@ -17,7 +17,7 @@ import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
+import { greetingsOf, isGreetingOfPerson } from '@/common/db/greeting-of-person.js';
 import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import {
   capacityOf,
@@ -45,9 +45,9 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Db, Tx } from '@/common/types/db.js';
-import { folded, othersOf } from '@/modules/discover/domain/series.js';
-import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
+import { onePerSeries, summarizeOtherDates } from '@/modules/discover/domain/series.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
+import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
 import type { Store } from '@/modules/store/types/services.js';
 
 /** How many upcoming events a store page lists. */
@@ -65,7 +65,7 @@ export class StoreService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly placesLeft: PlacesLeftService,
-    private readonly kept: KeptAnswersService,
+    private readonly responseCache: ResponseCache,
     private readonly storage: MediaStorage,
   ) {}
 
@@ -103,7 +103,7 @@ export class StoreService {
       now,
       and(eq(events.isPass, false), isNull(events.cancelledAt)),
     );
-    const cards = folded(coming).slice(0, LISTED_EVENTS);
+    const cards = onePerSeries(coming).slice(0, LISTED_EVENTS);
     return {
       events: cards.map(
         ({
@@ -119,7 +119,7 @@ export class StoreService {
               ? null
               : {
                   id: seriesId,
-                  ...othersOf(
+                  ...summarizeOtherDates(
                     { id: event.id, day },
                     coming.filter((date) => date.seriesId === seriesId),
                   ),
@@ -133,7 +133,9 @@ export class StoreService {
 
   /** What is still to come of a series. Those that are sold out or cancelled are there too, or somebody would look for them. Everybody who opens one of its dates asks this, so it is kept for a moment. */
   async series(orgId: string, seriesId: string): Promise<SeriesDates> {
-    const dates = await this.kept.of({ orgId, seriesId }, () => this.datesOf(orgId, seriesId));
+    const dates = await this.responseCache.getOrLoad({ orgId, seriesId }, () =>
+      this.datesOf(orgId, seriesId),
+    );
     return { ...dates, now: this.clock.now() };
   }
 
@@ -204,14 +206,14 @@ export class StoreService {
         .orderBy(asc(events.startsAt), asc(events.id))
         .limit(READ_EVENTS),
     );
-    const left = await this.placesLeft.of(
+    const left = await this.placesLeft.countPlacesLeft(
       found.map(({ id, capacity }) => ({ id, orgId, capacity })),
     );
     return found.map(({ capacity: _capacity, ...event }) => {
       const word = left.get(event.id)!;
       const cheapest = {
         ...event.cheapest,
-        priceMinor: asBuyerPays(event.cheapest.priceMinor).priceMinor,
+        priceMinor: toBuyerPrice(event.cheapest.priceMinor).priceMinor,
       };
       return {
         ...event,
@@ -320,7 +322,7 @@ export class StoreService {
       // Whoever opens the page of an event that is off is not asked to plan for its next batch
       const batches = event.cancelled
         ? []
-        : priced.map((batch) => ({ ...batch, ...asBuyerPays(batch.priceMinor) }));
+        : priced.map((batch) => ({ ...batch, ...toBuyerPrice(batch.priceMinor) }));
       const batchesOf = Map.groupBy(batches, ({ ticketTypeId }) => ticketTypeId);
       return {
         ...event,
@@ -333,8 +335,8 @@ export class StoreService {
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),
         sections: rows.map(({ placement: _placement, ...section }) =>
-          atPriceNow(
-            { ...section, ...asBuyerPays(section.priceMinor) },
+          withCurrentPrice(
+            { ...section, ...toBuyerPrice(section.priceMinor) },
             batchesOf.get(section.ticketTypeId) ?? [],
             now,
           ),
@@ -358,7 +360,7 @@ export class StoreService {
         file: videoFile,
       })
       .from(eventGreetings)
-      .innerJoin(eventPeople, isFrom)
+      .innerJoin(eventPeople, isGreetingOfPerson)
       .innerJoin(
         mediaFiles,
         and(

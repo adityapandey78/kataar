@@ -9,7 +9,11 @@ import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { asRead, assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
+import {
+  normalizeName,
+  assertNamesDiffer,
+  assignIds,
+} from '@/modules/catalog/domain/event-people.js';
 import { assertNotCancelled, assertUnchanged } from '@/modules/catalog/domain/event-rules.js';
 import type { PeopleDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
@@ -43,9 +47,9 @@ export class PeopleService {
       assertNotCancelled(event.cancelledAt);
       assertUnchanged(event.version, version);
       const ids = [event, ...others].map(({ id }) => id);
-      const before = await onRecord(tx, ids);
+      const before = await peopleForAudit(tx, ids);
       await this.replace(tx, principal, ids, lists);
-      const after = await onRecord(tx, ids);
+      const after = await peopleForAudit(tx, ids);
       // Somebody may have bought because of a name, or followed a link, so what stood there stays on record
       for (const id of ids) {
         await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_PEOPLE_CHANGED, id, {
@@ -141,11 +145,11 @@ export class PeopleService {
     const ofFirst = savedOf.get(eventIds[0]!) ?? [];
     const list = await this.withPictures(
       tx,
-      withIds(sent, ofFirst, () => randomUUID()),
+      assignIds(sent, ofFirst, () => randomUUID()),
       ofFirst,
     );
     const rows = eventIds.flatMap((eventId) =>
-      withIds(list, savedOf.get(eventId) ?? [], ({ id }) => id).map((one, position) => ({
+      assignIds(list, savedOf.get(eventId) ?? [], ({ id }) => id).map((one, position) => ({
         ...one,
         orgId,
         eventId,
@@ -155,13 +159,13 @@ export class PeopleService {
     );
 
     const nameNow = new Map(
-      rows.map(({ eventId, id, name }) => [`${eventId} ${id}`, asRead(name)]),
+      rows.map(({ eventId, id, name }) => [`${eventId} ${id}`, normalizeName(name)]),
     );
     const isGone = ({ eventId, id }: Row) => !nameNow.has(`${eventId} ${id}`);
     // Another date gave this entry to somebody else, and now it is given back. Nobody sees that on the page of this date, so what they sent goes
-    const nameBefore = new Map(ofFirst.map(({ id, name }) => [id, asRead(name)]));
+    const nameBefore = new Map(ofFirst.map(({ id, name }) => [id, normalizeName(name)]));
     const wasSomebodyElse = ({ eventId, id, name }: Row) =>
-      ![nameNow.get(`${eventId} ${id}`), nameBefore.get(id)].includes(asRead(name));
+      ![nameNow.get(`${eventId} ${id}`), nameBefore.get(id)].includes(normalizeName(name));
     for (const [eventId, theirs] of Map.groupBy(
       saved.filter((one) => isGone(one) || wasSomebodyElse(one)),
       (one) => one.eventId,
@@ -240,7 +244,7 @@ export class PeopleService {
 }
 
 /** Who stands on these events at this moment, as Activity keeps it. */
-const onRecord = async (tx: Tx, eventIds: string[]) => {
+const peopleForAudit = async (tx: Tx, eventIds: string[]) => {
   const { eventId, kind, name, link, pictureId, position } = eventPeople;
   const rows = await tx
     .select({ eventId, kind, name, link, pictureId })

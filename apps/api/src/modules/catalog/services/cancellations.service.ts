@@ -11,16 +11,16 @@ import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
-import { waitBriefly } from '@/common/db/lock-wait.js';
+import { otherEventsOfSeries, passesFor } from '@/common/db/events-of-series.js';
+import { setShortLockTimeout } from '@/common/db/lock-timeout.js';
 import { events } from '@/common/db/schema/index.js';
-import { besideIn, passesFor } from '@/common/db/series-beside.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { queueMailToHolders } from '@/common/mail/queue-mail.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { assertNotOver, assertPublished } from '@/modules/catalog/domain/event-rules.js';
-import { assertPassGoesFirst, lastOf } from '@/modules/catalog/domain/series.js';
+import { assertPassGoesFirst, lastToEnd } from '@/modules/catalog/domain/series.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
@@ -56,9 +56,9 @@ export class CancellationsService {
       const { event } = await this.setups.lock(tx, eventId);
       if (event.cancelledAt === null) {
         const now = this.clock.now();
-        const beside = await besideIn(tx, event);
+        const beside = await otherEventsOfSeries(tx, event);
         assertPublished(event.status);
-        assertNotOver(event.isPass ? lastOf([event, ...beside]) : event, now);
+        assertNotOver(event.isPass ? lastToEnd([event, ...beside]) : event, now);
         if (!event.isPass) {
           assertPassGoesFirst(beside);
         }
@@ -71,7 +71,7 @@ export class CancellationsService {
         await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_CANCELLED, eventId);
         if (!event.isPass) {
           // It does wait for orders of a pass for all dates, since nobody else tells their buyers. Whoever has a ticket for this date hears of it with their money
-          await waitBriefly(tx);
+          await setShortLockTimeout(tx);
           await queueMailToHolders(tx, now, {
             kind: MAIL_KIND.HOLDER_DATE_CANCELLED,
             orgId,
