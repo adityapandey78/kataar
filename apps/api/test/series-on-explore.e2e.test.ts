@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Discovery, type EventDetails, type ExploreAnswer, indiaDay, type Json, type OnSaleOverview, type SeriesDates, type Shelves, startOfIndiaDay, type StoreHome, type Suggestions, weekendOf } from '@kataar/shared';
+import type { Redis } from 'ioredis';
+import { VALKEY } from '@/common/cache/valkey.module.js';
+import { type Discovery, type EventDetails, type EventSetup, type ExploreAnswer, indiaDay, type Json, type OnSaleOverview, type SeriesDates, type Shelves, startOfIndiaDay, type StoreHome, type Suggestions, weekendOf } from '@kataar/shared';
 import { publishedEvent, standingClub, type VenueResponse } from '@test/fixtures.js';
 import { approve, Client, createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
@@ -26,11 +28,12 @@ describe('a series where people look for events (e2e)', () => {
   const cards = async (query: Record<string, string>) => (await discover(query)).events.map(({ name, startsAt, series, left }) => ({ name, startsAt, series, left }));
 
   /** On sale on these dates, with two places on each. Answers the dates' ids, the soonest first. */
-  const series = async (city: string, name: string, starts: string[], { by = organizer, ...more }: { by?: Organizer } & Record<string, unknown> = {}) => {
-    const venue = (await by.api('POST', '/v1/venues', { ...standingClub(2), name: `${name} Hall`, city })).json<VenueResponse>();
+  const series = async (city: string, name: string, starts: string[], { by = organizer, house = 2, ...more }: { by?: Organizer; house?: number } & Record<string, unknown> = {}) => {
+    const venue = (await by.api('POST', '/v1/venues', { ...standingClub(house), name: `${name} Hall`, city })).json<VenueResponse>();
     const [startsAt, ...rest] = starts;
-    const ticketTypes = [{ name: 'Entry', priceMinor: 50_000, currency: 'INR', sectionIds: [venue.sections[0]!.id] }];
-    const made = await by.api('POST', '/v1/events', { venueId: venue.id, name, startsAt, moreDates: rest.map((one) => ({ startsAt: one })), ticketTypes, ...more });
+    const sectionId = venue.sections[0]!.id;
+    const ticketTypes = [{ name: 'Entry', priceMinor: 50_000, currency: 'INR', sectionIds: [sectionId] }];
+    const made = await by.api('POST', '/v1/events', { venueId: venue.id, name, startsAt, moreDates: rest.map((one) => ({ startsAt: one })), ticketTypes, sectionLimits: house > 2 ? [{ sectionId, places: 2 }] : [], ...more });
     expect(made.statusCode).toBe(201);
     const { id } = made.json<{ id: string }>();
     expect((await by.api('POST', `/v1/events/${id}/publish?dates=coming`)).statusCode).toBe(200);
@@ -79,6 +82,27 @@ describe('a series where people look for events (e2e)', () => {
     // The second Saturday is sold out, and still what is on then
     expect(await cards({ city, from: saturday(1, 0), to: saturday(1, 24) })).toEqual([{ name: 'Toy Train Walk', startsAt: saturday(1), left: 'none', series: { id: made.id, dates: 2, times: 0 } }]);
     expect((await cards({ city, from: saturday(3, 0) }))[0]?.startsAt).toBe(saturday(3));
+  });
+
+  it('knows a date as sold out when its places are gone, although the venue has more', async () => {
+    const city = 'Karjat-series';
+    const made = await series(city, 'Small Group Walk', [saturday(0), saturday(1)], { house: 50 });
+    await sellOut(made, made.dates[0]!);
+    expect(await cards({ city })).toEqual([{ name: 'Small Group Walk', startsAt: saturday(1), left: 'many', series: { id: made.id, dates: 0, times: 0 } }]);
+    const event = await ask<EventDetails>(`store/${slug}/events/${made.dates[1]}`);
+    expect(event.sections.map(({ capacity }) => capacity)).toEqual([2]);
+  });
+
+  it('comes back to a date whose places were given back', async () => {
+    const city = 'Kasara-series';
+    const made = await series(city, 'Waterfall Walk', [saturday(0), saturday(1)]);
+    const hold = await organizer.api('POST', `/v1/events/${made.dates[0]}/holds`, { seatIds: [], generalAdmission: [{ sectionId: made.venue.sections[0]!.id, quantity: 2 }] });
+    expect((await cards({ city }))[0]?.startsAt).toBe(saturday(1));
+    expect((await organizer.api('DELETE', `/v1/holds/${hold.json<{ id: string }>().id}`)).statusCode).toBeLessThan(300);
+    t.clock.advance(121); // so long it is passed over
+    const valkey = t.app.get<Redis>(VALKEY);
+    await valkey.del(await valkey.keys('discover:*'));
+    expect((await cards({ city }))[0]?.startsAt).toBe(saturday(0));
   });
 
   it('counts times when it is all on one day, and shows its first date when nothing is left', async () => {
@@ -173,13 +197,15 @@ describe('a series where people look for events (e2e)', () => {
 
     it('stand with a pass for all of them, which Explore and the store do not show by itself', async () => {
       const city = 'Vadodara-series';
-      const made = await series(city, 'Garba Nights', [0, 1, 2].map((night) => new Date(Date.parse(saturday(0, 19)) + night * DAY_MS).toISOString()));
-      const pass = (await organizer.api('POST', '/v1/events', { venueId: made.venue.id, name: 'All three nights', passFor: made.id, startsAt: saturday(0, 19), endsAt: saturday(0, 72), ticketTypes: [{ name: 'Pass', priceMinor: 120_000, currency: 'INR', sectionIds: [made.venue.sections[0]!.id] }] })).json<{ id: string }>();
+      const made = await series(city, 'Garba Nights', [0, 1, 2].map((night) => new Date(Date.parse(saturday(0, 19)) + night * DAY_MS).toISOString()), { house: 50 });
+      const pass = (await organizer.api('POST', '/v1/events', { venueId: made.venue.id, name: 'All three nights', passFor: made.id, startsAt: saturday(0, 19), endsAt: saturday(0, 72), ticketTypes: [{ name: 'Pass', priceMinor: 120_000, currency: 'INR', sectionIds: [made.venue.sections[0]!.id] }], sectionLimits: [{ sectionId: made.venue.sections[0]!.id, places: 40 }] })).json<{ id: string }>();
       expect((await datesOf(made.id)).passes).toEqual([]);
       await organizer.api('POST', `/v1/events/${pass.id}/publish`);
       expect((await datesOf(made.id)).passes).toMatchObject([{ id: pass.id, name: 'All three nights', left: 'many', cheapest: { priceMinor: 120_000, currency: 'INR' } }]);
       expect(await cards({ city })).toEqual([{ name: 'Garba Nights', startsAt: saturday(0, 19), left: 'many', series: { id: made.id, dates: 2, times: 0 } }]);
       expect((await ask<StoreHome>(`store/${slug}`)).events.map(({ name }) => name)).not.toContain('All three nights');
+      const setup = (await organizer.api('GET', `/v1/events/${pass.id}`)).json<Json<EventSetup>>();
+      expect(setup).toMatchObject({ onExplore: true, explore: { state: 'off', reason: null } });
       expect(await ask<EventDetails>(`store/${slug}/events/${pass.id}`)).toMatchObject({ seriesId: made.id, isPass: true });
     });
 

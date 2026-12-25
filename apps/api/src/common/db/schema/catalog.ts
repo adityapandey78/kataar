@@ -254,3 +254,6 @@ export const eventSections = pgTable(
     tenantIsolation(table.orgId),
   ],
 );
+
+/** How many places an event sells in one section. Asked of its sections with those of the venue. */
+export const placesOf = sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);

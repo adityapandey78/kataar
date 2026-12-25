@@ -377,6 +377,70 @@ describe('trust', () => {
     });
   });
 
+  describe('a series', () => {
+    const DAY = 24 * 60 * 60;
+    /** A night each day from in an hour on, and a pass that sells until the last one is over. All of it free. */
+    async function nights(count: number) {
+      const organizer = await createOrganizer(t, 'nights');
+      await organizer.owner.request('PUT', '/v1/organizer-profile', { body: WHO });
+      await kataar('approve', organizer.slug);
+      const place = city();
+      const venue = (await organizer.api('POST', '/v1/venues', { ...standingClub(100), city: place })).json<PublishedEvent['venue']>();
+      const section = venue.sections[0]!.id;
+      const at = (night: number, hours: number) => new Date(t.clock.now().getTime() + (night * DAY + hours * 3600) * 1000).toISOString();
+      const like = (places: number) => ({ venueId: venue.id, ticketTypes: [{ name: 'Floor', priceMinor: FREE, currency: 'INR', sectionIds: [section] }], sectionLimits: [{ sectionId: section, places }] });
+      const make = async (path: string, body: object = {}) => {
+        const answer = await organizer.api('POST', `/v1/events${path}`, body);
+        expect(answer.statusCode).toBeLessThan(300);
+        return answer.json<{ id: string }>();
+      };
+      const moreDates = Array.from({ length: count - 1 }, (_, i) => ({ startsAt: at(i + 1, 1), endsAt: at(i + 1, 4) }));
+      const { id } = await make('', { ...like(80), name: 'Garba Nights', startsAt: at(0, 1), endsAt: at(0, 4), moreDates });
+      const pass = await make('', { ...like(20), name: 'Every Night', passFor: id, startsAt: at(0, 1), endsAt: at(count - 1, 4), salesEndAt: at(count - 1, 4) });
+      await make(`/${id}/publish?dates=coming`);
+      await make(`/${pass.id}/publish`);
+      const dates = (await ownerQuery<{ id: string }>('select id from events where series_id = $1 and not is_pass order by starts_at', [id])).map((date) => date.id);
+      const states = async () => (await ownerQuery<{ status: string; stopped_because: string | null }>('select status, stopped_because from events where id = any($1) order by is_pass, starts_at', [[...dates, pass.id]])).map((event) => (event.stopped_because === null ? event.status : 'stopped'));
+      return { organizer, place, dates, pass: pass.id, at, make, states, section };
+    }
+
+    it('is stopped with its pass, which goes on selling after the first night, and not where it is over', async () => {
+      const { organizer, dates, pass, states, section } = await nights(4);
+      t.clock.advance(DAY + 2 * 3600); // the second night is on
+      await kataar('stop', dates[2]!, 'It may not be real.');
+      expect(await states()).toEqual(['on_sale', 'stopped', 'stopped', 'stopped', 'stopped']);
+      const buyer = await signInWithCode(t, uniqueEmail('late'));
+      const hold = await buyer.request('POST', `/v1/store/${organizer.slug}/events/${pass}/holds`, { body: { generalAdmission: [{ sectionId: section, quantity: 1 }] } });
+      expect(hold.json()).toMatchObject({ code: 'hold.event_not_on_sale' });
+    });
+
+    it('is opened again with the dates that have passed since, and then sells more dates', async () => {
+      const { dates, states, at, make } = await nights(4);
+      await kataar('stop', dates[1]!, 'We are checking it.');
+      t.clock.advance(2 * DAY + 6 * 3600);
+      await kataar('open', dates[1]!);
+      expect(await states()).toEqual(['on_sale', 'on_sale', 'on_sale', 'on_sale', 'on_sale']);
+      const more = await make(`/${dates[0]}/dates`, { dates: [{ startsAt: at(9, 0) }] });
+      const [added] = (more as unknown as { added: { id: string }[] }).added;
+      await make(`/${added!.id}/publish`);
+    });
+
+    it('does not come back to Explore with a date that is copied from one of the past', async () => {
+      const { dates, place, at, make } = await nights(3);
+      t.clock.advance(6 * 3600); // the first night is over
+      forget();
+      expect(await found(place)).toEqual([dates[1]]);
+      await kataar('off-explore', dates[1]!, 'The venue does not know about it.');
+      const { added } = (await make(`/${dates[0]}/dates`, { dates: [{ startsAt: at(9, 0) }] })) as unknown as { added: { id: string }[] };
+      await make(`/${added[0]!.id}/publish`);
+      forget();
+      expect(await found(place)).toEqual([]);
+      await kataar('on-explore', dates[2]!);
+      forget();
+      expect(await found(place)).toEqual([dates[1]]);
+    });
+  });
+
   describe('a report', () => {
     const send = (address: string, body: object, from = '10.1.1.1') => t.http.inject({ method: 'POST', url: `${address}/reports`, payload: body, remoteAddress: from });
 

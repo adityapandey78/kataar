@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
-import { EMPTY_SELECTION, fewerInWords, fittedTo, letGoInWords, limitInWords, mostInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { carriedTo, EMPTY_SELECTION, fewerInWords, fittedTo, letGoInWords, limitInWords, mostInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
 const section = { gateId: null, capacity: 10, ticketType: 'Entry', currency: 'INR' };
 const event: EventDetails = {
@@ -111,6 +111,13 @@ describe('what was picked for one date, on another', () => {
     expect(fittedTo({ seats: new Set([3]), quantities: { floor: 2 } }, { isFree, left })).toBeNull();
     // Another venue has other sections
     expect(fittedTo({ seats: new Set(), quantities: { balcony: 1 } }, { isFree, left })).toEqual({ seats: new Set(), quantities: { balcony: 0 } });
+  });
+
+  it('goes along to the same sections, and not to another venue whose seats have the same numbers', () => {
+    const at = (...ids: string[]) => ({ sections: ids.map((id) => ({ id }) as EventDetails['sections'][number]) });
+    expect(carriedTo(picked, at('stalls', 'floor'), at('floor', 'stalls'))).toBe(picked);
+    expect(carriedTo(picked, at('stalls', 'floor'), at('stalls', 'balcony'))).toBe(EMPTY_SELECTION);
+    expect(carriedTo(picked, at('stalls'), at('stalls', 'floor'))).toBe(EMPTY_SELECTION);
   });
 
   it('says how much of it is still picked', () => {

@@ -18,9 +18,10 @@ interface Props extends StepProps {
   hourCycle: HourCycle;
   /** It is part of a series already. */
   inSeries: boolean;
+  isPass: boolean;
 }
 
-export function DetailsStep({ form, seed, upload, errors, change, leaveField, hourCycle, inSeries }: Props) {
+export function DetailsStep({ form, seed, upload, errors, change, leaveField, hourCycle, inSeries, isPass }: Props) {
   return (
     <>
       <Field label="Event name" value={form.name} maxLength={MAX_EVENT_NAME} autoComplete="off" error={errors.name} onChange={(event) => change({ name: event.target.value })} onBlur={() => leaveField('name')} />
@@ -29,7 +30,7 @@ export function DetailsStep({ form, seed, upload, errors, change, leaveField, ho
       <PosterField seed={seed} name={form.name.trim()} picture={form.poster} upload={upload} onTakeAway={() => change({ poster: null })} />
       <AboutField value={form.about} error={errors.about} onChange={(about) => change({ about })} onBlur={() => leaveField('about')} />
       <RulesFields form={form} errors={errors} change={change} leaveField={leaveField} />
-      <ExploreSwitch on={form.onExplore} onChange={(onExplore) => change({ onExplore })} />
+      {!isPass && <ExploreSwitch on={form.onExplore} onChange={(onExplore) => change({ onExplore })} />}
     </>
   );
 }

@@ -10,6 +10,8 @@ describe('an event on several dates (e2e)', () => {
   let organizer: Organizer;
   let theatre: VenueResponse;
 
+  /** For every date that is still to come. */
+  const all = '?dates=coming';
   /** The `week`-th Saturday from 5 January 2030, at an hour in India. */
   const saturday = (week: number, time = '19:30') => new Date(Date.parse(`2030-01-05T${time}:00+05:30`) + week * 7 * 86_400_000).toISOString();
   const send = async (method: 'POST' | 'PUT', path: string, body: object = {}, by = organizer) => {
@@ -71,6 +73,20 @@ describe('an event on several dates (e2e)', () => {
       expect(both.map(({ http, code }) => code ?? http).toSorted()).toEqual([201, 'series.too_many_dates']);
       expect(await send('POST', `/${id}/dates`, { dates: [{ startsAt: saturday(0) }] })).toMatchObject({ http: 422, code: 'series.same_start' });
       expect(await datesOf(id)).toHaveLength(41);
+
+      // Also when each asks another date of the series
+      const series = await createSeries(2);
+      const [first, second] = await datesOf(series.id);
+      const apart = await Promise.all([send('POST', `/${first!.id}/dates`, weeks(2, 35)), send('POST', `/${second!.id}/dates`, weeks(40, 35))]);
+      expect(apart.map(({ http, code }) => code ?? http).toSorted()).toEqual([201, 'series.too_many_dates']);
+    });
+
+    it('and what a further date leaves out is as far from its start as on the first', async () => {
+      const first = await createSeries(1, { doorsAt: saturday(0, '19:00'), salesEndAt: saturday(0, '18:00') });
+      await send('POST', `/${first.id}/dates`, { dates: [{ startsAt: saturday(1) }, { startsAt: saturday(2), endsAt: null }] });
+      const [, second, third] = await datesOf(first.id);
+      expect(second).toMatchObject({ endsAt: saturday(1, '22:00'), doorsAt: saturday(1, '19:00'), salesEndAt: saturday(1, '18:00') });
+      expect(third).toMatchObject({ endsAt: null, doorsAt: saturday(2, '19:00') });
     });
 
     it('not at all when one of the dates cannot be', async () => {
@@ -92,8 +108,6 @@ describe('an event on several dates (e2e)', () => {
   });
 
   describe('is changed', () => {
-    const all = '?dates=coming';
-
     it('one date alone, or all that are still to come', async () => {
       const first = await createSeries(3);
       const [, second, third] = await datesOf(first.id);
@@ -129,6 +143,35 @@ describe('an event on several dates (e2e)', () => {
       }
     });
 
+    it('a draft with two shows a day: the other show keeps its times, and has the new venue and name', async () => {
+      const club = (await organizer.api('POST', '/v1/venues', { ...smallTheatre, name: 'The other hall' })).json<VenueResponse>();
+      const first = await createSeries(2, { moreDates: [{ startsAt: saturday(0, '16:00'), endsAt: saturday(0, '18:00') }, { startsAt: saturday(1), endsAt: saturday(1, '22:00') }] });
+      await send('PUT', `/${first.id}${all}`, eventFor(club, { name: 'Elsewhere', startsAt: saturday(0, '20:00'), endsAt: saturday(0, '23:00'), maxTicketsPerPerson: 10 }));
+      const dates = await datesOf(first.id);
+      expect(dates.map(({ startsAt, endsAt }) => [startsAt, endsAt])).toEqual([[saturday(0, '16:00'), saturday(0, '18:00')], [saturday(0, '20:00'), saturday(0, '23:00')], [saturday(1, '20:00'), saturday(1, '23:00')]]);
+      for (const date of dates) expect(date).toMatchObject({ name: 'Elsewhere', venueId: club.id, maxTicketsPerPerson: 10 });
+    });
+
+    it('a draft, and what is on sale already keeps its name, start and prices', async () => {
+      const first = await createSeries(3);
+      await send('POST', `/${first.id}/publish`);
+      const [, second, third] = await datesOf(first.id);
+      const { ticketTypes } = eventFor(theatre);
+      const dearer = ticketTypes.map((type) => ({ ...type, priceMinor: 99_900 }));
+      expect((await send('PUT', `/${third!.id}${all}`, eventFor(theatre, { name: 'Later', startsAt: saturday(2, '10:00'), ticketTypes: dearer }))).http).toBe(200);
+      const [sold, changed] = await datesOf(first.id);
+      expect(sold).toMatchObject({ name: 'Fort Trek', startsAt: saturday(0) });
+      expect(sold!.ticketTypes.map(({ priceMinor }) => priceMinor)).toEqual(first.ticketTypes.map(({ priceMinor }) => priceMinor));
+      expect(changed).toMatchObject({ id: second!.id, name: 'Later', startsAt: saturday(1, '10:00') });
+    });
+
+    it('one date alone, but never onto the start of another', async () => {
+      const first = await createSeries(2);
+      const [, second] = await datesOf(first.id);
+      expect(await send('PUT', `/${second!.id}`, eventFor(theatre, { startsAt: saturday(0) }))).toMatchObject({ http: 422, code: 'series.same_start' });
+      expect((await read(second!.id)).startsAt).toBe(saturday(1));
+    });
+
     it('goes on sale together, with places of its own for each date', async () => {
       const first = await createSeries(3);
       expect(await send('POST', `/${first.id}/publish${all}`)).toMatchObject({ http: 200, body: { status: 'on_sale' } });
@@ -160,6 +203,19 @@ describe('an event on several dates (e2e)', () => {
       expect((await datesOf(first.id)).map(({ endsAt, endIsGuess, salesOpenAt, waitingRoom }) => ({ endsAt, endIsGuess, salesOpenAt, waitingRoom }))).toEqual(
         [0, 1, 2].map((week) => ({ endsAt: saturday(week, '23:00'), endIsGuess: false, salesOpenAt: '2029-12-02T06:30:00.000Z', waitingRoom: true })),
       );
+    });
+
+    it('and a date that was settled before stays as it is, while the others go along', async () => {
+      const first = await createSeries(3, { salesOpenAt: '2029-12-01T06:30:00.000Z', endIsGuess: true });
+      await send('POST', `/${first.id}/publish${all}`);
+      const [, second] = await datesOf(first.id);
+      await send('PUT', `/${second!.id}/end`, { endsAt: saturday(1, '21:00') });
+      await ownerQuery("update events set sales_open_at = now() - interval '1 day' where id = $1", [second!.id]);
+      expect((await send('PUT', `/${first.id}/end${all}`, { endsAt: saturday(0, '23:00') })).http).toBe(200);
+      expect((await send('PUT', `/${first.id}/opening${all}`, { salesOpenAt: '2029-12-02T06:30:00.000Z', waitingRoom: true })).http).toBe(200);
+      const dates = await datesOf(first.id);
+      expect(dates.map(({ endsAt }) => endsAt)).toEqual([saturday(0, '23:00'), saturday(1, '21:00'), saturday(2, '23:00')]);
+      expect(dates.map(({ waitingRoom }) => waitingRoom)).toEqual([true, false, true]);
     });
 
     it('leaves dates alone that are over', async () => {
@@ -217,6 +273,38 @@ describe('an event on several dates (e2e)', () => {
       await send('PUT', `/${first.id}/description?dates=coming`, { description: 'Ten nights.' });
       expect((await read(pass.body.id)).description).toBeNull();
       expect((await datesOf(first.id)).filter(({ isPass }) => !isPass)).toHaveLength(10);
+      expect((await send('POST', `/${pass.body.id}/publish`)).http).toBe(200);
+    });
+
+    it('that is no date, so nothing is asked of it for all of them', async () => {
+      const first = await createSeries(2);
+      const pass = (await send('POST', '', eventFor(theatre, { name: 'Both', startsAt: saturday(0, '10:00'), passFor: first.id }))).body;
+      for (const [method, path, body] of [
+        ['PUT', `/${pass.id}${all}`, eventFor(theatre, { name: 'Both', startsAt: saturday(0, '10:00') })],
+        ['POST', `/${pass.id}/publish${all}`, {}],
+      ] as const) expect(await send(method, path, body)).toMatchObject({ http: 422, code: 'series.pass_has_no_dates' });
+      expect((await datesOf(first.id)).filter(({ isPass }) => !isPass).map(({ name, status }) => [name, status])).toEqual([['Fort Trek', 'draft'], ['Fort Trek', 'draft']]);
+    });
+
+    it('that never sells the places the dates sell, whichever goes on sale last', async () => {
+      const ground = (await organizer.api('POST', '/v1/venues', standingClub(100))).json<VenueResponse>();
+      const section = ground.sections[0]!.id;
+      const like = (places: number, more: object) => ({ venueId: ground.id, name: 'Ground', ticketTypes: [{ name: 'Entry', priceMinor: 50_000, currency: 'INR', sectionIds: [section] }], sectionLimits: [{ sectionId: section, places }], ...more });
+      const [first, second] = [saturday(0), saturday(1)];
+      const series = (await send('POST', '', like(80, { startsAt: first, moreDates: [{ startsAt: second }] }))).body;
+      const pass = async (places: number) => (await send('POST', '', like(places, { passFor: series.id, startsAt: first }))).body.id;
+      const [fits, tooBig] = [await pass(20), await pass(21)];
+      await send('POST', `/${series.id}/publish`);
+      expect(await send('POST', `/${tooBig}/publish`)).toMatchObject({ http: 422, code: 'series.pass_too_big' });
+      expect((await send('POST', `/${fits}/publish`)).http).toBe(200);
+      // And a date that would sell more than the pass leaves over
+      const later = (await datesOf(series.id)).find(({ startsAt }) => startsAt === second);
+      await send('PUT', `/${later!.id}`, like(81, { startsAt: second }));
+      expect(await send('POST', `/${later!.id}/publish`)).toMatchObject({ http: 422, code: 'series.pass_too_big' });
+      await send('PUT', `/${later!.id}`, like(80, { startsAt: second }));
+      expect((await send('POST', `/${later!.id}/publish`)).http).toBe(200);
+      const buckets = await ownerQuery<{ places: string }>('select sum(capacity) as places from ga_buckets where event_id = any($1)', [[fits, later!.id]]);
+      expect(Number(buckets[0]!.places)).toBe(100);
     });
 
     it('only when there are dates', async () => {
@@ -248,9 +336,10 @@ describe('an event on several dates (e2e)', () => {
         if (made.http !== 201) throw new Error(`Not made: ${JSON.stringify(made.body)}`);
         return made.body;
       };
-      first = await make({ name: 'Often', startsAt: saturday(0), moreDates: [{ startsAt: saturday(1) }, { startsAt: saturday(2) }] });
+      const sells = (places: number) => ({ sectionLimits: [{ sectionId: club.sections[0]!.id, places }] });
+      first = await make({ ...sells(8), name: 'Often', startsAt: saturday(0), moreDates: [{ startsAt: saturday(1) }, { startsAt: saturday(2) }] });
       alone = (await make({ name: 'Once', startsAt: saturday(1, '10:00') })).id;
-      pass = (await make({ name: 'All of them', passFor: first.id, startsAt: saturday(0, '19:00') })).id;
+      pass = (await make({ ...sells(2), name: 'All of them', passFor: first.id, startsAt: saturday(0, '19:00') })).id;
       for (const path of [`/${first.id}/publish?dates=coming`, `/${alone}/publish`, `/${pass}/publish`]) await send('POST', path, {}, by);
       await send('POST', `/${first.id}/dates`, { dates: [{ startsAt: saturday(4) }, { startsAt: saturday(3) }] }, by);
       for (const { id } of (await listOf(`/${first.id}/dates`)).shows.slice(1, 3)) {
@@ -261,15 +350,15 @@ describe('an event on several dates (e2e)', () => {
     it('date by date, as software that knows no series reads them', async () => {
       const { shows } = await listOf('?when=upcoming');
       expect(shows).toHaveLength(5);
-      expect(shows.every(({ dates, capacity }) => dates === 1 && capacity === 10)).toBe(true);
+      expect(shows.map(({ dates, capacity }) => [dates, capacity])).toEqual([[1, 2], [1, 8], [1, 10], [1, 8], [1, 8]]);
       expect(shows.filter(({ seriesId }) => seriesId === first.id)).toHaveLength(4);
     });
 
     it('as one row, with the places of all its dates that are on this list', async () => {
       const { shows } = await listOf('?when=upcoming&group=series');
       expect(shows.map(({ id, dates, capacity, held, available, isPass }) => ({ id, dates, capacity, held, available, isPass }))).toEqual([
-        { id: pass, dates: 1, capacity: 10, held: 0, available: 10, isPass: true },
-        { id: first.id, dates: 3, capacity: 30, held: 4, available: 26, isPass: false },
+        { id: pass, dates: 1, capacity: 2, held: 0, available: 2, isPass: true },
+        { id: first.id, dates: 3, capacity: 24, held: 4, available: 20, isPass: false },
         { id: alone, dates: 1, capacity: 10, held: 0, available: 10, isPass: false },
       ]);
       const drafts = await listOf('?when=draft&group=series');

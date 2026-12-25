@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongWith as alongIn, assertDatesFit, assertFitInOneGo, MOST_SEATS_AT_ONCE } from '@/modules/catalog/domain/series.js';
+import { alongWith as alongIn, assertDatesFit, assertFitInOneGo, assertPassFits, MOST_SEATS_AT_ONCE } from '@/modules/catalog/domain/series.js';
 import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
@@ -29,6 +29,19 @@ describe('the dates of a series', () => {
   });
 });
 
+describe('a pass and the dates', () => {
+  const ground = { name: 'Ground', capacity: 5_000 };
+
+  it('share the places of a section', () => {
+    expect(() => assertPassFits([{ ...ground, ofPasses: 300, ofDate: 4_700 }])).not.toThrow();
+    expect(errorCode(() => assertPassFits([{ ...ground, ofPasses: 301, ofDate: 4_700 }]))).toBe('series.pass_too_big');
+  });
+
+  it('cannot both sell the same seats', () => {
+    expect(() => assertPassFits([{ name: 'Stalls', capacity: 10, ofPasses: 10, ofDate: 10 }])).toThrow('Stalls has 10 places, and the dates sell all of them');
+  });
+});
+
 describe('a change for all dates', () => {
   const before = times('2027-01-02', '06:00', { end: '11:00' });
 
@@ -40,7 +53,9 @@ describe('a change for all dates', () => {
   it('leaves another time of that day alone, but for the opening, which is one for all', () => {
     const afternoon = times('2027-01-09', '16:00', { end: '18:00' });
     const salesOpenAt = at('2026-12-28T12:00');
-    expect(alongWith(afternoon, before, { ...times('2027-01-02', '07:00', { end: '13:00' }), salesOpenAt })).toEqual({ ...afternoon, salesOpenAt });
+    // Only times: whatever else the other date has must not be written over what has just changed
+    const event = { ...afternoon, name: 'The old name' };
+    expect(alongWith(event, before, { ...times('2027-01-02', '07:00', { end: '13:00' }), salesOpenAt })).toEqual({ ...afternoon, salesOpenAt });
   });
 
   it('takes no other day along: from Saturday to Sunday moves one date', () => {
@@ -57,5 +72,8 @@ describe('a change for all dates', () => {
   it('takes only the time along when the date itself goes to another day', () => {
     const evening = times('2027-01-02', '19:30');
     expect(alongWith(times('2027-01-09', '19:30'), evening, times('2027-01-16', '06:00')).startsAt).toEqual(at('2027-01-09T06:00'));
+    // Less than 24 hours on, and still another day
+    expect(alongWith(times('2027-01-09', '19:30'), evening, times('2027-01-03', '10:00')).startsAt).toEqual(at('2027-01-09T10:00'));
+    expect(alongWith(times('2027-01-09', '10:00'), times('2027-01-02', '10:00'), times('2027-01-01', '19:30')).startsAt).toEqual(at('2027-01-09T19:30'));
   });
 });

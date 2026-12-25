@@ -1,8 +1,9 @@
-import { daysOf, MAX_SERIES_DATES } from '@kataar/shared';
+import { daysOf, MAX_SERIES_DATES, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 /** Places that are put on sale in one go. ponytail: a row for each seat, all in one transaction, which takes some seconds; a job of the worker when an organizer has more. */
 export const MOST_SEATS_AT_ONCE = 200_000;
@@ -26,16 +27,40 @@ export function assertHasDates(event: { seriesId: string | null }): asserts even
 }
 
 export function assertIsDate(event: { isPass: boolean }): void {
-  if (event.isPass) throw new DomainError('series.pass_has_no_dates', 'This is a pass for all dates. Add the dates to one of them.');
+  if (event.isPass) throw new DomainError('series.pass_has_no_dates', 'This is a pass and no date of the series. Ask one of its dates.');
 }
+
+/** What a section sells: to those with a pass, and to those of the date that sells the most. */
+export interface SharedSection {
+  name: string;
+  capacity: number;
+  ofPasses: number;
+  ofDate: number;
+}
+
+/** Whoever has a pass comes on every date, so each date and the passes are in the venue together. */
+export function assertPassFits(sections: SharedSection[]): void {
+  const full = sections.find(({ capacity, ofPasses, ofDate }) => ofPasses + ofDate > capacity);
+  if (!full) return;
+  const { name, capacity, ofPasses, ofDate } = full;
+  const why =
+    ofDate >= capacity
+      ? `${inWords(capacity)}, and the dates sell all of them, so none is left for a pass`
+      : `${inWords(capacity)}. A date sells ${ofDate.toLocaleString('en-IN')} of them and the pass ${ofPasses.toLocaleString('en-IN')}, which is too many together`;
+  throw new DomainError('series.pass_too_big', `${name} has ${why}. Sell fewer places on the dates or with the pass.`);
+}
+
+const inWords = (places: number) => `${places.toLocaleString('en-IN')} places`;
 
 const sinceMidnight = (at: Date) => at.getTime() % DAY_MS;
 /** At the same time of day, whichever day it is. */
 export const isSameTime = (one: Pick<EventTimes, 'startsAt'>, other: Pick<EventTimes, 'startsAt'>) => sinceMidnight(one.startsAt) === sinceMidnight(other.startsAt);
-/** Of the calendar at the venue. */
+/** Of the calendar at the venue. Between 11 pm and 1 am there is none: that is the same night. */
 function daysBetween(one: Date, other: Date, timezone: string): number {
-  const dayOf = (startsAt: Date) => Date.parse(daysOf({ startsAt }, timezone).first);
-  return Math.round((dayOf(other) - dayOf(one)) / DAY_MS);
+  const between = (day: (at: Date) => string) => Math.round((Date.parse(day(other)) - Date.parse(day(one))) / DAY_MS);
+  const dayOf = (at: Date) => daysOf({ startsAt: at }, timezone).first;
+  const nightOf = (at: Date) => dayOf(new Date(at.getTime() - NIGHT_ENDS_HOUR * HOUR_MS));
+  return between(nightOf) === 0 ? 0 : between(dayOf);
 }
 const later = (at: Date | null, by: number) => at && new Date(at.getTime() + by);
 
@@ -45,10 +70,9 @@ const later = (at: Date | null, by: number) => at && new Date(at.getTime() + by)
  * ponytail: a day has 24 hours here. Where clocks are changed, dates on both sides of that night do not go along. India has no such night.
  */
 export function alongWith(other: EventTimes, before: EventTimes, after: EventTimes, timezone: string): EventTimes {
-  if (!isSameTime(other, before)) return { ...other, salesOpenAt: after.salesOpenAt };
-  const moved = after.startsAt.getTime() - before.startsAt.getTime();
-  // From 11 pm to 1 am of the same night is two hours on. A date that goes to another day takes only its new time to the others.
-  const by = Math.abs(moved) < DAY_MS ? moved : moved - daysBetween(before.startsAt, after.startsAt, timezone) * DAY_MS;
+  if (!isSameTime(other, before)) return { startsAt: other.startsAt, endsAt: other.endsAt, doorsAt: other.doorsAt, salesOpenAt: after.salesOpenAt, salesEndAt: other.salesEndAt };
+  // A date that goes to another day takes only its new time to the others
+  const by = after.startsAt.getTime() - before.startsAt.getTime() - daysBetween(before.startsAt, after.startsAt, timezone) * DAY_MS;
   const startsAt = new Date(other.startsAt.getTime() + by);
   const like = (at: Date | null) => later(at, startsAt.getTime() - after.startsAt.getTime());
   return { startsAt, endsAt: like(after.endsAt), doorsAt: like(after.doorsAt), salesOpenAt: after.salesOpenAt, salesEndAt: like(after.salesEndAt) };

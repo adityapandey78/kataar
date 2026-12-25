@@ -73,12 +73,14 @@ interface ShowSettings {
   guessedEnd?: string;
   /** Kataar has not looked at this organizer yet. */
   unchecked?: boolean;
+  /** How many places of the floor are sold, when not all of them. */
+  floorPlaces?: number;
   /** More of their events at the same place, on sale too. */
   also?: { name: string; startsAt?: string; endsAt?: string; salesEndAt?: string }[];
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, also = [] }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, floorPlaces, also = [] }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `${unchecked ? 'unchecked' : 'show'}-${randomUUID().slice(0, 8)}`;
@@ -100,6 +102,7 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     salesOpenAt,
     waitingRoom,
     ...(guessedEnd && { endsAt: guessedEnd, endIsGuess: true }),
+    ...(floorPlaces && { sectionLimits: [{ sectionId: venue.sections.find((section) => section.name === 'Floor')?.id, places: floorPlaces }] }),
     ticketTypes: [...Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor)].map(([priceMinor, group]) => ({
       name: group.length > 1 ? `Tier ${priceMinor}` : group[0]![1].name,
       priceMinor: free ? 0 : priceMinor,

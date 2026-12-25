@@ -13,7 +13,7 @@ import { useViewer } from '@/common/services/auth-client';
 import type { EventDetails, SeriesDates } from '@/common/types/event';
 import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
 import { EventScreen } from '@/modules/event/components/event-screen';
-import { EMPTY_SELECTION, fewerInWords, findSeat, fittedTo, letGoInWords, type Selection, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { carriedTo, elsewhereInWords, EMPTY_SELECTION, fewerInWords, findSeat, fittedTo, letGoInWords, type Selection, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 import { useLoaded } from '@/common/hooks/use-loaded';
@@ -52,7 +52,7 @@ export function EventPage({ storeSlug, storeName, event: opened, series: loaded 
   const [event, setEvent] = useState(opened);
   const [series, setSeries] = useState(loaded);
   const [going, setGoing] = useState<string | null>(null);
-  const [carried, setCarried] = useState(EMPTY_SELECTION);
+  const [carried, setCarried] = useState({ selection: EMPTY_SELECTION, wasPicked: false });
   const pressed = useRef<string | null>(null);
 
   const askDates = () => {
@@ -65,7 +65,7 @@ export function EventPage({ storeSlug, storeName, event: opened, series: loaded 
     try {
       const next = await getEvent(storeSlug, id);
       if (pressed.current !== id) return; // they have pressed another one since
-      setCarried(selection);
+      setCarried({ selection: carriedTo(selection, event, next), wasPicked: ticketCount(selection) > 0 });
       setEvent(next);
       window.history.replaceState(null, '', `/${storeSlug}/events/${id}`);
       askDates(); // places may have gone since the page was opened
@@ -90,7 +90,7 @@ export function EventPage({ storeSlug, storeName, event: opened, series: loaded 
 
 interface OneDateProps extends Omit<PageProps, 'series'> {
   /** What was picked on the date before. */
-  carried: Selection;
+  carried: { selection: Selection; wasPicked: boolean };
   dates: Omit<DatesOfEvent, 'onChoose'> | null;
   onChoose(id: string, selection: Selection): void;
 }
@@ -100,13 +100,13 @@ function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose
   const { viewer, signedOut } = useViewer();
   const { data: seatMap = null, error: mapError, reload: reloadMap } = useLoaded(useCallback(() => getSeatMap(storeSlug, loaded.id), [storeSlug, loaded.id]));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
-  const [selection, setSelection] = useState(carried);
+  const [selection, setSelection] = useState(carried.selection);
   /** Not yet compared with what this date has left. */
-  const [isCarried, setIsCarried] = useState(ticketCount(carried) > 0);
+  const [isCarried, setIsCarried] = useState(ticketCount(carried.selection) > 0);
   // ponytail: whoever opens the event in a new tab, or comes back tomorrow by its link, counts as not from Explore. A note that lasts longer would have to be asked for
   const fromExplore = useLastExplore() !== null;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Problem | null>(null);
+  const [error, setError] = useState<Problem | null>(() => (carried.wasPicked && !isCarried ? elsewhereInWords(formatDay(loaded.startsAt, loaded.venue.timezone)) : null));
   /** What the API said when they turned out to hold tickets already, for example from another tab. */
   const [refusal, setRefusal] = useState<string | null>(null);
 

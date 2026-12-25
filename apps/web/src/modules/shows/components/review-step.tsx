@@ -19,6 +19,7 @@ const SECTIONS_NAMED = 4;
 
 interface Props {
   form: EventForm;
+  isPass: boolean;
   venue: Venue;
   seed: string;
   /** Said under the poster. */
@@ -28,7 +29,7 @@ interface Props {
   onChange(step: Step): void;
 }
 
-export function ReviewStep({ form, venue, seed, note, check, onChange }: Props) {
+export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }: Props) {
   const types = ticketTypes(form, venue);
   const dates = form.shape === 'series' ? datesOf(form).length : 1;
   const places = plural(placesOf(types.flatMap(({ sections }) => sections)), 'place');
@@ -46,7 +47,7 @@ export function ReviewStep({ form, venue, seed, note, check, onChange }: Props) 
           {form.shape === 'series' ? datesInWords(form) : <WhenLines event={timesToSend(form, venue.timezone)} timezone={venue.timezone} night />}
         </p>
         <p className="text-lg">{[ageInWords(wholeNumber(form.minAge, MAX_AGE)), form.languages.length > 0 && `In ${languagesInWords(form.languages)}`].filter(Boolean).join('. ')}</p>
-        <p className="text-lg">{form.onExplore ? 'On Explore' : 'Not on Explore, only for people with your link'}</p>
+        <p className="text-lg">{whereBought(form, isPass)}</p>
         {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
         {form.terms.trim() && (
           <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">
@@ -125,4 +126,9 @@ function Part({ title, step, onChange, children }: { title: string; step: Step; 
       {children}
     </section>
   );
+}
+
+function whereBought({ onExplore }: EventForm, isPass: boolean): string {
+  if (isPass) return 'Buyers find it on the page of the dates';
+  return onExplore ? 'On Explore' : 'Not on Explore, only for people with your link';
 }

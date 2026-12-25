@@ -36,6 +36,14 @@ export function withoutTakenSeats(selection: Selection, isFree: (index: number) 
   return seats.size === selection.seats.size ? null : { ...selection, seats };
 }
 
+type Sections = Pick<EventDetails, 'sections'>;
+
+/** What goes along to another date: everything where that date has the same sections, and nothing in another venue, whose seats only have the same numbers. */
+export const carriedTo = (selection: Selection, from: Sections, to: Sections): Selection =>
+  from.sections.length === to.sections.length && from.sections.every(({ id }) => to.sections.some((section) => section.id === id)) ? selection : EMPTY_SELECTION;
+
+export const elsewhereInWords = (day: string): Told => ({ title: `${day} is at another venue`, text: 'The places you picked are not there, so nothing is picked now. Choose others, or another date.', mark: 'pity' });
+
 /** What was picked for another date of the series, as far as it is free on this one. Null when all of it is. */
 export function fittedTo(selection: Selection, { isFree, left }: { isFree(index: number): boolean; left: Record<string, number> }): Selection | null {
   const seats = new Set([...selection.seats].filter(isFree));

@@ -108,9 +108,9 @@ export const changedPlace = {
 const version = about(short(64), 'The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now.');
 const eventDate = object<EventDateDto>({
   startsAt: moment,
-  endsAt: optional(about(moment, 'This and the two below, left out: as far from the start as on the first date.')),
-  doorsAt: optional(moment),
-  salesEndAt: optional(moment),
+  endsAt: optional(about(orNull(moment), 'This and the two below, left out: as far from the start as on the first date. Null: none.')),
+  doorsAt: optional(orNull(moment)),
+  salesEndAt: optional(orNull(moment)),
 });
 const eventFields = {
   venueId: id,

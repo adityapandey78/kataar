@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { EventAvailability, SeatMap } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
-import { eventSeats, eventSections, events, gaBuckets, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
+import { eventSeats, eventSections, events, gaBuckets, placesOf, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
@@ -25,7 +25,7 @@ export class InventoryService {
       join event_sections priced on priced.section_id = seat.section_id and priced.event_id = ${eventId}::uuid`);
 
     const gaSections = await tx
-      .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, capacity: sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number) })
+      .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, capacity: placesOf })
       .from(eventSections)
       .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
       .where(and(eq(eventSections.eventId, eventId), eq(venueSections.kind, 'general_admission')));

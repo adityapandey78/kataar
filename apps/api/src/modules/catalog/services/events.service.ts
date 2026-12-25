@@ -1,15 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { AddedDates, EventSetup, PublicEventStatus } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
-import { events, eventSections, ticketTypes } from '@/common/db/schema/index.js';
+import { eventEnd, moment } from '@/common/db/event-times.js';
+import { events, eventSections, placesOf, ticketTypes, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { agesOf, assertCanChange, assertGuessFits, assertNoneStopped, assertNotOpened, assertNotStopped, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, type EventTimes, limited, nextStatusOnPublish, type SectionLimit, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
-import { alongWith, assertDatesFit, assertFitInOneGo, assertHasDates, assertIsDate } from '@/modules/catalog/domain/series.js';
+import { alongWith, assertDatesFit, assertFitInOneGo, assertHasDates, assertIsDate, assertPassFits, isSameTime, type SharedSection } from '@/modules/catalog/domain/series.js';
 import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
@@ -64,13 +65,13 @@ export class EventsService {
       const { limits, capacity, timezone } = await checkPricing(tx, input);
       const drafts = others.filter(({ status }) => status === 'draft');
       const times = { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt };
-      const starts = others.filter((other) => !drafts.includes(other)).map((other) => other.startsAt);
       for (const one of [event, ...drafts]) {
         const its = one === event ? times : alongWith(one, event, times, timezone);
-        starts.push(its.startsAt);
-        if (one !== event) this.checkTimes(its, fields.endIsGuess);
+        // Whoever keeps the end keeps what is known of it
+        const endIsGuess = isSameTime(one, event) ? fields.endIsGuess && its.endsAt !== null : one.endIsGuess;
+        if (one !== event) this.checkTimes(its, endIsGuess);
         // Left out by whoever does not know of it, it stays as it is: a private event does not get on Explore by that
-        await tx.update(events).set({ ...fields, ...its, endIsGuess: fields.endIsGuess && its.endsAt !== null, capacity, onExplore: input.onExplore ?? one.onExplore }).where(eq(events.id, one.id));
+        await tx.update(events).set({ ...fields, ...its, endIsGuess, capacity, onExplore: input.onExplore ?? one.onExplore }).where(eq(events.id, one.id));
         // With the storage off a form sees no poster. What it sends back is not a wish to take it off
         if (input.posterId !== undefined && (input.posterId !== null || this.storage.isOn)) await this.posters.replace(tx, orgId, one.id, input.posterId);
         await this.setups.record(tx, principal, 'event.updated', one.id);
@@ -80,7 +81,7 @@ export class EventsService {
       await tx.delete(ticketTypes).where(inArray(ticketTypes.eventId, [eventId, ...along]));
       await priceSections(tx, orgId, eventId, input.ticketTypes, limits);
       await copyPrices(tx, eventId, along);
-      assertDatesFit(starts);
+      await this.checkSeries(tx, event.seriesId);
       if (input.moreDates?.length) await this.add(tx, principal, eventId, input.moreDates);
       return this.setups.find(tx, eventId);
     });
@@ -117,6 +118,7 @@ export class EventsService {
         if (onExplore) await this.checks.ask(tx, orgId, id);
         await this.setups.record(tx, principal, 'event.published', id);
       }
+      if (event.seriesId !== null) assertPassFits(await this.sharedSections(tx, event.seriesId));
       return this.setups.find(tx, eventId);
     });
   }
@@ -176,17 +178,15 @@ export class EventsService {
   }
 
   private async add(tx: Tx, principal: Principal, eventId: string, dates: EventDateDto[]): Promise<AddedDates> {
-    const { event } = await this.setups.lock(tx, eventId, 'series');
+    const { event } = await this.setups.lock(tx, eventId);
     assertIsDate(event);
     const seriesId = event.seriesId ?? event.id;
     if (event.seriesId === null) await tx.update(events).set({ seriesId }).where(eq(events.id, eventId));
 
     const now = this.clock.now();
     const salesOpenAt = event.salesOpenAt && event.salesOpenAt > now ? event.salesOpenAt : null;
-    const times = dates.map((date) => ({ startsAt: new Date(date.startsAt), endsAt: said(date.endsAt), doorsAt: said(date.doorsAt), salesEndAt: said(date.salesEndAt), salesOpenAt })).toSorted((a, b) => Number(a.startsAt) - Number(b.startsAt));
+    const times = dates.map((date) => ({ ...timesOf(date, event), salesOpenAt })).toSorted((a, b) => Number(a.startsAt) - Number(b.startsAt));
     for (const one of times) this.checkTimes(one, event.endIsGuess);
-    const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), gt(events.startsAt, now)));
-    assertDatesFit([...coming, ...times].map(({ startsAt }) => startsAt));
 
     // What Kataar has said about the event is copied too, so that nobody gets around it with one more date
     const { id: _id, createdAt: _createdAt, ...same } = oneRow(await tx.select().from(events).where(eq(events.id, eventId)));
@@ -195,9 +195,32 @@ export class EventsService {
       .insert(events)
       .values(times.map((one) => ({ ...same, ...fresh, ...one, id: idIn(seriesId), endIsGuess: event.endIsGuess && one.endsAt !== null })))
       .returning({ id: events.id, startsAt: events.startsAt });
+    await this.checkSeries(tx, seriesId);
     await copyPrices(tx, eventId, added.map(({ id }) => id));
     for (const { id } of added) await this.setups.record(tx, principal, 'event.created', id);
     return { seriesId, added };
+  }
+
+  /** Asked once everything is written, and with the series locked. */
+  private async checkSeries(tx: Tx, seriesId: string | null): Promise<void> {
+    if (seriesId === null) return;
+    const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), gt(events.startsAt, this.clock.now())));
+    assertDatesFit(coming.map(({ startsAt }) => startsAt));
+  }
+
+  /** The sections that both a pass and a date sell, of all that is published and not over. */
+  private async sharedSections(tx: Tx, seriesId: string): Promise<SharedSection[]> {
+    const ofPasses = sql<number>`sum(${placesOf}) filter (where ${events.isPass})`.mapWith(Number);
+    const ofDate = sql<number>`max(${placesOf}) filter (where not ${events.isPass})`.mapWith(Number);
+    return tx
+      .select({ name: venueSections.name, capacity: venueSections.capacity, ofPasses, ofDate })
+      .from(events)
+      .innerJoin(eventSections, eq(eventSections.eventId, events.id))
+      .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
+      .where(and(eq(events.seriesId, seriesId), ne(events.status, 'draft'), sql`${eventEnd} > ${moment(this.clock.now())}`))
+      .groupBy(venueSections.id)
+      .having(sql`bool_or(${events.isPass}) and not bool_and(${events.isPass})`)
+      .orderBy(venueSections.id);
   }
 
   private checked({ venueId, name, description, minAge, allAges, languages, terms, type, category, suggestedType, startsAt, endsAt, endIsGuess = false, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, onExplore = true, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: EventDto) {
@@ -211,6 +234,13 @@ export class EventsService {
     assertTimesFit(times);
     if (endIsGuess) assertGuessFits(times);
   }
+}
+
+/** Of a further date. What is left out is as far from its start as on the `first`; null is said, and means none. */
+function timesOf(date: EventDateDto, first: Pick<EventTimes, 'startsAt' | 'endsAt' | 'doorsAt' | 'salesEndAt'>) {
+  const startsAt = new Date(date.startsAt);
+  const like = (own: string | null | undefined, ofFirst: Date | null) => (own === undefined && ofFirst ? new Date(ofFirst.getTime() - first.startsAt.getTime() + startsAt.getTime()) : said(own));
+  return { startsAt, endsAt: like(date.endsAt, first.endsAt), doorsAt: like(date.doorsAt, first.doorsAt), salesEndAt: like(date.salesEndAt, first.salesEndAt) };
 }
 
 /** Null and not undefined, so that a change can take it away. Who sends back what the API answered sends null. */

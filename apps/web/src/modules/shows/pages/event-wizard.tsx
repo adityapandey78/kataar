@@ -87,7 +87,7 @@ interface Props {
   title: string;
   initial: EventForm;
   /** The draft that is changed, as it was opened; null for a new event. */
-  draft: Pick<Setup, 'id' | 'version' | 'startsAt' | 'seriesId'> | null;
+  draft: Pick<Setup, 'id' | 'version' | 'startsAt' | 'seriesId' | 'isPass'> | null;
   /** So many coming dates of its series are drafts, this one included. */
   drafts?: number;
   /** One date of the series that this event will be a pass for. */
@@ -253,6 +253,7 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
   const posterSeed = draft?.id ?? seed;
   const opening = venue && openingOf(form, venue.timezone);
   const isNew = draft === null;
+  const isPass = passFor !== undefined || draft?.isPass === true;
   const drawnLater = isNew && form.poster === null;
   const dates = form.shape === 'series' ? datesOf(form).length : 1;
   return (
@@ -273,7 +274,7 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
-          {step === 'details' && <DetailsStep form={form} inSeries={passFor !== undefined || draft?.seriesId != null} seed={posterSeed} upload={upload} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
           {step === 'venue' && (
             <VenueStep
               venues={venues}
@@ -316,6 +317,7 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
           {step === 'review' && venue && (
             <ReviewStep
               form={form}
+              isPass={isPass}
               venue={venue}
               seed={posterSeed}
               note={drawnLater && <ArtworkNote />}
@@ -418,7 +420,14 @@ const keepField = (event: MouseEvent) => {
   if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
 };
 
-const addressOf = (step: Step) => (step === 'details' ? window.location.pathname : `${window.location.pathname}?step=${step}`);
+/** With what else it says: which event a pass is for. */
+function addressOf(step: Step): string {
+  const { pathname, search } = window.location;
+  const says = new URLSearchParams(search);
+  if (step === 'details') says.delete('step');
+  else says.set('step', step);
+  return says.size > 0 ? `${pathname}?${says}` : pathname;
+}
 
 /** The value once it has stopped changing. */
 function useSettled(value: string): string {

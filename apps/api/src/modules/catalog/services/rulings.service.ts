@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, gt, or } from 'drizzle-orm';
-import type { AuditAction, EventType } from '@kataar/shared';
+import { eq } from 'drizzle-orm';
+import { type AuditAction, endOf, type EventType } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { OwnersMailKind } from '@/common/constants/mails.js';
@@ -9,14 +9,15 @@ import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { queueMail, queueMailToHolders } from '@/common/mail/queue-mail.js';
 import { classify } from '@/modules/catalog/domain/event-rules.js';
+import { lockSeries } from '@/modules/catalog/services/setups.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
 type Event = typeof events.$inferSelect;
 
 /**
- * What only Kataar does with an organizer's event, and with the other dates of its series that are still to come: otherwise the next
- * Saturday takes the place of the one that was taken off. There is no route to any of it: the operator's commands call this (`src/operator`).
+ * What only Kataar does with an organizer's event, and with its whole series: otherwise the next Saturday takes the place of the one that
+ * was taken off. Dates that are over too, because a new date is a copy of any of them. There is no route to any of it: the operator's commands call this (`src/operator`).
  * Each is written down in the organizer's own Activity, and said again it changes nothing.
  */
 @Injectable()
@@ -49,8 +50,8 @@ export class RulingsService {
   /** When it looks fake. Nobody can buy, its money stays here, and tickets that were sold stay as they are. */
   async stop(eventId: string, reason: string): Promise<void> {
     const ruled = await this.rule(eventId, async (tx, event) => {
-      // A draft has no sales, and cannot go on sale while another event is stopped
-      if (event.stoppedBecause === reason || event.status === 'draft') return;
+      // A draft has no sales, and cannot go on sale while another event is stopped. Whoever was there on an earlier date has nothing to fear
+      if (event.stoppedBecause === reason || event.status === 'draft' || (event.id !== eventId && endOf(event) <= this.clock.now())) return;
       await this.change(tx, event, { stoppedBecause: reason, statusBeforeStop: event.statusBeforeStop ?? event.status, status: 'closed' }, 'event.sales_stopped', { reason });
       if (event.id === eventId) await this.mail(tx, event, 'event.stopped');
       // Whoever has heard of the stop need not hear that its reason was put in other words
@@ -92,14 +93,15 @@ export class RulingsService {
     });
   }
 
-  /** Finds the published event in whichever organization has it, and decides about each date of its series. Answers which they were. */
+  /** Finds the published event in whichever organization has it, and decides about it and everything in its series. Answers what that was. */
   private async rule(eventId: string, decide: (tx: Tx, event: Event) => Promise<void>): Promise<Pick<Event, 'id' | 'orgId'>[]> {
     const [found] = await this.tenantDb.asPublic((tx) => tx.select({ orgId: events.orgId, seriesId: events.seriesId }).from(events).where(eq(events.id, eventId)));
     if (!found) throw new NotFoundException('No published event has this id');
-    const others = found.seriesId === null ? undefined : and(eq(events.seriesId, found.seriesId), gt(events.startsAt, this.clock.now()));
-    return this.tenantDb.withTenant(found.orgId, async (tx) => {
+    const { orgId, seriesId } = found;
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      if (seriesId !== null) await lockSeries(tx, seriesId);
       // Also waits for the bookings that are being written, so that a stop finds everybody who has tickets
-      const theirs = await tx.select().from(events).where(or(eq(events.id, eventId), others)).orderBy(events.id).for('update');
+      const theirs = await tx.select().from(events).where(seriesId === null ? eq(events.id, eventId) : eq(events.seriesId, seriesId)).orderBy(events.id).for('update');
       for (const event of theirs) await decide(tx, event);
       return theirs;
     });

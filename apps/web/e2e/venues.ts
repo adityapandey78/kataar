@@ -14,6 +14,9 @@ export const theatre: Venue = {
   ],
 };
 
+/** Its Floor alone. */
+export const floorOnly: Venue = { sections: theatre.sections.filter(({ kind }) => kind === 'general_admission') };
+
 /** The same theatre with a map. */
 export const theatreWithMap: Venue = {
   stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -9, width: 12, depth: 3 },

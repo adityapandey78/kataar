@@ -54,17 +54,18 @@ export class EventDateDto {
   @IsMoment()
   startsAt!: string;
 
+  /** This and the two below: null for none, and left out for as far from the start as on the first date. */
   @IsOptional()
   @IsMoment()
-  endsAt?: string;
+  endsAt?: string | null;
 
   @IsOptional()
   @IsMoment()
-  doorsAt?: string;
+  doorsAt?: string | null;
 
   @IsOptional()
   @IsMoment()
-  salesEndAt?: string;
+  salesEndAt?: string | null;
 }
 
 /** What an organizer says about an event, new or changed. */

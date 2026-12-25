@@ -6,7 +6,7 @@ import type { Tx } from '@/common/db/db.js';
 import { eventEnd, moment } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
-import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, posterOf, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
+import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -18,8 +18,6 @@ import { receiptsByShow } from '@/modules/sales/services/receipts.js';
 const HOUR_MS = 60 * 60 * 1000;
 /** ponytail: no paging. A weekly series passes this after four years; then its oldest dates need a page of their own. */
 const MOST_DATES = 200;
-/** What one section of an event sells. */
-const placesOf = sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);
 
 /** How an organizer's shows are selling. */
 @Injectable()

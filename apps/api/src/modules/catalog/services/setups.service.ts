@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, gt, inArray, or, type SQL } from 'drizzle-orm';
+import { and, eq, gt, inArray, or } from 'drizzle-orm';
 import type { AuditAction, EventSetup } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
@@ -11,10 +11,16 @@ import { events, eventSections, posterOf, ticketTypes } from '@/common/db/schema
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
+import { assertIsDate } from '@/modules/catalog/domain/series.js';
 
 export type EventAction = Extract<AuditAction, `event.${string}`>;
 /** 'coming': also for every other date of its series that is still to come. A pass is no date. */
 export type WhichDates = 'coming' | undefined;
+
+/** Whoever changes a series waits here for the one before. In a statement of its own, so that the next one also sees the dates which that one added. */
+export async function lockSeries(tx: Tx, seriesId: string): Promise<void> {
+  await tx.select({ id: events.id }).from(events).where(eq(events.id, seriesId)).for('no key update');
+}
 
 /** Events as their organizers set them up: read, locked and changed, one or all dates of a series together. */
 @Injectable()
@@ -41,26 +47,18 @@ export class SetupsService {
 
   /**
    * Locks an event, so that of two people changing or publishing it one waits and then sees what the other did. Not its key: buyers go on
-   * holding tickets. Several are locked in the order of their ids, and 'series' locks the first date too, which is where new ones are counted.
+   * holding tickets. Of a series the first date is locked before the others: what its dates may be together is checked against all of them.
    */
-  async lock(tx: Tx, eventId: string, which?: WhichDates | 'series'): Promise<{ event: EventSetup; others: EventSetup[] }> {
-    const [found] = await tx.select({ seriesId: events.seriesId }).from(events).where(eq(events.id, eventId));
+  async lock(tx: Tx, eventId: string, which?: WhichDates): Promise<{ event: EventSetup; others: EventSetup[] }> {
+    const [found] = await tx.select({ seriesId: events.seriesId, isPass: events.isPass }).from(events).where(eq(events.id, eventId));
     if (!found) throw new NotFoundException('Event not found');
-    const locked = await tx.select({ id: events.id }).from(events).where(or(eq(events.id, eventId), this.others(found.seriesId, which))).orderBy(events.id).for('no key update');
+    const { seriesId } = found;
+    if (seriesId !== null) await lockSeries(tx, seriesId);
+    if (which === 'coming') assertIsDate(found);
+    const others = which === undefined || seriesId === null ? undefined : and(eq(events.seriesId, seriesId), eq(events.isPass, false), gt(events.startsAt, this.clock.now()));
+    const locked = await tx.select({ id: events.id }).from(events).where(or(eq(events.id, eventId), others)).orderBy(events.id).for('no key update');
     const setups = await this.findAll(tx, locked.map(({ id }) => id));
     return { event: setups.find(({ id }) => id === eventId)!, others: setups.filter(({ id }) => id !== eventId) };
-  }
-
-  private others(seriesId: string | null, which: WhichDates | 'series'): SQL | undefined {
-    if (seriesId === null) return undefined;
-    switch (which) {
-      case undefined:
-        return undefined;
-      case 'series':
-        return eq(events.id, seriesId);
-      case 'coming':
-        return and(eq(events.seriesId, seriesId), eq(events.isPass, false), gt(events.startsAt, this.clock.now()));
-    }
   }
 
   record(tx: Tx, principal: Principal, action: EventAction, id: string, metadata?: Record<string, unknown>): Promise<void> {

@@ -326,7 +326,17 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
   };
 }
 
-/** A ticket for all dates of a series, to begin with: like one of its dates, from the first to the last, and without a price. */
+/**
+ * The places that a date leaves for a pass, by section. Null when it leaves none somewhere: whoever has a pass comes on every date, so a place
+ * is sold with one of the two. Seats are always sold by date, because an event sells all seats of a section or none.
+ */
+export function leftForPass(setup: Setup, venue: Venue): Record<string, string> | null {
+  const sold = new Map(setup.sectionLimits.map(({ sectionId, places }) => [sectionId, places]));
+  const left = venue.sections.map(({ id, capacity }): [string, number] => [id, capacity - (sold.get(id) ?? capacity)]);
+  return left.some(([, places]) => places === 0) ? null : Object.fromEntries(left.map(([id, places]) => [id, String(places)]));
+}
+
+/** A ticket for all dates of a series, to begin with: like one of its dates, from the first to the last, with the places those leave and without a price. */
 export function passOf(setup: Setup, venue: Venue | null, dates: Pick<Setup, 'startsAt' | 'endsAt'>[]): EventForm {
   const timezone = zoneOf(venue);
   const like = fromSetup(setup, venue);
@@ -342,6 +352,8 @@ export function passOf(setup: Setup, venue: Venue | null, dates: Pick<Setup, 'st
     endTime: ends,
     name: `Season pass: ${setup.name}`.slice(0, MAX_EVENT_NAME),
     tickets: Object.fromEntries(Object.entries(like.tickets).map(([id, { name }]) => [id, { name, price: '' }])),
-    places: {},
+    places: (venue && leftForPass(setup, venue)) ?? {},
+    // The page of the dates shows it, and Explore shows those
+    onExplore: false,
   };
 }

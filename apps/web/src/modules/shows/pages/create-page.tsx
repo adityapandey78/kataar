@@ -1,14 +1,17 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { Empty } from '@/common/components/empty';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { FieldsBlank } from '@/common/components/panel';
+import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { forgetEventName, keptEventName } from '@/common/helpers/named-event';
 import { useAccount } from '@/common/hooks/use-account';
 import { useLoaded } from '@/common/hooks/use-loaded';
-import { EMPTY_EVENT, passOf } from '@/modules/shows/helpers/event-form';
+import { comingDates } from '@/modules/shows/helpers/dates';
+import { EMPTY_EVENT, leftForPass, passOf } from '@/modules/shows/helpers/event-form';
 import { EventWizard } from '@/modules/shows/pages/event-wizard';
 import { fetchDates, fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
 
@@ -29,11 +32,20 @@ function Create() {
 function CreatePass({ eventId }: { eventId: string }) {
   const { data, error, reload } = useLoaded(
     useCallback(async () => {
-      const [setup, { shows }, venues] = await Promise.all([fetchSetup(eventId), fetchDates(eventId), fetchVenues()]);
+      const [setup, dates, venues] = await Promise.all([fetchSetup(eventId), fetchDates(eventId), fetchVenues()]);
       const venue = venues.find(({ id }) => id === setup.venueId) ?? null;
-      return { name: setup.name, venues, initial: passOf(setup, venue, shows.filter(({ isPass }) => !isPass)) };
+      return { name: setup.name, venues, hasRoom: venue !== null && leftForPass(setup, venue) !== null, initial: passOf(setup, venue, comingDates({ isPass: false }, dates)) };
     }, [eventId]),
   );
+  if (data && !data.hasRoom) {
+    return (
+      <Page showId={eventId}>
+        <Empty as="h1" size="part" line="full" title="No places left for a season pass" action={<ActionLink href={`/dashboard/shows/${eventId}`}>Back to the dates</ActionLink>}>
+          Whoever has a pass comes on every date, so a pass needs places that no date sells. Your dates sell all of them. Change a date that is not on sale yet, and sell fewer places of a standing section there. Seats are sold date by date.
+        </Empty>
+      </Page>
+    );
+  }
   if (data) return <EventWizard title={`Season pass for ${data.name}`} initial={data.initial} draft={null} passFor={eventId} venues={data.venues} venuesError={null} onRetryVenues={() => undefined} />;
   return (
     <Page showId={eventId}>

@@ -192,7 +192,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
               says={{ end: endSaved(show.name), allAges: rulesSaved(show.name) }}
             />
           )}
-          {selling && state !== 'closed' && state !== 'started' && (
+          {selling && state !== 'closed' && state !== 'started' && !show.isPass && (
             <ExplorePanel
               name={show.name}
               event={sales}

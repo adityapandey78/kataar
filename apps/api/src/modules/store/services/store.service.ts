@@ -5,10 +5,11 @@ import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { eventEnd, moment, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { capacityOf, events, eventSections, organization, organizerProfiles, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
+import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import { folded, othersOf } from '@/modules/discover/domain/series.js';
+import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** How many upcoming events a store page lists. */
@@ -32,6 +33,7 @@ export class StoreService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly placesLeft: PlacesLeftService,
+    private readonly kept: KeptAnswersService,
     private readonly storage: MediaStorage,
   ) {}
 
@@ -68,8 +70,13 @@ export class StoreService {
     };
   }
 
-  /** What is still to come of a series. Those that are sold out are there too, or somebody would look for them. */
+  /** What is still to come of a series. Those that are sold out are there too, or somebody would look for them. Everybody who opens one of its dates asks this, so it is kept for a moment. */
   async series(orgId: string, seriesId: string): Promise<SeriesDates> {
+    const dates = await this.kept.of({ orgId, seriesId }, () => this.datesOf(orgId, seriesId));
+    return { ...dates, now: this.clock.now() };
+  }
+
+  private async datesOf(orgId: string, seriesId: string): Promise<Omit<SeriesDates, 'now'>> {
     const now = this.clock.now();
     const [known] = await this.tenantDb.withTenant(orgId, (tx) => tx.select({ id: events.id }).from(events).where(and(eq(events.seriesId, seriesId), isPublished)).limit(1));
     if (!known) throw new NotFoundException('Series not found');
@@ -78,7 +85,6 @@ export class StoreService {
       id: seriesId,
       dates: all.filter(({ isPass }) => !isPass).map(({ date }) => date),
       passes: all.filter(({ isPass }) => isPass).map(({ date, name, cheapest }) => ({ ...date, name, cheapest })),
-      now,
     };
   }
 
@@ -165,7 +171,7 @@ export class StoreService {
           id: venueSections.id,
           name: venueSections.name,
           kind: venueSections.kind,
-          capacity: sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number),
+          capacity: placesOf,
           gateId: venueSections.gateId,
           ticketType: ticketTypes.name,
           priceMinor: ticketTypes.priceMinor,

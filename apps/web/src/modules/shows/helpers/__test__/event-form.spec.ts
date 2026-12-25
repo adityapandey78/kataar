@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, limitWords, minorToPrice, openingErrors, passOf, pricesBack, priceToMinor, reachable, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, leftForPass, limitWords, minorToPrice, openingErrors, passOf, pricesBack, priceToMinor, reachable, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { startOf } from '@/modules/shows/helpers/form-times';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
@@ -290,10 +290,15 @@ describe('a series', () => {
   });
 
   it('has a pass that begins with the first date, ends with the last and has no price yet', () => {
-    const date = savedAs(toBody({ ...form, places: { a: '150' } }, venue));
+    const date = savedAs(toBody({ ...form, places: { a: '150', b: '80', c: '49' } }, venue));
     const dates = [{ startsAt: '2027-01-10T14:00:00.000Z', endsAt: '2027-01-10T17:00:00.000Z' }, { startsAt: '2027-01-19T14:00:00.000Z', endsAt: '2027-01-19T19:30:00.000Z' }];
     const pass = passOf(date, venue, dates);
-    expect(pass).toMatchObject({ name: 'Season pass: Trial', shape: 'days', date: '2027-01-10', time: '19:30', lastDay: '2027-01-19', endTime: '01:00', places: {}, type: 'stand-up' });
+    expect(pass).toMatchObject({ name: 'Season pass: Trial', shape: 'days', date: '2027-01-10', time: '19:30', lastDay: '2027-01-19', endTime: '01:00', places: { a: '50', b: '20', c: '1' }, onExplore: false, type: 'stand-up' });
     expect(Object.values(pass.tickets).map(({ price }) => price)).toEqual(['', '', '']);
+  });
+
+  it('has no pass where the dates sell every place of a section', () => {
+    expect(leftForPass(savedAs(toBody({ ...form, places: { a: '150', b: '80' } }, venue)), venue)).toBeNull();
+    expect(leftForPass(savedAs(toBody(form, venue)), venue)).toBeNull();
   });
 });

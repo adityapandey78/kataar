@@ -729,17 +729,38 @@
                           "format": "date-time"
                         },
                         "endsAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "This and the two below, left out: as far from the start as on the first date."
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "This and the two below, left out: as far from the start as on the first date. Null: none."
                         },
                         "doorsAt": {
-                          "type": "string",
-                          "format": "date-time"
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "salesEndAt": {
-                          "type": "string",
-                          "format": "date-time"
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -3478,17 +3499,38 @@
                   "format": "date-time"
                 },
                 "endsAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "This and the two below, left out: as far from the start as on the first date."
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "This and the two below, left out: as far from the start as on the first date. Null: none."
                 },
                 "doorsAt": {
-                  "type": "string",
-                  "format": "date-time"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "salesEndAt": {
-                  "type": "string",
-                  "format": "date-time"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -4833,17 +4875,38 @@
                   "format": "date-time"
                 },
                 "endsAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "This and the two below, left out: as far from the start as on the first date."
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "This and the two below, left out: as far from the start as on the first date. Null: none."
                 },
                 "doorsAt": {
-                  "type": "string",
-                  "format": "date-time"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "salesEndAt": {
-                  "type": "string",
-                  "format": "date-time"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [

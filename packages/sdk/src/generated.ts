@@ -75,10 +75,10 @@ export interface ChangedEvent {
   /** The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them. */
   moreDates?: {
     startsAt: string;
-    /** This and the two below, left out: as far from the start as on the first date. */
-    endsAt?: string;
-    doorsAt?: string;
-    salesEndAt?: string;
+    /** This and the two below, left out: as far from the start as on the first date. Null: none. */
+    endsAt?: string | null;
+    doorsAt?: string | null;
+    salesEndAt?: string | null;
   }[];
   /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
   version?: string;
@@ -329,10 +329,10 @@ export interface NewEvent {
   /** The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them. */
   moreDates?: {
     startsAt: string;
-    /** This and the two below, left out: as far from the start as on the first date. */
-    endsAt?: string;
-    doorsAt?: string;
-    salesEndAt?: string;
+    /** This and the two below, left out: as far from the start as on the first date. Null: none. */
+    endsAt?: string | null;
+    doorsAt?: string | null;
+    salesEndAt?: string | null;
   }[];
   /** One date of a series. This event is then a ticket for all of them: it stands beside the dates to choose from, and on no list. Set places aside for it with `sectionLimits`, here and on the dates. */
   passFor?: string;
@@ -859,10 +859,10 @@ class Events {
   addDates(id: string, body: {
     dates: {
       startsAt: string;
-      /** This and the two below, left out: as far from the start as on the first date. */
-      endsAt?: string;
-      doorsAt?: string;
-      salesEndAt?: string;
+      /** This and the two below, left out: as far from the start as on the first date. Null: none. */
+      endsAt?: string | null;
+      doorsAt?: string | null;
+      salesEndAt?: string | null;
     }[];
   }, options?: RequestOptions): Promise<{
     seriesId: string;

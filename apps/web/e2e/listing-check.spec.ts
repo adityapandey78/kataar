@@ -35,6 +35,7 @@ test('an organizer answers what the listing of an event on sale still misses, wi
   await expect(about).toHaveValue('Two hours');
   await about.fill('Two hours of songs about rain, by five people who have never agreed on one. Bring a dry shirt, and somebody who sings.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(about).toHaveCount(0); // saved, so there is one Save again
   await page.getByRole('button', { name: 'Choose the language' }).click();
   await expect(page.getByRole('textbox', { name: 'Youngest age' })).toBeFocused();
   await expect(page.getByRole('checkbox', { name: 'All ages may come' })).toBeChecked();
