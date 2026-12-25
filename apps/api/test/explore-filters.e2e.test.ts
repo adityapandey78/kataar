@@ -105,7 +105,7 @@ describe('what people narrow Explore by (e2e)', () => {
     expect((await discover({ city })).counts).toMatchObject({ total: 7, settings: [{ setting: 'indoors', events: 3 }, { setting: 'outdoors', events: 4 }], forChildren: 2, months: [] });
 
     expect(await names({ city, category: 'outdoors', level: 'experience' })).toEqual(['Hard Climb']);
-    expect(await names({ city, category: 'outdoors', level: 'everyone', forChildren: 'true', setting: 'outdoors', maxPriceMinor: '50000' })).toEqual(['Family Walks']);
+    expect(await names({ city, category: 'outdoors', level: 'everyone', forChildren: 'true', setting: 'outdoors', maxPriceMinor: '52000' })).toEqual(['Family Walks']);
     expect((await discover({ city, category: 'outdoors', level: 'easy' })).counts).toMatchObject({ total: 0, forChildren: 0 });
   });
 

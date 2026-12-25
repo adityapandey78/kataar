@@ -78,7 +78,8 @@ export function ShowPage({ eventId }: { eventId: string }) {
   const dates = useLoaded(useCallback(() => (inSeries ? fetchDates(eventId) : Promise.resolve(null)), [inSeries, eventId]));
   const { reload: reloadDates } = dates;
   const coming = sales && dates.data ? comingDates(sales.show, dates.data) : [];
-  const which = useWhichDates(sales ? formatDay(sales.show.startsAt, sales.show.venue.timezone) : '', coming.length);
+  const countComing = async () => (sales ? comingDates(sales.show, await fetchDates(eventId)).length : 0);
+  const which = useWhichDates(sales ? formatDay(sales.show.startsAt, sales.show.venue.timezone) : '', inSeries && !dates.data ? countComing : coming.length);
   const [asked, setAsked] = useState<Partial<Record<ListingPoint, number>>>({});
   const [news, setNews] = useState(() => newsOf(eventId));
   useEffect(() => forget, []);

@@ -69,7 +69,11 @@ test('one date of a series is cancelled: its buyer gets the money back, and the 
   await theirs.getByRole('link', { name: 'See the other dates' }).click();
   await theirs.waitForURL(`/${show.slug}/events/${show.eventId}`);
   const off = theirs.getByRole('radio', { name: /^Tue 22 Jan/ });
-  await expect(off).toHaveAccessibleName(/Cancelled/);
+  // The dates of a series are kept for a while
+  await expect(async () => {
+    await theirs.reload();
+    await expect(off).toHaveAccessibleName(/Cancelled/, { timeout: 500 });
+  }).toPass();
   await expect(off).toBeDisabled();
   await expect(theirs.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
 });

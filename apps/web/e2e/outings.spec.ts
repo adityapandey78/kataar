@@ -251,7 +251,7 @@ test('what a person at Kataar picks has a shelf of its own and a list, and a pag
   const shows = await Promise.all(
     Array.from({ length: 4 }, (_, nth) => showOnSale({ free: true, name: `Chosen ${nth}`, city, startsAt: `2030-01-1${nth}T14:30:00.000Z`, also: [{ name: `Another ${nth}` }] })),
   );
-  for (const { eventId } of shows) await kataarDecides('pick', eventId);
+  await Promise.all(shows.map(({ eventId }) => kataarDecides('pick', eventId)));
   await page.goto(explore('', { city }));
   const shelf = page.getByRole('region', { name: 'Picked by Kataar' });
   await expect(shelf.getByRole('link', { name: /Chosen/ })).toHaveText([/Chosen 0/, /Chosen 1/, /Chosen 2/, /Chosen 3/]);

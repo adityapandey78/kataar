@@ -251,6 +251,18 @@ test('a change is made for one date or for all, and leaving the question changes
   await expect.poll(async () => (await words()).map((text) => text === 'Bring two litres of water.')).toEqual([true, true, true]);
 });
 
+test('whoever saves before the other dates have come is asked all the same', async ({ page }) => {
+  const show = await weekly();
+  const comes = await holdBack(page, /\/v1\/events\/[^/]+\/dates$/);
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  const about = page.getByRole('region', { name: 'About' });
+  await about.getByRole('button', { name: /^(Change|Add)/ }).click();
+  await about.getByRole('textbox').fill('Bring water.');
+  await about.getByRole('button', { name: 'Save' }).click();
+  comes();
+  await expect(page.getByRole('alertdialog', { name: 'Change only Tue 15 Jan, or all 3 coming dates?' })).toBeVisible();
+});
+
 test('an organizer adds dates to an event on sale, and reads why there is no pass for them', async ({ page }) => {
   const show = await weekly({ moreDates: [] });
   await openDashboard(page, show, `/shows/${show.eventId}`);

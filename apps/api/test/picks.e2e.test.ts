@@ -112,7 +112,7 @@ describe('picked by Kataar (e2e)', () => {
     ['is over', 'Miraj-picks', ({ id }) => ownerQuery("update events set starts_at = now() - interval '400 days', sales_end_at = null where id = $1", [id])],
     ['is off Explore', 'Barsi-picks', ({ id }) => kataar.takeOff(id, 'We cannot find this venue.')],
     ['is stopped', 'Latur-picks', ({ id }) => kataar.stop(id, 'The venue does not know it.')],
-    ['is cancelled', 'Hingoli-picks', ({ id }) => callOff(id)],
+    ['is cancelled', 'Purna-picks', ({ id }) => callOff(id)],
   ])('leaves by itself when it %s', async (_what, city, end) => {
     const all = await cityWithPicks(city);
     await kataar.pick(all[4]!.event.id);
