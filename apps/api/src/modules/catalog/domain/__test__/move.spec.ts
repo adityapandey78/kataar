@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertCanMove,
-  assertInTime,
+  assertBuyersHearInTime,
   assertNotMovedTooOften,
   timesAfterMove,
   extendPassTimes,
@@ -109,7 +109,8 @@ describe('assertCanMove', () => {
 });
 
 describe('assertInTime', () => {
-  const refusal = (after: Date) => errorCode(() => assertInTime(evening.startsAt, after, now));
+  const refusal = (after: Date) =>
+    errorCode(() => assertBuyersHearInTime(evening.startsAt, after, now));
 
   it('wants a day for whoever has to come earlier', () => {
     expect(refusal(new Date(now.getTime() + 24 * 3_600_000 - 1))).toBe('event.moved_too_soon');
@@ -117,7 +118,9 @@ describe('assertInTime', () => {
   });
 
   it('lets an evening with rain begin two hours later', () => {
-    expect(errorCode(() => assertInTime(at(1, '13:00'), at(1, '15:00'), now))).toBe('no-error');
+    expect(errorCode(() => assertBuyersHearInTime(at(1, '13:00'), at(1, '15:00'), now))).toBe(
+      'no-error',
+    );
   });
 });
 

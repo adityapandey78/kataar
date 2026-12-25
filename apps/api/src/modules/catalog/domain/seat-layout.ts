@@ -1,9 +1,12 @@
+import { sumBy } from 'es-toolkit';
 import {
   MAX_SEATS_PER_ROW,
   MAX_VENUE_CAPACITY,
+  type Placement,
   SECTION_KIND,
   type Stage,
   VENUE_ERROR,
+  type VenueDetails,
 } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { PlannedSeat, RowSpec, SectionSpec } from '@/modules/catalog/types/domain.js';
@@ -11,20 +14,18 @@ import type { PlannedSeat, RowSpec, SectionSpec } from '@/modules/catalog/types/
 const normalizeName = (name: string) => name.trim().toLowerCase();
 
 /** Expands rows into individual seats, numbered from 1 within each row. */
-export const planSeats = (rows: RowSpec[]): PlannedSeat[] => {
-  return rows.flatMap((row) =>
+export const planSeats = (rows: RowSpec[]): PlannedSeat[] =>
+  rows.flatMap((row) =>
     Array.from({ length: row.seats }, (_, index) => ({
       rowLabel: row.label,
       seatNumber: index + 1,
     })),
   );
-};
 
-export const sectionCapacity = (section: SectionSpec): number => {
-  return section.kind === SECTION_KIND.RESERVED
-    ? section.rows.reduce((sum, row) => sum + row.seats, 0)
+export const sectionCapacity = (section: SectionSpec): number =>
+  section.kind === SECTION_KIND.RESERVED
+    ? sumBy(section.rows, ({ seats }) => seats)
     : section.capacity;
-};
 
 /** Checks a venue's sections, and its map if it has one, and returns its total capacity. */
 export const validateVenueLayout = (
@@ -51,7 +52,7 @@ export const validateVenueLayout = (
     validateSection(section);
   }
 
-  const capacity = sections.reduce((sum, section) => sum + sectionCapacity(section), 0);
+  const capacity = sumBy(sections, sectionCapacity);
   if (capacity > MAX_VENUE_CAPACITY) {
     throw new DomainError(
       VENUE_ERROR.TOO_LARGE,
@@ -62,13 +63,40 @@ export const validateVenueLayout = (
   return { capacity };
 };
 
+/** Puts the sections of a venue where `placedSections` says: all of them, or none for no map. */
+export const placeSections = (
+  sections: VenueDetails['sections'],
+  placedSections: { id: string; placement: Placement }[],
+  stage: Stage | null,
+): VenueDetails['sections'] => {
+  const placements = new Map(placedSections.map(({ id, placement }) => [id, placement]));
+  const venueSectionIds = new Set(sections.map(({ id }) => id));
+  const isOneTwice = placements.size < placedSections.length;
+  const isOneUnknown = placedSections.some(({ id }) => !venueSectionIds.has(id));
+  if (isOneTwice || isOneUnknown) {
+    throw new DomainError(
+      VENUE_ERROR.UNKNOWN_SECTION,
+      'Name each section of this venue once, and no others',
+    );
+  }
+  validateMap(
+    sections.map((section) => ({ ...section, placement: placements.get(section.id) })),
+    stage,
+  );
+  return sections.map((section) => ({
+    ...section,
+    placement: placements.get(section.id) ?? null,
+  }));
+};
+
 /** A map is optional, but half a map would hide sections from buyers. */
-export const validateMap = (sections: SectionSpec[], stage: Stage | undefined): void => {
-  const placed = sections.filter((section) => section.placement).length;
-  if (placed === 0 && !stage) {
+const validateMap = (sections: SectionSpec[], stage: Stage | null | undefined): void => {
+  const placedSections = sections.filter((section) => section.placement);
+  const hasNoMap = placedSections.length === 0 && !stage;
+  if (hasNoMap) {
     return;
   }
-  if (placed < sections.length) {
+  if (placedSections.length < sections.length) {
     throw new DomainError(VENUE_ERROR.MAP_INCOMPLETE, 'Place every section on the map, or none');
   }
   for (const section of sections) {
@@ -116,31 +144,34 @@ const validateSection = (section: SectionSpec): void => {
         );
       }
       return;
-    case SECTION_KIND.RESERVED: {
-      if (section.rows.length === 0) {
-        throw new DomainError(
-          VENUE_ERROR.SECTION_WITHOUT_ROWS,
-          `Reserved section "${section.name}" has no rows`,
-        );
-      }
-      const labels = new Set<string>();
-      for (const row of section.rows) {
-        const label = normalizeName(row.label);
-        if (labels.has(label)) {
-          throw new DomainError(
-            VENUE_ERROR.DUPLICATE_ROW,
-            `Row "${row.label}" appears twice in "${section.name}"`,
-          );
-        }
-        labels.add(label);
-        if (!Number.isInteger(row.seats) || row.seats < 1 || row.seats > MAX_SEATS_PER_ROW) {
-          throw new DomainError(
-            VENUE_ERROR.INVALID_ROW_SIZE,
-            `Row "${row.label}" in "${section.name}" needs 1 to ${MAX_SEATS_PER_ROW} seats`,
-          );
-        }
-      }
+    case SECTION_KIND.RESERVED:
+      validateRows(section.name, section.rows);
       return;
+  }
+};
+
+const validateRows = (sectionName: string, rows: RowSpec[]): void => {
+  if (rows.length === 0) {
+    throw new DomainError(
+      VENUE_ERROR.SECTION_WITHOUT_ROWS,
+      `Reserved section "${sectionName}" has no rows`,
+    );
+  }
+  const labels = new Set<string>();
+  for (const row of rows) {
+    const label = normalizeName(row.label);
+    if (labels.has(label)) {
+      throw new DomainError(
+        VENUE_ERROR.DUPLICATE_ROW,
+        `Row "${row.label}" appears twice in "${sectionName}"`,
+      );
+    }
+    labels.add(label);
+    if (!Number.isInteger(row.seats) || row.seats < 1 || row.seats > MAX_SEATS_PER_ROW) {
+      throw new DomainError(
+        VENUE_ERROR.INVALID_ROW_SIZE,
+        `Row "${row.label}" in "${sectionName}" needs 1 to ${MAX_SEATS_PER_ROW} seats`,
+      );
     }
   }
 };

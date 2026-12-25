@@ -1,4 +1,4 @@
-import { addHours, differenceInMilliseconds, max, min } from 'date-fns';
+import { addHours, addMilliseconds, differenceInMilliseconds, max, min } from 'date-fns';
 import {
   DAY_MS,
   endOf,
@@ -14,41 +14,49 @@ import {
   assertNotCancelled,
   assertNotStopped,
   assertPublished,
-} from '@/modules/catalog/domain/event-rules.js';
-import type { EventTimes, Movable, NewDate } from '@/modules/catalog/types/domain.js';
+} from '@/modules/catalog/domain/event-state.js';
+import type { EventTimes, MovableEvent, NewDate } from '@/modules/catalog/types/domain.js';
 
 /**
- * The times of an event that takes place at another time. All that hangs on the start goes along by as much: people who had two days to buy
+ * The times of an event that takes place at another time. All that hangs on the start moves by as much: people who had two days to buy
  * before have them again. Only the opening of sales stays, which has been announced as a time of its own.
  */
-export const timesAfterMove = (event: EventTimes, to: NewDate, now: Date): EventTimes => {
-  const movedByMs = differenceInMilliseconds(to.startsAt, event.startsAt);
-  const shift = (date: Date | null) => shiftDate(date, movedByMs);
-  const times = {
-    startsAt: to.startsAt,
-    endsAt: to.endsAt ?? shift(event.endsAt),
-    doorsAt: to.doorsAt === undefined ? shift(event.doorsAt) : to.doorsAt,
-    salesOpenAt: event.salesOpenAt,
-  };
-  if (event.salesEndAt === null) {
-    return { ...times, salesEndAt: null };
-  }
-  if (isSameMoment(event.salesEndAt, event.endsAt)) {
-    return { ...times, salesEndAt: times.endsAt };
-  }
-  const salesEndAt = min([shift(event.salesEndAt)!, endOf(times)]);
-  // Moved to an earlier day, it may have passed. Then sales have ended, and not before they opened
-  return { ...times, salesEndAt: max([salesEndAt, now]) };
+export const timesAfterMove = (event: EventTimes, newDate: NewDate, now: Date): EventTimes => {
+  const { startsAt } = newDate;
+  const movedByMs = differenceInMilliseconds(startsAt, event.startsAt);
+  const endsAt = newDate.endsAt ?? shiftDate(event.endsAt, movedByMs);
+  const doorsAt =
+    newDate.doorsAt === undefined ? shiftDate(event.doorsAt, movedByMs) : newDate.doorsAt;
+  const salesEndAt = salesEndAfterMove(event, { startsAt, endsAt }, now);
+  return { startsAt, endsAt, doorsAt, salesOpenAt: event.salesOpenAt, salesEndAt };
 };
 
-export const isSameDate = (one: EventTimes, other: EventTimes): boolean =>
-  isSameMoment(one.startsAt, other.startsAt) &&
-  isSameMoment(one.endsAt, other.endsAt) &&
-  isSameMoment(one.doorsAt, other.doorsAt);
+const salesEndAfterMove = (
+  before: EventTimes,
+  after: Pick<EventTimes, 'startsAt' | 'endsAt'>,
+  now: Date,
+): Date | null => {
+  if (before.salesEndAt === null) {
+    return null;
+  }
+  const didSellUntilEnd = isSameMoment(before.salesEndAt, before.endsAt);
+  if (didSellUntilEnd) {
+    return after.endsAt;
+  }
+  const movedByMs = differenceInMilliseconds(after.startsAt, before.startsAt);
+  const salesEndAt = min([addMilliseconds(before.salesEndAt, movedByMs), endOf(after)]);
+  // Moved to an earlier day, it may have passed. Then sales end now, and not before they opened
+  return max([salesEndAt, now]);
+};
+
+export const isSameDate = (times: EventTimes, other: EventTimes): boolean =>
+  isSameMoment(times.startsAt, other.startsAt) &&
+  isSameMoment(times.endsAt, other.endsAt) &&
+  isSameMoment(times.doorsAt, other.doorsAt);
 
 /** Every buyer is written to, and may give the tickets back. A draft has no buyers, and is changed like any other draft. */
 export const assertCanMove = (
-  { status, cancelledAt, stoppedBecause, isPass, startsAt }: Movable,
+  { status, cancelledAt, stoppedBecause, isPass, startsAt }: MovableEvent,
   now: Date,
 ): void => {
   if (isPass) {
@@ -68,8 +76,8 @@ export const assertCanMove = (
   }
 };
 
-/** Of a new end alone nobody is written to, so it has its own rule (`assertEndIsOpen`). */
-export const assertMoves = (before: Date, after: Date): void => {
+/** Of a new end alone nobody is written to, so it has its own rule (`assertCanChangeEnd`). */
+export const assertStartChanges = (before: Date, after: Date): void => {
   if (isSameMoment(before, after)) {
     throw new DomainError(
       EVENT_ERROR.SAME_START,
@@ -79,7 +87,7 @@ export const assertMoves = (before: Date, after: Date): void => {
 };
 
 /** Whoever would find out too late has no time to give the ticket back either: that ends with the new start. */
-export const assertInTime = (before: Date, after: Date, now: Date): void => {
+export const assertBuyersHearInTime = (before: Date, after: Date, now: Date): void => {
   if (after < before && after < addHours(now, MOVE_NOTICE_HOURS)) {
     throw new DomainError(
       EVENT_ERROR.MOVED_TOO_SOON,
@@ -88,10 +96,10 @@ export const assertInTime = (before: Date, after: Date, now: Date): void => {
   }
 };
 
-/** `moves` are its latest ones, the last first. */
+/** `moves`: its latest ones, the last first. */
 export const assertNotMovedTooOften = (moves: { movedAt: Date }[], now: Date): void => {
-  const oldest = moves[MAX_MOVES_A_DAY - 1];
-  const againAt = oldest && addHours(oldest.movedAt, 24);
+  const oldestOfAllowed = moves[MAX_MOVES_A_DAY - 1];
+  const againAt = oldestOfAllowed && addHours(oldestOfAllowed.movedAt, 24);
   if (againAt && now < againAt) {
     throw new ConflictError(
       EVENT_ERROR.MOVED_TOO_OFTEN,
@@ -105,25 +113,27 @@ export const assertNotMovedTooOften = (moves: { movedAt: Date }[], now: Date): v
  * The times of a pass for all dates once one of them has moved: from the first to the last, as before. It only grows. Its buyers paid for all
  * of it, so its money never leaves sooner than they were told.
  */
-export const extendPassTimes = (pass: EventTimes, date: EventTimes): EventTimes => {
-  const startsAt = min([pass.startsAt, date.startsAt]);
-  const overAt = max([endOf(pass), endOf(date)]);
+export const extendPassTimes = (pass: EventTimes, movedDate: EventTimes): EventTimes => {
+  const startsAt = min([pass.startsAt, movedDate.startsAt]);
+  const overAt = max([endOf(pass), endOf(movedDate)]);
   const endsAt = overAt > startsAt ? overAt : null;
   const { salesOpenAt } = pass;
-  if (
-    (salesOpenAt && salesOpenAt >= startsAt) ||
-    differenceInMilliseconds(overAt, startsAt) > MAX_EVENT_DAYS * DAY_MS
-  ) {
+
+  const wouldOpenTooLate = salesOpenAt !== null && salesOpenAt >= startsAt;
+  const isTooLong = differenceInMilliseconds(overAt, startsAt) > MAX_EVENT_DAYS * DAY_MS;
+  if (wouldOpenTooLate || isTooLong) {
     throw new DomainError(
       SERIES_ERROR.PASS_CANNOT_FOLLOW,
       'The pass for all dates would have to reach this one, and it cannot: its sales would open after its first date, or it would be longer than a year. Choose a day closer to the other dates.',
     );
   }
+
+  const didSellUntilEnd = isSameMoment(pass.salesEndAt, pass.endsAt);
   return {
     startsAt,
     endsAt,
     doorsAt: shiftDate(pass.doorsAt, differenceInMilliseconds(startsAt, pass.startsAt)),
     salesOpenAt,
-    salesEndAt: isSameMoment(pass.salesEndAt, pass.endsAt) ? endsAt : pass.salesEndAt,
+    salesEndAt: didSellUntilEnd ? endsAt : pass.salesEndAt,
   };
 };

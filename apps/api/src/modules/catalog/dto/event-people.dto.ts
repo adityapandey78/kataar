@@ -55,7 +55,7 @@ export class PerformerDto {
 }
 
 export class SponsorDto extends PerformerDto {
-  /** Their page. Kataar links to it and never opens it. */
+  /** Kataar links to it and never opens it. */
   @IsOptional()
   @MaxLength(MAX_WEB_ADDRESS)
   @IsWebAddress()

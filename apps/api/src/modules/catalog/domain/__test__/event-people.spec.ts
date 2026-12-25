@@ -3,6 +3,7 @@ import {
   normalizeName,
   assertNamesDiffer,
   assignIds,
+  findLeavers,
 } from '@/modules/catalog/domain/event-people.js';
 
 describe("the ids of an event's people", () => {
@@ -71,5 +72,30 @@ describe('assertNamesDiffer', () => {
     expect(() => assertNamesDiffer([{ name: 'Meera' }, { name: 'MEERA' }])).toThrow(
       expect.objectContaining({ code: 'event.name_twice', details: { name: 'MEERA' } }),
     );
+  });
+});
+
+const person = (eventId: string, id: string, name: string) => ({ eventId, id, name });
+
+describe('findLeavers', () => {
+  const onFirst = [person('first', 'a', 'Arjun Rao'), person('first', 'm', 'Meera')];
+
+  it('finds whoever is not in the new list, on each event', () => {
+    const saved = [...onFirst, person('second', 'a', 'Arjun Rao')];
+    expect(findLeavers(saved, [person('first', 'm', 'Meera')], onFirst)).toEqual([
+      { eventId: 'first', id: 'a', isGone: true },
+      { eventId: 'second', id: 'a', isGone: true },
+    ]);
+  });
+
+  it('takes a new name for a corrected one, unless another date had somebody else there', () => {
+    const saved = [...onFirst, person('second', 'a', 'Arjun Rao'), person('second', 'm', 'Tara')];
+    const next = ['first', 'second'].flatMap((eventId) => [
+      person(eventId, 'a', 'Arjun Rao Trio'),
+      person(eventId, 'm', 'Meera'),
+    ]);
+    expect(findLeavers(saved, next, onFirst)).toEqual([
+      { eventId: 'second', id: 'm', isGone: false },
+    ]);
   });
 });

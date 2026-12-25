@@ -37,6 +37,7 @@ import { VisitDto } from '@/modules/catalog/dto/visit.dto.js';
 import { BatchesService } from '@/modules/catalog/services/batches.service.js';
 import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
+import { EventSalesService } from '@/modules/catalog/services/event-sales.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 import { MovesService } from '@/modules/catalog/services/moves.service.js';
@@ -47,6 +48,7 @@ import { PeopleService } from '@/modules/catalog/services/people.service.js';
 export class EventsController {
   constructor(
     private readonly events: EventsService,
+    private readonly sales: EventSalesService,
     private readonly details: DetailsService,
     private readonly videos: EventVideosService,
     private readonly people: PeopleService,
@@ -103,7 +105,7 @@ export class EventsController {
     @Query() { dates }: WhichDatesDto,
     @Body() body?: PublishEventDto,
   ) {
-    return this.events.publish(principal, id, body?.version, dates);
+    return this.sales.publish(principal, id, body?.version, dates);
   }
 
   @Post(':id/close')
@@ -113,7 +115,7 @@ export class EventsController {
     @Param('id', UuidPipe) id: string,
     @Query() { dates }: WhichDatesDto,
   ) {
-    return this.events.setSales(principal, id, EVENT_STATUS.CLOSED, dates);
+    return this.sales.setSales(principal, id, EVENT_STATUS.CLOSED, dates);
   }
 
   @Post(':id/reopen')
@@ -123,7 +125,7 @@ export class EventsController {
     @Param('id', UuidPipe) id: string,
     @Query() { dates }: WhichDatesDto,
   ) {
-    return this.events.setSales(principal, id, EVENT_STATUS.ON_SALE, dates);
+    return this.sales.setSales(principal, id, EVENT_STATUS.ON_SALE, dates);
   }
 
   /** For good, and only this one date of a series. The refunds go on in the background: `GET :id/cancellation` tells how far they are. */
@@ -151,7 +153,7 @@ export class EventsController {
     @Query() { dates }: WhichDatesDto,
     @Body() body: ChangeOpeningDto,
   ) {
-    return this.events.changeOpening(principal, id, body, dates);
+    return this.sales.changeOpening(principal, id, body, dates);
   }
 
   /** Those that have not opened. */
@@ -183,7 +185,7 @@ export class EventsController {
     @Query() { dates }: WhichDatesDto,
     @Body() body: ChangeDescriptionDto,
   ) {
-    return this.details.describe(principal, id, body.description, dates);
+    return this.details.changeDescription(principal, id, body.description, dates);
   }
 
   @Put(':id/poster')

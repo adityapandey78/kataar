@@ -43,7 +43,7 @@ import { Trim } from '@/common/validation/trim.js';
 import { PerformerDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { VisitDto } from '@/modules/catalog/dto/visit.dto.js';
 
-// Shape and size limits only. Business rules (pricing every section, currencies, settings ranges) live in domain/event-rules.ts.
+// Shape and size limits only. Business rules (pricing every section, currencies, settings ranges) live in domain (event-sections, event-settings, event-kind).
 
 export class BatchDto {
   @Trim()
@@ -231,7 +231,6 @@ export class EventDto extends VisitDto {
   @IsBoolean()
   endIsGuess?: boolean;
 
-  /** When people may come in. */
   @IsOptional()
   @IsMoment()
   doorsAt?: string;

@@ -11,12 +11,16 @@ import {
 } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import { shiftDate } from '@/common/helpers/dates.js';
-import type { AssertHasDates, EventTimes, SharedSection } from '@/modules/catalog/types/domain.js';
+import type {
+  AssertIsInSeries,
+  EventTimes,
+  SharedSection,
+} from '@/modules/catalog/types/domain.js';
 
 /** Places that are put on sale in one go. ponytail: a row for each seat, all in one transaction, which takes some seconds; a job of the worker when an organizer has more. */
-export const MOST_SEATS_AT_ONCE = 200_000;
+export const MAX_SEATS_AT_ONCE = 200_000;
 
-/** `starts` are those of all coming dates, the new ones among them. */
+/** `starts`: when each coming date begins, the new ones among them. */
 export const assertDatesFit = (starts: Date[]): void => {
   if (starts.length > MAX_SERIES_DATES) {
     throw new DomainError(
@@ -32,8 +36,8 @@ export const assertDatesFit = (starts: Date[]): void => {
   }
 };
 
-export const assertFitInOneGo = (seats: number, dates: number): void => {
-  if (dates > 1 && seats > MOST_SEATS_AT_ONCE) {
+export const assertNotTooManySeats = (seats: number, dates: number): void => {
+  if (dates > 1 && seats > MAX_SEATS_AT_ONCE) {
     throw new DomainError(
       SERIES_ERROR.TOO_MANY_SEATS,
       `These ${dates} dates have ${seats.toLocaleString('en-IN')} seats together, which is too many for one go. Put them on sale one by one.`,
@@ -41,7 +45,7 @@ export const assertFitInOneGo = (seats: number, dates: number): void => {
   }
 };
 
-export const assertHasDates: AssertHasDates = (event) => {
+export const assertIsInSeries: AssertIsInSeries = (event) => {
   if (event.seriesId === null) {
     throw new DomainError(
       SERIES_ERROR.PASS_WITHOUT_DATES,
@@ -61,26 +65,31 @@ export const assertIsDate = (event: { isPass: boolean }): void => {
 
 /** Whoever has a pass comes on every date, so each date and the passes are in the venue together. */
 export const assertPassFits = (sections: SharedSection[]): void => {
-  const full = sections.find(({ capacity, ofPasses, ofDate }) => ofPasses + ofDate > capacity);
-  if (!full) {
-    return;
-  }
-  const { name, capacity, ofPasses, ofDate } = full;
-  const why =
-    ofDate >= capacity
-      ? `${formatPlaces(capacity)}, and the dates sell all of them, so none is left for a pass`
-      : `${formatPlaces(capacity)}. A date sells ${ofDate.toLocaleString('en-IN')} of them and the pass ${ofPasses.toLocaleString('en-IN')}, which is too many together`;
-  throw new DomainError(
-    SERIES_ERROR.PASS_TOO_BIG,
-    `${name} has ${why}. Sell fewer places on the dates or with the pass.`,
+  const fullSection = sections.find(
+    ({ capacity, placesForPasses, placesForDate }) => placesForPasses + placesForDate > capacity,
   );
+  if (fullSection) {
+    throw new DomainError(
+      SERIES_ERROR.PASS_TOO_BIG,
+      `${fullSection.name} has ${explainWhyPassIsTooBig(fullSection)}. Sell fewer places on the dates or with the pass.`,
+    );
+  }
 };
 
-const formatPlaces = (places: number) => `${places.toLocaleString('en-IN')} places`;
+const explainWhyPassIsTooBig = ({ capacity, placesForPasses, placesForDate }: SharedSection) => {
+  if (placesForDate >= capacity) {
+    return `${formatCount(capacity)} places, and the dates sell all of them, so none is left for a pass`;
+  }
+  return `${formatCount(capacity)} places. A date sells ${formatCount(placesForDate)} of them and the pass ${formatCount(placesForPasses)}, which is too many together`;
+};
+
+const formatCount = (places: number) => places.toLocaleString('en-IN');
 
 /** Nobody can come with a pass once its last date is off. */
-export const assertPassGoesFirst = (beside: { id: string; isPass: boolean }[]): void => {
-  const passId = passToCancelFirst(beside);
+export const assertPassIsCancelledFirst = (
+  othersOfSeries: { id: string; isPass: boolean }[],
+): void => {
+  const passId = passToCancelFirst(othersOfSeries);
   if (passId !== null) {
     throw new ConflictError(
       SERIES_ERROR.CANCEL_PASS_FIRST,
@@ -91,11 +100,12 @@ export const assertPassGoesFirst = (beside: { id: string; isPass: boolean }[]): 
 };
 
 /** The one that ends last: a pass is over with its last date, also when nobody said when it ends. */
-export const lastToEnd = <T extends Pick<EventTimes, 'startsAt' | 'endsAt'>>(all: [T, ...T[]]): T =>
-  maxBy(all, (event) => endOf(event).getTime())!;
+export const findLastToEnd = <T extends Pick<EventTimes, 'startsAt' | 'endsAt'>>(
+  events: [T, ...T[]],
+): T => maxBy(events, (event) => endOf(event).getTime())!;
 
-/** `others` are what else its series has and is not cancelled, drafts too. */
-export const assertPassKeepsDates = (
+/** `others`: what else its series has and is not cancelled, drafts too. */
+export const assertPassKeepsADate = (
   event: { isPass: boolean },
   others: { isPass: boolean }[],
 ): void => {
@@ -107,53 +117,48 @@ export const assertPassKeepsDates = (
   }
 };
 
-const sinceMidnight = (at: Date) => at.getTime() % DAY_MS;
-/** At the same time of day, whichever day it is. */
-export const isSameTime = (
-  one: Pick<EventTimes, 'startsAt'>,
+/** Whichever day each of them is on. */
+export const isSameTimeOfDay = (
+  event: Pick<EventTimes, 'startsAt'>,
   other: Pick<EventTimes, 'startsAt'>,
-) => sinceMidnight(one.startsAt) === sinceMidnight(other.startsAt);
-/** Of the calendar at the venue. Between 11 pm and 1 am there is none: that is the same night. */
-const daysBetween = (one: Date, other: Date, timezone: string): number => {
-  const between = (day: (at: Date) => string) =>
-    Math.round((Date.parse(day(other)) - Date.parse(day(one))) / DAY_MS);
-  const dayOf = (at: Date) => daysOf({ startsAt: at }, timezone).first;
-  const nightOf = (at: Date) => dayOf(subHours(at, NIGHT_ENDS_HOUR));
-  return between(nightOf) === 0 ? 0 : between(dayOf);
-};
+): boolean => event.startsAt.getTime() % DAY_MS === other.startsAt.getTime() % DAY_MS;
 
 /**
- * The times of another date of a series, after one of them has changed for all. Each keeps its day. What began at the same time of day
- * goes along with the new time, end and doors: a trek at six is at seven now. An afternoon show stays where it is.
+ * The new times of `date`, another date of a series, after one has changed from `before` to `after` for all of them. Each keeps its day. A date that began at the same time
+ * of day takes over the new start, end and doors: a trek at six is at seven now. An afternoon show stays where it is.
  * ponytail: a day has 24 hours here. Where clocks are changed, dates on both sides of that night do not go along. India has no such night.
  */
 export const shiftWithSeries = (
-  other: EventTimes,
+  date: EventTimes,
   before: EventTimes,
   after: EventTimes,
   timezone: string,
 ): EventTimes => {
-  if (!isSameTime(other, before)) {
-    return {
-      startsAt: other.startsAt,
-      endsAt: other.endsAt,
-      doorsAt: other.doorsAt,
-      salesOpenAt: after.salesOpenAt,
-      salesEndAt: other.salesEndAt,
-    };
+  if (!isSameTimeOfDay(date, before)) {
+    const { startsAt, endsAt, doorsAt, salesEndAt } = date;
+    return { startsAt, endsAt, doorsAt, salesOpenAt: after.salesOpenAt, salesEndAt };
   }
-  // A date that goes to another day takes only its new time to the others
-  const newTimeOfDayMs =
+  // When the changed date goes to another day, the others take over only its new time
+  const timeOfDayChangeMs =
     differenceInMilliseconds(after.startsAt, before.startsAt) -
-    daysBetween(before.startsAt, after.startsAt, timezone) * DAY_MS;
-  const startsAt = addMilliseconds(other.startsAt, newTimeOfDayMs);
+    countDaysBetween(before.startsAt, after.startsAt, timezone) * DAY_MS;
+  const startsAt = addMilliseconds(date.startsAt, timeOfDayChangeMs);
   const daysApartMs = differenceInMilliseconds(startsAt, after.startsAt);
-  const shift = (date: Date | null) => shiftDate(date, daysApartMs);
   return {
     startsAt,
-    endsAt: shift(after.endsAt),
-    doorsAt: shift(after.doorsAt),
+    endsAt: shiftDate(after.endsAt, daysApartMs),
+    doorsAt: shiftDate(after.doorsAt, daysApartMs),
     salesOpenAt: after.salesOpenAt,
-    salesEndAt: shift(after.salesEndAt),
+    salesEndAt: shiftDate(after.salesEndAt, daysApartMs),
   };
+};
+
+/** By the calendar at the venue. Between 11 pm and 1 am there is none: that is the same night. */
+const countDaysBetween = (from: Date, to: Date, timezone: string): number => {
+  const dayOf = (moment: Date) => daysOf({ startsAt: moment }, timezone).first;
+  const nightOf = (moment: Date) => dayOf(subHours(moment, NIGHT_ENDS_HOUR));
+  if (nightOf(from) === nightOf(to)) {
+    return 0;
+  }
+  return Math.round((Date.parse(dayOf(to)) - Date.parse(dayOf(from))) / DAY_MS);
 };

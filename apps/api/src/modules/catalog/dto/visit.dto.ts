@@ -54,7 +54,6 @@ export class VisitDto implements Partial<Visit> {
   @Things()
   notIncluded?: string[];
 
-  /** What people should bring. */
   @Things()
   bring?: string[];
 

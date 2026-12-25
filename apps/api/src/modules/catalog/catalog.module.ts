@@ -4,6 +4,7 @@ import { VenuesController } from '@/modules/catalog/controllers/venues.controlle
 import { BatchesService } from '@/modules/catalog/services/batches.service.js';
 import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
+import { EventSalesService } from '@/modules/catalog/services/event-sales.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
@@ -36,6 +37,7 @@ import { TrustModule } from '@/modules/trust/trust.module.js';
     EventVideosService,
     PeopleService,
     EventsService,
+    EventSalesService,
     BatchesService,
     DetailsService,
     CancellationsService,

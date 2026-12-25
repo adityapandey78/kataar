@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { BatchChange, TicketBatch } from '@kataar/shared';
 import {
   assertBatchesFit,
-  assertBatchesFollow,
-  assertFewerThanPlaces,
+  assertBatchesFitNewSalesEnd,
+  assertPlacesLeftForLastBatch,
   validateBatches,
 } from '@/modules/catalog/domain/batches.js';
 import { errorCode } from '@test/unit/domain-error.js';
@@ -97,7 +97,7 @@ it.each<[number | null, string]>([
 ])('leaves something of 100 places for the last batch: %s are asked for', (quantity, code) => {
   expect(
     errorCode(() =>
-      assertFewerThanPlaces(
+      assertPlacesLeftForLastBatch(
         { name: 'Floor', sectionIds: ['a', 'b'] },
         [early({ quantity }), rest()],
         ['a', 'b', 'c'].map((id) => ({ id, capacity: 60 })),
@@ -110,7 +110,7 @@ it.each<[number | null, string]>([
 describe('batches of an event whose sales end earlier than they did', () => {
   const follow = (unopened: TicketBatch[], now = day(1)) =>
     errorCode(() =>
-      assertBatchesFollow(
+      assertBatchesFitNewSalesEnd(
         unopened.map((one) => ({ ...one, ticketType: 'Floor' })),
         { salesEndAt: day(9), isPass: false },
         now,
