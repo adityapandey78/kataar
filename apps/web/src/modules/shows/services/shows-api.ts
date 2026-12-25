@@ -1,6 +1,7 @@
-import type { EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, VenueDetails, VenueList } from '@kataar/shared';
+import type { AddedDates, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList } from '@kataar/shared';
 import { api, ApiError } from '@/common/services/api';
 import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
+import type { DateTimes } from '@/modules/shows/helpers/form-times';
 import { type PlaceForm, toPlaceBody } from '@/modules/shows/helpers/place-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
@@ -9,7 +10,12 @@ export type Venue = Json<VenueList>['venues'][number];
 export type VenueWithMap = Json<VenueDetails>;
 export type Setup = Json<EventSetup>;
 
+/** 'coming': also for every other date of its series that is still to come and that the change fits. */
+export type WhichDates = 'coming' | undefined;
+
 const pathOf = (eventId: string) => `/v1/events/${encodeURIComponent(eventId)}`;
+/** What is changed about an event, for one date or for all that are coming. */
+const partOf = (eventId: string, part: string, which?: WhichDates) => `${pathOf(eventId)}${part}${which ? `?dates=${which}` : ''}`;
 
 /** Whoever asks again because an answer was lost is refused for what the first try has done. That is what they wanted, and no failure, unless sales were closed since. */
 const unlessOnSale = (eventId: string, code: string) => async (error: unknown) => {
@@ -17,45 +23,50 @@ const unlessOnSale = (eventId: string, code: string) => async (error: unknown) =
 };
 
 /** With a `version`, only while the event is still as it was then. */
-export const publishShow = (eventId: string, version?: string) => api('POST', `${pathOf(eventId)}/publish`, { version }).catch(unlessOnSale(eventId, 'event.not_draft'));
+export const publishShow = (eventId: string, version?: string, which?: WhichDates) => api('POST', partOf(eventId, '/publish', which), { version }).catch(unlessOnSale(eventId, 'event.not_draft'));
 export const createShow = (body: EventBody) => api<Setup>('POST', '/v1/events', body);
 /** Drafts only. What is left out goes back to its default, so the body is always whole. */
-export const changeShow = ({ id, version }: Pick<Setup, 'id' | 'version'>, body: EventBody) => api<Setup>('PUT', pathOf(id), { ...body, version });
+export const changeShow = ({ id, version }: Pick<Setup, 'id' | 'version'>, body: EventBody, which?: WhichDates) => api<Setup>('PUT', partOf(id, '', which), { ...body, version });
 /** Holds that were placed before can still be paid for. */
-export const closeSales = (eventId: string) => api('POST', `${pathOf(eventId)}/close`);
-export const reopenSales = (eventId: string) => api('POST', `${pathOf(eventId)}/reopen`);
+export const closeSales = (eventId: string, which?: WhichDates) => api('POST', partOf(eventId, '/close', which));
+export const reopenSales = (eventId: string, which?: WhichDates) => api('POST', partOf(eventId, '/reopen', which));
 /** Also for an event on sale. Empty words take it away. */
-export const changeDescription = (eventId: string, words: string) => api('PUT', `${pathOf(eventId)}/description`, { description: words.trim() || null });
+export const changeDescription = (eventId: string, words: string, which?: WhichDates) => api('PUT', partOf(eventId, '/description', which), { description: words.trim() || null });
 /** Also for an event on sale. Without a picture we draw one. */
-export const changePoster = (eventId: string, pictureId: string | null) => api('PUT', `${pathOf(eventId)}/poster`, { pictureId });
+export const changePoster = (eventId: string, pictureId: string | null, which?: WhichDates) => api('PUT', partOf(eventId, '/poster', which), { pictureId });
 /** Until sales have opened. Without a time: now. */
-export function changeOpening(eventId: string, opening: { salesOpenAt: string | null; waitingRoom: boolean }): Promise<unknown> {
-  const changed = api('PUT', `${pathOf(eventId)}/opening`, opening);
+export function changeOpening(eventId: string, opening: { salesOpenAt: string | null; waitingRoom: boolean }, which?: WhichDates): Promise<unknown> {
+  const changed = api('PUT', partOf(eventId, '/opening', which), opening);
   return opening.salesOpenAt === null ? changed.catch(unlessOnSale(eventId, 'event.sales_opened')) : changed;
 }
-export const changeType = (eventId: string, kind: KindBody) => api('PUT', `${pathOf(eventId)}/type`, kind);
+export const changeType = (eventId: string, kind: KindBody, which?: WhichDates) => api('PUT', partOf(eventId, '/type', which), kind);
 /** Also for an event on sale. */
-export const changeRules = (eventId: string, rules: RulesForm) => api('PUT', `${pathOf(eventId)}/rules`, rulesBody(rules));
+export const changeRules = (eventId: string, rules: RulesForm, which?: WhichDates) => api('PUT', partOf(eventId, '/rules', which), rulesBody(rules));
 const changedMeanwhile = () => new ApiError(409, 'event.changed', 'Somebody has changed this event meanwhile. This is how it is now.');
 /** Once, also for an event on sale. The same again says that a guess was right. `seen` is what was on the page: a guess moves with the start, and so does what is meant by a time. */
-export async function sayEnd(eventId: string, seen: Pick<Setup, 'startsAt' | 'endsAt'>, endsAt: string): Promise<void> {
+export async function sayEnd(eventId: string, seen: Pick<Setup, 'startsAt' | 'endsAt'>, endsAt: string, which?: WhichDates): Promise<void> {
   const now = await fetchSetup(eventId);
   if (now.startsAt !== seen.startsAt || now.endsAt !== seen.endsAt) throw changedMeanwhile();
-  await api('PUT', `${pathOf(eventId)}/end`, { endsAt });
+  await api('PUT', partOf(eventId, '/end', which), { endsAt });
 }
 /** With the languages and terms as they are by now, because they are saved together. */
-export async function sayAllAges(eventId: string): Promise<void> {
+export async function sayAllAges(eventId: string, which?: WhichDates): Promise<void> {
   const now = await fetchSetup(eventId);
   if (now.minAge !== null) throw changedMeanwhile();
-  await changeRules(eventId, { ...rulesOf(now), allAges: true });
+  await changeRules(eventId, { ...rulesOf(now), allAges: true }, which);
 }
 /** Also for an event on sale. */
-export const changeExplore = (eventId: string, onExplore: boolean) => api('PUT', `${pathOf(eventId)}/explore`, { onExplore });
+export const changeExplore = (eventId: string, onExplore: boolean, which?: WhichDates) => api('PUT', partOf(eventId, '/explore', which), { onExplore });
 export const fetchRoom = (eventId: string) => api<RoomFigures>('GET', `${pathOf(eventId)}/room`);
 export const fetchFairness = (eventId: string) => api<Json<FairnessReport>>('GET', `${pathOf(eventId)}/fairness`);
 /** Null while Explore does not show it. */
 export const fetchPlace = (eventId: string) => api<Json<ExploreAnswer>>('GET', `${pathOf(eventId)}/explore`).then(({ place }) => place);
 export const fetchSetup = (eventId: string) => api<Setup>('GET', pathOf(eventId));
+
+/** Every date of an event and its passes, drafts too. One with a single date is there by itself. */
+export const fetchDates = (eventId: string) => api<Json<ShowDates>>('GET', `${pathOf(eventId)}/dates`);
+/** Drafts like the event, at other times. */
+export const addDates = (eventId: string, dates: DateTimes[]) => api<Json<AddedDates>>('POST', `${pathOf(eventId)}/dates`, { dates });
 
 export const fetchVenues = () => api<Json<VenueList>>('GET', '/v1/venues').then(({ venues }) => venues);
 export const fetchVenue = (venueId: string) => api<VenueWithMap>('GET', `/v1/venues/${encodeURIComponent(venueId)}`);

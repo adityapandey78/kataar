@@ -10,6 +10,8 @@ export interface DemoShow {
   suggestedType?: string;
   description: string;
   startsAt: string;
+  /** Its other dates, each with places of its own. */
+  moreDates?: string[];
   /** From the start to the end, on every day it runs: three unless it says. */
   hours?: number;
   /** On one ticket. One unless it says. */
@@ -210,7 +212,15 @@ export const THIRD_BELL_SHOWS: DemoShow[] = [
   },
 ];
 
+/** The same day and time in each of the weeks after this one. */
+const weeklyAfter = (first: string, weeks: number) => Array.from({ length: weeks }, (_, week) => new Date(Date.parse(first) + (week + 1) * 7 * 86_400_000).toISOString());
+const SATURDAY = nextWeekend(6, 6);
+
 export const SLOW_HANDS_SHOWS: DemoShow[] = [
+  {
+    name: 'Fog Fort Trek', type: 'treks', venueName: 'Fog Fort Base Village', city: 'Lonavala', startsAt: SATURDAY, moreDates: weeklyAfter(SATURDAY, 11), hours: 8, venue: standingRoom(30, 149_900), groupsSold: 0, orders: { tickets: 12, each: 3 },
+    description: 'Up through the clouds to an old fort and back before the evening. Tea at the top, lunch in the village. Easy enough for a first trek.',
+  },
   {
     name: 'Block Print in a Morning', type: 'art-and-craft', venueName: 'Indigo Yard', city: 'Jaipur', startsAt: nextWeekend(7, 10), venue: standingRoom(24, 180_000), groupsSold: 0, orders: { tickets: 8, each: 2 },
     description: 'Carve a small block, mix your own indigo and print two metres of cotton to take home. No experience needed.',

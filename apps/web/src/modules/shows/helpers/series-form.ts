@@ -58,7 +58,8 @@ const pattern = (form: DatesForm): Slot[] => daysOfPattern(form).flatMap((day) =
 export const datesOf = (form: DatesForm): Slot[] => [...new Set([...pattern(form).filter((slot) => !form.without.includes(slot)), ...form.extra])].toSorted();
 
 export const takeOut = ({ without, extra }: DatesForm, slot: Slot) => ({ without: [...without, slot], extra: extra.filter((one) => one !== slot) });
-export const putIn = ({ without, extra }: DatesForm, slot: Slot) => ({ without: without.filter((one) => one !== slot), extra: [...extra, slot] });
+/** Also takes a date back in that was taken out. */
+export const putIn = (form: DatesForm, slot: Slot) => ({ without: form.without.filter((one) => one !== slot), extra: pattern(form).includes(slot) ? form.extra : [...form.extra, slot] });
 
 /** `nth` 0 is the first start time. Dates that were taken out or added at the old time go along, or they would be back at the new one. */
 export function withTime({ time, moreTimes, without, extra }: DatesForm, nth: number, to: string) {

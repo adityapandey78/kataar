@@ -15,7 +15,8 @@ import { orNull } from '@/common/services/api';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { CURRENCY, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
 import { EventWizard, HEADINGS, WizardPage } from '@/modules/shows/pages/event-wizard';
-import { fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
+import { comingDrafts } from '@/modules/shows/helpers/dates';
+import { fetchDates, fetchSetup, fetchVenues } from '@/modules/shows/services/shows-api';
 
 export function EditPage({ eventId }: { eventId: string }) {
   return useAccount().can('catalog.write') ? <Edit eventId={eventId} /> : <NoAccess cannot="change events" />;
@@ -24,8 +25,8 @@ export function EditPage({ eventId }: { eventId: string }) {
 function Edit({ eventId }: { eventId: string }) {
   const { data, error, reload } = useLoaded(
     useCallback(async () => {
-      const [setup, venues] = await Promise.all([orNull(fetchSetup(eventId)), fetchVenues()]);
-      return { setup, venues };
+      const [setup, venues, dates] = await Promise.all([orNull(fetchSetup(eventId)), fetchVenues(), orNull(fetchDates(eventId))]);
+      return { setup, venues, drafts: setup && dates ? comingDrafts(setup, dates) : 1 };
     }, [eventId]),
   );
   if (!data) {
@@ -37,7 +38,7 @@ function Edit({ eventId }: { eventId: string }) {
       </Blank>
     );
   }
-  const { setup, venues } = data;
+  const { setup, venues, drafts } = data;
   if (!setup) {
     return (
       <Page>
@@ -62,7 +63,7 @@ function Edit({ eventId }: { eventId: string }) {
     );
   }
   const initial = fromSetup(setup, venues.find(({ id }) => id === setup.venueId) ?? null);
-  return <Draft key={eventId} title={`Change ${setup.name}`} {...{ draft: setup, venues, initial }} />;
+  return <Draft key={eventId} title={`Change ${setup.name}`} {...{ draft: setup, drafts, venues, initial }} />;
 }
 
 const BlankTitle = () => (
@@ -88,7 +89,7 @@ function Blank({ eventId, title, children }: { eventId: string; title: ReactNode
 }
 
 /** Everything is there before the form opens, so the venues cannot fail on their own. */
-const Draft = (props: Pick<Parameters<typeof EventWizard>[0], 'title' | 'draft' | 'venues' | 'initial'>) => <EventWizard {...props} venuesError={null} onRetryVenues={() => undefined} />;
+const Draft = (props: Pick<Parameters<typeof EventWizard>[0], 'title' | 'draft' | 'drafts' | 'venues' | 'initial'>) => <EventWizard {...props} venuesError={null} onRetryVenues={() => undefined} />;
 
 const Refused = ({ title, children, href, link }: { title: string; children: string; href: string; link: string }) => (
   <Page>

@@ -81,7 +81,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `/v1/auth/*` | public / session | Sign-in with an emailed code (which creates the account), password or passkey; password reset, organizations, invitations, members. Only the routes in `open-routes.ts` exist |
 | `GET /v1/account`, `PUT /v1/account/preferences` | session | Who is signed in, their organizations and what they may do; how they want the app to look |
 | `GET /v1/account/tickets` | session | A person's tickets, held seats and refunds in every store |
-| `GET /v1/events`, `GET /v1/events/:id/sales` | session or API key | How shows sell, in all and by section. Money only with `order.read` |
+| `GET /v1/events`, `GET /v1/events/:id/sales`, `GET /v1/events/:id/dates` | session or API key | How events sell, in all, by section and by date. `?group=series` makes one row of an event's dates. Money only with `order.read` |
 | `GET /v1/orders`, `GET /v1/orders/:id`, `GET /v1/money` | session or API key (`order.read`) | Orders with buyer, tickets and refunds; what was sold, taken and is owed |
 | `GET /v1/team` | session (`team.manage`) | Members and open invitations |
 | `GET /v1/discover` | public | Events on sale in every store: search, category, city, dates, price, sort, and whether places are left |
@@ -90,6 +90,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/audit-events` | session (`audit.read`) | Who did what in the organization |
 | `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id`, `PUT /v1/venues/:id/map` | session or API key (`catalog.write` to create or change) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map. Only the map can be changed later, also while events there are on sale |
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
+| `POST /v1/events/:id/dates`, and `?dates=coming` on every change below | session or API key (`catalog.write`) | One event on many dates: `moreDates` when it is created, or more of them later, as drafts. With `?dates=coming` a change, putting on sale and closing are for all dates to come. `passFor` makes a season pass |
 | `PUT /v1/events/:id/description`, `PUT /v1/events/:id/type` | session or API key (`catalog.write`) | What buyers read about an event, and what it is (a `type`, or a `suggestedType` of your own when none fits). At any time, also while it is on sale |
 | `PUT /v1/events/:id/explore` | session or API key (`catalog.write`) | Whether Explore may show an event. Whether it does: `explore` in the event |
 | `PUT /v1/events/:id/opening` | session or API key (`catalog.write`) | Moves the opening of sales, or opens them now, and switches the waiting room, as long as sales have not opened |
@@ -101,7 +102,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `POST /v1/holds/:id/checkout` | session or API key (`sale.operate`) | Open the buyer's payment at Razorpay or Stripe for the hold total; answers with what the provider's checkout script needs (201, or 200 with the checkout already open) |
 | `GET /v1/checkouts/:id` | session or API key (`order.read`) | A checkout's status (`expired` once its hold ran out unpaid), booking and refunds |
 | `POST /v1/checkouts/:id/refund` | session or API key (`order.refund`) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
-| `GET /v1/store/:store`, `GET /v1/store/:store/events/:id` | public | An organizer's store (by slug): upcoming events, and one event with sections and prices |
+| `GET /v1/store/:store`, `GET /v1/store/:store/events/:id`, `GET /v1/store/:store/series/:id` | public | An organizer's store (by slug): upcoming events, one event with sections and prices, and the dates of one that has several |
 | `POST /v1/store/:store/events/:id/holds`, `GET/DELETE /v1/store/:store/holds/:id` | signed-in buyer | Hold tickets (one live hold per event), read or release your own hold. For an event with a waiting room, with the gate's admission in `x-kataar-admission`. Where the check for robots is on, it answers `shield.check_required` first, and takes the solved one in `x-kataar-check` |
 | `POST /v1/store/:store/events/:id/reports` | public | Tells Kataar that something is wrong with an event. Five an hour from one address |
 | `POST /v1/store/:store/events/:id/room-pass` | signed-in buyer | What the gate wants to see before it lets a buyer join the event's waiting room. Asks for the same check |

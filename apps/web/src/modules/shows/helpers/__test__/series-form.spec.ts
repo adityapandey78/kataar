@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type DatesForm, datesErrors, datesInWords, datesOf, NO_DATES, takeOut, withFirstDay, withoutTime, withTime } from '@/modules/shows/helpers/series-form';
+import { type DatesForm, datesErrors, datesInWords, datesOf, NO_DATES, putIn, takeOut, withFirstDay, withoutTime, withTime } from '@/modules/shows/helpers/series-form';
 
 const zone = 'Asia/Kolkata';
 const now = Date.parse('2026-12-25T10:00:00Z');
@@ -47,6 +47,14 @@ describe('taking a date out', () => {
     // One that was added and is in the pattern too is gone after one press
     const both = { ...trek, extra: ['2027-01-23 06:00'] };
     expect(datesOf({ ...both, ...takeOut(both, '2027-01-23 06:00') })).not.toContain('2027-01-23 06:00');
+  });
+});
+
+describe('putting a date in', () => {
+  it('takes one back that was taken out, or adds one beside the pattern', () => {
+    const without = { ...trek, ...takeOut(trek, '2027-01-23 06:00') };
+    expect({ ...without, ...putIn(without, '2027-01-23 06:00') }).toEqual(trek);
+    expect(putIn(trek, '2027-01-26 06:00')).toEqual({ without: [], extra: ['2027-01-26 06:00'] });
   });
 });
 

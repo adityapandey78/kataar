@@ -16,8 +16,8 @@ interface PickerProps extends DropLabels, Limits {
 
 const dated = (day: string | undefined) => (day ? parseDate(day) : undefined);
 
-/** What both calendars share. Today is where the events are, whatever the device says. */
-const usual = ({ min, max }: Limits) => ({ firstDayOfWeek: 'mon', minValue: dated(min), maxValue: dated(max), defaultFocusedValue: parseDate(clampDay(todayIn(), { min, max })), autoFocus: true }) as const;
+/** What both calendars share. They open at the day that is chosen, or at today, which is where the events are, whatever the device says. */
+const usual = ({ min, max }: Limits, chosen: string | undefined) => ({ firstDayOfWeek: 'mon', minValue: dated(min), maxValue: dated(max), defaultFocusedValue: parseDate(chosen ?? clampDay(todayIn(), { min, max })), autoFocus: true }) as const;
 
 /** One day, as 'YYYY-MM-DD'. */
 export function DatePicker({ value, min, max, onChange, ...rest }: PickerProps & { value: string | null; onChange(day: string): void }) {
@@ -25,7 +25,7 @@ export function DatePicker({ value, min, max, onChange, ...rest }: PickerProps &
     <CalendarDrop {...rest} shown={value && dayInWords(value)}>
       {(close) => (
         <Calendar
-          {...usual({ min, max })}
+          {...usual({ min, max }, value ?? undefined)}
           value={value ? parseDate(value) : null}
           onChange={(day) => {
             close();
@@ -66,7 +66,7 @@ interface DaysProps extends Limits {
 export const DaysCalendar = ({ value, min, max, onChange, onDone }: DaysProps) => (
   // A first day alone is forgotten when somebody presses elsewhere, and not taken for a choice
   <RangeCalendar
-    {...usual({ min, max })}
+    {...usual({ min, max }, value?.from)}
     className="is-range"
     commitBehavior="reset"
     value={value && { start: parseDate(value.from), end: parseDate(value.to) }}

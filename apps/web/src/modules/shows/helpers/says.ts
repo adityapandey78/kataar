@@ -1,4 +1,4 @@
-import { formatMoney } from '@/common/helpers/format';
+import { formatMoney, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { type Message, toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
@@ -168,6 +168,19 @@ export function sectionRemoved(typedName: string, number: number, putBack: () =>
   const name = typedName.trim();
   const words = `Removed: ${name || `section ${number}`}`;
   return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: 'It is back', spoken: `${name || `Section ${number}`} is back` }) };
+}
+
+export const datesAdded = (name: string, count: number): Says => ({
+  done: { words: `Added: ${plural(count, 'date')} of ${name}`, spoken: `Added: ${plural(count, 'date')} of ${name}. They are drafts until you put them on sale.` },
+  failed: { words: `No dates added: ${name}`, spoken: `No dates were added to ${name}.` },
+  // Dates that are there already are refused, so nothing is there twice
+  unsure: unsureIfSaved(`more dates of ${name}`),
+});
+
+/** `date` as in "Sat 23 Jan". */
+export function dateTakenOut(date: string, putBack: () => void): Message {
+  const words = `${date} is taken out`;
+  return { words, spoken: `${words}. ${WHERE_UNDO_IS}`, mark: 'farewell', way: backAtOnce(putBack, { words: `${date} is back` }) };
 }
 
 /** `price` as it was typed, so it may be none. */

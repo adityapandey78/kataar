@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Json, ShowDates } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
-import { type Show, showOnSale, signInWithCode } from '@e2e/support';
+import { choose, chooseDay, openDashboard, type Show, showOnSale, signInWithCode } from '@e2e/support';
 import { theatre } from '@e2e/venues';
 
 /** Tuesdays at 8 pm in India. */
@@ -126,4 +126,115 @@ test('two times on one day are chosen after the date, and a pass stands under th
   await expect(page.getByRole('link', { name: /All three treks/ })).toHaveAttribute('aria-current', 'page');
   await dateTicket(page, '15').check({ force: true });
   await expect(page.getByRole('heading', { level: 1, name: 'Fort Trek' })).toBeVisible();
+});
+
+test('an organizer types a weekly event once, takes a date out, and puts all of them on sale', async ({ page, browser }) => {
+  const show = await showOnSale();
+  await openDashboard(page, show, '/shows/new');
+  const goOn = page.getByRole('button', { name: 'Continue' });
+  await page.getByRole('textbox', { name: 'Event name' }).fill('Monsoon Trek');
+  await choose(page, 'What is it?', 'Trek', 'trek');
+  await page.getByRole('radio', { name: 'Several dates, a ticket for each' }).check();
+  await goOn.click();
+  await expect(page.getByText('Choose the first date.')).toBeVisible();
+  await chooseDay(page, 'First date', 1, { nextMonth: true });
+  await chooseDay(page, 'Last date', 22);
+  await choose(page, 'Start time', '6:00 am');
+  const dates = page.getByRole('region', { name: 'The dates' });
+  await expect(dates.getByRole('status')).toContainText('4 dates');
+  await expect(dates.getByRole('button', { name: /^Take out/ })).toHaveCount(4);
+
+  // One is a holiday. Undo brings it back, and the keyboard stays among the dates
+  await dates.getByRole('button', { name: /^Take out \w+ 8 / }).press('Enter');
+  await expect(dates.getByRole('status')).toContainText('3 dates');
+  await expect(dates.getByRole('button', { name: /^Take out \w+ 15 / })).toBeFocused();
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(dates.getByRole('status')).toContainText('4 dates');
+  await dates.getByRole('button', { name: /^Take out \w+ 8 / }).click();
+  // And one more stands beside the pattern
+  await dates.getByRole('button', { name: 'Add one more date' }).click();
+  await chooseDay(page, 'Date', 22, { nextMonth: true });
+  await expect(page.getByText('That date is there already.')).toBeVisible();
+  await chooseDay(page, 'Date', 23);
+  await page.getByRole('button', { name: 'Add this date' }).click();
+  await expect(dates.getByRole('status')).toContainText('4 dates');
+  await goOn.click();
+
+  await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
+  await goOn.click();
+  await expect(page.getByRole('radio', { name: 'At a set time' })).toHaveCount(0);
+  await page.getByRole('switch', { name: 'This event is free' }).check();
+  await page.getByRole('button', { name: 'Sell fewer places of Floor' }).click();
+  await page.getByRole('textbox', { name: 'Places to sell' }).fill('101');
+  await goOn.click();
+  await expect(page.getByText('Type a number from 1 to 100.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Places to sell' }).fill('40');
+  await goOn.click();
+  await expect(page.getByText('4 dates with 60 places each.')).toBeVisible();
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Put 4 dates on sale?' });
+  await question.getByRole('button', { name: 'Put 4 dates on sale' }).click();
+  await expect(page.getByText('It is on sale', { exact: true })).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Dates' });
+  await expect(panel.getByRole('link', { name: /0 of 60 sold/ })).toHaveCount(4);
+
+  await page.goto('/dashboard/shows');
+  await expect(page.getByRole('link', { name: /Monsoon Trek/ })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /Monsoon Trek/ })).toContainText('and 3 more dates');
+
+  const theirs = await browser.newPage();
+  await theirs.goto(`/${show.slug}`);
+  await theirs.getByRole('link', { name: /Monsoon Trek/ }).first().click();
+  await expect(theirs.getByRole('group', { name: 'Choose your date' }).getByRole('radio')).toHaveCount(4);
+  await theirs.close();
+});
+
+test('a change is made for one date or for all, and leaving the question changes nothing', async ({ page }) => {
+  const show = await weekly();
+  const words = async () => {
+    const setups = (await datesOf(show)).map(async ({ id }) => ((await (await show.organizer.get(`/v1/events/${id}`)).json()) as { description: string | null }).description);
+    return Promise.all(setups);
+  };
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  const about = page.getByRole('region', { name: 'About' });
+  const question = page.getByRole('alertdialog', { name: 'Change only Tue 15 Jan, or all 3 coming dates?' });
+  const say = async (text: string) => {
+    await about.getByRole('button', { name: /^(Change|Add)/ }).click();
+    await about.getByRole('textbox').fill(text);
+    await about.getByRole('button', { name: 'Save' }).click();
+    await expect(question).toBeVisible();
+  };
+  await say('Bring water.');
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(about.getByRole('button', { name: 'Save' })).toBeFocused();
+  expect(new Set(await words()).size).toBe(1);
+  await about.getByRole('button', { name: 'Save' }).click();
+  await question.getByRole('button', { name: 'Only this date' }).click();
+  await expect.poll(async () => (await words()).map((text) => text === 'Bring water.')).toEqual([true, false, false]);
+  await say('Bring two litres of water.');
+  await question.getByRole('button', { name: 'All coming dates' }).click();
+  await expect.poll(async () => (await words()).map((text) => text === 'Bring two litres of water.')).toEqual([true, true, true]);
+});
+
+test('an organizer adds dates to an event on sale, and a pass for all of them', async ({ page }) => {
+  const show = await weekly({ moreDates: [] });
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  const more = page.getByRole('region', { name: 'More dates' });
+  await more.getByRole('button', { name: 'Add dates' }).click();
+  await chooseDay(page, 'First date', 1, { nextMonth: true });
+  await chooseDay(page, 'Last date', 14); // two Tuesdays, whatever day the month begins with
+  await more.getByRole('button', { name: 'Save' }).click();
+  const panel = page.getByRole('region', { name: 'Dates' });
+  await expect(panel.getByText('2 dates are not on sale yet.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Put them on sale' }).click();
+  await page.getByRole('alertdialog', { name: 'Put 2 dates on sale?' }).getByRole('button', { name: 'Put 2 dates on sale' }).click();
+  await expect(panel.getByText('not on sale yet')).toHaveCount(0);
+  await expect.poll(async () => (await datesOf(show)).map(({ status }) => status)).toEqual(['on_sale', 'on_sale', 'on_sale']);
+
+  await panel.getByRole('link', { name: 'Add a season pass' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Season pass for Fort Trek' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Event name' })).toHaveValue('Season pass: Fort Trek');
+  await expect(page.getByRole('radio', { name: 'Several days, one ticket' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Several dates, a ticket for each' })).toHaveCount(0);
 });

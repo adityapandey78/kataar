@@ -114,7 +114,7 @@ export function doneWords(point: ListingPoint, listing: Listing): string {
   }
 }
 
-const endWords = ({ endsAt, times: { severalDays }, timezone }: Listing): string => (severalDays ? formatDayTime(endsAt!, timezone) : eventDate(endsAt!, timezone).time);
+const endWords = ({ endsAt, times: { shape }, timezone }: Listing): string => (shape === 'days' ? formatDayTime(endsAt!, timezone) : eventDate(endsAt!, timezone).time);
 
 /** `time` as 'HH:MM' by the clock at the venue. */
 export const endAt = (times: TimesForm, time: string, timezone: string): string => new Date(endOf({ ...times, endTime: time }, timezone)!).toISOString();

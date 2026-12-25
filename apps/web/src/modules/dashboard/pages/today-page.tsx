@@ -30,8 +30,8 @@ import { AlsoSelling, LeadSale } from '@/modules/dashboard/components/selling-no
 const ROWS = 5;
 const MOST_SELLING = 3;
 
-const upcomingShows = () => fetchShows('upcoming');
-const draftShows = () => fetchShows('draft');
+const upcomingShows = () => fetchShows('upcoming', { group: 'series' });
+const draftShows = () => fetchShows('draft', { group: 'series' });
 const lastOver = () => fetchShows('over', { limit: 1 });
 const latestOrders = () => fetchOrders({ limit: ROWS });
 const refusedRefunds = () => fetchOrders({ refundRefused: 'true', limit: ROWS });

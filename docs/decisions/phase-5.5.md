@@ -374,6 +374,14 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **A pass** is an event of its own in the series, with its own places (`is_pass`): ten garba nights sell 4,500 places each and the pass 500, on a ground for 5,000. Lists leave it out, and the page of each date shows it under the dates.
   Shared places between a pass and its nights would lock ten rows for each sale. That waits for an organizer who needs it.
 - **In the dashboard** a series is one row (`GET /v1/events?group=series`), and `GET /v1/events/:id/dates` lists its dates.
+- **In the form** the organizer says a pattern (days of the week, first and last date, one or more times) and reads what comes of it in one sentence, with a chip for each date to take out. Only the dates themselves are sent and kept.
+  Nothing remembers the pattern: whoever wants three months more adds dates, and a date that was moved stays moved. A pattern that lives on would have to be reconciled with every exception, as calendars do.
+- **Every change to one date of several asks** "Change only Sat 2 Jan, or all 12 coming dates?" after Save is pressed, so nobody has to know in advance that the choice exists. Leaving the question changes nothing.
+  Several drafts go on sale together, from the event's page. The form of one date only saves, because of several it would not be clear which change goes on sale with which date.
+- **Measured** with 10,000 events on sale, median of nine questions whose answer was not kept, without a series and with 170 series of 60 dates: all of India 152 and 137 ms, one city 109 and 194 ms, a search 149 and 203 ms, by price 136 and 187 ms, one category 105 and 164 ms, shelves 119 and 356 ms.
+  That is past the 150 ms of D6, so the table of its own for Explore comes at the latest with 10,000 events on sale.
+- **Rolling out:** migration 0032 only adds columns that may be empty. The API goes out before the website, as with D22.
+- **Proven by:** `apps/api/src/modules/catalog/domain/__test__/series.spec.ts`, `apps/api/test/series.e2e.test.ts`, `apps/api/test/series-on-explore.e2e.test.ts`, `apps/web/src/modules/shows/helpers/__test__/series-form.spec.ts` and `apps/web/e2e/series.spec.ts`.
 
 ## 5. Order of work
 
@@ -392,7 +400,13 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.8 Kataar's yes, reports, off Explore, stop a payout (D21) | new | Built (2026-12-25) |
 | | R1.9 The listing check (D22) | new | Built (2026-12-25) |
 | | R1.10 Two counts: where an order began, searches that found nothing (D22) | new | Built (2026-12-25) |
-| **2. Every weekend** | R2.1 Series · R2.2 fewer places than the venue · R2.3 cancel one date · R2.4 questions for outings and exhibitions · R2.5 performers and sponsors · R2.6 Outdoors and Festivals · R2.7 picked by Kataar | 11, new | |
+| **2. Every weekend** | R2.1 One event on many dates, and a pass for all of them (D23) | new | Built (2026-12-25) |
+| | R2.2 Fewer places than the venue has (D23) | new | Built (2026-12-25) |
+| | R2.3 Cancel one date | new | |
+| | R2.4 Questions for outings and exhibitions | new | |
+| | R2.5 Performers and sponsors | 11 | |
+| | R2.6 Outdoors and Festivals | new | |
+| | R2.7 Picked by Kataar | new | |
 | **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |
 | **4. Videos** | From the organizer, and by a performer's link | 13, 14 | |
 

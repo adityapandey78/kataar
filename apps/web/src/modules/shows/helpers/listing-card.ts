@@ -1,8 +1,10 @@
 import { categoryOfType } from '@kataar/shared';
-import type { Sales } from '@/common/services/sales';
+import type { Sales, Show } from '@/common/services/sales';
 import type { ListedEvent } from '@/common/types/event';
 import { CURRENCY, type EventForm, kindOf, openingOf, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { datesOf, dayOf } from '@/modules/shows/helpers/series-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
+import { wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
 const cheapestOf = (tickets: { priceMinor: number; currency: string }[]) => tickets.reduce((lowest, ticket) => (ticket.priceMinor < lowest.priceMinor ? ticket : lowest));
@@ -25,12 +27,19 @@ export function cardOfForm(form: EventForm, venue: Venue, id: string): ListedEve
     venue,
     cheapest: cheapestOf(ticketTypes(form, venue).map(({ priceMinor }) => ({ priceMinor, currency: CURRENCY }))),
     left: 'many',
-    series: null,
+    // Which one of a series it is, only a real one knows
+    series: form.shape === 'series' ? { id, ...othersOf(datesOf(form).map(dayOf)) } : null,
   };
 }
 
-/** How much is left is on the same page in numbers, so the card always has places. */
-export const cardOfSales = ({ now, show, category, type, sections, place }: Sales): ListedEvent => ({
+/** Besides the first: how many days, or how many times on the only day. */
+function othersOf(all: string[]) {
+  const days = new Set(all).size - 1;
+  return { dates: days, times: days > 0 ? 0 : all.length - 1 };
+}
+
+/** How much is left is on the same page in numbers, so the card always has places. `coming`: all dates of its series that are still to come. */
+export const cardOfSales = ({ now, show, category, type, sections, place }: Sales, coming: Pick<Show, 'startsAt'>[]): ListedEvent => ({
   id: show.id,
   name: show.name,
   poster: show.poster,
@@ -43,5 +52,5 @@ export const cardOfSales = ({ now, show, category, type, sections, place }: Sale
   venue: { ...show.venue, city: place.city },
   cheapest: cheapestOf(sections),
   left: 'many',
-  series: null,
+  series: show.seriesId !== null && coming.length > 1 ? { id: show.seriesId, ...othersOf(coming.map(({ startsAt }) => wallClock(startsAt, show.venue.timezone).date)) } : null,
 });

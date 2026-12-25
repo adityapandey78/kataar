@@ -17,6 +17,7 @@ export function HowPage() {
             <li>The event that starts first stands first.</li>
             <li>What is running already, such as an exhibition, comes after today&apos;s events. Otherwise it would sit on top for weeks.</li>
             <li>A full day shows a few of its events, and a button leads to all of them. Among the few, everybody has a place before one organizer has a third.</li>
+            <li>An event on several dates stands there once, with the next date that has places. A date added later does not make it new again.</li>
             <li>Sold out events stay where they are, in grey. Places do come back.</li>
             <li>You can also sort by lowest price or by newly added.</li>
             <li>A search shows events that have every word you typed. Then it is soonest first again.</li>

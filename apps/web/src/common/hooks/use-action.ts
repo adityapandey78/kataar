@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { announceDone, announceFailed, reasonFor, type Says } from '@/common/helpers/operation';
+import { flushSync } from 'react-dom';
+import { announceDone, announceFailed, reasonFor, type Says, Stopped } from '@/common/helpers/operation';
 import { messageOf } from '@/common/services/api';
 
 interface Options<Answer> {
@@ -40,6 +41,11 @@ export function useAction(explain: (error: unknown) => string = messageOf) {
       leave?.(answer);
       return true;
     } catch (caught) {
+      if (caught instanceof Stopped) {
+        // At once, because the keyboard goes back to the button next, and one that is busy cannot take it
+        flushSync(() => setState('idle'));
+        return false;
+      }
       setFailure(caught);
       setError(reasonFor(caught, says, explain));
       if (says) announceFailed(about, says, caught);
