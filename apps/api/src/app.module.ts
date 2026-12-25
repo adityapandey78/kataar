@@ -5,6 +5,7 @@ import { ValkeyModule } from '@/common/cache/valkey.module.js';
 import { ClockModule } from '@/common/clock/clock.js';
 import { DbModule } from '@/common/db/db.module.js';
 import { DomainErrorFilter } from '@/common/errors/domain-error.filter.js';
+import { FailedQueryFilter } from '@/common/errors/failed-query.filter.js';
 import { IdempotencyModule } from '@/common/idempotency/idempotency.module.js';
 import { MailModule } from '@/common/mail/mail.module.js';
 import { StorageModule } from '@/common/storage/storage.module.js';
@@ -57,6 +58,6 @@ import { OpenApiController } from '@/openapi/openapi.controller.js';
     WishesModule,
     WorkflowsModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: DomainErrorFilter }],
+  providers: [DomainErrorFilter, FailedQueryFilter].map((useClass) => ({ provide: APP_FILTER, useClass })),
 })
 export class AppModule {}
