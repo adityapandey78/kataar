@@ -1525,6 +1525,12 @@
                     },
                     "maxItems": 12,
                     "description": "Who pays for it. They stand at the end of the page."
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now."
                   }
                 },
                 "required": [

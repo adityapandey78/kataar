@@ -7,6 +7,15 @@ interface Entry {
 
 const key = ({ name }: Entry) => name.toLowerCase();
 
+/** A name as people read it: two spaces, a character that nobody can see or other capitals make no other name. */
+export const asRead = (name: string): string =>
+  name
+    .normalize('NFKC')
+    .replaceAll(/\p{Default_Ignorable_Code_Point}|(?!\s)\p{Cc}/gu, '')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
 /** Nobody can tell two of the same name apart, and neither can a list that is saved without ids. */
 export function assertNamesDiffer(entries: Entry[]): void {
   const names = new Set<string>();

@@ -1,4 +1,4 @@
-import { type EventPeople, isWebAddress, type Json, type Picture } from '@kataar/shared';
+import { type EventPeople, isWebAddress, type Json, MAX_PERFORMERS, MAX_SPONSORS, type Picture } from '@kataar/shared';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 
 /** One name on the bill, or one sponsor, as it is typed. */
@@ -36,14 +36,18 @@ function addressOf(typed: string): string {
   return link.includes('://') ? link : `https://${link}`;
 }
 
+const MOST = [['performers', MAX_PERFORMERS], ['sponsors', MAX_SPONSORS]] as const;
+
 export function peopleErrors(people: PeopleForm): Errors {
   const errors: Errors = {};
-  for (const list of Object.values(people)) {
+  for (const [kind, most] of MOST) {
     const names = new Set<string>();
-    for (const { key, name, link } of list.filter(isSomebody)) {
+    for (const [place, { key, name, link }] of people[kind].filter(isSomebody).entries()) {
       const called = name.trim().toLowerCase();
       if (!called) errors[`person:${key}`] = 'Type the name, or remove it.';
       else if (names.has(called)) errors[`person:${key}`] = 'Two fields say the same name.';
+      // The button to add one is gone by then, but "Undo" can bring back somebody whose place was taken
+      else if (place >= most) errors[`person:${key}`] = `Only ${most} names fit. Remove one.`;
       names.add(called);
       if (link.trim() && !isWebAddress(addressOf(link))) errors[`link:${key}`] = 'Use a whole address, such as https://example.com.';
     }
@@ -60,6 +64,12 @@ export function peopleBody({ performers, sponsors }: PeopleForm) {
   };
 }
 export type PeopleBody = ReturnType<typeof peopleBody>;
+
+/** Whether two forms name the same people in the same way. Ids do not count: somebody new has none until the answer comes. */
+export function samePeople(one: PeopleForm, other: PeopleForm): boolean {
+  const said = (people: PeopleForm) => JSON.stringify(peopleBody(people), (key, value: unknown) => (key === 'id' ? undefined : value));
+  return said(one) === said(other);
+}
 
 export const changePerson = (people: PeopleForm, kind: PeopleKind, key: string, part: Partial<PersonForm>): PeopleForm => ({ ...people, [kind]: people[kind].map((one) => (one.key === key ? { ...one, ...part } : one)) });
 

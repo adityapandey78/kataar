@@ -267,7 +267,7 @@ export const eventPeople = pgTable(
   {
     orgId: tenantOrgId(),
     eventId: uuid('event_id').notNull(),
-    /** Stays when the list is saved again. Copied to new dates of a series, so that one id is the same entry on all of them. */
+    /** Stays when the list is saved again, and is copied to new dates of a series. A date that had this name already keeps its own, so an id counts for one event only. */
     id: uuid('id').notNull(),
     kind: personKind('kind').notNull(),
     /** From 0, for each kind. */

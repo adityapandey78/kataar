@@ -208,7 +208,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           )}
           {!draft && <PosterPanel event={show} mayChange={can('catalog.write')} asked={asked.poster} onSave={(picture) => which.ask((dates) => changePoster(show.id, picture?.id ?? null, dates)).then(reloadAll)} />}
           {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} asked={asked.about} onSave={(words) => which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)} />}
-          {!draft && <PeoplePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(people) => which.ask((dates) => changePeople(show.id, people, dates)).then(reloadAll)} />}
+          {!draft && <PeoplePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(people, seen) => which.ask((dates) => changePeople(show.id, seen, people, dates)).finally(reloadAll)} />}
           {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={asked.type} onSave={(kind) => which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)} />}
           {!draft && <RulesPanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}

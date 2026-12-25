@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
-import type { EventPeople, EventSetup, Json } from '@kataar/shared';
-import { fillWhenReady, holdBack, openDashboard, pictureOf, type Show, showOnSale } from '@e2e/support';
+import type { EventPeople, EventSetup, Json, PictureFile } from '@kataar/shared';
+import { choose, chooseDay, fillWhenReady, holdBack, openDashboard, pictureOf, type Show, showOnSale } from '@e2e/support';
 
 type Setup = Json<EventSetup>;
 const setupOf = async ({ organizer }: Show, eventId: string) => (await (await organizer.get(`/v1/events/${eventId}`)).json()) as Setup;
@@ -141,6 +141,74 @@ test('the bill changes while tickets are sold, and buyers see the names, the pic
   const told = (await buyer.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text) as object);
   expect(told).toContainEqual(expect.objectContaining({ performer: [{ '@type': 'PerformingGroup', name: 'Arjun Rao' }, { '@type': 'PerformingGroup', name: 'Meera' }], sponsor: [{ '@type': 'Organization', name: 'Chai Point & Sons', url: 'https://chai.example/tea' }] }));
   await buyer.close();
+});
+
+test('two people change one bill, and the second is told instead of undoing what the first has saved', async ({ page }) => {
+  const show = await showOnSale();
+  await putPeople(show, { performers: [{ name: 'Meera' }], sponsors: [] });
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  const change = page.getByRole('button', { name: 'Change who is on stage and who supports it' });
+  await change.click();
+  await nameFields(page).fill('Tara');
+  await putPeople(show, { performers: [{ name: 'Meera' }, { name: 'Arjun Rao' }], sponsors: [] });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Somebody has changed this event meanwhile. Press Cancel to see who is named now, then change it again.')).toBeVisible();
+  await expect(page.locator('.toast')).toContainText(`Not saved: who is on stage at ${show.name}`);
+  // What was typed is still there to be copied
+  await expect(nameFields(page)).toHaveValue('Tara');
+  expect((await setupOf(show, show.eventId)).performers.map(({ name }) => name)).toEqual(['Meera', 'Arjun Rao']);
+
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Meera, Arjun Rao')).toBeVisible();
+  await change.click();
+  await nameFields(page).first().fill('Tara');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Tara, Arjun Rao')).toBeVisible();
+});
+
+test('a new event waits for the pictures of its performers, and each lands next to its own name', async ({ page }) => {
+  const show = await showOnSale();
+  await openDashboard(page, show, '/shows/new');
+  const goOn = page.getByRole('button', { name: 'Continue' });
+  await page.getByRole('textbox', { name: 'Event name' }).fill('Two Voices');
+  await choose(page, 'What is it?', 'Indian classical', 'raga');
+  await chooseDay(page, 'Date', 15, { nextMonth: true });
+  await choose(page, 'Start time', '7:30 pm');
+
+  // One upload after the other waits, until the test lets it go
+  const letGo: (() => void)[] = [];
+  await page.route('**/uploads/**', async (route) => {
+    await new Promise<void>((resolve) => letGo.push(resolve));
+    await route.continue();
+  });
+  for (const [at, [name, width, height]] of ([['Arjun Rao', 800, 1000], ['Meera', 1000, 800]] as const).entries()) {
+    await page.getByRole('button', { name: 'Add a performer' }).click();
+    await nameFields(page).last().fill(name);
+    await page.getByLabel('Picture, optional').last().setInputFiles(await pictureOf(page, width, height));
+    await expect.poll(() => letGo.length).toBe(at + 1);
+  }
+  await goOn.click();
+  await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
+  await goOn.click();
+  await page.getByRole('switch', { name: 'This event is free' }).check();
+  await goOn.click();
+
+  const save = page.getByRole('button', { name: 'Save as draft' });
+  const onTheWay = page.getByText(/^A picture for the names on stage is still on its way\./);
+  await expect(onTheWay).toBeVisible();
+  await expect(save).toBeDisabled();
+  // The second arrives first, and one is still missing
+  const arrived = page.waitForResponse(async (answer) => /\/v1\/pictures\/[^/]+$/.test(answer.url()) && ((await answer.json()) as Json<PictureFile>).status === 'ready');
+  letGo[1]!();
+  await arrived;
+  await expect(onTheWay).toBeVisible();
+  await expect(save).toBeDisabled();
+  letGo[0]!();
+  await expect(onTheWay).toBeHidden();
+  await save.click();
+  await expect(page.getByText('Saved as a draft', { exact: true })).toBeVisible();
+  const { performers } = await setupOf(show, new URL(page.url()).pathname.split('/').at(-1)!);
+  expect(performers.map(({ name, picture }) => [name, picture?.width, picture?.height])).toEqual([['Arjun Rao', 800, 1000], ['Meera', 1000, 800]]);
 });
 
 test('a long bill opens on a press, and a name on it leads to the event on Explore', async ({ page }) => {

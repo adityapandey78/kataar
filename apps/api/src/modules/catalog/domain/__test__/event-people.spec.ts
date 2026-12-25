@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
+import { asRead, assertNamesDiffer, withIds } from '@/modules/catalog/domain/event-people.js';
 
 describe("the ids of an event's people", () => {
   const saved = [
@@ -28,6 +28,26 @@ describe("the ids of an event's people", () => {
 
   it('leave everything else of an entry alone', () => {
     expect(withIds([{ name: 'Meera', role: 'Sitar' }], saved, () => 'new')).toEqual([{ id: 'm', name: 'Meera', role: 'Sitar' }]);
+  });
+});
+
+describe('asRead', () => {
+  it.each([
+    ['two spaces', 'Arjun  Rao'],
+    ['a space that does not break', 'Arjun\u00A0Rao'],
+    ['a space of no width', 'Arj\u200Bun Rao'],
+    ['a soft hyphen and a joiner', 'Ar\u00ADjun\u2060 Rao'],
+    ['a mark that turns the direction', '\u202AArjun Rao\u202C'],
+    ['a control character', 'Arjun\u0007 Rao'],
+    ['a line break', 'Arjun\nRao'],
+    ['the mark at the start of a file', 'Ar\uFEFFjun Rao'],
+    ['wide letters', 'Ａｒｊｕｎ Rao'],
+    ['spaces around it', '\u200B ARJUN RAO \u200B'],
+  ])('sees through %s', (_what, name) => expect(asRead(name)).toBe('arjun rao'));
+
+  it('leaves different names different', () => {
+    expect(asRead('Beyoncé')).not.toBe(asRead('Beyonce'));
+    expect(asRead('ArjunRao')).not.toBe(asRead('Arjun Rao'));
   });
 });
 

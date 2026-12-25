@@ -163,7 +163,7 @@ export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', 
 export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
 export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
 export const newPoster = { dto: ChangePosterDto, schema: object<ChangePosterDto>({ pictureId: about(orNull(id), 'Null: we draw a poster again.') }) };
-export const newPeople = { dto: PeopleDto, schema: object<PeopleDto>({ performers: performersRequest, sponsors: sponsorsRequest }) };
+export const newPeople = { dto: PeopleDto, schema: object<PeopleDto>({ performers: performersRequest, sponsors: sponsorsRequest, version: optional(version) }) };
 export const newExplore = { dto: ChangeExploreDto, schema: object<ChangeExploreDto>({ onExplore: yesNo }) };
 export const newPicture = {
   dto: NewPictureDto,

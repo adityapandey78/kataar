@@ -1051,6 +1051,8 @@ class Events {
       pictureId?: string | null;
       link?: string | null;
     }[];
+    /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
+    version?: string;
   }, query: {
     /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
     dates?: 'coming';

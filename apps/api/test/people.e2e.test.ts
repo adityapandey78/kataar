@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
+import { Client as Database } from 'pg';
+import { afterAll, beforeAll, describe, expect, inject, it, onTestFinished, vi } from 'vitest';
 import type { AuditLog, Discovery, EventDetails, EventPeople, EventSetup, Json, ShowSales, Suggestions } from '@kataar/shared';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { eventFor, smallTheatre, type VenueResponse } from '@test/fixtures.js';
@@ -45,6 +46,28 @@ describe('who is on stage and who pays for it (e2e)', () => {
   /** A picture that has arrived and was checked. */
   const picture = async (by = organizer, status = 'ready') =>
     (await ownerQuery<{ id: string }>("insert into media_files (org_id, status, width, height, created_at) values ($1, $2, 600, 800, now()) returning id", [by.orgId, status]))[0]!.id;
+  /** What was written down about an event, the newest first. */
+  const activityOf = async (id: string) => (await organizer.owner.request('GET', '/v1/audit-events?limit=20')).json<Json<AuditLog>>().data.filter(({ action, target }) => action === 'event.people_changed' && target?.id === id).map(({ metadata }) => metadata);
+  /** Kataar takes a picture down as `RulingsService` does it, and stands still before the end until `meanwhile` waits for it. */
+  const takenDownDuring = async <T,>(pictureId: string, meanwhile: () => Promise<T>): Promise<T> => {
+    const taking = new Database({ connectionString: inject('ownerDatabaseUrl') });
+    await taking.connect();
+    try {
+      await taking.query('begin');
+      await taking.query('select 1 from media_files where id = $1 for update', [pictureId]);
+      await taking.query("update media_files set status = 'removed' where id = $1", [pictureId]);
+      await taking.query('update event_people set picture_id = null, picture_width = null, picture_height = null where picture_id = $1', [pictureId]);
+      const answer = meanwhile();
+      await vi.waitFor(async () => {
+        const { rows } = await taking.query('select 1 from pg_stat_activity where application_name = $1 and pg_backend_pid() = any(pg_blocking_pids(pid))', [t.connectionName]);
+        expect(rows).not.toHaveLength(0);
+      }, 5_000);
+      await taking.query('commit');
+      return await answer;
+    } finally {
+      await taking.end();
+    }
+  };
   const queued = async (id: string) => (await ownerQuery('select 1 from media_queue where file_id = $1', [id])).length === 1;
   const namesOf = ({ performers }: Json<EventPeople>) => performers.map(({ name }) => name);
   const idsOf = ({ performers }: Json<EventPeople>) => performers.map(({ id }) => id);
@@ -114,8 +137,30 @@ describe('who is on stage and who pays for it (e2e)', () => {
       expect(data[0]).toMatchObject({
         action: 'event.people_changed',
         target: { id: event.id },
-        metadata: { performers: ['Tara'], performersBefore: ['Meera'], sponsors: ['Chai Point & Sons'], sponsorsBefore: [] },
+        metadata: { performers: [{ name: 'Tara' }], performersBefore: [{ name: 'Meera' }], sponsors: [{ name: 'Chai Point & Sons' }], sponsorsBefore: [] },
       });
+    });
+
+    it('also when only a link or a picture is another one: the activity keeps both', async () => {
+      const [first, second] = [await picture(), await picture()];
+      const shop = { name: 'Chai Point & Sons' };
+      const event = await create({ performers: [{ name: 'Meera', pictureId: first }], sponsors: [{ ...shop, link: 'https://chai.example' }] });
+      await save(event.id, { performers: [{ name: 'Meera' }], sponsors: [{ ...shop, link: 'https://tea.example' }] });
+      await save(event.id, { performers: [{ name: 'Meera', pictureId: second }], sponsors: [{ ...shop, link: 'https://tea.example' }] });
+      const meera = (pictureId: string) => [{ name: 'Meera', link: null, pictureId }];
+      const sponsor = (link: string) => [{ ...shop, link, pictureId: null }];
+      expect(await activityOf(event.id)).toEqual([
+        { performers: meera(second), performersBefore: meera(first), sponsors: sponsor('https://tea.example'), sponsorsBefore: sponsor('https://tea.example') },
+        { performers: meera(first), performersBefore: meera(first), sponsors: sponsor('https://tea.example'), sponsorsBefore: sponsor('https://chai.example') },
+      ]);
+    });
+
+    it('by the first of two people, and the second is told when they send the version they saw', async () => {
+      const { id, version } = await create({ performers: [{ name: 'Meera' }] });
+      const lists = (name: string) => ({ performers: [{ name }], sponsors: [], version });
+      expect((await put(id, lists('Tara'))).http).toBe(200);
+      expect(await put(id, lists('Arjun Rao'))).toMatchObject({ http: 409, code: 'event.changed' });
+      expect(namesOf(await read(id))).toEqual(['Tara']);
     });
 
     it('and keep their ids, in another order, under another name, and when nobody sends the ids', async () => {
@@ -140,11 +185,13 @@ describe('who is on stage and who pays for it (e2e)', () => {
     it('without touching what others keep with an entry', async () => {
       const event = await save((await create()).id, { performers: [{ name: 'Meera' }, { name: 'Tara' }] });
       // What refers to a row goes when the row does, so a row must never be deleted and written again
-      await ownerQuery('create table kept_with_people (event_id uuid, id uuid, foreign key (event_id, id) references event_people (event_id, id) on delete cascade)');
-      onTestFinished(async () => void (await ownerQuery('drop table kept_with_people')));
-      await ownerQuery('insert into kept_with_people select event_id, id from event_people where event_id = $1', [event.id]);
+      // In a schema of its own: other test files look at every table in `public`
+      await ownerQuery('create schema kept_with_people');
+      onTestFinished(async () => void (await ownerQuery('drop schema kept_with_people cascade')));
+      await ownerQuery('create table kept_with_people.entry (event_id uuid, id uuid, foreign key (event_id, id) references event_people (event_id, id) on delete cascade)');
+      await ownerQuery('insert into kept_with_people.entry select event_id, id from event_people where event_id = $1', [event.id]);
       await save(event.id, { performers: [{ name: 'Meera', role: 'Sitar' }] });
-      expect(await ownerQuery('select id from kept_with_people where event_id = $1', [event.id])).toEqual([{ id: idsOf(event)[0] }]);
+      expect(await ownerQuery('select id from kept_with_people.entry where event_id = $1', [event.id])).toEqual([{ id: idsOf(event)[0] }]);
     });
 
     it('only by who may change events, and never for somebody else', async () => {
@@ -167,9 +214,8 @@ describe('who is on stage and who pays for it (e2e)', () => {
     const { id } = await create();
     const performer = { performers: [{ name: 'Meera' }], sponsors: [] };
     const sponsor = (more: object) => ({ performers: [], sponsors: [{ name: 'Chai Point & Sons', ...more }] });
-    const refused = [
-      {},
-      { performers: [] },
+    const notWhole = [{}, { performers: [] }];
+    const wrong = [
       { performers: [{ name: ' ' }], sponsors: [] },
       { performers: [{ name: 'x'.repeat(81) }], sponsors: [] },
       { performers: [{ name: 'Meera', role: 'x'.repeat(81) }], sponsors: [] },
@@ -184,9 +230,17 @@ describe('who is on stage and who pays for it (e2e)', () => {
       sponsor({ link: `https://chai.example/${'x'.repeat(300)}` }),
     ];
     const answers = [];
-    for (const wrong of refused) answers.push([wrong, (await put(id, wrong)).http]);
-    expect(answers).toEqual(refused.map((wrong) => [wrong, 400]));
-    expect(await put(id, { performers: [{ name: 'Meera' }, { name: 'MEERA' }], sponsors: [] })).toMatchObject({ http: 422, code: 'event.name_twice' });
+    for (const lists of [...notWhole, ...wrong]) answers.push([lists, (await put(id, lists)).http]);
+    expect(answers).toEqual([...notWhole, ...wrong].map((lists) => [lists, 400]));
+    const make = (lists: object) => organizer.api('POST', '/v1/events', eventFor(venue, { startsAt: saturday(0), ...lists }));
+    const made = [];
+    for (const lists of wrong) made.push([lists, (await make(lists)).statusCode]);
+    expect(made).toEqual(wrong.map((lists) => [lists, 400]));
+
+    const twice = { performers: [{ name: 'Meera' }, { name: 'MEERA' }], sponsors: [] };
+    expect(await put(id, twice)).toMatchObject({ http: 422, code: 'event.name_twice' });
+    const late = await make(twice);
+    expect([late.statusCode, late.json<{ code: string }>().code]).toEqual([422, 'event.name_twice']);
     expect((await put(id, performer)).http).toBe(200);
     expect(namesOf(await read(id))).toEqual(['Meera']);
   });
@@ -219,7 +273,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
       const other = await create({ sponsors: [{ name: 'Chai Point & Sons', pictureId: bad }] });
       await publish(event.id);
       const rulings = t.app.get(RulingsService);
-      await expect(rulings.takePicture(event.id, 'Nobody')).rejects.toThrow('Nobody of this name');
+      await expect(rulings.takePicture(event.id, 'Nobody')).rejects.toThrow(`Nobody of this name has a picture on this event. These have one: Meera (${event.performers[0]!.id}), Tara (${event.performers[1]!.id})`);
       await rulings.takePicture(event.id, 'meera');
       const after = await read(event.id);
       expect([after.poster, after.performers.map((one) => one.picture?.id)]).toEqual([null, [undefined, good]]);
@@ -232,6 +286,39 @@ describe('who is on stage and who pays for it (e2e)', () => {
       await organizer.api('PUT', `/v1/events/${event.id}/poster`, { pictureId: good });
       await rulings.takePoster(event.id);
       expect((await read(event.id)).performers.map((one) => one.picture)).toEqual([null, null]);
+      await expect(rulings.takePicture(event.id, 'Tara')).rejects.toThrow('Nobody on this event has a picture');
+    });
+
+    it('and a name that only looks like another keeps none of them, and neither does one that nobody can type', async () => {
+      const [spaced, hidden, plain] = [await picture(), await picture(), await picture()];
+      const event = await create({ performers: [{ name: 'Arjun  Rao', pictureId: spaced }, { name: 'Arj\u200Bun Rao', pictureId: hidden }], sponsors: [{ name: '\u0410rjun Rao', pictureId: plain }] });
+      await publish(event.id);
+      const rulings = t.app.get(RulingsService);
+      const shown = async () => {
+        const { performers, sponsors } = await read(event.id);
+        return [...performers, ...sponsors].map((one) => one.picture?.id ?? null);
+      };
+      await rulings.takePicture(event.id, 'arjun rao');
+      // The sponsor begins with a letter of another script
+      expect(await shown()).toEqual([null, null, plain]);
+      await rulings.takePicture(event.id, event.sponsors[0]!.id);
+      expect(await shown()).toEqual([null, null, null]);
+    });
+
+    it('and a save that does not speak of a picture does not bring back one that is taken down at that moment', async () => {
+      const pictureId = await picture();
+      const { id } = await create({ performers: [{ name: 'Meera', pictureId }] });
+      const saved = await takenDownDuring(pictureId, () => save(id, { performers: [{ name: 'Meera', role: 'Sitar' }] }));
+      expect(saved.performers).toEqual([{ id: expect.any(String), name: 'Meera', role: 'Sitar', picture: null }]);
+    });
+
+    it('and neither do new dates that are added at that moment', async () => {
+      const pictureId = await picture();
+      const first = await create({ performers: [{ name: 'Meera', pictureId }] });
+      const added = await takenDownDuring(pictureId, () => organizer.api('POST', `/v1/events/${first.id}/dates`, { dates: [{ startsAt: saturday(1) }] }));
+      expect(added.statusCode).toBe(201);
+      const dates = await datesOf(first.id);
+      expect(dates.map(({ performers }) => performers)).toEqual(Array.from({ length: 2 }, () => [{ ...first.performers[0], picture: null }]));
     });
   });
 
@@ -240,7 +327,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
 
     it('are the same on every date, pictures and ids too, also on one that is added later', async () => {
       const pictureId = await picture();
-      const first = await create({ performers: [{ name: 'Meera', pictureId }, { name: 'Tara' }], sponsors: [{ name: 'Chai Point & Sons', link: 'https://chai.example' }], moreDates: more(2) });
+      const first = await create({ performers: [{ name: 'Meera', role: 'Sitar', pictureId }, { name: 'Tara' }], sponsors: [{ name: 'Chai Point & Sons', role: 'Tea partner', link: 'https://chai.example' }], moreDates: more(2) });
       await organizer.api('POST', `/v1/events/${first.id}/dates`, { dates: more(1, 3) });
       const dates = await datesOf(first.id);
       expect(dates).toHaveLength(4);
@@ -261,6 +348,11 @@ describe('who is on stage and who pays for it (e2e)', () => {
       const [meera, tara] = idsOf(changed);
       expect(dates.map(idsOf)).toEqual([[meera, tara], [meera, idsOf(alone)[0]], [meera, tara]]);
       expect(meera).toBe(idsOf(third!)[0]);
+      const names = async (id: string) => (await activityOf(id)).map((entry) => Object.fromEntries(Object.entries(entry).map(([key, people]) => [key, (people as { name: string }[]).map(({ name }) => name)])));
+      const entry = (performersBefore: string[]) => ({ performers: ['Meera', 'Tara'], performersBefore, sponsors: [], sponsorsBefore: [] });
+      expect(await names(first.id)).toEqual([entry(['Meera'])]);
+      expect(await names(second!.id)).toEqual([entry(['Tara']), { ...entry(['Meera']), performers: ['Tara'] }]);
+      expect(await names(third!.id)).toEqual([entry(['Meera'])]);
     });
 
     it('go along when a draft is changed with the other drafts of its series', async () => {
@@ -269,6 +361,29 @@ describe('who is on stage and who pays for it (e2e)', () => {
       expect(changed.statusCode).toBe(200);
       expect((await datesOf(first.id)).map(namesOf)).toEqual([['Tara'], ['Tara']]);
     });
+
+    it('and do not go along to a date that is on sale already', async () => {
+      const first = await create({ performers: [{ name: 'Meera' }], moreDates: more(2) });
+      const [, second] = await datesOf(first.id);
+      expect((await organizer.api('POST', `/v1/events/${second!.id}/publish`)).statusCode).toBe(200);
+      const changed = await organizer.api('PUT', `/v1/events/${first.id}?dates=coming`, eventFor(venue, { startsAt: saturday(0), performers: [{ name: 'Tara' }] }));
+      expect(changed.statusCode).toBe(200);
+      expect((await datesOf(first.id)).map(namesOf)).toEqual([['Tara'], ['Meera'], ['Tara']]);
+    });
+  });
+
+  it('send nobody to a sponsor while Kataar has stopped the sales of the event', async () => {
+    const event = await create({ sponsors: [{ name: 'Chai Point & Sons', role: 'Tea partner', link: 'https://chai.example' }] });
+    await publish(event.id);
+    const rulings = t.app.get(RulingsService);
+    const linkOf = async () => (await seen(event.id)).json<Json<EventDetails>>().sponsors.map(({ name, link }) => [name, link]);
+    // While one event is stopped, nothing else of this organizer goes on sale
+    onTestFinished(() => rulings.lift(event.id));
+    await rulings.stop(event.id, 'We look at it.');
+    expect(await linkOf()).toEqual([['Chai Point & Sons', null]]);
+    expect((await seen(event.id)).body).not.toContain('chai.example');
+    await rulings.lift(event.id);
+    expect(await linkOf()).toEqual([['Chai Point & Sons', 'https://chai.example']]);
   });
 
   describe('are found on Explore', () => {
@@ -292,6 +407,22 @@ describe('who is on stage and who pays for it (e2e)', () => {
       expect(await suggest('vex ott')).toHaveLength(1);
       expect(await suggest('vex udupi')).toEqual([{ name: expect.stringMatching(/^ottoline vex$/i), events: 2 }]);
       expect(await suggest('')).toEqual([]);
+    });
+
+    it('as one, when two organizers name the same, and never more than three', async () => {
+      const theirs = (await stranger.api('POST', '/v1/venues', { ...smallTheatre, city: CITY })).json<VenueResponse>();
+      const shared = { performers: [{ name: 'Peregrine Moss' }] };
+      const [ours, others] = [await create({ name: 'Here', ...shared }), await create({ name: 'There', ...shared }, stranger, theirs)];
+      await publish(ours.id);
+      await publish(others.id, stranger);
+      expect(await suggest('peregrine')).toEqual([{ name: 'Peregrine Moss', events: 2 }]);
+      expect((await find('peregrine')).toSorted()).toEqual([ours.id, others.id].toSorted());
+
+      const four = await create({ name: 'Everybody', performers: ['Ash', 'Birch', 'Cedar'].map((name) => ({ name: `Peregrine ${name}` })) });
+      await publish(four.id);
+      // Another word, because the answer to the first one is kept for a while
+      const suggested = await suggest('peregrin');
+      expect([suggested.length, suggested[0]]).toEqual([3, { name: 'Peregrine Moss', events: 2 }]);
     });
 
     it('never before the event is public, and never once it is off Explore, closed or stopped', async () => {

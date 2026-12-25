@@ -11,6 +11,7 @@ describe('readCommand', () => {
     [`stop ${EVENT} The venue does not know it.`, { name: 'stop', eventId: EVENT, reason: 'The venue does not know it.' }],
     [`open ${EVENT}`, { name: 'open', eventId: EVENT }],
     [`take-picture ${EVENT} Arjun Rao`, { name: 'take-picture', eventId: EVENT, of: 'Arjun Rao' }],
+    [`take-picture ${EVENT} 01a2ab99-0000-7b2e-99a4-0edcb94973c4`, { name: 'take-picture', eventId: EVENT, of: '01a2ab99-0000-7b2e-99a4-0edcb94973c4' }],
     [`move ${EVENT} treks`, { name: 'move', eventId: EVENT, type: 'treks' }],
     [`answer ${EVENT} nothing_found`, { name: 'answer', reportId: EVENT, answer: 'nothing_found', text: null }],
     [`answer ${EVENT} corrected The date.`, { name: 'answer', reportId: EVENT, answer: 'corrected', text: 'The date.' }],

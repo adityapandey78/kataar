@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EventPeople, Json } from '@kataar/shared';
-import { movePerson, newPerson, NOBODY, peopleBody, peopleErrors, type PeopleForm, peopleFrom, type PersonForm, putPersonBack, withoutPerson, withPicture } from '@/modules/shows/helpers/people-form';
+import { type EventPeople, type Json, MAX_PERFORMERS, MAX_SPONSORS } from '@kataar/shared';
+import { movePerson, newPerson, NOBODY, peopleBody, peopleErrors, type PeopleForm, peopleFrom, type PersonForm, putPersonBack, samePeople, withoutPerson, withPicture } from '@/modules/shows/helpers/people-form';
 
 const PICTURE = { id: 'p1', width: 600, height: 800, sizes: [], shareUrl: '' };
 const person = (name: string, more: Partial<PersonForm> = {}): PersonForm => ({ ...newPerson(), key: name, name, ...more });
@@ -44,6 +44,36 @@ describe('peopleErrors', () => {
       'link:me@chai.example': expect.stringContaining('https://'),
     });
   });
+});
+
+describe('more names than fit, which only "Undo" can bring', () => {
+  const many = (kind: string, length: number) => Array.from({ length }, (_, i) => person(`${kind} ${i + 1}`));
+
+  it('are wrong from the first one that is too much, and empty fields do not count', () => {
+    expect(peopleErrors(people([...many('P', MAX_PERFORMERS), newPerson()], many('S', MAX_SPONSORS)))).toEqual({});
+    expect(peopleErrors(people(many('P', MAX_PERFORMERS + 2), many('S', MAX_SPONSORS + 1)))).toEqual({
+      [`person:P ${MAX_PERFORMERS + 1}`]: 'Only 30 names fit. Remove one.',
+      [`person:P ${MAX_PERFORMERS + 2}`]: 'Only 30 names fit. Remove one.',
+      [`person:S ${MAX_SPONSORS + 1}`]: 'Only 12 names fit. Remove one.',
+    });
+  });
+});
+
+describe('samePeople', () => {
+  const bill = people([person('Meera', { id: 'm', role: 'Sitar' }), person('Tara')], [person('Tea', { link: 'https://chai.example' })]);
+
+  it('does not mind ids, spaces and empty fields', () => {
+    const typed = people([person(' Meera', { role: 'Sitar ' }), person('Tara', { id: 't' }), newPerson()], [person('Tea', { link: 'chai.example' })]);
+    expect(samePeople(bill, typed)).toBe(true);
+  });
+
+  it.each([
+    ['another order', people([...bill.performers].toReversed(), bill.sponsors)],
+    ['another role', people([person('Meera', { role: 'Tabla' }), person('Tara')], bill.sponsors)],
+    ['another picture', people([person('Meera', { role: 'Sitar', picture: PICTURE }), person('Tara')], bill.sponsors)],
+    ['another link', people(bill.performers, [person('Tea')])],
+    ['one fewer', people(bill.performers.slice(1), bill.sponsors)],
+  ])('minds %s', (_what, other) => expect(samePeople(bill, other)).toBe(false));
 });
 
 describe('the order of the bill', () => {

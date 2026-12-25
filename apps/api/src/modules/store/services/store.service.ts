@@ -184,10 +184,12 @@ export class StoreService {
         .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
         .where(eq(eventSections.eventId, eventId))
         .orderBy(asc(venueSections.id));
-      const people = await peopleOf(tx, this.storage, [eventId]);
+      const { performers, sponsors } = (await peopleOf(tx, this.storage, [eventId]))(eventId);
       return {
         ...event,
-        ...people(eventId),
+        performers,
+        // Nobody is led on from an event that may not be real
+        sponsors: event.stopped ? sponsors.map((one) => ({ ...one, link: null })) : sponsors,
         poster: this.storage.picture(event.poster),
         venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),

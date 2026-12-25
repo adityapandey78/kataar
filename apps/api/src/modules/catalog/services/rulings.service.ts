@@ -7,7 +7,9 @@ import type { OwnersMailKind } from '@/common/constants/mails.js';
 import type { Tx } from '@/common/db/db.js';
 import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { plain } from '@/common/mail/plain.js';
 import { queueMail, queueMailToHolders } from '@/common/mail/queue-mail.js';
+import { asRead } from '@/modules/catalog/domain/event-people.js';
 import { classify } from '@/modules/catalog/domain/event-rules.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { lockSeries } from '@/modules/catalog/services/setups.service.js';
@@ -81,13 +83,14 @@ export class RulingsService {
     });
   }
 
-  /** The same for the picture of somebody on stage, or of a sponsor. */
-  async takePicture(eventId: string, name: string): Promise<void> {
+  /** The same for the picture of somebody on stage, or of a sponsor. `of`: their name, or the id of the entry, since letters of another script can look the same. */
+  async takePicture(eventId: string, of: string): Promise<void> {
     await this.rule(eventId, async (tx, { id, orgId }) => {
       if (id !== eventId) return;
-      const shown = await this.people.picturesOf(tx, eventId, name);
-      if (shown.length === 0) throw new NotFoundException('Nobody of this name has a picture on this event');
-      for (const pictureId of shown) await this.takeDown(tx, orgId, pictureId);
+      const all = await this.people.withPicture(tx, eventId);
+      const meant = all.filter((one) => one.id === of.toLowerCase() || asRead(one.name) === asRead(of));
+      if (meant.length === 0) throw new NotFoundException(all.length === 0 ? 'Nobody on this event has a picture' : `Nobody of this name has a picture on this event. These have one: ${all.map(plain).map((one) => `${one.name} (${one.id})`).join(', ')}`);
+      for (const pictureId of new Set(meant.map((one) => one.pictureId))) await this.takeDown(tx, orgId, pictureId);
     });
   }
 

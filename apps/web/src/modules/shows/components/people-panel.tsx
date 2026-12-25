@@ -19,24 +19,30 @@ interface Props {
   name: string;
   event: Json<EventPeople>;
   mayChange: boolean;
-  onSave(people: PeopleForm): Promise<unknown>;
+  /** `seen`: the lists as they were when somebody began to change them. The page asks again meanwhile. */
+  onSave(people: PeopleForm, seen: Json<EventPeople>): Promise<unknown>;
 }
 
 /** Who is on stage and who pays for it. A bill changes until the evening itself, so this can be changed at any time. */
 export function PeoplePanel({ name, event, mayChange, onSave }: Props) {
   // Null while nobody is changing it
   const [form, setForm] = useState<PeopleForm | null>(null);
+  const [seen, setSeen] = useState(event);
   const change = (next: (now: PeopleForm) => PeopleForm) => setForm((now) => now && next(now));
   const pictures = usePictureUploads((key, picture) => change((now) => withPicture(now, key, picture)));
   const { busy, error, run, clearError } = useAction();
   /** Nothing is called wrong before somebody wanted to save it. */
   const [tried, setTried] = useState(false);
   const { form: fields, opener } = useInPlace(form !== null);
+  const start = () => {
+    setSeen(event);
+    setForm(peopleFrom(event));
+  };
 
   if (form === null) {
     const { performers, sponsors } = event;
     return (
-      <Panel title="On stage" aside={mayChange && <ChangeButton ref={opener} what="who is on stage and who supports it" onClick={() => setForm(peopleFrom(event))} />}>
+      <Panel title="On stage" aside={mayChange && <ChangeButton ref={opener} what="who is on stage and who supports it" onClick={start} />}>
         {performers.length + sponsors.length > 0 ? (
           <div className="border-t border-line pt-4">
             <PeopleLines {...event} />
@@ -65,7 +71,7 @@ export function PeoplePanel({ name, event, mayChange, onSave }: Props) {
           flushSync(() => setTried(true));
           // The list may be longer than the screen
           if (!isEmpty(wrong)) return submitted.currentTarget.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-          if (await run(() => onSave(form), peopleSaved(name))) stop();
+          if (await run(() => onSave(form, seen), peopleSaved(name))) stop();
         }}
       >
         <PeopleFields people={form} pictures={pictures} errors={tried ? wrong : {}} onChange={change} />

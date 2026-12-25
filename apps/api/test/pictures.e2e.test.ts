@@ -2,7 +2,8 @@ import { gzipSync } from 'node:zlib';
 import { Client as Database } from 'pg';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from 'vitest';
-import type { Discovery, EventDetails, EventSetup, Json, NewPicture, Picture, PictureFile, ShowSales, StoreHome } from '@kataar/shared';
+import { type Discovery, type EventDetails, type EventSetup, type Json, MAX_PERFORMERS, MAX_SPONSORS, type NewPicture, type Picture, type PictureFile, type ShowSales, type StoreHome } from '@kataar/shared';
+import { MAX_FILES_PER_ORGANIZATION } from '@/common/constants/media.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -216,7 +217,7 @@ describe('pictures (e2e)', () => {
     const { shareUrl } = (await read(id)).picture!;
     const event = await newEvent({ performers: [{ name: 'Meera', pictureId: id }], sponsors: [{ name: 'Chai Point & Sons', pictureId: id }] });
     const change = async (body: object) => expect((await organizer.api('PUT', `/v1/events/${event.id}/people`, body)).statusCode).toBe(200);
-    const isLookedAt = () => eventually(async () => (await ownerQuery('select 1 from media_queue where file_id = $1', [id])).length === 0);
+    const isLookedAt = async () => expect(await eventually(async () => (await ownerQuery('select 1 from media_queue where file_id = $1', [id])).length === 0)).toBe(true);
     // A day after it arrived, and an hour after one of the two let go of it
     t.clock.advance(DAY + 60);
     await isLookedAt();
@@ -308,9 +309,11 @@ describe('pictures (e2e)', () => {
     expect(await checked(id)).toMatchObject({ status: 'refused', problem: 'failed' });
   });
 
-  it('ends at 500 for an organization', async () => {
+  it('ends at a number for each organization, which has room for a hundred full bills', async () => {
+    expect(MAX_FILES_PER_ORGANIZATION).toBeGreaterThanOrEqual(100 * (1 + MAX_PERFORMERS + MAX_SPONSORS));
     const collector = await createOrganizer(t, 'collector');
-    await ownerQuery("insert into media_files (org_id, created_at) select $1, now() from generate_series(1, 500)", [collector.orgId]);
+    await ownerQuery('insert into media_files (org_id, created_at) select $1, now() from generate_series(2, $2::int)', [collector.orgId, MAX_FILES_PER_ORGANIZATION]);
+    expect((await collector.api('POST', '/v1/pictures', { type: 'image/png', bytes: 1 })).statusCode).toBe(201);
     expect(said(await collector.api('POST', '/v1/pictures', { type: 'image/png', bytes: 1 }))).toEqual([422, 'media.too_many']);
   });
 

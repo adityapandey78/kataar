@@ -22,7 +22,7 @@ pnpm operator on-explore <event>
 pnpm operator stop <event> "<why>"                  nobody can buy, its money stays here, and everybody with a ticket is told
 pnpm operator open <event>                          the end of that
 pnpm operator take-poster <event>                   the drawn poster again
-pnpm operator take-picture <event> "<name>"         no picture next to that performer or sponsor
+pnpm operator take-picture <event> "<name>"         no picture next to that performer or sponsor. Also takes the id of the entry
 pnpm operator move <event> <type>                   such as: move <event> treks
 pnpm operator answer <report> <answer> ["<more>"]   ${REPORT_ANSWERS.join(' | ')}
 

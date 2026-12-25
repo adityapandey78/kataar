@@ -52,4 +52,10 @@ export class PeopleDto {
   @ValidateNested({ each: true })
   @Type(() => SponsorDto)
   sponsors!: SponsorDto[];
+
+  /** The `version` of the event as it was seen. Left out: whatever is saved now. */
+  @IsOptional()
+  @IsString()
+  @Length(1, 64)
+  version?: string;
 }
