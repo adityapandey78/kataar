@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json, ShowDates } from '@kataar/shared';
-import { buySeat, fakeRazorpay, holdSeat, openDashboard, roomOf, type Show, showOnSale, signInFromHere } from '@e2e/support';
+import { buySeat, fakeRazorpay, holdSeat, openDashboard, openSeats, roomOf, type Show, showOnSale, signInFromHere } from '@e2e/support';
 import { floorOnly } from '@e2e/venues';
 
 /** Tuesdays at 8 pm in India. */
@@ -241,7 +241,7 @@ test('whoever had just paid as the event was cancelled reads that it is off, and
 test('a page that stands open says that the event is off as soon as somebody wants tickets', async ({ page }) => {
   const show = await showOnSale();
   await signInAt(page, show.path);
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   await page.getByRole('gridcell', { name: /^Row B, seat 4\b/ }).click();
   const hold = page.getByRole('button', { name: 'Hold 1 ticket' });
   await expect(hold).toBeEnabled();

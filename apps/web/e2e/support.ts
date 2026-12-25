@@ -274,6 +274,25 @@ export async function popupOpened(page: Page): Promise<Locator> {
   return popup;
 }
 
+/** Waits until what slides in stands still. On a busy machine a press lands where it was a moment before. */
+export async function standsStill(what: Locator): Promise<void> {
+  await expect(what).toBeVisible();
+  await what.evaluate((element) => Promise.all(element.getAnimations().map(({ finished }) => finished)));
+}
+
+/** Opens the seats of "Stalls". */
+export async function openSeats(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await standsStill(page.locator('dialog.sheet'));
+}
+
+/** Onto the ticket that was just bought. Until the page knows which one is new, its link leads to all of them. */
+export async function showNewTicket(page: Page): Promise<void> {
+  const link = page.getByRole('link', { name: 'Show ticket' });
+  await expect(link).toHaveAttribute('href', /\/tickets\/./);
+  await link.click();
+}
+
 /** The button of one of our lists. Its spoken name also has what is chosen. */
 export const listNamed = (page: Page, name: string) => page.getByRole('button').and(page.getByLabel(name, { exact: true }));
 
@@ -315,7 +334,7 @@ export async function takeSeats({ organizer, slug, eventId }: Show, from: number
 }
 
 export async function pickSeat(page: Page, row: string, number: number): Promise<void> {
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   await page.getByRole('gridcell', { name: new RegExp(`^Row ${row}, seat ${number}\\b`) }).click();
   await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
 }

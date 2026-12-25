@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Json, ShowDates } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
-import { choose, chooseDay, holdBack, openDashboard, openEventSignedIn, type Show, showOnSale, signInFromHere, signInWithCode } from '@e2e/support';
+import { choose, chooseDay, holdBack, openDashboard, openEventSignedIn, openSeats, type Show, showOnSale, signInFromHere, signInWithCode } from '@e2e/support';
 import { floorOnly } from '@e2e/venues';
 
 /** Tuesdays at 8 pm in India. */
@@ -116,7 +116,7 @@ test('a seat that was picked goes along to another date, and is held there', asy
   const show = await weekly();
   const [first, second] = await datesOf(show);
   await openEventSignedIn(page, show);
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   await page.getByRole('gridcell', { name: /^Row B, seat 3\b/ }).click();
   await page.getByRole('dialog', { name: 'Stalls' }).getByRole('button', { name: 'Done' }).click();
   await dateTicket(page, '22').check({ force: true });

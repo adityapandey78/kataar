@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
-import { canAnswer, choose, chooseDay, kataarDecides, openDashboard, popupOpened, showOnSale, signInFromHere, titleWord } from '@e2e/support';
+import { canAnswer, choose, chooseDay, kataarDecides, openDashboard, popupOpened, showNewTicket, showOnSale, signInFromHere, titleWord } from '@e2e/support';
 
 // What people take part in or drop in to: its questions, the pages Outdoors and Festivals, filters, and what a person at Kataar picks
 
@@ -22,7 +22,7 @@ async function getOneOfTheFloor(page: Page) {
   await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
   await page.waitForURL('**/checkout/**');
   await page.getByRole('button', { name: 'Get tickets' }).click();
-  await page.getByRole('link', { name: 'Show ticket' }).click();
+  await showNewTicket(page);
 }
 
 test('a trek says whether somebody can come along: on its card, on its page and on the ticket', async ({ page }) => {
