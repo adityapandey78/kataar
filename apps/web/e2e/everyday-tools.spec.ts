@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json } from '@kataar/shared';
-import { holdSeat, openDashboard, openEventSignedIn, refuseOnce, roomOf, type Show, showOnSale, signInFromHere, signInWithCode, takeSeats } from '@e2e/support';
+import { holdSeat, openDashboard, openEventSignedIn, refuseOnce, type Show, showOnSale, signInFromHere, signInWithCode, takeSeats } from '@e2e/support';
+import { floorOnly } from '@e2e/venues';
 
 // What a buyer needs besides buying: the calendar, a link for a friend, a list for later, and a word when places come back
 
@@ -12,7 +13,7 @@ const club = { sections: [{ name: 'Floor', kind: 'general_admission', priceMinor
 async function passFor({ organizer, slug, eventId }: Show): Promise<string> {
   const { venueId, ticketTypes } = (await (await organizer.get(`/v1/events/${eventId}`)).json()) as Json<EventSetup>;
   const made = await organizer.post('/v1/events', {
-    data: { venueId, name: 'Every night', passFor: eventId, startsAt: '2030-01-15T14:30:00.000Z', endsAt: '2030-01-22T18:30:00.000Z', ticketTypes: ticketTypes.map(({ id: _id, ...type }) => type) },
+    data: { venueId, name: 'Every night', passFor: eventId, startsAt: '2030-01-15T14:30:00.000Z', endsAt: '2030-01-22T18:30:00.000Z', ticketTypes: ticketTypes.map(({ id: _id, ...type }) => type), sectionLimits: [{ sectionId: ticketTypes[0]!.sectionIds[0], places: 40 }] },
   });
   expect(made.ok(), await made.text()).toBe(true);
   const { id } = (await made.json()) as { id: string };
@@ -58,7 +59,7 @@ test('a calendar is told no end that only a form has filled in, and nothing of a
   await page.goto(show.path);
   await expect(calendarLinks(page).google).toHaveAttribute('href', /dates=20300115T143000Z%2F20300115T143000Z/);
 
-  const series = await showOnSale({ venue: club, free: true, moreDates: ['2030-01-22T14:30:00.000Z'] });
+  const series = await showOnSale({ venue: floorOnly, floorPlaces: 60, free: true, moreDates: ['2030-01-22T14:30:00.000Z'] });
   const pass = await passFor(series);
   expect((await page.request.get(`${pass}/calendar.ics`)).status()).toBe(404);
   await page.goto(pass);
@@ -166,12 +167,12 @@ test('pressing Save signed out asks to sign in, saves it then, and My tickets ha
 test('Explore saves an event from its card without opening it, and says so when it did not work', async ({ page }) => {
   const city = `Town ${crypto.randomUUID().slice(0, 8)}`;
   // Explore shows one card for events of the same name, and this test may run more than once
-  const walk = `Lantern Walk ${city}`;
-  const show = await showOnSale({ city, name: walk, also: [{ name: 'Second Stage', startsAt: '2030-02-15T14:30:00.000Z' }] });
+  const [walk, stage] = [`Lantern Walk ${city}`, `Second Stage ${city}`];
+  const show = await showOnSale({ city, name: walk, also: [{ name: stage, startsAt: '2030-02-15T14:30:00.000Z' }] });
   await openEventSignedIn(page, show);
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   const address = page.url();
-  for (const name of [walk, 'Second Stage']) {
+  for (const name of [walk, stage]) {
     await saveButton(page, name).click();
     await expect(savedButton(page, name)).toBeVisible();
   }
@@ -349,11 +350,12 @@ test('somebody who has tickets is told so when they press it signed out, and is 
 test('in a sold out waiting room one press has us write, and before it nobody asks the API', async ({ page }) => {
   const show = await showOnSale({ venue: club, waitingRoom: true });
   await sellOut(show);
-  await expect.poll(async () => (await roomOf(show)).state).toBe('sold_out');
   const asked: string[] = [];
   page.on('request', (request) => /\/account\/(wishes|waits)/.test(request.url()) && asked.push(request.method()));
   await page.goto(show.path);
   await signInFromHere(page);
+  await page.getByRole('button', { name: /^Join the / }).click();
+  await expect(page.getByRole('heading', { name: 'Every ticket is taken right now' })).toBeVisible();
   const tell = page.getByRole('button', { name: 'Tell me if tickets come back' });
   await expect(tell).toBeVisible();
   expect(asked).toEqual([]);
