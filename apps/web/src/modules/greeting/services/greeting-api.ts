@@ -5,15 +5,25 @@ import { type Progress, sendFile } from '@/common/services/send-file';
 
 const pathOf = (token: string) => `/v1/greeting-links/${encodeURIComponent(token)}`;
 
-/** A link that is over stays over. What only failed to load is asked for again. */
-export const openLink = (token: string) =>
-  api<Json<GreetingInvitation>>('GET', pathOf(token)).then(
-    (invitation) => ({ invitation }),
-    (failure: unknown) => {
-      if (isRefusal(failure)) return { refusal: failure.message };
-      throw failure;
-    },
-  );
+export interface Link {
+  invitation: Json<GreetingInvitation> | null;
+  /** The link is over, and stays so. What only failed to load is asked for again. */
+  refusal: string | null;
+  /** When. It tells two answers apart that say the same. */
+  answered: number;
+}
+
+export const linkQuestion = (token: string) => ({
+  key: ['greeting', token],
+  ask: (): Promise<Link> =>
+    api<Json<GreetingInvitation>>('GET', pathOf(token)).then(
+      (invitation) => ({ invitation, refusal: null, answered: performance.now() }),
+      (failure: unknown) => {
+        if (isRefusal(failure)) return { invitation: null, refusal: failure.message, answered: performance.now() };
+        throw failure;
+      },
+    ),
+});
 
 /** Done once we have it: whoever sent it need not wait until it is prepared. Only behind three others of the same organizer it waits for its turn. */
 export const sendGreeting = (token: string) => (file: File, signal: AbortSignal, onProgress: (progress: Progress) => void) => {

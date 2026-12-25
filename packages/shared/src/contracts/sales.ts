@@ -58,6 +58,11 @@ export interface ShowList {
   nextCursor: string | null;
 }
 
+/** Every event that was published: what is coming first, soonest first, then what is over, latest first. */
+export interface ShowNames {
+  shows: { id: string; name: string; startsAt: Date; timezone: string }[];
+}
+
 /** All dates of an event, and its passes, by when they start. */
 export type ShowDates = Pick<ShowList, 'now' | 'shows'>;
 

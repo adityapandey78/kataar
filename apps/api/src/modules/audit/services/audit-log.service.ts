@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, notInArray, type SQL, sql } from 'drizzle-orm';
 import { AUDIT_ACTIONS, type AuditEntry, type AuditFilter, type AuditLog, type AuditTargetType, NOT_SALES, referenceOf } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { apikey, auditEvents, checkouts, events, user, venues } from '@/common/db/schema/index.js';
@@ -16,7 +16,7 @@ type Target = NonNullable<AuditEntry['target']>;
 export class AuditLogService {
   constructor(private readonly tenantDb: TenantDb) {}
 
-  list(principal: Principal, { limit, cursor, actor, kind }: AuditQueryDto): Promise<AuditLog> {
+  list(principal: Principal, { limit, cursor, from, to, actor, kind }: AuditQueryDto): Promise<AuditLog> {
     assertCan(principal, 'audit.read');
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const last = sql`(select last.created_at, last.id from ${auditEvents} last where last.id = ${cursor})`;
@@ -24,7 +24,15 @@ export class AuditLogService {
       const found = await tx
         .select()
         .from(auditEvents)
-        .where(and(by(actor), ofKind(kind), cursor === undefined ? undefined : sql`(${auditEvents.createdAt}, ${auditEvents.id}) < ${last}`))
+        .where(
+          and(
+            by(actor),
+            ofKind(kind),
+            from === undefined ? undefined : gte(auditEvents.createdAt, new Date(from)),
+            to === undefined ? undefined : lt(auditEvents.createdAt, new Date(to)),
+            cursor === undefined ? undefined : sql`(${auditEvents.createdAt}, ${auditEvents.id}) < ${last}`,
+          ),
+        )
         .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
         .limit(limit + 1);
       const rows = found.slice(0, limit);

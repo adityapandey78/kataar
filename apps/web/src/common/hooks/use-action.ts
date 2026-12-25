@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { useForget } from '@/common/hooks/use-answer';
 import { announceDone, announceFailed, reasonFor, type Says, Stopped } from '@/common/helpers/operation';
 import { messageOf } from '@/common/services/api';
 
@@ -18,6 +19,7 @@ export function useAction(explain: (error: unknown) => string = messageOf) {
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [about] = useState(() => ({}));
+  const forget = useForget();
 
   // The browser's Back may bring the page again just as it was left, and that was busy
   useEffect(() => {
@@ -51,6 +53,9 @@ export function useAction(explain: (error: unknown) => string = messageOf) {
       if (says) announceFailed(about, says, caught);
       setState('idle');
       return false;
+    } finally {
+      // Also after a no, and without an answer: something may be other than what we remember
+      if (says || leave) forget();
     }
   };
 

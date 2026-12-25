@@ -1,10 +1,10 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Mail } from '@/common/components/icons';
-import { MoreButton } from '@/common/components/more-button';
+import { LongList } from '@/common/components/long-list';
 import { Notice } from '@/common/components/notice';
 import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { Tabs } from '@/common/components/tabs';
@@ -13,12 +13,12 @@ import { Waiting } from '@/common/components/waiting';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { usePages } from '@/common/hooks/use-pages';
-import { REFRESH_MS, useRefresh } from '@/common/hooks/use-refresh';
+import { REFRESH_MS } from '@/common/hooks/use-answer';
+import { useList } from '@/common/hooks/use-list';
 import { webhookPath } from '@/modules/settings/components/webhooks';
 import { sentAgain, testSent } from '@/modules/settings/helpers/says';
 import { deliveryWords, EVENT_NAMES, hostOf } from '@/modules/settings/helpers/webhook-words';
-import { type Delivery, fetchDeliveries, sendAgain, sendTest, type Webhook } from '@/modules/settings/services/webhooks-api';
+import { deliveriesQuestion, type Delivery, sendAgain, sendTest, type Webhook } from '@/modules/settings/services/webhooks-api';
 
 /** Someone who just sent something is watching for the answer. */
 const WATCHING = { every: 3_000, for: 30_000 };
@@ -26,18 +26,17 @@ const WATCHING = { every: 3_000, for: 30_000 };
 /** Trying an address out, and everything that was sent to it. */
 export function Deliveries({ webhook: { id, url, enabled, lastDelivery } }: { webhook: Webhook }) {
   const failedOnly = useSearchParams().get('state') === 'failed';
-  const { pages, error, reload, hasMore, more, busy, moreError } = usePages(useCallback((cursor: string | null) => fetchDeliveries(id, failedOnly ? 'failed' : null, cursor), [id, failedOnly]));
-  const deliveries = pages.flatMap(({ data }) => data);
   const testing = useAction();
   const [sentAt, setSentAt] = useState<number | null>(null);
+  const isOnItsWay = (page: { data: Delivery[] } | undefined) => page?.data.some(({ state }) => state === 'waiting') === true;
+  const list = useList(deliveriesQuestion(id, failedOnly ? 'failed' : null), { every: (page) => isOnItsWay(page) && (sentAt === null ? REFRESH_MS : WATCHING.every) });
+  const { pages, error, reload } = list;
+  const deliveries = pages.flatMap(({ data }) => data);
   useEffect(() => {
     if (sentAt === null) return;
     const timer = setTimeout(() => setSentAt(null), WATCHING.for);
     return () => clearTimeout(timer);
   }, [sentAt]);
-  // Starting again from the newest would fold away the older pages someone opened
-  const running = pages.length === 1 && deliveries.some(({ state }) => state === 'waiting');
-  useRefresh(reload, { every: sentAt === null ? REFRESH_MS : WATCHING.every, running });
 
   const send = async (what: () => Promise<Delivery>) => {
     await what();
@@ -72,12 +71,13 @@ export function Deliveries({ webhook: { id, url, enabled, lastDelivery } }: { we
             </Waiting>
           )}
           {pages.length > 0 && deliveries.length === 0 && <Nothing failedOnly={failedOnly && lastDelivery !== null} />}
-          <Rows>
-            {deliveries.map((delivery) => (
-              <Line key={delivery.id} delivery={delivery} host={hostOf(url)} enabled={enabled} onAgain={() => send(() => sendAgain(id, delivery.id))} />
-            ))}
-          </Rows>
-          <MoreButton shown={hasMore} busy={busy} error={moreError} onMore={more} />
+          <LongList list={list} shown={deliveries.length} what="deliveries">
+            <Rows>
+              {deliveries.map((delivery) => (
+                <Line key={delivery.id} delivery={delivery} host={hostOf(url)} enabled={enabled} onAgain={() => send(() => sendAgain(id, delivery.id))} />
+              ))}
+            </Rows>
+          </LongList>
           {deliveries.length > 0 && <p className="mt-5 text-[0.9375rem] text-mute">Your software may get the same booking twice, so it should check the id.</p>}
         </div>
       </Panel>

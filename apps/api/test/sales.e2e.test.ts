@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AuditLog, Json, MoneyView, MyTickets, OrderList, OrderView, Receipt, SalesReport, ShowDates, ShowList, ShowSales } from '@kataar/shared';
+import type { AuditLog, Json, MoneyView, MyTickets, OrderList, OrderView, Receipt, SalesReport, ShowDates, ShowList, ShowNames, ShowSales } from '@kataar/shared';
 import { type Checkout, type CheckoutDriver, eventually, HOLD_TTL_SECONDS, openTestStore, orderRefOf, type TestStore } from '@test/checkout-driver.js';
 import { eventFor, publishedEvent, type PublishedEvent, smallTheatre, standingClub, type VenueResponse } from '@test/fixtures.js';
 import { type Client, createOrganizer, inviteMember, type Organizer, ownerQuery, seedOrganizations, signUp, type TestApp, uniqueEmail } from '@test/support.js';
@@ -118,6 +118,22 @@ describe('what an organizer and a buyer read (e2e)', () => {
       expect(names(await read<ShowList>(seller, `/v1/events?when=draft&limit=1&cursor=${newest.nextCursor}`))).toEqual(['Draft']);
     });
 
+    it('names every published event, what is coming before what is over, and none of somebody else', async () => {
+      const seller = await createOrganizer(t, 'names');
+      const venue = (await seller.api('POST', '/v1/venues', smallTheatre)).json<VenueResponse>();
+      await seller.api('POST', '/v1/events', eventFor(venue, { name: 'Draft' }));
+      for (const [name, days] of [['Long over', 1], ['Just over', 2], ['Later', 30], ['Soon', 10]] as const) {
+        const event = (await seller.api('POST', '/v1/events', eventFor(venue, { name, startsAt: daysFromNow(t, days) }))).json<{ id: string }>();
+        await seller.api('POST', `/v1/events/${event.id}/publish`);
+      }
+      t.clock.advance(4 * 24 * HOUR);
+      const staff = await inviteMember(t, seller, 'gate_staff');
+      const { shows } = await read<ShowNames>(staff, '/v1/events/names');
+      expect(shows.map(({ name }) => name)).toEqual(['Soon', 'Later', 'Just over', 'Long over']);
+      expect(Object.keys(shows[0]!).toSorted()).toEqual(['id', 'name', 'startsAt', 'timezone']);
+      expect(await read<ShowNames>(await createOrganizer(t, 'nameless'), '/v1/events/names')).toEqual({ shows: [] });
+    });
+
     it('keeps an event of several days with what is coming until its end, and half a day more', async () => {
       const seller = await createOrganizer(t, 'festival');
       const venue = (await seller.api('POST', '/v1/venues', smallTheatre)).json<VenueResponse>();
@@ -184,6 +200,33 @@ describe('what an organizer and a buyer read (e2e)', () => {
       expect(await find(`eventId=${onSale.event.id}&limit=1&cursor=${page.nextCursor}`)).toEqual([first.holdId]);
     });
 
+    it('finds the orders of a period, by the moment each was placed', async () => {
+      const onSale = await driver.theatre();
+      const buyer = await signUp(t, uniqueEmail('period'), 'Period');
+      const [before, first, last] = [await buy(buyer, onSale), await buy(buyer, onSale), await buy(buyer, onSale)];
+      // One that paid too late, and was never sold
+      const late = await hold(buyer, onSale);
+      const checkout = await open(buyer, late);
+      t.clock.advance(HOLD_TTL_SECONDS + HOUR);
+      await driver.deliver(driver.buyerPays(checkout));
+      await happenedAt(before.holdId, '2026-03-31T18:29:59.999Z');
+      await happenedAt(first.holdId, '2026-03-31T18:30:00Z');
+      await happenedAt(last.holdId, '2026-04-02T18:29:59Z');
+      await ownerQuery('update checkouts set created_at = $2 where hold_id = $1', [late, '2026-04-02T18:30:00Z']);
+      const find = async (query: string) => (await read<OrderList>(organizer, `/v1/orders?eventId=${onSale.event.id}&${query}`)).orders.map(({ id }) => id);
+
+      const [start, end] = ['2026-04-01T00:00:00%2B05:30', '2026-04-03T00:00:00%2B05:30'];
+      expect(await find(`from=${start}&to=${end}`)).toEqual([last.holdId, first.holdId]);
+      expect(await find(`from=${start}`)).toEqual([late, last.holdId, first.holdId]);
+      expect(await find(`to=${start}`)).toEqual([before.holdId]);
+      expect(await find(`from=${end}&status=refunding`)).toEqual([late]);
+      expect(await find(`from=${end}&to=${start}`)).toEqual([]);
+      const page = await read<OrderList>(organizer, `/v1/orders?eventId=${onSale.event.id}&from=${start}&to=${end}&limit=1`);
+      expect(page.orders.map(({ id }) => id)).toEqual([last.holdId]);
+      expect(await find(`from=${start}&to=${end}&limit=1&cursor=${page.nextCursor}`)).toEqual([first.holdId]);
+      expect(await read<OrderList>(await createOrganizer(t, 'elsewhen'), `/v1/orders?from=${start}`)).toEqual({ orders: [], nextCursor: null });
+    });
+
     it('shows what was bought, how the money divides, and a refund from asking to arriving', async () => {
       const onSale = await driver.theatre();
       const { holdId, checkout } = await buy(await signUp(t, uniqueEmail('refunded'), 'Refunded'), onSale, { standing: 1 });
@@ -242,7 +285,7 @@ describe('what an organizer and a buyer read (e2e)', () => {
       expect(await read<MoneyView>(stranger, '/v1/money')).toEqual({ totals: [], shows: [] });
     });
 
-    it.each(['/v1/orders?limit=0', '/v1/orders?limit=101', '/v1/orders?cursor=nonsense', '/v1/orders?status=lost', '/v1/orders?q=a', '/v1/orders?refundRefused=1', '/v1/events?when=never'])('refuses %s', async (url) => {
+    it.each(['/v1/orders?limit=0', '/v1/orders?limit=101', '/v1/orders?cursor=nonsense', '/v1/orders?status=lost', '/v1/orders?q=a', '/v1/orders?refundRefused=1', '/v1/orders?from=2027-02-30', '/v1/orders?to=yesterday', '/v1/audit-events?from=12027-01-10T00:00:00Z', '/v1/events?when=never'])('refuses %s', async (url) => {
       expect((await organizer.api('GET', url)).statusCode).toBe(400);
     });
   });
@@ -421,6 +464,13 @@ describe('what an organizer and a buyer read (e2e)', () => {
         cursor = page.nextCursor;
       }
       expect(paged).toEqual(everything.data.map(({ id }) => id));
+
+      const { id: middle, createdAt } = everything.data[2]!;
+      const until = (await list(`limit=100&to=${encodeURIComponent(createdAt)}`)).data;
+      const since = (await list(`limit=100&from=${encodeURIComponent(createdAt)}`)).data;
+      expect([...since, ...until].map(({ id }) => id)).toEqual(everything.data.map(({ id }) => id));
+      expect(since.map(({ id }) => id)).toContain(middle);
+      expect((await list(`from=${encodeURIComponent(createdAt)}&to=${encodeURIComponent(createdAt)}`)).data).toEqual([]);
 
       const stranger = await createOrganizer(t, 'nosy');
       expect((await list(`actor=${refund!.actor.id}`, stranger)).data).toEqual([]);

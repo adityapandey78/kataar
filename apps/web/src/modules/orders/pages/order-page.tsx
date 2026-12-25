@@ -1,21 +1,20 @@
 'use client';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { LoadError, Waiting } from '@/common/components/waiting';
 import { toastFailed, withdraw } from '@/common/helpers/toast';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { useRefresh } from '@/common/hooks/use-refresh';
-import { orNull } from '@/common/services/api';
-import { fetchOrder } from '@/common/services/sales';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { type OrderDetails, orderQuestion } from '@/common/services/sales';
 import { AllOrders, BlankOrder, OrderScreen } from '@/modules/orders/components/order-screen';
 import { owedIn } from '@/modules/orders/helpers/says';
 import { refundOrder, retryRefund } from '@/modules/orders/services/orders-api';
 
 /** A refund settles within seconds or within days; the first is worth watching for. */
 const SETTLING_MS = 5_000;
+const isPending = (order: OrderDetails | null | undefined) => order?.refunds.some(({ status }) => status === 'pending') ?? false;
 
 export function OrderPage({ orderId }: { orderId: string }) {
   return useAccount().can('order.read') ? <OneOrder orderId={orderId} /> : <NoAccess to="orders" />;
@@ -23,9 +22,8 @@ export function OrderPage({ orderId }: { orderId: string }) {
 
 function OneOrder({ orderId }: { orderId: string }) {
   const { can } = useAccount();
-  const { data: order, error: loadError, reload } = useLoaded(useCallback(() => orNull(fetchOrder(orderId)), [orderId]));
-  const pending = order?.refunds.some(({ status }) => status === 'pending') ?? false;
-  useRefresh(reload, { every: SETTLING_MS, running: pending });
+  const { data: order, error: loadError, reload } = useAnswer(orderQuestion(orderId), { every: (known) => isPending(known) && SETTLING_MS });
+  const pending = isPending(order);
 
   // Accepted a moment ago and refused after all, while they were looking at another part of the page
   const waited = useRef(false);

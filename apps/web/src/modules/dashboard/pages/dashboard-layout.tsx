@@ -13,16 +13,23 @@ import { LOGGED_OUT } from '@/common/helpers/account-says';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { AccountContext } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { type Account, fetchAccount, signOut, switchOrganization } from '@/common/services/account';
+import { useAnswer, useForget } from '@/common/hooks/use-answer';
+import { type Account, accountQuestion, signOut, switchOrganization } from '@/common/services/account';
 import { BlankTopBar, TopBar } from '@/modules/dashboard/components/top-bar';
 import { switched } from '@/modules/dashboard/helpers/says';
 import '@/modules/dashboard/workspace.css';
 
+/** Somebody else may sign in in another tab, or choose another organization there. Asked at once when they come back to this one. */
+const WHO_MS = 5 * 60_000;
+
 /** Lets in whoever is signed in and acts for an organization, and sends everyone else to where that is put right. */
 export function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { data: account, error, reload } = useLoaded(fetchAccount);
+  // Never out of memory: every key in here begins with who this says it is
+  const { data: account, error, reload } = useAnswer(accountQuestion, { fresh: true, every: WHO_MS });
+  const who = account?.active ? `${account.user.id} ${account.active.id}` : null;
+  const forget = useForget();
+  useEffect(forget, [forget, who]);
 
   const detour = detourFor(account, pathname);
   useEffect(() => {
@@ -47,12 +54,13 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   if (!active) {
     return (
       <Workspace theme={preferences.theme}>
-        <ChooseOrganization organizations={account.organizations} onChosen={reload} />
+        <ChooseOrganization organizations={account.organizations} />
       </Workspace>
     );
   }
   return (
-    <AccountContext value={{ account, active, reload }}>
+    // Begun anew for another person or organization, or a page would keep the rows of the one before until its own come
+    <AccountContext key={who} value={{ account, active, reload }}>
       <Workspace theme={preferences.theme}>
         <TopBar />
         <main id="main" tabIndex={-1} className="grow outline-none">
@@ -84,7 +92,7 @@ function LogOut() {
 }
 
 /** For someone who was removed from the organization they were working in. */
-function ChooseOrganization({ organizations, onChosen }: { organizations: Account['organizations']; onChosen(): Promise<void> }) {
+function ChooseOrganization({ organizations }: { organizations: Account['organizations'] }) {
   const { busy, pressed, error, run } = useAction();
   return (
     <main className="mx-auto w-full max-w-xl px-5 pt-[12vh]">
@@ -99,7 +107,7 @@ function ChooseOrganization({ organizations, onChosen }: { organizations: Accoun
               title={name}
               detail={ROLES[role].name}
               action={
-                <TextButton busy={busy && pressed === id} disabled={busy} aria-label={`Open ${name}`} onClick={() => void run(() => switchOrganization(id).then(onChosen), switched(name), { button: id })}>
+                <TextButton busy={busy && pressed === id} disabled={busy} aria-label={`Open ${name}`} onClick={() => void run(() => switchOrganization(id), switched(name), { button: id, leave: () => window.location.assign('/dashboard') })}>
                   Open
                 </TextButton>
               }

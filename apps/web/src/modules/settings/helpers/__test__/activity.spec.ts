@@ -67,7 +67,7 @@ describe('the activity in words', () => {
   });
 
   it('keeps its filters in the address', () => {
-    for (const address of ['', 'actor=u1', 'actor=u1&kind=all', ...AUDIT_KINDS.map((kind) => `kind=${kind}`)]) {
+    for (const address of ['', 'actor=u1', 'actor=u1&kind=all', 'from=2027-01-10&to=2027-01-12&actor=u1', ...AUDIT_KINDS.map((kind) => `kind=${kind}`)]) {
       expect(activityPath(readActivity(new URLSearchParams(address)))).toBe(`/dashboard/settings/activity${address && `?${address}`}`);
     }
     expect(readActivity(new URLSearchParams('kind=gossip')).kind).toBe('not_sales');

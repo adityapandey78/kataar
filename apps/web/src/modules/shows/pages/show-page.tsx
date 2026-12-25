@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { type ListingPoint, PAYOUT_CURRENCY, type RoomFigures, salesEndOf, WAITING_STEP } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
@@ -23,11 +23,9 @@ import { leavesFrom, payoutDay } from '@/common/helpers/payout-day';
 import { hasEnded, showState } from '@/common/helpers/show-state';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { useRefresh } from '@/common/hooks/use-refresh';
+import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
 import { useServerClock } from '@/common/hooks/use-server-time';
-import { orNull } from '@/common/services/api';
-import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/services/sales';
+import { type Orders, ordersQuestion, type Sales, salesQuestion } from '@/common/services/sales';
 import { DatesPanel } from '@/modules/shows/components/dates-panel';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { CancelEvent, RefundsUnderway } from '@/modules/shows/components/cancel-event';
@@ -56,10 +54,16 @@ import { newsNotice } from '@/modules/shows/helpers/notices';
 import { draftDeleted, endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, createShow, deleteShow, fetchCancellation, fetchDates, fetchFairness, fetchPlace, fetchRoom, moveShow, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, createShow, datesQuestion, deleteShow, fairnessQuestion, fetchCancellation, fetchDates, moveShow, placeQuestion, publishShow, roomQuestion, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
+
+const isSelling = (sales: Sales | null | undefined) => {
+  if (!sales) return false;
+  const state = showState(sales.show, sales.now);
+  return state !== 'draft' && !hasEnded(state);
+};
 
 /** The queue moves faster than sales do. */
 const ROOM_MS = 3_000;
@@ -69,31 +73,23 @@ const FAIRNESS_MS = 60_000;
 export function ShowPage({ eventId }: { eventId: string }) {
   const { account, active, can } = useAccount();
   const mayReadOrders = can('order.read');
-  const { data: sales, error, reload } = useLoaded(useCallback(() => orNull(fetchSales(eventId)), [eventId]));
-  const orders = useLoaded(useCallback(() => (mayReadOrders ? fetchOrders({ eventId, limit: 10 }) : Promise.resolve(null)), [mayReadOrders, eventId]));
-  const { reload: reloadOrders } = orders;
+  // The panels below begin their forms with it
+  const { data: sales, error, reload } = useAnswer(salesQuestion(eventId), { fresh: true, every: (known) => isSelling(known) && REFRESH_MS });
   const state = sales && showState(sales.show, sales.now);
-  const selling = Boolean(state && state !== 'draft' && !hasEnded(state));
+  const selling = isSelling(sales);
+  const whileSelling = { every: selling && REFRESH_MS };
+  const orders = useAnswer(mayReadOrders ? ordersQuestion({ eventId, limit: 10 }) : null, whileSelling);
   const onExplore = sales?.show.explore.state === 'shown' && selling;
-  const place = useLoaded(useCallback(() => (onExplore ? fetchPlace(eventId) : Promise.resolve(null)), [onExplore, eventId]));
-  const { reload: reloadPlace } = place;
+  // The shelves are up to some seconds old, so what was just saved may not show in the first answer
+  const place = useAnswer(onExplore ? placeQuestion(eventId) : null, whileSelling);
   const inSeries = Boolean(sales?.show.seriesId);
-  const dates = useLoaded(useCallback(() => (inSeries ? fetchDates(eventId) : Promise.resolve(null)), [inSeries, eventId]));
-  const { reload: reloadDates } = dates;
+  const dates = useAnswer(inSeries ? datesQuestion(eventId) : null, { ...whileSelling, keep: true });
   const coming = sales && dates.data ? comingDates(sales.show, dates.data) : [];
   const countComing = async () => (sales ? comingDates(sales.show, await fetchDates(eventId)).length : 0);
   const which = useWhichDates(sales ? formatDay(sales.show.startsAt, sales.show.venue.timezone) : '', inSeries && !dates.data ? countComing : coming.length);
   const [asked, setAsked] = useState<Partial<Record<ListingPoint, number>>>({});
   const [news, setNews] = useState(() => newsOf(eventId));
   useEffect(() => forget, []);
-  const refresh = useCallback(() => {
-    void reload();
-    void reloadOrders();
-    // The shelves are up to some seconds old, so what was just saved may not show in the first answer
-    void reloadPlace();
-    void reloadDates();
-  }, [reload, reloadOrders, reloadPlace, reloadDates]);
-  useRefresh(refresh, { running: selling });
 
   if (sales === null) {
     return (
@@ -121,7 +117,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
     if (draft) return { href: `/dashboard/shows/${show.id}/edit` };
     return { press: () => setAsked((before) => ({ ...before, [point]: (before[point] ?? 0) + 1 })) };
   };
-  const reloadAll = () => Promise.all([reload(), reloadPlace(), reloadDates()]);
+  const reloadAll = () => Promise.all([reload(), place.reload(), dates.reload()]);
   return (
     <Page showId={show.id}>
       {error && (
@@ -149,7 +145,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
         heading={
           <Heading
             sales={sales}
-            live={selling && <LiveMark slug={active.slug} eventId={show.id} onRing={refresh} />}
+            live={selling && <LiveMark slug={active.slug} eventId={show.id} onRing={() => void Promise.all([reloadAll(), orders.reload()])} />}
             action={!(state && hasEnded(state)) && show.stoppedBecause === null && can('catalog.write') && (
                 <SalesSwitch
                   show={show}
@@ -352,8 +348,7 @@ function AtTheDoor({ sales: { show, now }, change, onChanged }: { sales: Sales; 
   const { id, name, status, startsAt, salesOpenAt, waitingRoom, venue } = show;
   const clock = useServerClock(now, salesOpenAt !== null);
   const hasRoom = waitingRoom && Date.parse(now) < Date.parse(salesEndOf(show));
-  const room = useLoaded(useCallback(() => (hasRoom ? fetchRoom(id) : Promise.resolve(null)), [hasRoom, id]));
-  useRefresh(room.reload, { every: ROOM_MS, running: hasRoom });
+  const room = useAnswer(hasRoom ? roomQuestion(id) : null, { every: ROOM_MS });
   return (
     <>
       {status !== 'closed' && salesOpenAt && clock < Date.parse(salesOpenAt) && (
@@ -376,8 +371,7 @@ function AtTheDoor({ sales: { show, now }, change, onChanged }: { sales: Sales; 
 }
 
 function Fairness({ eventId, selling }: { eventId: string; selling: boolean }) {
-  const { data: report, error, reload } = useLoaded(useCallback(() => fetchFairness(eventId), [eventId]));
-  useRefresh(reload, { every: FAIRNESS_MS, running: selling });
+  const { data: report, error, reload } = useAnswer(fairnessQuestion(eventId), { every: selling && FAIRNESS_MS });
   if (report) return <FairnessPanel report={report} />;
   return error && (
     <Panel title="Who got tickets">
@@ -386,7 +380,7 @@ function Fairness({ eventId, selling }: { eventId: string; selling: boolean }) {
   );
 }
 
-function Room({ data: figures, error, reload, opensAt, now }: ReturnType<typeof useLoaded<RoomFigures | null>> & { opensAt: string | null; now: number }) {
+function Room({ data: figures, error, reload, opensAt, now }: ReturnType<typeof useAnswer<RoomFigures | null>> & { opensAt: string | null; now: number }) {
   if (figures) return <RoomPanel figures={figures} opensAt={opensAt} now={now} />;
   return (
     <Panel title="Waiting room">
@@ -466,7 +460,7 @@ function Outcome({ news, show: { id, name, salesOpenAt, venue }, opensLater }: {
   }
 }
 
-function TheOrders({ eventId, data, error, reload }: { eventId: string } & ReturnType<typeof useLoaded<Orders | null>>) {
+function TheOrders({ eventId, data, error, reload }: { eventId: string } & ReturnType<typeof useAnswer<Orders | null>>) {
   const first = data && firstSale(data.orders);
   return (
     <Panel title="Orders" aside={<ActionLink href={`/dashboard/orders?eventId=${eventId}`}>All orders for this event</ActionLink>}>

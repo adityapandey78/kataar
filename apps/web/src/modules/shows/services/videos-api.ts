@@ -33,7 +33,8 @@ export interface VideoChange {
 export const changeVideo = (eventId: string, change: VideoChange, which?: WhichDates) => api('PUT', partOf(eventId, '/video', which), change);
 
 export type GreetingRow = Json<Greeting>;
-export const fetchGreetings = (eventId: string) => api<{ greetings: GreetingRow[] }>('GET', partOf(eventId, '/greetings')).then(({ greetings }) => greetings);
+/** `onStage`: who performs. Greetings go with their performers, so they are asked for again when somebody leaves the list or has another name. */
+export const greetingsQuestion = (eventId: string, onStage: string) => ({ key: ['shows', eventId, 'greetings', onStage], ask: () => api<{ greetings: GreetingRow[] }>('GET', partOf(eventId, '/greetings')).then(({ greetings }) => greetings) });
 /** The answer is the only one that ever has the link. */
 export const askGreeting = (eventId: string, performerId: string) => api<Json<NewGreeting>>('POST', partOf(eventId, '/greetings'), { performerId });
 export const changeGreeting = (id: string, change: { shown: boolean; onAllDates: boolean; words: string | null }) => api<GreetingRow>('PUT', `/v1/greetings/${id}`, change);

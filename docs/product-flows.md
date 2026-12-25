@@ -41,6 +41,11 @@ belongs to them: the business tools, part 3 of Phase 4.
   the top edge of the window until the page is there. Filters on the same page answer in place instead.
 - **When something did not load,** that part says "{What} did not load. {Why}" with "Try again", and the rest of the page goes on. The button says "Trying again" while it does, and the page tries by
   itself once the connection is back. Not being able to ask who somebody is never counts as signed out: they stay where they are.
+- **A page that was opened before** stands there at once with what it said last, and asks again. If that does not work, it says so above what it remembers, and "Try again" stands beside it. After a change
+  nothing old comes up again. A form never starts from memory. Nothing is written to the device.
+  When somebody else signs in in another tab, or the session is over, the dashboard finds out as soon as it is looked at again, and shows nothing of the one before.
+- **A long list** goes on by itself twice, a little before its end is on screen. Then "Show more", so that the foot of the page can be reached. If the next page does not come, the reason stands above "Show more", the
+  rows stay, and nothing asks again until somebody presses. How many are shown is read out, and after a press the keyboard goes on at the first new entry.
 - **When there is nothing,** the title says so, one sentence says what puts something here, and at most one button leads there. A line of 40 strokes shows why at a glance: all low for nothing yet,
   a gap in the middle for nothing that matches, all tall for nothing left to do, tall behind a rope for not yours to see. On the first visit to My tickets and in a store without events a blank ticket
   or a blank poster stands there instead.
@@ -211,7 +216,7 @@ rendered on the server, so links and search engines work.
 | 7 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
 | 8 | Shelves | Only when nothing is set but a city. "This weekend", a column for each day, with "See all 71". "Picked by Kataar", with "Chosen by a person. Nobody paid for it." and "See the list". "New this week", with "See the newest". A shelf with fewer than four events is left out |
 | 9 | Results | By date: under their days, "Today", "Tomorrow", then "19 Saturday January". Six for each day, then "See all 38 on Saturday". By price or newest: cards, 4 to a row on wide, 3 on medium, 2 on a phone |
-| 10 | More | "Show more" while `nextCursor` is set |
+| 10 | More | A long list (section 0) |
 | 11 | Foot | "How we order events", to `/explore/how` |
 
 **A city with 1 to 7 events** has only the city in its title, and under it "5 events in Guwahati, soonest first. More from other cities below." No search, kinds or shelves. The next event stands large, the others under their days, and at the end "Elsewhere in India" with
@@ -547,7 +552,7 @@ stands over its word, so that all five fit.
 
 **Question:** is a sale running, what needs me, how is each event doing? **Permission:** any member; blocks as marked.
 **Data:** `GET /v1/events?when=upcoming`, `GET /v1/events?when=draft`, `GET /v1/orders?limit=5`, `GET /v1/orders?refundRefused=true&limit=5`,
-`GET /v1/money`, `GET /v1/team`, `GET /v1/payouts`. Asked again every 15 s while the page is visible.
+`GET /v1/money`, `GET /v1/team`, `GET /v1/payouts`. While the page is visible, what is coming up and the latest orders are asked for again every 20 s, and the rest every 5 minutes.
 
 | Order | Block | Exact content | Permission |
 |---|---|---|---|
@@ -577,7 +582,7 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 
 1. Three words as tabs, kept in the address: Coming up, Drafts, Over (`?when=`).
 2. Rows: poster chip, name, date and venue, house line, "{sold} of {capacity} sold", "{held} being paid for" when above 0, state label, where it stands with Explore ("On Explore", "By link only", "Being checked", or in amber "Answer our email" and "Off Explore") until it starts, and `grossMinor` with `order.read`.
-3. "Show more" when `nextCursor` is set.
+3. A long list (section 0).
 4. An event on several dates is one row, a pile of posters: "Sat 2 Jan, 6:00 am and 11 more dates", with the places and the money of all of them. A pass has its own row. The filters on Orders and Money keep the single dates.
 5. Above the list the links "Venues" and "Box office" (`order.read`). Beside each row, two sheets: "Make a copy of {name}" (`catalog.write`, not for a pass). Of a series it copies the date that the row shows.
 
@@ -670,14 +675,14 @@ An **order** is a hold that was sold, or that took money. Its id is the hold's i
 simply ran out are not orders.
 
 1. Search: "Email or order number". Sent after a pause in typing, kept in the address.
-2. Filters: event (from Events), and status: All, Sold, Refund on its way, Refunded, Refund refused, Cancelled (free and box office orders of a cancelled event).
+2. Filters: event (`GET /v1/events/names`), dates (any day, or from and to, in the person's timezone, `from=2027-01-10&to=2027-01-12`), and status: All, Sold, Refund on its way, Refunded, Refund refused, Cancelled (free and box office orders of a cancelled event).
 3. Rows: buyer name and email, event name, "{n} tickets", total or "Free", status, time. Link on the whole row.
-4. "Show more".
+4. A long list (section 0).
 
 A buyer without a name shows only the email. No buyer: "Box office". A name or an address that was left there stands in their place, and is found by the search.
 **Primary action:** none raised. **While it looks again** after a search or a filter, the old rows stay, dimmed.
 **Empty:** "No orders yet", "The first one shows up here when a ticket is sold.", with "Copy your store link". A search: "Nothing for '{q}'", "An order number works here too.", "Clear search". Refund refused: "No refused
-refunds", "Nothing here needs you." Refund on its way: "No refunds on their way". Another status, or an event: "No orders like that", "Try another event or status." These three have "Show all orders".
+refunds", "Nothing here needs you." Refund on its way: "No refunds on their way". Another status, or an event: "No orders like that", "Try another event or status.", or with dates "Try other dates, another event or status." These three have "Show all orders".
 **Phone:** buyer and total on line 1, event and tickets on line 2, status and time on line 3.
 
 ### 3.5 One order (`/dashboard/orders/<orderId>`)
@@ -1031,7 +1036,7 @@ Button "Add address". Then the signing secret (`SecretOnce`): "Copy this signing
 |---|---|---|
 | 1 | Heading | The address, "On" or "Off", and "Turn off" (asks, section 7) or "Turn on" |
 | 2 | Try it | "Send a test". Hint: "Sends a made-up booking, marked as a test." |
-| 3 | Deliveries | Newest first, 50 at a time, "Show more". Tabs: All, Failed (`?state=failed`) |
+| 3 | Deliveries | Newest first, 50 at a time, as a long list (section 0). Tabs: All, Failed (`?state=failed`) |
 | 4 | Settings | Address, events, "Save". Then "Remove this address" (asks) |
 
 A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, and "Send again" at its end.
@@ -1063,10 +1068,10 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 
 **Question:** who did this, and when? **Permission:** `audit.read`. **Data:** `GET /v1/audit-events`.
 
-1. Two filters in the address: Person ("Everyone", then people, API keys and "Kataar") and Kind (below).
+1. Three filters in the address: Person ("Everyone", then people, API keys and "Kataar"), Kind (below) and Dates, as on Orders.
 2. Entries under a heading per day in the person's timezone: "Today", "Yesterday", "Sat 10 Jan 2027". An entry is one sentence with the names in bold, and the time at its end. What it was done to is
    a link when it has a page (event, order, team, developers).
-3. "Show older" while `nextCursor` is set. New entries do not push in by themselves; reloading shows them.
+3. A long list (section 0). New entries do not push in by themselves; reloading shows them.
 
 **Primary action:** none. Nothing here can be changed or removed, and the page says so once, at the end: "Entries cannot be changed or deleted, not even by an owner."
 
@@ -1120,9 +1125,9 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | State | What is shown |
 |---|---|
 | Loading | Bars. After a filter the old entries stay, dimmed |
-| Nothing matches | "Nothing like that so far", "Try another person or another kind." and "Clear filters" |
+| Nothing matches | "Nothing like that so far", "Try another person, another kind or other dates." and "Clear filters" |
 | Empty | Cannot happen: opening the store is the first entry |
-| Error | The message and "Try again". For "Show older" beside its button, and the entries stay |
+| Error | The message and "Try again". For the next page beside "Show more", and the entries stay |
 | Refused | "Your role cannot see the activity" |
 
 **Phone:** filters as two buttons, then sentence, with the time under it. **Wide:** the time stands in a narrow column on the right.
@@ -1232,18 +1237,18 @@ and admin. API keys get none of the three that manage something. Dates in the re
 | `GET`, `POST /v1/webhooks`, `GET`, `PATCH`, `DELETE /v1/webhooks/:id` | `webhook.manage` | id, url, events, enabled, `lastDelivery`; the secret only from `POST` |
 | `GET /v1/webhooks/:id/deliveries?state&cursor` | `webhook.manage` | id, event, createdAt, state, `responseStatus`, tries; `nextCursor` |
 | `POST /v1/webhooks/:id/test`, `POST /v1/webhooks/:id/deliveries/:deliveryId/resend` | `webhook.manage` | The new delivery |
-| `GET /v1/audit-events?actor&kind&cursor` | `audit.read` | who did what to what, by name; `nextCursor` |
+| `GET /v1/audit-events?actor&kind&from&to&cursor` | `audit.read` | who did what to what, by name; `nextCursor` |
 
 **For the developer:** once payouts take money out of `organizer_payable`, `yoursMinor` may no longer be its plain balance. Leave payout entries out of it, or the receipt stops adding up.
 
-**The organizer and wallet reads.** Six reads. Types go in `packages/shared/src/contracts`, dates are `Date`. Money is an integer in minor units, always with `currency`.
+**The organizer and wallet reads.** Types go in `packages/shared/src/contracts`, dates are `Date`. Money is an integer in minor units, always with `currency`.
 Every tenant query runs in `withTenant`. "Not yours" answers 404. Lists take `limit` (default 50, 1 to 100) and `cursor`, and answer `nextCursor: string | null`.
 
 | # | Route | Guard and permission | Query |
 |---|---|---|---|
 | 1 | `GET /v1/events` | Principal, any member | `when`: `upcoming` (default, soonest first), `draft` (newest first), `over` (latest first); paging |
 | 2 | `GET /v1/events/:id/sales` | Principal, any member | none |
-| 3 | `GET /v1/orders` | Principal, `order.read` | `eventId`, `status`, `refundRefused=true`, `q` (2 to 254 characters); paging |
+| 3 | `GET /v1/orders` | Principal, `order.read` | `eventId`, `status`, `refundRefused=true`, `q` (2 to 254 characters), `from` and `to` (moments; `to` is left out); paging |
 | 4 | `GET /v1/orders/:id` | Principal, `order.read` | none |
 | 5 | `GET /v1/money` | Principal, `order.read` | none; newest 100 shows |
 | 6 | `GET /v1/account/tickets` | Session, own data | none; newest 200 tickets per store, 20 stores |
@@ -1251,6 +1256,7 @@ Every tenant query runs in `withTenant`. "Not yours" answers 404. Lists take `li
 | 8 | `PUT`, `DELETE /v1/account/saved/:eventId` | Session, own data | none; 100 per person |
 | 9 | `PUT`, `DELETE /v1/account/waits/:eventId` | Session, own data | none; 20 per person |
 | 10 | `POST /v1/account/waits/stop` | public, with the `code` from a mail | none |
+| 11 | `GET /v1/events/names` | Principal, any member | none; the names of at most 500 events, without drafts, to choose one |
 
 ```ts
 // 1
@@ -1384,7 +1390,7 @@ The UI agent decides how they move. Each must work with reduced motion and be an
 | Sales report | Dragging, pointing or arrow keys along the strokes choose the day named above them | Exact figures without a tooltip under the finger |
 | API keys, webhooks | The secret stays until "I have saved it" is pressed | Shown once must not mean gone by accident |
 | Webhooks | A test's row appears as waiting at once, then takes its answer | The person is waiting for exactly this |
-| Activity | "Show older" adds below and keeps the place; a day's heading is not repeated | People read it like a diary |
+| Activity | An older page is added below and keeps the place; a day's heading is not repeated | People read it like a diary |
 
 ## 6. Demo data
 
@@ -1481,7 +1487,7 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
   confirming it stays open and busy until the answer, and shows an error inside. Focus returns to what opened it, or to the page if that is gone. On a phone it is a
   sheet from below. `ConfirmButton` is the button that opens it. Never two at once, and never for something that can be undone.
 
-**Added for the business tools.** Everything else there is `Panel`, `Rows`, `Row`, `Field`, `Select`, `Tabs`, `Notice`, `ConfirmButton`, `CopyButton`, `MoreButton`, `Waiting` and `Amount`.
+**Added for the business tools.** Everything else there is `Panel`, `Rows`, `Row`, `Field`, `Select`, `Tabs`, `Notice`, `ConfirmButton`, `CopyButton`, `LongList`, `Waiting` and `Amount`.
 
 - **PaperSlip:** the paper of `ReceiptPaper` with its lines, total and note passed in. `ReceiptPaper` has its four lines built in, and a payout has one per event. `ReceiptPaper` then uses it, so
   there is still one paper.

@@ -17,7 +17,7 @@ import { EventScreen } from '@/modules/event/components/event-screen';
 import { carriedTo, elsewhereInWords, EMPTY_SELECTION, fewerInWords, fittedTo, letGoInWords, type Selection, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 import { useLastExplore } from '@/common/hooks/use-last-explore';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { mineAt } from '@/modules/event/helpers/mine';
 import { placesLeft } from '@/modules/event/helpers/places-left';
@@ -26,7 +26,7 @@ import { useCheck } from '@/common/hooks/use-check';
 import { useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
 import { useRoom } from '@/modules/event/hooks/use-room';
-import { getEvent, getSeatMap, getSeries, placeHold, reportEvent, seatIdsAt } from '@/modules/event/services/event-api';
+import { getEvent, getSeries, placeHold, reportEvent, seatIdsAt, seatMapQuestion } from '@/modules/event/services/event-api';
 import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
@@ -106,7 +106,7 @@ interface OneDateProps extends Omit<PageProps, 'series'> {
 function OneDate({ storeSlug, storeName, event: loaded, carried, dates, onChoose }: OneDateProps) {
   const router = useRouter();
   const { viewer, signedOut } = useViewer();
-  const { data: seatMap = null, error: mapError, reload: reloadMap } = useLoaded(useCallback(() => getSeatMap(storeSlug, loaded.id), [storeSlug, loaded.id]));
+  const { data: seatMap = null, error: mapError, reload: reloadMap } = useAnswer(seatMapQuestion(storeSlug, loaded.id));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState(carried.selection);
   /** Where it was picked, until it is compared with what is left here and now: for another date, or before signing in. */

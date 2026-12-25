@@ -1,13 +1,14 @@
 'use client';
-import { useCallback } from 'react';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { useSignedIn } from '@/common/hooks/use-signed-in';
-import { getTickets } from '@/modules/tickets/services/tickets-api';
+import { walletQuestion } from '@/modules/tickets/services/tickets-api';
 import type { Ticket } from '@/modules/tickets/types';
 
 interface Wallet {
   /** Null while loading. */
   tickets: Ticket[] | null;
+  /** They may be out of memory, and one that was bought since is missing. */
+  asking: boolean;
   /** Whose they are. */
   email: string | null;
   error: string | null;
@@ -17,7 +18,6 @@ interface Wallet {
 /** The signed-in person's tickets in this store. */
 export function useWallet(storeSlug: string): Wallet {
   const { viewer, error: unknown, refresh } = useSignedIn(storeSlug);
-  const signedIn = viewer !== null;
-  const { data, error, reload } = useLoaded(useCallback(async () => (signedIn ? (await getTickets(storeSlug)).tickets : null), [signedIn, storeSlug]));
-  return { tickets: data ?? null, email: viewer?.email ?? null, error: unknown ?? error, reload: unknown ? refresh : reload };
+  const { data, asking, error, reload } = useAnswer(viewer && walletQuestion(viewer.email, storeSlug));
+  return { tickets: data ?? null, asking, email: viewer?.email ?? null, error: unknown ?? error, reload: unknown ? refresh : reload };
 }

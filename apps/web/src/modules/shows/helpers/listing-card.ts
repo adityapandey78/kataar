@@ -4,8 +4,8 @@ import type { ListedEvent } from '@/common/types/event';
 import { CURRENCY, type EventForm, eventKindOf, openingOf, ticketTypes } from '@/modules/shows/helpers/event-form';
 import { datesOf, dayOf } from '@/modules/shows/helpers/series-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
-import { wallClock } from '@/modules/shows/helpers/venue-time';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
+import { wallClock } from '@/common/helpers/wall-clock';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
 /** Of the organizer's prices, as a buyer sees it: with the booking fee. */

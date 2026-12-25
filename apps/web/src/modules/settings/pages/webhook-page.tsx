@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Trash } from '@/common/components/icons';
 import { Missing } from '@/common/components/missing';
 import { NoAccessHere } from '@/common/components/no-access';
@@ -11,13 +11,12 @@ import { Notice } from '@/common/components/notice';
 import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { orNull } from '@/common/services/api';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { Deliveries } from '@/modules/settings/components/deliveries';
 import { WebhookForm } from '@/modules/settings/components/webhook-form';
 import { addressRemoved, saved, turnedOff, turnedOn } from '@/modules/settings/helpers/says';
 import { hostOf, withoutScheme } from '@/modules/settings/helpers/webhook-words';
-import { fetchWebhook, removeWebhook, updateWebhook, type Webhook } from '@/modules/settings/services/webhooks-api';
+import { removeWebhook, updateWebhook, type Webhook, webhookQuestion } from '@/modules/settings/services/webhooks-api';
 
 const DEVELOPERS = '/dashboard/settings/developers';
 
@@ -26,7 +25,7 @@ export function WebhookPage({ id }: { id: string }) {
 }
 
 function OneWebhook({ id }: { id: string }) {
-  const { data: loaded, error, reload } = useLoaded(useCallback(() => orNull(fetchWebhook(id)), [id]));
+  const { data: loaded, error, reload } = useAnswer(webhookQuestion(id), { fresh: true });
   const [changed, setChanged] = useState<Webhook | null>(null);
   if (loaded === null) {
     return (

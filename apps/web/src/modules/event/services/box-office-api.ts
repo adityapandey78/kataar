@@ -1,6 +1,8 @@
 import type { Json, PaidBy, TillView } from '@kataar/shared';
-import { api } from '@/common/services/api';
-import { query } from '@/common/services/sales';
+import { api, orNull } from '@/common/services/api';
+import { query, salesQuestion } from '@/common/services/sales';
+import { atTheDoor } from '@/modules/event/helpers/box-office';
+import { getEvent } from '@/modules/event/services/event-api';
 
 export interface DoorHold {
   id: string;
@@ -14,6 +16,15 @@ export interface Sale {
   buyerEmail: string | null;
 }
 export type Till = Json<TillView>;
+
+/** For buyers an event reads as closed once it has started. At the door it sells on, so whether it is on sale is the organizer's answer. */
+export const doorQuestion = (storeSlug: string, eventId: string) => ({
+  key: ['door', storeSlug, eventId],
+  ask: async () => {
+    const [event, sales] = await Promise.all([orNull(getEvent(storeSlug, eventId)), salesQuestion(eventId).ask()]);
+    return event && sales && { event: atTheDoor(event), onSale: sales.show.status === 'on_sale' };
+  },
+});
 
 /** `key` names this one try, so that pressing again after an answer got lost gives the same places and not more of them. */
 export const holdAtDoor = (eventId: string, places: { seatIds: string[]; generalAdmission: { sectionId: string; quantity: number }[] }, key: string) =>
@@ -30,4 +41,5 @@ export async function sellAtDoor(holdId: string, sale: Sale): Promise<PaidBy> {
 
 export const letGoAtDoor = (holdId: string) => api('DELETE', `/v1/holds/${holdId}`);
 
-export const fetchTill = (day: string | null) => api<Till>('GET', `/v1/reports/till?${query({ day })}`);
+/** Null: today. */
+export const tillQuestion = (day: string | null) => ({ key: ['till', day], ask: () => api<Till>('GET', `/v1/reports/till?${query({ day })}`) });

@@ -19,7 +19,7 @@ import { isEmpty, only } from '@/modules/shows/helpers/event-form';
 import { dateLike, type DateTimes } from '@/modules/shows/helpers/form-times';
 import { datesAdded, onSale } from '@/modules/shows/helpers/says';
 import { type DatesForm, datesErrors, datesOf, momentOf, NO_DATES } from '@/modules/shows/helpers/series-form';
-import { wallClock } from '@/modules/shows/helpers/venue-time';
+import { wallClock } from '@/common/helpers/wall-clock';
 import { weekday } from '@/common/helpers/calendar';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 

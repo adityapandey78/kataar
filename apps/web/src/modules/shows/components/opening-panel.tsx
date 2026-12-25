@@ -11,7 +11,7 @@ import { type OpeningForm, OpeningTime, RoomSwitch } from '@/modules/shows/compo
 import { isEmpty, openingErrors, openingOf } from '@/modules/shows/helpers/event-form';
 import { roomOffNotice } from '@/modules/shows/helpers/notices';
 import { openingChanged, salesOpened } from '@/modules/shows/helpers/says';
-import { wallClock } from '@/modules/shows/helpers/venue-time';
+import { wallClock } from '@/common/helpers/wall-clock';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
 interface Props {

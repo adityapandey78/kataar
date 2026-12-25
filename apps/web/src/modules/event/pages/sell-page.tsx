@@ -21,20 +21,19 @@ import { placeSections } from '@/common/helpers/seat-geometry';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { useLiveAvailability } from '@/common/hooks/use-live-availability';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { ApiError, isUnanswered, orNull } from '@/common/services/api';
-import { fetchSales } from '@/common/services/sales';
+import { ApiError, isUnanswered } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { VenueMap } from '@/modules/event/components/venue-map';
-import { atTheDoor, firstPick, type Held, heldAtDoorSays, letGoSays, mayBeSold, soldSays, takenInWords as moneyInWords, typeDigit } from '@/modules/event/helpers/box-office';
+import { firstPick, type Held, heldAtDoorSays, letGoSays, mayBeSold, soldSays, takenInWords as moneyInWords, typeDigit } from '@/modules/event/helpers/box-office';
 import { placesLeft } from '@/modules/event/helpers/places-left';
 import { whyNotHeld } from '@/modules/event/helpers/says';
 import { EMPTY_SELECTION, setQuantity, summarize, takenInWords, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
-import { holdAtDoor, letGoAtDoor, type Sale, sellAtDoor } from '@/modules/event/services/box-office-api';
-import { getEvent, getSeatMap, seatIdsAt } from '@/modules/event/services/event-api';
+import { doorQuestion, holdAtDoor, letGoAtDoor, type Sale, sellAtDoor } from '@/modules/event/services/box-office-api';
+import { seatIdsAt, seatMapQuestion } from '@/modules/event/services/event-api';
 
 const BOX_OFFICE = '/dashboard/shows/box-office';
 /** The latest of this visit. All of them are under Orders. */
@@ -50,11 +49,11 @@ export function SellPage({ eventId }: { eventId: string }) {
 
 function Loaded({ eventId }: { eventId: string }) {
   const { slug } = useAccount().active;
-  // For buyers it reads as closed once it has started. At the door it sells on, so whether it is on sale is the organizer's answer
-  const { data: found, error, reload } = useLoaded(useCallback(() => orNull(Promise.all([getEvent(slug, eventId).then(atTheDoor), fetchSales(eventId)])), [slug, eventId]));
+  // An old price must not be taken at the door, nor may a sale that was closed look open
+  const { data: found, error, reload } = useAnswer(doorQuestion(slug, eventId), { fresh: true });
   if (found) {
-    const [event, { show }] = found;
-    return <Counter key={event.id} storeSlug={slug} event={event} whyNot={show.status === 'on_sale' && !event.stopped ? null : whyNoSale(event)} />;
+    const { event, onSale } = found;
+    return <Counter key={event.id} storeSlug={slug} event={event} whyNot={onSale && !event.stopped ? null : whyNoSale(event)} />;
   }
   return (
     <Page>
@@ -79,7 +78,7 @@ function whyNoSale({ cancelled, stopped }: EventDetails): string {
 
 /** One sale after another: choose, take the money, sell. The keyboard never has to leave the button. */
 function Counter({ storeSlug, event, whyNot }: { storeSlug: string; event: EventDetails; whyNot: string | null }) {
-  const { data: seatMap = null, error: mapError, reload: reloadMap } = useLoaded(useCallback(() => getSeatMap(storeSlug, event.id), [storeSlug, event.id]));
+  const { data: seatMap = null, error: mapError, reload: reloadMap } = useAnswer(seatMapQuestion(storeSlug, event.id));
   const { availability, live } = useLiveAvailability(storeSlug, event.id);
   const [selection, setSelection] = useState(() => firstPick(event));
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);

@@ -365,14 +365,21 @@ test('more pages of a long list are still there after a look at an event', async
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   const evenings = list(page).getByRole('link', { name: /Evening \d/ });
   await expect(evenings).toHaveCount(24);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  // The rest comes by itself for whoever gets that far
+  await evenings.last().scrollIntoViewIfNeeded();
   await expect(evenings).toHaveCount(28);
   await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
   await evenings.last().click();
   await page.waitForURL('**/events/*');
+  const again: string[] = [];
+  page.on('request', (request) => request.url().includes('/v1/discover?') && again.push(request.url()));
   await page.goBack();
   await expect(evenings).toHaveCount(28);
   await expect(evenings.last()).toBeInViewport();
+  expect(again).toEqual([]);
+  // Nothing more comes, so the foot of the page can be reached
+  await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
+  await expect(page.getByRole('contentinfo')).toBeInViewport();
 });
 
 test('of what runs for weeks a few are shown, with a way to the rest', async ({ page }) => {

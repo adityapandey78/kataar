@@ -1,5 +1,6 @@
 import type { Preview } from '@storybook/nextjs-vite';
 import { Anek_Latin, Rozha_One } from 'next/font/google';
+import { Memory } from '@/common/components/memory';
 import './preview.css';
 
 // The same as in `src/app/layout.tsx`, which cannot be used here because it reads the server's settings
@@ -29,11 +30,13 @@ const preview: Preview = {
   },
   decorators: [
     (Story, { globals: { colours } }) => (
-      <div className={colours === 'store' ? undefined : 'workspace min-h-dvh'} data-theme={colours}>
-        <main className="mx-auto w-full max-w-[84rem] px-5 pt-8 pb-20 lg:px-10 lg:pt-12">
-          <Story />
-        </main>
-      </div>
+      <Memory>
+        <div className={colours === 'store' ? undefined : 'workspace min-h-dvh'} data-theme={colours}>
+          <main className="mx-auto w-full max-w-[84rem] px-5 pt-8 pb-20 lg:px-10 lg:pt-12">
+            <Story />
+          </main>
+        </div>
+      </Memory>
     ),
   ],
 };

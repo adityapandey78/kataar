@@ -3,16 +3,16 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { ShowCard } from '@/common/components/show-card';
 import { TextButton } from '@/common/components/text-button';
 import { cardDays } from '@/common/helpers/event-days';
-import { useLoaded } from '@/common/hooks/use-loaded';
+import { useAnswer } from '@/common/hooks/use-answer';
 import { useWish, useWishes } from '@/common/hooks/use-wishes';
-import { fetchWishedEvents, type WishedEvents as Answer } from '@/common/services/wishes';
+import { type WishedEvents as Answer, wishedEventsQuestion } from '@/common/services/wishes';
 
 type Wished = Answer['events'][number];
 
 /** What they keep for later, without what is over. An extra: when it does not load, nobody is told. */
 export function WishedEvents({ email }: { email: string }) {
   const { saved, waits } = useWishes(email);
-  const { data } = useLoaded(fetchWishedEvents);
+  const { data } = useAnswer(wishedEventsQuestion(email));
   if (!data) return null;
   const { events, now } = data;
   return (

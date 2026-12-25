@@ -1,8 +1,8 @@
 'use client';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
-import { Waiting } from '@/common/components/waiting';
+import { LoadError, Waiting } from '@/common/components/waiting';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { useServerTime } from '@/common/hooks/use-server-time';
@@ -38,10 +38,19 @@ export function HomePage() {
       </Frame>
     );
   }
-  return <Home email={me.viewer?.email ?? null} mine={data.mine} offset={data.offset} reload={reload} />;
+  return <Home email={me.viewer?.email ?? null} mine={data.mine} offset={data.offset} reload={reload} outdated={error && <LoadError onRetry={reload}>{error}</LoadError>} />;
 }
 
-function Home({ email, mine: { holds, tickets, refunds }, offset, reload }: { email: string | null; mine: MyTickets; offset: number; reload(): Promise<unknown> }) {
+interface Props {
+  email: string | null;
+  mine: MyTickets;
+  offset: number;
+  reload(): Promise<unknown>;
+  /** Said above them when they could not be asked for again. */
+  outdated: ReactNode;
+}
+
+function Home({ email, mine: { holds, tickets, refunds }, offset, reload, outdated }: Props) {
   const now = useServerTime(offset);
   const { coming, gone } = sortShows(tickets, now);
   const [next, ...later] = coming;
@@ -53,6 +62,7 @@ function Home({ email, mine: { holds, tickets, refunds }, offset, reload }: { em
     <Frame glowOf={next?.event.id}>
       {(next || holds.length > 0) && <h1 className="sr-only">My tickets</h1>}
       <div className="grid gap-16 lg:gap-24">
+        {outdated}
         {holds.length > 0 && (
           <div className="grid gap-9">
             {holds.map((hold) => (
@@ -116,7 +126,7 @@ function Nothing({ before }: { before: boolean }) {
   );
 }
 
-function Frame({ glowOf, children }: { glowOf?: string; children: React.ReactNode }) {
+function Frame({ glowOf, children }: { glowOf?: string; children: ReactNode }) {
   return (
     <div className="ambient" style={{ '--glow': glowOf ? paletteFor(glowOf).ground : '#3a3340', '--glow-x': '72%' } as CSSProperties}>
       <div className="mx-auto max-w-[84rem] px-5 pt-26 lg:px-10 lg:pt-32">{children}</div>

@@ -1095,6 +1095,20 @@ class Events {
     return this.#client.request('POST', `/v1/events`, { body, ...options });
   }
 
+  /** List the names of your published events, to choose one. */
+  names(options?: RequestOptions): Promise<{
+    /** At most 500: what is coming first, soonest first, then what is over, latest first. */
+    shows: {
+      id: string;
+      name: string;
+      startsAt: string;
+      /** IANA, such as Asia/Kolkata. */
+      timezone: string;
+    }[];
+  }> {
+    return this.#client.request('GET', `/v1/events/names`, { ...options });
+  }
+
   /** Read one event as it is set up. */
   get(id: string, options?: RequestOptions): Promise<Event> {
     return this.#client.request('GET', `/v1/events/${part(id)}`, { ...options });
@@ -1702,6 +1716,10 @@ class Orders {
   list(query: {
     limit?: number;
     cursor?: string;
+    /** Placed at this moment or later, with its offset, such as 2027-01-10T00:00:00+05:30. */
+    from?: string;
+    /** Placed before this moment. */
+    to?: string;
     eventId?: string;
     status?: 'sold' | 'refunding' | 'refunded' | 'cancelled';
     /** Only orders whose money the payment provider would not send back. */

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import '@/app/globals.css';
 import { Going } from '@/common/components/going';
 import { Everywhere } from '@/common/components/everywhere';
+import { Memory } from '@/common/components/memory';
 import { WEB_URL } from '@/common/constants/web-url';
 import { BEFORE_THE_CODE } from '@/common/helpers/early-press';
 
@@ -26,9 +27,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="bg-canvas font-sans text-ink antialiased">
         <script dangerouslySetInnerHTML={{ __html: BEFORE_THE_CODE }} />
         {/* Before the page, so that the keyboard finds them first */}
-        <Everywhere />
-        {children}
-        <Going />
+        <Memory>
+          <Everywhere />
+          {children}
+          <Going />
+        </Memory>
       </body>
     </html>
   );

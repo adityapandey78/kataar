@@ -38,6 +38,10 @@ export const Select = keepUntilLoaded((arrived) => dynamic(() => import('@/commo
 /** A select whose list is made by whoever uses it. */
 export const Choice = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/select').then((file) => arrived(file.Choice)), { loading: Field }));
 export const DatePicker = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/date-picker').then((file) => arrived(file.DatePicker)), { loading: Field }));
+/** A first and a last day. */
+export const DateRangePicker = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/date-picker').then((file) => arrived(file.DateRangePicker)), { loading: Field }));
+/** The same among other pills. */
+export const DaysPill = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/date-picker').then((file) => arrived(file.DateRangePicker)), { loading: Pill }));
 export const TimePicker = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/time-picker').then((file) => arrived(file.TimePicker)), { loading: Field }));
 export const DaysFilter = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/days-filter').then((file) => arrived(file.DaysFilter)), { loading: Pill }));
 export const Help = keepUntilLoaded((arrived) => dynamic(() => import('@/common/components/aria/help').then((file) => arrived(file.Help)), { loading: Mark }));

@@ -61,6 +61,10 @@
               {
                 "group": ["react-aria", "react-aria/*", "react-aria-components", "react-aria-components/*", "@/common/components/aria/*"],
                 "message": "Import the control from common/components/controls.tsx, which loads the library after the page."
+              },
+              {
+                "group": ["@tanstack/react-query"],
+                "message": "Ask with useAnswer or useList (common/hooks), which hold the options that must never differ."
               }
             ]
           }
@@ -70,7 +74,10 @@
     {
       "files": [
         "apps/web/src/common/components/aria/**",
-        "apps/web/src/common/components/controls.tsx"
+        "apps/web/src/common/components/controls.tsx",
+        "apps/web/src/common/components/memory.tsx",
+        "apps/web/src/common/hooks/use-answer.ts",
+        "apps/web/src/common/hooks/use-list.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"

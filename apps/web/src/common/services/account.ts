@@ -1,12 +1,18 @@
 import type { AccountView, Json } from '@kataar/shared';
 import { forgetPerson } from '@/common/helpers/this-device';
+import type { Question } from '@/common/hooks/use-answer';
 import { api, ApiError, authPost } from '@/common/services/api';
 
 export type Account = Json<AccountView>;
 export type ActiveOrganization = NonNullable<Account['active']>;
 
+/** The key of the one private answer that stands under no person, because it is what says who they are. */
+export const WHO = 'account';
+
 /** Null when nobody is signed in. */
-export async function fetchAccount(): Promise<Account | null> {
+export const accountQuestion: Question<Account | null> = { key: [WHO], ask: fetchAccount, once: true };
+
+async function fetchAccount(): Promise<Account | null> {
   try {
     return await api<Account>('GET', '/v1/account');
   } catch (error) {

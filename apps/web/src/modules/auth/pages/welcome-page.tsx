@@ -8,8 +8,8 @@ import { Waiting } from '@/common/components/waiting';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchAccount, rename } from '@/common/services/account';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { accountQuestion, rename } from '@/common/services/account';
 import { Entrance } from '@/modules/auth/components/entrance';
 import { storeOpened } from '@/modules/auth/helpers/says';
 import { createOrganization } from '@/modules/auth/services/auth-api';
@@ -19,7 +19,7 @@ const PROGRESS = 0.85;
 
 /** Creates an organization: the last step of signing up, and how someone adds a second one. */
 export function WelcomePage() {
-  const { data: account, error: accountError, reload } = useLoaded(fetchAccount);
+  const { data: account, error: accountError, reload } = useAnswer(accountQuestion);
   const { busy, error, run } = useAction(explainAuth);
   const [name, setName] = useState('');
   // Follows the name until someone types an address of their own.

@@ -1,6 +1,7 @@
 import { IsIn, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import { ORDER_STATUSES, type OrderStatus, SHOW_LISTS, type ShowListName } from '@kataar/shared';
 import { PageDto } from '@/common/dto/page.dto.js';
+import { PeriodPageDto } from '@/common/dto/period-page.dto.js';
 
 export class ShowsQueryDto extends PageDto {
   @IsOptional()
@@ -13,7 +14,7 @@ export class ShowsQueryDto extends PageDto {
   group?: 'series';
 }
 
-export class OrdersQueryDto extends PageDto {
+export class OrdersQueryDto extends PeriodPageDto {
   @IsOptional()
   @IsUUID()
   eventId?: string;

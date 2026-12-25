@@ -1,12 +1,13 @@
 'use client';
-import { MoreButton } from '@/common/components/more-button';
+import { LongList } from '@/common/components/long-list';
 import { ShowCard } from '@/common/components/show-card';
+import { useList } from '@/common/hooks/use-list';
 import { DayList } from '@/modules/explore/components/day-list';
 import { MonthList } from '@/modules/explore/components/month-list';
 import { dayGroups } from '@/modules/explore/helpers/days';
 import type { View } from '@/modules/explore/helpers/page';
 import { byWeekend } from '@/modules/explore/helpers/weekends';
-import { useOpenedPages } from '@/modules/explore/hooks/use-opened-pages';
+import { resultsQuestion } from '@/modules/explore/services/explore-api';
 import type { Filters, Results } from '@/modules/explore/types';
 
 export const RESULT_GRID = 'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12';
@@ -22,16 +23,20 @@ interface Props {
   without?: string;
 }
 
-/** One question's answer, by its days or in another order. Mount it anew for another question. */
+/** One question's answer, by its days or in another order. Back from an event finds the pages that were opened. */
 export function ResultList({ view, filters, query, first, without }: Props) {
-  const { pages, more } = useOpenedPages(query, first);
+  const list = useList(resultsQuestion(query, first.nextCursor), { first });
+  // The first one as the server has just drawn it, and not as it was when the others were opened
+  const pages = [first, ...list.pages.slice(1)];
   return (
-    <>
+    <LongList list={list} shown={onceEach(pages).length} what="events">
       <Laid view={view} filters={filters} pages={pages} isCut={new URLSearchParams(query).has('perDay')} now={first.now} without={without} />
-      <MoreButton {...more} />
-    </>
+    </LongList>
   );
 }
+
+/** Something may have gone on sale between two pages and pushed an event onto both. */
+const onceEach = (pages: Results[]) => [...new Map(pages.flatMap((page) => page.events).map((event) => [event.id, event])).values()];
 
 function Laid({ view, filters, pages, isCut, now, without }: Pick<Props, 'view' | 'filters' | 'without'> & { pages: Results[]; isCut: boolean; now: string }) {
   switch (view) {
@@ -49,11 +54,9 @@ function Laid({ view, filters, pages, isCut, now, without }: Pick<Props, 'view' 
 }
 
 function Grid({ pages, now, className, shape }: { pages: Results[]; now: string; className: string; shape: 'standing' | 'lying' }) {
-  // Something may have gone on sale between two pages and pushed an event onto both
-  const events = [...new Map(pages.flatMap((page) => page.events).map((event) => [event.id, event])).values()];
   return (
     <ul className={className}>
-      {events.map((event) => (
+      {onceEach(pages).map((event) => (
         <li key={event.id} className="min-w-0">
           <ShowCard canSave shape={shape} slug={event.store.slug} event={event} now={now} storeName={event.store.name} />
         </li>

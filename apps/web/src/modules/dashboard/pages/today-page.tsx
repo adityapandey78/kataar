@@ -20,41 +20,36 @@ import { plural } from '@/common/helpers/format';
 import { firstSale } from '@/common/helpers/order-words';
 import { sellingNow } from '@/common/helpers/show-state';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { useRefresh } from '@/common/hooks/use-refresh';
-import { fetchMoney, fetchOrders, fetchShows, type Money, type Orders, type Show, type Shows } from '@/common/services/sales';
-import { fetchTeam } from '@/common/services/team';
+import { type Question, useAnswer } from '@/common/hooks/use-answer';
+import { type Money, moneyQuestion, type Orders, ordersQuestion, type Show, type Shows, showsQuestion } from '@/common/services/sales';
+import { teamQuestion } from '@/common/services/team';
 import { NeedsYou } from '@/modules/dashboard/components/needs-you';
 import { AlsoSelling, LeadSale } from '@/modules/dashboard/components/selling-now';
 
 const ROWS = 5;
 const MOST_SELLING = 3;
 
-const upcomingShows = () => fetchShows('upcoming', { group: 'series' });
-const draftShows = () => fetchShows('draft', { group: 'series' });
-const lastOver = () => fetchShows('over', { limit: 1 });
-const latestOrders = () => fetchOrders({ limit: ROWS });
-const refusedRefunds = () => fetchOrders({ refundRefused: 'true', limit: ROWS });
-/** Stands in for a question this person may not ask. */
-const nothing = () => Promise.resolve(null);
+/** What moves while tickets are sold. */
+const OFTEN_MS = 20_000;
+/** What moves a few times a day. Coming back to the tab asks for it at once. */
+const SELDOM_MS = 5 * 60_000;
 
-/** One block's data, kept fresh while the page is looked at. A block that fails leaves the others standing. */
-function useBlock<T>(what: string, load: () => Promise<T>) {
-  const block = useLoaded(load);
-  useRefresh(block.reload);
-  return { what, ...block };
+/** One block's data, kept fresh while the page is looked at. A block that fails leaves the others standing. Null: this person may not ask for it, or nobody needs it. */
+function useBlock<T>(what: string, question: Question<T> | null, every = SELDOM_MS) {
+  const { data, error, reload } = useAnswer(question, { every });
+  return { what, data, error, reload };
 }
 
 export function TodayPage() {
   const { can } = useAccount();
   const readsOrders = can('order.read');
-  const upcoming = useBlock('your next events', upcomingShows);
-  const orders = useBlock('your latest orders', readsOrders ? latestOrders : nothing);
-  const money = useBlock('your money', readsOrders ? fetchMoney : nothing);
-  const refused = useBlock('what needs you', readsOrders ? refusedRefunds : nothing);
-  const drafts = useBlock('what needs you', draftShows);
-  const team = useBlock('what needs you', can('team.manage') ? fetchTeam : nothing);
-  const over = useBlock('your next events', lastOver);
+  const upcoming = useBlock('your next events', showsQuestion('upcoming', { group: 'series' }), OFTEN_MS);
+  const orders = useBlock('your latest orders', readsOrders ? ordersQuestion({ limit: ROWS }) : null, OFTEN_MS);
+  const money = useBlock('your money', readsOrders ? moneyQuestion : null);
+  const refused = useBlock('what needs you', readsOrders ? ordersQuestion({ refundRefused: 'true', limit: ROWS }) : null);
+  const drafts = useBlock('what needs you', showsQuestion('draft', { group: 'series' }));
+  const team = useBlock('what needs you', can('team.manage') ? teamQuestion : null);
+  const over = useBlock('your next events', upcoming.data?.shows.length === 0 ? showsQuestion('over', { limit: 1 }) : null);
   const failed = [upcoming, orders, money, refused, drafts, team, over].filter(({ error }) => error);
 
   const { shows, now } = upcoming.data ?? { shows: [], now: '' };

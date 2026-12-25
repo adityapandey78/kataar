@@ -1,11 +1,10 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useCallback } from 'react';
 import { SHOW_LISTS, SHOW_OVER_AFTER_HOURS, type ShowListName } from '@kataar/shared';
 import { CreateEvent } from '@/common/components/create-event';
 import { Empty } from '@/common/components/empty';
 import { Copy, Pin, Ticket } from '@/common/components/icons';
-import { MoreButton } from '@/common/components/more-button';
+import { LongList } from '@/common/components/long-list';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Rows } from '@/common/components/panel';
@@ -14,8 +13,8 @@ import { Tabs } from '@/common/components/tabs';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
-import { usePages } from '@/common/hooks/use-pages';
-import { fetchShows } from '@/common/services/sales';
+import { useList } from '@/common/hooks/use-list';
+import { allShowsQuestion } from '@/common/services/sales';
 
 const LISTS: Readonly<Record<ShowListName, { name: string; empty: { title: string; line: 'none' | 'full'; children: string } }>> = {
   upcoming: { name: 'Coming up', empty: { title: 'Nothing coming up', line: 'none', children: 'Events that are on sale stand here until they are over.' } },
@@ -50,7 +49,8 @@ export function ShowsPage() {
 
 function ShowList({ when }: { when: ShowListName }) {
   const { can } = useAccount();
-  const { pages, error, reload, hasMore, more, busy, moreError } = usePages(useCallback((cursor: string | null) => fetchShows(when, { cursor, group: 'series' }), [when]));
+  const list = useList(allShowsQuestion(when, { group: 'series' }));
+  const { pages, error, reload } = list;
   const [first] = pages;
   const shows = pages.flatMap((page) => page.shows);
   return (
@@ -68,22 +68,23 @@ function ShowList({ when }: { when: ShowListName }) {
         </div>
       )}
       {first && (
-        <Rows>
-          {shows.map((show) => (
-            <ShowRow
-              key={show.id}
-              show={show}
-              now={first.now}
-              action={can('catalog.write') && !show.isPass && (
-                <ActionLink href={`/dashboard/shows/new?from=${show.id}`} aria-label={`Make a copy of ${show.name}`} title="Make a copy" className="size-11 shrink-0 justify-center">
-                  <Copy />
-                </ActionLink>
-              )}
-            />
-          ))}
-        </Rows>
+        <LongList list={list} shown={shows.length} what="events">
+          <Rows>
+            {shows.map((show) => (
+              <ShowRow
+                key={show.id}
+                show={show}
+                now={first.now}
+                action={can('catalog.write') && !show.isPass && (
+                  <ActionLink href={`/dashboard/shows/new?from=${show.id}`} aria-label={`Make a copy of ${show.name}`} title="Make a copy" className="size-11 shrink-0 justify-center">
+                    <Copy />
+                  </ActionLink>
+                )}
+              />
+            ))}
+          </Rows>
+        </LongList>
       )}
-      <MoreButton shown={hasMore} busy={busy} error={moreError} onMore={more} />
     </>
   );
 }

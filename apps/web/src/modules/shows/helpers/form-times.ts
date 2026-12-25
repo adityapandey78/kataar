@@ -1,7 +1,7 @@
 import { daysOf, MAX_EVENT_DAYS, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { addDays } from '@/common/helpers/calendar';
 import { type DatesForm, datesErrors, datesOf, momentOf, NO_DATES, PASSED } from '@/modules/shows/helpers/series-form';
-import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
+import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import type { Setup } from '@/modules/shows/services/shows-api';
 
 export type SalesEnd = 'start' | 'end' | 'set';

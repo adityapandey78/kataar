@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { countNew, nothingFound, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
+import { countNew, NO_FILTERS, nothingFound, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
 
+const ZONE = 'Asia/Kolkata';
 const read = (query: string) => readFilters(new URLSearchParams(query));
 
 describe('order filters', () => {
   it('survive a trip through the address', () => {
-    const filters = { eventId: 'e1', status: 'refused' as const, q: 'asha+1@x.test' };
+    const filters = { eventId: 'e1', status: 'refused' as const, q: 'asha+1@x.test', days: { from: '2027-01-10', to: '2027-01-12' } };
     expect(read(ordersPath(filters).split('?')[1]!)).toEqual(filters);
-    expect(ordersPath({ eventId: null, status: null, q: null })).toBe('/dashboard/orders');
+    expect(ordersPath(NO_FILTERS)).toBe('/dashboard/orders');
   });
 
   it('leave out what the API would refuse', () => {
-    expect(read('status=stolen&q=a&eventId=')).toEqual({ eventId: null, status: null, q: null });
+    expect(read('status=stolen&q=a&eventId=&from=2027-01-12&to=2027-01-10')).toEqual(NO_FILTERS);
   });
 
   it('ask for refused refunds in their own way', () => {
-    expect(toQuery(read('status=refused'))).toMatchObject({ status: null, refundRefused: 'true' });
-    expect(toQuery(read('status=sold'))).toMatchObject({ status: 'sold', refundRefused: null });
+    expect(toQuery(read('status=refused'), ZONE)).toMatchObject({ status: null, refundRefused: 'true' });
+    expect(toQuery(read('status=sold'), ZONE)).toMatchObject({ status: 'sold', refundRefused: null });
+  });
+
+  it('ask for days as moments, and for none without them', () => {
+    expect(toQuery(read('from=2027-01-10&to=2027-01-10'), ZONE)).toMatchObject({ from: '2027-01-09T18:30:00.000Z', to: '2027-01-10T18:30:00.000Z' });
+    expect(toQuery(NO_FILTERS, ZONE)).not.toHaveProperty('from');
   });
 
   it('count what is new', () => {
@@ -31,6 +37,7 @@ describe('order filters', () => {
     ['status=refunding', 'No refunds on their way', true],
     ['status=sold', 'No orders like that', true],
     ['eventId=e1', 'No orders like that', true],
+    ['from=2027-01-10&to=2027-01-12', 'No orders like that', true],
   ])('with "%s" and no order it says "%s"', (query, title, filtered) => {
     expect(nothingFound(read(query))).toMatchObject({ title, filtered });
   });

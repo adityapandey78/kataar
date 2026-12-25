@@ -8,7 +8,7 @@ export type WishedEvents = shared.Json<shared.WishedEvents>;
 export type WishList = keyof Wishes;
 
 export const fetchWishes = () => api<Wishes>('GET', '/v1/account/wishes');
-export const fetchWishedEvents = () => api<WishedEvents>('GET', '/v1/account/wishes/events');
+export const wishedEventsQuestion = (email: string) => ({ key: [{ person: email }, 'wished'], ask: () => api<WishedEvents>('GET', '/v1/account/wishes/events') });
 
 /** Twice is the same as once. `check` when the API asked for one. The page says yes before the API does, so it is sent to its end even when somebody leaves right away. */
 export const setWish = (list: WishList, eventId: string, on: boolean, check?: string) =>

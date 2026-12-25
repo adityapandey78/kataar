@@ -660,6 +660,66 @@
         }
       }
     },
+    "/v1/events/names": {
+      "get": {
+        "operationId": "events.names",
+        "tags": [
+          "events"
+        ],
+        "summary": "List the names of your published events, to choose one",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List the names of your published events, to choose one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "description": "IANA, such as Asia/Kolkata."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "startsAt",
+                          "timezone"
+                        ]
+                      },
+                      "description": "At most 500: what is coming first, soonest first, then what is over, latest first."
+                    }
+                  },
+                  "required": [
+                    "shows"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}": {
       "get": {
         "operationId": "events.get",
@@ -3969,6 +4029,26 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Placed at this moment or later, with its offset, such as 2027-01-10T00:00:00+05:30.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Placed before this moment.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           {

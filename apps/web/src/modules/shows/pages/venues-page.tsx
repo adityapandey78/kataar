@@ -8,12 +8,12 @@ import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { fetchVenues } from '@/modules/shows/services/shows-api';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { venuesQuestion } from '@/modules/shows/services/shows-api';
 
 export function VenuesPage() {
   const { can } = useAccount();
-  const { data: venues, error, reload } = useLoaded(fetchVenues);
+  const { data: venues, error, reload } = useAnswer(venuesQuestion);
   const mayChange = can('catalog.write');
   return (
     <Page>
@@ -24,13 +24,14 @@ export function VenuesPage() {
           Add a venue
         </ButtonLink>
       )}
-      {!venues || error ? (
+      {(!venues || error) && (
         <Waiting what="your venues" error={error} onRetry={reload} lead>
           <RowsBlank rows={4} />
         </Waiting>
-      ) : (
+      )}
+      {venues && (
         <>
-          {venues.length === 0 && (
+          {venues.length === 0 && !error && (
             <div className="border-t border-line pt-10">
               <Empty title="No venues yet" line="none">
                 {mayChange ? 'Add a place once, with its sections and seats, and use it for every event there.' : 'They show up here once your team adds one.'}
