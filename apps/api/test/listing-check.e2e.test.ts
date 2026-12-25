@@ -133,6 +133,15 @@ describe('the listing check (e2e)', () => {
         422,
         'event.guess_too_long',
       ]);
+
+      const { event: guessed } = await onSale();
+      const later = await organizer.api('POST', `/v1/events/${guessed.id}/dates`, {
+        dates: [{ startsAt: inHours(200), endsAt: inHours(250) }],
+      });
+      expect([later.statusCode, later.json<{ code: string }>().code]).toEqual([
+        422,
+        'event.guess_too_long',
+      ]);
     });
 
     it('can be said for an event that never named one, until it has started', async () => {

@@ -16,7 +16,7 @@ import type { Clock } from '@/common/types/clock.js';
 import type { Tx, Vacancy } from '@/common/types/db.js';
 import { ENV, type Env } from '@/config/env.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
-import { makeRoom } from '@/modules/wishes/helpers/make-room.js';
+import { makeRoom } from '@/modules/wishes/repositories/make-room.js';
 import { WishesService } from '@/modules/wishes/services/wishes.service.js';
 
 /** Of one person. Nobody has that many sold out events to press on, and each press may count one. */

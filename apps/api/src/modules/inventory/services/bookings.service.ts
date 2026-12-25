@@ -34,12 +34,12 @@ import {
 import {
   assertConfirmable,
   assertNoOpenPayment,
-  assertNotCancelled,
-  assertNotStopped,
+  assertNotCancelledForBuyers,
+  assertNotStoppedForBuyers,
 } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import type { ConfirmHoldDto } from '@/modules/inventory/dto/confirm-hold.dto.js';
-import { endBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
+import { settleBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
 import {
   loadHeldPlaces,
   loadTicketPrices,
@@ -212,9 +212,9 @@ export class BookingsService {
     const booking = await insertBooking(tx, confirmation, hold, now);
     // Writing the booking has locked its event: a stop or a cancellation is seen here, or waits for this and then finds this buyer among those with tickets
     const sales = await loadSalesState(tx, hold.eventId, holdId);
-    assertNotCancelled(sales.cancelled);
+    assertNotCancelledForBuyers(sales.cancelled);
     if (checkoutId === null) {
-      assertNotStopped(sales.stopped);
+      assertNotStoppedForBuyers(sales.stopped);
     }
     if (hold.buyerId !== null) {
       const buyer = { orgId, userId: hold.buyerId };
@@ -223,7 +223,7 @@ export class BookingsService {
 
     const { totalMinor, paidBy } = booking;
     const soldSeats = await sellSeats(tx, booking, hold.seatIds);
-    await endBatchHolds(tx, [holdId], HELD_TICKETS_BECOME.SOLD, now);
+    await settleBatchHolds(tx, [holdId], HELD_TICKETS_BECOME.SOLD, now);
     const soldPlaces = await sellPlaces(tx, holdId);
     await tx
       .update(holds)

@@ -97,7 +97,7 @@ export class MailContextLoader {
     if (kind !== MAIL_KIND.WAITER_PLACES_BACK || eventId === null || userId === null) {
       return null;
     }
-    return this.findPlacesForWaiter(tx, { eventId, userId }, tries === 1);
+    return this.takeTurnOfWaiter(tx, { eventId, userId }, tries === 1);
   }
 
   private async findMove(
@@ -135,7 +135,7 @@ export class MailContextLoader {
    * Null when the places are gone before the mail is, or when they hold some themselves. Then they have heard nothing and keep their turn,
    * unless an earlier try may have reached them: once a day is a promise, so they wait for the next day.
    */
-  private async findPlacesForWaiter(
+  private async takeTurnOfWaiter(
     tx: Tx,
     { eventId, userId }: About,
     isFirstTry: boolean,

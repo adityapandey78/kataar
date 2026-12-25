@@ -9,12 +9,6 @@ export const formatDateTime = (at: Date, timezone: string): string =>
     timeZone: timezone,
   }).format(at);
 
-/** "15 January". Which of the dates of a series is meant. */
-export const dayAndMonth = ({ startsAt, timezone }: Pick<When, 'startsAt' | 'timezone'>): string =>
-  new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', timeZone: timezone }).format(
-    startsAt,
-  );
-
 /** The start, the end when it is on another day, and the doors. */
 export const whenLines = ({ startsAt, endsAt, doorsAt, timezone }: When): string[] => {
   const { first, last } = daysOf({ startsAt, endsAt }, timezone);

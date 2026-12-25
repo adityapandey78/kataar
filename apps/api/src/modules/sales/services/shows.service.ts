@@ -41,6 +41,7 @@ import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { isAllowed } from '@/modules/auth/helpers/permissions.js';
 import { ExplorePlaceService } from '@/modules/discover/services/explore-place.service.js';
+import { addUp } from '@/modules/sales/domain/add-up.js';
 import type { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
 import { loadBatchSales } from '@/modules/sales/repositories/batch-sales.js';
 import { loadReceiptsByShow } from '@/modules/sales/repositories/receipts.js';
@@ -56,6 +57,8 @@ import {
 const MOST_DATES = 200;
 /** ponytail: no paging. Whoever has had more events than this finds the oldest by their page; then the choice needs a search of its own. */
 const MOST_NAMES = 500;
+
+const NO_PLACES: Places = { capacity: 0, sold: 0, held: 0, available: 0 };
 
 /** How an organizer's shows are selling. */
 @Injectable()
@@ -127,7 +130,7 @@ export class ShowsService {
       return {
         now,
         // Counted once, so the show's numbers are always the sum of its sections
-        show: { ...show, ...addUp(sections) },
+        show: { ...show, ...addUp(NO_PLACES, sections) },
         ...setup,
         ...people(eventId),
         sections,
@@ -290,10 +293,3 @@ const countSoldFromExplore = async (tx: Tx, eventId: string): Promise<number> =>
     .where(eq(holds.eventId, eventId));
   return counted?.tickets ?? 0;
 };
-
-const addUp = (sections: Places[]): Places => ({
-  capacity: sumBy(sections, (section) => section.capacity),
-  sold: sumBy(sections, (section) => section.sold),
-  held: sumBy(sections, (section) => section.held),
-  available: sumBy(sections, (section) => section.available),
-});

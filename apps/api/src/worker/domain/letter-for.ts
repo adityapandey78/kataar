@@ -24,7 +24,7 @@ import {
 import type { Letter, MailContext } from '@/worker/types/domain.js';
 
 /** Null when it does not hold any more: whoever decided has decided again since. */
-export const trustMail = (kind: MailKind, context: MailContext): Letter | null => {
+export const letterFor = (kind: MailKind, context: MailContext): Letter | null => {
   if (context.event?.cancelled && isAboutOneEvent(kind)) {
     return null;
   }

@@ -11,7 +11,7 @@ import {
 } from '@/common/db/schema/index.js';
 import { sumWhere } from '@/common/db/sum-where.js';
 import type { Tx } from '@/common/types/db.js';
-import { allowedChanges } from '@/modules/inventory/domain/batches.js';
+import { findChangeableParts } from '@/modules/inventory/domain/batches.js';
 
 /** What each batch of an event has sold, also one without a number, which nothing counts while it sells. */
 export const loadBatchSales = async (tx: Tx, eventId: string, now: Date): Promise<BatchSales[]> => {
@@ -50,7 +50,7 @@ export const loadBatchSales = async (tx: Tx, eventId: string, now: Date): Promis
       isTaken: sold + held > 0,
       hasBuyers,
     }));
-    const changes = allowedChanges(batchesOfType, rowsOfType[0]!.salesOpenAt, now);
+    const changes = findChangeableParts(batchesOfType, rowsOfType[0]!.salesOpenAt, now);
     return rowsOfType.map(({ batch, ticketType, currency, sold, held }, index) => ({
       ...batch,
       ticketType,

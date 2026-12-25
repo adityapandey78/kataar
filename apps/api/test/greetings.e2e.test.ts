@@ -1011,6 +1011,10 @@ describe('greetings of performers (e2e)', () => {
       }
     }
     expect(said(await expectVideo(third.token))).toEqual([429, 'rate_limited']);
+    // An hour, and not the minute that is counted everywhere else
+    expect(await t.app.get<Redis>(VALKEY).ttl('ratelimit:greeting:127.0.0.1')).toBeGreaterThan(
+      3000,
+    );
   });
 
   it('is turned away before anybody films one where videos are switched off', async () => {

@@ -144,12 +144,12 @@ erDiagram
 | RLS `tenant_isolation` | An organizer sees only its own entries |
 
 **Code:** `apps/api/src/modules/ledger/domain/postings.ts` (pure rules: `splitSale`, `salePostings`,
-`reversalOf`, `assertBalanced`) and `apps/api/src/modules/ledger/services/ledger.ts` (`postEntry(tx, entry)`: checks
+`saleReversalPostings`, `assertBalanced`) and `apps/api/src/modules/ledger/services/ledger.ts` (`postEntry(tx, entry)`: checks
 balance, inserts the entry with `ON CONFLICT DO NOTHING`, inserts its lines, returns whether it posted).
 
 ### 3.2 Payments
 
-**Contract** (`apps/api/src/modules/payments/providers/payment-provider.ts`):
+**Contract** (`apps/api/src/modules/payments/types/providers.ts`):
 
 | Member | What it does |
 |---|---|
@@ -231,9 +231,9 @@ stateDiagram-v2
   completed --> refunding: organizer refunds the booking
 ```
 
-`expired` is not stored: the API shows `awaiting_payment` past the hold's expiry as `expired` (`visibleStatus`).
+`expired` is not stored: the API shows `awaiting_payment` past the hold's expiry as `expired` (`toVisibleStatus`).
 
-**What a payment webhook does** (`actionForPaymentEvent`, `checkout-lifecycle.ts`):
+**What a payment webhook does** (`decidePaymentAction`, `checkout-lifecycle.ts`):
 
 | Checkout | Event | Action |
 |---|---|---|

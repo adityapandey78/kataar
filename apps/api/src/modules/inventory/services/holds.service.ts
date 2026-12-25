@@ -15,15 +15,15 @@ import { assertWithinPersonLimit } from '@/modules/inventory/domain/buyer-limits
 import {
   assertConfirmable,
   assertNoOpenPayment,
-  assertNotCancelled,
-  assertNotStopped,
+  assertNotCancelledForBuyers,
+  assertNotStoppedForBuyers,
   releaseAction,
   visibleHoldStatus,
 } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import {
-  freeHeldInventory,
+  giveBackHeldInventory,
   loadHeldPlaces,
 } from '@/modules/inventory/repositories/held-inventory.js';
 import {
@@ -42,6 +42,20 @@ import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
 /** How often one request takes back holds that ran out and may be in its way, and tries again. */
 const TRIES_AGAIN = 2;
+/** Whoever may not hold anything costs as little as possible: they hear why, and nothing is taken back or looked up for them. */
+const FINAL_REFUSALS: ReadonlySet<string> = new Set([
+  HOLD_ERROR.EVENT_NOT_ON_SALE,
+  HOLD_ERROR.EVENT_STARTED,
+  HOLD_ERROR.SALES_ENDED,
+  HOLD_ERROR.SALES_NOT_OPEN,
+  HOLD_ERROR.NOT_ADMITTED,
+  HOLD_ERROR.PERSON_LIMIT,
+  HOLD_ERROR.ADMISSION_USED,
+  HOLD_ERROR.TOO_MANY_UNPAID,
+  HOLD_ERROR.BETWEEN_BATCHES,
+  HOLD_ERROR.TOO_FEW_IN_BATCH,
+  HOLD_ERROR.PRICE_CHANGED,
+]);
 /** How many expired holds one transaction takes back, and how many of those one call does at most. */
 const RECLAIM_AT_ONCE = 100;
 const MAX_RECLAIM_ROUNDS = 20;
@@ -99,7 +113,12 @@ export class HoldsService {
         if (!(error instanceof ConflictError) || isLastTry) {
           throw error;
         }
-        await this.reclaimWhatIsInTheWay(wanted, error);
+        if (FINAL_REFUSALS.has(error.code)) {
+          throw error;
+        }
+        if (!(await this.canRetryAfterReclaiming(wanted, error))) {
+          throw await this.explainRefusal(wanted, error);
+        }
       }
     }
   }
@@ -114,48 +133,37 @@ export class HoldsService {
     return hold;
   }
 
-  /** Returns when another try may work. Otherwise it throws what the buyer is to hear. */
-  private async reclaimWhatIsInTheWay(
+  /** Takes back the expired holds that may be the reason for this refusal. */
+  private async canRetryAfterReclaiming(
     { orgId, eventId, buyerId }: WantedHold,
     refusal: ConflictError,
-  ): Promise<void> {
-    let reclaimed = 0;
+  ): Promise<boolean> {
     switch (refusal.code) {
-      // Whoever may not hold anything costs as little as possible, and hears why and not of a hold that ran out
-      case HOLD_ERROR.EVENT_NOT_ON_SALE:
-      case HOLD_ERROR.EVENT_STARTED:
-      case HOLD_ERROR.SALES_ENDED:
-      case HOLD_ERROR.SALES_NOT_OPEN:
-      case HOLD_ERROR.NOT_ADMITTED:
-      case HOLD_ERROR.PERSON_LIMIT:
-      case HOLD_ERROR.ADMISSION_USED:
-      case HOLD_ERROR.TOO_MANY_UNPAID:
-      case HOLD_ERROR.BETWEEN_BATCHES:
-      case HOLD_ERROR.TOO_FEW_IN_BATCH:
-      case HOLD_ERROR.PRICE_CHANGED:
-        throw refusal;
       case HOLD_ERROR.BATCH_HAS_LAPSED:
-        // Also when somebody else has taken them back meanwhile: then the tickets are there
         await this.reclaimExpiredHolds(orgId, eventId);
-        return;
+        // Also when somebody else has taken them back meanwhile: then the tickets are there
+        return true;
       case HOLD_ERROR.SOLD_OUT:
-        reclaimed = await this.reclaimExpiredHolds(orgId, eventId);
-        break;
+        return (await this.reclaimExpiredHolds(orgId, eventId)) > 0;
       case HOLD_ERROR.ALREADY_ACTIVE:
-        reclaimed = await this.reclaimExpiredHolds(orgId, eventId, buyerId);
-        break;
+        return (await this.reclaimExpiredHolds(orgId, eventId, buyerId)) > 0;
+      default:
+        return false;
     }
-    if (reclaimed > 0) {
-      return;
-    }
+  }
+
+  /** The buyer's own other request may be what got in the way: names its hold, so they can go to it. */
+  private async explainRefusal(
+    { orgId, eventId, buyerId }: WantedHold,
+    refusal: ConflictError,
+  ): Promise<ConflictError> {
     if (buyerId === null) {
-      throw refusal;
+      return refusal;
     }
-    // The buyer's own other request may be what got in the way: name its hold, so they can go to it.
     const activeHold = await this.tenantDb.withTenant(orgId, (tx) =>
       findActiveHold(tx, eventId, buyerId),
     );
-    throw activeHold ? alreadyHoldingError(activeHold) : refusal;
+    return activeHold ? alreadyHoldingError(activeHold) : refusal;
   }
 
   /** For whoever is about to queue for tickets they could not have. The hold itself counts again. */
@@ -217,11 +225,11 @@ export class HoldsService {
     const { stopped, cancelled } = await loadSalesState(tx, hold.eventId, holdId);
     // Also for a payment that is open: whoever pays now gets it back
     if (hold.status === HOLD_STATUS.ACTIVE) {
-      assertNotCancelled(cancelled);
+      assertNotCancelledForBuyers(cancelled);
     }
     if (hold.checkoutId === null) {
       assertConfirmable(hold, this.clock.now());
-      assertNotStopped(stopped);
+      assertNotStoppedForBuyers(stopped);
     }
     return {
       checkoutId: hold.checkoutId,
@@ -246,7 +254,7 @@ export class HoldsService {
       }
       const now = this.clock.now();
       assertNoOpenPayment(payment, now, null);
-      const seatIndexes = await freeHeldInventory(tx, eventId, [{ id: holdId, seatIds }], now);
+      const seatIndexes = await giveBackHeldInventory(tx, eventId, [{ id: holdId, seatIds }], now);
       await tx.update(holds).set({ status: HOLD_STATUS.RELEASED }).where(eq(holds.id, holdId));
       return { eventId, seatIndexes };
     });
@@ -294,7 +302,7 @@ export class HoldsService {
         return 0;
       }
 
-      await freeHeldInventory(tx, eventId, expired, now);
+      await giveBackHeldInventory(tx, eventId, expired, now);
       await tx
         .update(holds)
         .set({ status: HOLD_STATUS.EXPIRED })

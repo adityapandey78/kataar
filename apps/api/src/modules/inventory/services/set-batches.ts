@@ -22,7 +22,7 @@ import { batchBuckets, holdBatches, holds, ticketBatches } from '@/common/db/sch
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Tx } from '@/common/types/db.js';
 import {
-  allowedChanges,
+  findChangeableParts,
   assertKeepsWhatBuyersKnow,
   changesToCheck,
 } from '@/modules/inventory/domain/batches.js';
@@ -81,7 +81,7 @@ const loadWithChanges = async (tx: Tx, condition: SQL, { salesOpenAt, now }: Sal
     .orderBy(ticketBatches.ticketTypeId, ticketBatches.position);
   const batchesByType = Map.groupBy(batches, ({ ticketTypeId }) => ticketTypeId);
   return [...batchesByType.values()].flatMap((batchesOfType) => {
-    const changes = allowedChanges(batchesOfType, salesOpenAt, now);
+    const changes = findChangeableParts(batchesOfType, salesOpenAt, now);
     return batchesOfType.map((batch, index) => ({ ...batch, mayChange: changes[index]! }));
   });
 };

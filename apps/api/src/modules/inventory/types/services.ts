@@ -1,5 +1,5 @@
-import type { AuditActor } from '@/common/types/audit.js';
 import type { bookings } from '@/common/db/schema/index.js';
+import type { AuditActor } from '@/common/types/audit.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import type { SkippedBatch, TypeLine } from '@/modules/inventory/types/domain.js';
 
@@ -59,4 +59,12 @@ export interface ChangesSinceHold {
   moveId: string | null;
   /** Then the dates it is for may have changed too. */
   isPass: boolean;
+}
+
+export interface WantedTickets {
+  quantity: number;
+  now: Date;
+  isBuyer: boolean;
+  /** Tickets in holds that ran out were taken back already, as far as that worked. */
+  isLastTry: boolean;
 }

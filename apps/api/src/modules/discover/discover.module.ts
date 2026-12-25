@@ -3,8 +3,8 @@ import { DiscoverController } from '@/modules/discover/controllers/discover.cont
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { DiscoverService } from '@/modules/discover/services/discover.service.js';
 import { ExplorePlaceService } from '@/modules/discover/services/explore-place.service.js';
-import { FilterCountsService } from '@/modules/discover/services/filter-counts.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
+import { FilterCountsService } from '@/modules/discover/services/filter-counts.service.js';
 import { OverviewService } from '@/modules/discover/services/overview.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';

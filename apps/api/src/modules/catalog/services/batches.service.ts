@@ -46,8 +46,11 @@ export class BatchesService {
     const { orgId } = principal;
     // Or a hold that ran out would still count as somebody with tickets
     await this.holds.reclaimAllExpiredHolds(orgId, eventId);
-    const { setup } = await this.setups.changeDates(principal, eventId, undefined, (tx, event) =>
-      this.changeInTransaction(tx, principal, event, input),
+    const { setup } = await this.setups.changeEventAndSeries(
+      principal,
+      eventId,
+      undefined,
+      (tx, event) => this.changeInTransaction(tx, principal, event, input),
     );
     await this.rooms.refresh(orgId, eventId);
     return setup;

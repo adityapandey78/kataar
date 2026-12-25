@@ -42,7 +42,10 @@ import {
   getPayableAt,
   calculatePayout,
 } from '@/modules/payouts/domain/payout-rules.js';
-import { loadOwedByEvent, loadOwedElsewhere } from '@/modules/payouts/services/organizer-shares.js';
+import {
+  loadOwedByEvent,
+  loadOwedElsewhere,
+} from '@/modules/payouts/repositories/organizer-shares.js';
 import { PayoutAccountsService } from '@/modules/payouts/services/payout-accounts.service.js';
 import type { OwedEvent, PayoutOrder } from '@/modules/payouts/types/services.js';
 

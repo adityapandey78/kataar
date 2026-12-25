@@ -1,7 +1,7 @@
 import { plural } from '@kataar/shared';
-import { isSameMoment } from '@/common/helpers/dates.js';
+import { dayAndMonth, isSameMoment } from '@/common/helpers/dates.js';
 import { amountPaid, contactOrganizerLine, letter } from '@/worker/domain/mails/letter.js';
-import { dayAndMonth, formatDateTime, whenLines } from '@/worker/domain/words.js';
+import { formatDateTime, whenLines } from '@/worker/domain/words.js';
 import type { Letter, MailContext } from '@/worker/types/domain.js';
 
 /** Of two moves that follow each other closely, both mails tell the date that counts now. */

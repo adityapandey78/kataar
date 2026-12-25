@@ -89,7 +89,7 @@ export class EventSalesService {
     scope: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup, changedIds } = await this.setups.changeDates(
+    const { setup, changedIds } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,
@@ -125,7 +125,7 @@ export class EventSalesService {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     const now = this.clock.now();
     const opensAt = salesOpenAt === null ? now : new Date(salesOpenAt);
-    const { setup, changedIds } = await this.setups.changeDates(
+    const { setup, changedIds } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,

@@ -41,7 +41,7 @@ export const assertEventOnSale = (status: EventStatus): void => {
 };
 
 /** Counts at once, also for those who have their seats and have not begun to pay. */
-export const assertNotStopped = (stopped: boolean): void => {
+export const assertNotStoppedForBuyers = (stopped: boolean): void => {
   if (stopped) {
     throw new ConflictError(
       HOLD_ERROR.EVENT_STOPPED,
@@ -51,7 +51,7 @@ export const assertNotStopped = (stopped: boolean): void => {
 };
 
 /** Nothing of an event that is off is sold any more, not even to somebody who has paid: that money goes back like a payment that came too late. */
-export const assertNotCancelled = (cancelled: boolean): void => {
+export const assertNotCancelledForBuyers = (cancelled: boolean): void => {
   if (cancelled) {
     throw new ConflictError(
       HOLD_ERROR.EVENT_CANCELLED,

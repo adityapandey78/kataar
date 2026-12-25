@@ -10,7 +10,7 @@ const captured = (providerPaymentId: string) => ({
   providerPaymentId,
 });
 
-describe('actionForPaymentEvent', () => {
+describe('decidePaymentAction', () => {
   const failed = { kind: 'payment_failed' as const, providerPaymentId: 'pay_1' };
 
   it.each<CheckoutStatus>(['opening', 'awaiting_payment'])(
@@ -93,7 +93,7 @@ describe('actionForPaymentEvent', () => {
   });
 });
 
-describe('visibleStatus', () => {
+describe('toVisibleStatus', () => {
   const expiresAt = new Date('2027-01-10T10:08:00Z');
 
   it('shows a checkout still waiting past its hold expiry as expired', () => {

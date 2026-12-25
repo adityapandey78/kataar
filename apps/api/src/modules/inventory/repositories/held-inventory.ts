@@ -9,7 +9,7 @@ import {
 } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
 import { HELD_TICKETS_BECOME } from '@/modules/inventory/constants/inventory.js';
-import { endBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
+import { settleBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
 import type { HeldSeats } from '@/modules/inventory/types/repositories.js';
 
 /** The seats of these holds that still carry their hold id: a seat re-held by a newer hold is not theirs any more. */
@@ -28,7 +28,7 @@ export const seatsStillHeldBy = (eventId: string, heldSeats: HeldSeats[]) => {
 };
 
 /** Gives back the seats and general admission places of holds that will not be confirmed. Returns the freed seats' indexes. */
-export const freeHeldInventory = async (
+export const giveBackHeldInventory = async (
   tx: Tx,
   eventId: string,
   heldSeats: HeldSeats[],
@@ -45,7 +45,7 @@ export const freeHeldInventory = async (
   const holdIds = heldSeats.map((hold) => hold.id);
   const places = await loadHeldPlaces(tx, holdIds);
   // After everything that is only read: every buyer wants the few rows that count a batch
-  await endBatchHolds(tx, holdIds, HELD_TICKETS_BECOME.FREE, now);
+  await settleBatchHolds(tx, holdIds, HELD_TICKETS_BECOME.FREE, now);
   for (const { bucketId, quantity } of places) {
     await tx
       .update(gaBuckets)

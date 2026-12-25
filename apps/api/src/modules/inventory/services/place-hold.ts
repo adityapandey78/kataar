@@ -21,15 +21,15 @@ import {
 import { normalizeHoldRequest } from '@/modules/inventory/domain/hold-request.js';
 import { holdTotal, mergeByTicketType } from '@/modules/inventory/domain/pricing.js';
 import { openingForAdmission } from '@/modules/inventory/domain/sales-windows.js';
-import { takeFromBatches } from '@/modules/inventory/repositories/batch-buckets.js';
-import { insertHoldBatches, loadBatchesByType } from '@/modules/inventory/repositories/batches.js';
 import {
   gaPriceLines,
   lockFreeSeats,
   takeAcrossBuckets,
   takeFromOneBucket,
-} from '@/modules/inventory/repositories/free-inventory.js';
+} from '@/modules/inventory/repositories/available-inventory.js';
+import { insertHoldBatches, loadBatchesByType } from '@/modules/inventory/repositories/batches.js';
 import { findActiveHold, loadBuyerRecord } from '@/modules/inventory/repositories/holds.js';
+import { takeFromBatches } from '@/modules/inventory/services/take-from-batches.js';
 import type {
   Batch,
   GeneralAdmissionLine,

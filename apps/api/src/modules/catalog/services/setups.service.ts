@@ -15,6 +15,7 @@ import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
+import { dayAndMonth } from '@/common/helpers/dates.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
@@ -44,7 +45,7 @@ export class SetupsService {
    * The same change for an event and for the other dates of `scope` that `isIncluded` lets through, all of them or none. Answers the event, and which were changed.
    * `change` refuses what cannot be. For the other dates it should never have to: `isIncluded` leaves out those that it would refuse.
    */
-  changeDates(
+  changeEventAndSeries(
     principal: Principal,
     eventId: string,
     scope: WhichDates,
@@ -208,10 +209,6 @@ export class SetupsService {
 
   private async formatDay(tx: Tx, { venueId, startsAt }: EventSetup): Promise<string> {
     const { timezone } = await findVenue(tx, venueId);
-    return new Intl.DateTimeFormat('en-IN', {
-      day: 'numeric',
-      month: 'long',
-      timeZone: timezone,
-    }).format(startsAt);
+    return dayAndMonth({ startsAt, timezone });
   }
 }

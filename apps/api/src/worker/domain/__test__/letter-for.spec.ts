@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REPORT_ANSWERS } from '@/common/constants/trust.js';
-import { trustMail } from '@/worker/domain/trust-mail.js';
+import { letterFor } from '@/worker/domain/letter-for.js';
 import type { MailContext } from '@/worker/types/domain.js';
 
 const event: NonNullable<MailContext['event']> = {
@@ -43,25 +43,25 @@ const stopped: MailContext = { ...told, event: { ...event, onSale: false, stoppe
 
 describe('a mail about Explore', () => {
   it('asks an organizer for what is missing before they can be checked', () => {
-    expect(trustMail('store.checking', told)?.text).toContain('We may call +91 98765 43210');
-    expect(trustMail('store.checking', { ...told, seller: null })?.text).toContain(
+    expect(letterFor('store.checking', told)?.text).toContain('We may call +91 98765 43210');
+    expect(letterFor('store.checking', { ...told, seller: null })?.text).toContain(
       'https://kataar.test/dashboard/settings',
     );
   });
 
   it('gives the reason in the words of whoever decided', () => {
     expect(
-      trustMail('store.not_yet', { ...told, check: { state: 'not_yet', reason: why } })?.text,
+      letterFor('store.not_yet', { ...told, check: { state: 'not_yet', reason: why } })?.text,
     ).toContain(why);
     expect(
-      trustMail('event.taken_off', { ...told, event: { ...event, takenOffBecause: why } })?.text,
+      letterFor('event.taken_off', { ...told, event: { ...event, takenOffBecause: why } })?.text,
     ).toContain(why);
-    expect(trustMail('event.stopped', stopped)?.text).toContain(why);
+    expect(letterFor('event.stopped', stopped)?.text).toContain(why);
   });
 
   it('says that tickets are on sale only while they are', () => {
     const off = (onSale: boolean) =>
-      trustMail('event.taken_off', { ...told, event: { ...event, onSale, takenOffBecause: why } })
+      letterFor('event.taken_off', { ...told, event: { ...event, onSale, takenOffBecause: why } })
         ?.text;
     expect(off(true)).toContain('still on sale');
     expect(off(false)).not.toContain('on sale');
@@ -69,10 +69,10 @@ describe('a mail about Explore', () => {
 
   it('asks us to look again at a store that we said yes to, and at no other', () => {
     expect(
-      trustMail('kataar.store_changed', { ...told, check: { state: 'approved', reason: null } })
+      letterFor('kataar.store_changed', { ...told, check: { state: 'approved', reason: null } })
         ?.text,
     ).toContain('pnpm operator not-yet rang');
-    expect(trustMail('kataar.store_changed', told)).toBeNull();
+    expect(letterFor('kataar.store_changed', told)).toBeNull();
   });
 
   it.each([
@@ -90,17 +90,17 @@ describe('a mail about Explore', () => {
     ['waiter.places_back', told],
     ['kataar.store_waiting', { ...told, check: { state: 'approved', reason: null } }],
     ['kataar.report', { ...told, report: { ...told.report!, answer: 'corrected' } }],
-  ] as [Parameters<typeof trustMail>[0], MailContext][])(
+  ] as [Parameters<typeof letterFor>[0], MailContext][])(
     'is not sent when it does not hold any more: %s',
     (kind, now) => {
-      expect(trustMail(kind, now)).toBeNull();
+      expect(letterFor(kind, now)).toBeNull();
     },
   );
 });
 
 describe('a mail to whoever has tickets', () => {
   it('says what happens to their tickets and money, and nothing of what we suspect', () => {
-    const text = trustMail('holder.stopped', stopped)?.text;
+    const text = letterFor('holder.stopped', stopped)?.text;
     expect(text).toContain('Your 2 tickets stay in My tickets');
     expect(text).toContain('₹2,999');
     expect(text).not.toContain(why);
@@ -108,7 +108,7 @@ describe('a mail to whoever has tickets', () => {
 
   it('speaks of no money for free tickets', () => {
     expect(
-      trustMail('holder.stopped', {
+      letterFor('holder.stopped', {
         ...stopped,
         holder: { tickets: 1, totalMinor: 0, currency: 'INR' },
       })?.text,
@@ -117,21 +117,21 @@ describe('a mail to whoever has tickets', () => {
 
   it('is not sent for an event that is cancelled, and neither is what we tell its organizer about its sales', () => {
     const off = { ...stopped, event: { ...stopped.event!, cancelled: true } };
-    expect([trustMail('holder.stopped', off), trustMail('event.stopped', off)]).toEqual([
+    expect([letterFor('holder.stopped', off), letterFor('event.stopped', off)]).toEqual([
       null,
       null,
     ]);
-    expect(trustMail('kataar.report', off)).not.toBeNull();
+    expect(letterFor('kataar.report', off)).not.toBeNull();
   });
 
   it('is not sent to somebody who has none left', () => {
-    expect(trustMail('holder.stopped', { ...stopped, holder: null })).toBeNull();
+    expect(letterFor('holder.stopped', { ...stopped, holder: null })).toBeNull();
   });
 });
 
 describe('a mail to whoever waits for tickets', () => {
   it('says how many there are, that they are not held, and how to stop', () => {
-    const letter = trustMail('waiter.places_back', { ...told, holder: null });
+    const letter = letterFor('waiter.places_back', { ...told, holder: null });
     expect(letter?.subject).toBe('Tickets are back: Opening Night');
     expect(letter?.text).toContain(
       '2 places are free right now: https://kataar.test/rang/events/e1',
@@ -143,7 +143,7 @@ describe('a mail to whoever waits for tickets', () => {
 
   it('counts one as one', () => {
     expect(
-      trustMail('waiter.places_back', {
+      letterFor('waiter.places_back', {
         ...told,
         holder: null,
         waiter: { places: 1, stopCode: 'c0de' },
@@ -154,7 +154,7 @@ describe('a mail to whoever waits for tickets', () => {
 
 describe('a mail about a report', () => {
   it.each(REPORT_ANSWERS)('answers whoever sent it, also with what we add: %s', (answer) => {
-    const letter = trustMail('report.answered', {
+    const letter = letterFor('report.answered', {
       ...told,
       report: { ...told.report!, answer, answerText: 'We asked the venue.' },
     });
@@ -165,12 +165,12 @@ describe('a mail about a report', () => {
   });
 
   it('tells us what to type next', () => {
-    expect(trustMail('kataar.report', told)?.text).toContain('pnpm operator stop e1');
+    expect(letterFor('kataar.report', told)?.text).toContain('pnpm operator stop e1');
   });
 
   it('names the videos of the event, each with the way to take it down', () => {
-    expect(trustMail('kataar.report', told)?.text).not.toContain('It shows');
-    const text = trustMail('kataar.report', {
+    expect(letterFor('kataar.report', told)?.text).not.toContain('It shows');
+    const text = letterFor('kataar.report', {
       ...told,
       videos: { ofEvent: true, greetings: [{ id: 'g1', performer: 'Asha' }] },
     })?.text;
@@ -188,7 +188,7 @@ describe('a mail about a new date', () => {
     returnable: tickets,
   };
   const moved = (change: Partial<typeof move> = {}, more: Partial<MailContext> = {}) =>
-    trustMail('holder.moved', { ...told, move: { ...move, ...change }, ...more });
+    letterFor('holder.moved', { ...told, move: { ...move, ...change }, ...more });
 
   it('tells the old and the new date, and how to get the money back until when', () => {
     const { subject, text } = moved()!;
@@ -250,7 +250,7 @@ describe('a mail about a new date', () => {
     expect(moved({ holder: null })).toBeNull();
     expect(moved({ startsAtBefore: event.startsAt })).toBeNull();
     expect(moved({}, { event: { ...event, cancelled: true } })).toBeNull();
-    expect(trustMail('holder.moved', told)).toBeNull();
+    expect(letterFor('holder.moved', told)).toBeNull();
   });
 
   it('sends whoever bought at the box office there, and to no page that they do not have', () => {
@@ -261,7 +261,7 @@ describe('a mail about a new date', () => {
     expect(text).toContain('Ask Rang Concerts: office@rang.test');
     expect(text).not.toContain('/tickets');
     for (const kind of ['holder.stopped', 'holder.goes_ahead'] as const) {
-      const letter = trustMail(kind, {
+      const letter = letterFor(kind, {
         ...(kind === 'holder.stopped' ? stopped : told),
         hasAccount: false,
       });
@@ -280,7 +280,7 @@ describe('one date of a series that is cancelled', () => {
   };
 
   it('tells those with a pass which one, that the others stay, and whom to ask', () => {
-    const { subject, text } = trustMail('holder.date_cancelled', off)!;
+    const { subject, text } = letterFor('holder.date_cancelled', off)!;
     expect(subject).toBe('Opening Night on 15 January is cancelled');
     expect(text).toMatch(/15 January 2030 at 8:00 pm\nRang Bhavan/i);
     expect(text).toContain('Your pass is good for all the other dates');
@@ -290,17 +290,17 @@ describe('one date of a series that is cancelled', () => {
 
   it('is not sent to those who read it beside their money, to those without a pass, nor while it takes place', () => {
     expect(
-      trustMail('holder.date_cancelled', {
+      letterFor('holder.date_cancelled', {
         ...off,
         holder: { tickets: 2, totalMinor: 0, currency: 'INR' },
       }),
     ).toBeNull();
-    expect(trustMail('holder.date_cancelled', { ...off, hasPass: false })).toBeNull();
-    expect(trustMail('holder.date_cancelled', { ...off, event })).toBeNull();
+    expect(letterFor('holder.date_cancelled', { ...off, hasPass: false })).toBeNull();
+    expect(letterFor('holder.date_cancelled', { ...off, event })).toBeNull();
   });
 
   it('sends nobody to a page that they do not have', () => {
-    expect(trustMail('holder.date_cancelled', { ...off, hasAccount: false })?.text).not.toContain(
+    expect(letterFor('holder.date_cancelled', { ...off, hasAccount: false })?.text).not.toContain(
       '/tickets',
     );
   });

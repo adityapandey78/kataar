@@ -419,6 +419,35 @@ describe('catalog: venues and events (e2e)', () => {
       expect((await organizer.api('GET', `/v1/events/${event.id}`)).json()).toEqual(event);
     });
 
+    it('takes null for what is left open, and a private draft stays private when a change sends null', async () => {
+      const venue = await createVenue();
+      const { ticketTypes } = eventFor(venue);
+      const open = {
+        waitingRoom: null,
+        onExplore: null,
+        endIsGuess: null,
+        ticketTypes: ticketTypes.map((type) => ({ ...type, batches: null })),
+      };
+      const created = await organizer.api('POST', '/v1/events', eventFor(venue, open));
+      expect(created.statusCode).toBe(201);
+      expect(created.json()).toMatchObject({
+        waitingRoom: false,
+        onExplore: true,
+        endIsGuess: false,
+        ticketTypes: [{ batches: [] }, { batches: [] }],
+      });
+
+      const { id, version } = (
+        await organizer.api('POST', '/v1/events', eventFor(venue, { onExplore: false }))
+      ).json<{ id: string; version: number }>();
+      const changed = await organizer.api('PUT', `/v1/events/${id}`, {
+        ...eventFor(venue, open),
+        version,
+      });
+      expect(changed.statusCode).toBe(200);
+      expect(changed.json()).toMatchObject({ waitingRoom: false, onExplore: false });
+    });
+
     it('refuses an event that leaves a section unpriced', async () => {
       const venue = await createVenue();
       const draft = eventFor(venue);

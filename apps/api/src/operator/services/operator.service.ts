@@ -23,7 +23,7 @@ import { ModerationService } from '@/modules/catalog/services/moderation.service
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
-import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 import { OPERATOR_COMMAND } from '@/operator/constants/commands.js';
 import { inWords } from '@/operator/helpers/numbers.js';
 import type { Command } from '@/operator/types/domain.js';
@@ -42,7 +42,7 @@ export class OperatorService {
     @Inject(ENV) private readonly env: Env,
     private readonly tenantDb: TenantDb,
     private readonly checks: ChecksService,
-    private readonly reports: ReportsService,
+    private readonly reports: EventReportsService,
     private readonly moderation: ModerationService,
     private readonly greetings: GreetingsService,
     private readonly figures: FiguresService,

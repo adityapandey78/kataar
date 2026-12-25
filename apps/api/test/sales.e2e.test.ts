@@ -680,6 +680,41 @@ describe('what an organizer and a buyer read (e2e)', () => {
     expect([...totals, ...shows].every(adds)).toBe(true);
   });
 
+  it('never adds dollars to rupees, neither in the money nor in the report', async () => {
+    const seller = await createOrganizer(t, 'two-currencies');
+    const inRupees = await publishedEvent(seller.api);
+    const { venue } = inRupees;
+    const { ticketTypes } = eventFor(venue);
+    const inDollars = ticketTypes.map((type) => ({ ...type, priceMinor: 5_000, currency: 'USD' }));
+    const { id } = (
+      await seller.api('POST', '/v1/events', eventFor(venue, { ticketTypes: inDollars }))
+    ).json<{ id: string }>();
+    const published = await seller.api('POST', `/v1/events/${id}/publish`);
+    const buyer = await signUp(t, uniqueEmail('two-currencies'), 'Both');
+    const rupees = await buy(buyer, inRupees, { seller });
+    const dollars = await buy(buyer, { venue, event: published.json() }, { seller });
+    for (const { holdId } of [rupees, dollars]) {
+      await happenedAt(holdId, '2027-01-12T10:00:00Z');
+    }
+
+    const both = [
+      { currency: 'INR', salesMinor: 2 * 250_000 },
+      { currency: 'USD', salesMinor: 2 * 5_000 },
+    ];
+    const { totals, shows } = await read<MoneyView>(seller, '/v1/money');
+    expect(totals).toMatchObject(both);
+    expect(shows).toHaveLength(2);
+    const report = await read<SalesReport>(
+      seller,
+      '/v1/reports/sales?from=2027-01-12&to=2027-01-12',
+    );
+    expect(report.totals).toMatchObject(both);
+    expect(report.days.toSorted((a, b) => a.currency.localeCompare(b.currency))).toMatchObject(
+      both.map((total) => ({ ...total, day: '2027-01-12' })),
+    );
+    expect(report.shows).toHaveLength(2);
+  });
+
   describe('the sales report', () => {
     it('counts a sale on its day in India and a refund on the day it was given, and gives the orders as a file', async () => {
       const seller = await createOrganizer(t, 'report');

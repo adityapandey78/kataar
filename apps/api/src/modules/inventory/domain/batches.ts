@@ -80,10 +80,12 @@ export const assertPriceSeen = (
   );
 };
 
-const hasEnded = (batch: BatchTimes, now: Date) => isBatchOver({ ...batch, soldOut: false }, now);
+/** By its time, whatever it has left. */
+export const hasEnded = (batch: BatchTimes, now: Date) =>
+  isBatchOver({ ...batch, soldOut: false }, now);
 
-/** What of each batch of a ticket type can still change (`BATCH_CHANGES`). `batches` are in the order they sell. */
-export const allowedChanges = (
+/** What of each batch of a ticket type can still change (`BATCH_CHANGE`). `batches` are in the order they sell. */
+export const findChangeableParts = (
   batches: readonly SoldBatch[],
   salesOpenAt: Date | null,
   now: Date,

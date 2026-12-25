@@ -51,7 +51,7 @@ export class DetailsService {
     scope: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,
@@ -71,7 +71,7 @@ export class DetailsService {
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     const kind = classify(input);
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,
@@ -91,7 +91,7 @@ export class DetailsService {
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     const age = toAgeColumns({ minAge: sentMinAge, allAges: sentAllAges });
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,
@@ -127,7 +127,7 @@ export class DetailsService {
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     const sentFields = Object.entries(definedVisitFields(input)) as [keyof Visit, unknown][];
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,
@@ -163,7 +163,7 @@ export class DetailsService {
     scope: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,
@@ -186,7 +186,7 @@ export class DetailsService {
     scope: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,
@@ -216,7 +216,7 @@ export class DetailsService {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     const now = this.clock.now();
     let durationMs: number | undefined;
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,

@@ -26,14 +26,14 @@ import { BuyerGuard, CurrentBuyer } from '@/modules/store/guards/buyer.guard.js'
 import { StoreService } from '@/modules/store/services/store.service.js';
 import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 import { ReportEventDto } from '@/modules/trust/dto/report-event.dto.js';
-import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 
 /** What anyone can see of an organizer's store. */
 @Controller('v1/store/:store')
 export class StoreController {
   constructor(
     private readonly stores: StoreService,
-    private readonly reports: ReportsService,
+    private readonly reports: EventReportsService,
   ) {}
 
   @Get()

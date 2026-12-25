@@ -1,8 +1,9 @@
 import { addressLine, WEBHOOK_EVENT } from '@kataar/shared';
 import type { DomainEvent } from '@/common/events/domain-events.js';
+import { dayAndMonth } from '@/common/helpers/dates.js';
 import type { MailMessage } from '@/common/types/mail.js';
 import { PAID_TO } from '@/worker/constants/worker.js';
-import { dayAndMonth, formatMoney, whenLines } from '@/worker/domain/words.js';
+import { formatMoney, whenLines } from '@/worker/domain/words.js';
 import type { EmailedBooking } from '@/worker/types/domain.js';
 
 export const bookingEmail = (type: DomainEvent['type'], booking: EmailedBooking): MailMessage => {

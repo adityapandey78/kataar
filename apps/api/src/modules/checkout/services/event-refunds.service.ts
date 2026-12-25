@@ -59,13 +59,16 @@ export class EventRefundsService {
     });
   }
 
-  /**
-   * Does nothing when it has already started. `again` names another run, for what the first could not see. It makes one pass and ends: the
-   * first goes on for as long as an order is left, and one more like it each day would never end either.
-   */
-  async start(event: CancelledEvent, again?: string): Promise<void> {
-    const workflowID = ['refund_event', event.eventId, again].filter(Boolean).join(':');
-    await DBOS.startWorkflow(this.refundWorkflow, { workflowID })(event, again !== undefined);
+  /** Goes on for as long as an order is left. Does nothing when it has already started. */
+  async start(event: CancelledEvent): Promise<void> {
+    const workflowID = `refund_event:${event.eventId}`;
+    await DBOS.startWorkflow(this.refundWorkflow, { workflowID })(event, false);
+  }
+
+  /** One pass over the orders, for what the first run could not see. It ends, because one more like the first each day never would. */
+  async startOnePass(event: CancelledEvent, runName: string): Promise<void> {
+    const workflowID = `refund_event:${event.eventId}:${runName}`;
+    await DBOS.startWorkflow(this.refundWorkflow, { workflowID })(event, true);
   }
 
   /** Sends every refund of this event that the provider refused once more, in the background, and answers how many. Of two that ask at once, each is sent by one. */

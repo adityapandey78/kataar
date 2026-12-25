@@ -76,7 +76,7 @@ describe('assertTimesFit', () => {
   });
 });
 
-describe('assertNotOpened', () => {
+describe('assertSalesNotOpened', () => {
   const now = new Date('2027-03-01T12:00:00Z');
 
   it('lets an opening be moved while it is still to come', () => {

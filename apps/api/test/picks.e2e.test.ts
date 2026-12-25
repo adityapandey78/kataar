@@ -8,7 +8,7 @@ import { ModerationService } from '@/modules/catalog/services/moderation.service
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
-import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 import { readCommand } from '@/operator/domain/command.js';
 import { refusalOf } from '@/operator/helpers/refusal.js';
 import { OperatorService } from '@/operator/services/operator.service.js';
@@ -124,7 +124,7 @@ describe('picked by Kataar (e2e)', () => {
       testEnv(),
       the(TenantDb),
       the(ChecksService),
-      the(ReportsService),
+      the(EventReportsService),
       kataar,
       the(GreetingsService),
       the(FiguresService),

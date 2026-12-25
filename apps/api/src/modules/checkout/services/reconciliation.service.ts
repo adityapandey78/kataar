@@ -87,7 +87,7 @@ export class ReconciliationService {
       { name: 'cancelled_events', ...QUICK_RETRIES },
     );
     for (const event of cancelled) {
-      await this.eventRefunds.start(event, until.toISOString());
+      await this.eventRefunds.startOnePass(event, until.toISOString());
     }
   }
 

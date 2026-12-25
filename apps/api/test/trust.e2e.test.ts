@@ -1,5 +1,6 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
   AuditLog,
@@ -14,6 +15,7 @@ import type {
   ShowSales,
   Suggestions,
 } from '@kataar/shared';
+import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -24,7 +26,7 @@ import { ModerationService } from '@/modules/catalog/services/moderation.service
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
-import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 import { readCommand } from '@/operator/domain/command.js';
 import { OperatorService } from '@/operator/services/operator.service.js';
 import { WorkerModule } from '@/worker/worker.module.js';
@@ -71,7 +73,7 @@ describe('trust', () => {
       testEnv(),
       the(TenantDb),
       the(ChecksService),
-      the(ReportsService),
+      the(EventReportsService),
       the(ModerationService),
       the(GreetingsService),
       the(FiguresService),
@@ -1236,6 +1238,8 @@ describe('trust', () => {
         code: 'rate_limited',
         message: expect.stringContaining(HELP),
       });
+      // An hour, and not the minute that is counted everywhere else
+      expect(await t.app.get<Redis>(VALKEY).ttl('ratelimit:report:10.9.9.9')).toBeGreaterThan(3500);
       expect((await send(address, { reason: 'not_real' }, '10.9.9.8')).statusCode).toBe(204);
     });
 

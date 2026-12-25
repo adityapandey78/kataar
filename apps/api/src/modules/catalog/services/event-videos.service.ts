@@ -27,7 +27,7 @@ export class EventVideosService {
     scope: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup } = await this.setups.changeDates(
+    const { setup } = await this.setups.changeEventAndSeries(
       principal,
       eventId,
       scope,

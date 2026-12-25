@@ -8,7 +8,7 @@ import { events, savedEvents } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Clock } from '@/common/types/clock.js';
-import { makeRoom } from '@/modules/wishes/helpers/make-room.js';
+import { makeRoom } from '@/modules/wishes/repositories/make-room.js';
 import { WishesService } from '@/modules/wishes/services/wishes.service.js';
 
 /** The events somebody keeps to look at again. */

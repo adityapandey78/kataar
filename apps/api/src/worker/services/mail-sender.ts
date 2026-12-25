@@ -14,8 +14,8 @@ import type { Db, Tx } from '@/common/types/db.js';
 import type { MailMessage } from '@/common/types/mail.js';
 import { ENV, type Env } from '@/config/env.js';
 import { MAIL_RECIPIENT, MAIL_REFUSAL } from '@/worker/constants/worker.js';
+import { letterFor } from '@/worker/domain/letter-for.js';
 import { retryDelayMs } from '@/worker/domain/retry.js';
-import { trustMail } from '@/worker/domain/trust-mail.js';
 import { refusalOf } from '@/worker/helpers/mail-refusal.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
 import { MailContextLoader } from '@/worker/services/mail-context-loader.js';
@@ -99,7 +99,7 @@ export class MailSender {
   private write(queued: MailSenderQueued): Promise<MailMessage | null> {
     const write = async (tx: Tx) => {
       const context = await this.mailContext.load(tx, queued);
-      const letter = context && trustMail(queued.kind, context);
+      const letter = context && letterFor(queued.kind, context);
       if (!letter) {
         return null;
       }

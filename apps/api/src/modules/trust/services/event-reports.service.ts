@@ -26,7 +26,7 @@ const MAX_MAILS_PER_HOUR = 5;
 
 /** What people tell us about events. Its organizer never sees any of it. */
 @Injectable()
-export class ReportsService {
+export class EventReportsService {
   constructor(
     private readonly tenantDb: TenantDb,
     @Inject(VALKEY) private readonly valkey: Redis,

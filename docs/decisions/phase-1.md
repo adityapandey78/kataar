@@ -53,7 +53,7 @@ Results: `docs/benchmarks/phase-1.md`.
 | `ClockModule` | The `CLOCK` token: every "now" in business logic, replaceable in tests | `apps/api/src/common/clock/clock.ts` |
 | HTTP protections | Security headers and the per-IP limit (Fastify hooks) | `apps/api/src/common/http/http-protections.ts` |
 | `ApiKeyVerifier` | Cached API key check without a write per request | `apps/api/src/modules/auth/services/api-key-verifier.ts` |
-| `permissions.ts` | `assertManager`: who may change the catalog and inventory | `apps/api/src/modules/auth/helpers/permissions.ts` |
+| `permissions.ts` | `assertCan`: who may change the catalog and inventory | `apps/api/src/modules/auth/helpers/permissions.ts` |
 
 ### Module boundaries
 
@@ -227,7 +227,7 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
 
 **Create venue** (`VenuesService.create`)
 
-1. `assertManager`, then `validateVenueLayout` (section names unique case-insensitively, reserved sections need rows,
+1. `assertCan`, then `validateVenueLayout` (section names unique case-insensitively, reserved sections need rows,
    row labels unique, 1 to 200 seats per row, GA capacity at least 1, venue at most 200,000 people).
 2. One tenant transaction: insert the venue, each section, and for reserved sections the expanded seats
    (`planSeats`, numbered from 1 per row), 5,000 seats per insert to stay under Postgres's 65,535 parameters.
@@ -235,7 +235,7 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
 
 **Create event** (`EventsService.create`)
 
-1. `assertManager`; `assertStartsInFuture`; `validateEventSettings` (defaults: hold TTL 480 s, 10 tickets per hold;
+1. `assertCan`; `assertStillToCome`; `validateEventSettings` (defaults: hold TTL 480 s, 10 tickets per hold;
    ranges 60 to 3600 s and 1 to 50).
 2. In the transaction, load the venue (RLS hides other orgs' venues), then `validateTicketTypes`: at least one type,
    unique names, non-negative integer prices, ISO 4217 currency, one currency per event, every venue section priced
@@ -253,7 +253,7 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
 
 **Place a hold** (`HoldsService.place` and `placeOnce`)
 
-1. `assertManager`. Read `now` from `CLOCK`.
+1. `assertCan`. Read `now` from `CLOCK`.
 2. In a tenant transaction, load the event; `404` if not visible, `409 hold.event_not_on_sale` unless `on_sale`.
 3. `normalizeHoldRequest`: no duplicate seats or sections, quantities whole and at least 1, at least one ticket, at
    most `max_tickets_per_hold`; seat ids sorted.
@@ -285,7 +285,7 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
 
 **Confirm** (`BookingsService.confirm`)
 
-1. `assertManager`. Lock the hold `FOR UPDATE` (`404` if not visible).
+1. `assertCan`. Lock the hold `FOR UPDATE` (`404` if not visible).
 2. Read `now` **after** the lock (the lock may have been waited for), then `assertConfirmable`: `active` and not
    expired, else `409 hold.expired` or `409 hold.not_active`.
 3. Insert the booking (unique per hold).
