@@ -9,34 +9,49 @@ import { FakeTurnstile, FAKE_TURNSTILE, solvedCheck } from '@test/fakes/turnstil
 import { TestClock } from '@test/support.js';
 
 /** As much of Valkey as the check uses. */
-function memory(status = 'ready') {
+const memory = (status = 'ready') => {
   const kept = new Map<string, Set<string>>();
   const lasts = new Map<string, number>();
   const counts = new Map<string, number>();
   const options = new Map<string, unknown[]>();
   const add = (key: string, value = '1') => kept.set(key, (kept.get(key) ?? new Set()).add(value));
-  const reach = <Answer>(answer: () => Answer) => (status === 'ready' ? Promise.resolve(answer()) : new Promise<never>(() => {}));
+  const reach = <Answer>(answer: () => Answer) =>
+    status === 'ready' ? Promise.resolve(answer()) : new Promise<never>(() => {});
   return {
     lasts,
     kept,
     options,
     status,
     exists: (key: string) => reach(() => Number(kept.has(key))),
-    set: (key: string, _value: string, ...how: unknown[]) => reach(() => (options.set(key, how), how.includes('NX') && kept.has(key) ? null : (add(key), 'OK'))),
+    set: (key: string, _value: string, ...how: unknown[]) =>
+      reach(
+        () => (
+          options.set(key, how),
+          how.includes('NX') && kept.has(key) ? null : (add(key), 'OK')
+        ),
+      ),
     ttl: () => reach(() => 60),
     pfcount: (key: string) => reach(() => kept.get(key)?.size ?? 0),
     multi() {
       const steps: (() => unknown)[] = [];
       const write = {
-        incr: (key: string) => (steps.push(() => counts.set(key, (counts.get(key) ?? 0) + 1).get(key)), write),
+        incr: (key: string) => (
+          steps.push(() => counts.set(key, (counts.get(key) ?? 0) + 1).get(key)),
+          write
+        ),
         pfadd: (key: string, id: string) => (steps.push(() => add(key, id)), write),
-        expire: (key: string, seconds: number, mode?: string) => (steps.push(() => kept.has(key) && !(mode === 'NX' && lasts.has(key)) && lasts.set(key, seconds)), write),
+        expire: (key: string, seconds: number, mode?: string) => (
+          steps.push(
+            () => kept.has(key) && !(mode === 'NX' && lasts.has(key)) && lasts.set(key, seconds),
+          ),
+          write
+        ),
         exec: () => reach(() => steps.map((step) => [null, step()])),
       };
       return write;
     },
   };
-}
+};
 
 describe('the check for bots', () => {
   let turnstile: FakeTurnstile;
@@ -44,7 +59,8 @@ describe('the check for bots', () => {
   let check: BotCheck;
   let clock: TestClock;
 
-  const checkWith = (change: Partial<Env> = {}, store = valkey) => new BotCheck({ ...turnstile.env, ...change } as Env, store as unknown as Redis, clock);
+  const checkWith = (change: Partial<Env> = {}, store = valkey) =>
+    new BotCheck({ ...turnstile.env, ...change } as Env, store as unknown as Redis, clock);
   /** 'in', or the code of the refusal. */
   const ask = (buyer: string, token?: string, event = 'event', by = check) =>
     by.require(event, buyer, token).then(
@@ -61,9 +77,17 @@ describe('the check for bots', () => {
   afterEach(() => turnstile.close());
 
   it('says where the browser gets one, and lets in whoever comes back with it', async () => {
-    const refusal = await check.require('event', 'asha', undefined).catch((error: unknown) => error);
+    const refusal = await check
+      .require('event', 'asha', undefined)
+      .catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(DomainError);
-    expect(refusal).toMatchObject({ code: CHECK_REQUIRED, details: { siteKey: FAKE_TURNSTILE.siteKey, script: `${turnstile.url}/api.js?render=explicit` } });
+    expect(refusal).toMatchObject({
+      code: CHECK_REQUIRED,
+      details: {
+        siteKey: FAKE_TURNSTILE.siteKey,
+        script: `${turnstile.url}/api.js?render=explicit`,
+      },
+    });
     expect(turnstile.asked).toEqual([]);
     expect(await ask('asha', solvedCheck())).toBe('in');
   });
@@ -78,10 +102,17 @@ describe('the check for bots', () => {
 
   it('serves one account, however many send it at once and as Cloudflare does not notice', async () => {
     const token = solvedCheck();
-    const answers = await Promise.all(Array.from({ length: 20 }, (_, bot) => ask(`bot-${bot}`, token)));
-    expect(answers.toSorted()).toEqual(['in', ...Array.from({ length: 19 }, () => 'shield.check_failed')]);
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, (_, bot) => ask(`bot-${bot}`, token)),
+    );
+    expect(answers.toSorted()).toEqual([
+      'in',
+      ...Array.from({ length: 19 }, () => 'shield.check_failed'),
+    ]);
     // As long as Cloudflare would take it
-    expect([...valkey.options].filter(([key]) => key.startsWith('shield:token:')).map(([, how]) => how)).toEqual([['PX', 5 * 60_000, 'NX']]);
+    expect(
+      [...valkey.options].filter(([key]) => key.startsWith('shield:token:')).map(([, how]) => how),
+    ).toEqual([['PX', 5 * 60_000, 'NX']]);
   });
 
   it.each([
@@ -113,7 +144,9 @@ describe('the check for bots', () => {
   });
 
   it('asks Cloudflare about ten in a minute for one account, or a script could use up what it answers us', async () => {
-    const answers = await Promise.all(Array.from({ length: 30 }, () => ask('bot', `made up ${Math.random()}`)));
+    const answers = await Promise.all(
+      Array.from({ length: 30 }, () => ask('bot', `made up ${Math.random()}`)),
+    );
     expect(new Set(answers)).toEqual(new Set(['shield.check_failed']));
     expect(turnstile.asked).toHaveLength(10);
     expect(await ask('asha', solvedCheck())).toBe('in');
@@ -172,7 +205,11 @@ describe('the check for bots', () => {
   it('is off without keys, and says so in production', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     onTestFinished(() => void warn.mockRestore());
-    const off = checkWith({ TURNSTILE_SITE_KEY: undefined, TURNSTILE_SECRET_KEY: undefined, NODE_ENV: 'production' });
+    const off = checkWith({
+      TURNSTILE_SITE_KEY: undefined,
+      TURNSTILE_SECRET_KEY: undefined,
+      NODE_ENV: 'production',
+    });
     off.onModuleInit();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('TURNSTILE_SITE_KEY'));
     expect(await ask('asha', undefined, 'event', off)).toBe('in');
@@ -184,11 +221,16 @@ describe('the check for bots', () => {
     expect(Object.fromEntries(valkey.lasts)).toEqual({ 'shield:{event}:asked': 3600 });
     await ask('asha', solvedCheck());
     await ask('ravi');
-    expect(Object.fromEntries(valkey.lasts)).toEqual({ 'shield:{event}:asked': 90 * 24 * 3600, 'shield:{event}:through': 90 * 24 * 3600 });
+    expect(Object.fromEntries(valkey.lasts)).toEqual({
+      'shield:{event}:asked': 90 * 24 * 3600,
+      'shield:{event}:through': 90 * 24 * 3600,
+    });
   });
 
   it('counts one account for ten events in a minute, or it could fill our memory with made-up ones', async () => {
-    for (let i = 0; i < 30; i++) expect(await ask('bot', undefined, `made-up-${i}`)).toBe(CHECK_REQUIRED);
+    for (let i = 0; i < 30; i++) {
+      expect(await ask('bot', undefined, `made-up-${i}`)).toBe(CHECK_REQUIRED);
+    }
     expect([...valkey.kept.keys()].filter((key) => key.endsWith(':asked'))).toHaveLength(10);
   });
 

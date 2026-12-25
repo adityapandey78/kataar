@@ -21,9 +21,11 @@ import { inTill } from '@/modules/event/helpers/box-office';
 import { tillQuestion } from '@/modules/event/services/box-office-api';
 
 /** Which event to sell for, and what was taken today. */
-export function BoxOfficePage() {
+export const BoxOfficePage = () => {
   const { can } = useAccount();
-  if (!can('order.read')) return <NoAccess to="the box office" />;
+  if (!can('order.read')) {
+    return <NoAccess to="the box office" />;
+  }
   return (
     <Page>
       <BackLink href="/dashboard/shows" className="-mt-4 mb-4">
@@ -36,9 +38,9 @@ export function BoxOfficePage() {
       </div>
     </Page>
   );
-}
+};
 
-function OnSale() {
+const OnSale = () => {
   const list = useList(allShowsQuestion('upcoming'));
   const { pages, error, reload, next } = list;
   const [first] = pages;
@@ -50,7 +52,11 @@ function OnSale() {
           <RowsBlank rows={3} />
         </Waiting>
       )}
-      {first && shows.length === 0 && !next.exists && <NothingYet title="Nothing is on sale">An event that you put on sale can be sold here too, until it is over.</NothingYet>}
+      {first && shows.length === 0 && !next.exists && (
+        <NothingYet title="Nothing is on sale">
+          An event that you put on sale can be sold here too, until it is over.
+        </NothingYet>
+      )}
       {first && (
         <LongList list={list} shown={shows.length} what="events">
           <Rows>
@@ -60,7 +66,10 @@ function OnSale() {
                 title={show.name}
                 detail={`${eventDays(show, show.venue.timezone, first.now)}, ${show.venue.name}`}
                 action={
-                  <ActionLink href={`/dashboard/shows/${show.id}/box-office`} aria-label={`Sell tickets for ${show.name}, ${eventDays(show, show.venue.timezone, first.now)}`}>
+                  <ActionLink
+                    href={`/dashboard/shows/${show.id}/box-office`}
+                    aria-label={`Sell tickets for ${show.name}, ${eventDays(show, show.venue.timezone, first.now)}`}
+                  >
                     <Ticket />
                     Sell
                   </ActionLink>
@@ -72,40 +81,59 @@ function OnSale() {
       )}
     </Panel>
   );
-}
+};
 
-function TheTill() {
+const TheTill = () => {
   const [day, setDay] = useState<string | null>(null);
   const { data: till, error, outdated, reload } = useAnswer(tillQuestion(day), { keep: true });
   const [today] = useState(() => indiaDay(Date.now()));
   return (
     <Panel title="The till">
       <DatePicker label="Day" value={day ?? till?.day ?? today} max={today} onChange={setDay} />
-      <div aria-busy={outdated || undefined} className={`mt-6 transition-opacity ${outdated ? 'opacity-40' : ''}`}>
+      <div
+        aria-busy={outdated || undefined}
+        className={`mt-6 transition-opacity ${outdated ? 'opacity-40' : ''}`}
+      >
         {(error || !till) && (
           <Waiting what="the till" error={error} onRetry={reload}>
             <RowsBlank rows={2} />
           </Waiting>
         )}
-        {till && till.ways.length === 0 && <p className="border-t border-line pt-4 text-mute">Nothing was sold at the box office on this day.</p>}
+        {till && till.ways.length === 0 && (
+          <p className="border-t border-line pt-4 text-mute">
+            Nothing was sold at the box office on this day.
+          </p>
+        )}
         {till && till.ways.length > 0 && (
           <dl className="divide-y divide-line border-y border-line">
             {till.ways.map((way) => (
-              <div key={`${way.paidBy} ${way.currency}`} className="flex items-baseline justify-between gap-6 py-3.5">
+              <div
+                key={`${way.paidBy} ${way.currency}`}
+                className="flex items-baseline justify-between gap-6 py-3.5"
+              >
                 <dt>
-                  <span className="block text-[1.0625rem] font-bold">{way.paidBy === null ? 'Nobody said how' : PAID_BY_NAMES[way.paidBy]}</span>
+                  <span className="block text-[1.0625rem] font-bold">
+                    {way.paidBy === null ? 'Nobody said how' : PAID_BY_NAMES[way.paidBy]}
+                  </span>
                   <span className="figures text-mute">
                     {plural(way.tickets, 'ticket')} sold
-                    {way.returnedMinor > 0 && `, ${formatPrice(way.returnedMinor, way.currency)} given back`}
+                    {way.returnedMinor > 0 &&
+                      `, ${formatPrice(way.returnedMinor, way.currency)} given back`}
                   </span>
                 </dt>
-                {way.paidBy !== 'free' && <dd className="display figures shrink-0 text-[1.75rem]">{formatPrice(inTill(way), way.currency)}</dd>}
+                {way.paidBy !== 'free' && (
+                  <dd className="display figures shrink-0 text-[1.75rem]">
+                    {formatPrice(inTill(way), way.currency)}
+                  </dd>
+                )}
               </div>
             ))}
           </dl>
         )}
-        <p className="mt-4 text-[0.9375rem] text-mute">A day in India. What Kataar was paid is not here: that is under Money.</p>
+        <p className="mt-4 text-[0.9375rem] text-mute">
+          A day in India. What Kataar was paid is not here: that is under Money.
+        </p>
       </div>
     </Panel>
   );
-}
+};

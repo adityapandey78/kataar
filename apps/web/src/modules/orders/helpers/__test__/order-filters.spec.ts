@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { countNew, NO_FILTERS, nothingFound, ordersPath, readFilters, toQuery } from '@/modules/orders/helpers/order-filters';
+import {
+  countNew,
+  NO_FILTERS,
+  nothingFound,
+  ordersPath,
+  readFilters,
+  toQuery,
+} from '@/modules/orders/helpers/order-filters';
 
 const ZONE = 'Asia/Kolkata';
 const read = (query: string) => readFilters(new URLSearchParams(query));
 
 describe('order filters', () => {
   it('survive a trip through the address', () => {
-    const filters = { eventId: 'e1', status: 'refused' as const, q: 'asha+1@x.test', days: { from: '2027-01-10', to: '2027-01-12' } };
+    const filters = {
+      eventId: 'e1',
+      status: 'refused' as const,
+      q: 'asha+1@x.test',
+      days: { from: '2027-01-10', to: '2027-01-12' },
+    };
     expect(read(ordersPath(filters).split('?')[1]!)).toEqual(filters);
     expect(ordersPath(NO_FILTERS)).toBe('/dashboard/orders');
   });
@@ -16,12 +28,21 @@ describe('order filters', () => {
   });
 
   it('ask for refused refunds in their own way', () => {
-    expect(toQuery(read('status=refused'), ZONE)).toMatchObject({ status: null, refundRefused: 'true' });
-    expect(toQuery(read('status=sold'), ZONE)).toMatchObject({ status: 'sold', refundRefused: null });
+    expect(toQuery(read('status=refused'), ZONE)).toMatchObject({
+      status: null,
+      refundRefused: 'true',
+    });
+    expect(toQuery(read('status=sold'), ZONE)).toMatchObject({
+      status: 'sold',
+      refundRefused: null,
+    });
   });
 
   it('ask for days as moments, and for none without them', () => {
-    expect(toQuery(read('from=2027-01-10&to=2027-01-10'), ZONE)).toMatchObject({ from: '2027-01-09T18:30:00.000Z', to: '2027-01-10T18:30:00.000Z' });
+    expect(toQuery(read('from=2027-01-10&to=2027-01-10'), ZONE)).toMatchObject({
+      from: '2027-01-09T18:30:00.000Z',
+      to: '2027-01-10T18:30:00.000Z',
+    });
     expect(toQuery(NO_FILTERS, ZONE)).not.toHaveProperty('from');
   });
 

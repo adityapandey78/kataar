@@ -15,11 +15,25 @@ import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { deviceName } from '@/modules/settings/helpers/device-name';
-import { deviceLoggedOut, OTHERS_LOGGED_OUT, passkeyRemoved, PASSWORD_CHANGED, passwordLinkSent } from '@/modules/settings/helpers/says';
+import {
+  deviceLoggedOut,
+  OTHERS_LOGGED_OUT,
+  passkeyRemoved,
+  PASSWORD_CHANGED,
+  passwordLinkSent,
+} from '@/modules/settings/helpers/says';
 import { passkeysQuestion } from '@/common/services/passkeys';
-import { addPasskey, changePassword, deletePasskey, endOtherSessions, endSession, mailPasswordLink, sessionsQuestion } from '@/modules/settings/services/settings-api';
+import {
+  addPasskey,
+  changePassword,
+  deletePasskey,
+  endOtherSessions,
+  endSession,
+  mailPasswordLink,
+  sessionsQuestion,
+} from '@/modules/settings/services/settings-api';
 
-export function SecurityPage() {
+export const SecurityPage = () => {
   // They are as good as passwords, so they are not kept for longer than they are shown
   const devices = useAnswer(sessionsQuestion, { fresh: true });
   return (
@@ -29,15 +43,21 @@ export function SecurityPage() {
       <Devices {...devices} />
     </>
   );
-}
+};
 
-function Password({ onChanged }: { onChanged(): Promise<void> }) {
+const Password = ({ onChanged }: { onChanged(): Promise<void> }) => {
   const { account } = useAccount();
   if (!account.hasPassword) {
     return (
       <Panel title="Password">
-        <p className="pt-3 text-mute">You sign in without one. To add a password, open the link we email you.</p>
-        <SettingsForm button="Email me a link" says={passwordLinkSent(account.user.email)} onSave={() => mailPasswordLink(account.user.email)}>
+        <p className="pt-3 text-mute">
+          You sign in without one. To add a password, open the link we email you.
+        </p>
+        <SettingsForm
+          button="Email me a link"
+          says={passwordLinkSent(account.user.email)}
+          onSave={() => mailPasswordLink(account.user.email)}
+        >
           {null}
         </SettingsForm>
       </Panel>
@@ -49,22 +69,39 @@ function Password({ onChanged }: { onChanged(): Promise<void> }) {
         button="Change password"
         says={PASSWORD_CHANGED}
         clear
-        onSave={(values) => changePassword(String(values.get('current')), String(values.get('new'))).then(onChanged)}
+        onSave={(values) =>
+          changePassword(String(values.get('current')), String(values.get('new'))).then(onChanged)
+        }
       >
         {/* Tells password managers whose password this is */}
         <input type="email" autoComplete="username" value={account.user.email} readOnly hidden />
-        <Field label="Current password" name="current" type="password" required autoComplete="current-password" />
-        <Field label="New password" name="new" type="password" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`} />
+        <Field
+          label="Current password"
+          name="current"
+          type="password"
+          required
+          autoComplete="current-password"
+        />
+        <Field
+          label="New password"
+          name="new"
+          type="password"
+          required
+          minLength={MIN_PASSWORD_LENGTH}
+          autoComplete="new-password"
+          hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+        />
       </SettingsForm>
     </Panel>
   );
-}
+};
 
-function Passkeys() {
+const Passkeys = () => {
   const { account } = useAccount();
   const { data: passkeys, error: loadError, reload } = useAnswer(passkeysQuestion());
   const { busy, error, run } = useAction(explainAuth);
-  const add = () => void run(() => addPasskey(deviceName(navigator.userAgent)).finally(reload), PASSKEY_ADDED);
+  const add = () =>
+    void run(() => addPasskey(deviceName(navigator.userAgent)).finally(reload), PASSKEY_ADDED);
   return (
     <Panel
       title="Passkeys"
@@ -81,7 +118,11 @@ function Passkeys() {
           <RowsBlank rows={2} />
         </Waiting>
       )}
-      {passkeys?.length === 0 && <NothingYet title="No passkeys yet">With one you log in with your face, finger or screen lock. A fake page cannot steal it.</NothingYet>}
+      {passkeys?.length === 0 && (
+        <NothingYet title="No passkeys yet">
+          With one you log in with your face, finger or screen lock. A fake page cannot steal it.
+        </NothingYet>
+      )}
       <Rows>
         {passkeys?.map(({ id, name, createdAt }) => (
           <Row
@@ -108,20 +149,30 @@ function Passkeys() {
       </Rows>
     </Panel>
   );
-}
+};
 
-function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof useAnswer<Awaited<ReturnType<typeof sessionsQuestion.ask>>>>) {
+const Devices = ({
+  data: sessions,
+  error: loadError,
+  reload,
+}: ReturnType<typeof useAnswer<Awaited<ReturnType<typeof sessionsQuestion.ask>>>>) => {
   const { account } = useAccount();
   const { busy, pressed, error, run } = useAction(explainAuth);
   /** Busy until the new list is there, so nobody acts on the old one. */
-  const end = (action: () => Promise<unknown>, says: Says, button?: string) => void run(() => action().finally(reload), says, { button });
+  const end = (action: () => Promise<unknown>, says: Says, button?: string) =>
+    void run(() => action().finally(reload), says, { button });
   return (
     <Panel
       title="Signed in on"
       aside={
         sessions &&
         sessions.length > 1 && (
-          <TextButton busy={busy && !pressed} disabled={busy} className="text-ink" onClick={() => end(endOtherSessions, OTHERS_LOGGED_OUT)}>
+          <TextButton
+            busy={busy && !pressed}
+            disabled={busy}
+            className="text-ink"
+            onClick={() => end(endOtherSessions, OTHERS_LOGGED_OUT)}
+          >
             Log out the others
           </TextButton>
         )
@@ -138,10 +189,19 @@ function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof
           <Row
             key={token}
             title={deviceName(userAgent)}
-            detail={current ? 'This device' : `Last seen ${formatWhen(updatedAt, account.preferences)}`}
+            detail={
+              current ? 'This device' : `Last seen ${formatWhen(updatedAt, account.preferences)}`
+            }
             action={
               !current && (
-                <TextButton busy={busy && pressed === token} disabled={busy} aria-label={`Log out ${deviceName(userAgent)}`} onClick={() => end(() => endSession(token), deviceLoggedOut(deviceName(userAgent)), token)}>
+                <TextButton
+                  busy={busy && pressed === token}
+                  disabled={busy}
+                  aria-label={`Log out ${deviceName(userAgent)}`}
+                  onClick={() =>
+                    end(() => endSession(token), deviceLoggedOut(deviceName(userAgent)), token)
+                  }
+                >
                   Log out
                 </TextButton>
               )
@@ -151,4 +211,4 @@ function Devices({ data: sessions, error: loadError, reload }: ReturnType<typeof
       </Rows>
     </Panel>
   );
-}
+};

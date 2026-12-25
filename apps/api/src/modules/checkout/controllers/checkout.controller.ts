@@ -51,7 +51,10 @@ export class CheckoutController {
   /** 202: the same for all of an event that were refused. They go one after the other in the background. */
   @Post('events/:id/refunds/retry')
   @HttpCode(202)
-  async retryRefunds(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<RetriedRefunds> {
+  async retryRefunds(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<RetriedRefunds> {
     return { refunds: await this.eventRefunds.retryRefused(principal, id) };
   }
 

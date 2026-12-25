@@ -3,6 +3,8 @@ import { WelcomePage } from '@/modules/auth/pages/welcome-page';
 
 export const metadata: Metadata = { title: 'Name your store' };
 
-export default function Page() {
+const Page = () => {
   return <WelcomePage />;
-}
+};
+
+export default Page;

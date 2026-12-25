@@ -12,22 +12,37 @@ export interface TypeLine extends PriceLine {
 }
 
 /** One line for each ticket type, by id: the order in which batches are locked. `lines` are seats and places, at the price of their type. */
-export function byTicketType(lines: TypeLine[]): TypeLine[] {
+export const byTicketType = (lines: TypeLine[]): TypeLine[] => {
   return [...Map.groupBy(lines, ({ ticketTypeId }) => ticketTypeId).values()]
     .map((own) => ({ ...own[0]!, quantity: own.reduce((sum, { quantity }) => sum + quantity, 0) }))
     .toSorted((a, b) => a.ticketTypeId.localeCompare(b.ticketTypeId));
-}
+};
 
 /** The organizer's prices, and what a buyer pays on top. Sums in BigInt and refuses more than Number.MAX_SAFE_INTEGER together, so no sum is ever rounded. */
-export function holdTotal(lines: PriceLine[]): { totalMinor: number; bookingFeeMinor: number; currency: string } {
+export const holdTotal = (
+  lines: PriceLine[],
+): {
+  totalMinor: number;
+  bookingFeeMinor: number;
+  currency: string;
+} => {
   const [first] = lines;
-  if (!first) throw new DomainError('pricing.empty', 'Nothing to price');
+  if (!first) {
+    throw new DomainError('pricing.empty', 'Nothing to price');
+  }
   if (lines.some((line) => line.currency !== first.currency)) {
     throw new DomainError('pricing.mixed_currencies', 'All lines must use one currency');
   }
-  const sumOf = (each: (line: PriceLine) => number) => lines.reduce((sum, line) => sum + BigInt(each(line)) * BigInt(line.quantity), 0n);
+  const sumOf = (each: (line: PriceLine) => number) =>
+    lines.reduce((sum, line) => sum + BigInt(each(line)) * BigInt(line.quantity), 0n);
   const total = sumOf((line) => line.priceMinor);
   const bookingFee = sumOf((line) => bookingFeeOn(line.priceMinor));
-  if (total + bookingFee > BigInt(Number.MAX_SAFE_INTEGER)) throw new DomainError('pricing.overflow', 'Total is too large');
-  return { totalMinor: Number(total), bookingFeeMinor: Number(bookingFee), currency: first.currency };
-}
+  if (total + bookingFee > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new DomainError('pricing.overflow', 'Total is too large');
+  }
+  return {
+    totalMinor: Number(total),
+    bookingFeeMinor: Number(bookingFee),
+    currency: first.currency,
+  };
+};

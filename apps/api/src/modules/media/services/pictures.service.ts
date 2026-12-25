@@ -21,20 +21,34 @@ export class PicturesService {
   async create(principal: Principal, { type, bytes }: NewPictureDto): Promise<NewPicture> {
     assertCan(principal, 'catalog.write');
     this.storage.assertOn();
-    const id = await this.tenantDb.withTenant(principal.orgId, (tx) => this.files.place(tx, principal.orgId, 'picture'));
-    return { id, status: 'waiting', problem: null, picture: null, upload: await this.files.upload('picture', id, type, bytes) };
+    const id = await this.tenantDb.withTenant(principal.orgId, (tx) =>
+      this.files.place(tx, principal.orgId, 'picture'),
+    );
+    return {
+      id,
+      status: 'waiting',
+      problem: null,
+      picture: null,
+      upload: await this.files.upload('picture', id, type, bytes),
+    };
   }
 
   async sent(principal: Principal, id: string): Promise<PictureFile> {
     assertCan(principal, 'catalog.write');
     this.storage.assertOn();
-    return this.told(await this.tenantDb.withTenant(principal.orgId, (tx) => this.files.arrived(tx, principal.orgId, 'picture', id)));
+    return this.told(
+      await this.tenantDb.withTenant(principal.orgId, (tx) =>
+        this.files.arrived(tx, principal.orgId, 'picture', id),
+      ),
+    );
   }
 
   async get(principal: Principal, id: string): Promise<PictureFile> {
     assertCan(principal, 'catalog.write');
     this.storage.assertOn();
-    return this.told(await this.tenantDb.withTenant(principal.orgId, (tx) => this.files.find(tx, 'picture', id)));
+    return this.told(
+      await this.tenantDb.withTenant(principal.orgId, (tx) => this.files.find(tx, 'picture', id)),
+    );
   }
 
   /** For an event that is about to show it. */

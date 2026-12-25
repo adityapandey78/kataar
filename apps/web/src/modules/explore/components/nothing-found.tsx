@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** Why there is nothing, and the ways out. */
-export function NothingFound({ filters, city, counts, now, onChange }: Props) {
+export const NothingFound = ({ filters, city, counts, now, onChange }: Props) => {
   const { title, text, ways, pickOne } = whyNothing(filters, city, counts, Date.parse(now));
   return (
     <div className="pt-6 pb-10 lg:pt-10">
@@ -38,4 +38,4 @@ export function NothingFound({ filters, city, counts, now, onChange }: Props) {
       )}
     </div>
   );
-}
+};

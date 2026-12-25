@@ -34,7 +34,9 @@ describe('the words of a search', () => {
 
   it('knows a city by any of its names, with its suburbs, and a state with its cities', () => {
     expect(searchTerms('bangalore')[0]!.places).toContain('bengaluru');
-    expect(searchTerms('thane')[0]!.places).toEqual(expect.arrayContaining(['mumbai', 'navi mumbai', 'thane']));
+    expect(searchTerms('thane')[0]!.places).toEqual(
+      expect.arrayContaining(['mumbai', 'navi mumbai', 'thane']),
+    );
     expect(searchTerms('kerala')[0]!.places).toEqual(expect.arrayContaining(['kochi', 'munnar']));
     expect(searchTerms('raga')[0]!.places).toEqual([]);
   });
@@ -43,7 +45,10 @@ describe('the words of a search', () => {
     const missed = CITIES.flatMap(({ name, state, places }) =>
       [name, state].filter((whole) => {
         const terms = searchTerms(whole);
-        return terms.length !== 1 || !places.every((place) => terms[0]!.places.includes(place.toLowerCase()));
+        return (
+          terms.length !== 1 ||
+          !places.every((place) => terms[0]!.places.includes(place.toLowerCase()))
+        );
       }),
     );
     expect(missed).toEqual([]);
@@ -62,8 +67,15 @@ describe('the words of a search', () => {
   it('takes a name whole, with the words beside it, so that "garba" is no dance class', () => {
     expect(types('garba')).toEqual(['garba']);
     expect(types('garba class pune')).toContain('music-and-dance-classes');
-    expect(searchTerms('open mic').map((term) => term.types)).toEqual([types('open mic'), types('open mic')]);
-    expect(types('open mic').toSorted()).toEqual(['comedy-open-mics', 'jams-and-karaoke', 'poetry-and-storytelling']);
+    expect(searchTerms('open mic').map((term) => term.types)).toEqual([
+      types('open mic'),
+      types('open mic'),
+    ]);
+    expect(types('open mic').toSorted()).toEqual([
+      'comedy-open-mics',
+      'jams-and-karaoke',
+      'poetry-and-storytelling',
+    ]);
     expect(searchTerms('food walk')[1]!.types).toEqual(['walks-and-day-trips']);
   });
 
@@ -84,7 +96,8 @@ describe('the words of a search', () => {
 });
 
 describe('what somebody may mean who is still typing', () => {
-  const names = (typed: string) => kindsLike(tellingWords(typed)).map(({ category, type }) => type ?? category);
+  const names = (typed: string) =>
+    kindsLike(tellingWords(typed)).map(({ category, type }) => type ?? category);
 
   it('is the kind of that name first, a category before its types', () => {
     expect(names('comedy')[0]).toBe('comedy');

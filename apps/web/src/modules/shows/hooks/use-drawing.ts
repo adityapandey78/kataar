@@ -12,7 +12,7 @@ interface Step {
 }
 
 /** The map while it is drawn, with a way back. */
-export function useDrawing(initial: MapDrawing) {
+export const useDrawing = (initial: MapDrawing) => {
   const [steps, setSteps] = useState<Step[]>([{ drawing: initial, what: 'start' }]);
   /** While something is dragged. It becomes a step when it is let go. */
   const [dragged, setDragged] = useState<MapDrawing | null>(null);
@@ -24,7 +24,12 @@ export function useDrawing(initial: MapDrawing) {
     canUndo: steps.length > 1,
     change(drawing: MapDrawing, what: string) {
       setDragged(null);
-      setSteps((before) => [...(before.length > 1 && before.at(-1)!.what === what ? before.slice(0, -1) : before.slice(-KEPT_STEPS)), { drawing, what }]);
+      setSteps((before) => [
+        ...(before.length > 1 && before.at(-1)!.what === what
+          ? before.slice(0, -1)
+          : before.slice(-KEPT_STEPS)),
+        { drawing, what },
+      ]);
     },
     drag: setDragged,
     /** What comes next is a step of its own, so that Undo can stop here. */
@@ -32,4 +37,4 @@ export function useDrawing(initial: MapDrawing) {
     undo: () => setSteps((before) => (before.length > 1 ? before.slice(0, -1) : before)),
     startAgain: (drawing: MapDrawing) => setSteps([{ drawing, what: 'start' }]),
   };
-}
+};

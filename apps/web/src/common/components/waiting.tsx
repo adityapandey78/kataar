@@ -24,28 +24,47 @@ interface LoadingProps {
 }
 
 /** The place of something that has not arrived yet. */
-export function Loading({ what, lead = false, children, box }: LoadingProps) {
+export const Loading = ({ what, lead = false, children, box }: LoadingProps) => {
   const [{ waited, withLoader }] = useState(box ? NONE : waitSoFar);
   // Bars after the loader would be a second wait
-  if (children === undefined || (lead && withLoader && waited > SHOWN_MS)) return <InTheMiddle what={what} box={box} waited={waited} goesOn={withLoader} />;
+  if (children === undefined || (lead && withLoader && waited > SHOWN_MS)) {
+    return <InTheMiddle what={what} box={box} waited={waited} goesOn={withLoader} />;
+  }
   return (
     <Bars what={what} lead={lead} waited={waited}>
       {children}
     </Bars>
   );
-}
+};
 
-function InTheMiddle({ what, box, waited, goesOn }: { what: string; box: LoadingProps['box']; waited: number; goesOn: boolean }) {
+const InTheMiddle = ({
+  what,
+  box,
+  waited,
+  goesOn,
+}: {
+  what: string;
+  box: LoadingProps['box'];
+  waited: number;
+  goesOn: boolean;
+}) => {
   const shown = useAfter(SHOWN_MS - waited);
   const talks = useAfter(WORDS_MS - waited) || box === 'code';
   const slow = useAfter(SLOW_MS - waited);
   useEffect(() => {
-    if (box) return;
+    if (box) {
+      return;
+    }
     beginWait(waited, true);
     return endWait;
   }, [box, waited]);
   return (
-    <div aria-busy className={box ? 'loader-box' : 'loader-page'} data-goes-on={goesOn || undefined} style={since(waited)}>
+    <div
+      aria-busy
+      className={box ? 'loader-box' : 'loader-page'}
+      data-goes-on={goesOn || undefined}
+      style={since(waited)}
+    >
       <div className="loader-place">
         <Loader code={box === 'code'} />
         {/* Read out as soon as the drawing is there, and seen a little later */}
@@ -55,9 +74,19 @@ function InTheMiddle({ what, box, waited, goesOn }: { what: string; box: Loading
       </div>
     </div>
   );
-}
+};
 
-function Bars({ what, lead, waited, children }: { what: string; lead: boolean; waited: number; children: ReactNode }) {
+const Bars = ({
+  what,
+  lead,
+  waited,
+  children,
+}: {
+  what: string;
+  lead: boolean;
+  waited: number;
+  children: ReactNode;
+}) => {
   const slow = useAfter(SLOW_MS, lead);
   return (
     <div aria-busy>
@@ -70,29 +99,44 @@ function Bars({ what, lead, waited, children }: { what: string; lead: boolean; w
       </output>
     </div>
   );
-}
+};
 
 const since = (waited: number) => ({ '--waited': `${Math.round(waited)}ms` }) as CSSProperties;
 
-const stillGetting = (what: string) => `Still getting ${what}. This is taking longer than it should.`;
+const stillGetting = (what: string) =>
+  `Still getting ${what}. This is taking longer than it should.`;
 
 /** Part of a page that has not arrived yet, or did not. The rest of the page goes on without it. A question that hangs becomes an error by itself (`fetchInTime`). */
-export function Waiting({ error, onRetry, ...loading }: LoadingProps & { error: string | null; onRetry(): unknown }) {
-  if (!error) return <Loading {...loading} />;
+export const Waiting = ({
+  error,
+  onRetry,
+  ...loading
+}: LoadingProps & { error: string | null; onRetry(): unknown }) => {
+  if (!error) {
+    return <Loading {...loading} />;
+  }
   const { what } = loading;
-  return <LoadError onRetry={onRetry}>{`${what.charAt(0).toUpperCase()}${what.slice(1)} did not load. ${error}`}</LoadError>;
-}
+  return (
+    <LoadError
+      onRetry={onRetry}
+    >{`${what.charAt(0).toUpperCase()}${what.slice(1)} did not load. ${error}`}</LoadError>
+  );
+};
 
 /** The keyboard goes on from the top of the page when the button it was on goes away. */
 const passFocusOn = (button: HTMLButtonElement) => () => {
-  if (document.activeElement === button) document.getElementById('main')?.focus({ preventScroll: true });
+  if (document.activeElement === button) {
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }
 };
 
 /** Tries again when it is pressed, and by itself once the connection is back. */
-export function LoadError({ children, onRetry }: { children: string; onRetry(): unknown }) {
+export const LoadError = ({ children, onRetry }: { children: string; onRetry(): unknown }) => {
   const { busy, run } = useAction();
   const retry = () => {
-    if (!busy) void run(async () => onRetry());
+    if (!busy) {
+      void run(async () => onRetry());
+    }
   };
   const backOnline = useEffectEvent(retry);
   useEffect(() => {
@@ -105,7 +149,12 @@ export function LoadError({ children, onRetry }: { children: string; onRetry(): 
       tone="failed"
       action={
         // Not switched off while it tries: that would take the keyboard away from it
-        <TextButton ref={passFocusOn} aria-disabled={busy} className="gap-2 text-ink" onClick={retry}>
+        <TextButton
+          ref={passFocusOn}
+          aria-disabled={busy}
+          className="gap-2 text-ink"
+          onClick={retry}
+        >
           {busy && <span aria-hidden className="spinner" />}
           {busy ? 'Trying again' : 'Try again'}
         </TextButton>
@@ -114,4 +163,4 @@ export function LoadError({ children, onRetry }: { children: string; onRetry(): 
       {children}
     </Notice>
   );
-}
+};

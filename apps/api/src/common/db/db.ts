@@ -15,8 +15,10 @@ export const REPORT_POOL = Symbol('REPORT_POOL');
 export const REPORT_DB = Symbol('REPORT_DB');
 
 /** The single row an `insert … returning` produced. */
-export function oneRow<T>(rows: T[]): T {
+export const oneRow = <T>(rows: T[]): T => {
   const [row] = rows;
-  if (row === undefined) throw new Error('Expected the statement to return one row');
+  if (row === undefined) {
+    throw new Error('Expected the statement to return one row');
+  }
   return row;
-}
+};

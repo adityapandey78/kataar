@@ -60,7 +60,8 @@
   .land-sheet {
     position: absolute;
     inset: 0;
-    transform: translate(calc(var(--depth) * -2.2%), calc(var(--depth) * 1.6%)) rotate(calc(var(--lean) - var(--depth) * 3.4deg));
+    transform: translate(calc(var(--depth) * -2.2%), calc(var(--depth) * 1.6%))
+      rotate(calc(var(--lean) - var(--depth) * 3.4deg));
     transition:
       transform 620ms var(--ease-out),
       opacity 180ms ease;
@@ -75,7 +76,7 @@
     outline: none;
     -webkit-tap-highlight-color: transparent;
   }
-  .land-seat[aria-disabled="true"] {
+  .land-seat[aria-disabled='true'] {
     cursor: default;
   }
   .land-seat-face {
@@ -99,19 +100,19 @@
     stroke: #1a0009;
     stroke-width: 0.12;
   }
-  .land-seat[data-state="taken"] .land-seat-face {
+  .land-seat[data-state='taken'] .land-seat-face {
     transform: scale(0.4);
     opacity: 0;
   }
-  .land-seat[data-state="taken"] .land-seat-cross,
-  .land-seat[data-state="yours"] .land-seat-tick {
+  .land-seat[data-state='taken'] .land-seat-cross,
+  .land-seat[data-state='yours'] .land-seat-tick {
     opacity: 1;
   }
-  .land-seat[data-state="yours"] .land-seat-face {
+  .land-seat[data-state='yours'] .land-seat-face {
     fill: var(--color-rani);
     transform: scale(1.12);
   }
-  .land-seat:active:not([aria-disabled="true"]) .land-seat-face {
+  .land-seat:active:not([aria-disabled='true']) .land-seat-face {
     transform: scale(0.88);
   }
   .land-seat:focus-visible .land-seat-face {
@@ -119,7 +120,7 @@
     stroke-width: 0.12;
   }
   @media (hover: hover) and (pointer: fine) {
-    .land-seat[data-state="free"]:not([aria-disabled="true"]):hover .land-seat-face {
+    .land-seat[data-state='free']:not([aria-disabled='true']):hover .land-seat-face {
       transform: scale(1.12);
     }
   }
@@ -148,7 +149,7 @@
     zoom: 0.52;
     transition: filter 400ms ease;
   }
-  .land-shot[data-stale="true"] > [aria-hidden] {
+  .land-shot[data-stale='true'] > [aria-hidden] {
     filter: grayscale(1) brightness(0.62);
   }
   .land-shot .sheen::after {

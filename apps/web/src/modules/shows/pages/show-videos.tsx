@@ -7,7 +7,14 @@ import { GreetingsPanel } from '@/modules/shows/components/greetings-panel';
 import { VideoPanel } from '@/modules/shows/components/video-panel';
 import type { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
 import { setupQuestion, type WhichDates } from '@/modules/shows/services/shows-api';
-import { askGreeting, changeGreeting, changeVideo, greetingsQuestion, removeGreeting, type VideoChange } from '@/modules/shows/services/videos-api';
+import {
+  askGreeting,
+  changeGreeting,
+  changeVideo,
+  greetingsQuestion,
+  removeGreeting,
+  type VideoChange,
+} from '@/modules/shows/services/videos-api';
 
 /** The worker needs about as long as the video lasts. */
 const PREPARING_MS = 4_000;
@@ -23,23 +30,48 @@ interface Props {
 }
 
 /** The part of an event's page about its videos, for whoever may change events. A draft gets its own video in its form. */
-export function ShowVideos({ show: { id, name, status }, performers, mayChange, hasEnded, ask }: Props) {
+export const ShowVideos = ({
+  show: { id, name, status },
+  performers,
+  mayChange,
+  hasEnded,
+  ask,
+}: Props) => {
   const { account } = useAccount();
   const setup = useAnswer(setupQuestion(id), { fresh: true });
   const onStage = performers.map((one) => `${one.id} ${one.name}`).join();
   const answer = useAnswer(onStage === '' ? null : greetingsQuestion(id, onStage), {
     keep: true,
-    every: (known) => !hasEnded && (known?.some(({ state }) => state === 'preparing') ? PREPARING_MS : REFRESH_MS),
+    every: (known) =>
+      !hasEnded && (known?.some(({ state }) => state === 'preparing') ? PREPARING_MS : REFRESH_MS),
   });
   const greetings = answer.data === null ? [] : answer.data;
-  if (!setup.data) return setup.error && <LoadError onRetry={setup.reload}>{`The video did not load. ${setup.error}`}</LoadError>;
+  if (!setup.data) {
+    return (
+      setup.error && (
+        <LoadError onRetry={setup.reload}>{`The video did not load. ${setup.error}`}</LoadError>
+      )
+    );
+  }
 
   const { video, seriesId } = setup.data;
-  const save = (change: VideoChange, which?: WhichDates) => changeVideo(id, change, which).then(setup.reload);
+  const save = (change: VideoChange, which?: WhichDates) =>
+    changeVideo(id, change, which).then(setup.reload);
   return (
     <>
-      {status !== 'draft' && <VideoPanel event={{ id, name, video }} mayChange={mayChange} onSave={(change) => ask((which) => save(change, which).then(() => which))} onPutBack={save} />}
-      {!greetings && answer.error && <LoadError onRetry={answer.reload}>{`The greetings did not load. ${answer.error}`}</LoadError>}
+      {status !== 'draft' && (
+        <VideoPanel
+          event={{ id, name, video }}
+          mayChange={mayChange}
+          onSave={(change) => ask((which) => save(change, which).then(() => which))}
+          onPutBack={save}
+        />
+      )}
+      {!greetings && answer.error && (
+        <LoadError
+          onRetry={answer.reload}
+        >{`The greetings did not load. ${answer.error}`}</LoadError>
+      )}
       {greetings && (!hasEnded || greetings.length > 0) && (
         <GreetingsPanel
           greetings={greetings}
@@ -60,4 +92,4 @@ export function ShowVideos({ show: { id, name, status }, performers, mayChange, 
       )}
     </>
   );
-}
+};

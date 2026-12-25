@@ -23,7 +23,10 @@ interface VerifiedKey {
 @Injectable()
 export class ApiKeyVerifier {
   /** Key hash -> one shared lookup. Concurrent requests with the same key wait for the same database read. */
-  private readonly cache = new Map<string, { lookup: Promise<VerifiedKey | null>; trustedUntil: number }>();
+  private readonly cache = new Map<
+    string,
+    { lookup: Promise<VerifiedKey | null>; trustedUntil: number }
+  >();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -34,7 +37,9 @@ export class ApiKeyVerifier {
     const hash = await defaultKeyHasher(rawKey);
     const now = this.clock.now();
     const cached = this.cache.get(hash);
-    if (cached && cached.trustedUntil > now.getTime()) return cached.lookup;
+    if (cached && cached.trustedUntil > now.getTime()) {
+      return cached.lookup;
+    }
 
     // ponytail: the cache lives in this process, so on other instances a revoked key keeps working for up to 10 s;
     // broadcast revocations over Valkey pub/sub once more than one API instance runs.
@@ -43,7 +48,9 @@ export class ApiKeyVerifier {
     try {
       const key = await lookup;
       // Never remember a miss: a key created a moment later must work at once.
-      if (!key) this.cache.delete(hash);
+      if (!key) {
+        this.cache.delete(hash);
+      }
       return key;
     } catch (error) {
       this.cache.delete(hash);
@@ -58,12 +65,20 @@ export class ApiKeyVerifier {
 
   private async lookUp(hash: string, now: Date): Promise<VerifiedKey | null> {
     const [key] = await this.db
-      .select({ id: apikey.id, orgId: apikey.referenceId, enabled: apikey.enabled, expiresAt: apikey.expiresAt })
+      .select({
+        id: apikey.id,
+        orgId: apikey.referenceId,
+        enabled: apikey.enabled,
+        expiresAt: apikey.expiresAt,
+      })
       .from(apikey)
       .where(eq(apikey.key, hash))
       .limit(1);
-    const usable = key !== undefined && key.enabled !== false && (key.expiresAt === null || key.expiresAt > now);
-    if (!usable) return null;
+    const usable =
+      key !== undefined && key.enabled !== false && (key.expiresAt === null || key.expiresAt > now);
+    if (!usable) {
+      return null;
+    }
 
     await this.db.update(apikey).set({ lastRequest: now }).where(eq(apikey.id, key.id));
     return { keyId: key.id, orgId: key.orgId };

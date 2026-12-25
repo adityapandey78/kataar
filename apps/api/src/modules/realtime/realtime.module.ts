@@ -4,5 +4,9 @@ import { StoreModule } from '@/modules/store/store.module.js';
 import { RealtimeController } from '@/modules/realtime/controllers/realtime.controller.js';
 import { LiveAvailability } from '@/modules/realtime/services/live-availability.service.js';
 
-@Module({ imports: [InventoryModule, StoreModule], controllers: [RealtimeController], providers: [LiveAvailability] })
+@Module({
+  imports: [InventoryModule, StoreModule],
+  controllers: [RealtimeController],
+  providers: [LiveAvailability],
+})
 export class RealtimeModule {}

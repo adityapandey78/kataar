@@ -15,7 +15,7 @@ import { codeSent } from '@/modules/auth/helpers/says';
 import { sendCode } from '@/modules/auth/services/auth-api';
 
 /** No password here: whoever set one before the address is proven would keep it. It can be added in the settings. */
-export function SignupPage({ returnTo }: { returnTo: string }) {
+export const SignupPage = ({ returnTo }: { returnTo: string }) => {
   const { busy, error, run } = useAction(explainAuth);
   const [person, setPerson] = useState({ name: '', email: '' });
   const [step, setStep] = useState<'details' | 'code'>('details');
@@ -26,7 +26,13 @@ export function SignupPage({ returnTo }: { returnTo: string }) {
       await rename(person.name).catch(() => undefined);
       window.location.assign(returnTo);
     };
-    return <CodeEntrance email={person.email} onSignedIn={enter} onChangeEmail={() => setStep('details')} />;
+    return (
+      <CodeEntrance
+        email={person.email}
+        onSignedIn={enter}
+        onChangeEmail={() => setStep('details')}
+      />
+    );
   }
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -34,7 +40,9 @@ export function SignupPage({ returnTo }: { returnTo: string }) {
     const form = new FormData(event.currentTarget);
     const next = { name: String(form.get('name')).trim(), email: String(form.get('email')).trim() };
     setPerson(next);
-    void run(() => sendCode(next.email), codeSent(next.email)).then((sent) => sent && setStep('code'));
+    void run(() => sendCode(next.email), codeSent(next.email)).then(
+      (sent) => sent && setStep('code'),
+    );
   };
   return (
     <Entrance
@@ -47,8 +55,27 @@ export function SignupPage({ returnTo }: { returnTo: string }) {
       }
     >
       <form onSubmit={submit} className="grid gap-5">
-        <Field label="Your name" name="name" required pattern=".*\S.*" maxLength={MAX_PERSON_NAME} defaultValue={person.name} autoComplete="name" />
-        <Field label="Work email" name="email" type="email" required defaultValue={person.email} autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} hint="We send a code to it. No password to make up." />
+        <Field
+          label="Your name"
+          name="name"
+          required
+          pattern=".*\S.*"
+          maxLength={MAX_PERSON_NAME}
+          defaultValue={person.name}
+          autoComplete="name"
+        />
+        <Field
+          label="Work email"
+          name="email"
+          type="email"
+          required
+          defaultValue={person.email}
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          hint="We send a code to it. No password to make up."
+        />
         <Button type="submit" tone="rani" busy={busy}>
           <Mail />
           Email me a code
@@ -56,4 +83,4 @@ export function SignupPage({ returnTo }: { returnTo: string }) {
       </form>
     </Entrance>
   );
-}
+};

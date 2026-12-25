@@ -12,7 +12,13 @@ interface Props {
 
 /** For an address that leads to nothing this organization has. */
 export const Missing = ({ what, as = 'h1', href, children }: Props) => (
-  <Empty as={as} size={as === 'h1' ? 'part' : 'row'} line="gap" title={`We could not find this ${what}`} action={<ActionLink href={href}>{children}</ActionLink>}>
+  <Empty
+    as={as}
+    size={as === 'h1' ? 'part' : 'row'}
+    line="gap"
+    title={`We could not find this ${what}`}
+    action={<ActionLink href={href}>{children}</ActionLink>}
+  >
     It may belong to another organization of yours, or the link is not complete.
   </Empty>
 );

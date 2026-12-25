@@ -10,15 +10,16 @@ export interface RefundAttempt {
  * What the provider knows an attempt by. Each needs its own: under an old name the provider would only repeat its old
  * refusal. The first is the refund's id alone.
  */
-export const refundRef = (refundId: string, attempt: number): string => (attempt === 1 ? refundId : `${refundId}:${attempt}`);
+export const refundRef = (refundId: string, attempt: number): string =>
+  attempt === 1 ? refundId : `${refundId}:${attempt}`;
 
 const REF = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?::([1-9]\d*))?$/i;
 
 /** Null for a refund that was made outside Kataar. */
-export function readRefundRef(ref: string | null): RefundAttempt | null {
+export const readRefundRef = (ref: string | null): RefundAttempt | null => {
   const [, refundId, attempt = 1] = REF.exec(ref ?? '') ?? [];
   return refundId === undefined ? null : { refundId, attempt: Number(attempt) };
-}
+};
 
 interface RefundState {
   status: RefundStatus;
@@ -32,13 +33,18 @@ interface RefundState {
  * Money that arrived counts from any attempt, once. A refusal counts only for the attempt under way. A failure of the
  * attempt that was paid means the buyer's bank sent the money back.
  */
-export function refundChange(refund: RefundState, report: { outcome: 'succeeded' | 'failed'; attempt: number }): 'paid' | 'refused' | 'returned' | null {
+export const refundChange = (
+  refund: RefundState,
+  report: { outcome: 'succeeded' | 'failed'; attempt: number },
+): 'paid' | 'refused' | 'returned' | null => {
   const ofPaidAttempt = report.attempt === refund.paidAttempt;
   switch (report.outcome) {
     case 'succeeded':
       return refund.status === 'succeeded' || ofPaidAttempt ? null : 'paid';
     case 'failed':
-      if (refund.status === 'succeeded') return ofPaidAttempt ? 'returned' : null;
+      if (refund.status === 'succeeded') {
+        return ofPaidAttempt ? 'returned' : null;
+      }
       return refund.status === 'pending' && refund.attempt === report.attempt ? 'refused' : null;
   }
-}
+};

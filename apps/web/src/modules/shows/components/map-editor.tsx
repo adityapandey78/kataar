@@ -10,20 +10,35 @@ import { useAction } from '@/common/hooks/use-action';
 import { MapCanvas } from '@/modules/shows/components/map-canvas';
 import { MapFields } from '@/modules/shows/components/map-fields';
 import { mapSaved, mapTakenAway } from '@/modules/shows/helpers/says';
-import { arranged, drawnSections, type MapDrawing, overlapping, STAGE, startingMap, toMapBody } from '@/modules/shows/helpers/venue-map';
+import {
+  arranged,
+  drawnSections,
+  type MapDrawing,
+  overlapping,
+  STAGE,
+  startingMap,
+  toMapBody,
+} from '@/modules/shows/helpers/venue-map';
 import { useDrawing } from '@/modules/shows/hooks/use-drawing';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
-import { fetchVenue, putMapBack, saveMap, type VenueWithMap } from '@/modules/shows/services/shows-api';
+import {
+  fetchVenue,
+  putMapBack,
+  saveMap,
+  type VenueWithMap,
+} from '@/modules/shows/services/shows-api';
 
 const SHOWN_OVERLAPS = 3;
 
 /** Draws the map buyers choose their seats on. */
-export function MapEditor({ venue }: { venue: VenueWithMap }) {
+export const MapEditor = ({ venue }: { venue: VenueWithMap }) => {
   const sections = useMemo(() => drawnSections(venue.sections), [venue.sections]);
   const [first] = useState(() => startingMap(venue, sections));
   const { drawing, settled, canUndo, change, drag, keep, undo, startAgain } = useDrawing(first);
   /** As the API has it, or null while the venue has no map. */
-  const [saved, setSaved] = useState(() => (venue.sections.some(({ placement }) => placement) ? first : null));
+  const [saved, setSaved] = useState(() =>
+    venue.sections.some(({ placement }) => placement) ? first : null,
+  );
   const [picked, setChosen] = useState(sections[0]!.id);
   // Undo can take the chosen stage away
   const chosen = picked === STAGE && !drawing.stage ? sections[0]!.id : picked;
@@ -55,7 +70,9 @@ export function MapEditor({ venue }: { venue: VenueWithMap }) {
     return removing.run(
       async () => {
         const now = await fetchVenue(venue.id);
-        if (now.sections.some(({ placement }) => placement)) taken = startingMap(now, sections);
+        if (now.sections.some(({ placement }) => placement)) {
+          taken = startingMap(now, sections);
+        }
         await saveMap(venue.id, { sections: [] });
         flushSync(() => {
           setSaved(null);
@@ -69,16 +86,26 @@ export function MapEditor({ venue }: { venue: VenueWithMap }) {
   };
 
   return (
-    <section aria-label="Map" className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <section
+      aria-label="Map"
+      className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
+    >
       <div className="min-w-0">
-        <MapCanvas {...{ sections, drawing, settled }} editing={{ chosen, onChoose: setChosen, onDrag: drag, onChange: change }} />
+        <MapCanvas
+          {...{ sections, drawing, settled }}
+          editing={{ chosen, onChoose: setChosen, onDrag: drag, onChange: change }}
+        />
         <div className="mt-2 flex flex-wrap items-center gap-x-6">
           <TextButton disabled={!canUndo} onClick={undo}>
             <Return />
             Undo
           </TextButton>
-          <TextButton onClick={() => change(arranged(sections), 'arrange')}>Arrange in rows</TextButton>
-          <p className="text-[0.9375rem] text-mute">Drag a section to move it, or its handle to turn it.</p>
+          <TextButton onClick={() => change(arranged(sections), 'arrange')}>
+            Arrange in rows
+          </TextButton>
+          <p className="text-[0.9375rem] text-mute">
+            Drag a section to move it, or its handle to turn it.
+          </p>
         </div>
       </div>
       <div className="grid gap-6">
@@ -94,26 +121,47 @@ export function MapEditor({ venue }: { venue: VenueWithMap }) {
         </div>
         {error && <Notice tone="failed">{error}</Notice>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-5">
-          <Button ref={saveButton} busy={saving.busy} disabled={saved !== null && !dirty} aria-disabled={removing.busy} onClick={() => !removing.busy && void save()}>
+          <Button
+            ref={saveButton}
+            busy={saving.busy}
+            disabled={saved !== null && !dirty}
+            aria-disabled={removing.busy}
+            onClick={() => !removing.busy && void save()}
+          >
             Save map
           </Button>
           {saved && (
             // Not switched off while it is busy: that would take the keyboard away from it
-            <TextButton disabled={saving.busy} aria-disabled={removing.busy} onClick={() => !removing.busy && void remove(saved)}>
+            <TextButton
+              disabled={saving.busy}
+              aria-disabled={removing.busy}
+              onClick={() => !removing.busy && void remove(saved)}
+            >
               {removing.busy ? <span aria-hidden className="spinner" /> : <Trash />}
               Remove map
             </TextButton>
           )}
         </div>
       </div>
-      <ConfirmDialog open={guard.asking} danger title="Leave without saving?" body="What you changed on this map will be lost." confirmLabel="Leave" cancelLabel="Keep editing" onConfirm={guard.leave} onCancel={guard.stay} />
+      <ConfirmDialog
+        open={guard.asking}
+        danger
+        title="Leave without saving?"
+        body="What you changed on this map will be lost."
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        onConfirm={guard.leave}
+        onCancel={guard.stay}
+      />
     </section>
   );
-}
+};
 
 /** The first words of the note about them. */
-function Overlaps({ pairs }: { pairs: [string, string][] }) {
-  if (pairs.length === 1) return `${pairs[0]!.join(' and ')}. `;
+const Overlaps = ({ pairs }: { pairs: [string, string][] }) => {
+  if (pairs.length === 1) {
+    return `${pairs[0]!.join(' and ')}. `;
+  }
   return (
     <>
       <ul className="my-1">
@@ -124,4 +172,4 @@ function Overlaps({ pairs }: { pairs: [string, string][] }) {
       {pairs.length > SHOWN_OVERLAPS && <p>And {pairs.length - SHOWN_OVERLAPS} more.</p>}
     </>
   );
-}
+};

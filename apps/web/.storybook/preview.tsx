@@ -4,8 +4,16 @@ import { Memory } from '@/common/components/memory';
 import './preview.css';
 
 // The same as in `src/app/layout.tsx`, which cannot be used here because it reads the server's settings
-const display = Rozha_One({ weight: '400', subsets: ['latin', 'latin-ext', 'devanagari'], variable: '--font-rozha' });
-const text = Anek_Latin({ axes: ['wdth'], subsets: ['latin', 'latin-ext'], variable: '--font-anek' });
+const display = Rozha_One({
+  weight: '400',
+  subsets: ['latin', 'latin-ext', 'devanagari'],
+  variable: '--font-rozha',
+});
+const text = Anek_Latin({
+  axes: ['wdth'],
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-anek',
+});
 document.documentElement.classList.add(display.variable, text.variable);
 document.documentElement.lang = 'en-IN';
 
@@ -31,7 +39,10 @@ const preview: Preview = {
   decorators: [
     (Story, { globals: { colours } }) => (
       <Memory>
-        <div className={colours === 'store' ? undefined : 'workspace min-h-dvh'} data-theme={colours}>
+        <div
+          className={colours === 'store' ? undefined : 'workspace min-h-dvh'}
+          data-theme={colours}
+        >
           <main className="mx-auto w-full max-w-[84rem] px-5 pt-8 pb-20 lg:px-10 lg:pt-12">
             <Story />
           </main>

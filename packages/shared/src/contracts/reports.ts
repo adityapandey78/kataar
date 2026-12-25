@@ -26,5 +26,8 @@ export interface SalesReport {
   /** Oldest first. Days without a sale or a refund are left out. */
   days: SalesDay[];
   /** Most tickets first. */
-  shows: (Receipt & { tickets: number; event: { id: string; name: string; startsAt: Date; timezone: string } })[];
+  shows: (Receipt & {
+    tickets: number;
+    event: { id: string; name: string; startsAt: Date; timezone: string };
+  })[];
 }

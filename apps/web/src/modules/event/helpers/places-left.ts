@@ -13,9 +13,18 @@ interface Known {
 }
 
 /** How many places are left in a section, and otherwise whether the number is on its way. */
-export function placesLeft({ id, kind }: Pick<EventSection, 'id' | 'kind'>, { availability, rows, mapFailed, live }: Known): SectionAvailability {
-  if (!availability) return { left: null, coming: live !== false };
-  if (kind === 'general_admission') return { left: availability.places[id] ?? null, coming: false };
-  if (!rows) return { left: null, coming: !mapFailed };
+export const placesLeft = (
+  { id, kind }: Pick<EventSection, 'id' | 'kind'>,
+  { availability, rows, mapFailed, live }: Known,
+): SectionAvailability => {
+  if (!availability) {
+    return { left: null, coming: live !== false };
+  }
+  if (kind === 'general_admission') {
+    return { left: availability.places[id] ?? null, coming: false };
+  }
+  if (!rows) {
+    return { left: null, coming: !mapFailed };
+  }
   return { left: countFree(availability.seats, rows), coming: false };
-}
+};

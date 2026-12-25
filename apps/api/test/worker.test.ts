@@ -13,17 +13,34 @@ import { signedHeaders } from '@/common/webhooks/signature.js';
 import { ENV } from '@/config/env.js';
 import { WebhookTransport } from '@/worker/services/webhook-transport.js';
 import { WorkerModule } from '@/worker/worker.module.js';
-import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from '@test/checkout-driver.js';
+import {
+  type Checkout,
+  CheckoutDriver,
+  eventually,
+  fakeProviderEnv,
+  HOLD_TTL_SECONDS,
+} from '@test/checkout-driver.js';
 import { FakePaymentProviders } from '@test/fakes/payment-providers.js';
 import { type PublishedEvent, publishedEvent, smallTheatre } from '@test/fixtures.js';
-import { createOrganizer, createTestApp, FlakyMail, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
+import {
+  createOrganizer,
+  createTestApp,
+  FlakyMail,
+  type Organizer,
+  ownerQuery,
+  signInWithCode,
+  type TestApp,
+  testEnv,
+  uniqueEmail,
+} from '@test/support.js';
 
 /** An organizer's software: answers each address with the statuses given to it, then with 200. */
 class Receiver {
   readonly answers = new Map<string, (number | null)[]>();
   /** Addresses that take the message and then say nothing, until these are settled. */
   readonly silent = new Map<string, Promise<number>>();
-  readonly got: { url: string; headers: Record<string, string>; message: Json<WebhookMessage> }[] = [];
+  readonly got: { url: string; headers: Record<string, string>; message: Json<WebhookMessage> }[] =
+    [];
 
   post(url: string, headers: Record<string, string>, body: string): Promise<number | null> {
     this.got.push({ url, headers, message: JSON.parse(body) as Json<WebhookMessage> });
@@ -43,7 +60,7 @@ const freePort = () =>
   });
 
 /** Kafka tells clients which address to use, so the host port must be known before it starts. */
-async function startKafka(): Promise<{ container: StartedTestContainer; broker: string }> {
+const startKafka = async (): Promise<{ container: StartedTestContainer; broker: string }> => {
   const port = await freePort();
   const container = await new GenericContainer('apache/kafka:4.0.0')
     .withExposedPorts({ container: port, host: port })
@@ -61,9 +78,10 @@ async function startKafka(): Promise<{ container: StartedTestContainer; broker: 
     .withWaitStrategy(Wait.forLogMessage(/Kafka Server started/))
     .start();
   return { container, broker: `127.0.0.1:${port}` };
-}
+};
 
-const outboxOf = (orgId: string) => ownerQuery('select id from outbox_events where org_id = $1', [orgId]);
+const outboxOf = (orgId: string) =>
+  ownerQuery('select id from outbox_events where org_id = $1', [orgId]);
 
 describe('worker: outbox to Kafka to email', () => {
   let kafka: Awaited<ReturnType<typeof startKafka>>;
@@ -93,27 +111,55 @@ describe('worker: outbox to Kafka to email', () => {
   };
 
   /** A buyer with two standing tickets, paid for. */
-  const purchase = async (email = uniqueEmail('buyer'), { late = false, event }: { late?: boolean; event?: PublishedEvent } = {}) => {
+  const purchase = async (
+    email = uniqueEmail('buyer'),
+    { late = false, event }: { late?: boolean; event?: PublishedEvent } = {},
+  ) => {
     const buyer = await signInWithCode(t, email);
     const onSale = event ?? (await driver.theatre());
-    const gates = onSale.venue.sections.map(({ id }, index) => ({ name: `Gate ${index + 1}`, coordinates: null, note: null, sectionIds: [id] }));
-    await organizer.api('PUT', `/v1/venues/${onSale.venue.id}/place`, { address: '12 Fort Road', coordinates: null, gates });
+    const gates = onSale.venue.sections.map(({ id }, index) => ({
+      name: `Gate ${index + 1}`,
+      coordinates: null,
+      note: null,
+      sectionIds: [id],
+    }));
+    await organizer.api('PUT', `/v1/venues/${onSale.venue.id}/place`, {
+      address: '12 Fort Road',
+      coordinates: null,
+      gates,
+    });
     const store = `/v1/store/${organizer.slug}`;
     const generalAdmission = [{ sectionId: onSale.venue.sections[1]?.id, quantity: 2 }];
-    const hold = (await buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, { body: { generalAdmission } })).json<{ id: string }>();
-    const checkout = (await buyer.request('POST', `${store}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } })).json<Checkout>();
-    if (late) t.clock.advance(HOLD_TTL_SECONDS + 1);
+    const hold = (
+      await buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, {
+        body: { generalAdmission },
+      })
+    ).json<{ id: string }>();
+    const checkout = (
+      await buyer.request('POST', `${store}/holds/${hold.id}/checkout`, {
+        body: { provider: 'razorpay' },
+      })
+    ).json<Checkout>();
+    if (late) {
+      t.clock.advance(HOLD_TTL_SECONDS + 1);
+    }
     await driver.deliver(driver.buyerPays(checkout));
     return { email, checkout: await driver.getCheckout(checkout.id) };
   };
   const ALL = ['booking.confirmed', 'booking.cancelled'];
   const listen = async (path: string, events = ALL) => {
     const url = `https://hooks.example.com/${path}`;
-    const { id, secret } = (await organizer.owner.request('POST', '/v1/webhooks', { body: { url, events } })).json<Json<NewWebhook>>();
+    const { id, secret } = (
+      await organizer.owner.request('POST', '/v1/webhooks', { body: { url, events } })
+    ).json<Json<NewWebhook>>();
     return { id, secret, url };
   };
-  const deliveriesOf = async (id: string) => (await organizer.owner.request('GET', `/v1/webhooks/${id}/deliveries`)).json<Json<WebhookDeliveries>>().data;
-  const settled = (id: string, state: string) => eventually(async () => (await deliveriesOf(id))[0]?.state === state);
+  const deliveriesOf = async (id: string) =>
+    (await organizer.owner.request('GET', `/v1/webhooks/${id}/deliveries`)).json<
+      Json<WebhookDeliveries>
+    >().data;
+  const settled = (id: string, state: string) =>
+    eventually(async () => (await deliveriesOf(id))[0]?.state === state);
   /** One address at a time, so the sales of one test do not reach the next. */
   const remove = (id: string) => organizer.owner.request('DELETE', `/v1/webhooks/${id}`);
   const drained = () => eventually(async () => (await outboxOf(organizer.orgId)).length === 0);
@@ -150,24 +196,44 @@ describe('worker: outbox to Kafka to email', () => {
     const text = mail.sent.find((message) => message.to === earlyBuyer)?.text;
     expect(text).toMatch(/^Rang Bhavan, 12 Fort Road$/m);
     expect(text).toMatch(/^2 x Floor\. Enter by Gate 2$/m);
-    expect(text).toContain("Paid: ₹2,068.72. That includes Kataar's booking fee of ₹70.72, with GST.");
+    expect(text).toContain(
+      "Paid: ₹2,068.72. That includes Kataar's booking fee of ₹70.72, with GST.",
+    );
     expect(text).toContain(`/${organizer.slug}/tickets`);
-    const [sold] = await ownerQuery<{ event_id: string }>('select event_id from holds join "user" on "user".id = buyer_id where email = $1', [earlyBuyer]);
-    expect(text).toMatch(new RegExp(`/${organizer.slug}/events/${sold!.event_id}/calendar\\.ics$`, 'm'));
+    const [sold] = await ownerQuery<{ event_id: string }>(
+      'select event_id from holds join "user" on "user".id = buyer_id where email = $1',
+      [earlyBuyer],
+    );
+    expect(text).toMatch(
+      new RegExp(`/${organizer.slug}/events/${sold!.event_id}/calendar\\.ics$`, 'm'),
+    );
   });
 
   it('emails once when Kafka delivers the same event again, and skips messages it cannot read', async () => {
     const { id: hook } = await listen('twice');
     const { email, checkout } = await purchase();
     await eventually(() => mail.to(email).length > 0);
-    const [processed] = await ownerQuery<{ event_id: string }>('select event_id from processed_events order by processed_at desc limit 1');
-    const event = { id: processed?.event_id, orgId: organizer.orgId, type: 'booking.confirmed', bookingId: checkout.bookingId };
+    const [processed] = await ownerQuery<{ event_id: string }>(
+      'select event_id from processed_events order by processed_at desc limit 1',
+    );
+    const event = {
+      id: processed?.event_id,
+      orgId: organizer.orgId,
+      type: 'booking.confirmed',
+      bookingId: checkout.bookingId,
+    };
 
-    const producer = new Producer({ clientId: 'test', bootstrapBrokers: [kafka.broker], serializers: stringSerializers });
+    const producer = new Producer({
+      clientId: 'test',
+      bootstrapBrokers: [kafka.broker],
+      serializers: stringSerializers,
+    });
     const marker = { ...event, id: randomUUID() };
     const key = checkout.bookingId ?? '';
     await producer.send({
-      messages: [JSON.stringify(event), 'not json', '{"type":"other"}', JSON.stringify(marker)].map((value) => ({ topic: BOOKING_EVENTS_TOPIC, key, value })),
+      messages: [JSON.stringify(event), 'not json', '{"type":"other"}', JSON.stringify(marker)].map(
+        (value) => ({ topic: BOOKING_EVENTS_TOPIC, key, value }),
+      ),
     });
     await producer.close();
 
@@ -181,7 +247,10 @@ describe('worker: outbox to Kafka to email', () => {
 
   it('keeps trying while the mail server is down', async () => {
     const email = uniqueEmail('patient');
-    mail.failures.set(email, [new Error('connect ECONNREFUSED'), new Error('connect ECONNREFUSED')]);
+    mail.failures.set(email, [
+      new Error('connect ECONNREFUSED'),
+      new Error('connect ECONNREFUSED'),
+    ]);
     await purchase(email);
 
     await eventually(() => mail.to(email).length > 0);
@@ -190,7 +259,9 @@ describe('worker: outbox to Kafka to email', () => {
 
   it('gives up on an address the mail server refuses for good, without holding up other buyers', async () => {
     const refused = uniqueEmail('nobody');
-    mail.failures.set(refused, [Object.assign(new Error('550 no such user'), { responseCode: 550, command: 'RCPT TO' })]);
+    mail.failures.set(refused, [
+      Object.assign(new Error('550 no such user'), { responseCode: 550, command: 'RCPT TO' }),
+    ]);
     await purchase(refused);
     const { email } = await purchase();
 
@@ -202,7 +273,9 @@ describe('worker: outbox to Kafka to email', () => {
 
   it('waits out a refused login to the mail server, which is an outage and not a bad address', async () => {
     const email = uniqueEmail('rotated');
-    mail.failures.set(email, [Object.assign(new Error('535 bad credentials'), { responseCode: 535, command: 'AUTH PLAIN' })]);
+    mail.failures.set(email, [
+      Object.assign(new Error('535 bad credentials'), { responseCode: 535, command: 'AUTH PLAIN' }),
+    ]);
     await purchase(email);
 
     await eventually(() => mail.to(email).length > 0);
@@ -211,7 +284,10 @@ describe('worker: outbox to Kafka to email', () => {
 
   it('stops trying a full mailbox after a few attempts, so other buyers get theirs', async () => {
     const full = uniqueEmail('full');
-    const mailboxFull = Object.assign(new Error('452 mailbox full'), { responseCode: 452, command: 'RCPT TO' });
+    const mailboxFull = Object.assign(new Error('452 mailbox full'), {
+      responseCode: 452,
+      command: 'RCPT TO',
+    });
     mail.failures.set(full, Array<Error>(100).fill(mailboxFull));
     await purchase(full);
     const { email } = await purchase();
@@ -234,43 +310,89 @@ describe('worker: outbox to Kafka to email', () => {
     await driver.refund(checkout.id);
 
     await eventually(() => mail.to(email).length === 2);
-    expect(mail.to(email)).toEqual(['Your tickets for Opening Night', 'Your order for Opening Night is being refunded']);
+    expect(mail.to(email)).toEqual([
+      'Your tickets for Opening Night',
+      'Your order for Opening Night is being refunded',
+    ]);
   });
 
   it('tells everybody once that the event is cancelled, and nobody who had their money back before', async () => {
     const event = await driver.theatre();
-    const [one, two, earlier] = [await purchase(undefined, { event }), await purchase(undefined, { event }), await purchase(undefined, { event })];
+    const [one, two, earlier] = [
+      await purchase(undefined, { event }),
+      await purchase(undefined, { event }),
+      await purchase(undefined, { event }),
+    ];
     await driver.refund(earlier.checkout.id);
-    for (let asked = 0; asked < 2; asked++) expect((await organizer.owner.request('POST', `/v1/events/${event.event.id}/cancel`)).statusCode).toBe(202);
+    for (let asked = 0; asked < 2; asked++) {
+      expect(
+        (await organizer.owner.request('POST', `/v1/events/${event.event.id}/cancel`)).statusCode,
+      ).toBe(202);
+    }
 
     await eventually(() => [one, two].every(({ email }) => mail.to(email).length === 2));
     await afterEverythingSoFar();
     const off = expect.stringMatching(/^Opening Night on \d+ \w+ is cancelled$/);
-    expect([one, two].map(({ email }) => mail.to(email))).toEqual([['Your tickets for Opening Night', off], ['Your tickets for Opening Night', off]]);
-    expect(mail.to(earlier.email)).toEqual(['Your tickets for Opening Night', 'Your order for Opening Night is being refunded']);
+    expect([one, two].map(({ email }) => mail.to(email))).toEqual([
+      ['Your tickets for Opening Night', off],
+      ['Your tickets for Opening Night', off],
+    ]);
+    expect(mail.to(earlier.email)).toEqual([
+      'Your tickets for Opening Night',
+      'Your order for Opening Night is being refunded',
+    ]);
   });
 
   it('tells each of them who gives their money back', async () => {
     // Four for ₹500, which are gone by the time the mails are written
-    const paidFor = await publishedEvent(organizer.api, smallTheatre, {}, 99_900, [{ name: 'Early bird', priceMinor: 50_000, quantity: 4 }]);
+    const paidFor = await publishedEvent(organizer.api, smallTheatre, {}, 99_900, [
+      { name: 'Early bird', priceMinor: 50_000, quantity: 4 },
+    ]);
     const free = await publishedEvent(organizer.api, smallTheatre, { name: 'Open Mic' }, 0);
     const store = `/v1/store/${organizer.slug}`;
     /** Two places on the floor. */
     const placed = async ({ event, venue }: PublishedEvent) => {
       const email = uniqueEmail('buyer');
       const buyer = await signInWithCode(t, email);
-      const { id } = (await buyer.request('POST', `${store}/events/${event.id}/holds`, { body: { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 2 }] } })).json<{ id: string }>();
-      return { email, claim: () => buyer.request('POST', `${store}/holds/${id}/claim`), confirm: () => organizer.api('POST', `/v1/holds/${id}/confirm`) };
+      const { id } = (
+        await buyer.request('POST', `${store}/events/${event.id}/holds`, {
+          body: { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 2 }] },
+        })
+      ).json<{ id: string }>();
+      return {
+        email,
+        claim: () => buyer.request('POST', `${store}/holds/${id}/claim`),
+        confirm: () => organizer.api('POST', `/v1/holds/${id}/confirm`),
+      };
     };
-    const [through, atTheDoor, forNothing] = [await purchase(undefined, { event: paidFor }), await placed(paidFor), await placed(free)];
+    const [through, atTheDoor, forNothing] = [
+      await purchase(undefined, { event: paidFor }),
+      await placed(paidFor),
+      await placed(free),
+    ];
     expect((await atTheDoor.confirm()).statusCode).toBe(200);
     expect((await forNothing.claim()).statusCode).toBe(201);
-    for (const { event } of [paidFor, free]) expect((await organizer.owner.request('POST', `/v1/events/${event.id}/cancel`)).statusCode).toBe(202);
+    for (const { event } of [paidFor, free]) {
+      expect(
+        (await organizer.owner.request('POST', `/v1/events/${event.id}/cancel`)).statusCode,
+      ).toBe(202);
+    }
 
-    const words = async (email: string) => (await eventually(() => mail.sent.find(({ to, subject }) => to === email && subject.endsWith('is cancelled'))))?.text;
-    expect(await words(through.email)).toMatch(/You get all your money back: ₹1,035\.40 is on its way/);
-    expect(await words(atTheDoor.email)).toMatch(/You paid \S.* directly, so please ask them for your ₹1,000\.00 back/);
-    expect(await words(forNothing.email)).toContain('Your tickets were free, so there is no money to send back.');
+    const words = async (email: string) =>
+      (
+        await eventually(() =>
+          mail.sent.find(({ to, subject }) => to === email && subject.endsWith('is cancelled')),
+        )
+      )?.text;
+    expect(await words(through.email)).toMatch(
+      /You get all your money back: ₹1,035\.40 is on its way/,
+    );
+    expect(await words(atTheDoor.email)).toMatch(
+      /You paid \S.* directly, so please ask them for your ₹1,000\.00 back/,
+    );
+    expect(await words(forNothing.email)).toContain(
+      'Your tickets were free, so there is no money to send back.',
+    );
   });
 
   it('never announces a sale that was rolled back', async () => {
@@ -285,11 +407,16 @@ describe('worker: outbox to Kafka to email', () => {
     const at = uniqueEmail('door');
     const hold = await driver.heldSeats(await driver.theatre());
     await organizer.api('POST', `/v1/holds/${hold.id}/confirm`, { paidBy: 'cash', buyerEmail: at });
-    const { reference } = (await organizer.api('GET', `/v1/orders/${hold.id}`)).json<{ reference: string }>();
+    const { reference } = (await organizer.api('GET', `/v1/orders/${hold.id}`)).json<{
+      reference: string;
+    }>();
     expect((await organizer.api('POST', `/v1/orders/${hold.id}/cancel`)).statusCode).toBe(204);
     await eventually(() => mail.to(at).length === 2);
     await drained();
-    expect(mail.to(at)).toEqual(['Your tickets for Opening Night', 'Your order for Opening Night is cancelled']);
+    expect(mail.to(at)).toEqual([
+      'Your tickets for Opening Night',
+      'Your order for Opening Night is cancelled',
+    ]);
     const [ticket, cancelled] = mail.sent.filter(({ to }) => to === at).map(({ text }) => text);
     expect(ticket).toContain(`Your order number: ${reference}`);
     expect(ticket).toContain('Stalls, row A, seat 1');
@@ -299,7 +426,9 @@ describe('worker: outbox to Kafka to email', () => {
   it('publishes box office sales without an address but writes to nobody', async () => {
     const attemptsBefore = mail.attempts;
     const hold = await driver.heldSeats(await driver.theatre());
-    const booking = (await organizer.api('POST', `/v1/holds/${hold.id}/confirm`)).json<{ id: string }>();
+    const booking = (await organizer.api('POST', `/v1/holds/${hold.id}/confirm`)).json<{
+      id: string;
+    }>();
     expect(booking.id).toBeTruthy();
     await afterEverythingSoFar();
 
@@ -315,16 +444,40 @@ describe('worker: outbox to Kafka to email', () => {
       t.clock.advance(1);
       const cancelled = await listen('cancelled', ['booking.cancelled']);
       await driver.refund(checkout.id);
-      await eventually(() => receiver.at(both.url).length === 2 && receiver.at(cancelled.url).length === 1);
+      await eventually(
+        () => receiver.at(both.url).length === 2 && receiver.at(cancelled.url).length === 1,
+      );
 
       const [sold, refunded] = receiver.at(both.url);
-      expect(sold!.message).toMatchObject({ type: 'booking.confirmed', data: { bookingId: checkout.bookingId, ticketCount: 2, currency: 'INR' } });
-      expect(refunded!.message).toMatchObject({ type: 'booking.cancelled', data: sold!.message.data });
-      expect((await organizer.api('GET', `/v1/orders/${sold!.message.data.orderId}`)).statusCode).toBe(200);
-      expect(Object.keys(sold!.message.data).toSorted()).toEqual(['bookingId', 'currency', 'eventId', 'orderId', 'ticketCount', 'totalMinor']);
+      expect(sold!.message).toMatchObject({
+        type: 'booking.confirmed',
+        data: { bookingId: checkout.bookingId, ticketCount: 2, currency: 'INR' },
+      });
+      expect(refunded!.message).toMatchObject({
+        type: 'booking.cancelled',
+        data: sold!.message.data,
+      });
+      expect(
+        (await organizer.api('GET', `/v1/orders/${sold!.message.data.orderId}`)).statusCode,
+      ).toBe(200);
+      expect(Object.keys(sold!.message.data).toSorted()).toEqual([
+        'bookingId',
+        'currency',
+        'eventId',
+        'orderId',
+        'ticketCount',
+        'totalMinor',
+      ]);
       expect(JSON.stringify(receiver.got)).not.toContain(email);
       const { headers, message } = sold!;
-      expect(headers).toEqual(signedHeaders(both.secret, message.id, JSON.stringify(message), new Date(Number(headers['webhook-timestamp']) * 1000)));
+      expect(headers).toEqual(
+        signedHeaders(
+          both.secret,
+          message.id,
+          JSON.stringify(message),
+          new Date(Number(headers['webhook-timestamp']) * 1000),
+        ),
+      );
       expect(receiver.at(cancelled.url)[0]!.message.id).toBe(refunded!.message.id);
       await settled(both.id, 'delivered');
       await Promise.all([both, cancelled].map(({ id }) => remove(id)));
@@ -358,7 +511,10 @@ describe('worker: outbox to Kafka to email', () => {
 
       await organizer.owner.request('POST', `/v1/webhooks/${id}/deliveries/${failed!.id}/resend`);
       await settled(id, 'delivered');
-      expect(await deliveriesOf(id)).toMatchObject([{ state: 'delivered', tries: 1 }, { id: failed!.id, state: 'failed' }]);
+      expect(await deliveriesOf(id)).toMatchObject([
+        { state: 'delivered', tries: 1 },
+        { id: failed!.id, state: 'failed' },
+      ]);
       expect(new Set(receiver.at(url).map(({ message }) => message.id)).size).toBe(1);
       await remove(id);
     });
@@ -382,28 +538,38 @@ describe('worker: outbox to Kafka to email', () => {
         // Each of the two workers takes 20 at a time while it has fewer than 20 on their way
         const onTheWay = receiver.at(stuck.url).length;
         expect(onTheWay).toBeLessThanOrEqual(2 * 39);
-        const later = await ownerQuery('select 1 from webhook_queue where endpoint_id = $1 and due_at > $2', [stuck.id, t.clock.now()]);
+        const later = await ownerQuery(
+          'select 1 from webhook_queue where endpoint_id = $1 and due_at > $2',
+          [stuck.id, t.clock.now()],
+        );
         expect(later).toHaveLength(onTheWay);
       } finally {
         // Or the workers would wait for it when they stop
         receiver.silent.delete(stuck.url);
         answer(200);
       }
-      await eventually(async () => (await ownerQuery('select 1 from webhook_queue where endpoint_id = $1', [stuck.id])).length === 0);
+      await eventually(
+        async () =>
+          (await ownerQuery('select 1 from webhook_queue where endpoint_id = $1', [stuck.id]))
+            .length === 0,
+      );
       expect(receiver.at(stuck.url)).toHaveLength(many);
       await Promise.all([stuck, fine].map(({ id }) => remove(id)));
     });
 
     it('sends nothing about bookings made while the address was off, then or later', async () => {
       const { id, url } = await listen('off');
-      const turn = (enabled: boolean) => organizer.owner.request('PATCH', `/v1/webhooks/${id}`, { body: { enabled } });
+      const turn = (enabled: boolean) =>
+        organizer.owner.request('PATCH', `/v1/webhooks/${id}`, { body: { enabled } });
       await turn(false);
       await purchase();
       await turn(true);
       const { checkout } = await purchase();
       await eventually(() => receiver.at(url).length > 0);
       await drained();
-      expect(receiver.at(url).map(({ message }) => message.data.bookingId)).toEqual([checkout.bookingId]);
+      expect(receiver.at(url).map(({ message }) => message.data.bookingId)).toEqual([
+        checkout.bookingId,
+      ]);
       await remove(id);
     });
   });

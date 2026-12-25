@@ -7,7 +7,9 @@ import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 export const mediaFiles = pgTable(
   'media_files',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     kind: text('kind', { enum: MEDIA_KINDS }).notNull().default('picture'),
     status: text('status', { enum: MEDIA_FILE_STATUSES }).notNull().default('waiting'),
@@ -26,10 +28,22 @@ export const mediaFiles = pgTable(
   },
   (table) => [
     unique('media_files_org_id_unique').on(table.orgId, table.id),
-    check('media_files_ready_with_size', sql`${table.status} <> 'ready' or (${table.width} > 0 and ${table.height} > 0)`),
-    check('media_files_ready_with_length', sql`${table.kind} <> 'video' or ${table.status} <> 'ready' or ${table.seconds} > 0`),
-    check('media_files_video_has_address', sql`${table.kind} <> 'video' or ${table.publishedAs} is not null`),
-    check('media_files_refused_with_reason', sql`(${table.status} = 'refused') = (${table.problem} is not null)`),
+    check(
+      'media_files_ready_with_size',
+      sql`${table.status} <> 'ready' or (${table.width} > 0 and ${table.height} > 0)`,
+    ),
+    check(
+      'media_files_ready_with_length',
+      sql`${table.kind} <> 'video' or ${table.status} <> 'ready' or ${table.seconds} > 0`,
+    ),
+    check(
+      'media_files_video_has_address',
+      sql`${table.kind} <> 'video' or ${table.publishedAs} is not null`,
+    ),
+    check(
+      'media_files_refused_with_reason',
+      sql`(${table.status} = 'refused') = (${table.problem} is not null)`,
+    ),
     tenantIsolation(table.orgId),
   ],
 );
@@ -49,7 +63,13 @@ const waiting = () => ({
  * Pictures the worker has to look at, and when: to check one that arrived, or to delete one that nobody uses. Without
  * row-level security, like the queue of webhooks: the worker reads it for every organization, and it holds only ids.
  */
-export const mediaQueue = pgTable('media_queue', waiting(), (table) => [index('media_queue_due_idx').on(table.dueAt), index('media_queue_turn_idx').on(table.orgId, table.takenAt)]);
+export const mediaQueue = pgTable('media_queue', waiting(), (table) => [
+  index('media_queue_due_idx').on(table.dueAt),
+  index('media_queue_turn_idx').on(table.orgId, table.takenAt),
+]);
 
 /** The same for videos. By themselves, so that no picture waits behind a video, and a worker from before there were videos never takes one for a picture. */
-export const videoQueue = pgTable('video_queue', waiting(), (table) => [index('video_queue_due_idx').on(table.dueAt), index('video_queue_turn_idx').on(table.orgId, table.takenAt)]);
+export const videoQueue = pgTable('video_queue', waiting(), (table) => [
+  index('video_queue_due_idx').on(table.dueAt),
+  index('video_queue_turn_idx').on(table.orgId, table.takenAt),
+]);

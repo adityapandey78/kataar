@@ -24,7 +24,14 @@ interface Props {
 }
 
 /** A ticket printed on the page, with something the reader must know. */
-export function Notice({ tone = 'calm', mark = tone === 'calm' ? 'note' : 'alert', title, text, children = text, action }: Props) {
+export const Notice = ({
+  tone = 'calm',
+  mark = tone === 'calm' ? 'note' : 'alert',
+  title,
+  text,
+  children = text,
+  action,
+}: Props) => {
   return (
     <div role={tone === 'failed' ? 'alert' : undefined} data-tone={tone} className="notice">
       <span aria-hidden className="notice-stub">
@@ -37,4 +44,4 @@ export function Notice({ tone = 'calm', mark = tone === 'calm' ? 'note' : 'alert
       {action && <div className="notice-way">{action}</div>}
     </div>
   );
-}
+};

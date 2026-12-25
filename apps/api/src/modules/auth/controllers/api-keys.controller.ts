@@ -1,5 +1,15 @@
 import { fromNodeHeaders } from 'better-auth/node';
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { ApiKeyList, NewApiKey } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import { IdempotencyExempt } from '@/common/idempotency/idempotency-exempt.decorator.js';
@@ -16,7 +26,10 @@ export class ApiKeysController {
 
   @Post()
   @IdempotencyExempt()
-  create(@CurrentPrincipal() principal: Principal, @Body() body: CreateApiKeyDto): Promise<NewApiKey> {
+  create(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: CreateApiKeyDto,
+  ): Promise<NewApiKey> {
     return this.apiKeys.create(principal, body.name);
   }
 

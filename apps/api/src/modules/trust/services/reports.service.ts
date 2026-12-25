@@ -30,28 +30,69 @@ export class ReportsService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  async add(orgId: string, eventId: string, { reason, details, email }: ReportEventDto, address: string): Promise<void> {
+  async add(
+    orgId: string,
+    eventId: string,
+    { reason, details, email }: ReportEventDto,
+    address: string,
+  ): Promise<void> {
     const limit = this.env.RATE_LIMIT_PER_MINUTE === 0 ? 0 : MAX_REPORTS_PER_HOUR;
-    const wait = await countRequest(this.valkey, `ratelimit:report:${normalizeIP(address)}`, limit, HOUR_SECONDS);
-    if (wait > 0) throw new HttpException(tooManyRequests(`You have sent several reports in a short time. Try again in an hour, or write to ${this.env.SUPPORT_EMAIL}.`), 429);
+    const wait = await countRequest(
+      this.valkey,
+      `ratelimit:report:${normalizeIP(address)}`,
+      limit,
+      HOUR_SECONDS,
+    );
+    if (wait > 0) {
+      throw new HttpException(
+        tooManyRequests(
+          `You have sent several reports in a short time. Try again in an hour, or write to ${this.env.SUPPORT_EMAIL}.`,
+        ),
+        429,
+      );
+    }
 
     const now = this.clock.now();
     await this.tenantDb.withTenant(orgId, async (tx) => {
       await oneAtATime(tx, eventId);
-      const before = await tx.$count(eventReports, and(eq(eventReports.eventId, eventId), eq(eventReports.reason, reason), gt(eventReports.createdAt, new Date(now.getTime() - HOUR_SECONDS * 1000))));
-      const { id } = oneRow(await tx.insert(eventReports).values({ orgId, eventId, reason, details, email, createdAt: now }).returning({ id: eventReports.id }));
-      if (before < MAX_MAILS_PER_HOUR) await queueMail(tx, now, { kind: 'kataar.report', orgId, eventId, reportId: id });
+      const before = await tx.$count(
+        eventReports,
+        and(
+          eq(eventReports.eventId, eventId),
+          eq(eventReports.reason, reason),
+          gt(eventReports.createdAt, new Date(now.getTime() - HOUR_SECONDS * 1000)),
+        ),
+      );
+      const { id } = oneRow(
+        await tx
+          .insert(eventReports)
+          .values({ orgId, eventId, reason, details, email, createdAt: now })
+          .returning({ id: eventReports.id }),
+      );
+      if (before < MAX_MAILS_PER_HOUR) {
+        await queueMail(tx, now, { kind: 'kataar.report', orgId, eventId, reportId: id });
+      }
     });
   }
 
   open(): Promise<(typeof eventReports.$inferSelect)[]> {
-    return this.tenantDb.asOperator((tx) => tx.select().from(eventReports).where(isNull(eventReports.answer)).orderBy(asc(eventReports.createdAt)));
+    return this.tenantDb.asOperator((tx) =>
+      tx
+        .select()
+        .from(eventReports)
+        .where(isNull(eventReports.answer))
+        .orderBy(asc(eventReports.createdAt)),
+    );
   }
 
   /** Settles a report, and tells whoever wanted to hear. Its first answer stands. */
   async answer(reportId: string, answer: ReportAnswer, text: string | null): Promise<void> {
-    const [report] = await this.tenantDb.asOperator((tx) => tx.select().from(eventReports).where(eq(eventReports.id, reportId)));
-    if (!report) throw new NotFoundException('Report not found');
+    const [report] = await this.tenantDb.asOperator((tx) =>
+      tx.select().from(eventReports).where(eq(eventReports.id, reportId)),
+    );
+    if (!report) {
+      throw new NotFoundException('Report not found');
+    }
     const { orgId, eventId, email } = report;
     const now = this.clock.now();
     await this.tenantDb.withTenant(orgId, async (tx) => {
@@ -60,7 +101,9 @@ export class ReportsService {
         .set({ answer, answerText: text, answeredAt: now })
         .where(and(eq(eventReports.id, reportId), isNull(eventReports.answer)))
         .returning({ id: eventReports.id });
-      if (settled && email) await queueMail(tx, now, { kind: 'report.answered', orgId, eventId, reportId });
+      if (settled && email) {
+        await queueMail(tx, now, { kind: 'report.answered', orgId, eventId, reportId });
+      }
     });
   }
 }

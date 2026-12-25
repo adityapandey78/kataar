@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { categoryChoices, categoryRow, cityChoices, ofCategory } from '@/modules/explore/helpers/choices';
+import {
+  categoryChoices,
+  categoryRow,
+  cityChoices,
+  ofCategory,
+} from '@/modules/explore/helpers/choices';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import type { Counts } from '@/modules/explore/types';
 
 const counts: Counts = {
   total: 9,
-  cities: [{ name: 'Mumbai', events: 5 }, { name: 'Bengaluru', events: 1 }, { name: 'Mohenjo', events: 1 }],
-  categories: [{ category: 'music', events: 5 }, { category: 'other', events: 3 }, { category: 'comedy', events: 1 }],
+  cities: [
+    { name: 'Mumbai', events: 5 },
+    { name: 'Bengaluru', events: 1 },
+    { name: 'Mohenjo', events: 1 },
+  ],
+  categories: [
+    { category: 'music', events: 5 },
+    { category: 'other', events: 3 },
+    { category: 'comedy', events: 1 },
+  ],
   types: [],
   languages: [],
   settings: [],
@@ -14,7 +27,8 @@ const counts: Counts = {
   months: [],
   prices: null,
 };
-const words = (typed: string) => cityChoices(counts, typed).map(({ label, note }) => (note ? `${label}: ${note}` : label));
+const words = (typed: string) =>
+  cityChoices(counts, typed).map(({ label, note }) => (note ? `${label}: ${note}` : label));
 
 describe('what to do', () => {
   it('offers what is on, the fullest first, and never "Other"', () => {
@@ -26,14 +40,30 @@ describe('what to do', () => {
   });
 
   it('keeps the chosen one, with nothing on', () => {
-    expect(categoryChoices(counts, 'food')[1]).toMatchObject({ value: 'food', note: 'Nothing on right now' });
+    expect(categoryChoices(counts, 'food')[1]).toMatchObject({
+      value: 'food',
+      note: 'Nothing on right now',
+    });
     expect(categoryChoices(counts, 'other').map(({ value }) => value)).toContain('other');
   });
 
   it('takes along what is about the person, and leaves what the other category does not know', () => {
-    const treks = { ...NO_FILTERS, type: 'treks' as const, level: 'easy' as const, forChildren: true };
-    expect(ofCategory(treks, 'music')).toEqual({ ...NO_FILTERS, category: 'music', forChildren: true });
-    expect(ofCategory({ ...NO_FILTERS, language: 'hi', price: 'free' }, 'outdoors')).toEqual({ ...NO_FILTERS, category: 'outdoors', price: 'free' });
+    const treks = {
+      ...NO_FILTERS,
+      type: 'treks' as const,
+      level: 'easy' as const,
+      forChildren: true,
+    };
+    expect(ofCategory(treks, 'music')).toEqual({
+      ...NO_FILTERS,
+      category: 'music',
+      forChildren: true,
+    });
+    expect(ofCategory({ ...NO_FILTERS, language: 'hi', price: 'free' }, 'outdoors')).toEqual({
+      ...NO_FILTERS,
+      category: 'outdoors',
+      price: 'free',
+    });
   });
 
   it('offers them all while nobody has counted', () => {
@@ -42,10 +72,17 @@ describe('what to do', () => {
 });
 
 describe('the row of kinds', () => {
-  const row = (chosen: Parameters<typeof categoryRow>[1], events: Counts['categories'] = counts.categories) => categoryRow({ ...counts, categories: events }, chosen).map(({ label }) => label);
+  const row = (
+    chosen: Parameters<typeof categoryRow>[1],
+    events: Counts['categories'] = counts.categories,
+  ) => categoryRow({ ...counts, categories: events }, chosen).map(({ label }) => label);
 
   it('has the same order on every list, whatever is the fullest', () => {
-    const [music, comedy, food] = [{ category: 'music', events: 1 } as const, { category: 'comedy', events: 9 } as const, { category: 'food', events: 5 } as const];
+    const [music, comedy, food] = [
+      { category: 'music', events: 1 } as const,
+      { category: 'comedy', events: 9 } as const,
+      { category: 'food', events: 5 } as const,
+    ];
     expect(row(null, [comedy, food, music])).toEqual(['All events', 'Music', 'Comedy', 'Food']);
     expect(row(null, [music, food, comedy])).toEqual(['All events', 'Music', 'Comedy', 'Food']);
   });
@@ -63,7 +100,12 @@ describe('the row of kinds', () => {
 
 describe('which city', () => {
   it('offers where something is on', () => {
-    expect(words(' ')).toEqual(['Across India', 'Mumbai: 5 events', 'Bengaluru: 1 event', 'Mohenjo: 1 event']);
+    expect(words(' ')).toEqual([
+      'Across India',
+      'Mumbai: 5 events',
+      'Bengaluru: 1 event',
+      'Mohenjo: 1 event',
+    ]);
   });
 
   it('finds a city by a suburb, another name and its state, and says which', () => {

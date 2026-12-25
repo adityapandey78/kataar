@@ -8,4 +8,5 @@ const DAY_MS = 86_400_000;
 export const payoutDay = (iso: string) => formatDay(iso, PAYOUT_ZONE);
 
 /** From when the money for an event may leave. The API holds to the same rule. */
-export const leavesFrom = (event: { startsAt: string; endsAt: string | null }) => new Date(Date.parse(endOf(event)) + PAYOUT_DELAY_DAYS * DAY_MS).toISOString();
+export const leavesFrom = (event: { startsAt: string; endsAt: string | null }) =>
+  new Date(Date.parse(endOf(event)) + PAYOUT_DELAY_DAYS * DAY_MS).toISOString();

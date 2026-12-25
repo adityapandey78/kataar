@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { farGates, gateRemoved, newGate, parsePoint, type PlaceForm, placeErrors, placeFormOf, toPlaceBody } from '@/modules/shows/helpers/place-form';
+import {
+  farGates,
+  gateRemoved,
+  newGate,
+  parsePoint,
+  type PlaceForm,
+  placeErrors,
+  placeFormOf,
+  toPlaceBody,
+} from '@/modules/shows/helpers/place-form';
 
 const STADIUM = '12.97883, 77.59962';
 const venue = {
@@ -7,12 +16,21 @@ const venue = {
   coordinates: { latitude: 12.97883, longitude: 77.59962 },
   sections: [{ id: 'a' }, { id: 'b' }],
   gates: [
-    { id: 'g4', name: 'Gate 4', coordinates: { latitude: 12.9795, longitude: 77.6001 }, note: 'Metro side', sectionIds: ['a'] },
+    {
+      id: 'g4',
+      name: 'Gate 4',
+      coordinates: { latitude: 12.9795, longitude: 77.6001 },
+      note: 'Metro side',
+      sectionIds: ['a'],
+    },
     { id: 'g1', name: 'Gate 1', coordinates: null, note: null, sectionIds: [] },
   ],
 };
 const form = placeFormOf(venue);
-const gate = (change: Partial<PlaceForm['gates'][number]>): PlaceForm => ({ ...form, gates: [{ ...form.gates[0]!, ...change }] });
+const gate = (change: Partial<PlaceForm['gates'][number]>): PlaceForm => ({
+  ...form,
+  gates: [{ ...form.gates[0]!, ...change }],
+});
 
 describe('a point', () => {
   it.each([
@@ -24,14 +42,21 @@ describe('a point', () => {
     expect(parsePoint(typed)).toEqual({ latitude, longitude });
   });
 
-  it.each(['12.97883', '91, 10', '10, 181', 'MG Road', '12,97 77,59', '1, 2, 3', ''])('is not read from "%s"', (typed) => {
-    expect(parsePoint(typed)).toBeNull();
-  });
+  it.each(['12.97883', '91, 10', '10, 181', 'MG Road', '12,97 77,59', '1, 2, 3', ''])(
+    'is not read from "%s"',
+    (typed) => {
+      expect(parsePoint(typed)).toBeNull();
+    },
+  );
 });
 
 describe('the way there', () => {
   it('goes to the API and back without a change', () => {
-    expect(toPlaceBody(form)).toEqual({ address: venue.address, coordinates: venue.coordinates, gates: venue.gates.map(({ id: _id, ...rest }) => rest) });
+    expect(toPlaceBody(form)).toEqual({
+      address: venue.address,
+      coordinates: venue.coordinates,
+      gates: venue.gates.map(({ id: _id, ...rest }) => rest),
+    });
   });
 
   it('may be empty', () => {
@@ -44,7 +69,9 @@ describe('the way there', () => {
     expect(placeErrors({ ...form, point: 'somewhere' })).toHaveProperty('point');
     expect(placeErrors(gate({ name: ' ' }))).toHaveProperty('gate:0');
     expect(placeErrors(gate({ point: '200, 10' }))).toHaveProperty('gatePoint:0');
-    expect(placeErrors({ ...form, gates: [form.gates[0]!, { ...form.gates[1]!, name: 'gate 4 ' }] })).toEqual({ 'gate:1': 'Two gates are called gate 4.' });
+    expect(
+      placeErrors({ ...form, gates: [form.gates[0]!, { ...form.gates[1]!, name: 'gate 4 ' }] }),
+    ).toEqual({ 'gate:1': 'Two gates are called gate 4.' });
   });
 
   it('asks about a gate more than 5 km away, as when two numbers change places', () => {
@@ -57,10 +84,14 @@ describe('the way there', () => {
   it('gives the sections of a removed gate back to every gate', () => {
     const without = gateRemoved(form, 0);
     expect(without.gates.map(({ name }) => name)).toEqual(['Gate 1']);
-    expect(toPlaceBody(without).gates).toEqual([{ name: 'Gate 1', coordinates: null, note: null, sectionIds: [] }]);
+    expect(toPlaceBody(without).gates).toEqual([
+      { name: 'Gate 1', coordinates: null, note: null, sectionIds: [] },
+    ]);
     // Nor may a gate that is added later inherit them, though it takes the key of the last one
     const alone = gate({});
     const none = gateRemoved(alone, 0);
-    expect(toPlaceBody({ ...none, gates: [{ ...newGate(none.gates), name: 'Gate 9' }] }).gates).toEqual([{ name: 'Gate 9', coordinates: null, note: null, sectionIds: [] }]);
+    expect(
+      toPlaceBody({ ...none, gates: [{ ...newGate(none.gates), name: 'Gate 9' }] }).gates,
+    ).toEqual([{ name: 'Gate 9', coordinates: null, note: null, sectionIds: [] }]);
   });
 });

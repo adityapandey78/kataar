@@ -3,6 +3,11 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 
 const ownerUrl = process.env.DATABASE_OWNER_URL;
-if (!ownerUrl) throw new Error('DATABASE_OWNER_URL is required to migrate the workflow tables');
+if (!ownerUrl) {
+  throw new Error('DATABASE_OWNER_URL is required to migrate the workflow tables');
+}
 
-await DBOS.migrate(ownerUrl, { schemaName: process.env.DBOS_SCHEMA ?? 'dbos', applicationRole: 'kataar_app' });
+await DBOS.migrate(ownerUrl, {
+  schemaName: process.env.DBOS_SCHEMA ?? 'dbos',
+  applicationRole: 'kataar_app',
+});

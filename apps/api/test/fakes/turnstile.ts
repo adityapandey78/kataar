@@ -7,7 +7,8 @@ export const FAKE_TURNSTILE = { siteKey: 'site_key_fake', secretKey: 'secret_key
 /** What a browser sends once it has solved the check. */
 export const solvedCheck = () => `solved-${randomUUID()}`;
 
-type Trouble = 'silent' | 'broken' | 'not json' | 'blocked' | 'limited' | { 'error-codes': readonly string[] };
+type Trouble =
+  'silent' | 'broken' | 'not json' | 'blocked' | 'limited' | { 'error-codes': readonly string[] };
 
 /**
  * A local stand-in for Cloudflare Turnstile: the script for the browser, and `siteverify` with its documented requests and answers.
@@ -22,7 +23,9 @@ export class FakeTurnstile {
   /** Only the question about this token goes wrong. */
   troubleFor: string | null = null;
 
-  private readonly server: Server = createServer((request, response) => void this.answer(request, response));
+  private readonly server: Server = createServer(
+    (request, response) => void this.answer(request, response),
+  );
 
   static async start(): Promise<FakeTurnstile> {
     const fake = new FakeTurnstile();
@@ -38,7 +41,11 @@ export class FakeTurnstile {
 
   /** What goes into the API's environment. */
   get env() {
-    return { TURNSTILE_API_URL: this.url, TURNSTILE_SITE_KEY: FAKE_TURNSTILE.siteKey, TURNSTILE_SECRET_KEY: FAKE_TURNSTILE.secretKey };
+    return {
+      TURNSTILE_API_URL: this.url,
+      TURNSTILE_SITE_KEY: FAKE_TURNSTILE.siteKey,
+      TURNSTILE_SECRET_KEY: FAKE_TURNSTILE.secretKey,
+    };
   }
 
   private async answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -47,29 +54,49 @@ export class FakeTurnstile {
       return;
     }
     let body = '';
-    for await (const chunk of request) body += String(chunk);
-    if (request.url !== '/siteverify' || request.method !== 'POST') return void response.writeHead(404).end();
+    for await (const chunk of request) {
+      body += String(chunk);
+    }
+    if (request.url !== '/siteverify' || request.method !== 'POST') {
+      return void response.writeHead(404).end();
+    }
     const { secret, response: token } = JSON.parse(body) as { secret?: string; response?: string };
     this.asked.push(token ?? '');
-    const send = (answer: object) => void response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
+    const send = (answer: object) =>
+      void response
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify(answer));
     const trouble = this.troubleFor === null || this.troubleFor === token ? this.trouble : null;
-    if (typeof trouble === 'object' && trouble) return send({ success: false, ...trouble });
+    if (typeof trouble === 'object' && trouble) {
+      return send({ success: false, ...trouble });
+    }
     switch (trouble) {
       case 'silent':
         return;
       case 'broken':
         return void response.writeHead(503).end();
       case 'blocked':
-        return void response.writeHead(403, { 'content-type': 'text/html' }).end('<h1>Sorry, you have been blocked</h1>');
+        return void response
+          .writeHead(403, { 'content-type': 'text/html' })
+          .end('<h1>Sorry, you have been blocked</h1>');
       case 'limited':
         return void response.writeHead(429).end();
       case 'not json':
         return void response.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Moved</h1>');
     }
-    if (secret !== FAKE_TURNSTILE.secretKey) return send({ success: false, 'error-codes': ['invalid-input-secret'] });
-    if (!token?.startsWith('solved-')) return send({ success: false, 'error-codes': ['invalid-input-response'] });
+    if (secret !== FAKE_TURNSTILE.secretKey) {
+      return send({ success: false, 'error-codes': ['invalid-input-secret'] });
+    }
+    if (!token?.startsWith('solved-')) {
+      return send({ success: false, 'error-codes': ['invalid-input-response'] });
+    }
     // Cloudflare notices a second use only after some seconds. This one never does, which is the harder case for us
-    send({ success: true, 'error-codes': [], challenge_ts: new Date().toISOString(), hostname: 'localhost' });
+    send({
+      success: true,
+      'error-codes': [],
+      challenge_ts: new Date().toISOString(),
+      hostname: 'localhost',
+    });
   }
 }
 

@@ -14,23 +14,32 @@ import { refundOrder, retryRefund } from '@/modules/orders/services/orders-api';
 
 /** A refund settles within seconds or within days; the first is worth watching for. */
 const SETTLING_MS = 5_000;
-const isPending = (order: OrderDetails | null | undefined) => order?.refunds.some(({ status }) => status === 'pending') ?? false;
+const isPending = (order: OrderDetails | null | undefined) =>
+  order?.refunds.some(({ status }) => status === 'pending') ?? false;
 
-export function OrderPage({ orderId }: { orderId: string }) {
+export const OrderPage = ({ orderId }: { orderId: string }) => {
   return useAccount().can('order.read') ? <OneOrder orderId={orderId} /> : <NoAccess to="orders" />;
-}
+};
 
-function OneOrder({ orderId }: { orderId: string }) {
+const OneOrder = ({ orderId }: { orderId: string }) => {
   const { can } = useAccount();
-  const { data: order, error: loadError, reload } = useAnswer(orderQuestion(orderId), { every: (known) => isPending(known) && SETTLING_MS });
+  const {
+    data: order,
+    error: loadError,
+    reload,
+  } = useAnswer(orderQuestion(orderId), { every: (known) => isPending(known) && SETTLING_MS });
   const pending = isPending(order);
 
   // Accepted a moment ago and refused after all, while they were looking at another part of the page
   const waited = useRef(false);
   const refused = order?.refundRefused ? owedIn(order) : null;
   useEffect(() => {
-    if (waited.current && !pending && refused) toastFailed(`Refund refused: ${refused}`, { mark: 'alert', about: waited });
-    if (pending) withdraw(waited);
+    if (waited.current && !pending && refused) {
+      toastFailed(`Refund refused: ${refused}`, { mark: 'alert', about: waited });
+    }
+    if (pending) {
+      withdraw(waited);
+    }
     waited.current = pending;
   }, [pending, refused]);
 
@@ -57,12 +66,19 @@ function OneOrder({ orderId }: { orderId: string }) {
   const { checkoutId } = order;
   // Refused or lost on the way back, the order itself knows what happened
   const refund = () => (checkoutId ? refundOrder(checkoutId).finally(reload) : Promise.resolve());
-  const retry = () => Promise.all(order.refunds.filter(({ status }) => status === 'failed').map(({ id }) => retryRefund(id))).finally(reload);
+  const retry = () =>
+    Promise.all(
+      order.refunds.filter(({ status }) => status === 'failed').map(({ id }) => retryRefund(id)),
+    ).finally(reload);
   return (
     <OrderScreen
       order={order}
       mayRefund={can('order.refund') && order.status === 'sold' && checkoutId !== null}
-      mayCancel={order.status === 'sold' && checkoutId === null && can(order.boxOffice ? 'sale.operate' : 'order.refund')}
+      mayCancel={
+        order.status === 'sold' &&
+        checkoutId === null &&
+        can(order.boxOffice ? 'sale.operate' : 'order.refund')
+      }
       mayRetry={can('order.refund') && order.refundRefused}
       outdated={loadError && <LoadError onRetry={reload}>{loadError}</LoadError>}
       onRefund={refund}
@@ -70,4 +86,4 @@ function OneOrder({ orderId }: { orderId: string }) {
       onCancelled={reload}
     />
   );
-}
+};

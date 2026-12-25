@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** Kataar at work: the next shows pass behind a window in the shape of a ticket. One on a screen, in the middle, and nothing else moves. */
-export function Loader({ of, code = false }: Props) {
+export const Loader = ({ of, code = false }: Props) => {
   const shows = showsFor(of, code);
   return (
     <span aria-hidden className="loader" data-unpaid={of && ''} data-code={code || undefined}>
@@ -25,9 +25,11 @@ export function Loader({ of, code = false }: Props) {
       </span>
     </span>
   );
-}
+};
 
-function showsFor(of: string | undefined, code: boolean): string[] {
-  if (of) return [of];
+const showsFor = (of: string | undefined, code: boolean): string[] => {
+  if (of) {
+    return [of];
+  }
   return code ? ROUND : SHOWS;
-}
+};

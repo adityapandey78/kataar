@@ -31,7 +31,11 @@ export class CancellationsService {
   async cancel(principal: Principal, eventId: string): Promise<EventSetup> {
     // One call sends back all the money of an event and cannot be undone, so a key that has leaked must not be able to make it
     if (principal.kind === 'api_key') {
-      throw new ForbiddenException({ statusCode: 403, code: 'event.cancel_needs_person', message: 'An API key cannot cancel an event. Someone on the team has to sign in and do it.' });
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'event.cancel_needs_person',
+        message: 'An API key cannot cancel an event. Someone on the team has to sign in and do it.',
+      });
     }
     // It ends an event and sends money back, so it takes both: today that is an owner or an admin
     assertCan(principal, 'catalog.write');
@@ -46,15 +50,25 @@ export class CancellationsService {
         const beside = await besideIn(tx, event);
         assertPublished(event.status);
         assertNotOver(event.isPass ? lastOf([event, ...beside]) : event, now);
-        if (!event.isPass) assertPassGoesFirst(beside);
+        if (!event.isPass) {
+          assertPassGoesFirst(beside);
+        }
         // Kataar may have stopped it, and lifting the stop must not open its sales again
         const statusBeforeStop = sql`case when ${events.statusBeforeStop} is not null then 'closed'::event_status end`;
-        await tx.update(events).set({ status: 'closed', cancelledAt: now, statusBeforeStop }).where(eq(events.id, eventId));
+        await tx
+          .update(events)
+          .set({ status: 'closed', cancelledAt: now, statusBeforeStop })
+          .where(eq(events.id, eventId));
         await this.setups.record(tx, principal, 'event.cancelled', eventId);
         if (!event.isPass) {
           // It does wait for orders of a pass for all dates, since nobody else tells their buyers. Whoever has a ticket for this date hears of it with their money
           await waitBriefly(tx);
-          await queueMailToHolders(tx, now, { kind: 'holder.date_cancelled', orgId, eventId, buyersOf: await passesFor(tx, event) });
+          await queueMailToHolders(tx, now, {
+            kind: 'holder.date_cancelled',
+            orgId,
+            eventId,
+            buyersOf: await passesFor(tx, event),
+          });
         }
       }
       return this.setups.find(tx, eventId);

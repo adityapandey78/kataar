@@ -14,5 +14,12 @@ describe('an address in one line', () => {
 });
 
 describe('a phone number', () => {
-  it.each([['+91 98765 43210', true], ['(022) 5550-0100', true], ['(022) 12', false], ['--------', false], ['98765432', true], ['call me', false]])('%s', (typed, fits) => expect(PHONE_PATTERN.test(typed)).toBe(fits));
+  it.each([
+    ['+91 98765 43210', true],
+    ['(022) 5550-0100', true],
+    ['(022) 12', false],
+    ['--------', false],
+    ['98765432', true],
+    ['call me', false],
+  ])('%s', (typed, fits) => expect(PHONE_PATTERN.test(typed)).toBe(fits));
 });

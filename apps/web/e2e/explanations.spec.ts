@@ -3,7 +3,7 @@ import { buySeat, fakeRazorpay, openDashboard, openEventSignedIn, showOnSale } f
 import { theatreWithMap } from '@e2e/venues';
 
 /** The arrow's tip is at the middle of what it should point at, 2px away. The browser may round either box by a half. */
-async function expectArrowAt(note: Locator, thing: Locator): Promise<void> {
+const expectArrowAt = async (note: Locator, thing: Locator): Promise<void> => {
   await expect(note).toHaveCSS('opacity', '1');
   const [box, at] = [(await note.boundingBox())!, (await thing.boundingBox())!];
   const arrow = await note.evaluate((element) => {
@@ -22,9 +22,12 @@ async function expectArrowAt(note: Locator, thing: Locator): Promise<void> {
   const gap = isBelow ? tip - (at.y + at.height) : at.y - tip;
   expect(gap).toBeGreaterThan(1);
   expect(gap).toBeLessThan(3);
-}
+};
 
-test('a button that is only a picture has its name beside it, for a mouse and for the keyboard', async ({ page, isMobile }) => {
+test('a button that is only a picture has its name beside it, for a mouse and for the keyboard', async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'a finger does not rest on anything');
   const show = await showOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
@@ -44,14 +47,20 @@ test('a button that is only a picture has its name beside it, for a mouse and fo
   await expect(zoomIn).toBeFocused();
 });
 
-test('a word that needs a sentence has it one press away, on a phone too', async ({ page, browser }) => {
+test('a word that needs a sentence has it one press away, on a phone too', async ({
+  page,
+  browser,
+}) => {
   const show = await showOnSale();
   const buyer = await browser.newPage();
   await fakeRazorpay(buyer);
   await openEventSignedIn(buyer, show);
   await buySeat(buyer, 'A', 5);
   await openDashboard(page, show, '/orders');
-  await page.getByRole('main').getByRole('link', { name: /₹2,500/ }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /₹2,500/ })
+    .click();
   const question = page.getByRole('button', { name: "What is Kataar's fee?" });
   await question.click();
   const help = page.locator('.help-note');

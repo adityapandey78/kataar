@@ -1,5 +1,10 @@
 import { isTooLong, type VideoProblem } from '@kataar/shared';
-import { MAX_VIDEO_DOTS, MAX_VIDEO_PIXELS, MAX_VIDEO_SIDE, MIN_VIDEO_SIDE } from '@/common/constants/media.js';
+import {
+  MAX_VIDEO_DOTS,
+  MAX_VIDEO_PIXELS,
+  MAX_VIDEO_SIDE,
+  MIN_VIDEO_SIDE,
+} from '@/common/constants/media.js';
 
 /** ffmpeg's names for the readers of MP4 and MOV, and of WebM. */
 export type Container = 'mov' | 'matroska';
@@ -9,11 +14,13 @@ const EBML = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
 const FIRST_BOXES = new Set(['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip']);
 
 /** What a file is by its first bytes, whatever its name and its sender say. Null: none of ours, such as a playlist, which only names other files. */
-export function containerOf(bytes: Uint8Array): Container | null {
+export const containerOf = (bytes: Uint8Array): Container | null => {
   const start = Buffer.from(bytes.subarray(0, 8));
-  if (start.subarray(0, 4).equals(EBML)) return 'matroska';
+  if (start.subarray(0, 4).equals(EBML)) {
+    return 'matroska';
+  }
   return FIRST_BOXES.has(start.toString('latin1', 4, 8)) ? 'mov' : null;
-}
+};
 
 /** The part of ffprobe's answer that we ask for. */
 export interface Probe {
@@ -35,39 +42,81 @@ interface Stream {
 }
 
 const PICTURE_CODECS = new Set(['h264', 'hevc', 'vp8', 'vp9', 'av1', 'mpeg4']);
-const SOUND_CODECS = new Set(['aac', 'mp3', 'opus', 'vorbis', 'pcm_s16le', 'pcm_s16be', 'pcm_s24le', 'pcm_s24be']);
+const SOUND_CODECS = new Set([
+  'aac',
+  'mp3',
+  'opus',
+  'vorbis',
+  'pcm_s16le',
+  'pcm_s16be',
+  'pcm_s24le',
+  'pcm_s24be',
+]);
 /** Every decoder that may open a file of a stranger: each other one is one more way in. */
-export const DECODERS = [...PICTURE_CODECS, 'libdav1d', 'libaom-av1', ...SOUND_CODECS, 'mp3float'].join(',');
+export const DECODERS = [
+  ...PICTURE_CODECS,
+  'libdav1d',
+  'libaom-av1',
+  ...SOUND_CODECS,
+  'mp3float',
+].join(',');
 
 /** HLG, as phones film, and PQ. */
 export const HDR_TRANSFERS = ['arib-std-b67', 'smpte2084'] as const;
 export type HdrTransfer = (typeof HDR_TRANSFERS)[number];
 
 /** Which tracks to use. `light` when there is more of it than an ordinary screen shows. */
-export type Judged = { problem: VideoProblem } | { problem: null; picture: number; sound: number | null; light: HdrTransfer | null };
+export type Judged =
+  | { problem: VideoProblem }
+  | { problem: null; picture: number; sound: number | null; light: HdrTransfer | null };
 
 const NOT_A_VIDEO: Judged = { problem: 'not_a_video' };
 
 /** How many pictures it has, or not a number when it does not say. Then only the time it takes can end it. */
-function picturesIn({ nb_frames: counted, avg_frame_rate: rate = '' }: Stream, seconds: number): number {
+const picturesIn = (
+  { nb_frames: counted, avg_frame_rate: rate = '' }: Stream,
+  seconds: number,
+): number => {
   const [pictures, per] = rate.split('/').map(Number);
   return Number(counted) || (pictures! / per!) * seconds;
-}
+};
 
-export function judgeVideo({ streams = [], format }: Probe): Judged {
-  const pictures = streams.filter((stream) => stream.codec_type === 'video' && stream.disposition?.attached_pic !== 1);
+export const judgeVideo = ({ streams = [], format }: Probe): Judged => {
+  const pictures = streams.filter(
+    (stream) => stream.codec_type === 'video' && stream.disposition?.attached_pic !== 1,
+  );
   const [picture] = pictures;
   const { width = 0, height = 0, codec_name: codec = '' } = picture ?? {};
-  if (!picture || pictures.length > 1 || !PICTURE_CODECS.has(codec) || Math.min(width, height) < MIN_VIDEO_SIDE) return NOT_A_VIDEO;
+  if (
+    !picture ||
+    pictures.length > 1 ||
+    !PICTURE_CODECS.has(codec) ||
+    Math.min(width, height) < MIN_VIDEO_SIDE
+  ) {
+    return NOT_A_VIDEO;
+  }
 
   const sounds = streams.filter((stream) => stream.codec_type === 'audio');
   const sound = sounds.find((stream) => SOUND_CODECS.has(stream.codec_name ?? ''));
-  if (sounds.length > 0 && !sound) return NOT_A_VIDEO;
+  if (sounds.length > 0 && !sound) {
+    return NOT_A_VIDEO;
+  }
 
-  if (Math.max(width, height) > MAX_VIDEO_SIDE || width * height > MAX_VIDEO_PIXELS) return { problem: 'too_large' };
+  if (Math.max(width, height) > MAX_VIDEO_SIDE || width * height > MAX_VIDEO_PIXELS) {
+    return { problem: 'too_large' };
+  }
   // Without a length it is measured on what we make of it
   const seconds = Number(format?.duration);
-  if (isTooLong(seconds)) return { problem: 'too_long' };
-  if (width * height * picturesIn(picture, seconds) > MAX_VIDEO_DOTS) return { problem: 'too_large' };
-  return { problem: null, picture: picture.index, sound: sound?.index ?? null, light: HDR_TRANSFERS.find((one) => one === picture.color_transfer) ?? null };
-}
+  if (isTooLong(seconds)) {
+    return { problem: 'too_long' };
+  }
+  if (width * height * picturesIn(picture, seconds) > MAX_VIDEO_DOTS) {
+    return { problem: 'too_large' };
+  }
+  return {
+    problem: null,
+    picture: picture.index,
+    sound: sound?.index ?? null,
+    light: HDR_TRANSFERS.find((one) => one === picture.color_transfer) ?? null,
+  };
+};

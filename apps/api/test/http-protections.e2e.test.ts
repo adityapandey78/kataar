@@ -9,9 +9,11 @@ import { createOrganizer, createTestApp, type Organizer, type TestApp } from '@t
 let addressesUsed = 0;
 const clientAddress = () => `203.0.113.${++addressesUsed}`;
 
-async function anotherKeyOf(organizer: Organizer): Promise<string> {
-  return (await organizer.owner.request('POST', '/v1/api-keys', { body: { name: 'second' } })).json<{ key: string }>().key;
-}
+const anotherKeyOf = async (organizer: Organizer): Promise<string> => {
+  return (
+    await organizer.owner.request('POST', '/v1/api-keys', { body: { name: 'second' } })
+  ).json<{ key: string }>().key;
+};
 
 describe('HTTP protections (e2e)', () => {
   let testApp: TestApp;
@@ -20,27 +22,41 @@ describe('HTTP protections (e2e)', () => {
 
   beforeAll(async () => {
     testApp = await createTestApp([], { RATE_LIMIT_PER_MINUTE: 3 });
-    const inject = (request: InjectOptions) => testApp.http.inject({ remoteAddress: clientAddress(), ...request });
+    const inject = (request: InjectOptions) =>
+      testApp.http.inject({ remoteAddress: clientAddress(), ...request });
     fromAnywhere = { ...testApp, http: { inject } as FastifyInstance };
   });
 
   afterAll(() => testApp.app.close());
 
-  const statusFrom = async (remoteAddress: string) => (await testApp.http.inject({ method: 'GET', url: '/v1/me', remoteAddress })).statusCode;
+  const statusFrom = async (remoteAddress: string) =>
+    (await testApp.http.inject({ method: 'GET', url: '/v1/me', remoteAddress })).statusCode;
   const askWithKey = (apiKey: string, remoteAddress: string) =>
-    testApp.http.inject({ method: 'GET', url: '/v1/me', remoteAddress, headers: { authorization: `Bearer ${apiKey}` } });
+    testApp.http.inject({
+      method: 'GET',
+      url: '/v1/me',
+      remoteAddress,
+      headers: { authorization: `Bearer ${apiKey}` },
+    });
 
   it('sends security headers on successful and failed responses', async () => {
     for (const url of ['/healthz', '/v1/me']) {
       const res = await testApp.http.inject({ method: 'GET', url, remoteAddress: clientAddress() });
-      expect(res.headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY' });
+      expect(res.headers).toMatchObject({
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'DENY',
+      });
     }
   });
 
   it('answers 429 with Retry-After once one address passes its per-minute limit', async () => {
     const remoteAddress = clientAddress();
     const statuses: number[] = [];
-    for (let i = 0; i < 4; i++) statuses.push((await testApp.http.inject({ method: 'GET', url: '/v1/me', remoteAddress })).statusCode);
+    for (let i = 0; i < 4; i++) {
+      statuses.push(
+        (await testApp.http.inject({ method: 'GET', url: '/v1/me', remoteAddress })).statusCode,
+      );
+    }
 
     expect(statuses).toEqual([401, 401, 401, 429]);
     const limited = await testApp.http.inject({ method: 'GET', url: '/v1/me', remoteAddress });
@@ -51,15 +67,25 @@ describe('HTTP protections (e2e)', () => {
   it('never rate limits health checks, which load balancers call constantly', async () => {
     const remoteAddress = clientAddress();
     for (let i = 0; i < 6; i++) {
-      expect((await testApp.http.inject({ method: 'GET', url: '/healthz', remoteAddress })).statusCode).toBe(200);
-      expect((await testApp.http.inject({ method: 'GET', url: `/healthz?probe=${i}`, remoteAddress })).statusCode).toBe(200);
+      expect(
+        (await testApp.http.inject({ method: 'GET', url: '/healthz', remoteAddress })).statusCode,
+      ).toBe(200);
+      expect(
+        (await testApp.http.inject({ method: 'GET', url: `/healthz?probe=${i}`, remoteAddress }))
+          .statusCode,
+      ).toBe(200);
     }
   });
 
   it('never rate limits payment webhooks, which arrive from a few provider addresses at sale speed', async () => {
     const remoteAddress = clientAddress();
     for (let i = 0; i < 6; i++) {
-      const res = await testApp.http.inject({ method: 'POST', url: '/v1/webhooks/razorpay', payload: {}, remoteAddress });
+      const res = await testApp.http.inject({
+        method: 'POST',
+        url: '/v1/webhooks/razorpay',
+        payload: {},
+        remoteAddress,
+      });
       // No provider is configured here, so the route answers 404; what matters is that it is never 429.
       expect(res.statusCode).toBe(404);
     }
@@ -67,24 +93,43 @@ describe('HTTP protections (e2e)', () => {
 
   it("limits organizers' own webhook routes, which only share their address with the payment ones", async () => {
     const remoteAddress = clientAddress();
-    const ask = () => testApp.http.inject({ method: 'POST', url: '/v1/webhooks/0197b7a2-0000-7000-8000-000000000000/test', remoteAddress });
-    for (let i = 0; i < 3; i++) expect((await ask()).statusCode).toBe(401);
+    const ask = () =>
+      testApp.http.inject({
+        method: 'POST',
+        url: '/v1/webhooks/0197b7a2-0000-7000-8000-000000000000/test',
+        remoteAddress,
+      });
+    for (let i = 0; i < 3; i++) {
+      expect((await ask()).statusCode).toBe(401);
+    }
     expect((await ask()).statusCode).toBe(429);
   });
 
   it('counts all addresses of one IPv6 network as one client, and the next network as another', async () => {
-    for (const address of ['2001:db8:0:1::1', '2001:db8:0:1::2', '2001:db8:0:1:aaaa:bbbb:cccc:dddd']) expect(await statusFrom(address)).toBe(401);
+    for (const address of [
+      '2001:db8:0:1::1',
+      '2001:db8:0:1::2',
+      '2001:db8:0:1:aaaa:bbbb:cccc:dddd',
+    ]) {
+      expect(await statusFrom(address)).toBe(401);
+    }
     expect(await statusFrom('2001:db8:0:1::4')).toBe(429);
     expect(await statusFrom('2001:db8:0:2::1')).toBe(401);
   });
 
   it('counts an API key across all addresses it is used from, and does not slow another key of the same organization', async () => {
     const organizer = await createOrganizer(fromAnywhere);
-    for (let i = 0; i < 3; i++) expect((await askWithKey(organizer.apiKey, clientAddress())).statusCode).toBe(200);
+    for (let i = 0; i < 3; i++) {
+      expect((await askWithKey(organizer.apiKey, clientAddress())).statusCode).toBe(200);
+    }
 
     const refused = await askWithKey(organizer.apiKey, clientAddress());
     expect(refused.statusCode).toBe(429);
-    expect(refused.json()).toEqual({ statusCode: 429, code: 'rate_limited', message: expect.stringContaining('API key') });
+    expect(refused.json()).toEqual({
+      statusCode: 429,
+      code: 'rate_limited',
+      message: expect.stringContaining('API key'),
+    });
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
 
     expect((await askWithKey(await anotherKeyOf(organizer), clientAddress())).statusCode).toBe(200);
@@ -92,11 +137,23 @@ describe('HTTP protections (e2e)', () => {
 
   it('does not store a refusal: a change sent again with the same Idempotency-Key, as the SDK does, then runs', async () => {
     const { apiKey } = await createOrganizer(fromAnywhere);
-    const { keyId } = (await askWithKey(apiKey, clientAddress())).json<{ principal: { keyId: string } }>().principal;
-    for (let i = 0; i < 2; i++) await askWithKey(apiKey, clientAddress());
+    const { keyId } = (await askWithKey(apiKey, clientAddress())).json<{
+      principal: { keyId: string };
+    }>().principal;
+    for (let i = 0; i < 2; i++) {
+      await askWithKey(apiKey, clientAddress());
+    }
     const addVenue = async () => {
       const headers = { authorization: `Bearer ${apiKey}`, 'idempotency-key': 'venue-1' };
-      return (await testApp.http.inject({ method: 'POST', url: '/v1/venues', payload: standingClub(5), headers, remoteAddress: clientAddress() })).statusCode;
+      return (
+        await testApp.http.inject({
+          method: 'POST',
+          url: '/v1/venues',
+          payload: standingClub(5),
+          headers,
+          remoteAddress: clientAddress(),
+        })
+      ).statusCode;
     };
 
     expect(await addVenue()).toBe(429);
@@ -109,7 +166,9 @@ describe('HTTP protections (e2e)', () => {
     const keys = [organizer.apiKey, await anotherKeyOf(organizer)];
     const remoteAddress = clientAddress();
     const statuses: number[] = [];
-    for (let i = 0; i < 4; i++) statuses.push((await askWithKey(keys[i % 2] ?? '', remoteAddress)).statusCode);
+    for (let i = 0; i < 4; i++) {
+      statuses.push((await askWithKey(keys[i % 2] ?? '', remoteAddress)).statusCode);
+    }
 
     expect(statuses).toEqual([200, 200, 200, 429]);
   });
@@ -122,7 +181,9 @@ describe('HTTP protections (e2e)', () => {
     valkey.options.port = 1; // nothing listens there, so the client keeps trying to reconnect, as in an outage
     valkey.disconnect(true);
     try {
-      for (let i = 0; i < 6; i++) expect((await askWithKey(apiKey, remoteAddress)).statusCode).toBe(200);
+      for (let i = 0; i < 6; i++) {
+        expect((await askWithKey(apiKey, remoteAddress)).statusCode).toBe(200);
+      }
     } finally {
       valkey.options.port = port;
       valkey.disconnect();

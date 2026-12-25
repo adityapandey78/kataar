@@ -60,6 +60,9 @@ import { OpenApiController } from '@/openapi/openapi.controller.js';
     WishesModule,
     WorkflowsModule,
   ],
-  providers: [DomainErrorFilter, FailedQueryFilter].map((useClass) => ({ provide: APP_FILTER, useClass })),
+  providers: [DomainErrorFilter, FailedQueryFilter].map((useClass) => ({
+    provide: APP_FILTER,
+    useClass,
+  })),
 })
 export class AppModule {}

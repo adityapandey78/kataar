@@ -3,6 +3,8 @@ import { ForgotPasswordPage } from '@/modules/auth/pages/forgot-password-page';
 
 export const metadata: Metadata = { title: 'Forgot password' };
 
-export default function Page() {
+const Page = () => {
   return <ForgotPasswordPage />;
-}
+};
+
+export default Page;

@@ -8,17 +8,30 @@ const floor = { id: 'floor', kind: 'general_admission' as const };
 
 describe('places left in a section', () => {
   it('counts free seats once both the map and the live numbers are here', () => {
-    expect(placesLeft(stalls, { availability, rows, mapFailed: false, live: true })).toEqual({ left: 3, coming: false });
-    expect(placesLeft(floor, { availability, rows: undefined, mapFailed: false, live: true })).toEqual({ left: 40, coming: false });
+    expect(placesLeft(stalls, { availability, rows, mapFailed: false, live: true })).toEqual({
+      left: 3,
+      coming: false,
+    });
+    expect(
+      placesLeft(floor, { availability, rows: undefined, mapFailed: false, live: true }),
+    ).toEqual({ left: 40, coming: false });
   });
 
   it('is on its way while something is still loading', () => {
-    expect(placesLeft(floor, { availability: null, rows: undefined, mapFailed: false, live: null })).toEqual({ left: null, coming: true });
-    expect(placesLeft(stalls, { availability, rows: undefined, mapFailed: false, live: true })).toEqual({ left: null, coming: true });
+    expect(
+      placesLeft(floor, { availability: null, rows: undefined, mapFailed: false, live: null }),
+    ).toEqual({ left: null, coming: true });
+    expect(
+      placesLeft(stalls, { availability, rows: undefined, mapFailed: false, live: true }),
+    ).toEqual({ left: null, coming: true });
   });
 
   it('stops promising a number that does not come for now', () => {
-    expect(placesLeft(floor, { availability: null, rows: undefined, mapFailed: false, live: false })).toEqual({ left: null, coming: false });
-    expect(placesLeft(stalls, { availability, rows: undefined, mapFailed: true, live: true })).toEqual({ left: null, coming: false });
+    expect(
+      placesLeft(floor, { availability: null, rows: undefined, mapFailed: false, live: false }),
+    ).toEqual({ left: null, coming: false });
+    expect(
+      placesLeft(stalls, { availability, rows: undefined, mapFailed: true, live: true }),
+    ).toEqual({ left: null, coming: false });
   });
 });

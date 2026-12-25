@@ -37,4 +37,9 @@ const theme = create({
   inputBorderRadius: 6,
 });
 
-addons.setConfig({ theme, enableShortcuts: false, sidebar: { showRoots: false }, layoutCustomisations: { showPanel: () => false } });
+addons.setConfig({
+  theme,
+  enableShortcuts: false,
+  sidebar: { showRoots: false },
+  layoutCustomisations: { showPanel: () => false },
+});

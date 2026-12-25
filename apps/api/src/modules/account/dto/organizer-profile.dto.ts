@@ -1,5 +1,12 @@
 import { IsEmail, IsString, Length, Matches, MaxLength, ValidateIf } from 'class-validator';
-import { GSTIN_PATTERN, MAX_ADDRESS, MAX_LEGAL_NAME, MAX_PHONE, type OrganizerProfile, PHONE_PATTERN } from '@kataar/shared';
+import {
+  GSTIN_PATTERN,
+  MAX_ADDRESS,
+  MAX_LEGAL_NAME,
+  MAX_PHONE,
+  type OrganizerProfile,
+  PHONE_PATTERN,
+} from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 
 export class OrganizerProfileDto implements OrganizerProfile {

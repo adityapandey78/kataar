@@ -5,12 +5,27 @@ import { type Progress, sendFile } from '@/common/services/send-file';
 type Answer = { status: 'checking' | 'ready' | 'refused' };
 
 /** What a test decides about the way to the storage. */
-let request: { status: number; upload: { onprogress(event: { loaded: number; total: number }): void }; onload(): void; onerror(): void };
-function Request() {
-  const made = { status: 200, upload: { onprogress: () => {} }, onload: () => {}, onerror: () => {}, onabort: () => {}, open: () => {}, setRequestHeader: () => {}, send: () => {}, abort: () => made.onabort() };
+let request: {
+  status: number;
+  upload: { onprogress(event: { loaded: number; total: number }): void };
+  onload(): void;
+  onerror(): void;
+};
+const Request = () => {
+  const made = {
+    status: 200,
+    upload: { onprogress: () => {} },
+    onload: () => {},
+    onerror: () => {},
+    onabort: () => {},
+    open: () => {},
+    setRequestHeader: () => {},
+    send: () => {},
+    abort: () => made.onabort(),
+  };
   request = made;
   return made;
-}
+};
 
 const file = {} as File;
 const look = vi.fn<(id: string) => Promise<Answer>>();
@@ -21,7 +36,9 @@ const way = {
   sent,
   look,
   resultOf: ({ status }: Answer) => {
-    if (status === 'refused') throw new ApiError(422, 'refused', 'No.');
+    if (status === 'refused') {
+      throw new ApiError(422, 'refused', 'No.');
+    }
     return status === 'ready' ? 'the file' : null;
   },
   lookEveryMs: 1_000,
@@ -58,7 +75,11 @@ describe('sendFile', () => {
     request.onload();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await sending).toBe('the file');
-    expect(told).toEqual([{ step: 'sending', share: 0 }, { step: 'sending', share: 0.25 }, { step: 'checking' }]);
+    expect(told).toEqual([
+      { step: 'sending', share: 0 },
+      { step: 'sending', share: 0.25 },
+      { step: 'checking' },
+    ]);
   });
 
   it('goes on asking when the connection is gone for a moment, because the file is there', async () => {
@@ -71,7 +92,10 @@ describe('sendFile', () => {
   });
 
   it('says again that the file is there, instead of sending it again, until somebody hears it', async () => {
-    sent.mockRejectedValueOnce(new NoAnswer(true)).mockRejectedValueOnce(new ApiError(422, 'media.still_checking', 'Three are before it.')).mockResolvedValue({ status: 'ready' });
+    sent
+      .mockRejectedValueOnce(new NoAnswer(true))
+      .mockRejectedValueOnce(new ApiError(422, 'media.still_checking', 'Three are before it.'))
+      .mockResolvedValue({ status: 'ready' });
     const { sending, told } = start();
     await untilSent();
     request.onload();
@@ -90,7 +114,9 @@ describe('sendFile', () => {
     await vi.advanceTimersByTimeAsync(11_000);
     await expect(full.sending).rejects.toThrow('It takes too long.');
 
-    sent.mockReset().mockRejectedValue(new ApiError(422, 'greeting.event_over', 'This event is over.'));
+    sent
+      .mockReset()
+      .mockRejectedValue(new ApiError(422, 'greeting.event_over', 'This event is over.'));
     const over = start();
     await untilSent();
     request.onload();

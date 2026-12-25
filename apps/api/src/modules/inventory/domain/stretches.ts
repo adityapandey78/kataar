@@ -13,26 +13,34 @@ interface Stretch {
  * When an event sells something, by the batches of each of its ticket types. Each stretch begins where nothing was on sale, so
  * it is an opening of its own, for the waiting room too.
  */
-export function stretchesOf(salesOpenAt: Date | null, types: BatchTimes[][]): Stretch[] {
+export const stretchesOf = (salesOpenAt: Date | null, types: BatchTimes[][]): Stretch[] => {
   const opening = salesOpenAt?.getTime() ?? -Infinity;
-  const each = types.flatMap((batches) => (batches.length === 0 ? [{ from: opening, to: Infinity }] : ofBatches(opening, batches)));
+  const each = types.flatMap((batches) =>
+    batches.length === 0 ? [{ from: opening, to: Infinity }] : ofBatches(opening, batches),
+  );
   const joined: Stretch[] = [];
   for (const stretch of each.toSorted((a, b) => a.from - b.from)) {
     const last = joined.at(-1);
-    if (last && stretch.from <= last.to + SHORT_PAUSE_MS) last.to = Math.max(last.to, stretch.to);
-    else joined.push({ ...stretch });
+    if (last && stretch.from <= last.to + SHORT_PAUSE_MS) {
+      last.to = Math.max(last.to, stretch.to);
+    } else {
+      joined.push({ ...stretch });
+    }
   }
   return joined;
-}
+};
 
-function ofBatches(opening: number, batches: BatchTimes[]): Stretch[] {
+const ofBatches = (opening: number, batches: BatchTimes[]): Stretch[] => {
   let from = opening;
   return batches.flatMap(({ opensAt, endsAt, fullAt }) => {
-    const stretch = { from: Math.max(from, opensAt?.getTime() ?? from), to: Math.min(endsAt?.getTime() ?? Infinity, fullAt?.getTime() ?? Infinity) };
+    const stretch = {
+      from: Math.max(from, opensAt?.getTime() ?? from),
+      to: Math.min(endsAt?.getTime() ?? Infinity, fullAt?.getTime() ?? Infinity),
+    };
     from = Math.max(from, stretch.to);
     return stretch.to > stretch.from ? [stretch] : [];
   });
-}
+};
 
 export interface CountedBatch extends BatchTimes {
   /** Somebody holds tickets of it, which can come back. Asked only of one that is full. */
@@ -51,15 +59,24 @@ interface Opening {
  * tickets of a full batch it is not over, and whoever waits for them keeps their place. That ends one hold time before the next opening: the draw for
  * that one has to be made, and what is held now can be paid for until then.
  */
-export function openingAt(salesOpenAt: Date | null, types: CountedBatch[][], now: Date, holdMs: number): Opening {
+export const openingAt = (
+  salesOpenAt: Date | null,
+  types: CountedBatch[][],
+  now: Date,
+  holdMs: number,
+): Opening => {
   const next = openingOf(stretchesOf(salesOpenAt, types), now);
-  if (next.at === null || next.at.getTime() <= now.getTime() + holdMs) return next;
-  const withHeld = types.map((batches) => batches.map((batch) => (batch.isHeld ? { ...batch, fullAt: null } : batch)));
+  if (next.at === null || next.at.getTime() <= now.getTime() + holdMs) {
+    return next;
+  }
+  const withHeld = types.map((batches) =>
+    batches.map((batch) => (batch.isHeld ? { ...batch, fullAt: null } : batch)),
+  );
   return openingOf(stretchesOf(salesOpenAt, withHeld), now);
-}
+};
 
-function openingOf(all: Stretch[], now: Date): Opening {
+const openingOf = (all: Stretch[], now: Date): Opening => {
   const index = all.findIndex(({ to }) => to > now.getTime());
   const { from } = all[index]!; // the last batch of a type is never over
   return { at: from === -Infinity ? null : new Date(from), isFirst: index === 0 };
-}
+};

@@ -8,7 +8,7 @@ import { VisitFacts } from '@/modules/event/components/visit-facts';
 import { gatesOf } from '@/modules/event/helpers/know';
 
 /** What somebody would be sorry to learn only at the gate. */
-export function GoodToKnow({ event }: { event: Json<EventDetails> }) {
+export const GoodToKnow = ({ event }: { event: Json<EventDetails> }) => {
   const { minAge, languages, terms, venue } = event;
   const gates = gatesOf(event);
   // Where they meet is the first question about an outing, and the last about a concert
@@ -38,8 +38,17 @@ export function GoodToKnow({ event }: { event: Json<EventDetails> }) {
                 {gates.map((gate) => (
                   <li key={gate.id}>
                     <p className="font-bold break-words">{gate.name}</p>
-                    {(gate.lets || gate.note) && <p className="break-words text-mute">{[gate.lets, gate.note].filter(Boolean).join('. ')}</p>}
-                    {gate.coordinates && <MapsLink place={{ ...venue, coordinates: gate.coordinates }} of={gate.name} />}
+                    {(gate.lets || gate.note) && (
+                      <p className="break-words text-mute">
+                        {[gate.lets, gate.note].filter(Boolean).join('. ')}
+                      </p>
+                    )}
+                    {gate.coordinates && (
+                      <MapsLink
+                        place={{ ...venue, coordinates: gate.coordinates }}
+                        of={gate.name}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -51,4 +60,4 @@ export function GoodToKnow({ event }: { event: Json<EventDetails> }) {
       {terms && <About title="Terms" text={terms} />}
     </>
   );
-}
+};

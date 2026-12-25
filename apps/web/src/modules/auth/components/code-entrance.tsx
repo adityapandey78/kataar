@@ -9,7 +9,15 @@ import { NEW_CODE_SENT } from '@/modules/auth/helpers/says';
 import { sendCode, signInWithCode } from '@/modules/auth/services/auth-api';
 
 /** The page after a code was mailed. `onSignedIn` runs once the right one is typed. */
-export function CodeEntrance({ email, onSignedIn, onChangeEmail }: { email: string; onSignedIn(): unknown; onChangeEmail(): void }) {
+export const CodeEntrance = ({
+  email,
+  onSignedIn,
+  onChangeEmail,
+}: {
+  email: string;
+  onSignedIn(): unknown;
+  onChangeEmail(): void;
+}) => {
   const { busy, pressed, error, run } = useAction(explainAuth);
   const [resendIn, startResend] = useResendCountdown(true);
   return (
@@ -19,10 +27,18 @@ export function CodeEntrance({ email, onSignedIn, onChangeEmail }: { email: stri
         busy={busy}
         pressed={pressed}
         resendIn={resendIn}
-        onCode={(code) => void run(() => signInWithCode(email, code).then(() => email), LOGGED_IN, { leave: onSignedIn })}
-        onResend={() => void run(() => sendCode(email), NEW_CODE_SENT, { button: 'resend' }).then((sent) => sent && startResend())}
+        onCode={(code) =>
+          void run(() => signInWithCode(email, code).then(() => email), LOGGED_IN, {
+            leave: onSignedIn,
+          })
+        }
+        onResend={() =>
+          void run(() => sendCode(email), NEW_CODE_SENT, { button: 'resend' }).then(
+            (sent) => sent && startResend(),
+          )
+        }
         onChangeEmail={onChangeEmail}
       />
     </Entrance>
   );
-}
+};

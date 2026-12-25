@@ -8,12 +8,18 @@ import { apiUrl } from '@/common/services/api';
 const RETRY_MS = 3_000;
 
 /** Follows an event's live availability while `running`. `live` is null until the first answer. After a dropped connection the last state stays, with `live` false. */
-export function useLiveAvailability(storeSlug: string, eventId: string, running = true): { availability: AvailabilityState | null; live: boolean | null } {
+export const useLiveAvailability = (
+  storeSlug: string,
+  eventId: string,
+  running = true,
+): { availability: AvailabilityState | null; live: boolean | null } => {
   const [availability, setAvailability] = useState<AvailabilityState | null>(null);
   const [live, setLive] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      return;
+    }
     let source: EventSource;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const open = () => {
@@ -29,7 +35,9 @@ export function useLiveAvailability(storeSlug: string, eventId: string, running 
       source.addEventListener('error', () => {
         setLive(false);
         // The browser reconnects after a dropped connection, but gives up after an error answer (an instance full or restarting).
-        if (source.readyState === EventSource.CLOSED) retry = setTimeout(open, RETRY_MS + Math.random() * RETRY_MS);
+        if (source.readyState === EventSource.CLOSED) {
+          retry = setTimeout(open, RETRY_MS + Math.random() * RETRY_MS);
+        }
       });
     };
     open();
@@ -41,4 +49,4 @@ export function useLiveAvailability(storeSlug: string, eventId: string, running 
   }, [storeSlug, eventId, running]);
 
   return { availability, live };
-}
+};

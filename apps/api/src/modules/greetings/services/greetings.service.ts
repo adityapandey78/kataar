@@ -1,6 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
-import { type AuditAction, type Greeting, type GreetingState, MAX_GREETINGS, type NewGreeting } from '@kataar/shared';
+import {
+  type AuditAction,
+  type Greeting,
+  type GreetingState,
+  MAX_GREETINGS,
+  type NewGreeting,
+} from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import type { AuditActor } from '@/common/audit/audit.types.js';
@@ -8,14 +14,28 @@ import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
-import { eventGreetings, eventPeople, events, mediaFiles, videoFile } from '@/common/db/schema/index.js';
+import {
+  eventGreetings,
+  eventPeople,
+  events,
+  mediaFiles,
+  videoFile,
+} from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { ENV, type Env } from '@/config/env.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { assertCanChangeGreeting, assertTakesGreetings, hashOf, LINK_MS, linkOf, tokenFor, usesLinkUp } from '@/modules/greetings/domain/greeting-link.js';
+import {
+  assertCanChangeGreeting,
+  assertTakesGreetings,
+  hashOf,
+  LINK_MS,
+  linkOf,
+  tokenFor,
+  usesLinkUp,
+} from '@/modules/greetings/domain/greeting-link.js';
 import type { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 
@@ -41,7 +61,11 @@ export class GreetingsService {
   }
 
   /** A link for one performer. This answer is the only place it ever stands. */
-  async ask(principal: Principal, eventId: string, { performerId }: AskGreetingDto): Promise<NewGreeting> {
+  async ask(
+    principal: Principal,
+    eventId: string,
+    { performerId }: AskGreetingDto,
+  ): Promise<NewGreeting> {
     assertCan(principal, 'catalog.write');
     // Or somebody films a greeting for nothing
     await this.videos.assertOn();
@@ -51,26 +75,66 @@ export class GreetingsService {
     const greeting = await this.tenantDb.withTenant(orgId, async (tx) => {
       assertTakesGreetings(await eventBy(tx, eventId), now);
       await oneAtATime(tx, eventId);
-      const [person] = await tx.select({ performer: eventPeople.name }).from(eventPeople).where(and(eq(eventPeople.eventId, eventId), eq(eventPeople.id, performerId), eq(eventPeople.kind, 'performer')));
-      if (!person) throw new DomainError('greeting.not_on_stage', 'This performer is not on the event. Add them under "On stage" first.');
-      if ((await tx.$count(eventGreetings, eq(eventGreetings.eventId, eventId))) >= MAX_GREETINGS) {
-        throw new DomainError('greeting.too_many', `An event can have ${MAX_GREETINGS} greetings and open links. Take one away first.`);
+      const [person] = await tx
+        .select({ performer: eventPeople.name })
+        .from(eventPeople)
+        .where(
+          and(
+            eq(eventPeople.eventId, eventId),
+            eq(eventPeople.id, performerId),
+            eq(eventPeople.kind, 'performer'),
+          ),
+        );
+      if (!person) {
+        throw new DomainError(
+          'greeting.not_on_stage',
+          'This performer is not on the event. Add them under "On stage" first.',
+        );
       }
-      const { id } = oneRow(await tx.insert(eventGreetings).values({ orgId, eventId, personId: performerId, tokenHash: hashOf(token), linkExpiresAt: new Date(now.getTime() + LINK_MS), createdAt: now }).returning({ id: eventGreetings.id }));
+      if ((await tx.$count(eventGreetings, eq(eventGreetings.eventId, eventId))) >= MAX_GREETINGS) {
+        throw new DomainError(
+          'greeting.too_many',
+          `An event can have ${MAX_GREETINGS} greetings and open links. Take one away first.`,
+        );
+      }
+      const { id } = oneRow(
+        await tx
+          .insert(eventGreetings)
+          .values({
+            orgId,
+            eventId,
+            personId: performerId,
+            tokenHash: hashOf(token),
+            linkExpiresAt: new Date(now.getTime() + LINK_MS),
+            createdAt: now,
+          })
+          .returning({ id: eventGreetings.id }),
+      );
       await this.record(tx, principal, 'greeting.asked', id, person);
       return this.find(tx, id);
     });
     return { ...greeting, link: linkOf(this.env.WEB_URL, token) };
   }
 
-  async change(principal: Principal, id: string, { shown, onAllDates, words }: ChangeGreetingDto): Promise<Greeting> {
+  async change(
+    principal: Principal,
+    id: string,
+    { shown, onAllDates, words }: ChangeGreetingDto,
+  ): Promise<Greeting> {
     assertCan(principal, 'catalog.write');
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const { performer, eventId, fileId, shownAt } = await locked(tx, id);
       assertCanChangeGreeting(await eventBy(tx, eventId));
-      if (fileId === null) throw new DomainError('greeting.not_there', 'This greeting has not arrived yet.');
-      if (shown) await this.videos.take(tx, fileId);
-      await tx.update(eventGreetings).set({ shownAt: shown ? (shownAt ?? this.clock.now()) : null, onAllDates, words }).where(eq(eventGreetings.id, id));
+      if (fileId === null) {
+        throw new DomainError('greeting.not_there', 'This greeting has not arrived yet.');
+      }
+      if (shown) {
+        await this.videos.take(tx, fileId);
+      }
+      await tx
+        .update(eventGreetings)
+        .set({ shownAt: shown ? (shownAt ?? this.clock.now()) : null, onAllDates, words })
+        .where(eq(eventGreetings.id, id));
       await this.record(tx, principal, 'greeting.changed', id, { performer, shown });
       return this.find(tx, id);
     });
@@ -79,37 +143,83 @@ export class GreetingsService {
   /** The link ends, or the greeting that came through it is gone. */
   async remove(principal: Principal, id: string): Promise<void> {
     assertCan(principal, 'catalog.write');
-    await this.tenantDb.withTenant(principal.orgId, async (tx) => this.delete(tx, principal.orgId, auditActorFor(principal), await locked(tx, id)));
+    await this.tenantDb.withTenant(principal.orgId, async (tx) =>
+      this.delete(tx, principal.orgId, auditActorFor(principal), await locked(tx, id)),
+    );
   }
 
   /** Before these performers leave an event, and in that transaction. Their greetings go with them, and also their links. */
-  async leave(tx: Tx, principal: Principal, eventId: string, performerIds: string[]): Promise<void> {
+  async leave(
+    tx: Tx,
+    principal: Principal,
+    eventId: string,
+    performerIds: string[],
+  ): Promise<void> {
     // Whoever asks one of them for a greeting at this moment is first, or finds nobody
     await oneAtATime(tx, eventId);
-    const theirs = await lockedOnes(tx, and(eq(eventGreetings.eventId, eventId), inArray(eventGreetings.personId, performerIds)));
-    for (const one of theirs) await this.delete(tx, principal.orgId, auditActorFor(principal), one);
+    const theirs = await lockedOnes(
+      tx,
+      and(eq(eventGreetings.eventId, eventId), inArray(eventGreetings.personId, performerIds)),
+    );
+    for (const one of theirs) {
+      await this.delete(tx, principal.orgId, auditActorFor(principal), one);
+    }
   }
 
   /** What only Kataar does, from the operator's commands. The event says whose greeting it is. */
   async takeDown(eventId: string, id: string): Promise<void> {
-    const [event] = await this.tenantDb.asPublic((tx) => tx.select({ id: events.id, seriesId: events.seriesId, orgId: events.orgId }).from(events).where(eq(events.id, eventId)));
-    if (!event) throw new NotFoundException('No published event has this id');
+    const [event] = await this.tenantDb.asPublic((tx) =>
+      tx
+        .select({ id: events.id, seriesId: events.seriesId, orgId: events.orgId })
+        .from(events)
+        .where(eq(events.id, eventId)),
+    );
+    if (!event) {
+      throw new NotFoundException('No published event has this id');
+    }
     const { orgId } = event;
     await this.tenantDb.withTenant(orgId, async (tx) => {
       // An id of another event is a slip, and what it names stays
-      if ((await rows(tx).where(and(eq(eventGreetings.id, id), greetingsOf(tx, event)))).length === 0) throw new NotFoundException('This event has no such greeting');
+      if (
+        (await rows(tx).where(and(eq(eventGreetings.id, id), greetingsOf(tx, event)))).length === 0
+      ) {
+        throw new NotFoundException('This event has no such greeting');
+      }
       await this.delete(tx, orgId, { type: 'system' }, await locked(tx, id));
     });
   }
 
-  private async delete(tx: Tx, orgId: string, actor: AuditActor, { id, performer, fileId }: Locked): Promise<void> {
+  private async delete(
+    tx: Tx,
+    orgId: string,
+    actor: AuditActor,
+    { id, performer, fileId }: Locked,
+  ): Promise<void> {
     await tx.delete(eventGreetings).where(eq(eventGreetings.id, id));
-    if (fileId !== null) await this.videos.takeDown(tx, orgId, fileId);
-    await this.audit.record(tx, orgId, { actor, action: 'greeting.removed', target: { type: 'greeting', id }, metadata: { performer } });
+    if (fileId !== null) {
+      await this.videos.takeDown(tx, orgId, fileId);
+    }
+    await this.audit.record(tx, orgId, {
+      actor,
+      action: 'greeting.removed',
+      target: { type: 'greeting', id },
+      metadata: { performer },
+    });
   }
 
-  private record(tx: Tx, principal: Principal, action: AuditAction, id: string, metadata: Record<string, unknown>): Promise<void> {
-    return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'greeting', id }, metadata });
+  private record(
+    tx: Tx,
+    principal: Principal,
+    action: AuditAction,
+    id: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.record(tx, principal.orgId, {
+      actor: auditActorFor(principal),
+      action,
+      target: { type: 'greeting', id },
+      metadata,
+    });
   }
 
   private async find(tx: Tx, id: string): Promise<Greeting> {
@@ -118,31 +228,53 @@ export class GreetingsService {
 
   private told({ file, words, shownAt, linkExpiresAt, ...greeting }: Row): Greeting {
     const state = stateOf(file, shownAt);
-    return { ...greeting, state, linkExpiresAt: state === 'asked' ? linkExpiresAt : null, video: file?.status === 'ready' ? this.storage.shownVideo({ ...file, words }) : null };
+    return {
+      ...greeting,
+      state,
+      linkExpiresAt: state === 'asked' ? linkExpiresAt : null,
+      video: file?.status === 'ready' ? this.storage.shownVideo({ ...file, words }) : null,
+    };
   }
 }
 
-const eventColumns = { id: events.id, seriesId: events.seriesId, startsAt: events.startsAt, endsAt: events.endsAt, stoppedBecause: events.stoppedBecause, cancelledAt: events.cancelledAt };
+const eventColumns = {
+  id: events.id,
+  seriesId: events.seriesId,
+  startsAt: events.startsAt,
+  endsAt: events.endsAt,
+  stoppedBecause: events.stoppedBecause,
+  cancelledAt: events.cancelledAt,
+};
 
-async function eventBy(tx: Tx, id: string) {
+const eventBy = async (tx: Tx, id: string) => {
   const [event] = await tx.select(eventColumns).from(events).where(eq(events.id, id));
-  if (!event) throw new NotFoundException('Event not found');
+  if (!event) {
+    throw new NotFoundException('Event not found');
+  }
   return event;
-}
+};
 
 /** So that of a performer who sends and an organizer who takes back, one waits for the other. One that is deleted meanwhile is not among them. */
-function lockedOnes(tx: Tx, which: SQL | undefined) {
+const lockedOnes = (tx: Tx, which: SQL | undefined) => {
   const { id, eventId, fileId, shownAt } = eventGreetings;
-  return tx.select({ id, performer: eventPeople.name, eventId, fileId, shownAt }).from(eventGreetings).innerJoin(eventPeople, isFrom).where(which).orderBy(asc(id)).for('update', { of: eventGreetings });
-}
+  return tx
+    .select({ id, performer: eventPeople.name, eventId, fileId, shownAt })
+    .from(eventGreetings)
+    .innerJoin(eventPeople, isFrom)
+    .where(which)
+    .orderBy(asc(id))
+    .for('update', { of: eventGreetings });
+};
 
 type Locked = Awaited<ReturnType<typeof lockedOnes>>[number];
 
-async function locked(tx: Tx, id: string): Promise<Locked> {
+const locked = async (tx: Tx, id: string): Promise<Locked> => {
   const [greeting] = await lockedOnes(tx, eq(eventGreetings.id, id));
-  if (!greeting) throw new NotFoundException('Greeting not found');
+  if (!greeting) {
+    throw new NotFoundException('Greeting not found');
+  }
   return greeting;
-}
+};
 
 type Row = Awaited<ReturnType<typeof rows>>[number];
 const rows = (tx: Tx) =>
@@ -163,9 +295,11 @@ const rows = (tx: Tx) =>
     .leftJoin(mediaFiles, eq(mediaFiles.id, eventGreetings.fileId))
     .$dynamic();
 
-function stateOf(file: Row['file'], shownAt: Date | null): GreetingState {
+const stateOf = (file: Row['file'], shownAt: Date | null): GreetingState => {
   // Without a file, or after one that was refused, the link still waits
-  if (file === null) return 'asked';
+  if (file === null) {
+    return 'asked';
+  }
   switch (file.status) {
     case 'waiting':
     case 'removed':
@@ -177,4 +311,4 @@ function stateOf(file: Row['file'], shownAt: Date | null): GreetingState {
     case 'ready':
       return shownAt === null ? 'arrived' : 'shown';
   }
-}
+};

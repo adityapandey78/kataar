@@ -16,19 +16,31 @@ declare global {
 const PLACES = 120;
 const UPCOMING = '**/v1/events?when=upcoming*';
 interface UpcomingShows {
-  shows: { capacity: number; available: number; sold: number; held: number; soldLastHour: number }[];
+  shows: {
+    capacity: number;
+    available: number;
+    sold: number;
+    held: number;
+    soldLastHour: number;
+  }[];
 }
 /** The one event is selling, and this much of it. */
 const selling = (page: Page, sold: number) =>
-  rewrite<UpcomingShows>(page, UPCOMING, ({ shows: [show], ...rest }) => ({ ...rest, shows: [{ ...show, sold, held: 0, available: show!.capacity - sold, soldLastHour: 3 }] }));
+  rewrite<UpcomingShows>(page, UPCOMING, ({ shows: [show], ...rest }) => ({
+    ...rest,
+    shows: [{ ...show, sold, held: 0, available: show!.capacity - sold, soldLastHour: 3 }],
+  }));
 
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard' });
 const alerts = (page: Page) => page.getByRole('main').getByRole('alert');
 
-test('without a connection the dashboard keeps its bar and the name of the page, and can try again', async ({ page }) => {
+test('without a connection the dashboard keeps its bar and the name of the page, and can try again', async ({
+  page,
+}) => {
   await openDashboard(page, await showOnSale(), '/orders');
   await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
-  const top = async () => Math.round((await page.getByRole('heading', { level: 1, name: 'Orders' }).boundingBox())!.y);
+  const top = async () =>
+    Math.round((await page.getByRole('heading', { level: 1, name: 'Orders' }).boundingBox())!.y);
   const before = await top();
 
   await page.route(`${API_URL}/**`, (route) => route.abort());
@@ -46,23 +58,31 @@ test('without a connection the dashboard keeps its bar and the name of the page,
 test('an address that leads nowhere, and a page that breaks, keep the bar', async ({ page }) => {
   const show = await showOnSale();
   await openDashboard(page, show, '/nowhere/at-all');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find this page' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'We could not find this page' }),
+  ).toBeVisible();
   await expect(bar(page)).toBeVisible();
   await page.getByRole('link', { name: 'Back to today' }).click();
   await expect(page).toHaveURL('/dashboard');
 
   await page.goto(`/dashboard/shows/${randomUUID()}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find this event' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'We could not find this event' }),
+  ).toBeVisible();
 
   // An answer this page cannot draw
   await rewrite<object>(page, '**/v1/money', (money) => ({ ...money, totals: null }));
   await page.goto('/dashboard/money');
-  await expect(page.getByRole('heading', { level: 1, name: 'This page did not load' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This page did not load' }),
+  ).toBeVisible();
   await expect(bar(page)).toBeVisible();
 });
 
 test.describe('Today', () => {
-  test('says once that there is no connection, and names a part that failed alone', async ({ page }) => {
+  test('says once that there is no connection, and names a part that failed alone', async ({
+    page,
+  }) => {
     const show = await showOnSale();
     await openDashboard(page, show);
     const event = page.getByRole('link', { name: new RegExp(show.name) }).first();
@@ -72,7 +92,9 @@ test.describe('Today', () => {
     await page.route(others, (route) => route.abort());
     await page.reload();
     await expect(alerts(page)).toHaveCount(1);
-    await expect(alerts(page)).toContainText(/^Your next events, .+ and .+ did not load\. We could not reach Kataar/);
+    await expect(alerts(page)).toContainText(
+      /^Your next events, .+ and .+ did not load\. We could not reach Kataar/,
+    );
     await page.unroute(others);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(event).toBeVisible();
@@ -86,9 +108,13 @@ test.describe('Today', () => {
   });
 
   for (const sold of [0, 12]) {
-    test(`stands still when the answers arrive, with ${sold} sold in the last hour`, async ({ page }) => {
+    test(`stands still when the answers arrive, with ${sold} sold in the last hour`, async ({
+      page,
+    }) => {
       const show = await showOnSale();
-      if (sold > 0) await selling(page, sold);
+      if (sold > 0) {
+        await selling(page, sold);
+      }
       await openDashboard(page, show);
       const open = page.getByRole('link', { name: new RegExp(show.name) }).first();
       await expect(open).toBeVisible();
@@ -97,7 +123,9 @@ test.describe('Today', () => {
       await page.addInitScript(() => {
         window.shifted = 0;
         new PerformanceObserver((list) => {
-          for (const shift of list.getEntries()) window.shifted += (shift as PerformanceEntry & { value: number }).value;
+          for (const shift of list.getEntries()) {
+            window.shifted += (shift as PerformanceEntry & { value: number }).value;
+          }
         }).observe({ type: 'layout-shift', buffered: true });
       });
       await page.reload();
@@ -122,7 +150,9 @@ test.describe('Today', () => {
   });
 });
 
-test('an event has its poster before anything is known about it, and a way out when it does not load', async ({ page }) => {
+test('an event has its poster before anything is known about it, and a way out when it does not load', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
@@ -153,7 +183,10 @@ const SALES = '**/v1/events/*/sales';
 test('an event stands still while people start and stop paying', async ({ page }) => {
   const show = await showOnSale();
   let held = 0;
-  await rewrite<OneEvent>(page, SALES, (sales) => ({ ...sales, show: { ...sales.show, held, available: sales.show.capacity - held } }));
+  await rewrite<OneEvent>(page, SALES, (sales) => ({
+    ...sales,
+    show: { ...sales.show, held, available: sales.show.capacity - held },
+  }));
   await openDashboard(page, show, `/shows/${show.eventId}`);
   const below = page.getByRole('heading', { name: 'By section' });
   const paying = page.getByText('2 being paid for', { exact: true });
@@ -172,14 +205,28 @@ test('an event stands still while people start and stop paying', async ({ page }
 
 test('a full house and an event that is over say what that means', async ({ page }) => {
   const show = await showOnSale();
-  await rewrite<OneEvent>(page, SALES, (sales) => ({ ...sales, show: { ...sales.show, sold: PLACES, held: 0, available: 0 } }));
+  await rewrite<OneEvent>(page, SALES, (sales) => ({
+    ...sales,
+    show: { ...sales.show, sold: PLACES, held: 0, available: 0 },
+  }));
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(page.getByText(`All ${PLACES} places have an owner.`)).toBeVisible();
 
   // The page asks every few seconds, and an answer may be on its way right now
   await page.unrouteAll({ behavior: 'wait' });
-  const money = { currency: 'INR', salesMinor: 250_000, refundedMinor: 0, feeMinor: 5_000, gstMinor: 900, yoursMinor: 244_100 };
-  await rewrite<OneEvent>(page, SALES, (sales) => ({ ...sales, now: '2030-01-16T14:30:00.000Z', money }));
+  const money = {
+    currency: 'INR',
+    salesMinor: 250_000,
+    refundedMinor: 0,
+    feeMinor: 5_000,
+    gstMinor: 900,
+    yoursMinor: 244_100,
+  };
+  await rewrite<OneEvent>(page, SALES, (sales) => ({
+    ...sales,
+    now: '2030-01-16T14:30:00.000Z',
+    money,
+  }));
   await page.reload();
   // It started on the 15th, and money leaves two days after that
   await expect(page.getByText('The money can leave from Thu 17 Jan.')).toBeVisible();

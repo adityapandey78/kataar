@@ -11,12 +11,21 @@ import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { showState } from '@/common/helpers/show-state';
 import type { Show } from '@/common/services/sales';
 
-const LINE = 'grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 py-5 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem] lg:gap-x-7';
+const LINE =
+  'grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 py-5 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem] lg:gap-x-7';
 const NAME = 'display block text-[1.625rem] !leading-[1.02] lg:text-[1.875rem]';
 const HOUSE = 'block h-6 max-lg:col-span-3 lg:h-7';
 
 /** One show in a list: its poster, its house, and what it has brought in for those who may know. */
-export function ShowRow({ show, now, action }: { show: Show; now: string; /** What can be done with it from here, beside the way to its page. */ action?: ReactNode }) {
+export const ShowRow = ({
+  show,
+  now,
+  action,
+}: {
+  show: Show;
+  now: string;
+  /** What can be done with it from here, beside the way to its page. */ action?: ReactNode;
+}) => {
   const { id, name, poster, venue, capacity, sold, held, sales, status } = show;
   return (
     <li className={action ? 'flex items-center gap-x-1 lg:gap-x-4' : undefined}>
@@ -36,23 +45,29 @@ export function ShowRow({ show, now, action }: { show: Show; now: string; /** Wh
         <span className="max-lg:contents">
           <HouseLine show={show} most={60} className={HOUSE} />
           <span className="figures flex max-lg:col-span-2 max-lg:-mt-1 max-lg:self-start lg:mt-2 flex-wrap gap-x-5 font-semibold">
-            <span>{status === 'draft' ? `${formatCount(capacity)} places` : `${formatCount(sold)} of ${formatCount(capacity)} sold`}</span>
+            <span>
+              {status === 'draft'
+                ? `${formatCount(capacity)} places`
+                : `${formatCount(sold)} of ${formatCount(capacity)} sold`}
+            </span>
             {held > 0 && <span className="text-rani">{formatCount(held)} being paid for</span>}
           </span>
         </span>
         <span className="figures flex flex-col items-end gap-1 text-right max-lg:-mt-1 max-lg:self-start">
           <ShowLabel show={show} now={now} />
           <OnExplore show={show} now={now} />
-          {sales && sales.grossMinor > 0 && <span className="text-mute">{formatMoney(sales.grossMinor, sales.currency)}</span>}
+          {sales && sales.grossMinor > 0 && (
+            <span className="text-mute">{formatMoney(sales.grossMinor, sales.currency)}</span>
+          )}
         </span>
       </Link>
       {action}
     </li>
   );
-}
+};
 
 /** Where strangers stand with an event that is still to come. What needs its organizer is in amber. */
-function OnExplore({ show, now }: { show: Show; now: string }) {
+const OnExplore = ({ show, now }: { show: Show; now: string }) => {
   switch (showState(show, now)) {
     case 'draft':
     case 'cancelled':
@@ -62,12 +77,26 @@ function OnExplore({ show, now }: { show: Show; now: string }) {
       return null;
     default: {
       const { state } = show.explore;
-      return <span className={state === 'taken_off' || state === 'not_yet' ? 'font-semibold text-alert' : 'text-mute'}>{EXPLORE_WORDS[state]}</span>;
+      return (
+        <span
+          className={
+            state === 'taken_off' || state === 'not_yet' ? 'font-semibold text-alert' : 'text-mute'
+          }
+        >
+          {EXPLORE_WORDS[state]}
+        </span>
+      );
     }
   }
-}
+};
 
-const EXPLORE_WORDS: Readonly<Record<ExploreState, string>> = { shown: 'On Explore', off: 'By link only', waiting: 'Being checked', not_yet: 'Answer our email', taken_off: 'Off Explore' };
+const EXPLORE_WORDS: Readonly<Record<ExploreState, string>> = {
+  shown: 'On Explore',
+  off: 'By link only',
+  waiting: 'Being checked',
+  not_yet: 'Answer our email',
+  taken_off: 'Off Explore',
+};
 
 const NAMES = ['8em', '5.5em', '7em', '4.5em'];
 

@@ -8,8 +8,12 @@ interface Shelves {
   closed: ListedEvent[];
 }
 
-export function shelvesOf(events: ListedEvent[]): Shelves {
+export const shelvesOf = (events: ListedEvent[]): Shelves => {
   const onSale = events.filter(({ status }) => status === 'on_sale');
   const lead = leadOf(onSale);
-  return { lead, more: onSale.filter((event) => event !== lead), closed: events.filter(({ status }) => status === 'closed') };
-}
+  return {
+    lead,
+    more: onSale.filter((event) => event !== lead),
+    closed: events.filter(({ status }) => status === 'closed'),
+  };
+};

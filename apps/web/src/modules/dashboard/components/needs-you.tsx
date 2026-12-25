@@ -21,39 +21,77 @@ interface Props {
 }
 
 /** Everything that waits for a person, each with the one thing that settles it. Nothing at all when nothing waits. */
-export function NeedsYou({ refused, drafts, upcoming: ahead, invitations, now }: Props) {
+export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }: Props) => {
   const { account } = useAccount();
-  const until = useCallback((iso: string) => formatWhen(iso, account.preferences), [account.preferences]);
+  const until = useCallback(
+    (iso: string) => formatWhen(iso, account.preferences),
+    [account.preferences],
+  );
   // Nothing is left to settle with one that is cancelled
   const upcoming = ahead.filter(({ cancelledAt }) => cancelledAt === null);
   const stopped = upcoming.filter(({ stoppedBecause }) => stoppedBecause !== null);
-  const takenOff = upcoming.filter(({ stoppedBecause, explore }) => stoppedBecause === null && explore.state === 'taken_off');
+  const takenOff = upcoming.filter(
+    ({ stoppedBecause, explore }) => stoppedBecause === null && explore.state === 'taken_off',
+  );
   // One answer for all their events
   const notYet = upcoming.find(({ explore }) => explore.state === 'not_yet');
-  const count = refused.length + stopped.length + takenOff.length + (notYet ? 1 : 0) + drafts.length + invitations.length;
-  if (count === 0) return null;
+  const count =
+    refused.length +
+    stopped.length +
+    takenOff.length +
+    (notYet ? 1 : 0) +
+    drafts.length +
+    invitations.length;
+  if (count === 0) {
+    return null;
+  }
   return (
-    <Panel title="Needs you" icon={<Alert className="size-6 text-alert" />} aside={<span className="font-bold text-alert">{count}</span>}>
+    <Panel
+      title="Needs you"
+      icon={<Alert className="size-6 text-alert" />}
+      aside={<span className="font-bold text-alert">{count}</span>}
+    >
       <Rows>
         {refused.map(({ id, buyer, totalMinor, bookingFeeMinor, currency, event }) => (
           <Row
             key={id}
-            title={<span className="text-alert">{`${formatMoney(totalMinor + bookingFeeMinor, currency)} did not reach ${buyer?.email ?? 'the buyer'}`}</span>}
+            title={
+              <span className="text-alert">{`${formatMoney(totalMinor + bookingFeeMinor, currency)} did not reach ${buyer?.email ?? 'the buyer'}`}</span>
+            }
             detail={`The refund for ${event.name} was refused.`}
             action={
-              <ActionLink href={`/dashboard/orders/${id}`} aria-label={`Open the order of ${buyer?.email ?? 'the buyer'}`}>
+              <ActionLink
+                href={`/dashboard/orders/${id}`}
+                aria-label={`Open the order of ${buyer?.email ?? 'the buyer'}`}
+              >
                 Open order
               </ActionLink>
             }
           />
         ))}
         {stopped.map(({ id, name, stoppedBecause }) => (
-          <Row key={id} title={`Sales of ${name} are stopped by Kataar`} detail={stoppedBecause} action={<OpenEvent id={id} name={name} />} />
+          <Row
+            key={id}
+            title={`Sales of ${name} are stopped by Kataar`}
+            detail={stoppedBecause}
+            action={<OpenEvent id={id} name={name} />}
+          />
         ))}
         {takenOff.map(({ id, name, explore }) => (
-          <Row key={id} title={`${name} is off Explore`} detail={explore.reason} action={<OpenEvent id={id} name={name} />} />
+          <Row
+            key={id}
+            title={`${name} is off Explore`}
+            detail={explore.reason}
+            action={<OpenEvent id={id} name={name} />}
+          />
         ))}
-        {notYet && <Row title="Your store is not on Explore yet" detail={`${notYet.explore.reason ?? ''} Answer our email once that is done.`.trim()} action={<ActionLink href="/dashboard/settings">Open settings</ActionLink>} />}
+        {notYet && (
+          <Row
+            title="Your store is not on Explore yet"
+            detail={`${notYet.explore.reason ?? ''} Answer our email once that is done.`.trim()}
+            action={<ActionLink href="/dashboard/settings">Open settings</ActionLink>}
+          />
+        )}
         {drafts.map(({ id, name, venue, ...times }) => (
           <Row
             key={id}
@@ -63,12 +101,17 @@ export function NeedsYou({ refused, drafts, upcoming: ahead, invitations, now }:
           />
         ))}
         {invitations.map(({ id, email, role, expiresAt }) => (
-          <Row key={id} title={`${email} has not joined yet`} detail={`${ROLES[role].name}. The invitation ends ${until(expiresAt)}.`} action={<ActionLink href="/dashboard/team">Open team</ActionLink>} />
+          <Row
+            key={id}
+            title={`${email} has not joined yet`}
+            detail={`${ROLES[role].name}. The invitation ends ${until(expiresAt)}.`}
+            action={<ActionLink href="/dashboard/team">Open team</ActionLink>}
+          />
         ))}
       </Rows>
     </Panel>
   );
-}
+};
 
 const OpenEvent = ({ id, name }: { id: string; name: string }) => (
   <ActionLink href={`/dashboard/shows/${id}`} aria-label={`Open ${name}`}>

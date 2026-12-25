@@ -8,7 +8,11 @@ import { bookings, capacityOf, events, holds, venues } from '@/common/db/schema/
  * Places that are sold, or held at this moment, by event. An event without any is not in it.
  * It reads every hold that an event ever had: 0.15 s for one of 50,000 places (`docs/benchmarks/phase-6.5.md`), so many who ask share one count.
  */
-export async function takenPlaces(tx: Tx, eventIds: string[], now: Date): Promise<Map<string, number>> {
+export const takenPlaces = async (
+  tx: Tx,
+  eventIds: string[],
+  now: Date,
+): Promise<Map<string, number>> => {
   const counts = await tx
     .select({ eventId: holds.eventId, tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number) })
     .from(holds)
@@ -16,7 +20,7 @@ export async function takenPlaces(tx: Tx, eventIds: string[], now: Date): Promis
     .where(sql`${inArray(holds.eventId, eventIds)} and ${or(stands, waiting(now))}`)
     .groupBy(holds.eventId);
   return new Map(counts.map(({ eventId, tickets }) => [eventId, tickets]));
-}
+};
 
 export interface Vacancy {
   isOver: boolean;
@@ -27,8 +31,14 @@ export interface Vacancy {
 }
 
 /** Events as somebody sees them who waits for places. A draft is not in it, nor what is not there. In the transaction of their organization. */
-export async function vacanciesOf(tx: Tx, eventIds: string[], now: Date): Promise<Map<string, Vacancy>> {
-  if (eventIds.length === 0) return new Map();
+export const vacanciesOf = async (
+  tx: Tx,
+  eventIds: string[],
+  now: Date,
+): Promise<Map<string, Vacancy>> => {
+  if (eventIds.length === 0) {
+    return new Map();
+  }
   const found = await tx
     .select({
       id: events.id,
@@ -42,5 +52,14 @@ export async function vacanciesOf(tx: Tx, eventIds: string[], now: Date): Promis
     .innerJoin(venues, eq(venues.id, events.venueId))
     .where(and(inArray(events.id, eventIds), ne(events.status, 'draft')));
   const taken = await takenPlaces(tx, eventIds, now);
-  return new Map(found.map(({ id, opens, capacity, ...event }) => [id, { ...event, isSelling: event.isSelling && opens === null, free: capacity - (taken.get(id) ?? 0) }]));
-}
+  return new Map(
+    found.map(({ id, opens, capacity, ...event }) => [
+      id,
+      {
+        ...event,
+        isSelling: event.isSelling && opens === null,
+        free: capacity - (taken.get(id) ?? 0),
+      },
+    ]),
+  );
+};

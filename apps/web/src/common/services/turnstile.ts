@@ -20,18 +20,30 @@ declare global {
  * Cloudflare's check, in `container`. Most people never see it; `onAsk` is called when it wants something of this one. The container
  * has to be laid out from the start, since the check measures itself. `signal` takes it away again.
  */
-export async function solveTurnstile({ siteKey, script }: CheckNeeded, container: HTMLElement, onAsk: () => void, signal: AbortSignal): Promise<string> {
+export const solveTurnstile = async (
+  { siteKey, script }: CheckNeeded,
+  container: HTMLElement,
+  onAsk: () => void,
+  signal: AbortSignal,
+): Promise<string> => {
   let widget: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise<string>((resolve, reject) => {
       const fail = () => reject(checkFailed());
-      timer = setTimeout(() => reject(window.turnstile ? checkFailed() : checkBlocked()), GIVE_UP_MS);
+      timer = setTimeout(
+        () => reject(window.turnstile ? checkFailed() : checkBlocked()),
+        GIVE_UP_MS,
+      );
       signal.addEventListener('abort', fail);
       const render = () => {
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
         // Loaded, and still nothing there: something else has answered in its place
-        if (!window.turnstile) return reject(checkBlocked());
+        if (!window.turnstile) {
+          return reject(checkBlocked());
+        }
         widget = window.turnstile.render(container, {
           sitekey: siteKey,
           appearance: 'interaction-only',
@@ -59,6 +71,8 @@ export async function solveTurnstile({ siteKey, script }: CheckNeeded, container
     });
   } finally {
     clearTimeout(timer);
-    if (widget) window.turnstile?.remove(widget);
+    if (widget) {
+      window.turnstile?.remove(widget);
+    }
   }
-}
+};

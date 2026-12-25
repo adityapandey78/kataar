@@ -15,7 +15,10 @@ export class VenuesController {
   constructor(private readonly venues: VenuesService) {}
 
   @Post()
-  create(@CurrentPrincipal() principal: Principal, @Body() body: CreateVenueDto): Promise<VenueDetails> {
+  create(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: CreateVenueDto,
+  ): Promise<VenueDetails> {
     return this.venues.create(principal, body);
   }
 
@@ -25,18 +28,29 @@ export class VenuesController {
   }
 
   @Get(':id')
-  get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<VenueDetails> {
+  get(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<VenueDetails> {
     return this.venues.get(principal.orgId, id);
   }
 
   @Put(':id/map')
-  changeMap(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeMapDto): Promise<VenueDetails> {
+  changeMap(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+    @Body() body: ChangeMapDto,
+  ): Promise<VenueDetails> {
     return this.venues.changeMap(principal, id, body);
   }
 
   /** The address, the point on the map and the gates. */
   @Put(':id/place')
-  changePlace(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangePlaceDto): Promise<VenueDetails> {
+  changePlace(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+    @Body() body: ChangePlaceDto,
+  ): Promise<VenueDetails> {
     return this.venues.changePlace(principal, id, body);
   }
 }

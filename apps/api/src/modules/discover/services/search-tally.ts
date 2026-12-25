@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { desc, eq, gte, lt, sql, sum } from 'drizzle-orm';
 import { indiaDay } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -47,17 +53,24 @@ export class SearchTally implements OnModuleInit, OnApplicationShutdown {
 
   note(search: SearchKept, found: number): void {
     this.asked++;
-    if (found > 0) return;
+    if (found > 0) {
+      return;
+    }
     this.foundNothing++;
     const key = keyOf(search);
     const before = this.empty.get(key);
-    if (before) before.times++;
-    else if (this.empty.size < MOST_AT_ONCE) this.empty.set(key, { ...search, times: 1 });
+    if (before) {
+      before.times++;
+    } else if (this.empty.size < MOST_AT_ONCE) {
+      this.empty.set(key, { ...search, times: 1 });
+    }
   }
 
   /** Adds what was counted since the last time to the day. It is a count and no promise, so a failure loses it and stops nobody. */
   async write(): Promise<void> {
-    if (this.asked === 0) return;
+    if (this.asked === 0) {
+      return;
+    }
     const { asked, foundNothing } = this;
     // In one order, so that two processes never wait for each other
     const empty = [...this.empty].toSorted(([a], [b]) => (a < b ? -1 : 1));
@@ -68,21 +81,51 @@ export class SearchTally implements OnModuleInit, OnApplicationShutdown {
       await this.db
         .insert(searchDays)
         .values({ day, asked, foundNothing })
-        .onConflictDoUpdate({ target: searchDays.day, set: { asked: sql`${searchDays.asked} + excluded.asked`, foundNothing: sql`${searchDays.foundNothing} + excluded.found_nothing` } });
-      if (empty.length === 0) return;
-      const today = new Set((await this.db.select({ words: emptySearches.words, city: emptySearches.city, kind: emptySearches.kind }).from(emptySearches).where(eq(emptySearches.day, day))).map(keyOf));
+        .onConflictDoUpdate({
+          target: searchDays.day,
+          set: {
+            asked: sql`${searchDays.asked} + excluded.asked`,
+            foundNothing: sql`${searchDays.foundNothing} + excluded.found_nothing`,
+          },
+        });
+      if (empty.length === 0) {
+        return;
+      }
+      const today = new Set(
+        (
+          await this.db
+            .select({
+              words: emptySearches.words,
+              city: emptySearches.city,
+              kind: emptySearches.kind,
+            })
+            .from(emptySearches)
+            .where(eq(emptySearches.day, day))
+        ).map(keyOf),
+      );
       // On a full day what is there already goes on counting, or whoever fills the table in the morning would decide what we read
       let room = MOST_A_DAY - today.size;
-      const kept = empty.filter(([key]) => today.has(key) || room-- > 0).map(([, search]) => ({ day, ...search }));
-      if (kept.length === 0) return;
+      const kept = empty
+        .filter(([key]) => today.has(key) || room-- > 0)
+        .map(([, search]) => ({ day, ...search }));
+      if (kept.length === 0) {
+        return;
+      }
       await this.db
         .insert(emptySearches)
         .values(kept)
-        .onConflictDoUpdate({ target: [emptySearches.day, emptySearches.words, emptySearches.city, emptySearches.kind], set: { times: sql`${emptySearches.times} + excluded.times` } });
+        .onConflictDoUpdate({
+          target: [emptySearches.day, emptySearches.words, emptySearches.city, emptySearches.kind],
+          set: { times: sql`${emptySearches.times} + excluded.times` },
+        });
     });
-    if (this.cleanedOn === day) return;
+    if (this.cleanedOn === day) {
+      return;
+    }
     await this.orElse('Old searches were not deleted', async () => {
-      await this.db.delete(emptySearches).where(lt(emptySearches.day, indiaDay(new Date(this.clock.now().getTime() - KEPT_MS))));
+      await this.db
+        .delete(emptySearches)
+        .where(lt(emptySearches.day, indiaDay(new Date(this.clock.now().getTime() - KEPT_MS))));
       this.cleanedOn = day;
     });
   }
@@ -100,10 +143,21 @@ export class SearchTally implements OnModuleInit, OnApplicationShutdown {
   /** For Kataar's own eyes. */
   async since(moment: Date): Promise<SearchReport> {
     const day = indiaDay(moment);
-    const [all] = await this.db.select({ asked: sum(searchDays.asked).mapWith(Number), foundNothing: sum(searchDays.foundNothing).mapWith(Number) }).from(searchDays).where(gte(searchDays.day, day));
+    const [all] = await this.db
+      .select({
+        asked: sum(searchDays.asked).mapWith(Number),
+        foundNothing: sum(searchDays.foundNothing).mapWith(Number),
+      })
+      .from(searchDays)
+      .where(gte(searchDays.day, day));
     const times = sum(emptySearches.times).mapWith(Number);
     const missing = await this.db
-      .select({ words: emptySearches.words, city: emptySearches.city, kind: emptySearches.kind, times })
+      .select({
+        words: emptySearches.words,
+        city: emptySearches.city,
+        kind: emptySearches.kind,
+        times,
+      })
       .from(emptySearches)
       .where(gte(emptySearches.day, day))
       .groupBy(emptySearches.words, emptySearches.city, emptySearches.kind)

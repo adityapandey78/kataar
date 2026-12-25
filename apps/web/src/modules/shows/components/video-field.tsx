@@ -17,7 +17,7 @@ interface Props {
 }
 
 /** The one video of an event, and what is said in it. */
-export function VideoField({ video, words, upload, onChange }: Props) {
+export const VideoField = ({ video, words, upload, onChange }: Props) => {
   const offerUndo = useUndoOffer();
   return (
     <div className="grid min-w-0 gap-4">
@@ -27,7 +27,10 @@ export function VideoField({ video, words, upload, onChange }: Props) {
         types={VIDEO_TYPES}
         hint={`${VIDEO_LIMITS}. Last year's evening, or a trailer. It never plays by itself.`}
         upload={upload}
-        doing={{ sending: 'Sending your video', checking: 'Being prepared. This takes a minute or two' }}
+        doing={{
+          sending: 'Sending your video',
+          checking: 'Being prepared. This takes a minute or two',
+        }}
       />
       {video && (
         <>
@@ -56,4 +59,4 @@ export function VideoField({ video, words, upload, onChange }: Props) {
       )}
     </div>
   );
-}
+};

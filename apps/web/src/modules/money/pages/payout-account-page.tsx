@@ -15,15 +15,39 @@ import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { BankFields, WhoFields } from '@/modules/money/components/payee-fields';
-import { bankOf, bankProblems, EMPTY_BANK, EMPTY_PAYEE, payeeOf, payeeProblems, type Problems } from '@/modules/money/helpers/payee-form';
-import { changeSays, type NotTaken, PAYOUTS, setUpSays, whyNotChanged, whyNotSent } from '@/modules/money/helpers/says';
-import { type Account, changeBank, payoutsQuestion, setUpPayouts } from '@/modules/money/services/payouts-api';
+import {
+  bankOf,
+  bankProblems,
+  EMPTY_BANK,
+  EMPTY_PAYEE,
+  payeeOf,
+  payeeProblems,
+  type Problems,
+} from '@/modules/money/helpers/payee-form';
+import {
+  changeSays,
+  type NotTaken,
+  PAYOUTS,
+  setUpSays,
+  whyNotChanged,
+  whyNotSent,
+} from '@/modules/money/helpers/says';
+import {
+  type Account,
+  changeBank,
+  payoutsQuestion,
+  setUpPayouts,
+} from '@/modules/money/services/payouts-api';
 
-export function PayoutAccountPage() {
-  return useAccount().can('payout_account.manage') ? <Setup /> : <NoAccess cannot="set up payouts" who="Only an owner can." />;
-}
+export const PayoutAccountPage = () => {
+  return useAccount().can('payout_account.manage') ? (
+    <Setup />
+  ) : (
+    <NoAccess cannot="set up payouts" who="Only an owner can." />
+  );
+};
 
-function Setup() {
+const Setup = () => {
   const { data, error, reload } = useAnswer(payoutsQuestion, { fresh: true });
   return (
     <Page>
@@ -38,10 +62,10 @@ function Setup() {
       {data && (data.account ? <ChangeBank account={data.account} /> : <NewPayee />)}
     </Page>
   );
-}
+};
 
 /** What was typed, and what is wrong with it once someone tried to send it. */
-function useForm<T extends object>(empty: T, check: (form: T) => Problems<T>) {
+const useForm = <T extends object>(empty: T, check: (form: T) => Problems<T>) => {
   const [form, setForm] = useState(empty);
   const [tried, setTried] = useState(false);
   const problems = tried ? check(form) : {};
@@ -53,24 +77,37 @@ function useForm<T extends object>(empty: T, check: (form: T) => Problems<T>) {
     ready: (element: HTMLFormElement) => {
       setTried(true);
       const fine = Object.keys(check(form)).length === 0;
-      if (!fine) setTimeout(() => element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      if (!fine) {
+        setTimeout(() => element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      }
       return fine;
     },
   };
-}
+};
 
-function NewPayee() {
+const NewPayee = () => {
   const router = useRouter();
   const { form, problems, change, ready } = useForm(EMPTY_PAYEE, payeeProblems);
   const { busy, failure, run } = useAction();
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (ready(event.currentTarget)) void run(() => setUpPayouts(payeeOf(form)), setUpSays, { leave: () => router.replace(`${PAYOUTS}?saved=new`) });
+    if (ready(event.currentTarget)) {
+      void run(() => setUpPayouts(payeeOf(form)), setUpSays, {
+        leave: () => router.replace(`${PAYOUTS}?saved=new`),
+      });
+    }
   };
   return (
-    <Form onSubmit={submit} button="Send to Razorpay" busy={busy} problem={failure === null ? null : whyNotSent(failure)}>
+    <Form
+      onSubmit={submit}
+      button="Send to Razorpay"
+      busy={busy}
+      problem={failure === null ? null : whyNotSent(failure)}
+    >
       <p className="text-lg">
-        Razorpay pays you, so it needs to know who you are. <strong>We pass your PAN and account number on to Razorpay and do not keep them.</strong> We keep the account holder&apos;s name and the last 4 digits.
+        Razorpay pays you, so it needs to know who you are.{' '}
+        <strong>We pass your PAN and account number on to Razorpay and do not keep them.</strong> We
+        keep the account holder&apos;s name and the last 4 digits.
       </p>
       <Panel title="Who you are">
         <div className="grid gap-5 border-t border-line pt-5">
@@ -84,24 +121,30 @@ function NewPayee() {
       </Panel>
     </Form>
   );
-}
+};
 
-function ChangeBank({ account: { accountLast4, status } }: { account: Account }) {
+const ChangeBank = ({ account: { accountLast4, status } }: { account: Account }) => {
   const router = useRouter();
   const { form, problems, change, ready } = useForm(EMPTY_BANK, bankProblems);
   const { busy, failure, run, clearError } = useAction();
   const [asking, setAsking] = useState(false);
   const save = async () => {
     const says = changeSays(bankOf(form).accountNumber.slice(-4), accountLast4);
-    const changed = await run(() => changeBank(bankOf(form)), says, { leave: () => router.replace(`${PAYOUTS}?saved=changed`) });
-    if (!changed) setAsking(false); // what has to be corrected lies behind the question
+    const changed = await run(() => changeBank(bankOf(form)), says, {
+      leave: () => router.replace(`${PAYOUTS}?saved=changed`),
+    });
+    if (!changed) {
+      setAsking(false);
+    } // what has to be corrected lies behind the question
   };
   return (
     <Form
       onSubmit={(event) => {
         event.preventDefault();
         clearError();
-        if (ready(event.currentTarget)) setAsking(true);
+        if (ready(event.currentTarget)) {
+          setAsking(true);
+        }
       }}
       button="Change bank account"
       busy={busy}
@@ -110,7 +153,8 @@ function ChangeBank({ account: { accountLast4, status } }: { account: Account })
       <p className="text-lg">The account ending {accountLast4} stays in use until you save.</p>
       {status === 'needs_attention' && (
         <Notice tone="careful" title="Are your bank details right already?">
-          Then the trouble is with your PAN or legal name. They cannot be changed here yet. Your money waits, and stays yours.
+          Then the trouble is with your PAN or legal name. They cannot be changed here yet. Your
+          money waits, and stays yours.
         </Notice>
       )}
       <div className="grid gap-5">
@@ -128,15 +172,31 @@ function ChangeBank({ account: { accountLast4, status } }: { account: Account })
       />
     </Form>
   );
-}
+};
 
-function Form({ onSubmit, button, busy, problem, children }: { onSubmit(event: SubmitEvent<HTMLFormElement>): void; button: string; busy: boolean; problem: NotTaken | null; children: ReactNode }) {
+const Form = ({
+  onSubmit,
+  button,
+  busy,
+  problem,
+  children,
+}: {
+  onSubmit(event: SubmitEvent<HTMLFormElement>): void;
+  button: string;
+  busy: boolean;
+  problem: NotTaken | null;
+  children: ReactNode;
+}) => {
   return (
     <form noValidate autoComplete="off" onSubmit={onSubmit} className="grid max-w-xl gap-10">
       {children}
       <div className="grid gap-4">
         {problem && (
-          <Notice tone="failed" title={problem.title} action={problem.look && <ButtonLink href={PAYOUTS}>Open Payouts</ButtonLink>}>
+          <Notice
+            tone="failed"
+            title={problem.title}
+            action={problem.look && <ButtonLink href={PAYOUTS}>Open Payouts</ButtonLink>}
+          >
             {problem.text}
           </Notice>
         )}
@@ -146,8 +206,11 @@ function Form({ onSubmit, button, busy, problem, children }: { onSubmit(event: S
           </Button>
           <ActionLink href={PAYOUTS}>Not now</ActionLink>
         </div>
-        <p className="text-[0.9375rem] text-mute">Every owner gets an email about this, and no payout leaves for {PAYOUT_COOLING_HOURS} hours.</p>
+        <p className="text-[0.9375rem] text-mute">
+          Every owner gets an email about this, and no payout leaves for {PAYOUT_COOLING_HOURS}{' '}
+          hours.
+        </p>
       </div>
     </form>
   );
-}
+};

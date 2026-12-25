@@ -19,7 +19,7 @@ const LINK = 'block py-1.5 leading-snug text-mute hover:text-ink';
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 
 /** The public API: how to start, then every call, from the description the API itself gives. */
-export function DocsPage({ document, apiUrl }: { document: ApiDocument; apiUrl: string }) {
+export const DocsPage = ({ document, apiUrl }: { document: ApiDocument; apiUrl: string }) => {
   const groups = groupCalls(document);
   const { schemas } = document.components;
   const webhook = document.webhooks.booking.post;
@@ -27,7 +27,10 @@ export function DocsPage({ document, apiUrl }: { document: ApiDocument; apiUrl: 
   const problem = schemas.Problem;
   return (
     <div className="mx-auto max-w-[84rem] px-5 pt-24 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16 lg:px-10 lg:pt-32">
-      <nav aria-label="On this page" className="top-8 mb-12 self-start max-lg:hidden lg:sticky lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto">
+      <nav
+        aria-label="On this page"
+        className="top-8 mb-12 self-start max-lg:hidden lg:sticky lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto"
+      >
         <ul className="mb-6">
           {START.map(({ id, name }) => (
             <li key={id}>
@@ -55,54 +58,108 @@ export function DocsPage({ document, apiUrl }: { document: ApiDocument; apiUrl: 
 
       <div className="min-w-0 [&_p]:max-w-[42rem]">
         <h1 className="display text-[clamp(3rem,14vw,4rem)] lg:text-[5rem]">Kataar API</h1>
-        <p className="mt-5 text-xl text-mute">Sell tickets from your own software: a till, a website or a partner. Everything here works on your organization and on nobody else&apos;s.</p>
+        <p className="mt-5 text-xl text-mute">
+          Sell tickets from your own software: a till, a website or a partner. Everything here works
+          on your organization and on nobody else&apos;s.
+        </p>
 
         <section id="start" className="mt-14 scroll-mt-8">
           <h2 className={HEADING}>Start</h2>
           <p>
-            An owner or admin makes an API key under <TextLink href="/dashboard/settings/developers">Settings, Developers</TextLink>. Send it with every request. Keep it on a server: whoever has it can sell and refund for you.
+            An owner or admin makes an API key under{' '}
+            <TextLink href="/dashboard/settings/developers">Settings, Developers</TextLink>. Send it
+            with every request. Keep it on a server: whoever has it can sell and refund for you.
           </p>
           <Code label="A first request">{`curl ${apiUrl}/v1/events \\
   -H "Authorization: Bearer $KATAAR_API_KEY"`}</Code>
-          <p>A sale has two steps. Hold the seats, which nobody else can take while you do the rest. Then confirm the hold when you took the money yourself, or start a checkout to have Kataar take it.</p>
+          <p>
+            A sale has two steps. Hold the seats, which nobody else can take while you do the rest.
+            Then confirm the hold when you took the money yourself, or start a checkout to have
+            Kataar take it.
+          </p>
           <Code label="Holding two standing places">{`curl ${apiUrl}/v1/events/$EVENT_ID/holds \\
   -H "Authorization: Bearer $KATAAR_API_KEY" \\
   -H "Idempotency-Key: till-7-sale-1042" \\
   -H "Content-Type: application/json" \\
   -d '{ "generalAdmission": [{ "sectionId": "'$SECTION_ID'", "quantity": 2 }] }'`}</Code>
           <p>
-            The whole description is also there <a href={`${apiUrl}/v1/openapi.json`} className="font-semibold underline decoration-2 underline-offset-4">as OpenAPI 3.1</a>, for tools that read it.
+            The whole description is also there{' '}
+            <a
+              href={`${apiUrl}/v1/openapi.json`}
+              className="font-semibold underline decoration-2 underline-offset-4"
+            >
+              as OpenAPI 3.1
+            </a>
+            , for tools that read it.
           </p>
         </section>
 
         <section id="errors" className="mt-14 scroll-mt-8">
           <h2 className={HEADING}>Errors</h2>
-          <p>A 4xx status is a refusal. The answer says why, and when a rule was broken it has a code that does not change, such as hold.sold_out. Decide by the code, not by the message.</p>
-          <p className="mt-3">429 means too many requests: wait for as many seconds as the Retry-After header says. After a 5xx status, or no answer at all, you cannot know whether it worked: send the same request again with the same key, as below.</p>
-          {problem && <div className="mt-4"><Fields title="What an error holds" lines={fieldLines(problem, schemas)} /></div>}
+          <p>
+            A 4xx status is a refusal. The answer says why, and when a rule was broken it has a code
+            that does not change, such as hold.sold_out. Decide by the code, not by the message.
+          </p>
+          <p className="mt-3">
+            429 means too many requests: wait for as many seconds as the Retry-After header says.
+            After a 5xx status, or no answer at all, you cannot know whether it worked: send the
+            same request again with the same key, as below.
+          </p>
+          {problem && (
+            <div className="mt-4">
+              <Fields title="What an error holds" lines={fieldLines(problem, schemas)} />
+            </div>
+          )}
         </section>
 
         <section id="twice" className="mt-14 scroll-mt-8">
           <h2 className={HEADING}>Never twice</h2>
-          <p>When an answer gets lost you cannot know whether the tickets were sold. So give every change a key of your own in the Idempotency-Key header, such as your sale number. Sent again with the same key within 24 hours, it does nothing new and gets the first answer. If the first is still running you get 409 with the code idempotency.in_progress: ask again a moment later.</p>
+          <p>
+            When an answer gets lost you cannot know whether the tickets were sold. So give every
+            change a key of your own in the Idempotency-Key header, such as your sale number. Sent
+            again with the same key within 24 hours, it does nothing new and gets the first answer.
+            If the first is still running you get 409 with the code idempotency.in_progress: ask
+            again a moment later.
+          </p>
         </section>
 
         <section id="lists" className="mt-14 scroll-mt-8">
           <h2 className={HEADING}>Lists, money and time</h2>
-          <p>Long lists come in pages of 50. Send nextCursor back as cursor for the next one, until it is null.</p>
-          <p className="mt-3">Money is a whole number in the smallest unit of its currency: 250000 is ₹2,500. Times are ISO 8601.</p>
+          <p>
+            Long lists come in pages of 50. Send nextCursor back as cursor for the next one, until
+            it is null.
+          </p>
+          <p className="mt-3">
+            Money is a whole number in the smallest unit of its currency: 250000 is ₹2,500. Times
+            are ISO 8601.
+          </p>
         </section>
 
         <section id="webhooks" className="mt-14 scroll-mt-8">
           <h2 className={HEADING}>Webhooks</h2>
           <p>
-            Add an address under <TextLink href="/dashboard/settings/developers">Settings, Developers</TextLink>, and we post to it the moment something is booked or cancelled. Answer with any 2xx status within ten seconds. Otherwise we try again, for {WEBHOOK_RETRY_DAYS} days.
+            Add an address under{' '}
+            <TextLink href="/dashboard/settings/developers">Settings, Developers</TextLink>, and we
+            post to it the moment something is booked or cancelled. Answer with any 2xx status
+            within ten seconds. Otherwise we try again, for {WEBHOOK_RETRY_DAYS} days.
           </p>
-          <p className="mt-3">Messages can arrive twice or in another order, so remember the id of each one.</p>
-          {message && <div className="mt-4"><Fields title="What a message holds" lines={fieldLines(message, schemas)} /></div>}
+          <p className="mt-3">
+            Messages can arrive twice or in another order, so remember the id of each one.
+          </p>
+          {message && (
+            <div className="mt-4">
+              <Fields title="What a message holds" lines={fieldLines(message, schemas)} />
+            </div>
+          )}
           <p className="mt-6">
             Check the signature before you believe a message. It follows{' '}
-            <a href="https://www.standardwebhooks.com" className="font-semibold underline decoration-2 underline-offset-4">Standard Webhooks</a>, which has ready-made checks for most languages. By hand, in Node:
+            <a
+              href="https://www.standardwebhooks.com"
+              className="font-semibold underline decoration-2 underline-offset-4"
+            >
+              Standard Webhooks
+            </a>
+            , which has ready-made checks for most languages. By hand, in Node:
           </p>
           <Code label="Checking a signature">{`const { 'webhook-id': id, 'webhook-timestamp': time, 'webhook-signature': signatures } = request.headers;
 const key = Buffer.from(secret.replace('whsec_', ''), 'base64');
@@ -129,4 +186,4 @@ if (!signed || !recent) return response.status(400).end();`}</Code>
       </div>
     </div>
   );
-}
+};

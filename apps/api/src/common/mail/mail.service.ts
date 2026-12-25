@@ -34,7 +34,12 @@ export class MailService {
 }
 
 /** A mail server that turns somebody away names them, and every error ends in a log. Its number is enough to know why. */
-function withoutAddress(error: unknown): unknown {
+const withoutAddress = (error: unknown): unknown => {
   const { command, responseCode } = error as { command?: string; responseCode?: number };
-  return responseCode === undefined ? error : Object.assign(new Error(`The mail server answered ${responseCode} to ${command}`), { command, responseCode });
-}
+  return responseCode === undefined
+    ? error
+    : Object.assign(new Error(`The mail server answered ${responseCode} to ${command}`), {
+        command,
+        responseCode,
+      });
+};

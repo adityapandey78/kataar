@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { between, fit, keepInside, MAX_SCALE, toMap, toScreen, zoomAt } from '@/common/helpers/camera';
+import {
+  between,
+  fit,
+  keepInside,
+  MAX_SCALE,
+  toMap,
+  toScreen,
+  zoomAt,
+} from '@/common/helpers/camera';
 
 const view = { width: 400, height: 300 };
 const box = { left: -100, top: -50, right: 100, bottom: 50 };
@@ -22,7 +30,11 @@ describe('camera', () => {
   });
 
   it('cannot be lost: no further out than the venue, no closer than a seat, not past the edge', () => {
-    expect(keepInside({ x: 90, y: 40, scale: 0.1 }, whole, box)).toEqual({ x: 0, y: 0, scale: whole.scale });
+    expect(keepInside({ x: 90, y: 40, scale: 0.1 }, whole, box)).toEqual({
+      x: 0,
+      y: 0,
+      scale: whole.scale,
+    });
     expect(keepInside({ x: 0, y: 0, scale: 999 }, whole, box).scale).toBe(MAX_SCALE);
     const far = keepInside({ x: 5_000, y: -5_000, scale: 20 }, whole, box);
     expect(far.x).toBeGreaterThan(80);

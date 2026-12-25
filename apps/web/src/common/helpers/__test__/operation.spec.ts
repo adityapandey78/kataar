@@ -6,7 +6,10 @@ import { ApiError, messageOf, NoAnswer } from '@/common/services/api';
 
 vi.mock('@/common/helpers/sound');
 
-const SAYS: Says<number> = { done: (kept) => ({ words: `Held: ${kept} tickets`, mark: 'safe' }), failed: 'Nothing is held yet' };
+const SAYS: Says<number> = {
+  done: (kept) => ({ words: `Held: ${kept} tickets`, mark: 'safe' }),
+  failed: 'Nothing is held yet',
+};
 const about = {};
 const said = () => allToasts().map(({ tone, words, mark }) => ({ tone, words, mark }));
 
@@ -33,20 +36,37 @@ describe('what is said after an operation', () => {
   });
 
   it('claims neither when no answer came, or the server broke', () => {
-    for (const error of [new NoAnswer(true), new ApiError(500, null, ''), new ApiError(0, null, '')]) {
+    for (const error of [
+      new NoAnswer(true),
+      new ApiError(500, null, ''),
+      new ApiError(0, null, ''),
+    ]) {
       announceFailed(about, SAYS, error);
-      expect(said()).toEqual([{ tone: 'failed', words: 'We could not tell whether it worked', mark: undefined }]);
+      expect(said()).toEqual([
+        { tone: 'failed', words: 'We could not tell whether it worked', mark: undefined },
+      ]);
     }
-    const unsure = { words: 'We could not tell if your tickets are held', reason: 'Press Hold tickets again.' };
+    const unsure = {
+      words: 'We could not tell if your tickets are held',
+      reason: 'Press Hold tickets again.',
+    };
     announceFailed(about, { ...SAYS, unsure }, new NoAnswer(true));
     expect(said()[0]!.words).toBe(unsure.words);
     expect(reasonFor(new NoAnswer(true), { ...SAYS, unsure }, messageOf)).toBe(unsure.reason);
-    expect(reasonFor(new ApiError(409, 'x', 'Taken.'), { ...SAYS, unsure }, messageOf)).toBe('Taken.');
+    expect(reasonFor(new ApiError(409, 'x', 'Taken.'), { ...SAYS, unsure }, messageOf)).toBe(
+      'Taken.',
+    );
   });
 
   it('takes back what failed once the same has worked, also when it was tried on another page', () => {
-    const unsure = { words: 'We could not tell if your tickets are held', reason: 'Press Hold tickets again.' };
-    for (const error of [new ApiError(409, 'hold.seat_taken', 'Someone took it.'), new NoAnswer(true)]) {
+    const unsure = {
+      words: 'We could not tell if your tickets are held',
+      reason: 'Press Hold tickets again.',
+    };
+    for (const error of [
+      new ApiError(409, 'hold.seat_taken', 'Someone took it.'),
+      new NoAnswer(true),
+    ]) {
       announceFailed({}, { ...SAYS, unsure }, error);
       toastFailed('Not saved: your name');
       announceDone({}, { ...SAYS, unsure }, 2);
@@ -56,14 +76,24 @@ describe('what is said after an operation', () => {
   });
 
   it('keeps what failed for one person when the same button works for another', () => {
-    const remove = (name: string): Says => ({ done: `Removed: ${name}`, failed: `Still on the team: ${name}` });
+    const remove = (name: string): Says => ({
+      done: `Removed: ${name}`,
+      failed: `Still on the team: ${name}`,
+    });
     announceFailed(about, remove('Farah'), new ApiError(409, 'x', ''));
     announceDone(about, remove('Joseph'), undefined);
-    expect(said().map(({ words }) => words)).toEqual(['Removed: Joseph', 'Still on the team: Farah']);
+    expect(said().map(({ words }) => words)).toEqual([
+      'Removed: Joseph',
+      'Still on the team: Farah',
+    ]);
   });
 
   it('says only the last thing about one operation, whichever way it went before', () => {
-    const says: Says = { done: 'Saved', failed: 'Not saved', unsure: { words: 'We could not tell', reason: '' } };
+    const says: Says = {
+      done: 'Saved',
+      failed: 'Not saved',
+      unsure: { words: 'We could not tell', reason: '' },
+    };
     announceFailed({}, says, new NoAnswer(true));
     announceFailed({}, says, new ApiError(409, 'x', ''));
     expect(said().map(({ words }) => words)).toEqual(['Not saved']);
@@ -77,7 +107,9 @@ describe('what is said after an operation', () => {
   });
 
   it('is silent about a typing mistake or a change of mind, which the field answers', () => {
-    for (const code of ['INVALID_OTP', 'INVALID_PASSWORD', 'AUTH_CANCELLED']) announceFailed(about, SAYS, new ApiError(400, code, ''));
+    for (const code of ['INVALID_OTP', 'INVALID_PASSWORD', 'AUTH_CANCELLED']) {
+      announceFailed(about, SAYS, new ApiError(400, code, ''));
+    }
     expect(said()).toEqual([]);
   });
 });

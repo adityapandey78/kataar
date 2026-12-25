@@ -11,10 +11,39 @@ import type { EventScreenProps, OpenSection } from '@/modules/event/types';
 import { SeatGrid } from '@/modules/event/components/seat-grid';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
 
-type Props = Pick<EventScreenProps, 'event' | 'signedOut' | 'mapError' | 'onRetryMap' | 'availability' | 'selection' | 'quantities' | 'busy' | 'error' | 'live' | 'room' | 'now' | 'onOpenSection' | 'onToggleSeat' | 'onHold'> & { openSection: OpenSection };
+type Props = Pick<
+  EventScreenProps,
+  | 'event'
+  | 'signedOut'
+  | 'mapError'
+  | 'onRetryMap'
+  | 'availability'
+  | 'selection'
+  | 'quantities'
+  | 'busy'
+  | 'error'
+  | 'live'
+  | 'room'
+  | 'now'
+  | 'onOpenSection'
+  | 'onToggleSeat'
+  | 'onHold'
+> & { openSection: OpenSection };
 
-export function SeatSheet(props: Props) {
-  const { event, mapError, onRetryMap, openSection, availability, selection, busy, error, live, onOpenSection, onToggleSeat } = props;
+export const SeatSheet = (props: Props) => {
+  const {
+    event,
+    mapError,
+    onRetryMap,
+    openSection,
+    availability,
+    selection,
+    busy,
+    error,
+    live,
+    onOpenSection,
+    onToggleSeat,
+  } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const section = event.sections.find((candidate) => candidate.id === openSection.id);
   const left = availability[openSection.id]?.left ?? null;
@@ -25,13 +54,22 @@ export function SeatSheet(props: Props) {
     dialog.current?.showModal();
   }, []);
 
-  if (!section) return null;
+  if (!section) {
+    return null;
+  }
   return (
     <dialog
       ref={dialog}
       aria-labelledby="sheet-title"
       // The same colour as on the map
-      style={event.hasMap ? ({ '--seat': priceColours(event.sections)[section.id], '--seat-ink': '#1a1420' } as CSSProperties) : undefined}
+      style={
+        event.hasMap
+          ? ({
+              '--seat': priceColours(event.sections)[section.id],
+              '--seat-ink': '#1a1420',
+            } as CSSProperties)
+          : undefined
+      }
       onCancel={(cancel) => {
         cancel.preventDefault();
         onOpenSection(null);
@@ -55,7 +93,14 @@ export function SeatSheet(props: Props) {
       </header>
       {/* A new section is a new grid: scroll position and focus start over */}
       {openSection.rows ? (
-        <SeatGrid key={openSection.id} rows={openSection.rows} section={openSection} name={section.name} full={full} onToggle={onToggleSeat} />
+        <SeatGrid
+          key={openSection.id}
+          rows={openSection.rows}
+          section={openSection}
+          name={section.name}
+          full={full}
+          onToggle={onToggleSeat}
+        />
       ) : (
         <div className="relative min-h-0 grow border-t border-line bg-[#0d0b0f] px-5 py-6 lg:px-10">
           <Waiting what="the seats" error={mapError} onRetry={onRetryMap} box="dark" />
@@ -68,10 +113,24 @@ export function SeatSheet(props: Props) {
           </div>
         )}
         <output className="block px-2 text-[0.9375rem] font-semibold text-ink">
-          {full && <span className="mb-3 block">{limitInWords(event.maxTicketsPerHold, Object.values(props.quantities).some((quantity) => quantity > 0))}</span>}
+          {full && (
+            <span className="mb-3 block">
+              {limitInWords(
+                event.maxTicketsPerHold,
+                Object.values(props.quantities).some((quantity) => quantity > 0),
+              )}
+            </span>
+          )}
         </output>
-        <SelectionBar selection={selection} signedOut={props.signedOut} busy={busy} onHold={props.onHold} room={props.room} now={props.now} />
+        <SelectionBar
+          selection={selection}
+          signedOut={props.signedOut}
+          busy={busy}
+          onHold={props.onHold}
+          room={props.room}
+          now={props.now}
+        />
       </footer>
     </dialog>
   );
-}
+};

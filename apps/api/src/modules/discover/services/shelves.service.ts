@@ -1,6 +1,31 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, gte, inArray, isNotNull, lt, lte, not, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
-import { cityNamed, type DiscoveredEvent, EVENTS_FOR_CHOICE, EVENTS_FOR_TOOLS, indiaDay, MOST_OF_CITY, MOST_OF_ORGANIZER, type Shelves, startOfIndiaDay, TELLING_DESCRIPTION, weekendOf } from '@kataar/shared';
+import {
+  and,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  not,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from 'drizzle-orm';
+import {
+  cityNamed,
+  type DiscoveredEvent,
+  EVENTS_FOR_CHOICE,
+  EVENTS_FOR_TOOLS,
+  indiaDay,
+  MOST_OF_CITY,
+  MOST_OF_ORGANIZER,
+  type Shelves,
+  startOfIndiaDay,
+  TELLING_DESCRIPTION,
+  weekendOf,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
@@ -10,7 +35,15 @@ import { MediaStorage } from '@/common/storage/media-storage.js';
 import { type Candidate, onShelf } from '@/modules/discover/domain/shelf.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
 import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
-import { cityKey, countOfSeries, firstOnSale, isOn, listed, nthOfSeries, seriesKey } from '@/modules/discover/helpers/listed.js';
+import {
+  cityKey,
+  countOfSeries,
+  firstOnSale,
+  isOn,
+  listed,
+  nthOfSeries,
+  seriesKey,
+} from '@/modules/discover/helpers/listed.js';
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 
@@ -50,23 +83,56 @@ export class ShelvesService {
 
     const { answer, counted } = await this.chosenDates.of(
       (soldOut) => this.find(now, days, here, soldOut),
-      ({ weekend, picked, fresh, elsewhere }) => [...new Map([...weekend, ...picked, ...fresh, ...elsewhere].map((row) => [row.id, row])).values()],
+      ({ weekend, picked, fresh, elsewhere }) => [
+        ...new Map(
+          [...weekend, ...picked, ...fresh, ...elsewhere].map((row) => [row.id, row]),
+        ).values(),
+      ],
     );
     const { all, ofWeekend, weekend, picked, fresh, elsewhere } = answer;
     const choosy = all >= EVENTS_FOR_CHOICE;
-    const asCandidate = (row: Row) => ({ ...row, hasPlaces: counted.get(row.id)!.left !== 'none' }) satisfies Candidate;
-    const cards = (chosen: Row[]): DiscoveredEvent[] => chosen.map((row) => asCard(row, counted.get(row.id)!, this.storage));
+    const asCandidate = (row: Row) =>
+      ({ ...row, hasPlaces: counted.get(row.id)!.left !== 'none' }) satisfies Candidate;
+    const cards = (chosen: Row[]): DiscoveredEvent[] =>
+      chosen.map((row) => asCard(row, counted.get(row.id)!, this.storage));
 
     const dayOf = ({ startsAt }: Row) => indiaDay(startsAt);
-    const atWeekend = onShelf<Row & Candidate>(weekend.map(asCandidate), { most: days.length * OF_EACH_DAY, choosy, parts: { of: dayOf, most: OF_EACH_DAY } });
+    const atWeekend = onShelf<Row & Candidate>(weekend.map(asCandidate), {
+      most: days.length * OF_EACH_DAY,
+      choosy,
+      parts: { of: dayOf, most: OF_EACH_DAY },
+    });
     // Also what stands under the weekend: that somebody chose it is news about it
     const byHand = onShelf(picked.map(asCandidate), { most: IN_A_ROW, choosy: false });
     const above = new Set([...atWeekend, ...byHand].map(keyOf));
     return {
-      weekend: atWeekend.length === 0 ? null : { days: [...Map.groupBy(atWeekend, dayOf)].map(([day, theirs]) => ({ day, events: cards(theirs) })), events: ofWeekend },
+      weekend:
+        atWeekend.length === 0
+          ? null
+          : {
+              days: [...Map.groupBy(atWeekend, dayOf)].map(([day, theirs]) => ({
+                day,
+                events: cards(theirs),
+              })),
+              events: ofWeekend,
+            },
       picked: cards(byHand),
-      fresh: cards(onShelf(fresh.filter((row) => !above.has(keyOf(row))).map(asCandidate), { most: IN_A_ROW, choosy })),
-      elsewhere: cards(onShelf(elsewhere.map(asCandidate), { most: IN_A_ROW, choosy: false, parts: { of: ({ venue }) => cityNamed(venue.city ?? '')?.name ?? venue.city ?? '', most: MOST_OF_CITY } })),
+      fresh: cards(
+        onShelf(fresh.filter((row) => !above.has(keyOf(row))).map(asCandidate), {
+          most: IN_A_ROW,
+          choosy,
+        }),
+      ),
+      elsewhere: cards(
+        onShelf(elsewhere.map(asCandidate), {
+          most: IN_A_ROW,
+          choosy: false,
+          parts: {
+            of: ({ venue }) => cityNamed(venue.city ?? '')?.name ?? venue.city ?? '',
+            most: MOST_OF_CITY,
+          },
+        }),
+      ),
       now,
     };
   }
@@ -74,19 +140,41 @@ export class ShelvesService {
   private find(now: Date, days: string[], here: SQL | undefined, soldOut: string[]) {
     return this.tenantDb.asPublic(async (tx) => {
       const toCome = gt(events.startsAt, now);
-      const candidates = (where: SQL | undefined, manyCities = false) => candidatesOf(tx, now, where, soldOut, manyCities);
-      const { total, weekendTotal } = await howMany(tx, and(listed(now), here), isOn(startOfIndiaDay(days[0]!), startOfIndiaDay(days.at(-1)!, 1)));
+      const candidates = (where: SQL | undefined, manyCities = false) =>
+        candidatesOf(tx, now, where, soldOut, manyCities);
+      const { total, weekendTotal } = await howMany(
+        tx,
+        and(listed(now), here),
+        isOn(startOfIndiaDay(days[0]!), startOfIndiaDay(days.at(-1)!, 1)),
+      );
       const isFew = total < EVENTS_FOR_TOOLS;
       const weekend: Row[] = [];
       // What is on over the weekend, but began before, is no plan for Saturday
-      if (!isFew) for (const day of days) weekend.push(...(await candidates(and(here, toCome, gte(events.startsAt, startOfIndiaDay(day)), lt(events.startsAt, startOfIndiaDay(day, 1))))));
+      if (!isFew) {
+        for (const day of days) {
+          weekend.push(
+            ...(await candidates(
+              and(
+                here,
+                toCome,
+                gte(events.startsAt, startOfIndiaDay(day)),
+                lt(events.startsAt, startOfIndiaDay(day, 1)),
+              ),
+            )),
+          );
+        }
+      }
       return {
         all: total,
         ofWeekend: weekendTotal,
         weekend,
         // Also what runs already: an exhibition is worth an evening until its last
         picked: isFew ? [] : await candidates(and(here, isNotNull(events.pickedAt))),
-        fresh: isFew ? [] : await candidates(and(here, toCome, sql`${firstOnSale} > ${moment(new Date(now.getTime() - NEW_MS))}`)),
+        fresh: isFew
+          ? []
+          : await candidates(
+              and(here, toCome, sql`${firstOnSale} > ${moment(new Date(now.getTime() - NEW_MS))}`),
+            ),
         elsewhere: isFew && here ? await candidates(and(toCome, not(here)), true) : [],
       };
     });
@@ -99,9 +187,16 @@ type Row = Awaited<ReturnType<typeof candidatesOf>>[number];
 const keyOf = ({ id, seriesId }: Pick<Row, 'id' | 'seriesId'>) => seriesId ?? id;
 
 /** Those that have everything first, or a shelf of a large city could miss them behind many that do not. */
-function candidatesOf(tx: Tx, now: Date, where: SQL | undefined, soldOut: string[], manyCities: boolean) {
+const candidatesOf = (
+  tx: Tx,
+  now: Date,
+  where: SQL | undefined,
+  soldOut: string[],
+  manyCities: boolean,
+) => {
   const best = sql`${isComplete} desc, ${events.startsAt}, ${events.id}`;
-  const nthOf = (whose: SQLWrapper) => sql<number>`row_number() over (partition by ${whose} order by ${best})`;
+  const nthOf = (whose: SQLWrapper) =>
+    sql<number>`row_number() over (partition by ${whose} order by ${best})`;
   const one = tx
     .select({ id: events.id, nth: nthOfSeries(soldOut).as('nth') })
     .from(events)
@@ -109,7 +204,11 @@ function candidatesOf(tx: Tx, now: Date, where: SQL | undefined, soldOut: string
     .where(and(listed(now), where))
     .as('one');
   const ranked = tx
-    .select({ id: events.id, ofOrganizer: nthOf(events.orgId).as('of_organizer'), ofCity: nthOf(cityKey).as('of_city') })
+    .select({
+      id: events.id,
+      ofOrganizer: nthOf(events.orgId).as('of_organizer'),
+      ofCity: nthOf(cityKey).as('of_city'),
+    })
     .from(one)
     .innerJoin(events, eq(events.id, one.id))
     .innerJoin(venues, eq(venues.id, events.venueId))
@@ -121,16 +220,25 @@ function candidatesOf(tx: Tx, now: Date, where: SQL | undefined, soldOut: string
     .innerJoin(events, eq(events.id, ranked.id))
     .innerJoin(venues, eq(venues.id, events.venueId))
     .innerJoin(organization, eq(organization.id, events.orgId))
-    .where(and(lte(ranked.ofOrganizer, OF_ONE), manyCities ? lte(ranked.ofCity, OF_ONE) : undefined))
+    .where(
+      and(lte(ranked.ofOrganizer, OF_ONE), manyCities ? lte(ranked.ofCity, OF_ONE) : undefined),
+    )
     .orderBy(best)
     .limit(CANDIDATES);
-}
+};
 
-async function howMany(tx: Tx, where: SQL | undefined, atWeekend: SQL | undefined): Promise<{ total: number; weekendTotal: number }> {
+const howMany = async (
+  tx: Tx,
+  where: SQL | undefined,
+  atWeekend: SQL | undefined,
+): Promise<{ total: number; weekendTotal: number }> => {
   const [found] = await tx
-    .select({ total: countOfSeries, weekendTotal: sql<number>`(count(distinct ${seriesKey}) filter (where ${atWeekend}))::int` })
+    .select({
+      total: countOfSeries,
+      weekendTotal: sql<number>`(count(distinct ${seriesKey}) filter (where ${atWeekend}))::int`,
+    })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .where(where);
   return found!;
-}
+};

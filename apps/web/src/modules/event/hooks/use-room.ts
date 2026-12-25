@@ -6,9 +6,27 @@ import { announceDone, announceFailed } from '@/common/helpers/operation';
 import { ApiError } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
 import type { Viewer } from '@/common/types/viewer';
-import { forgetPlace, keepPlace, type KeptPlace, keptPlace } from '@/modules/event/helpers/place-store';
+import {
+  forgetPlace,
+  keepPlace,
+  type KeptPlace,
+  keptPlace,
+} from '@/modules/event/helpers/place-store';
 import { CROWD_MS } from '@/modules/event/hooks/use-event';
-import { askAgainIn, isGone, mayBeInside, mayEnter, missesAfter, PACE_MS, peopleAMinute, placeIn, roomStep, type Sample, SLOWED_MS, whenRefused } from '@/modules/event/helpers/room';
+import {
+  askAgainIn,
+  isGone,
+  mayBeInside,
+  mayEnter,
+  missesAfter,
+  PACE_MS,
+  peopleAMinute,
+  placeIn,
+  roomStep,
+  type Sample,
+  SLOWED_MS,
+  whenRefused,
+} from '@/modules/event/helpers/room';
 import { joinSays, whyNotJoined } from '@/modules/event/helpers/says';
 import { getRoomPass } from '@/modules/event/services/event-api';
 import { enterRoom, getRoom, takePlace } from '@/modules/event/services/gate-api';
@@ -36,7 +54,11 @@ const codeOf = (failure: unknown) => (failure instanceof ApiError ? failure.code
 const statusOf = (failure: unknown) => (failure instanceof ApiError ? failure.status : null);
 
 /** The buyer's way through the event's waiting room, from joining it to choosing seats. */
-export function useRoom(storeSlug: string, event: EventDetails, { running, viewer, asked, onClosed, lookAgain, onSignedOut, onError, passing }: Options) {
+export const useRoom = (
+  storeSlug: string,
+  event: EventDetails,
+  { running, viewer, asked, onClosed, lookAgain, onSignedOut, onError, passing }: Options,
+) => {
   const eventId = event.id;
   const email = viewer?.email ?? null;
   // Undefined until this device has been asked
@@ -62,16 +84,31 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   // The draw is the same for everyone, and each browser works out its own position from it
   const drawn = place && view?.draw ? `${place.number}:${view.draw.size}:${view.draw.seed}` : null;
   useEffect(() => {
-    if (!drawn) return;
+    if (!drawn) {
+      return;
+    }
     let current = true;
     const [number, size, seed] = drawn.split(':') as [string, string, string];
-    void positionOf(Number(number), { seed, size: Number(size) }).then((is) => current && setPosition({ of: drawn, is }));
+    void positionOf(Number(number), { seed, size: Number(size) }).then(
+      (is) => current && setPosition({ of: drawn, is }),
+    );
     return () => {
       current = false;
     };
   }, [drawn]);
 
-  const step: RoomStep = roomStep({ asked: asked && place !== undefined, joined: Boolean(place), turnOver, view, position: position?.of === drawn ? (position?.is ?? null) : null, turn, pace }, now);
+  const step: RoomStep = roomStep(
+    {
+      asked: asked && place !== undefined,
+      joined: Boolean(place),
+      turnOver,
+      view,
+      position: position?.of === drawn ? (position?.is ?? null) : null,
+      turn,
+      pace,
+    },
+    now,
+  );
   const { name } = step;
 
   /** They have bought, or the gate says that their time is up. */
@@ -84,9 +121,14 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   // The device remembers what this page knows, until the place is used up
   const kept = name === 'over' ? null : place;
   useEffect(() => {
-    if (!email || kept === undefined) return;
-    if (kept) keepPlace(eventId, email, kept);
-    else forgetPlace(eventId);
+    if (!email || kept === undefined) {
+      return;
+    }
+    if (kept) {
+      keepPlace(eventId, email, kept);
+    } else {
+      forgetPlace(eventId);
+    }
   }, [kept, email, eventId]);
 
   // Whoever is inside has nothing to ask the room
@@ -95,7 +137,9 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   // With batches the room may wait for the next one while sales have long opened
   const isOpen = event.salesOpenAt === null && event.batches.length === 0;
   useEffect(() => {
-    if (!asking) return;
+    if (!asking) {
+      return;
+    }
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
     let expected = number !== undefined;
@@ -104,19 +148,31 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
       let latest: Json<RoomView> | null = null;
       try {
         latest = await getRoom(eventId);
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         expected = true;
         misses = 0;
         const at = Date.parse(latest.now);
-        samples.current = latest.state === 'open' ? [...samples.current.filter((sample) => sample.at > at - PACE_MS), { at, called: latest.called }] : [];
+        samples.current =
+          latest.state === 'open'
+            ? [
+                ...samples.current.filter((sample) => sample.at > at - PACE_MS),
+                { at, called: latest.called },
+              ]
+            : [];
         setPace(peopleAMinute(samples.current));
         setView(latest);
         const { commitment } = latest;
         setPlace((current) => current && placeIn(current, commitment));
         setReconnecting(false);
-        if (latest.state === 'closed') onClosed();
+        if (latest.state === 'closed') {
+          onClosed();
+        }
       } catch (failure) {
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         misses = missesAfter(statusOf(failure), misses);
         setReconnecting(misses === 0);
         // As long as nobody has joined, there is none
@@ -126,7 +182,10 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
           lookAgain(CROWD_MS);
         }
       }
-      timer = setTimeout(() => void ask(), askAgainIn(latest, latest ? Date.parse(latest.now) : 0, Math.random(), isOpen));
+      timer = setTimeout(
+        () => void ask(),
+        askAgainIn(latest, latest ? Date.parse(latest.now) : 0, Math.random(), isOpen),
+      );
     };
     void ask();
     return () => {
@@ -138,26 +197,37 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   // Their turn begins when they see it: time that runs in a hidden tab would be lost
   const calledPlace = view && mayEnter(step, view.called) ? place?.place : undefined;
   useEffect(() => {
-    if (!calledPlace) return;
+    if (!calledPlace) {
+      return;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let entering = false;
     const enter = async () => {
-      if (entering || document.visibilityState !== 'visible') return;
+      if (entering || document.visibilityState !== 'visible') {
+        return;
+      }
       clearTimeout(timer);
       entering = true;
       try {
         const admitted = await enterRoom(eventId, calledPlace);
-        if (!stopped) setTurn(admitted);
+        if (!stopped) {
+          setTurn(admitted);
+        }
       } catch (failure) {
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         switch (whenRefused(codeOf(failure))) {
           case 'turn_over':
             return endTurn();
           case 'place_lost':
             return setPlace(null);
           case 'try_again':
-            timer = setTimeout(() => void enter(), statusOf(failure) === 429 ? SLOWED_MS : 4_000 + Math.random() * 2_000);
+            timer = setTimeout(
+              () => void enter(),
+              statusOf(failure) === 429 ? SLOWED_MS : 4_000 + Math.random() * 2_000,
+            );
         }
       } finally {
         entering = false;
@@ -174,13 +244,17 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
   }, [calledPlace, eventId, endTurn]);
 
   const join = async () => {
-    if (!email) return onSignedOut();
+    if (!email) {
+      return onSignedOut();
+    }
     setJoining(true);
     onError(null);
     try {
       const { pass } = await passing((check) => getRoomPass(storeSlug, eventId, check));
       const taken = await takePlace(eventId, pass).catch(async (failure: unknown) => {
-        if (statusOf(failure) !== 429) throw failure;
+        if (statusOf(failure) !== 429) {
+          throw failure;
+        }
         // Too many of their pages asked at once. That passes, so it is only said when it did not
         await new Promise((resolve) => setTimeout(resolve, SLOWED_MS));
         return takePlace(eventId, pass);
@@ -218,4 +292,4 @@ export function useRoom(storeSlug: string, event: EventDetails, { running, viewe
     /** Back to waiting, with the place they have: sales are not open after all. */
     leaveTurn: () => setTurn(null),
   };
-}
+};

@@ -1,12 +1,22 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type CountedBatch, openingAt as openingWith, stretchesOf } from '@/modules/inventory/domain/stretches.js';
+import {
+  type CountedBatch,
+  openingAt as openingWith,
+  stretchesOf,
+} from '@/modules/inventory/domain/stretches.js';
 
 const at = (hour: number) => new Date(Date.UTC(2027, 0, 1, hour));
 const orNull = (hour: number | null) => (hour === null ? null : at(hour));
-const batch = (opens: number | null, ends: number | null, full: number | null = null, isHeld = false): CountedBatch => ({ opensAt: orNull(opens), endsAt: orNull(ends), fullAt: orNull(full), isHeld });
+const batch = (
+  opens: number | null,
+  ends: number | null,
+  full: number | null = null,
+  isHeld = false,
+): CountedBatch => ({ opensAt: orNull(opens), endsAt: orNull(ends), fullAt: orNull(full), isHeld });
 const HOLD_MS = 8 * 60_000;
-const openingAt = (salesOpenAt: Date | null, types: CountedBatch[][], now: Date) => openingWith(salesOpenAt, types, now, HOLD_MS);
+const openingAt = (salesOpenAt: Date | null, types: CountedBatch[][], now: Date) =>
+  openingWith(salesOpenAt, types, now, HOLD_MS);
 
 describe('when an event sells something', () => {
   it('is all the time without batches', () => {
@@ -22,18 +32,36 @@ describe('when an event sells something', () => {
   });
 
   it('does not open again while another ticket type goes on', () => {
-    expect(openingAt(at(1), [[batch(null, 4), batch(8, null)], []], at(9))).toEqual({ at: at(1), isFirst: true });
-    expect(openingAt(at(1), [[batch(null, 4), batch(8, null)], [batch(3, 8), batch(12, null)]], at(13))).toEqual({ at: at(1), isFirst: true });
+    expect(openingAt(at(1), [[batch(null, 4), batch(8, null)], []], at(9))).toEqual({
+      at: at(1),
+      isFirst: true,
+    });
+    expect(
+      openingAt(
+        at(1),
+        [
+          [batch(null, 4), batch(8, null)],
+          [batch(3, 8), batch(12, null)],
+        ],
+        at(13),
+      ),
+    ).toEqual({ at: at(1), isFirst: true });
   });
 
   it('does not open again for a batch that follows at once', () => {
-    expect(openingAt(at(1), [[batch(null, 4), batch(2, null)]], at(9))).toEqual({ at: at(1), isFirst: true });
+    expect(openingAt(at(1), [[batch(null, 4), batch(2, null)]], at(9))).toEqual({
+      at: at(1),
+      isFirst: true,
+    });
   });
 
   it('opens again after a batch whose tickets went before its end', () => {
     const types = [[batch(null, 6, 3), batch(8, null)]];
     expect(openingAt(at(1), types, at(4))).toEqual({ at: at(8), isFirst: false });
-    expect(openingAt(at(1), [[batch(null, null, 3), batch(null, null)]], at(4))).toEqual({ at: at(1), isFirst: true });
+    expect(openingAt(at(1), [[batch(null, null, 3), batch(null, null)]], at(4))).toEqual({
+      at: at(1),
+      isFirst: true,
+    });
   });
 
   it('waits for tickets of a full batch that are only held, until the next opening is one hold time away', () => {
@@ -45,11 +73,19 @@ describe('when an event sells something', () => {
     // Also when the opening is there and somebody has still not paid
     expect(openingAt(at(1), types, at(8))).toEqual({ at: at(8), isFirst: false });
     expect(openingAt(at(1), types, at(9))).toEqual({ at: at(8), isFirst: false });
-    expect(openingAt(at(1), [[batch(null, null, 3), batch(8, null)]], at(4))).toEqual({ at: at(8), isFirst: false });
+    expect(openingAt(at(1), [[batch(null, null, 3), batch(8, null)]], at(4))).toEqual({
+      at: at(8),
+      isFirst: false,
+    });
   });
 
   it('does not open again after a pause that is too short for the gate to hear of', () => {
-    const soldOutAhead = (seconds: number) => [[{ ...batch(null, null), fullAt: new Date(at(8).getTime() - seconds * 1000) }, batch(8, null)]];
+    const soldOutAhead = (seconds: number) => [
+      [
+        { ...batch(null, null), fullAt: new Date(at(8).getTime() - seconds * 1000) },
+        batch(8, null),
+      ],
+    ];
     expect(openingAt(at(1), soldOutAhead(10), at(8))).toEqual({ at: at(1), isFirst: true });
     expect(openingAt(at(1), soldOutAhead(11), at(8))).toEqual({ at: at(8), isFirst: false });
   });
@@ -59,19 +95,34 @@ describe('when an event sells something', () => {
   });
 
   it('is at every moment what the batches one by one say', () => {
-    const list = fc.array(fc.tuple(fc.option(fc.nat(20)), fc.option(fc.nat(20)), fc.option(fc.nat(20))), { maxLength: 4 }).map((times) => [...times.map((one) => batch(...one)), batch(null, null)]);
+    const list = fc
+      .array(fc.tuple(fc.option(fc.nat(20)), fc.option(fc.nat(20)), fc.option(fc.nat(20))), {
+        maxLength: 4,
+      })
+      .map((times) => [...times.map((one) => batch(...one)), batch(null, null)]);
     fc.assert(
-      fc.property(fc.array(fc.oneof(list, fc.constant<CountedBatch[]>([])), { minLength: 1, maxLength: 3 }), fc.nat(20), fc.nat(22), (types, opens, hour) => {
-        const now = at(hour);
-        // The plain rule: the first batch that is not over, once it and those ahead of it let it open
-        const sells = types.some((batches) => {
-          if (now < at(opens)) return false;
-          const current = batches.find(({ endsAt, fullAt }) => [endsAt, fullAt].every((over) => !over || over > now));
-          return !current || !current.opensAt || current.opensAt <= now;
-        });
-        const inside = stretchesOf(at(opens), types).some(({ from, to }) => from <= now.getTime() && now.getTime() < to);
-        expect(inside).toBe(sells);
-      }),
+      fc.property(
+        fc.array(fc.oneof(list, fc.constant<CountedBatch[]>([])), { minLength: 1, maxLength: 3 }),
+        fc.nat(20),
+        fc.nat(22),
+        (types, opens, hour) => {
+          const now = at(hour);
+          // The plain rule: the first batch that is not over, once it and those ahead of it let it open
+          const sells = types.some((batches) => {
+            if (now < at(opens)) {
+              return false;
+            }
+            const current = batches.find(({ endsAt, fullAt }) =>
+              [endsAt, fullAt].every((over) => !over || over > now),
+            );
+            return !current || !current.opensAt || current.opensAt <= now;
+          });
+          const inside = stretchesOf(at(opens), types).some(
+            ({ from, to }) => from <= now.getTime() && now.getTime() < to,
+          );
+          expect(inside).toBe(sells);
+        },
+      ),
     );
   });
 });

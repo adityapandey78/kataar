@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, clampDay, dayInWords, rangeInWords, todayIn, weekday } from '@/common/helpers/calendar';
+import {
+  addDays,
+  addMonths,
+  clampDay,
+  dayInWords,
+  rangeInWords,
+  todayIn,
+  weekday,
+} from '@/common/helpers/calendar';
 
 describe('the calendar', () => {
   it('starts weeks on Monday', () => {

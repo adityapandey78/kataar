@@ -24,18 +24,36 @@ export class ReturnsService {
     const { orgId, userId } = buyer;
     const refund = await this.tenantDb.withTenant(orgId, async (tx) => {
       const [order] = await tx
-        .select({ cancelledAt: bookings.cancelledAt, checkoutId: checkouts.id, totalMinor: bookings.totalMinor, startsAt: events.startsAt, eventCancelledAt: events.cancelledAt, movedAt: movesSince(events.id, holds.id).lastAt.mapWith(events.startsAt) })
+        .select({
+          cancelledAt: bookings.cancelledAt,
+          checkoutId: checkouts.id,
+          totalMinor: bookings.totalMinor,
+          startsAt: events.startsAt,
+          eventCancelledAt: events.cancelledAt,
+          movedAt: movesSince(events.id, holds.id).lastAt.mapWith(events.startsAt),
+        })
         .from(bookings)
         .innerJoin(holds, eq(holds.id, bookings.holdId))
         .innerJoin(events, eq(events.id, bookings.eventId))
         .leftJoin(checkouts, paidFor)
         // Somebody else's order is not found, rather than forbidden
         .where(and(eq(bookings.id, bookingId), eq(holds.buyerId, userId)));
-      if (!order) throw new NotFoundException('Order not found');
+      if (!order) {
+        throw new NotFoundException('Order not found');
+      }
       const { checkoutId, cancelledAt } = order;
-      if (cancelledAt === null) assertMayReturn(order, this.clock.now());
-      return this.refunds.takeBack(tx, orgId, { bookingId, checkoutId }, { actor: auditActorFor(buyer), action: 'booking.returned', reason: 'buyer_request' });
+      if (cancelledAt === null) {
+        assertMayReturn(order, this.clock.now());
+      }
+      return this.refunds.takeBack(
+        tx,
+        orgId,
+        { bookingId, checkoutId },
+        { actor: auditActorFor(buyer), action: 'booking.returned', reason: 'buyer_request' },
+      );
     });
-    if (refund) await this.refunds.start(refund);
+    if (refund) {
+      await this.refunds.start(refund);
+    }
   }
 }

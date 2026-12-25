@@ -2,13 +2,35 @@
 import { type CalendarDate, parseDate } from '@internationalized/date';
 import { type ReactNode, useContext, useId, useRef } from 'react';
 import { Button } from 'react-aria-components/Button';
-import { Calendar, CalendarCell, CalendarGrid, CalendarGridBody, CalendarGridHeader, CalendarHeaderCell, CalendarHeading } from 'react-aria-components/Calendar';
+import {
+  Calendar,
+  CalendarCell,
+  CalendarGrid,
+  CalendarGridBody,
+  CalendarGridHeader,
+  CalendarHeaderCell,
+  CalendarHeading,
+} from 'react-aria-components/Calendar';
 import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
 import { RangeCalendar, RangeCalendarStateContext } from 'react-aria-components/RangeCalendar';
-import { DropButton, type DropLabels, DropNote, DropPopup, labelClass, Ours } from '@/common/components/aria/drop';
+import {
+  DropButton,
+  type DropLabels,
+  DropNote,
+  DropPopup,
+  labelClass,
+  Ours,
+} from '@/common/components/aria/drop';
 import { Next } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
-import { clampDay, dayInWords, type DayRange, type Limits, rangeInWords, todayIn } from '@/common/helpers/calendar';
+import {
+  clampDay,
+  dayInWords,
+  type DayRange,
+  type Limits,
+  rangeInWords,
+  todayIn,
+} from '@/common/helpers/calendar';
 
 interface PickerProps extends DropLabels, Limits {
   placeholder?: string;
@@ -17,10 +39,23 @@ interface PickerProps extends DropLabels, Limits {
 const dated = (day: string | undefined) => (day ? parseDate(day) : undefined);
 
 /** What both calendars share. They open at the day that is chosen, or at today, which is where the events are, whatever the device says. */
-const usual = ({ min, max }: Limits, chosen = todayIn()) => ({ firstDayOfWeek: 'mon', minValue: dated(min), maxValue: dated(max), defaultFocusedValue: parseDate(clampDay(chosen, { min, max })), autoFocus: true }) as const;
+const usual = ({ min, max }: Limits, chosen = todayIn()) =>
+  ({
+    firstDayOfWeek: 'mon',
+    minValue: dated(min),
+    maxValue: dated(max),
+    defaultFocusedValue: parseDate(clampDay(chosen, { min, max })),
+    autoFocus: true,
+  }) as const;
 
 /** One day, as 'YYYY-MM-DD'. */
-export function DatePicker({ value, min, max, onChange, ...rest }: PickerProps & { value: string | null; onChange(day: string): void }) {
+export const DatePicker = ({
+  value,
+  min,
+  max,
+  onChange,
+  ...rest
+}: PickerProps & { value: string | null; onChange(day: string): void }) => {
   return (
     <CalendarDrop {...rest} shown={value && dayInWords(value)}>
       {(close) => (
@@ -37,7 +72,7 @@ export function DatePicker({ value, min, max, onChange, ...rest }: PickerProps &
       )}
     </CalendarDrop>
   );
-}
+};
 
 interface RangeProps extends PickerProps {
   value: DayRange | null;
@@ -48,13 +83,15 @@ interface RangeProps extends PickerProps {
 }
 
 /** A first and a last day, in any order. One day alone counts as both. */
-export function DateRangePicker({ value, min, max, onChange, ...rest }: RangeProps) {
+export const DateRangePicker = ({ value, min, max, onChange, ...rest }: RangeProps) => {
   return (
     <CalendarDrop {...rest} set={value !== null} shown={value && rangeInWords(value)}>
-      {(close) => <DaysCalendar min={min} max={max} value={value} onChange={onChange} onDone={close} />}
+      {(close) => (
+        <DaysCalendar min={min} max={max} value={value} onChange={onChange} onDone={close} />
+      )}
     </CalendarDrop>
   );
-}
+};
 
 interface DaysProps extends Limits {
   value: DayRange | null;
@@ -77,7 +114,15 @@ export const DaysCalendar = ({ value, min, max, onChange, onDone }: DaysProps) =
   </RangeCalendar>
 );
 
-function RangeAnswers({ chosen, onChange, onDone }: { chosen: boolean; onChange(range: DayRange | null): void; onDone(): void }) {
+const RangeAnswers = ({
+  chosen,
+  onChange,
+  onDone,
+}: {
+  chosen: boolean;
+  onChange(range: DayRange | null): void;
+  onDone(): void;
+}) => {
   const state = useContext(RangeCalendarStateContext)!;
   const first = state.anchorDate?.toString();
   return (
@@ -97,14 +142,16 @@ function RangeAnswers({ chosen, onChange, onDone }: { chosen: boolean; onChange(
       <TextButton
         onClick={() => {
           onDone();
-          if (first) onChange({ from: first, to: first });
+          if (first) {
+            onChange({ from: first, to: first });
+          }
         }}
       >
         Done
       </TextButton>
     </div>
   );
-}
+};
 
 interface CalendarDropProps extends PickerProps {
   shown: string | null;
@@ -114,7 +161,16 @@ interface CalendarDropProps extends PickerProps {
   children(close: () => void): ReactNode;
 }
 
-function CalendarDrop({ children, open, onOpen, label, hideLabel, disabled, placeholder = 'Choose a date', ...rest }: CalendarDropProps) {
+const CalendarDrop = ({
+  children,
+  open,
+  onOpen,
+  label,
+  hideLabel,
+  disabled,
+  placeholder = 'Choose a date',
+  ...rest
+}: CalendarDropProps) => {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -124,7 +180,14 @@ function CalendarDrop({ children, open, onOpen, label, hideLabel, disabled, plac
           {label}
         </span>
         <DialogTrigger isOpen={open} onOpenChange={onOpen}>
-          <DropButton {...rest} id={id} button={button} placeholder={placeholder} isDisabled={disabled} aria-labelledby={`${id}-label ${id}-shown`} />
+          <DropButton
+            {...rest}
+            id={id}
+            button={button}
+            placeholder={placeholder}
+            isDisabled={disabled}
+            aria-labelledby={`${id}-label ${id}-shown`}
+          />
           <DropPopup button={button} title={label} className="calendar">
             <Dialog aria-label={label}>{({ close }) => children(close)}</Dialog>
           </DropPopup>
@@ -133,9 +196,9 @@ function CalendarDrop({ children, open, onOpen, label, hideLabel, disabled, plac
       </div>
     </Ours>
   );
-}
+};
 
-function Month() {
+const Month = () => {
   const today = todayIn();
   return (
     <>
@@ -149,9 +212,18 @@ function Month() {
         </Button>
       </div>
       <CalendarGrid className="calendar-days" weekdayStyle="short">
-        <CalendarGridHeader>{(day) => <CalendarHeaderCell>{day.slice(0, 2)}</CalendarHeaderCell>}</CalendarGridHeader>
-        <CalendarGridBody>{(date: CalendarDate) => <CalendarCell date={date} className={`calendar-day ${date.toString() === today ? 'is-today' : ''}`} />}</CalendarGridBody>
+        <CalendarGridHeader>
+          {(day) => <CalendarHeaderCell>{day.slice(0, 2)}</CalendarHeaderCell>}
+        </CalendarGridHeader>
+        <CalendarGridBody>
+          {(date: CalendarDate) => (
+            <CalendarCell
+              date={date}
+              className={`calendar-day ${date.toString() === today ? 'is-today' : ''}`}
+            />
+          )}
+        </CalendarGridBody>
       </CalendarGrid>
     </>
   );
-}
+};

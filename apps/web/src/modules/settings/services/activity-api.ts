@@ -3,7 +3,11 @@ import { api } from '@/common/services/api';
 import { query } from '@/common/services/sales';
 import { momentsOf } from '@/common/helpers/wall-clock';
 import { teamQuestion } from '@/common/services/team';
-import { ACTOR_SYSTEM, type ActivityFilters, EVERYTHING } from '@/modules/settings/helpers/activity-filters';
+import {
+  ACTOR_SYSTEM,
+  type ActivityFilters,
+  EVERYTHING,
+} from '@/modules/settings/helpers/activity-filters';
 import { apiKeysQuestion } from '@/modules/settings/services/developers-api';
 
 export type Activity = Json<AuditLog>;
@@ -11,7 +15,11 @@ export type Entry = Activity['data'][number];
 
 export const activityQuestion = ({ actor, kind, days }: ActivityFilters, timeZone: string) => ({
   key: ['activity', actor, kind, days, timeZone],
-  ask: (cursor: string | null) => api<Activity>('GET', `/v1/audit-events?${query({ actor, kind: kind === EVERYTHING ? null : kind, ...(days && momentsOf(days, timeZone)), cursor })}`),
+  ask: (cursor: string | null) =>
+    api<Activity>(
+      'GET',
+      `/v1/audit-events?${query({ actor, kind: kind === EVERYTHING ? null : kind, ...(days && momentsOf(days, timeZone)), cursor })}`,
+    ),
 });
 
 /** Everyone who can have done something, as choices. */

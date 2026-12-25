@@ -7,19 +7,25 @@ import { stands, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
 import type { BuyerRecord } from '@/modules/inventory/domain/buyer-limits.js';
 
-export async function findActiveHold(tx: Tx, eventId: string, buyerId: string) {
+export const findActiveHold = async (tx: Tx, eventId: string, buyerId: string) => {
   const [active] = await tx
     .select({ holdId: holds.id, expiresAt: holds.expiresAt })
     .from(holds)
     .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId), eq(holds.status, 'active')));
   return active ?? null;
-}
+};
 
 /**
  * What a buyer has done at an event so far, without the hold that is active now. `turn` is when their turn in the waiting room
  * began, null for an event without one. `since` is from when on unpaid holds count.
  */
-export async function buyerRecord(tx: Tx, eventId: string, buyerId: string, turn: Date | null, since: Date): Promise<BuyerRecord> {
+export const buyerRecord = async (
+  tx: Tx,
+  eventId: string,
+  buyerId: string,
+  turn: Date | null,
+  since: Date,
+): Promise<BuyerRecord> => {
   return oneRow(
     await tx
       .select({
@@ -31,10 +37,11 @@ export async function buyerRecord(tx: Tx, eventId: string, buyerId: string, turn
       .leftJoin(bookings, eq(bookings.holdId, holds.id))
       .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId))),
   );
-}
+};
 
 /** Another buyer's hold does not match, so it is "not found" rather than "forbidden": ids reveal nothing. */
-export const ownHold = (holdId: string, buyerId: string | null) => and(eq(holds.id, holdId), buyerId === null ? undefined : eq(holds.buyerId, buyerId));
+export const ownHold = (holdId: string, buyerId: string | null) =>
+  and(eq(holds.id, holdId), buyerId === null ? undefined : eq(holds.buyerId, buyerId));
 
 /**
  * What counts at once, also for those who have their places already: Kataar has stopped its sales, or its organizer has called it off or
@@ -43,12 +50,17 @@ export const ownHold = (holdId: string, buyerId: string | null) => and(eq(holds.
 export const haltOf = async (tx: Tx, eventId: string, holdId: string) =>
   oneRow(
     await tx
-      .select({ stopped: sql<boolean>`${events.stoppedBecause} is not null`, cancelled: isCancelled, isPass: events.isPass, moveId: sql<string | null>`${movesSince(events.id, holdId).lastId}` })
+      .select({
+        stopped: sql<boolean>`${events.stoppedBecause} is not null`,
+        cancelled: isCancelled,
+        isPass: events.isPass,
+        moveId: sql<string | null>`${movesSince(events.id, holdId).lastId}`,
+      })
       .from(events)
       .where(eq(events.id, eventId)),
   );
 
-export async function lockHold(tx: Tx, holdId: string, buyerId: string | null) {
+export const lockHold = async (tx: Tx, holdId: string, buyerId: string | null) => {
   const [hold] = await tx
     .select({
       eventId: holds.eventId,
@@ -65,6 +77,8 @@ export async function lockHold(tx: Tx, holdId: string, buyerId: string | null) {
     .from(holds)
     .where(ownHold(holdId, buyerId))
     .for('update');
-  if (!hold) throw new NotFoundException('Hold not found');
+  if (!hold) {
+    throw new NotFoundException('Hold not found');
+  }
   return hold;
-}
+};

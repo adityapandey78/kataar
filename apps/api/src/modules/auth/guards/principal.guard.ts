@@ -38,7 +38,9 @@ export class PrincipalGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     req.principal = await this.resolve(req);
-    if (req.principal.kind === 'api_key') await this.limitKey(req.principal.keyId, ctx.switchToHttp().getResponse<FastifyReply>());
+    if (req.principal.kind === 'api_key') {
+      await this.limitKey(req.principal.keyId, ctx.switchToHttp().getResponse<FastifyReply>());
+    }
     return true;
   }
 
@@ -48,32 +50,55 @@ export class PrincipalGuard implements CanActivate {
    * the answer to a request that is sent again later.
    */
   private async limitKey(keyId: string, reply: FastifyReply): Promise<void> {
-    const wait = await countRequest(this.valkey, `ratelimit:key:${keyId}`, this.env.RATE_LIMIT_PER_MINUTE);
-    if (wait === 0) return;
+    const wait = await countRequest(
+      this.valkey,
+      `ratelimit:key:${keyId}`,
+      this.env.RATE_LIMIT_PER_MINUTE,
+    );
+    if (wait === 0) {
+      return;
+    }
     reply.header('retry-after', String(wait));
-    throw new HttpException(tooManyRequests('Too many requests came with this API key. Every server that uses it counts. Wait a minute, then try again.'), 429);
+    throw new HttpException(
+      tooManyRequests(
+        'Too many requests came with this API key. Every server that uses it counts. Wait a minute, then try again.',
+      ),
+      429,
+    );
   }
 
   private async resolve(req: AuthedRequest): Promise<Principal> {
     const bearer = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
     if (bearer?.startsWith(API_KEY_PREFIX)) {
       const key = await this.apiKeys.verify(bearer);
-      if (!key) throw new UnauthorizedException('Invalid API key');
+      if (!key) {
+        throw new UnauthorizedException('Invalid API key');
+      }
       return { kind: 'api_key', ...key };
     }
 
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-    if (!session) throw new UnauthorizedException('You are not signed in. Sign in, or send an API key.');
+    if (!session) {
+      throw new UnauthorizedException('You are not signed in. Sign in, or send an API key.');
+    }
     const orgId = session.session.activeOrganizationId;
-    if (!orgId) throw new ForbiddenException('Choose an organization first.');
+    if (!orgId) {
+      throw new ForbiddenException('Choose an organization first.');
+    }
 
     const [membership] = await this.db
       .select({ role: member.role })
       .from(member)
       .where(and(eq(member.organizationId, orgId), eq(member.userId, session.user.id)))
       .limit(1);
-    if (!membership) throw new ForbiddenException(`You are no longer on this team${req.method === 'GET' ? '' : ', so this was not saved'}.`);
-    if (!isOrgRole(membership.role)) throw new ForbiddenException('Your role no longer exists. Ask an owner for a new one.');
+    if (!membership) {
+      throw new ForbiddenException(
+        `You are no longer on this team${req.method === 'GET' ? '' : ', so this was not saved'}.`,
+      );
+    }
+    if (!isOrgRole(membership.role)) {
+      throw new ForbiddenException('Your role no longer exists. Ask an owner for a new one.');
+    }
 
     return { kind: 'user', userId: session.user.id, orgId, role: membership.role };
   }

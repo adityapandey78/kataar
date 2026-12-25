@@ -15,18 +15,31 @@ const EDGE = 8;
 const CORNER = 13;
 
 /** A question mark beside a word that needs a sentence. It is pressed and never pointed at, so it works the same under a finger. */
-export function Help({ about, children }: { /** With its article: "a payout" */ about: string; children: ReactNode }) {
+export const Help = ({
+  about,
+  children,
+}: {
+  /** With its article: "a payout" */ about: string;
+  children: ReactNode;
+}) => {
   return (
     <Ours>
       <DialogTrigger>
         <Button aria-label={`What is ${about}?`} className="help">
           <Question className="size-[1.125rem]" />
         </Button>
-        <Popover data-over="" placement="top" offset={GAP} containerPadding={EDGE} arrowBoundaryOffset={CORNER} className="note help-note">
+        <Popover
+          data-over=""
+          placement="top"
+          offset={GAP}
+          containerPadding={EDGE}
+          arrowBoundaryOffset={CORNER}
+          className="note help-note"
+        >
           <OverlayArrow className="note-tip" />
           <Dialog aria-label={`What is ${about}?`}>{children}</Dialog>
         </Popover>
       </DialogTrigger>
     </Ours>
   );
-}
+};

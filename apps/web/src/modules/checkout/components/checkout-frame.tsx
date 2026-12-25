@@ -16,7 +16,10 @@ export const CheckoutFrame = ({ glow, ticket, hideTicket = false, children }: Pr
       {children}
       <div className={hideTicket ? 'max-lg:hidden' : ''}>
         {/* The slot the ticket hangs from, and prints out of once it is paid for */}
-        <div aria-hidden className="relative z-10 -mx-2 h-3.5 rounded-full bg-[#030204] shadow-[inset_0_2px_3px_#000,0_1px_0_rgb(255_255_255/.3),0_0_0_1px_rgb(255_255_255/.12)]" />
+        <div
+          aria-hidden
+          className="relative z-10 -mx-2 h-3.5 rounded-full bg-[#030204] shadow-[inset_0_2px_3px_#000,0_1px_0_rgb(255_255_255/.3),0_0_0_1px_rgb(255_255_255/.12)]"
+        />
         <div className="-mt-1.5 [clip-path:inset(0_-5rem_-6rem)]">{ticket}</div>
       </div>
     </div>

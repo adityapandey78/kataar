@@ -3,10 +3,16 @@ interface Named {
   role: string | null;
 }
 
-const inWords = (people: Named[]) => people.map(({ name, role }) => (role?.trim() ? `${name.trim()} (${role.trim()})` : name.trim())).join(', ');
+const inWords = (people: Named[]) =>
+  people
+    .map(({ name, role }) => (role?.trim() ? `${name.trim()} (${role.trim()})` : name.trim()))
+    .join(', ');
 
 /** Whom an event names, for its organizer. Nothing for an event that names nobody. */
-export const PeopleLines = ({ performers, sponsors }: Record<'performers' | 'sponsors', Named[]>) => (
+export const PeopleLines = ({
+  performers,
+  sponsors,
+}: Record<'performers' | 'sponsors', Named[]>) => (
   <>
     {performers.length > 0 && <Said what="On stage">{inWords(performers)}</Said>}
     {sponsors.length > 0 && <Said what="Supported by">{inWords(sponsors)}</Said>}

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatCountdown, formatDayTime, formatMoney, formatPrice, people, plural } from '@/common/helpers/format';
+import {
+  formatCountdown,
+  formatDayTime,
+  formatMoney,
+  formatPrice,
+  people,
+  plural,
+} from '@/common/helpers/format';
 
 describe('format', () => {
   it('formats minor units with Indian grouping and drops empty decimals', () => {
@@ -26,7 +33,12 @@ describe('format', () => {
   });
 
   it('counts people', () => {
-    expect([0, 1, 2, 120_000].map(people)).toEqual(['0 people', '1 person', '2 people', '1,20,000 people']);
+    expect([0, 1, 2, 120_000].map(people)).toEqual([
+      '0 people',
+      '1 person',
+      '2 people',
+      '1,20,000 people',
+    ]);
   });
 
   it('pluralises with grouping', () => {

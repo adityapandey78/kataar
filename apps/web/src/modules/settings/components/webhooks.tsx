@@ -13,11 +13,15 @@ import { useAnswer } from '@/common/hooks/use-answer';
 import { WebhookForm } from '@/modules/settings/components/webhook-form';
 import { addressAdded } from '@/modules/settings/helpers/says';
 import { EVENT_NAMES, howItIsDoing, withoutScheme } from '@/modules/settings/helpers/webhook-words';
-import { createWebhook, webhooksQuestion, type Webhook } from '@/modules/settings/services/webhooks-api';
+import {
+  createWebhook,
+  webhooksQuestion,
+  type Webhook,
+} from '@/modules/settings/services/webhooks-api';
 
 export const webhookPath = (id: string) => `/dashboard/settings/developers/webhooks/${id}`;
 
-export function Webhooks() {
+export const Webhooks = () => {
   const router = useRouter();
   const { data: webhooks, error, reload } = useAnswer(webhooksQuestion);
   const [adding, setAdding] = useState(false);
@@ -34,7 +38,10 @@ export function Webhooks() {
         )
       }
     >
-      <p className="mb-5 text-mute">We tell your software the moment something is booked or cancelled. If it does not answer, we keep trying for {WEBHOOK_RETRY_DAYS} days.</p>
+      <p className="mb-5 text-mute">
+        We tell your software the moment something is booked or cancelled. If it does not answer, we
+        keep trying for {WEBHOOK_RETRY_DAYS} days.
+      </p>
       {adding && (
         <WebhookForm
           focus
@@ -51,8 +58,13 @@ export function Webhooks() {
         </WebhookForm>
       )}
       {created && (
-        <SecretOnce secret={created.secret} name="The signing secret" onSaved={() => router.push(webhookPath(created.id))}>
-          Copy this signing secret now. It is not shown again. With it your software can check that a message is really from Kataar.
+        <SecretOnce
+          secret={created.secret}
+          name="The signing secret"
+          onSaved={() => router.push(webhookPath(created.id))}
+        >
+          Copy this signing secret now. It is not shown again. With it your software can check that
+          a message is really from Kataar.
         </SecretOnce>
       )}
       {(error || !webhooks) && (
@@ -60,7 +72,11 @@ export function Webhooks() {
           <RowsBlank rows={2} />
         </Waiting>
       )}
-      {webhooks?.length === 0 && !adding && <NothingYet title="No addresses yet">Add one, and we tell your software about every order and refund.</NothingYet>}
+      {webhooks?.length === 0 && !adding && (
+        <NothingYet title="No addresses yet">
+          Add one, and we tell your software about every order and refund.
+        </NothingYet>
+      )}
       <Rows>
         {webhooks?.map((webhook) => (
           <Address key={webhook.id} webhook={webhook} />
@@ -68,19 +84,24 @@ export function Webhooks() {
       </Rows>
     </Panel>
   );
-}
+};
 
-function Address({ webhook }: { webhook: Webhook }) {
+const Address = ({ webhook }: { webhook: Webhook }) => {
   const { account } = useAccount();
   const { text, alert } = howItIsDoing(webhook, (iso) => formatWhen(iso, account.preferences));
   return (
     <li>
       <Link href={webhookPath(webhook.id)} className="group block py-3.5">
-        <span className="block text-[1.0625rem] font-bold [overflow-wrap:anywhere] group-hover:underline">{withoutScheme(webhook.url)}</span>
+        <span className="block text-[1.0625rem] font-bold [overflow-wrap:anywhere] group-hover:underline">
+          {withoutScheme(webhook.url)}
+        </span>
         <span className="block text-mute">
-          {webhook.events.map((event, i) => (i === 0 ? EVENT_NAMES[event] : EVENT_NAMES[event].toLowerCase())).join(', ')}. <span className={alert ? 'font-medium text-alert' : ''}>{text}</span>
+          {webhook.events
+            .map((event, i) => (i === 0 ? EVENT_NAMES[event] : EVENT_NAMES[event].toLowerCase()))
+            .join(', ')}
+          . <span className={alert ? 'font-medium text-alert' : ''}>{text}</span>
         </span>
       </Link>
     </li>
   );
-}
+};

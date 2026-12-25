@@ -25,12 +25,18 @@ export class OutboxRelay {
     @Inject(ENV) env: Env,
     @Inject(DB) private readonly db: Db,
   ) {
-    this.producer = new Producer({ clientId: 'kataar-relay', bootstrapBrokers: env.KAFKA_BROKERS, serializers: stringSerializers });
+    this.producer = new Producer({
+      clientId: 'kataar-relay',
+      bootstrapBrokers: env.KAFKA_BROKERS,
+      serializers: stringSerializers,
+    });
   }
 
   async run(signal: AbortSignal): Promise<void> {
     await untilStopped(signal, this.logger, async () => {
-      if ((await this.relayBatch()) < BATCH) await pause(IDLE_MS, signal);
+      if ((await this.relayBatch()) < BATCH) {
+        await pause(IDLE_MS, signal);
+      }
     });
     await this.producer.close();
   }
@@ -38,16 +44,35 @@ export class OutboxRelay {
   private relayBatch(): Promise<number> {
     return this.db.transaction(async (tx) => {
       // One relay at a time, so one booking's events are published in the order they happened.
-      const { rows } = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(${RELAY_LOCK}) as locked`);
-      if (!rows[0]?.locked) return 0;
-      const events = await tx.select().from(outboxEvents).orderBy(asc(outboxEvents.id)).limit(BATCH);
-      if (events.length === 0) return 0;
+      const { rows } = await tx.execute<{ locked: boolean }>(
+        sql`select pg_try_advisory_xact_lock(${RELAY_LOCK}) as locked`,
+      );
+      if (!rows[0]?.locked) {
+        return 0;
+      }
+      const events = await tx
+        .select()
+        .from(outboxEvents)
+        .orderBy(asc(outboxEvents.id))
+        .limit(BATCH);
+      if (events.length === 0) {
+        return 0;
+      }
 
       await this.producer.send({
-        messages: events.map((event) => ({ topic: BOOKING_EVENTS_TOPIC, key: event.bookingId, value: JSON.stringify(event) })),
+        messages: events.map((event) => ({
+          topic: BOOKING_EVENTS_TOPIC,
+          key: event.bookingId,
+          value: JSON.stringify(event),
+        })),
         acks: -1,
       });
-      await tx.delete(outboxEvents).where(inArray(outboxEvents.id, events.map((event) => event.id)));
+      await tx.delete(outboxEvents).where(
+        inArray(
+          outboxEvents.id,
+          events.map((event) => event.id),
+        ),
+      );
       return events.length;
     });
   }

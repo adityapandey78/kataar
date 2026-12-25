@@ -49,7 +49,10 @@ export const TYPE_NAMES: Readonly<Record<EventType, { one: string; many: string 
   'art-and-book-festivals': { one: 'Art or book festival', many: 'Art and book festivals' },
   'art-and-craft': { one: 'Art or craft workshop', many: 'Art and craft' },
   cooking: { one: 'Cooking class', many: 'Cooking and baking' },
-  'photo-film-and-writing': { one: 'Photo, film or writing', many: 'Photography, film and writing' },
+  'photo-film-and-writing': {
+    one: 'Photo, film or writing',
+    many: 'Photography, film and writing',
+  },
   'music-and-dance-classes': { one: 'Music or dance class', many: 'Music and dance classes' },
   'yoga-and-wellness': { one: 'Yoga or wellness class', many: 'Yoga and wellness' },
   'business-and-tech': { one: 'Business or tech class', many: 'Business and technology' },

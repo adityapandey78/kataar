@@ -12,7 +12,19 @@ import { ApiError } from '@/common/services/api';
 import type { Sales } from '@/common/services/sales';
 import { BatchFields } from '@/modules/shows/components/batch-fields';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
-import { asItStays, batchErrors, batchesToSend, type BatchOnSale, type BatchRow, type ChangedBatch, lessInWords, onlyTimesInWords, onSaleInWords, rowsFrom, staysInWords } from '@/modules/shows/helpers/batch-form';
+import {
+  asItStays,
+  batchErrors,
+  batchesToSend,
+  type BatchOnSale,
+  type BatchRow,
+  type ChangedBatch,
+  lessInWords,
+  onlyTimesInWords,
+  onSaleInWords,
+  rowsFrom,
+  staysInWords,
+} from '@/modules/shows/helpers/batch-form';
 import { isOneDate } from '@/modules/shows/helpers/cancel-words';
 import { isEmpty, only, placesOf } from '@/modules/shows/helpers/event-form';
 import { buyersPay, minorToPrice, priceToMinor } from '@/modules/shows/helpers/price';
@@ -32,18 +44,22 @@ interface Props {
 }
 
 /** What each batch has sold, and a form to change what still can: all of one to come, and the number and end of one that is on sale. */
-export function BatchesPanel({ sales, ...rest }: Props) {
-  if (sales.batches.length === 0) return null;
+export const BatchesPanel = ({ sales, ...rest }: Props) => {
+  if (sales.batches.length === 0) {
+    return null;
+  }
   return (
     <Panel title="Batches">
       <div className="divide-y divide-line border-y border-line">
-        {[...Map.groupBy(sales.batches, ({ ticketTypeId }) => ticketTypeId).values()].map((batches) => (
-          <TicketType key={batches[0]!.ticketTypeId} batches={batches} sales={sales} {...rest} />
-        ))}
+        {[...Map.groupBy(sales.batches, ({ ticketTypeId }) => ticketTypeId).values()].map(
+          (batches) => (
+            <TicketType key={batches[0]!.ticketTypeId} batches={batches} sales={sales} {...rest} />
+          ),
+        )}
       </div>
     </Panel>
   );
-}
+};
 
 interface TypedBatches {
   rows: BatchRow[];
@@ -51,7 +67,13 @@ interface TypedBatches {
   seen: BatchSales[];
 }
 
-function TicketType({ batches, sales, mayChange, hourCycle, onSave }: Props & { batches: BatchSales[] }) {
+const TicketType = ({
+  batches,
+  sales,
+  mayChange,
+  hourCycle,
+  onSave,
+}: Props & { batches: BatchSales[] }) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<TypedBatches | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
@@ -63,19 +85,39 @@ function TicketType({ batches, sales, mayChange, hourCycle, onSave }: Props & { 
   // A form stays as it was opened: a row that went away meanwhile would take with it what somebody has typed
   const known = form?.seen ?? batches;
   const [{ ticketType, currency }, last] = [known[0]!, known.at(-1)!];
-  const namesOf = (what: BatchChange) => known.filter(({ mayChange: which }) => which === what).map(({ name }) => name);
+  const namesOf = (what: BatchChange) =>
+    known.filter(({ mayChange: which }) => which === what).map(({ name }) => name);
   const [over, onSale, sold] = [namesOf('nothing'), namesOf('quantity_and_end'), namesOf('times')];
   const heading = <h3 className="text-[1.0625rem] font-bold break-words">{ticketType}</h3>;
 
   if (!form) {
-    const lines = batchLines(batches, { currency, timezone, salesOpenAt: show.salesOpenAt }, Date.parse(now));
+    const lines = batchLines(
+      batches,
+      { currency, timezone, salesOpenAt: show.salesOpenAt },
+      Date.parse(now),
+    );
     return (
       <section aria-label={ticketType} className="py-4">
         <div className="flex items-baseline justify-between gap-4">
           {heading}
-          {mayChange && over.length < batches.length && <ChangeButton ref={opener} what={`the batches of ${ticketType}`} onClick={() => setForm({ rows: rowsFrom(batches, timezone), lastPrice: minorToPrice(last.priceMinor), seen: batches })} />}
+          {mayChange && over.length < batches.length && (
+            <ChangeButton
+              ref={opener}
+              what={`the batches of ${ticketType}`}
+              onClick={() =>
+                setForm({
+                  rows: rowsFrom(batches, timezone),
+                  lastPrice: minorToPrice(last.priceMinor),
+                  seen: batches,
+                })
+              }
+            />
+          )}
         </div>
-        <BatchList label={`Batches of ${ticketType}`} lines={lines.map((line, index) => ({ ...line, detail: soldWords(batches[index]!) }))} />
+        <BatchList
+          label={`Batches of ${ticketType}`}
+          lines={lines.map((line, index) => ({ ...line, detail: soldWords(batches[index]!) }))}
+        />
       </section>
     );
   }
@@ -91,10 +133,14 @@ function TicketType({ batches, sales, mayChange, hourCycle, onSave }: Props & { 
     salesEnd: Date.parse(show.salesEndAt ?? show.startsAt),
     now: Date.parse(now),
     changes,
-    onSale: new Map(rows.flatMap((row): [number, BatchOnSale][] => {
-      const batch = wasOf(row);
-      return batch?.mayChange === 'quantity_and_end' ? [[row.key, takenNow(batches[row.key] ?? batch)]] : [];
-    })),
+    onSale: new Map(
+      rows.flatMap((row): [number, BatchOnSale][] => {
+        const batch = wasOf(row);
+        return batch?.mayChange === 'quantity_and_end'
+          ? [[row.key, takenNow(batches[row.key] ?? batch)]]
+          : [];
+      }),
+    ),
   });
   const lastField = `${rows.at(-1)!.key}.price`;
   const lastError = priceToMinor(lastPrice) === null ? 'Type a price.' : errors[lastField];
@@ -112,20 +158,53 @@ function TicketType({ batches, sales, mayChange, hourCycle, onSave }: Props & { 
         onSubmit={async (event) => {
           event.preventDefault();
           const less = lessInWords(seen, batches);
-          if (less) return void run(() => Promise.reject(new ApiError(409, 'event.changed', less)), batchesSaved(show.name));
+          if (less) {
+            return void run(
+              () => Promise.reject(new ApiError(409, 'event.changed', less)),
+              batchesSaved(show.name),
+            );
+          }
           const lastPriceMinor = priceToMinor(lastPrice);
-          if (lastPriceMinor === null || !isEmpty(errors)) return setLeft(new Set([ALL]));
+          if (lastPriceMinor === null || !isEmpty(errors)) {
+            return setLeft(new Set([ALL]));
+          }
           const typed = batchesToSend(rows, lastPriceMinor, timezone);
-          if (await run(() => onSave(ticketType, seen, typed.map((batch, index) => asItStays(batch, wasOf(rows[index]!)))), batchesSaved(show.name))) stop();
+          if (
+            await run(
+              () =>
+                onSave(
+                  ticketType,
+                  seen,
+                  typed.map((batch, index) => asItStays(batch, wasOf(rows[index]!))),
+                ),
+              batchesSaved(show.name),
+            )
+          ) {
+            stop();
+          }
         }}
       >
-        {isOneDate(show) && <p className="text-mute">Only for {formatDay(show.startsAt, timezone)}. The other dates keep their batches.</p>}
+        {isOneDate(show) && (
+          <p className="text-mute">
+            Only for {formatDay(show.startsAt, timezone)}. The other dates keep their batches.
+          </p>
+        )}
         {over.length > 0 && <p className="text-mute">{staysInWords(over)}</p>}
         {onSale.length > 0 && <p className="text-mute">{onSaleInWords(onSale)}</p>}
         {sold.length > 0 && <p className="text-mute">{onlyTimesInWords(sold)}</p>}
         {last.mayChange === 'all' && (
           <div className="max-w-56">
-            <Field label={`Price of ${last.name}`} before="₹" value={lastPrice} hint={buyersPay(lastPrice)} inputMode="decimal" autoComplete="off" className="figures" error={lastError} onChange={(event) => setForm({ ...form, lastPrice: event.target.value })} />
+            <Field
+              label={`Price of ${last.name}`}
+              before="₹"
+              value={lastPrice}
+              hint={buyersPay(lastPrice)}
+              inputMode="decimal"
+              autoComplete="off"
+              className="figures"
+              error={lastError}
+              onChange={(event) => setForm({ ...form, lastPrice: event.target.value })}
+            />
           </div>
         )}
         <BatchFields
@@ -134,7 +213,9 @@ function TicketType({ batches, sales, mayChange, hourCycle, onSave }: Props & { 
           lastPrice={lastPrice}
           errors={only(errors, (field) => left.has(ALL) || left.has(field))}
           leaveField={(field) => setLeft((known) => new Set(known).add(field))}
-          onChange={(edit) => setForm((current) => current && { ...current, rows: edit(current.rows) })}
+          onChange={(edit) =>
+            setForm((current) => current && { ...current, rows: edit(current.rows) })
+          }
           latest={wallClock(show.startsAt, timezone).date}
           hourCycle={hourCycle}
           changes={changes}
@@ -144,11 +225,15 @@ function TicketType({ batches, sales, mayChange, hourCycle, onSave }: Props & { 
       </form>
     </section>
   );
-}
+};
 
 /** Somebody has pressed Save, so everything that is wrong is said. */
 const ALL = 'all';
 
-const takenNow = ({ sold, held, endsAt }: BatchSales): BatchOnSale => ({ taken: sold + held, endsAt: endsAt === null ? null : Date.parse(endsAt) });
+const takenNow = ({ sold, held, endsAt }: BatchSales): BatchOnSale => ({
+  taken: sold + held,
+  endsAt: endsAt === null ? null : Date.parse(endsAt),
+});
 
-const soldWords = ({ sold, held, quantity }: BatchSales) => `${formatCount(sold)}${quantity === null ? '' : ` of ${formatCount(quantity)}`} sold${held > 0 ? `, ${formatCount(held)} being paid for` : ''}`;
+const soldWords = ({ sold, held, quantity }: BatchSales) =>
+  `${formatCount(sold)}${quantity === null ? '' : ` of ${formatCount(quantity)}`} sold${held > 0 ? `, ${formatCount(held)} being paid for` : ''}`;

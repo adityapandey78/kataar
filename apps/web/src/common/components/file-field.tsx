@@ -22,7 +22,16 @@ interface Props {
 }
 
 /** A file that is chosen, or dropped on it, and how far it is. */
-export function FileField({ label, choose, types, hint, upload: { progress, error, send, stop }, doing, children, aside }: Props) {
+export const FileField = ({
+  label,
+  choose,
+  types,
+  hint,
+  upload: { progress, error, send, stop },
+  doing,
+  children,
+  aside,
+}: Props) => {
   const id = useId();
   const [over, setOver] = useState(false);
   const share = progress?.step === 'sending' ? progress.share : 1;
@@ -31,14 +40,20 @@ export function FileField({ label, choose, types, hint, upload: { progress, erro
       <label htmlFor={id} className="mb-1.5 block font-semibold">
         {label}
       </label>
-      <div className={`picture-field ${children ? '' : 'min-h-20 !px-5'}`} data-over={over || undefined} data-wrong={error ? '' : undefined}>
+      <div
+        className={`picture-field ${children ? '' : 'min-h-20 !px-5'}`}
+        data-over={over || undefined}
+        data-wrong={error ? '' : undefined}
+      >
         {children}
         <div className="min-w-0 grow">
           {progress ? (
             <>
               <p className="figures font-bold">
                 <output>{doing[progress.step]}</output>
-                {progress.step === 'sending' && <span aria-hidden>{` ${Math.round(share * 100)}%`}</span>}
+                {progress.step === 'sending' && (
+                  <span aria-hidden>{` ${Math.round(share * 100)}%`}</span>
+                )}
               </p>
               <div aria-hidden className="picture-share">
                 <div style={{ transform: `scaleX(${share})` }} />
@@ -67,7 +82,9 @@ export function FileField({ label, choose, types, hint, upload: { progress, erro
               const [file] = target.files ?? [];
               // The same file can be chosen again
               target.value = '';
-              if (file) void send(file);
+              if (file) {
+                void send(file);
+              }
             }}
           />
         )}
@@ -83,4 +100,4 @@ export function FileField({ label, choose, types, hint, upload: { progress, erro
       )}
     </div>
   );
-}
+};

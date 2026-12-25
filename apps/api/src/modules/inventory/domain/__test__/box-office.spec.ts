@@ -15,7 +15,9 @@ describe('a sale at the box office', () => {
   });
 
   it('is cancelled here only when its money never came through Kataar', () => {
-    expect(errorCode(() => assertNotPaidThroughKataar({ checkoutId: 'c' }))).toBe('order.paid_through_kataar');
+    expect(errorCode(() => assertNotPaidThroughKataar({ checkoutId: 'c' }))).toBe(
+      'order.paid_through_kataar',
+    );
     expect(() => assertNotPaidThroughKataar({ checkoutId: null })).not.toThrow();
   });
 });

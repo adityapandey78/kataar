@@ -5,7 +5,15 @@ import { asBuyerPays } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { standingClub, type VenueResponse } from '@test/fixtures.js';
-import { type Client, createOrganizer, createTestApp, type Organizer, ownerQuery, signInWithCode, type TestApp } from '@test/support.js';
+import {
+  type Client,
+  createOrganizer,
+  createTestApp,
+  type Organizer,
+  ownerQuery,
+  signInWithCode,
+  type TestApp,
+} from '@test/support.js';
 
 /**
  * Random sequences of holds, payments, holds let go, holds that run out, refunds and passing time, for a ticket type with two batches that have a number and a last
@@ -22,13 +30,36 @@ const BATCHES = [
   { name: 'Regular', priceMinor: 3_000, quantity: null, opens: 0, ends: null },
 ];
 
-type Step = { do: 'hold'; tickets: number; seen: number | null; atDoor: boolean } | { do: 'pay' | 'let go' | 'refund'; which: number } | { do: 'wait'; seconds: number };
+type Step =
+  | { do: 'hold'; tickets: number; seen: number | null; atDoor: boolean }
+  | { do: 'pay' | 'let go' | 'refund'; which: number }
+  | { do: 'wait'; seconds: number };
 
 const which = fc.nat(30);
 const step: fc.Arbitrary<Step> = fc.oneof(
-  { weight: 5, arbitrary: fc.record({ do: fc.constant('hold' as const), tickets: fc.integer({ min: 1, max: 4 }), seen: fc.constantFrom(null, 1_000, 2_000, 3_000), atDoor: fc.boolean() }) },
-  { weight: 2, arbitrary: fc.record({ do: fc.constantFrom('pay' as const, 'let go' as const, 'refund' as const), which }) },
-  { weight: 1, arbitrary: fc.record({ do: fc.constant('wait' as const), seconds: fc.constantFrom(20, HOLD_SECONDS) }) },
+  {
+    weight: 5,
+    arbitrary: fc.record({
+      do: fc.constant('hold' as const),
+      tickets: fc.integer({ min: 1, max: 4 }),
+      seen: fc.constantFrom(null, 1_000, 2_000, 3_000),
+      atDoor: fc.boolean(),
+    }),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      do: fc.constantFrom('pay' as const, 'let go' as const, 'refund' as const),
+      which,
+    }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      do: fc.constant('wait' as const),
+      seconds: fc.constantFrom(20, HOLD_SECONDS),
+    }),
+  },
 );
 
 interface Sale {
@@ -52,21 +83,45 @@ class Model {
     return (BATCHES[batch]!.quantity ?? Infinity) - this.count((sale) => sale.batch === batch);
   }
   private count(which: (sale: Sale) => boolean): number {
-    return this.sales.filter((sale) => sale.state !== 'free' && !(sale.state === 'held' && sale.until <= this.now()) && which(sale)).reduce((sum, { tickets }) => sum + tickets, 0);
+    return this.sales
+      .filter(
+        (sale) =>
+          sale.state !== 'free' &&
+          !(sale.state === 'held' && sale.until <= this.now()) &&
+          which(sale),
+      )
+      .reduce((sum, { tickets }) => sum + tickets, 0);
   }
 
   /** The batch that these tickets are from, or the code of the refusal, with the total when that is why. `most` is what they were seen to cost, or null. */
-  hold(tickets: number, most: number | null, total: (batch: number) => number, atDoor: boolean): { batch: number } | { code: string; totalMinor?: number } {
-    const inTime = [...BATCHES.keys()].filter((batch) => (BATCHES[batch]!.ends ?? Infinity) > this.now());
+  hold(
+    tickets: number,
+    most: number | null,
+    total: (batch: number) => number,
+    atDoor: boolean,
+  ): { batch: number } | { code: string; totalMinor?: number } {
+    const inTime = [...BATCHES.keys()].filter(
+      (batch) => (BATCHES[batch]!.ends ?? Infinity) > this.now(),
+    );
     // First what they cost at best, then what they cost
     for (const least of [1, tickets]) {
       // One after the other: what comes after a batch that has tickets left and is not open yet cannot be open either
       const isAhead = (one: number) => !atDoor && BATCHES[one]!.opens > this.now();
-      const batch = inTime.find((one) => this.left(one) >= least || (isAhead(one) && this.left(one) > 0))!;
+      const batch = inTime.find(
+        (one) => this.left(one) >= least || (isAhead(one) && this.left(one) > 0),
+      )!;
       const isTooMany = inTime.some((one) => one < batch && this.left(one) > 0);
-      if (isAhead(batch)) return { code: isTooMany ? 'hold.too_few_in_batch' : 'hold.between_batches' };
-      if (most !== null && total(batch) > most) return { code: 'hold.price_changed', totalMinor: total(batch) };
-      if (least === tickets) return PLACES - this.count(({ state }) => state !== 'refunded') >= tickets ? { batch } : { code: 'hold.sold_out' };
+      if (isAhead(batch)) {
+        return { code: isTooMany ? 'hold.too_few_in_batch' : 'hold.between_batches' };
+      }
+      if (most !== null && total(batch) > most) {
+        return { code: 'hold.price_changed', totalMinor: total(batch) };
+      }
+      if (least === tickets) {
+        return PLACES - this.count(({ state }) => state !== 'refunded') >= tickets
+          ? { batch }
+          : { code: 'hold.sold_out' };
+      }
     }
     throw new Error('Not reached');
   }
@@ -87,28 +142,80 @@ describe('batches with a number, for any sequence', () => {
   });
   afterAll(() => t.app.close());
 
-  async function eventOnSale(from: number): Promise<string> {
-    const after = (seconds: number | null) => (seconds ? new Date(from + seconds * 1000).toISOString() : null);
+  const eventOnSale = async (from: number): Promise<string> => {
+    const after = (seconds: number | null) =>
+      seconds ? new Date(from + seconds * 1000).toISOString() : null;
     const startsAt = after(30 * 86_400);
-    const batches = BATCHES.map(({ name, priceMinor, quantity, opens, ends }) => ({ name, priceMinor, quantity, opensAt: after(opens), endsAt: after(ends) }));
-    const ticketTypes = [{ name: 'Floor', priceMinor: 3_000, currency: 'INR', sectionIds: [club.sections[0]!.id], batches }];
-    const created = await organizer.api('POST', '/v1/events', { venueId: club.id, name: 'Any order', startsAt, holdTtlSeconds: HOLD_SECONDS, ticketTypes });
+    const batches = BATCHES.map(({ name, priceMinor, quantity, opens, ends }) => ({
+      name,
+      priceMinor,
+      quantity,
+      opensAt: after(opens),
+      endsAt: after(ends),
+    }));
+    const ticketTypes = [
+      {
+        name: 'Floor',
+        priceMinor: 3_000,
+        currency: 'INR',
+        sectionIds: [club.sections[0]!.id],
+        batches,
+      },
+    ];
+    const created = await organizer.api('POST', '/v1/events', {
+      venueId: club.id,
+      name: 'Any order',
+      startsAt,
+      holdTtlSeconds: HOLD_SECONDS,
+      ticketTypes,
+    });
     const { id } = created.json<{ id: string }>();
     assert.equal((await organizer.api('POST', `/v1/events/${id}/publish`)).statusCode, 200);
     return id;
-  }
-
-  const hold = async (eventId: string, tickets: number, expectedTotalMinor: number | null, buyer?: Client) => {
-    const body = { generalAdmission: [{ sectionId: club.sections[0]!.id, quantity: tickets }], ...(expectedTotalMinor !== null && { expectedTotalMinor }) };
-    const answer = await (buyer ? buyer.request('POST', `/v1/store/${organizer.slug}/events/${eventId}/holds`, { body }) : organizer.api('POST', `/v1/events/${eventId}/holds`, body));
-    return answer.json<{ id: string; code?: string; totalMinor?: number; details?: { totalMinor?: number } }>();
   };
-  const pay = async (holdId: string) => (await organizer.api('POST', `/v1/holds/${holdId}/confirm`)).json<{ id: string; code?: string }>();
-  const refund = (bookingId: string) => t.app.get(TenantDb).withTenant(organizer.orgId, (tx) => t.app.get(BookingsService).cancelBooking(tx, bookingId));
+
+  const hold = async (
+    eventId: string,
+    tickets: number,
+    expectedTotalMinor: number | null,
+    buyer?: Client,
+  ) => {
+    const body = {
+      generalAdmission: [{ sectionId: club.sections[0]!.id, quantity: tickets }],
+      ...(expectedTotalMinor !== null && { expectedTotalMinor }),
+    };
+    const answer = await (buyer
+      ? buyer.request('POST', `/v1/store/${organizer.slug}/events/${eventId}/holds`, { body })
+      : organizer.api('POST', `/v1/events/${eventId}/holds`, body));
+    return answer.json<{
+      id: string;
+      code?: string;
+      totalMinor?: number;
+      details?: { totalMinor?: number };
+    }>();
+  };
+  const pay = async (holdId: string) =>
+    (await organizer.api('POST', `/v1/holds/${holdId}/confirm`)).json<{
+      id: string;
+      code?: string;
+    }>();
+  const refund = (bookingId: string) =>
+    t.app
+      .get(TenantDb)
+      .withTenant(organizer.orgId, (tx) => t.app.get(BookingsService).cancelBooking(tx, bookingId));
 
   /** In the tables: never more than the number, the counters agree with the holds, and "sold out" with the counters. */
-  async function assertCounted(eventId: string): Promise<void> {
-    const batches = await ownerQuery<{ position: number; quantity: number; held: number; sold: number; inHolds: number; inBookings: number; full: boolean; ticketsAtPrice: number }>(
+  const assertCounted = async (eventId: string): Promise<void> => {
+    const batches = await ownerQuery<{
+      position: number;
+      quantity: number;
+      held: number;
+      sold: number;
+      inHolds: number;
+      inBookings: number;
+      full: boolean;
+      ticketsAtPrice: number;
+    }>(
       `select batch.position, batch.quantity, batch.full_at is not null as full,
          (select sum(held)::int from batch_buckets where batch_id = batch.id) as held,
          (select sum(sold)::int from batch_buckets where batch_id = batch.id) as sold,
@@ -120,11 +227,14 @@ describe('batches with a number, for any sequence', () => {
     );
     assert.equal(batches.length, 2);
     for (const { quantity, held, sold, inHolds, inBookings, full, ticketsAtPrice } of batches) {
-      assert.deepEqual({ held, sold, full }, { held: inHolds, sold: inBookings, full: inHolds + inBookings === quantity });
+      assert.deepEqual(
+        { held, sold, full },
+        { held: inHolds, sold: inBookings, full: inHolds + inBookings === quantity },
+      );
       assert.equal(ticketsAtPrice, sold);
       assert.ok(held + sold <= quantity);
     }
-  }
+  };
 
   it('costs what the model says, asks before it costs more, and never sells more at a price than there are', async () => {
     const run = fc.assert(
@@ -139,31 +249,59 @@ describe('batches with a number, for any sequence', () => {
           switch (next.do) {
             case 'hold': {
               const buyer = next.atDoor ? undefined : waiting.next().value;
-              const pays = (priceMinor: number) => (buyer ? asBuyerPays(priceMinor).priceMinor : priceMinor) * next.tickets;
+              const pays = (priceMinor: number) =>
+                (buyer ? asBuyerPays(priceMinor).priceMinor : priceMinor) * next.tickets;
               const most = next.seen === null ? null : pays(next.seen);
-              const expected = model.hold(next.tickets, most, (batch) => pays(BATCHES[batch]!.priceMinor), !buyer);
+              const expected = model.hold(
+                next.tickets,
+                most,
+                (batch) => pays(BATCHES[batch]!.priceMinor),
+                !buyer,
+              );
               const answer = await hold(eventId, next.tickets, most, buyer);
-              if ('code' in expected) assert.deepEqual([answer.code, answer.details?.totalMinor], [expected.code, expected.totalMinor]);
-              else {
-                assert.equal(answer.totalMinor, BATCHES[expected.batch]!.priceMinor * next.tickets, answer.code);
-                model.sales.push({ id: answer.id, bookingId: null, tickets: next.tickets, batch: expected.batch, state: 'held', until: waited + HOLD_SECONDS });
+              if ('code' in expected) {
+                assert.deepEqual(
+                  [answer.code, answer.details?.totalMinor],
+                  [expected.code, expected.totalMinor],
+                );
+              } else {
+                assert.equal(
+                  answer.totalMinor,
+                  BATCHES[expected.batch]!.priceMinor * next.tickets,
+                  answer.code,
+                );
+                model.sales.push({
+                  id: answer.id,
+                  bookingId: null,
+                  tickets: next.tickets,
+                  batch: expected.batch,
+                  state: 'held',
+                  until: waited + HOLD_SECONDS,
+                });
               }
               break;
             }
             case 'pay': {
               const held = model.sales.filter(({ state }) => state === 'held');
               const sale = held[next.which % held.length];
-              if (!sale) break;
+              if (!sale) {
+                break;
+              }
               const { id, code } = await pay(sale.id);
               // The second is what it says once somebody else's hold took the tickets back
-              if (sale.until <= waited) assert.ok(code === 'hold.expired' || code === 'hold.not_active', code);
-              else Object.assign(sale, { state: 'paid', bookingId: id });
+              if (sale.until <= waited) {
+                assert.ok(code === 'hold.expired' || code === 'hold.not_active', code);
+              } else {
+                Object.assign(sale, { state: 'paid', bookingId: id });
+              }
               break;
             }
             case 'let go': {
               const held = model.sales.filter(({ state }) => state === 'held');
               const sale = held[next.which % held.length];
-              if (!sale) break;
+              if (!sale) {
+                break;
+              }
               await organizer.api('DELETE', `/v1/holds/${sale.id}`);
               sale.state = 'free';
               break;
@@ -171,7 +309,9 @@ describe('batches with a number, for any sequence', () => {
             case 'refund': {
               const paid = model.sales.filter(({ state }) => state === 'paid');
               const sale = paid[next.which % paid.length];
-              if (!sale?.bookingId) break;
+              if (!sale?.bookingId) {
+                break;
+              }
               await refund(sale.bookingId);
               sale.state = 'refunded';
               break;
@@ -192,51 +332,90 @@ describe('batches with a number, for any sequence', () => {
 
   it('counts right when all of it happens at the same time', async () => {
     const run = fc.assert(
-      fc.asyncProperty(fc.array(fc.array(step, { minLength: 3, maxLength: 12, size: 'max' }), { minLength: 6, maxLength: 12, size: 'max' }), async (people) => {
-        const eventId = await eventOnSale(t.clock.now().getTime());
-        let waited = 0;
-        const codes = new Set<string>();
-        await Promise.all(
-          people.map(async (steps, person) => {
-            const buyer = buyers[person]!;
-            let held: string | null = null;
-            let booked: string | null = null;
-            for (const next of steps) {
-              switch (next.do) {
-                case 'hold': {
-                  const answer = await hold(eventId, next.tickets, next.seen === null ? null : asBuyerPays(next.seen).priceMinor * next.tickets, next.atDoor ? undefined : buyer);
-                  if (answer.code) codes.add(answer.code);
-                  else held = answer.id;
-                  break;
+      fc.asyncProperty(
+        fc.array(fc.array(step, { minLength: 3, maxLength: 12, size: 'max' }), {
+          minLength: 6,
+          maxLength: 12,
+          size: 'max',
+        }),
+        async (people) => {
+          const eventId = await eventOnSale(t.clock.now().getTime());
+          let waited = 0;
+          const codes = new Set<string>();
+          await Promise.all(
+            people.map(async (steps, person) => {
+              const buyer = buyers[person]!;
+              let held: string | null = null;
+              let booked: string | null = null;
+              for (const next of steps) {
+                switch (next.do) {
+                  case 'hold': {
+                    const answer = await hold(
+                      eventId,
+                      next.tickets,
+                      next.seen === null ? null : asBuyerPays(next.seen).priceMinor * next.tickets,
+                      next.atDoor ? undefined : buyer,
+                    );
+                    if (answer.code) {
+                      codes.add(answer.code);
+                    } else {
+                      held = answer.id;
+                    }
+                    break;
+                  }
+                  case 'pay': {
+                    if (!held) {
+                      break;
+                    }
+                    const answer = await pay(held);
+                    if (answer.code) {
+                      codes.add(answer.code);
+                    } else {
+                      booked = answer.id;
+                    }
+                    held = null;
+                    break;
+                  }
+                  case 'let go':
+                    if (held) {
+                      await organizer.api('DELETE', `/v1/holds/${held}`);
+                    }
+                    held = null;
+                    break;
+                  case 'refund':
+                    if (booked) {
+                      await refund(booked);
+                    }
+                    booked = null;
+                    break;
+                  case 'wait':
+                    t.clock.advance(next.seconds);
+                    waited += next.seconds;
                 }
-                case 'pay': {
-                  if (!held) break;
-                  const answer = await pay(held);
-                  if (answer.code) codes.add(answer.code);
-                  else booked = answer.id;
-                  held = null;
-                  break;
-                }
-                case 'let go':
-                  if (held) await organizer.api('DELETE', `/v1/holds/${held}`);
-                  held = null;
-                  break;
-                case 'refund':
-                  if (booked) await refund(booked);
-                  booked = null;
-                  break;
-                case 'wait':
-                  t.clock.advance(next.seconds);
-                  waited += next.seconds;
               }
-            }
-          }),
-        );
-        t.clock.advance(-waited);
-        await assertCounted(eventId);
-        // Nothing else is ever said: no 500 above all
-        assert.deepEqual([...codes].filter((code) => !['hold.price_changed', 'hold.between_batches', 'hold.too_few_in_batch', 'hold.already_active', 'hold.sold_out', 'hold.expired', 'hold.not_active', 'busy.retry'].includes(code)), []);
-      }),
+            }),
+          );
+          t.clock.advance(-waited);
+          await assertCounted(eventId);
+          // Nothing else is ever said: no 500 above all
+          assert.deepEqual(
+            [...codes].filter(
+              (code) =>
+                ![
+                  'hold.price_changed',
+                  'hold.between_batches',
+                  'hold.too_few_in_batch',
+                  'hold.already_active',
+                  'hold.sold_out',
+                  'hold.expired',
+                  'hold.not_active',
+                  'busy.retry',
+                ].includes(code),
+            ),
+            [],
+          );
+        },
+      ),
       { numRuns: 15 },
     );
     await expect(run).resolves.toBeUndefined();

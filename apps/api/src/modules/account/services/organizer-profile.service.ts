@@ -19,21 +19,36 @@ export class OrganizerProfileService {
   ) {}
 
   async get(orgId: string): Promise<{ profile: OrganizerProfile | null }> {
-    const [profile] = await this.tenantDb.withTenant(orgId, (tx) => tx.select(profileFields).from(organizerProfiles));
+    const [profile] = await this.tenantDb.withTenant(orgId, (tx) =>
+      tx.select(profileFields).from(organizerProfiles),
+    );
     return { profile: profile ?? null };
   }
 
-  save(principal: Principal, { legalName, address, email, phone, gstin }: OrganizerProfile): Promise<{ profile: OrganizerProfile }> {
+  save(
+    principal: Principal,
+    { legalName, address, email, phone, gstin }: OrganizerProfile,
+  ): Promise<{ profile: OrganizerProfile }> {
     assertCan(principal, 'organization.update');
     const { orgId } = principal;
     const profile = { legalName, address, email, phone, gstin };
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [before] = await tx.select(profileFields).from(organizerProfiles).for('update');
       const row = { ...profile, updatedAt: this.clock.now() };
-      await tx.insert(organizerProfiles).values({ orgId, ...row }).onConflictDoUpdate({ target: organizerProfiles.orgId, set: row });
+      await tx
+        .insert(organizerProfiles)
+        .values({ orgId, ...row })
+        .onConflictDoUpdate({ target: organizerProfiles.orgId, set: row });
       // Somebody may have bought from whoever it was before
-      await this.audit.record(tx, orgId, { actor: auditActorFor(principal), action: 'organization.profile_changed', target: { type: 'organization', id: orgId }, metadata: { before: before ?? null } });
-      if (before && (before.legalName !== legalName || before.phone !== phone)) await queueMail(tx, row.updatedAt, { kind: 'kataar.store_changed', orgId });
+      await this.audit.record(tx, orgId, {
+        actor: auditActorFor(principal),
+        action: 'organization.profile_changed',
+        target: { type: 'organization', id: orgId },
+        metadata: { before: before ?? null },
+      });
+      if (before && (before.legalName !== legalName || before.phone !== phone)) {
+        await queueMail(tx, row.updatedAt, { kind: 'kataar.store_changed', orgId });
+      }
       return { profile };
     });
   }

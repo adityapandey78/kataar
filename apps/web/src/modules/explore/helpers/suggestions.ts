@@ -15,7 +15,12 @@ const howMany = (events: number) => (events > 0 ? plural(events, 'event') : 'Not
  * What stands under the search box. A kind or a city starts a new list, without what was set before. To search for the words themselves is
  * always the last, and does not wait for an `answer`, which may be to the letters before.
  */
-export function suggestionGroups(typed: string, answer: SuggestionsAnswer, filters: Filters, chosen: string | null): SuggestionGroup[] {
+export const suggestionGroups = (
+  typed: string,
+  answer: SuggestionsAnswer,
+  filters: Filters,
+  chosen: string | null,
+): SuggestionGroup[] => {
   const { kinds, cities, events, performers, stores } = answer.found;
   const city = answer.found.city ?? chosen;
   const groups: SuggestionGroup[] = [
@@ -28,7 +33,15 @@ export function suggestionGroups(typed: string, answer: SuggestionsAnswer, filte
         Icon: CATEGORIES[category].Icon,
       })),
     },
-    { title: 'Cities', options: cities.map(({ name, events: count }) => ({ href: exploreHref({ ...NO_FILTERS, city: name }), label: name, note: howMany(count), Icon: Pin })) },
+    {
+      title: 'Cities',
+      options: cities.map(({ name, events: count }) => ({
+        href: exploreHref({ ...NO_FILTERS, city: name }),
+        label: name,
+        note: howMany(count),
+        Icon: Pin,
+      })),
+    },
     {
       title: 'Events',
       options: events.map(({ id, name, poster, startsAt, venue, store }) => ({
@@ -39,9 +52,37 @@ export function suggestionGroups(typed: string, answer: SuggestionsAnswer, filte
       })),
     },
     // They have no page of their own, so this looks for the name, in every city and among everything
-    { title: 'Artists', options: performers.map(({ name, events: count }) => ({ href: exploreHref({ ...NO_FILTERS, q: name }), label: name, note: howMany(count), Icon: Music })) },
-    { title: 'Organizers', options: stores.map(({ name, slug, events: count }) => ({ href: `/${slug}`, label: name, note: howMany(count), Icon: People })) },
-    { title: 'Search', hideTitle: true, options: typed ? [{ href: exploreHref({ ...filters, q: typed }), label: `Search for "${typed}"`, Icon: Search }] : [] },
+    {
+      title: 'Artists',
+      options: performers.map(({ name, events: count }) => ({
+        href: exploreHref({ ...NO_FILTERS, q: name }),
+        label: name,
+        note: howMany(count),
+        Icon: Music,
+      })),
+    },
+    {
+      title: 'Organizers',
+      options: stores.map(({ name, slug, events: count }) => ({
+        href: `/${slug}`,
+        label: name,
+        note: howMany(count),
+        Icon: People,
+      })),
+    },
+    {
+      title: 'Search',
+      hideTitle: true,
+      options: typed
+        ? [
+            {
+              href: exploreHref({ ...filters, q: typed }),
+              label: `Search for "${typed}"`,
+              Icon: Search,
+            },
+          ]
+        : [],
+    },
   ];
   return groups.filter(({ options }) => options.length > 0);
-}
+};

@@ -18,7 +18,10 @@ export class ReportsController {
   ) {}
 
   @Get('sales')
-  sales(@CurrentPrincipal() principal: Principal, @Query() query: ReportQueryDto): Promise<SalesReport> {
+  sales(
+    @CurrentPrincipal() principal: Principal,
+    @Query() query: ReportQueryDto,
+  ): Promise<SalesReport> {
     return this.reports.sales(principal, query);
   }
 
@@ -28,8 +31,14 @@ export class ReportsController {
   }
 
   @Get('orders.csv')
-  async orders(@CurrentPrincipal() principal: Principal, @Query() query: ReportQueryDto): Promise<StreamableFile> {
+  async orders(
+    @CurrentPrincipal() principal: Principal,
+    @Query() query: ReportQueryDto,
+  ): Promise<StreamableFile> {
     const file = await this.ordersFile.open(principal, query);
-    return new StreamableFile(file, { type: 'text/csv; charset=utf-8', disposition: `attachment; filename="orders-${query.from}-to-${query.to}.csv"` });
+    return new StreamableFile(file, {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="orders-${query.from}-to-${query.to}.csv"`,
+    });
   }
 }

@@ -41,15 +41,23 @@ export class WebhookSender {
   async run(signal: AbortSignal): Promise<void> {
     await untilStopped(signal, this.logger, async () => {
       const claimed = this.onTheWay.size < MAX_ON_THE_WAY ? await this.claim() : [];
-      for (const queued of claimed) this.start(queued);
-      if (claimed.length === 0) await pause(IDLE_MS, signal);
+      for (const queued of claimed) {
+        this.start(queued);
+      }
+      if (claimed.length === 0) {
+        await pause(IDLE_MS, signal);
+      }
     });
     await Promise.all(this.onTheWay.keys());
   }
 
   private start(queued: Queued): void {
     const trying = this.tryOnce(queued)
-      .catch((error: unknown) => this.logger.error(`Delivery ${queued.deliveryId} is tried again later: ${describeError(error)}`))
+      .catch((error: unknown) =>
+        this.logger.error(
+          `Delivery ${queued.deliveryId} is tried again later: ${describeError(error)}`,
+        ),
+      )
       .finally(() => this.onTheWay.delete(trying));
     this.onTheWay.set(trying, queued);
   }
@@ -62,7 +70,13 @@ export class WebhookSender {
     const due = this.db
       .select({ id: webhookQueue.deliveryId })
       .from(webhookQueue)
-      .where(and(lte(webhookQueue.dueAt, now), notInArray(webhookQueue.endpointId, fullAddresses), notInArray(webhookQueue.orgId, fullOrganizations)))
+      .where(
+        and(
+          lte(webhookQueue.dueAt, now),
+          notInArray(webhookQueue.endpointId, fullAddresses),
+          notInArray(webhookQueue.orgId, fullOrganizations),
+        ),
+      )
       .orderBy(asc(webhookQueue.dueAt))
       .limit(BATCH)
       .for('update', { skipLocked: true });
@@ -74,36 +88,61 @@ export class WebhookSender {
   }
 
   private withAtLeast(many: number, whose: (queued: Queued) => string): string[] {
-    return [...Map.groupBy(this.onTheWay.values(), whose)].filter(([, sending]) => sending.length >= many).map(([id]) => id);
+    return [...Map.groupBy(this.onTheWay.values(), whose)]
+      .filter(([, sending]) => sending.length >= many)
+      .map(([id]) => id);
   }
 
   private async tryOnce({ deliveryId, orgId }: Queued): Promise<void> {
     const [message] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
-        .select({ eventId: webhookDeliveries.eventId, body: webhookDeliveries.body, tries: webhookDeliveries.tries, createdAt: webhookDeliveries.createdAt, endpointId: webhookEndpoints.id, url: webhookEndpoints.url })
+        .select({
+          eventId: webhookDeliveries.eventId,
+          body: webhookDeliveries.body,
+          tries: webhookDeliveries.tries,
+          createdAt: webhookDeliveries.createdAt,
+          endpointId: webhookEndpoints.id,
+          url: webhookEndpoints.url,
+        })
         .from(webhookDeliveries)
         .innerJoin(webhookEndpoints, eq(webhookEndpoints.id, webhookDeliveries.endpointId))
         .where(and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.state, 'waiting'))),
     );
-    if (!message) return; // turned off or removed a moment ago, and its place in the queue with it
+    if (!message) {
+      return;
+    } // turned off or removed a moment ago, and its place in the queue with it
 
     const secret = signingSecret(this.env.WEBHOOK_SIGNING_KEY, message.endpointId);
-    const responseStatus = await this.transport.post(message.url, signedHeaders(secret, message.eventId, message.body, this.clock.now()), message.body);
+    const responseStatus = await this.transport.post(
+      message.url,
+      signedHeaders(secret, message.eventId, message.body, this.clock.now()),
+      message.body,
+    );
 
     const now = this.clock.now();
     const tries = message.tries + 1;
     const arrived = responseStatus !== null && responseStatus >= 200 && responseStatus < 300;
-    const again = arrived ? null : nextTryAt({ tries, createdAt: message.createdAt, now, random: Math.random() });
+    const again = arrived
+      ? null
+      : nextTryAt({ tries, createdAt: message.createdAt, now, random: Math.random() });
     await this.tenantDb.withTenant(orgId, async (tx) => {
       const result = { tries, responseStatus, triedAt: now };
       // Turned off meanwhile: still say so when it arrived, and otherwise leave it given up
-      const ours = arrived ? eq(webhookDeliveries.id, deliveryId) : and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.state, 'waiting'));
+      const ours = arrived
+        ? eq(webhookDeliveries.id, deliveryId)
+        : and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.state, 'waiting'));
       if (again) {
         await tx.update(webhookDeliveries).set(result).where(ours);
-        await tx.update(webhookQueue).set({ dueAt: again }).where(eq(webhookQueue.deliveryId, deliveryId));
+        await tx
+          .update(webhookQueue)
+          .set({ dueAt: again })
+          .where(eq(webhookQueue.deliveryId, deliveryId));
         return;
       }
-      await tx.update(webhookDeliveries).set({ ...result, state: arrived ? 'delivered' : 'failed' }).where(ours);
+      await tx
+        .update(webhookDeliveries)
+        .set({ ...result, state: arrived ? 'delivered' : 'failed' })
+        .where(ours);
       await tx.delete(webhookQueue).where(eq(webhookQueue.deliveryId, deliveryId));
     });
   }

@@ -4,10 +4,14 @@ import { FIELD, STROKES, strokesOf } from '@/modules/explore/helpers/drawing';
 
 describe('the drawing of a category', () => {
   const drawn = EVENT_CATEGORIES.filter((category) => category !== 'other');
-  const both = drawn.flatMap((category) => Object.values(STROKES).map((count) => [category, count] as const));
+  const both = drawn.flatMap((category) =>
+    Object.values(STROKES).map((count) => [category, count] as const),
+  );
 
   it('is another one for each of them', () => {
-    expect(new Set(drawn.map((category) => JSON.stringify(strokesOf(category, STROKES.phone)))).size).toBe(drawn.length);
+    expect(
+      new Set(drawn.map((category) => JSON.stringify(strokesOf(category, STROKES.phone)))).size,
+    ).toBe(drawn.length);
   });
 
   it.each(both)('stays on its field: %s with %i strokes', (category, count) => {
@@ -31,7 +35,9 @@ describe('the drawing of a category', () => {
 
   it('starts as a closed curtain, which opens from the middle', () => {
     const curtain = strokesOf('theatre', STROKES.wide);
-    for (const { height, from } of curtain) expect(height * from!).toBeCloseTo(FIELD, 0);
+    for (const { height, from } of curtain) {
+      expect(height * from!).toBeCloseTo(FIELD, 0);
+    }
     expect(curtain[64]!.delay).toBeLessThan(curtain[0]!.delay);
     expect(curtain[64]!.delay).toBeLessThan(curtain.at(-1)!.delay);
   });

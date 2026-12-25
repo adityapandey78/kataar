@@ -26,14 +26,25 @@ import { AUTH, type Auth, createAuth, valkeyStorage } from '@/modules/auth/servi
     {
       provide: AUTH,
       inject: [ENV, DB, VALKEY, MailService, AuditService, TenantDb, CLOCK],
-      useFactory: (env: Env, db: Db, valkey: Redis, mail: MailService, audit: AuditService, tenantDb: TenantDb, clock: Clock) =>
+      useFactory: (
+        env: Env,
+        db: Db,
+        valkey: Redis,
+        mail: MailService,
+        audit: AuditService,
+        tenantDb: TenantDb,
+        clock: Clock,
+      ) =>
         createAuth({
           env,
           db,
           storage: valkeyStorage(valkey),
           sendMail: (message) => mail.send(message),
           audit: (orgId, event) => audit.recordForOrg(orgId, event),
-          renamed: (orgId) => tenantDb.withTenant(orgId, (tx) => queueMail(tx, clock.now(), { kind: 'kataar.store_changed', orgId })),
+          renamed: (orgId) =>
+            tenantDb.withTenant(orgId, (tx) =>
+              queueMail(tx, clock.now(), { kind: 'kataar.store_changed', orgId }),
+            ),
         }),
     },
     PrincipalGuard,
@@ -54,12 +65,15 @@ export class AuthModule implements OnModuleInit {
   onModuleInit(): void {
     const { httpAdapter } = this.adapterHost;
     // The operator's commands run without a server
-    if (!httpAdapter) return;
+    if (!httpAdapter) {
+      return;
+    }
     const fastify = httpAdapter.getInstance<FastifyInstance>();
     fastify.route({
       method: ['GET', 'POST'],
       url: '/v1/auth/*',
-      handler: async (req, reply) => sendWebResponse(reply, await this.auth.handler(toWebRequest(req, this.env.API_URL))),
+      handler: async (req, reply) =>
+        sendWebResponse(reply, await this.auth.handler(toWebRequest(req, this.env.API_URL))),
     });
   }
 }

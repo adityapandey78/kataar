@@ -7,7 +7,15 @@ import { useLiveAvailability } from '@/common/hooks/use-live-availability';
 const PAUSE_MS = 3_000;
 
 /** Says whether news still arrives, and rings when a seat changed. What changed is for the page to ask. */
-export function LiveMark({ slug, eventId, onRing }: { slug: string; eventId: string; onRing(): unknown }) {
+export const LiveMark = ({
+  slug,
+  eventId,
+  onRing,
+}: {
+  slug: string;
+  eventId: string;
+  onRing(): unknown;
+}) => {
   const { availability, live } = useLiveAvailability(slug, eventId);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const rangAt = useRef(0);
@@ -15,7 +23,9 @@ export function LiveMark({ slug, eventId, onRing }: { slug: string; eventId: str
   const ring = useEffectEvent(onRing);
 
   useEffect(() => {
-    if (!availability || timer.current) return;
+    if (!availability || timer.current) {
+      return;
+    }
     timer.current = setTimeout(
       () => {
         timer.current = undefined;
@@ -33,11 +43,13 @@ export function LiveMark({ slug, eventId, onRing }: { slug: string; eventId: str
     [],
   );
 
-  if (live !== null) return <Connection live={live} />;
+  if (live !== null) {
+    return <Connection live={live} />;
+  }
   // Its place, or the links after it would jump once the first news is there
   return (
     <span className="invisible">
       <Connection live />
     </span>
   );
-}
+};

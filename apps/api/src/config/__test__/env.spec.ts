@@ -18,21 +18,36 @@ const required = {
 describe('loadEnv: payments', () => {
   it('enables no provider and charges 2% by default', () => {
     const env = loadEnv(required);
-    expect(env).toMatchObject({ PLATFORM_FEE_BPS: 200, DBOS_SCHEMA: 'dbos', RAZORPAY_API_URL: 'https://api.razorpay.com' });
+    expect(env).toMatchObject({
+      PLATFORM_FEE_BPS: 200,
+      DBOS_SCHEMA: 'dbos',
+      RAZORPAY_API_URL: 'https://api.razorpay.com',
+    });
     expect(env.RAZORPAY_KEY_ID).toBeUndefined();
   });
 
   it('accepts a provider with all of its credentials', () => {
-    expect(() => loadEnv({ ...required, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x' })).not.toThrow();
+    expect(() =>
+      loadEnv({ ...required, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x' }),
+    ).not.toThrow();
   });
 
   it.each([
     ['Razorpay', { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'secret' }],
     ['Stripe', { STRIPE_SECRET_KEY: 'sk_test_x' }],
     ['Turnstile', { TURNSTILE_SITE_KEY: 'site_key' }],
-    ['Picture storage', { MEDIA_STORAGE_URL: 'http://localhost:8343', MEDIA_STORAGE_KEY_ID: 'id', MEDIA_STORAGE_SECRET: 'secret' }],
+    [
+      'Picture storage',
+      {
+        MEDIA_STORAGE_URL: 'http://localhost:8343',
+        MEDIA_STORAGE_KEY_ID: 'id',
+        MEDIA_STORAGE_SECRET: 'secret',
+      },
+    ],
   ])('refuses to start with only some of the %s credentials', (name, credentials) => {
-    expect(() => loadEnv({ ...required, ...credentials })).toThrow(`${name} needs all of its credentials, or none`);
+    expect(() => loadEnv({ ...required, ...credentials })).toThrow(
+      `${name} needs all of its credentials, or none`,
+    );
   });
 
   it.each(['-1', '2001', '1.5'])('refuses a platform fee of %s basis points', (fee) => {
@@ -40,7 +55,9 @@ describe('loadEnv: payments', () => {
   });
 
   it('refuses a workflow schema name that is not a plain identifier', () => {
-    expect(() => loadEnv({ ...required, DBOS_SCHEMA: 'dbos; drop table x' })).toThrow(/DBOS_SCHEMA/);
+    expect(() => loadEnv({ ...required, DBOS_SCHEMA: 'dbos; drop table x' })).toThrow(
+      /DBOS_SCHEMA/,
+    );
   });
 });
 
@@ -51,6 +68,8 @@ describe('loadEnv: the address people write to', () => {
   it('has one that is caught on this machine, and does not take it for real', () => {
     expect(loadEnv(required).SUPPORT_EMAIL).toBe('help@kataar.test');
     expect(() => loadEnv(production)).toThrow(/an address that somebody reads/);
-    expect(() => loadEnv({ ...production, SUPPORT_EMAIL: 'help@kataar.example' })).not.toThrow(/an address that somebody reads/);
+    expect(() => loadEnv({ ...production, SUPPORT_EMAIL: 'help@kataar.example' })).not.toThrow(
+      /an address that somebody reads/,
+    );
   });
 });

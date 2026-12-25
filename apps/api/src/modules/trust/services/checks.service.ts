@@ -22,8 +22,19 @@ export class ChecksService {
   /** For an event that wants to be on Explore. Only the first one of an organizer asks. */
   async ask(tx: Tx, orgId: string, eventId: string): Promise<void> {
     const now = this.clock.now();
-    const [asked] = await tx.insert(organizerChecks).values({ orgId, askedAt: now }).onConflictDoNothing().returning();
-    if (asked) await queueMail(tx, now, { kind: 'store.checking', orgId, eventId }, { kind: 'kataar.store_waiting', orgId, eventId });
+    const [asked] = await tx
+      .insert(organizerChecks)
+      .values({ orgId, askedAt: now })
+      .onConflictDoNothing()
+      .returning();
+    if (asked) {
+      await queueMail(
+        tx,
+        now,
+        { kind: 'store.checking', orgId, eventId },
+        { kind: 'kataar.store_waiting', orgId, eventId },
+      );
+    }
   }
 
   /** Said again, it changes nothing and nobody hears of it twice. */
@@ -32,26 +43,41 @@ export class ChecksService {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const reason = decision.state === 'not_yet' ? decision.reason : null;
       const [before] = await tx.select().from(organizerChecks).for('update');
-      if (before?.state === decision.state && before.reason === reason) return;
+      if (before?.state === decision.state && before.reason === reason) {
+        return;
+      }
       if (decision.state === 'approved' && (await tx.$count(organizerProfiles)) === 0) {
-        throw new DomainError('check.no_profile', 'This organizer has not said who they are, and buyers have to be told. Ask them to fill in "Who sells" in their settings first.');
+        throw new DomainError(
+          'check.no_profile',
+          'This organizer has not said who they are, and buyers have to be told. Ask them to fill in "Who sells" in their settings first.',
+        );
       }
       const decided = { state: decision.state, reason, decidedAt: now };
-      await tx.insert(organizerChecks).values({ orgId, askedAt: now, ...decided }).onConflictDoUpdate({ target: organizerChecks.orgId, set: decided });
+      await tx
+        .insert(organizerChecks)
+        .values({ orgId, askedAt: now, ...decided })
+        .onConflictDoUpdate({ target: organizerChecks.orgId, set: decided });
       await this.audit.record(tx, orgId, {
         actor: { type: 'system' },
         action: decision.state === 'approved' ? 'organization.checked' : 'organization.check_open',
         target: { type: 'organization', id: orgId },
         ...(reason !== null && { metadata: { reason } }),
       });
-      await queueMail(tx, now, { kind: decision.state === 'approved' ? 'store.approved' : 'store.not_yet', orgId });
+      await queueMail(tx, now, {
+        kind: decision.state === 'approved' ? 'store.approved' : 'store.not_yet',
+        orgId,
+      });
     });
   }
 
   /** Who waits for an answer, the longest first. */
   waiting(): Promise<{ orgId: string; askedAt: Date }[]> {
     return this.tenantDb.asOperator((tx) =>
-      tx.select({ orgId: organizerChecks.orgId, askedAt: organizerChecks.askedAt }).from(organizerChecks).where(eq(organizerChecks.state, 'waiting')).orderBy(asc(organizerChecks.askedAt)),
+      tx
+        .select({ orgId: organizerChecks.orgId, askedAt: organizerChecks.askedAt })
+        .from(organizerChecks)
+        .where(eq(organizerChecks.state, 'waiting'))
+        .orderBy(asc(organizerChecks.askedAt)),
     );
   }
 }

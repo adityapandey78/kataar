@@ -67,7 +67,10 @@ export class FiguresService {
     return {
       ...(await this.sold(moment)),
       searches: await this.tally.since(moment),
-      listings: { listed: listings.length, whole: listings.filter((facts) => listingCheck(facts).every(({ isDone }) => isDone)).length },
+      listings: {
+        listed: listings.length,
+        whole: listings.filter((facts) => listingCheck(facts).every(({ isDone }) => isDone)).length,
+      },
       words,
     };
   }
@@ -80,7 +83,10 @@ export class FiguresService {
         tx
           .select({
             sold: sql<number>`coalesce(sum(${ticketsInHold}), 0)`.mapWith(Number),
-            fromExplore: sql<number>`coalesce(sum(${ticketsInHold}) filter (where ${holds.fromExplore}), 0)`.mapWith(Number),
+            fromExplore:
+              sql<number>`coalesce(sum(${ticketsInHold}) filter (where ${holds.fromExplore}), 0)`.mapWith(
+                Number,
+              ),
           })
           .from(holds)
           .innerJoin(bookings, eq(bookings.holdId, holds.id))

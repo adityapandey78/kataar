@@ -15,25 +15,38 @@ export class PictureChecker {
   ) {}
 
   run(signal: AbortSignal): Promise<void> {
-    return this.files.run(signal, { kind: 'picture', leaseMs: 5 * 60 * 1000, check: (id, folder) => this.check(id, folder), isUsed });
+    return this.files.run(signal, {
+      kind: 'picture',
+      leaseMs: 5 * 60 * 1000,
+      check: (id, folder) => this.check(id, folder),
+      isUsed,
+    });
   }
 
   private async check(id: string, folder: string): Promise<Checked> {
     const bytes = await this.storage.readUpload(id);
-    if (!bytes) return { problem: 'missing' };
+    if (!bytes) {
+      return { problem: 'missing' };
+    }
     const drawn = await drawPicture(bytes);
-    if (drawn.problem !== null) return drawn;
-    for (const { name, type, body } of drawn.files) await this.storage.publish(folder, name, type, body);
+    if (drawn.problem !== null) {
+      return drawn;
+    }
+    for (const { name, type, body } of drawn.files) {
+      await this.storage.publish(folder, name, type, body);
+    }
     return { problem: null, width: drawn.width, height: drawn.height };
   }
 }
 
-async function isUsed(tx: Tx, id: string): Promise<boolean> {
+const isUsed = async (tx: Tx, id: string): Promise<boolean> => {
   const [user] = await tx
     .select({ id: events.id })
     .from(events)
     .where(eq(events.posterId, id))
-    .unionAll(tx.select({ id: eventPeople.eventId }).from(eventPeople).where(eq(eventPeople.pictureId, id)))
+    .unionAll(
+      tx.select({ id: eventPeople.eventId }).from(eventPeople).where(eq(eventPeople.pictureId, id)),
+    )
     .limit(1);
   return user !== undefined;
-}
+};

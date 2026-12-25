@@ -23,8 +23,20 @@ const STEP = 10;
 export const capacity = (placesLeft: number) => Math.min(MAX_INSIDE, placesLeft);
 
 /** The API's speed decides: a little more every second while holds are quick, half as many when they are not. */
-export function nextCall({ waiting, inside, expected, placesLeft, rate, slowestHoldMs }: Queue): { call: number; rate: number } {
-  if (slowestHoldMs === null) return { call: 0, rate };
+export const nextCall = ({
+  waiting,
+  inside,
+  expected,
+  placesLeft,
+  rate,
+  slowestHoldMs,
+}: Queue): {
+  call: number;
+  rate: number;
+} => {
+  if (slowestHoldMs === null) {
+    return { call: 0, rate };
+  }
   const room = Math.max(0, capacity(placesLeft) - inside - expected);
   const wanted = Math.min(room, waiting);
   if (slowestHoldMs > SLOW_MS) {
@@ -32,4 +44,4 @@ export function nextCall({ waiting, inside, expected, placesLeft, rate, slowestH
     return { call: Math.min(half, wanted), rate: half };
   }
   return { call: Math.min(rate, wanted), rate: wanted >= rate ? rate + STEP : rate };
-}
+};

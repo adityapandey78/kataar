@@ -3,7 +3,10 @@ import { periodOf } from '@/modules/sales/domain/period.js';
 
 describe('periodOf', () => {
   it('runs from midnight to midnight in India', () => {
-    expect(periodOf({ from: '2027-01-10', to: '2027-01-10' })).toEqual({ start: new Date('2027-01-09T18:30:00Z'), end: new Date('2027-01-10T18:30:00Z') });
+    expect(periodOf({ from: '2027-01-10', to: '2027-01-10' })).toEqual({
+      start: new Date('2027-01-09T18:30:00Z'),
+      end: new Date('2027-01-10T18:30:00Z'),
+    });
   });
 
   it('takes a whole leap year', () => {

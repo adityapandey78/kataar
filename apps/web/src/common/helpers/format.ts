@@ -1,24 +1,34 @@
 const LOCALE = 'en-IN';
 
 /** Formats an amount in the currency's smallest unit. Whole amounts drop the decimals. */
-export function formatMoney(minor: number, currency: string): string {
-  const format = new Intl.NumberFormat(LOCALE, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' });
+export const formatMoney = (minor: number, currency: string): string => {
+  const format = new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency,
+    trailingZeroDisplay: 'stripIfInteger',
+  });
   const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
   return format.format(minor / 10 ** digits);
-}
+};
 
-export function formatPrice(minor: number, currency: string): string {
+export const formatPrice = (minor: number, currency: string): string => {
   return minor === 0 ? 'Free' : formatMoney(minor, currency);
-}
+};
 
 /** "From ₹900", or "Free" when something costs nothing. */
-export function formatFrom({ priceMinor, currency }: { priceMinor: number; currency: string }): string {
+export const formatFrom = ({
+  priceMinor,
+  currency,
+}: {
+  priceMinor: number;
+  currency: string;
+}): string => {
   return priceMinor === 0 ? 'Free' : `From ${formatMoney(priceMinor, currency)}`;
-}
+};
 
-export function formatCount(count: number): string {
+export const formatCount = (count: number): string => {
   return new Intl.NumberFormat(LOCALE).format(count);
-}
+};
 
 export interface EventDate {
   weekday: string;
@@ -30,7 +40,7 @@ export interface EventDate {
 }
 
 /** The event's date in its own timezone. Built from parts because Node and browsers disagree on the spaces between them. */
-export function eventDate(iso: string, timeZone: string): EventDate {
+export const eventDate = (iso: string, timeZone: string): EventDate => {
   const parts = new Intl.DateTimeFormat(LOCALE, {
     timeZone,
     weekday: 'short',
@@ -41,7 +51,8 @@ export function eventDate(iso: string, timeZone: string): EventDate {
     minute: '2-digit',
     hour12: true,
   }).formatToParts(new Date(iso));
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((candidate) => candidate.type === type)?.value ?? '';
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((candidate) => candidate.type === type)?.value ?? '';
   const time = `${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase().replaceAll('.', '')}`;
   return {
     weekday: part('weekday'),
@@ -51,31 +62,32 @@ export function eventDate(iso: string, timeZone: string): EventDate {
     year: part('year'),
     time: time === '12:00 pm' ? '12 noon' : time,
   };
-}
+};
 
-export function formatDay(iso: string, timeZone: string): string {
+export const formatDay = (iso: string, timeZone: string): string => {
   const { weekday, day, month } = eventDate(iso, timeZone);
   return `${weekday} ${day} ${month}`;
-}
+};
 
-export function formatDayTime(iso: string, timeZone: string): string {
+export const formatDayTime = (iso: string, timeZone: string): string => {
   return `${formatDay(iso, timeZone)}, ${eventDate(iso, timeZone).time}`;
-}
+};
 
 /** For something near, where the weekday says no more: 2 Jan, 7:30 pm. */
-export function formatDateTime(iso: string, timeZone: string): string {
+export const formatDateTime = (iso: string, timeZone: string): string => {
   const { day, month, time } = eventDate(iso, timeZone);
   return `${day} ${month}, ${time}`;
-}
+};
 
 /** Seconds as m:ss, never below zero. */
-export function formatCountdown(seconds: number): string {
+export const formatCountdown = (seconds: number): string => {
   const left = Math.max(0, Math.floor(seconds));
   return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-}
+};
 
-export const people = (count: number): string => (count === 1 ? '1 person' : `${formatCount(count)} people`);
+export const people = (count: number): string =>
+  count === 1 ? '1 person' : `${formatCount(count)} people`;
 
-export function plural(count: number, one: string): string {
+export const plural = (count: number, one: string): string => {
   return `${formatCount(count)} ${one}${count === 1 ? '' : 's'}`;
-}
+};

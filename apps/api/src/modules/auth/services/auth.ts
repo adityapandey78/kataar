@@ -14,7 +14,14 @@ import * as schema from '@/common/db/schema/index.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
 import type { Env } from '@/config/env.js';
 import { CLIENT_IP_HEADER } from '@/modules/auth/helpers/fastify-bridge.js';
-import { brokenIdIn, CHANGE_PASSWORD_PATH, LEAVE_PATH, MAILING_ROUTES, OPEN_ROUTES, SEND_CODE_PATH } from '@/modules/auth/helpers/open-routes.js';
+import {
+  brokenIdIn,
+  CHANGE_PASSWORD_PATH,
+  LEAVE_PATH,
+  MAILING_ROUTES,
+  OPEN_ROUTES,
+  SEND_CODE_PATH,
+} from '@/modules/auth/helpers/open-routes.js';
 import { memberRemoved, organizationPlugin } from '@/modules/auth/services/organization-plugin.js';
 
 /** Injection token for the auth instance. */
@@ -24,20 +31,23 @@ export const API_KEY_PREFIX = 'kt_';
 
 type SecondaryStorage = NonNullable<BetterAuthOptions['secondaryStorage']>;
 
-export function valkeyStorage(client: Redis): AuthDeps['storage'] {
+export const valkeyStorage = (client: Redis): AuthDeps['storage'] => {
   return {
     get: (key) => client.get(key),
     getAndDelete: (key) => client.getdel(key),
     increment: (key, ttl) => incrementWithExpiry(client, key, ttl),
     set: async (key, value, ttl) => {
-      if (ttl) await client.set(key, value, 'EX', ttl);
-      else await client.set(key, value);
+      if (ttl) {
+        await client.set(key, value, 'EX', ttl);
+      } else {
+        await client.set(key, value);
+      }
     },
     delete: async (key) => {
       await client.del(key);
     },
   };
-}
+};
 
 /** Mails of one kind to one address, whoever asks for them. For sign-in codes it is also what bounds guessing. */
 const MAIL_LIMIT = { max: 5, windowSeconds: 600 };
@@ -52,7 +62,7 @@ export interface AuthDeps {
   renamed: (orgId: string) => Promise<void>;
 }
 
-export function createAuth({ env, db, storage, sendMail, audit, renamed }: AuthDeps) {
+export const createAuth = ({ env, db, storage, sendMail, audit, renamed }: AuthDeps) => {
   const mailPasswordChanged = (email: string) =>
     sendMail({
       to: email,
@@ -147,38 +157,78 @@ export function createAuth({ env, db, storage, sendMail, audit, renamed }: AuthD
         origin: new URL(env.WEB_URL).origin,
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       }),
-      apiKey({ references: 'organization', defaultPrefix: API_KEY_PREFIX, rateLimit: { enabled: false } }),
+      apiKey({
+        references: 'organization',
+        defaultPrefix: API_KEY_PREFIX,
+        rateLimit: { enabled: false },
+      }),
     ],
     hooks: {
       // Server-side calls (no HTTP request) reach every endpoint.
       before: createAuthMiddleware(async (ctx) => {
-        if (!ctx.request) return;
-        if (!OPEN_ROUTES.has(ctx.path)) throw new APIError('NOT_FOUND');
+        if (!ctx.request) {
+          return;
+        }
+        if (!OPEN_ROUTES.has(ctx.path)) {
+          throw new APIError('NOT_FOUND');
+        }
 
         const broken = brokenIdIn({ ...ctx.query, ...ctx.body });
-        if (broken) throw new APIError('BAD_REQUEST', { code: 'ID_NOT_VALID', message: `${broken} must be a UUID` });
-
-        const { email, name, type } = (ctx.body ?? {}) as { email?: unknown; name?: unknown; type?: unknown };
-        // One-time codes are only for signing in: they must not be able to replace a password or an address.
-        if (ctx.path === SEND_CODE_PATH && type !== 'sign-in') throw new APIError('NOT_FOUND');
-        if (typeof name === 'string' && name.length > MAX_PERSON_NAME) {
-          throw new APIError('BAD_REQUEST', { code: 'NAME_NOT_ALLOWED', message: `Use a name of up to ${MAX_PERSON_NAME} characters` });
+        if (broken) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'ID_NOT_VALID',
+            message: `${broken} must be a UUID`,
+          });
         }
-        if (!MAILING_ROUTES.has(ctx.path) || typeof email !== 'string') return; // the route's own validation refuses the rest
+
+        const { email, name, type } = (ctx.body ?? {}) as {
+          email?: unknown;
+          name?: unknown;
+          type?: unknown;
+        };
+        // One-time codes are only for signing in: they must not be able to replace a password or an address.
+        if (ctx.path === SEND_CODE_PATH && type !== 'sign-in') {
+          throw new APIError('NOT_FOUND');
+        }
+        if (typeof name === 'string' && name.length > MAX_PERSON_NAME) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'NAME_NOT_ALLOWED',
+            message: `Use a name of up to ${MAX_PERSON_NAME} characters`,
+          });
+        }
+        if (!MAILING_ROUTES.has(ctx.path) || typeof email !== 'string') {
+          return;
+        } // the route's own validation refuses the rest
         // The library limits each client address; this limits each mailbox, whatever addresses the requests come from.
-        const mails = await storage.increment(`mail:${ctx.path}:${email.trim().toLowerCase()}`, MAIL_LIMIT.windowSeconds);
-        if (mails > MAIL_LIMIT.max) throw new APIError('TOO_MANY_REQUESTS', { message: 'We have already sent several emails to this address. Look in your spam folder, or ask again in 10 minutes.' });
+        const mails = await storage.increment(
+          `mail:${ctx.path}:${email.trim().toLowerCase()}`,
+          MAIL_LIMIT.windowSeconds,
+        );
+        if (mails > MAIL_LIMIT.max) {
+          throw new APIError('TOO_MANY_REQUESTS', {
+            message:
+              'We have already sent several emails to this address. Look in your spam folder, or ask again in 10 minutes.',
+          });
+        }
       }),
       after: createAuthMiddleware(async (ctx) => {
         const { returned, session } = ctx.context;
-        if (returned instanceof APIError) return;
+        if (returned instanceof APIError) {
+          return;
+        }
         switch (ctx.path) {
           case CHANGE_PASSWORD_PATH:
-            if (session) await mailPasswordChanged(session.user.email);
+            if (session) {
+              await mailPasswordChanged(session.user.email);
+            }
             break;
           case LEAVE_PATH: {
             // The library has a hook for being removed, but none for leaving. It answers with the membership that ended.
-            const { id, organizationId, userId } = returned as { id: string; organizationId: string; userId: string };
+            const { id, organizationId, userId } = returned as {
+              id: string;
+              organizationId: string;
+              userId: string;
+            };
             await audit(organizationId, memberRemoved({ type: 'user', id: userId }, id, userId));
             break;
           }
@@ -186,6 +236,6 @@ export function createAuth({ env, db, storage, sendMail, audit, renamed }: AuthD
       }),
     },
   });
-}
+};
 
 export type Auth = ReturnType<typeof createAuth>;

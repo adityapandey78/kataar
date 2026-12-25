@@ -11,7 +11,10 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
 let offset = -Infinity;
 
 /** The event as it sells now, by the server's clock. The page is drawn again when a price changes, and not every second. `availability`: which batches have no ticket left, once that is known. */
-export function useBatches(known: EventDetails, { availability, live }: { availability: AvailabilityState | null; live: boolean | null }): { event: EventDetails; at: number } {
+export const useBatches = (
+  known: EventDetails,
+  { availability, live }: { availability: AvailabilityState | null; live: boolean | null },
+): { event: EventDetails; at: number } => {
   const [looked, setLooked] = useState(() => Date.parse(known.now));
   const at = Math.max(looked, Date.parse(known.now));
   useEffect(() => {
@@ -20,11 +23,16 @@ export function useBatches(known: EventDetails, { availability, live }: { availa
   }, [known.now]);
   const next = nextChange(known, at);
   useEffect(() => {
-    if (next === null) return;
+    if (next === null) {
+      return;
+    }
     const time = () => Date.now() + offset;
     const timer = setTimeout(() => setLooked(time()), Math.min(next - time(), LONGEST_TIMER_MS));
     return () => clearTimeout(timer);
   }, [next, looked]);
   const full = availability?.fullBatches ?? null;
-  return { event: useMemo(() => atThisMoment(known, at, full, live !== false), [known, at, full, live]), at };
-}
+  return {
+    event: useMemo(() => atThisMoment(known, at, full, live !== false), [known, at, full, live]),
+    at,
+  };
+};

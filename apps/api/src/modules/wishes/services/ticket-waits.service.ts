@@ -37,37 +37,97 @@ export class TicketWaitsService {
   /** Asked again, they keep their place among those who wait, also when they had stopped it. `check` as for a hold. */
   async wait(userId: string, eventId: string, check?: string): Promise<void> {
     const limit = this.env.RATE_LIMIT_PER_MINUTE === 0 ? 0 : REQUESTS_PER_MINUTE;
-    if ((await countRequest(this.valkey, `ratelimit:wait:${userId}`, limit)) > 0) throw new HttpException(tooManyRequests('You have asked for this many times in a minute. Wait a minute, then try again.'), 429);
+    if ((await countRequest(this.valkey, `ratelimit:wait:${userId}`, limit)) > 0) {
+      throw new HttpException(
+        tooManyRequests(
+          'You have asked for this many times in a minute. Wait a minute, then try again.',
+        ),
+        429,
+      );
+    }
     const { waits } = await this.wishes.of(userId);
-    if (waits.includes(eventId)) return;
+    if (waits.includes(eventId)) {
+      return;
+    }
 
-    const [event] = await this.tenantDb.asPublic((tx) => tx.select({ orgId: events.orgId }).from(events).where(eq(events.id, eventId)));
-    if (!event) throw new NotFoundException('Event not found');
+    const [event] = await this.tenantDb.asPublic((tx) =>
+      tx.select({ orgId: events.orgId }).from(events).where(eq(events.id, eventId)),
+    );
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
     const { orgId } = event;
     await this.botCheck.require(eventId, userId, check);
     const now = this.clock.now();
     // Counted now and not taken from the list on Explore, which remembers it for half a minute and may not know yet that it is sold out
-    const vacancy = (await this.counting.of([eventId], (ids) => this.tenantDb.withTenant(orgId, (tx) => vacanciesOf(tx, ids, now)))).get(eventId);
-    if (!vacancy) throw new NotFoundException('Event not found');
-    if (vacancy.isOver) throw new ConflictError('wish.over', 'This event is over, so no tickets come back.');
-    if (!vacancy.isSelling) throw new ConflictError('wait.not_selling', 'No tickets are sold for this event right now, so there is nothing to wait for.');
-    if (vacancy.free > 0) throw new ConflictError('wait.has_places', 'This event is not sold out. Its page says when you can choose your places.');
+    const vacancy = (
+      await this.counting.of([eventId], (ids) =>
+        this.tenantDb.withTenant(orgId, (tx) => vacanciesOf(tx, ids, now)),
+      )
+    ).get(eventId);
+    if (!vacancy) {
+      throw new NotFoundException('Event not found');
+    }
+    if (vacancy.isOver) {
+      throw new ConflictError('wish.over', 'This event is over, so no tickets come back.');
+    }
+    if (!vacancy.isSelling) {
+      throw new ConflictError(
+        'wait.not_selling',
+        'No tickets are sold for this event right now, so there is nothing to wait for.',
+      );
+    }
+    if (vacancy.free > 0) {
+      throw new ConflictError(
+        'wait.has_places',
+        'This event is not sold out. Its page says when you can choose your places.',
+      );
+    }
 
     const over = waits.length < MAX_TICKET_WAITS ? [] : await this.wishes.over(waits);
     await this.tenantDb.asKataar(orgId, async (tx) => {
-      const [theirs] = await tx.select({ id: bookings.id }).from(holds).innerJoin(bookings, eq(bookings.holdId, holds.id)).where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), stands)).limit(1);
-      if (theirs) throw new ConflictError('wait.has_tickets', 'You have tickets for this event already. We write only to people who have none.');
-      await roomForOne(tx, ticketWaits, { userId, eventId, most: MAX_TICKET_WAITS, over, full: `You wait for ${MAX_TICKET_WAITS} events already, which is the most. Stop one of them first.` });
-      await tx.insert(ticketWaits).values({ orgId, userId, eventId, askedAt: now }).onConflictDoUpdate({ target: [ticketWaits.eventId, ticketWaits.userId], set: { stopped: false } });
+      const [theirs] = await tx
+        .select({ id: bookings.id })
+        .from(holds)
+        .innerJoin(bookings, eq(bookings.holdId, holds.id))
+        .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), stands))
+        .limit(1);
+      if (theirs) {
+        throw new ConflictError(
+          'wait.has_tickets',
+          'You have tickets for this event already. We write only to people who have none.',
+        );
+      }
+      await roomForOne(tx, ticketWaits, {
+        userId,
+        eventId,
+        most: MAX_TICKET_WAITS,
+        over,
+        full: `You wait for ${MAX_TICKET_WAITS} events already, which is the most. Stop one of them first.`,
+      });
+      await tx
+        .insert(ticketWaits)
+        .values({ orgId, userId, eventId, askedAt: now })
+        .onConflictDoUpdate({
+          target: [ticketWaits.eventId, ticketWaits.userId],
+          set: { stopped: false },
+        });
     });
   }
 
   async stop(userId: string, eventId: string): Promise<void> {
-    await this.tenantDb.asBuyer(userId, (tx) => tx.update(ticketWaits).set({ stopped: true }).where(and(eq(ticketWaits.userId, userId), eq(ticketWaits.eventId, eventId))));
+    await this.tenantDb.asBuyer(userId, (tx) =>
+      tx
+        .update(ticketWaits)
+        .set({ stopped: true })
+        .where(and(eq(ticketWaits.userId, userId), eq(ticketWaits.eventId, eventId))),
+    );
   }
 
   /** From the link in a mail, by whoever holds it. A code that is not known belongs to an event that is over, and what it asks for is so. */
   async stopByCode(code: string): Promise<void> {
-    await this.tenantDb.asKataar(null, (tx) => tx.update(ticketWaits).set({ stopped: true }).where(eq(ticketWaits.stopCode, code)));
+    await this.tenantDb.asKataar(null, (tx) =>
+      tx.update(ticketWaits).set({ stopped: true }).where(eq(ticketWaits.stopCode, code)),
+    );
   }
 }

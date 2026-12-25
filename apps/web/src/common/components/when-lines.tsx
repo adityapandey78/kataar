@@ -8,7 +8,11 @@ interface Props {
 }
 
 /** Every time of an event, each on its own line. */
-export function WhenLines({ event: { startsAt, endsAt = null, doorsAt = null }, timezone, night = false }: Props) {
+export const WhenLines = ({
+  event: { startsAt, endsAt = null, doorsAt = null },
+  timezone,
+  night = false,
+}: Props) => {
   const theNight = night ? nightOf(startsAt, timezone) : null;
   return (
     <>
@@ -20,4 +24,4 @@ export function WhenLines({ event: { startsAt, endsAt = null, doorsAt = null }, 
       {theNight && <span className="mt-1 block font-normal text-mute">{theNight}</span>}
     </>
   );
-}
+};

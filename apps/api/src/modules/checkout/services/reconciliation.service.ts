@@ -48,8 +48,16 @@ export class ReconciliationService {
     private readonly eventRefunds: EventRefundsService,
     runtime: WorkflowRuntime,
   ) {
-    this.workflow = DBOS.registerWorkflow((scheduledAt: Date, _context: unknown) => this.reconcile(scheduledAt), { name: 'reconcile' });
-    runtime.schedule({ scheduleName: 'daily-reconciliation', workflowFn: this.workflow, schedule: '30 3 * * *', cronTimezone: 'Asia/Kolkata' });
+    this.workflow = DBOS.registerWorkflow(
+      (scheduledAt: Date, _context: unknown) => this.reconcile(scheduledAt),
+      { name: 'reconcile' },
+    );
+    runtime.schedule({
+      scheduleName: 'daily-reconciliation',
+      workflowFn: this.workflow,
+      schedule: '30 3 * * *',
+      cronTimezone: 'Asia/Kolkata',
+    });
   }
 
   /** Runs a reconciliation now and waits for it to finish. */
@@ -63,9 +71,17 @@ export class ReconciliationService {
     const report: ReconciliationReport = { paymentsChecked: 0, failures: 0, refunds: 0 };
     // First what is ours to finish: a provider that does not answer ends this run. A crash right after an event was cancelled, or a sale by
     // a server that did not know it could be. With nothing left, this does nothing
-    const cancelled = await DBOS.runStep(() => this.eventRefunds.cancelledSince(new Date(until.getTime() - CANCELLED_MS)), { name: 'cancelled_events', ...QUICK_RETRIES });
-    for (const event of cancelled) await this.eventRefunds.start(event, until.toISOString());
-    const pending = await DBOS.runStep(() => this.pendingRefunds(), { name: 'pending_refunds', ...QUICK_RETRIES });
+    const cancelled = await DBOS.runStep(
+      () => this.eventRefunds.cancelledSince(new Date(until.getTime() - CANCELLED_MS)),
+      { name: 'cancelled_events', ...QUICK_RETRIES },
+    );
+    for (const event of cancelled) {
+      await this.eventRefunds.start(event, until.toISOString());
+    }
+    const pending = await DBOS.runStep(() => this.pendingRefunds(), {
+      name: 'pending_refunds',
+      ...QUICK_RETRIES,
+    });
     // A refund already running is not started twice: its workflow id comes from its payment and attempt.
     await this.startRefunds(pending);
     report.refunds += pending.length;
@@ -91,26 +107,43 @@ export class ReconciliationService {
 
   // ponytail: one transaction per listed payment, about 1M a night at full scale; skip payments already settled with
   // one query per page (needs separate order and payment routes for Stripe) when the nightly run grows past an hour.
-  private async replayPage(provider: PaymentProvider, from: Date, until: Date, cursor: string | null) {
+  private async replayPage(
+    provider: PaymentProvider,
+    from: Date,
+    until: Date,
+    cursor: string | null,
+  ) {
     const page = await provider.listCapturedPayments(from, until, cursor);
     let failures = 0;
     const toRefund: RefundOrder[] = [];
     for (const payment of page.payments) {
       try {
         const refund = await this.paymentEvents.reconcilePayment(provider.name, payment);
-        if (refund) toRefund.push(refund);
+        if (refund) {
+          toRefund.push(refund);
+        }
       } catch (error) {
         // One bad payment (an amount mismatch, a deadlock) must not stop the rest.
         failures++;
-        this.logger.error(`Could not reconcile ${provider.name} payment ${payment.providerPaymentId}`, error);
+        this.logger.error(
+          `Could not reconcile ${provider.name} payment ${payment.providerPaymentId}`,
+          error,
+        );
       }
     }
-    return { checked: page.payments.length, failures, refunds: toRefund, nextCursor: page.nextCursor };
+    return {
+      checked: page.payments.length,
+      failures,
+      refunds: toRefund,
+      nextCursor: page.nextCursor,
+    };
   }
 
   /** Workflows may start other workflows; steps may not. */
   private async startRefunds(orders: RefundOrder[]): Promise<void> {
-    for (const order of orders) await this.refundsService.start(order);
+    for (const order of orders) {
+      await this.refundsService.start(order);
+    }
   }
 
   /** Refunds still pending well after they were recorded: most are waiting on the provider, a few were never started. */

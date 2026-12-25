@@ -11,18 +11,43 @@ import { Stepper } from '@/modules/event/components/stepper';
 
 const FEW = 20;
 
-type Props = Pick<EventScreenProps, 'event' | 'batches' | 'availability' | 'quantities' | 'selection' | 'busy' | 'onOpenSection' | 'onQuantity'> & {
+type Props = Pick<
+  EventScreenProps,
+  | 'event'
+  | 'batches'
+  | 'availability'
+  | 'quantities'
+  | 'selection'
+  | 'busy'
+  | 'onOpenSection'
+  | 'onQuantity'
+> & {
   canChoose: boolean;
   closed: boolean;
   /** Whether it is known which places are free. For someone in the waiting room it is not. */
   known: boolean;
 };
 
-export function SectionList({ event, batches, availability, quantities, selection, busy, canChoose, closed, known, onOpenSection, onQuantity }: Props) {
+export const SectionList = ({
+  event,
+  batches,
+  availability,
+  quantities,
+  selection,
+  busy,
+  canChoose,
+  closed,
+  known,
+  onOpenSection,
+  onQuantity,
+}: Props) => {
   const colours = event.hasMap && priceColours(event.sections); // the map's legend
   const roomLeft = event.maxTicketsPerHold - selection.count;
   const feePaid = event.sections.some(({ bookingFeeMinor }) => bookingFeeMinor > 0);
-  const openBatch = ({ ticketTypeId }: EventSection) => batches.find((list) => list.ticketTypeId === ticketTypeId)?.lines.find(({ is }) => is === 'open')?.name;
+  const openBatch = ({ ticketTypeId }: EventSection) =>
+    batches
+      .find((list) => list.ticketTypeId === ticketTypeId)
+      ?.lines.find(({ is }) => is === 'open')?.name;
   return (
     <>
       <ul>
@@ -32,25 +57,63 @@ export function SectionList({ event, batches, availability, quantities, selectio
           const gone = left === 0 && quantity === 0;
           const quiet = gone || closed;
           return (
-            <li key={section.id} id={`section-${section.id}`} className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-4 border-b border-line py-6 lg:gap-x-8 ${canChoose ? 'lg:grid-cols-[1fr_9rem_10rem]' : ''}`}>
+            <li
+              key={section.id}
+              id={`section-${section.id}`}
+              className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-4 border-b border-line py-6 lg:gap-x-8 ${canChoose ? 'lg:grid-cols-[1fr_9rem_10rem]' : ''}`}
+            >
               <div className="min-w-0">
-                <h3 className={`text-xl leading-tight font-bold tracking-[-0.01em] lg:text-2xl ${quiet ? 'text-mute' : ''}`}>{section.name}</h3>
+                <h3
+                  className={`text-xl leading-tight font-bold tracking-[-0.01em] lg:text-2xl ${quiet ? 'text-mute' : ''}`}
+                >
+                  {section.name}
+                </h3>
                 <p className="mt-1 text-mute">
-                  {colours && <span aria-hidden className="mr-2 inline-block size-3 rounded-[3px]" style={{ background: colours[section.id] }} />}
-                  {[(colours || section.ticketType !== section.name) && section.ticketType, openBatch(section)].filter(Boolean).join(', ')}
+                  {colours && (
+                    <span
+                      aria-hidden
+                      className="mr-2 inline-block size-3 rounded-[3px]"
+                      style={{ background: colours[section.id] }}
+                    />
+                  )}
+                  {[
+                    (colours || section.ticketType !== section.name) && section.ticketType,
+                    openBatch(section),
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
                   {!closed && known && <PlacesLeft section={section} left={left} coming={coming} />}
-                  {!closed && !known && <span className="figures block">{plural(section.capacity, nounOf(section))} in all</span>}
+                  {!closed && !known && (
+                    <span className="figures block">
+                      {plural(section.capacity, nounOf(section))} in all
+                    </span>
+                  )}
                 </p>
               </div>
-              <p className={`display figures self-start text-right text-[1.75rem] lg:self-center lg:text-4xl ${quiet ? 'text-faint' : ''}`}>{formatPrice(section.priceMinor, section.currency)}</p>
+              <p
+                className={`display figures self-start text-right text-[1.75rem] lg:self-center lg:text-4xl ${quiet ? 'text-faint' : ''}`}
+              >
+                {formatPrice(section.priceMinor, section.currency)}
+              </p>
               {canChoose && !gone && (
                 <div className="max-lg:col-span-2">
                   {section.kind === 'reserved' ? (
-                    <Button ref={answerPress} size="small" className="w-full" onClick={() => onOpenSection(section.id)}>
+                    <Button
+                      ref={answerPress}
+                      size="small"
+                      className="w-full"
+                      onClick={() => onOpenSection(section.id)}
+                    >
                       Pick seats<span className="sr-only"> in {section.name}</span>
                     </Button>
                   ) : (
-                    <Stepper name={section.name} value={quantity} max={quantity + Math.min(roomLeft, left ?? roomLeft)} disabled={busy} onChange={(next) => onQuantity(section.id, next)} />
+                    <Stepper
+                      name={section.name}
+                      value={quantity}
+                      max={quantity + Math.min(roomLeft, left ?? roomLeft)}
+                      disabled={busy}
+                      onChange={(next) => onQuantity(section.id, next)}
+                    />
                   )}
                 </div>
               )}
@@ -58,15 +121,31 @@ export function SectionList({ event, batches, availability, quantities, selectio
           );
         })}
       </ul>
-      {feePaid && <p className="mt-4 text-[0.9375rem] text-mute">Prices include a {BOOKING_FEE} booking fee and GST. Nothing is added later.</p>}
-      {canChoose && <p className={`${feePaid ? 'mt-1' : 'mt-4'} text-[0.9375rem] text-faint`}>{mostInWords(event)}</p>}
+      {feePaid && (
+        <p className="mt-4 text-[0.9375rem] text-mute">
+          Prices include a {BOOKING_FEE} booking fee and GST. Nothing is added later.
+        </p>
+      )}
+      {canChoose && (
+        <p className={`${feePaid ? 'mt-1' : 'mt-4'} text-[0.9375rem] text-faint`}>
+          {mostInWords(event)}
+        </p>
+      )}
     </>
   );
-}
+};
 
 const nounOf = ({ kind }: EventSection) => (kind === 'reserved' ? 'seat' : 'place');
 
-function PlacesLeft({ section, left, coming }: { section: EventSection; left: number | null; coming: boolean }) {
+const PlacesLeft = ({
+  section,
+  left,
+  coming,
+}: {
+  section: EventSection;
+  left: number | null;
+  coming: boolean;
+}) => {
   if (left === null) {
     return coming ? (
       <span className="blank block">
@@ -74,11 +153,11 @@ function PlacesLeft({ section, left, coming }: { section: EventSection; left: nu
       </span>
     ) : null;
   }
-  if (left === 0) return <span className="block font-semibold text-ink">Sold out</span>;
-  if (left <= FEW) return <span className="block font-bold text-alert">Only {left} left</span>;
-  return (
-    <span className="figures block">
-      {plural(left, nounOf(section))} left
-    </span>
-  );
-}
+  if (left === 0) {
+    return <span className="block font-semibold text-ink">Sold out</span>;
+  }
+  if (left <= FEW) {
+    return <span className="block font-bold text-alert">Only {left} left</span>;
+  }
+  return <span className="figures block">{plural(left, nounOf(section))} left</span>;
+};

@@ -9,18 +9,36 @@ describe('readCommand', () => {
   it.each([
     ['list', { name: 'list' }],
     ['approve lantern', { name: 'approve', store: 'lantern' }],
-    ['not-yet lantern Nobody answered.', { name: 'not-yet', store: 'lantern', reason: 'Nobody answered.' }],
-    [`stop ${EVENT} The venue does not know it.`, { name: 'stop', eventId: EVENT, reason: 'The venue does not know it.' }],
+    [
+      'not-yet lantern Nobody answered.',
+      { name: 'not-yet', store: 'lantern', reason: 'Nobody answered.' },
+    ],
+    [
+      `stop ${EVENT} The venue does not know it.`,
+      { name: 'stop', eventId: EVENT, reason: 'The venue does not know it.' },
+    ],
     [`open ${EVENT}`, { name: 'open', eventId: EVENT }],
     [`take-video ${EVENT}`, { name: 'take-video', eventId: EVENT }],
-    [`take-greeting ${EVENT} ${GREETING}`, { name: 'take-greeting', eventId: EVENT, greetingId: GREETING }],
+    [
+      `take-greeting ${EVENT} ${GREETING}`,
+      { name: 'take-greeting', eventId: EVENT, greetingId: GREETING },
+    ],
     [`take-picture ${EVENT} Arjun Rao`, { name: 'take-picture', eventId: EVENT, of: 'Arjun Rao' }],
-    [`take-picture ${EVENT} 01a2ab99-0000-7b2e-99a4-0edcb94973c4`, { name: 'take-picture', eventId: EVENT, of: '01a2ab99-0000-7b2e-99a4-0edcb94973c4' }],
+    [
+      `take-picture ${EVENT} 01a2ab99-0000-7b2e-99a4-0edcb94973c4`,
+      { name: 'take-picture', eventId: EVENT, of: '01a2ab99-0000-7b2e-99a4-0edcb94973c4' },
+    ],
     [`move ${EVENT} treks`, { name: 'move', eventId: EVENT, type: 'treks' }],
     [`pick ${EVENT}`, { name: 'pick', eventId: EVENT }],
     [`unpick ${EVENT}`, { name: 'unpick', eventId: EVENT }],
-    [`answer ${EVENT} nothing_found`, { name: 'answer', reportId: EVENT, answer: 'nothing_found', text: null }],
-    [`answer ${EVENT} corrected The date.`, { name: 'answer', reportId: EVENT, answer: 'corrected', text: 'The date.' }],
+    [
+      `answer ${EVENT} nothing_found`,
+      { name: 'answer', reportId: EVENT, answer: 'nothing_found', text: null },
+    ],
+    [
+      `answer ${EVENT} corrected The date.`,
+      { name: 'answer', reportId: EVENT, answer: 'corrected', text: 'The date.' },
+    ],
   ])('reads "%s"', (line, command) => {
     expect(readCommand(line.split(' '))).toEqual(command);
   });

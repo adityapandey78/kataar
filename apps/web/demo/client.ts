@@ -6,9 +6,11 @@ export const MAIL_URL = 'http://localhost:8030';
 /** Only ever exists in a local database, so it can be printed and put in the page. */
 export const PASSWORD = 'house-lights-on';
 
-export async function until(works: () => Promise<boolean>): Promise<void> {
-  while (!(await works().catch(() => false))) await sleep(500);
-}
+export const until = async (works: () => Promise<boolean>): Promise<void> => {
+  while (!(await works().catch(() => false))) {
+    await sleep(500);
+  }
+};
 
 /** One person using the API as their browser would. */
 export class Person {
@@ -25,16 +27,28 @@ export class Person {
   async call<T>(path: string, data?: object, method = data ? 'POST' : 'GET'): Promise<T> {
     const response = await fetch(process.env.API_URL + path, {
       method,
-      headers: { origin: process.env.WEB_URL!, cookie: this.cookie, [CHECK_HEADER]: solvedCheck(), ...(data && { 'content-type': 'application/json' }) },
+      headers: {
+        origin: process.env.WEB_URL!,
+        cookie: this.cookie,
+        [CHECK_HEADER]: solvedCheck(),
+        ...(data && { 'content-type': 'application/json' }),
+      },
       ...(data && { body: JSON.stringify(data) }),
     });
     if (response.status === 429) {
-      await sleep(1000 * Number(response.headers.get('x-retry-after') ?? response.headers.get('retry-after') ?? 5));
+      await sleep(
+        1000 *
+          Number(response.headers.get('x-retry-after') ?? response.headers.get('retry-after') ?? 5),
+      );
       return this.call(path, data, method);
     }
-    if (!response.ok) throw new Error(`${method} ${path} answered ${response.status}: ${await response.text()}`);
+    if (!response.ok) {
+      throw new Error(`${method} ${path} answered ${response.status}: ${await response.text()}`);
+    }
     const set = response.headers.getSetCookie().map((value) => value.split(';')[0]);
-    if (set.length > 0) this.cookie = set.join('; ');
+    if (set.length > 0) {
+      this.cookie = set.join('; ');
+    }
     return (await response.json().catch(() => null)) as T;
   }
 
@@ -43,8 +57,13 @@ export class Person {
     const { email } = this;
     const code = this.nextMail(/\b\d{8}\b/);
     await this.call('/v1/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
-    const { user } = await this.call<{ user: { name: string } }>('/v1/auth/sign-in/email-otp', { email, otp: await code() });
-    if (this.name && user.name !== this.name) await this.call('/v1/auth/update-user', { name: this.name });
+    const { user } = await this.call<{ user: { name: string } }>('/v1/auth/sign-in/email-otp', {
+      email,
+      otp: await code(),
+    });
+    if (this.name && user.name !== this.name) {
+      await this.call('/v1/auth/update-user', { name: this.name });
+    }
     return this;
   }
 
@@ -61,9 +80,15 @@ export class Person {
     return async () => {
       let found: string | undefined;
       await until(async () => {
-        const { messages } = (await (await fetch(`${MAIL_URL}/api/v1/search?query=to:${this.email}`)).json()) as { messages: { ID: string; Created: string }[] };
-        for (const { ID } of messages.filter(({ Created }) => Date.parse(Created) >= since - 1000)) {
-          const { Text } = (await (await fetch(`${MAIL_URL}/api/v1/message/${ID}`)).json()) as { Text: string };
+        const { messages } = (await (
+          await fetch(`${MAIL_URL}/api/v1/search?query=to:${this.email}`)
+        ).json()) as { messages: { ID: string; Created: string }[] };
+        for (const { ID } of messages.filter(
+          ({ Created }) => Date.parse(Created) >= since - 1000,
+        )) {
+          const { Text } = (await (await fetch(`${MAIL_URL}/api/v1/message/${ID}`)).json()) as {
+            Text: string;
+          };
           found ??= what.exec(Text)?.[0];
         }
         return found !== undefined;

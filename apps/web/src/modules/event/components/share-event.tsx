@@ -11,10 +11,11 @@ const hasSheet = () => 'share' in navigator && matchMedia('(pointer: coarse)').m
 const ownAddress = () => window.location.origin;
 
 /** They looked at the sheet and closed it again. */
-const thoughtBetter = (failure: unknown) => failure instanceof DOMException && failure.name === 'AbortError';
+const thoughtBetter = (failure: unknown) =>
+  failure instanceof DOMException && failure.name === 'AbortError';
 
 /** `path` is the page of the event, and for a series that of the date that is shown. */
-export function ShareEvent({ name, path }: { name: string; path: string }) {
+export const ShareEvent = ({ name, path }: { name: string; path: string }) => {
   const sheet = useSyncExternalStore(neverChanges, hasSheet, () => false);
   const url = useSyncExternalStore(neverChanges, ownAddress, () => '') + path;
   const [sheetFailed, setSheetFailed] = useState(false);
@@ -30,7 +31,9 @@ export function ShareEvent({ name, path }: { name: string; path: string }) {
     try {
       await navigator.share({ title: name, url });
     } catch (failure) {
-      if (thoughtBetter(failure)) return;
+      if (thoughtBetter(failure)) {
+        return;
+      }
       setSheetFailed(true);
       toastFailed('Not shared. You can copy the link instead');
     }
@@ -42,4 +45,4 @@ export function ShareEvent({ name, path }: { name: string; path: string }) {
       <span className="sr-only"> {name}</span>
     </TextButton>
   );
-}
+};

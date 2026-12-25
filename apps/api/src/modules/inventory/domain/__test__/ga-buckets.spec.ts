@@ -1,7 +1,12 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { allocateAcrossBuckets, MAX_BUCKETS, planBuckets, TARGET_BUCKET_SIZE } from '@/modules/inventory/domain/ga-buckets.js';
+import {
+  allocateAcrossBuckets,
+  MAX_BUCKETS,
+  planBuckets,
+  TARGET_BUCKET_SIZE,
+} from '@/modules/inventory/domain/ga-buckets.js';
 
 describe('planBuckets', () => {
   it('uses one bucket for a small section', () => {
@@ -90,7 +95,11 @@ describe('allocateAcrossBuckets', () => {
 
         expect(allocation === null).toBe(totalRemaining < quantity);
         expect(parts.reduce((sum, part) => sum + part.quantity, 0)).toBe(allocation ? quantity : 0);
-        expect(parts.every((part) => part.quantity > 0 && part.quantity <= (remainingIn.get(part.bucketId) ?? 0))).toBe(true);
+        expect(
+          parts.every(
+            (part) => part.quantity > 0 && part.quantity <= (remainingIn.get(part.bucketId) ?? 0),
+          ),
+        ).toBe(true);
       }),
     );
   });

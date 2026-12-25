@@ -6,7 +6,17 @@ import type { Visit } from '../contracts/visit.ts';
 import { isOuting, levelOf } from './visit.ts';
 
 /** What makes a listing whole, in the order an organizer is asked for it. */
-export const LISTING_POINTS = ['type', 'poster', 'about', 'address', 'end', 'age', 'language', 'level', 'weather'] as const;
+export const LISTING_POINTS = [
+  'type',
+  'poster',
+  'about',
+  'address',
+  'end',
+  'age',
+  'language',
+  'level',
+  'weather',
+] as const;
 export type ListingPoint = (typeof LISTING_POINTS)[number];
 
 export interface ListingFacts extends Pick<Visit, 'level' | 'weather'> {
@@ -26,9 +36,12 @@ export interface ListingFacts extends Pick<Visit, 'level' | 'weather'> {
 
 /** Which points a listing has, and which are missing. A point that nobody can reach helps nobody, so each is asked only where it has an answer. */
 export const listingCheck = (facts: ListingFacts): { point: ListingPoint; isDone: boolean }[] =>
-  LISTING_POINTS.filter((point) => isAsked(point, isOuting(facts))).map((point) => ({ point, isDone: isDone(point, facts) }));
+  LISTING_POINTS.filter((point) => isAsked(point, isOuting(facts))).map((point) => ({
+    point,
+    isDone: isDone(point, facts),
+  }));
 
-function isAsked(point: ListingPoint, ofOuting: boolean): boolean {
+const isAsked = (point: ListingPoint, ofOuting: boolean): boolean => {
   switch (point) {
     case 'language':
       return !ofOuting;
@@ -38,10 +51,20 @@ function isAsked(point: ListingPoint, ofOuting: boolean): boolean {
     default:
       return true;
   }
-}
+};
 
-function isDone(point: ListingPoint, facts: ListingFacts): boolean {
-  const { type, suggestedType, hasPoster, aboutLength, address, endIsSaid, ageIsSaid, languages, weather } = facts;
+const isDone = (point: ListingPoint, facts: ListingFacts): boolean => {
+  const {
+    type,
+    suggestedType,
+    hasPoster,
+    aboutLength,
+    address,
+    endIsSaid,
+    ageIsSaid,
+    languages,
+    weather,
+  } = facts;
   switch (point) {
     case 'type':
       return type !== null || suggestedType !== null;
@@ -62,4 +85,4 @@ function isDone(point: ListingPoint, facts: ListingFacts): boolean {
     case 'weather':
       return weather !== null;
   }
-}
+};

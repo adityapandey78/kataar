@@ -21,21 +21,41 @@ interface Props {
 }
 
 /** Asks before something that cannot be taken back. The browser keeps the keyboard inside, and gives it back afterwards. */
-export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, danger = false, busy = false, error, onConfirm, onCancel, onLeave }: Props) {
+export const ConfirmDialog = ({
+  open,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel,
+  danger = false,
+  busy = false,
+  error,
+  onConfirm,
+  onCancel,
+  onLeave,
+}: Props) => {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!open) return dialog.current?.close();
-    if (dialog.current?.open) return;
+    if (!open) {
+      return dialog.current?.close();
+    }
+    if (dialog.current?.open) {
+      return;
+    }
     dialog.current?.showModal();
     cancelButton.current?.focus();
   }, [open]);
   const cancel = () => {
-    if (!busy) onCancel();
+    if (!busy) {
+      onCancel();
+    }
   };
   const leave = () => {
-    if (!busy) (onLeave ?? onCancel)();
+    if (!busy) {
+      (onLeave ?? onCancel)();
+    }
   };
   return (
     <dialog
@@ -53,7 +73,10 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, da
       onClose={() => open && leave()}
     >
       <div className="ask-panel">
-        <h2 id={`${id}-title`} className="display text-[2.25rem] !leading-none break-words lg:text-[2.75rem]">
+        <h2
+          id={`${id}-title`}
+          className="display text-[2.25rem] !leading-none break-words lg:text-[2.75rem]"
+        >
           {title}
         </h2>
         <div id={`${id}-body`} className="mt-4 text-[1.0625rem] leading-snug text-mute">
@@ -73,11 +96,15 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, da
           </Button>
         </div>
         {onLeave && (
-          <button type="button" className="mt-4 min-h-11 font-bold underline underline-offset-3" onClick={leave}>
+          <button
+            type="button"
+            className="mt-4 min-h-11 font-bold underline underline-offset-3"
+            onClick={leave}
+          >
             Cancel
           </button>
         )}
       </div>
     </dialog>
   );
-}
+};

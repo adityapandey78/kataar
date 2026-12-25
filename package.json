@@ -7,7 +7,8 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "oxlint": "1.98.0"
+    "oxlint": "1.98.0",
+    "prettier": "3.10.3"
   },
   "scripts": {
     "dev": "[ -f .env ] || cp .env.example .env; pnpm stack:up && pnpm --filter @kataar/api db:migrate && pnpm -r --parallel dev",
@@ -17,7 +18,8 @@
     "stack:down": "docker compose down",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "oxlint && node scripts/check-boundaries.ts && node scripts/check-docs.ts",
+    "lint": "prettier --check . && oxlint && node scripts/check-boundaries.ts && node scripts/check-docs.ts",
+    "format": "prettier --write .",
     "test": "node --test scripts/*.test.ts && pnpm -r test",
     "test:e2e": "pnpm build && pnpm --filter @kataar/web test:e2e",
     "load:contention": "docker run --rm -i -v \"$PWD/load:/load\" -w /load -e API_URL=${API_URL:-http://host.docker.internal:4100} -e MAILPIT_URL=${MAILPIT_URL:-http://host.docker.internal:8030} -e BATCH grafana/k6:2.4.0 run contention.js",

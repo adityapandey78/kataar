@@ -17,7 +17,11 @@ export class RoomsController {
   @Post('room-pass')
   @IdempotencyExempt()
   @Header('cache-control', 'no-store')
-  pass(@CurrentBuyer() buyer: Buyer, @Param('eventId', UuidPipe) eventId: string, @Headers(CHECK_HEADER) check?: string): Promise<RoomPass> {
+  pass(
+    @CurrentBuyer() buyer: Buyer,
+    @Param('eventId', UuidPipe) eventId: string,
+    @Headers(CHECK_HEADER) check?: string,
+  ): Promise<RoomPass> {
     return this.rooms.pass(buyer, eventId, check);
   }
 }
@@ -28,7 +32,10 @@ export class EventRoomController {
   constructor(private readonly rooms: RoomsService) {}
 
   @Get()
-  figures(@CurrentPrincipal() principal: Principal, @Param('eventId', UuidPipe) eventId: string): Promise<RoomFigures> {
+  figures(
+    @CurrentPrincipal() principal: Principal,
+    @Param('eventId', UuidPipe) eventId: string,
+  ): Promise<RoomFigures> {
     return this.rooms.figures(principal.orgId, eventId);
   }
 }

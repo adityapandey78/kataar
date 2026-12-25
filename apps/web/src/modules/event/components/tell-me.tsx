@@ -14,14 +14,20 @@ interface Props {
 }
 
 /** Under a sold out event: one press, and we write when places come back. */
-export function TellMe({ event, storeSlug, email, quiet }: Props) {
+export const TellMe = ({ event, storeSlug, email, quiet }: Props) => {
   const { on, busy, check, press } = useWish('waits', event, { storeSlug, quiet });
   return (
     <Prompt
       text={
         <>
-          <strong className="block text-lg font-bold">{on ? 'We tell you if tickets come back' : 'Not here all day?'}</strong>
-          <span className="text-mute">{on ? `We write${email ? ` to ${email}` : ''} at most once a day, until you stop it or have a ticket.` : 'Tickets come back when somebody does not pay or returns theirs. We can write to you then, in the order people asked.'}</span>
+          <strong className="block text-lg font-bold">
+            {on ? 'We tell you if tickets come back' : 'Not here all day?'}
+          </strong>
+          <span className="text-mute">
+            {on
+              ? `We write${email ? ` to ${email}` : ''} at most once a day, until you stop it or have a ticket.`
+              : 'Tickets come back when somebody does not pay or returns theirs. We can write to you then, in the order people asked.'}
+          </span>
         </>
       }
     >
@@ -32,4 +38,4 @@ export function TellMe({ event, storeSlug, email, quiet }: Props) {
       {check}
     </Prompt>
   );
-}
+};

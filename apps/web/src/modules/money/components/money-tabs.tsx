@@ -3,7 +3,7 @@ import { usePathname } from 'next/navigation';
 import { Tabs } from '@/common/components/tabs';
 import { useAccount } from '@/common/hooks/use-account';
 
-export function MoneyTabs() {
+export const MoneyTabs = () => {
   const { can } = useAccount();
   const pathname = usePathname();
   const tabs = [
@@ -16,4 +16,4 @@ export function MoneyTabs() {
       <Tabs label="Money" tabs={tabs.map((tab) => ({ ...tab, current: pathname === tab.href }))} />
     </div>
   );
-}
+};

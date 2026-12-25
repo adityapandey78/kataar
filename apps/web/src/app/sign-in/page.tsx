@@ -4,6 +4,13 @@ import { SignInPage } from '@/modules/auth/pages/sign-in-page';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  return <SignInPage storeName={null} returnTo={pathWithin(BUYER_HOMES, single((await searchParams).next))} />;
-}
+const Page = async ({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) => {
+  return (
+    <SignInPage
+      storeName={null}
+      returnTo={pathWithin(BUYER_HOMES, single((await searchParams).next))}
+    />
+  );
+};
+
+export default Page;

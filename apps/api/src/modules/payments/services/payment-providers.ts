@@ -16,14 +16,25 @@ export class PaymentProviders {
 
   constructor(@Inject(ENV) env: Env) {
     if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET) {
-      const credentials = { apiUrl: env.RAZORPAY_API_URL, keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET };
-      this.enabled.set('razorpay', new RazorpayProvider({ ...credentials, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET }));
+      const credentials = {
+        apiUrl: env.RAZORPAY_API_URL,
+        keyId: env.RAZORPAY_KEY_ID,
+        keySecret: env.RAZORPAY_KEY_SECRET,
+      };
+      this.enabled.set(
+        'razorpay',
+        new RazorpayProvider({ ...credentials, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET }),
+      );
       this.route = new RazorpayRoute(credentials);
     }
     if (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET) {
       this.enabled.set(
         'stripe',
-        new StripeProvider({ apiUrl: env.STRIPE_API_URL, secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }),
+        new StripeProvider({
+          apiUrl: env.STRIPE_API_URL,
+          secretKey: env.STRIPE_SECRET_KEY,
+          webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+        }),
       );
     }
   }

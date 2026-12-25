@@ -3,12 +3,17 @@ import { type Account, accountQuestion } from '@/common/services/account';
 import { authPost } from '@/common/services/api';
 import { teamQuestion } from '@/common/services/team';
 
-export const invite = (email: string, role: OrgRole) => authPost('/organization/invite-member', { email, role });
+export const invite = (email: string, role: OrgRole) =>
+  authPost('/organization/invite-member', { email, role });
 /** Sends the same invitation again and gives it a new end date. */
-export const inviteAgain = (email: string, role: OrgRole) => authPost('/organization/invite-member', { email, role, resend: true });
-export const cancelInvitation = (invitationId: string) => authPost('/organization/cancel-invitation', { invitationId });
-export const changeRole = (memberId: string, role: OrgRole) => authPost('/organization/update-member-role', { memberId, role });
-export const removeMember = (memberId: string) => authPost('/organization/remove-member', { memberIdOrEmail: memberId });
+export const inviteAgain = (email: string, role: OrgRole) =>
+  authPost('/organization/invite-member', { email, role, resend: true });
+export const cancelInvitation = (invitationId: string) =>
+  authPost('/organization/cancel-invitation', { invitationId });
+export const changeRole = (memberId: string, role: OrgRole) =>
+  authPost('/organization/update-member-role', { memberId, role });
+export const removeMember = (memberId: string) =>
+  authPost('/organization/remove-member', { memberIdOrEmail: memberId });
 
 export interface RoleChange {
   /** Of the member. */
@@ -26,11 +31,15 @@ export class Overtaken extends Error {
 }
 
 /** Gives the old role back, unless somebody has changed it since. `account`: who changed it, and for which organization. */
-export async function undoRole({ id, from, to }: RoleChange, account: Account): Promise<void> {
+export const undoRole = async ({ id, from, to }: RoleChange, account: Account): Promise<void> => {
   const now = await accountQuestion.ask();
-  if (now && (now.user.id !== account.user.id || now.active?.id !== account.active?.id)) throw new Overtaken('elsewhere');
+  if (now && (now.user.id !== account.user.id || now.active?.id !== account.active?.id)) {
+    throw new Overtaken('elsewhere');
+  }
   const role = (await teamQuestion.ask()).members.find((member) => member.id === id)?.role;
   // ponytail: whoever changes it between this look and the next line is overruled, until the API takes the role it should replace
-  if (role !== to) throw new Overtaken(role ?? 'gone');
+  if (role !== to) {
+    throw new Overtaken(role ?? 'gone');
+  }
   await changeRole(id, from);
-}
+};

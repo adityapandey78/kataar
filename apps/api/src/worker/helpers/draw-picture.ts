@@ -20,38 +20,80 @@ export interface DrawnFile {
   type: string;
   body: Buffer;
 }
-export type Drawn = { problem: PictureProblem } | { problem: null; width: number; height: number; files: DrawnFile[] };
+export type Drawn =
+  | { problem: PictureProblem }
+  | { problem: null; width: number; height: number; files: DrawnFile[] };
 
 /**
  * Draws a picture anew, so that nothing of the file itself is ever sent to anybody: no program, and not the place where a photo was taken.
  * Upright and whole, in every width we keep, and once more on a sheet for the preview of a shared link.
  */
-export async function drawPicture(bytes: Uint8Array): Promise<Drawn> {
-  if (pictureTypeOf(bytes) === null) return { problem: 'not_a_picture' };
-  const header = await sharp(bytes, { limitInputPixels: false }).metadata().catch(() => null);
-  if (!header) return { problem: 'not_a_picture' };
-  if (header.width * header.height > MAX_PICTURE_PIXELS) return { problem: 'too_many_pixels' };
+export const drawPicture = async (bytes: Uint8Array): Promise<Drawn> => {
+  if (pictureTypeOf(bytes) === null) {
+    return { problem: 'not_a_picture' };
+  }
+  const header = await sharp(bytes, { limitInputPixels: false })
+    .metadata()
+    .catch(() => null);
+  if (!header) {
+    return { problem: 'not_a_picture' };
+  }
+  if (header.width * header.height > MAX_PICTURE_PIXELS) {
+    return { problem: 'too_many_pixels' };
+  }
 
   const { width, height } = header.autoOrient;
   const sizes = pictureSizes(width);
   const widest = Math.max(...sizes.map((size) => size.width));
-  if ((height * widest) / width > MAX_PICTURE_SIDE) return { problem: 'too_many_pixels' };
+  if ((height * widest) / width > MAX_PICTURE_SIDE) {
+    return { problem: 'too_many_pixels' };
+  }
 
   // Opened once, in the largest size we keep. Everything else is drawn from that
-  const upright = sharp(bytes, { limitInputPixels: MAX_PICTURE_PIXELS, autoOrient: true }).timeout({ seconds: TOO_LONG_SECONDS });
-  const opened = await upright.resize({ width: widest }).raw().toBuffer({ resolveWithObject: true }).catch((error: unknown) => problemOf(error));
-  if (typeof opened === 'string') return { problem: opened };
+  const upright = sharp(bytes, { limitInputPixels: MAX_PICTURE_PIXELS, autoOrient: true }).timeout({
+    seconds: TOO_LONG_SECONDS,
+  });
+  const opened = await upright
+    .resize({ width: widest })
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+    .catch((error: unknown) => problemOf(error));
+  if (typeof opened === 'string') {
+    return { problem: opened };
+  }
   const drawn = () => sharp(opened.data, { raw: opened.info });
 
   const files: DrawnFile[] = [];
-  for (const size of sizes) files.push({ name: size.file, type: 'image/webp', body: await drawn().resize({ width: size.width }).webp({ quality: 82 }).toBuffer() });
-  const whole = await drawn().resize({ ...SHARE, fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+  for (const size of sizes) {
+    files.push({
+      name: size.file,
+      type: 'image/webp',
+      body: await drawn().resize({ width: size.width }).webp({ quality: 82 }).toBuffer(),
+    });
+  }
+  const whole = await drawn()
+    .resize({ ...SHARE, fit: 'inside', withoutEnlargement: true })
+    .png()
+    .toBuffer();
   const { smaller, blur, brightness } = BACKDROP;
-  const backdrop = await drawn().resize({ width: SHARE.width / smaller, height: SHARE.height / smaller, fit: 'cover' }).blur(blur).modulate({ brightness }).flatten({ background: '#000' }).png().toBuffer();
-  const sheet = sharp(backdrop).resize(SHARE).composite([{ input: whole }]);
-  files.push({ name: SHARE_FILE, type: 'image/jpeg', body: await sheet.jpeg({ quality: 82 }).toBuffer() });
+  const backdrop = await drawn()
+    .resize({ width: SHARE.width / smaller, height: SHARE.height / smaller, fit: 'cover' })
+    .blur(blur)
+    .modulate({ brightness })
+    .flatten({ background: '#000' })
+    .png()
+    .toBuffer();
+  const sheet = sharp(backdrop)
+    .resize(SHARE)
+    .composite([{ input: whole }]);
+  files.push({
+    name: SHARE_FILE,
+    type: 'image/jpeg',
+    body: await sheet.jpeg({ quality: 82 }).toBuffer(),
+  });
   return { problem: null, width, height, files };
-}
+};
 
 /** Its beginning is right and the rest is not, or it is one that keeps us busy. */
-const problemOf = (error: unknown): PictureProblem => (error instanceof Error && error.message.startsWith('timeout') ? 'failed' : 'not_a_picture');
+const problemOf = (error: unknown): PictureProblem =>
+  error instanceof Error && error.message.startsWith('timeout') ? 'failed' : 'not_a_picture';

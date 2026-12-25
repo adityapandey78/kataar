@@ -14,7 +14,19 @@ const LOOKS: Readonly<Record<ShowState, string>> = {
   on_sale: '',
 };
 
-export function ShowLabel({ show, now, className = '' }: { show: Show; now: string; className?: string }) {
+export const ShowLabel = ({
+  show,
+  now,
+  className = '',
+}: {
+  show: Show;
+  now: string;
+  className?: string;
+}) => {
   const state = showState(show, now);
-  return <span className={`inline-block font-bold ${LOOKS[state]} ${className}`}>{stateLabel(state, show)}</span>;
-}
+  return (
+    <span className={`inline-block font-bold ${LOOKS[state]} ${className}`}>
+      {stateLabel(state, show)}
+    </span>
+  );
+};

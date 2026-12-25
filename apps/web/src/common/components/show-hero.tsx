@@ -24,7 +24,15 @@ const NUMBER = 'display text-[clamp(6.5rem,29vw,9rem)] !leading-[0.74] lg:text-[
 const HOUSE = 'mb-4 block h-11 lg:h-16';
 
 /** The top of a page about one show: its poster, the words beside it, and its house as wide as the page. */
-export const Stage = ({ poster, house, children }: { poster: ReactNode; house?: ReactNode; children: ReactNode }) => (
+export const Stage = ({
+  poster,
+  house,
+  children,
+}: {
+  poster: ReactNode;
+  house?: ReactNode;
+  children: ReactNode;
+}) => (
   <>
     <div className="grid gap-x-14 gap-y-7 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {poster}
@@ -35,10 +43,23 @@ export const Stage = ({ poster, house, children }: { poster: ReactNode; house?: 
 );
 
 /** With a name it is printed in full. Without one it is only the art, which the id alone decides. */
-export const StagePoster = ({ showId, name, picture }: { showId: string; name?: string; picture?: Picture | null }) => (
+export const StagePoster = ({
+  showId,
+  name,
+  picture,
+}: {
+  showId: string;
+  name?: string;
+  picture?: Picture | null;
+}) => (
   <>
     <Poster seed={showId} name={name} picture={picture} className={SHEET} />
-    <Poster seed={showId} strip picture={picture} className={picture ? STRIP_WITH_PICTURE : STRIP} />
+    <Poster
+      seed={showId}
+      strip
+      picture={picture}
+      className={picture ? STRIP_WITH_PICTURE : STRIP}
+    />
   </>
 );
 
@@ -68,7 +89,9 @@ export const ShowHero = ({ show, heading, instead, selling = true }: Props) => (
         <span className={NUMBER}>
           <Digits>{formatCount(show.sold)}</Digits>
         </span>
-        <span className="figures text-xl font-bold lg:text-2xl">of {formatCount(show.capacity)} sold</span>
+        <span className="figures text-xl font-bold lg:text-2xl">
+          of {formatCount(show.capacity)} sold
+        </span>
       </p>
     )}
   </Stage>

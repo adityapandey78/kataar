@@ -6,7 +6,12 @@ import { Tabs } from '@/common/components/tabs';
 import { todayIn } from '@/common/helpers/calendar';
 import { formatDay } from '@/common/helpers/format';
 import type { ShowName } from '@/common/services/sales';
-import { type Filters, ordersPath, searchOf, STATUS_FILTERS } from '@/modules/orders/helpers/order-filters';
+import {
+  type Filters,
+  ordersPath,
+  searchOf,
+  STATUS_FILTERS,
+} from '@/modules/orders/helpers/order-filters';
 
 /** A pause in typing this long means the question is asked. */
 const PAUSE_MS = 350;
@@ -19,7 +24,7 @@ interface Props {
   onChange(change: Partial<Filters>): void;
 }
 
-export function OrderTools({ filters, shows, timeZone, onChange }: Props) {
+export const OrderTools = ({ filters, shows, timeZone, onChange }: Props) => {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const box = useRef<HTMLInputElement>(null);
@@ -33,7 +38,9 @@ export function OrderTools({ filters, shows, timeZone, onChange }: Props) {
   };
   // A search that changed without typing: the Back button, a link, or Clear
   useEffect(() => {
-    if (filters.q === searched.current || !box.current) return;
+    if (filters.q === searched.current || !box.current) {
+      return;
+    }
     clearTimeout(timer.current);
     searched.current = filters.q;
     box.current.value = filters.q ?? '';
@@ -50,7 +57,9 @@ export function OrderTools({ filters, shows, timeZone, onChange }: Props) {
             onChange={(event) => search(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && search(event.currentTarget.value, 0)}
             onClear={() => {
-              if (box.current) box.current.value = '';
+              if (box.current) {
+                box.current.value = '';
+              }
               search('', 0);
             }}
           />
@@ -59,13 +68,33 @@ export function OrderTools({ filters, shows, timeZone, onChange }: Props) {
           label="Event"
           searchable
           value={filters.eventId ?? ''}
-          options={[{ value: '', label: 'Every event' }, ...shows.map(({ id, name, startsAt, timezone }) => ({ value: id, label: name, note: formatDay(startsAt, timezone) }))]}
+          options={[
+            { value: '', label: 'Every event' },
+            ...shows.map(({ id, name, startsAt, timezone }) => ({
+              value: id,
+              label: name,
+              note: formatDay(startsAt, timezone),
+            })),
+          ]}
           placeholder="One event"
           onChange={(eventId) => onChange({ eventId: eventId || null })}
         />
-        <DateRangePicker label="Dates" placeholder="Any day" max={todayIn(timeZone)} value={filters.days} onChange={(days) => onChange({ days })} />
+        <DateRangePicker
+          label="Dates"
+          placeholder="Any day"
+          max={todayIn(timeZone)}
+          value={filters.days}
+          onChange={(days) => onChange({ days })}
+        />
       </div>
-      <Tabs label="Status" tabs={STATUS_FILTERS.map(({ value, name }) => ({ name, href: ordersPath({ ...filters, status: value }), current: filters.status === value }))} />
+      <Tabs
+        label="Status"
+        tabs={STATUS_FILTERS.map(({ value, name }) => ({
+          name,
+          href: ordersPath({ ...filters, status: value }),
+          current: filters.status === value,
+        }))}
+      />
     </div>
   );
-}
+};

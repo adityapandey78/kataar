@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   alternates: { canonical: '/explore/how' },
 };
 
-export default function Page() {
+const Page = () => {
   return <HowPage />;
-}
+};
+
+export default Page;

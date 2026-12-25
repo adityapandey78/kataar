@@ -5,15 +5,29 @@ import { TextButton } from '@/common/components/text-button';
 import { addDays, addMonths, todayIn } from '@/common/helpers/calendar';
 import { SeriesFields } from '@/modules/shows/components/series-fields';
 import { withFirstDay } from '@/modules/shows/helpers/series-form';
-import { endTimeOf, lastDayPossible, type TimesForm, type TimesShape, USUAL_HOURS } from '@/modules/shows/helpers/form-times';
+import {
+  endTimeOf,
+  lastDayPossible,
+  type TimesForm,
+  type TimesShape,
+  USUAL_HOURS,
+} from '@/modules/shows/helpers/form-times';
 import type { StepProps } from '@/modules/shows/types';
 
 const MONTHS_AHEAD = 24;
 
 const SHAPES: { shape: TimesShape; name: string; help: string }[] = [
   { shape: 'one', name: 'One date', help: 'It happens once: a concert, a play, a match.' },
-  { shape: 'days', name: 'Several days, one ticket', help: 'A festival weekend, an exhibition that runs for weeks, a course on four Sundays.' },
-  { shape: 'series', name: 'Several dates, a ticket for each', help: 'People pick their date: a trek every Saturday, a play with eight shows, ten garba nights.' },
+  {
+    shape: 'days',
+    name: 'Several days, one ticket',
+    help: 'A festival weekend, an exhibition that runs for weeks, a course on four Sundays.',
+  },
+  {
+    shape: 'series',
+    name: 'Several dates, a ticket for each',
+    help: 'People pick their date: a trek every Saturday, a play with eight shows, ten garba nights.',
+  },
 ];
 
 const PAIR = 'grid items-start gap-5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]';
@@ -26,7 +40,7 @@ interface Props extends StepProps {
 }
 
 /** When it starts and ends, and when people may come in. */
-export function WhenFields({ form, errors, change, leaveField, hourCycle, inSeries }: Props) {
+export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeries }: Props) => {
   const id = useId();
   const today = todayIn();
   const { shape } = form;
@@ -40,12 +54,30 @@ export function WhenFields({ form, errors, change, leaveField, hourCycle, inSeri
       leaveField(field);
     },
   });
-  const guessed = shape !== 'days' && form.time && form.endTime === null ? `We filled in ${USUAL_HOURS} hours. Change it if that is wrong: buyers plan their way home by it.` : undefined;
-  const others = shape === 'series' && form.moreTimes.length > 0 ? 'Of the first start time. The others last as long.' : undefined;
-  const ends = <TimePicker label="Ends at" value={endTimeOf(form)} hint={[others, guessed].filter(Boolean).join(' ') || undefined} {...timeOf('endTime')} />;
+  const guessed =
+    shape !== 'days' && form.time && form.endTime === null
+      ? `We filled in ${USUAL_HOURS} hours. Change it if that is wrong: buyers plan their way home by it.`
+      : undefined;
+  const others =
+    shape === 'series' && form.moreTimes.length > 0
+      ? 'Of the first start time. The others last as long.'
+      : undefined;
+  const ends = (
+    <TimePicker
+      label="Ends at"
+      value={endTimeOf(form)}
+      hint={[others, guessed].filter(Boolean).join(' ') || undefined}
+      {...timeOf('endTime')}
+    />
+  );
   const doors = (
     <div>
-      <TimePicker label="Doors open" value={form.doorsTime} hint="Optional. When people may come in." {...timeOf('doorsTime')} />
+      <TimePicker
+        label="Doors open"
+        value={form.doorsTime}
+        hint="Optional. When people may come in."
+        {...timeOf('doorsTime')}
+      />
       {form.doorsTime !== null && (
         <TextButton aria-label="Clear when doors open" onClick={() => change({ doorsTime: null })}>
           Clear
@@ -59,10 +91,25 @@ export function WhenFields({ form, errors, change, leaveField, hourCycle, inSeri
       <div className={`grid gap-2 ${inSeries ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
         {shapes.map(({ shape: one, name, help }) => (
           <label key={name} className="option-card items-start">
-            <input type="radio" name={`${id}-shape`} aria-describedby={`${id}-${one}`} checked={shape === one} onChange={() => change(one === 'series' && form.date ? { shape: one, ...withFirstDay(form, form.date) } : { shape: one })} />
+            <input
+              type="radio"
+              name={`${id}-shape`}
+              aria-describedby={`${id}-${one}`}
+              checked={shape === one}
+              onChange={() =>
+                change(
+                  one === 'series' && form.date
+                    ? { shape: one, ...withFirstDay(form, form.date) }
+                    : { shape: one },
+                )
+              }
+            />
             <span className="min-w-0">
               <span className="block font-semibold">{name}</span>
-              <span id={`${id}-${one}`} className="mt-1 block text-[0.9375rem] leading-snug text-mute">
+              <span
+                id={`${id}-${one}`}
+                className="mt-1 block text-[0.9375rem] leading-snug text-mute"
+              >
                 {help}
               </span>
               <Picture shape={one} />
@@ -72,11 +119,24 @@ export function WhenFields({ form, errors, change, leaveField, hourCycle, inSeri
       </div>
       <div className="mt-6 grid gap-6">
         {shape === 'series' ? (
-          <SeriesFields form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={hourCycle} />
+          <SeriesFields
+            form={form}
+            errors={errors}
+            change={change}
+            leaveField={leaveField}
+            hourCycle={hourCycle}
+          />
         ) : (
           <div>
             <div className={PAIR}>
-              <DatePicker label={shape === 'days' ? 'First day' : 'Date'} value={form.date} min={today} max={addMonths(today, MONTHS_AHEAD)} error={errors.date} onChange={(date) => change({ date })} />
+              <DatePicker
+                label={shape === 'days' ? 'First day' : 'Date'}
+                value={form.date}
+                min={today}
+                max={addMonths(today, MONTHS_AHEAD)}
+                error={errors.date}
+                onChange={(date) => change({ date })}
+              />
               <TimePicker label="Start time" value={form.time} {...timeOf('time')} />
             </div>
             <p className="mt-1.5 text-[0.9375rem] text-mute">In the venue&apos;s local time.</p>
@@ -110,7 +170,7 @@ export function WhenFields({ form, errors, change, leaveField, hourCycle, inSeri
       </div>
     </fieldset>
   );
-}
+};
 
 /** One tall, a block of tall ones, or every fourth tall. */
 const isTall = (shape: TimesShape, at: number) => {
@@ -128,7 +188,14 @@ const isTall = (shape: TimesShape, at: number) => {
 const Picture = ({ shape }: { shape: TimesShape }) => (
   <svg aria-hidden viewBox="0 0 102 22" className="mt-3 h-5.5 w-25.5" fill="currentColor">
     {Array.from({ length: 17 }, (_, at) => (
-      <rect key={at} x={at * 6} y={isTall(shape, at) ? 0 : 12} width="3" height={isTall(shape, at) ? 22 : 10} opacity={isTall(shape, at) ? 1 : 0.3} />
+      <rect
+        key={at}
+        x={at * 6}
+        y={isTall(shape, at) ? 0 : 12}
+        width="3"
+        height={isTall(shape, at) ? 22 : 10}
+        opacity={isTall(shape, at) ? 1 : 0.3}
+      />
     ))}
   </svg>
 );

@@ -33,10 +33,12 @@ interface Props {
 }
 
 /** The frame around every page a buyer sees. In a store it carries the store's name, and is otherwise the same. */
-export function Shell({ store, isSecret = false, children }: Props) {
+export const Shell = ({ store, isSecret = false, children }: Props) => {
   const { viewer, signedOut, failed, refresh } = useViewer();
   useEffect(() => {
-    if (!failed) return;
+    if (!failed) {
+      return;
+    }
     const timer = setTimeout(() => void refresh(), ASK_AGAIN_MS * (1 + Math.random()));
     return () => clearTimeout(timer);
   }, [failed, refresh]);
@@ -48,26 +50,44 @@ export function Shell({ store, isSecret = false, children }: Props) {
   const signingIn = pathname.endsWith('/sign-in');
   return (
     <div className="flex min-h-dvh flex-col">
-      <a href="#main" className="fixed top-2 left-2 z-50 -translate-y-20 rounded bg-ink px-4 py-3 font-bold text-canvas focus:translate-y-0">
+      <a
+        href="#main"
+        className="fixed top-2 left-2 z-50 -translate-y-20 rounded bg-ink px-4 py-3 font-bold text-canvas focus:translate-y-0"
+      >
         Skip to content
       </a>
       <header className="absolute inset-x-0 top-0 z-30">
         <div className="mx-auto flex h-18 max-w-[84rem] items-center justify-between gap-4 px-5 lg:px-10">
-          <Link href={store ? `/${store.slug}` : EXPLORE} className="display flex min-h-11 min-w-0 items-center text-xl drop-shadow-[0_1px_8px_rgb(0_0_0/.8)] lg:text-2xl">
+          <Link
+            href={store ? `/${store.slug}` : EXPLORE}
+            className="display flex min-h-11 min-w-0 items-center text-xl drop-shadow-[0_1px_8px_rgb(0_0_0/.8)] lg:text-2xl"
+          >
             <span className="truncate py-1">{name}</span>
           </Link>
           <nav aria-label="Main" className="flex shrink-0 items-center gap-4 lg:gap-8">
-            <Place href={EXPLORE} icon={Search} current={pathname === EXPLORE || pathname.startsWith(`${EXPLORE}/`)}>
+            <Place
+              href={EXPLORE}
+              icon={Search}
+              current={pathname === EXPLORE || pathname.startsWith(`${EXPLORE}/`)}
+            >
               Explore
             </Place>
-            <Place href={signedOut ? signInPath(null, TICKETS) : TICKETS} icon={Ticket} current={pathname === TICKETS}>
+            <Place
+              href={signedOut ? signInPath(null, TICKETS) : TICKETS}
+              icon={Ticket}
+              current={pathname === TICKETS}
+            >
               <span className="max-sm:sr-only">My </span>
               <span className="max-sm:capitalize">tickets</span>
             </Place>
             {viewer && <AccountMenu email={viewer.email} />}
             {!viewer && !signingIn && (
               // Its place is kept while nobody knows, and nobody who is signed in sees it for a moment
-              <ButtonLink href={signInPath(store?.slug ?? null, here)} size="small" className={signedOut ? '' : 'invisible'}>
+              <ButtonLink
+                href={signInPath(store?.slug ?? null, here)}
+                size="small"
+                className={signedOut ? '' : 'invisible'}
+              >
                 Sign in
               </ButtonLink>
             )}
@@ -87,9 +107,19 @@ export function Shell({ store, isSecret = false, children }: Props) {
       </footer>
     </div>
   );
-}
+};
 
-function Place({ href, icon: Icon, current, children }: { href: string; icon: IconType; current: boolean; children: ReactNode }) {
+const Place = ({
+  href,
+  icon: Icon,
+  current,
+  children,
+}: {
+  href: string;
+  icon: IconType;
+  current: boolean;
+  children: ReactNode;
+}) => {
   return (
     <Link href={href} aria-current={current ? 'page' : undefined} className="shell-place">
       <span className="flex items-center gap-2">
@@ -99,45 +129,54 @@ function Place({ href, icon: Icon, current, children }: { href: string; icon: Ic
       </span>
     </Link>
   );
-}
+};
 
-function AccountMenu({ email }: { email: string }) {
+const AccountMenu = ({ email }: { email: string }) => {
   const { busy, error, run } = useAction();
   // Only for the way to the other side. Without it the menu is whole, so nothing is said when it fails.
   const { data: account, reload } = useAnswer(accountQuestion);
   // Somebody else signed in in another tab
   const isOther = Boolean(account && account.user.email !== email);
   useEffect(() => {
-    if (isOther) void reload();
+    if (isOther) {
+      void reload();
+    }
   }, [isOther, reload]);
   const sells = !isOther && (account?.organizations.length ?? 0) > 0;
   const signOut = () => void run(() => orThrow(authClient.signOut()), SIGNED_OUT, { leave });
   return (
-    <DropMenu title="Account" face={email[0]} aria-label={`Account, ${email}`} data-name={email} className="btn w-11 !px-0 uppercase" data-size="small">
+    <DropMenu
+      title="Account"
+      face={email[0]}
+      aria-label={`Account, ${email}`}
+      data-name={email}
+      className="btn w-11 !px-0 uppercase"
+      data-size="small"
+    >
       {() => (
         <>
-        <p className="label text-mute">Signed in as</p>
-        <p className="mt-1 mb-4 font-semibold break-words">{email}</p>
-        <div className="mb-5 border-t border-line pt-2">
-          {sells && (
-            <ActionLink href="/" className="gap-3">
-              <Swap />
-              Switch to selling
-            </ActionLink>
+          <p className="label text-mute">Signed in as</p>
+          <p className="mt-1 mb-4 font-semibold break-words">{email}</p>
+          <div className="mb-5 border-t border-line pt-2">
+            {sells && (
+              <ActionLink href="/" className="gap-3">
+                <Swap />
+                Switch to selling
+              </ActionLink>
+            )}
+            <SoundSwitch />
+          </div>
+          {error && (
+            <p role="alert" className="mb-3 font-medium text-alert">
+              {error}
+            </p>
           )}
-          <SoundSwitch />
-        </div>
-        {error && (
-          <p role="alert" className="mb-3 font-medium text-alert">
-            {error}
-          </p>
-        )}
-        <Button size="small" className="w-full" busy={busy} onClick={signOut}>
-          <Leave />
-          Sign out
-        </Button>
+          <Button size="small" className="w-full" busy={busy} onClick={signOut}>
+            <Leave />
+            Sign out
+          </Button>
         </>
       )}
     </DropMenu>
   );
-}
+};

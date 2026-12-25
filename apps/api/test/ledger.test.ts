@@ -4,7 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { salePostings } from '@/modules/ledger/domain/postings.js';
 import { type JournalEntry, postEntry } from '@/modules/ledger/services/ledger.js';
-import { createOrganizer, createTestApp, type Organizer, ownerQuery, pgCode, type TestApp } from '@test/support.js';
+import {
+  createOrganizer,
+  createTestApp,
+  type Organizer,
+  ownerQuery,
+  pgCode,
+  type TestApp,
+} from '@test/support.js';
 
 const sale = (referenceId = randomUUID()): Omit<JournalEntry, 'orgId'> => ({
   kind: 'sale',
@@ -32,12 +39,17 @@ describe('ledger', () => {
         select line.account, line.amount_minor from ledger_lines line
         join journal_entries entry on entry.id = line.entry_id
         where entry.reference_id = ${referenceId} order by line.amount_minor desc`);
-      return result.rows.map((row) => ({ account: row.account, amountMinor: Number(row.amount_minor) }));
+      return result.rows.map((row) => ({
+        account: row.account,
+        amountMinor: Number(row.amount_minor),
+      }));
     });
 
   it('records a sale as balanced lines', async () => {
     const entry = sale();
-    const posted = await tenantDb.withTenant(organizer.orgId, (tx) => postEntry(tx, { orgId: organizer.orgId, ...entry }));
+    const posted = await tenantDb.withTenant(organizer.orgId, (tx) =>
+      postEntry(tx, { orgId: organizer.orgId, ...entry }),
+    );
 
     expect(posted).toBe(true);
     expect(await linesOf(organizer.orgId, entry.referenceId)).toEqual([
@@ -50,7 +62,10 @@ describe('ledger', () => {
 
   it('posts each checkout or refund once, however many times it is retried', async () => {
     const entry = sale();
-    const post = () => tenantDb.withTenant(organizer.orgId, (tx) => postEntry(tx, { orgId: organizer.orgId, ...entry }));
+    const post = () =>
+      tenantDb.withTenant(organizer.orgId, (tx) =>
+        postEntry(tx, { orgId: organizer.orgId, ...entry }),
+      );
 
     const attempts = await Promise.all([post(), post(), post()]);
 
@@ -84,22 +99,29 @@ describe('ledger', () => {
     ['change', sql`update ledger_lines set amount_minor = amount_minor * 2`],
     ['delete', sql`delete from ledger_lines`],
     ['delete entries', sql`delete from journal_entries`],
-  ])('does not let the API %s ledger rows: corrections are reversing entries', async (_action, statement) => {
-    const attempt = tenantDb.withTenant(organizer.orgId, (tx) => tx.execute(statement));
+  ])(
+    'does not let the API %s ledger rows: corrections are reversing entries',
+    async (_action, statement) => {
+      const attempt = tenantDb.withTenant(organizer.orgId, (tx) => tx.execute(statement));
 
-    await expect(attempt.catch(pgCode)).resolves.toBe('42501');
-  });
+      await expect(attempt.catch(pgCode)).resolves.toBe('42501');
+    },
+  );
 
   it("keeps each organization's ledger private", async () => {
     const entry = sale();
-    await tenantDb.withTenant(organizer.orgId, (tx) => postEntry(tx, { orgId: organizer.orgId, ...entry }));
+    await tenantDb.withTenant(organizer.orgId, (tx) =>
+      postEntry(tx, { orgId: organizer.orgId, ...entry }),
+    );
     const other = await createOrganizer(testApp, 'ledger-other');
 
     expect(await linesOf(other.orgId, entry.referenceId)).toEqual([]);
   });
 
   it('keeps money records when someone tries to delete the organization', async () => {
-    await tenantDb.withTenant(organizer.orgId, (tx) => postEntry(tx, { orgId: organizer.orgId, ...sale() }));
+    await tenantDb.withTenant(organizer.orgId, (tx) =>
+      postEntry(tx, { orgId: organizer.orgId, ...sale() }),
+    );
 
     const deletion = ownerQuery('delete from organization where id = $1', [organizer.orgId]);
 

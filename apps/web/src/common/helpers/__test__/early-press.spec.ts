@@ -10,7 +10,10 @@ class FakeButton extends EventTarget {
   ready() {
     answerPress(this as unknown as HTMLButtonElement);
     // React listens further up, and does not hear a click that was stopped here
-    this.addEventListener('click', ({ cancelBubble }) => void (this.opened += cancelBubble ? 0 : 1));
+    this.addEventListener(
+      'click',
+      ({ cancelBubble }) => void (this.opened += cancelBubble ? 0 : 1),
+    );
   }
 }
 let page: EventTarget & { lastPress?: unknown };

@@ -28,41 +28,66 @@ export const yesNo: Schema<boolean> = { json: { type: 'boolean' } };
 export const anything: Schema<unknown> = { json: {} };
 export const nothing: Schema<void> = { json: {} };
 export const csv: Schema<StreamableFile> = { json: { type: 'string' } };
+
+export const about = <T>(schema: Schema<T>, description: string): Schema<T> => {
+  return { json: { ...schema.json, description } };
+};
 export const money = about(whole, "In the currency's smallest unit, such as paise.");
 
-export const long = (minLength: number, maxLength: number): Schema<string> => ({ json: { type: 'string', minLength, maxLength } });
+export const long = (minLength: number, maxLength: number): Schema<string> => ({
+  json: { type: 'string', minLength, maxLength },
+});
 export const short = (max: number): Schema<string> => long(1, max);
-export const atLeast = (minimum: number): Schema<number> => ({ json: { type: 'integer', minimum } });
-export const decimalBetween = (minimum: number, maximum: number): Schema<number> => ({ json: { type: 'number', minimum, maximum } });
-export const between = (minimum: number, maximum: number): Schema<number> => ({ json: { type: 'integer', minimum, maximum } });
-export const oneOf = <const T extends string>(values: readonly T[]): Schema<T> => ({ json: { type: 'string', enum: values } });
-export const list = <T>(items: Schema<T>, limits: { minItems?: number; maxItems?: number } = {}): Schema<T[]> => ({ json: { type: 'array', items: items.json, ...limits } });
-export const orNull = <T>(schema: Schema<T>): Schema<T | null> => ({ json: { anyOf: [schema.json, { type: 'null' }] } });
-export const byKey = <T>(values: Schema<T>): Schema<Record<string, T>> => ({ json: { type: 'object', additionalProperties: values.json } });
-export const optional = <T>(schema: Schema<T>): Optional<T> => ({ json: schema.json, isOptional: true });
+export const atLeast = (minimum: number): Schema<number> => ({
+  json: { type: 'integer', minimum },
+});
+export const decimalBetween = (minimum: number, maximum: number): Schema<number> => ({
+  json: { type: 'number', minimum, maximum },
+});
+export const between = (minimum: number, maximum: number): Schema<number> => ({
+  json: { type: 'integer', minimum, maximum },
+});
+export const oneOf = <const T extends string>(values: readonly T[]): Schema<T> => ({
+  json: { type: 'string', enum: values },
+});
+export const list = <T>(
+  items: Schema<T>,
+  limits: { minItems?: number; maxItems?: number } = {},
+): Schema<T[]> => ({ json: { type: 'array', items: items.json, ...limits } });
+export const orNull = <T>(schema: Schema<T>): Schema<T | null> => ({
+  json: { anyOf: [schema.json, { type: 'null' }] },
+});
+export const byKey = <T>(values: Schema<T>): Schema<Record<string, T>> => ({
+  json: { type: 'object', additionalProperties: values.json },
+});
+export const optional = <T>(schema: Schema<T>): Optional<T> => ({
+  json: schema.json,
+  isOptional: true,
+});
 
-export function about<T>(schema: Schema<T>, description: string): Schema<T> {
-  return { json: { ...schema.json, description } };
-}
-
-export function object<T>(fields: FieldsOf<T>): Schema<T> {
+export const object = <T>(fields: FieldsOf<T>): Schema<T> => {
   const entries = Object.entries(fields as Record<string, { json: Record<string, unknown> }>);
   return {
     json: {
       type: 'object',
       properties: Object.fromEntries(entries.map(([field, { json }]) => [field, json])),
-      required: entries.filter(([, described]) => !('isOptional' in described)).map(([field]) => field),
+      required: entries
+        .filter(([, described]) => !('isOptional' in described))
+        .map(([field]) => field),
     },
   };
-}
+};
 
 const named = new Map<string, Record<string, unknown>>();
 
 /** Gives a schema a name, which is also the name of its type in the SDK. */
-export function name<T>(title: string, schema: Schema<T>): Schema<T> {
-  if (named.has(title)) throw new Error(`Two schemas are called ${title}`);
+export const name = <T>(title: string, schema: Schema<T>): Schema<T> => {
+  if (named.has(title)) {
+    throw new Error(`Two schemas are called ${title}`);
+  }
   named.set(title, schema.json);
   return { json: { $ref: `#/components/schemas/${title}` } };
-}
+};
 
-export const namedSchemas = (): Record<string, unknown> => Object.fromEntries([...named].toSorted(([a], [b]) => a.localeCompare(b)));
+export const namedSchemas = (): Record<string, unknown> =>
+  Object.fromEntries([...named].toSorted(([a], [b]) => a.localeCompare(b)));

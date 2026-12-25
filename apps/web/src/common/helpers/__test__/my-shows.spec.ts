@@ -3,7 +3,12 @@ import { howSoon, sortShows } from '@/common/helpers/my-shows';
 import { stillMatters } from '@/modules/tickets/helpers/refund-words';
 
 const now = Date.parse('2027-01-10T12:00:00.000Z');
-const ticket = (show: string, startsAt: string, status: 'valid' | 'cancelled' = 'valid', endsAt: string | null = null) => ({
+const ticket = (
+  show: string,
+  startsAt: string,
+  status: 'valid' | 'cancelled' = 'valid',
+  endsAt: string | null = null,
+) => ({
   id: `${show}-${status}`,
   bookingId: show,
   status,
@@ -11,7 +16,25 @@ const ticket = (show: string, startsAt: string, status: 'valid' | 'cancelled' = 
   section: 'Stalls',
   seat: null,
   gate: null,
-  event: { id: show, name: show, startsAt, endsAt, endIsGuess: false, doorsAt: null, category: 'music' as const, type: null, isPass: false, cancelled: false, bring: [], openingHours: null, venue: 'Rang Bhavan', city: null, address: null, coordinates: null, timezone: 'Asia/Kolkata' },
+  event: {
+    id: show,
+    name: show,
+    startsAt,
+    endsAt,
+    endIsGuess: false,
+    doorsAt: null,
+    category: 'music' as const,
+    type: null,
+    isPass: false,
+    cancelled: false,
+    bring: [],
+    openingHours: null,
+    venue: 'Rang Bhavan',
+    city: null,
+    address: null,
+    coordinates: null,
+    timezone: 'Asia/Kolkata',
+  },
   moved: null,
   store: { name: 'Rang Bhavan', slug: 'rang-bhavan' },
 });
@@ -35,9 +58,18 @@ describe('my shows', () => {
   });
 
   it('lets nothing that has run for days hide what is on today', () => {
-    const exhibition = ticket('exhibition', '2027-01-01T06:00:00.000Z', 'valid', '2027-02-14T12:00:00.000Z');
+    const exhibition = ticket(
+      'exhibition',
+      '2027-01-01T06:00:00.000Z',
+      'valid',
+      '2027-02-14T12:00:00.000Z',
+    );
     const party = ticket('party', '2027-01-10T17:30:00.000Z', 'valid', '2027-01-10T23:00:00.000Z');
-    const order = (at: string) => sortShows([exhibition, party, ticket('tonight', '2027-01-11T14:00:00.000Z')], Date.parse(at)).coming.map(({ event }) => event.name);
+    const order = (at: string) =>
+      sortShows(
+        [exhibition, party, ticket('tonight', '2027-01-11T14:00:00.000Z')],
+        Date.parse(at),
+      ).coming.map(({ event }) => event.name);
     expect(order('2027-01-10T12:00:00.000Z')).toEqual(['party', 'exhibition', 'tonight']);
     expect(order('2027-01-10T20:00:00.000Z')).toEqual(['party', 'exhibition', 'tonight']); // half past one in the night of the party
     expect(order('2027-01-11T06:00:00.000Z')).toEqual(['tonight', 'exhibition', 'party']);

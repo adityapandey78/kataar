@@ -1,7 +1,7 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-display: var(--font-rozha), "Times New Roman", serif;
+  --font-display: var(--font-rozha), 'Times New Roman', serif;
   --font-sans: var(--font-anek), system-ui, sans-serif;
 
   --color-canvas: #0a090b;
@@ -75,13 +75,17 @@
     isolation: isolate;
   }
   .ambient::before {
-    content: "";
+    content: '';
     position: absolute;
     z-index: -1;
     inset: -4rem 0 auto;
     height: min(60rem, 110vh);
     pointer-events: none;
-    background: radial-gradient(70% 60% at var(--glow-x, 50%) 0%, color-mix(in oklab, var(--glow) var(--spill, 52%), transparent), transparent 100%);
+    background: radial-gradient(
+      70% 60% at var(--glow-x, 50%) 0%,
+      color-mix(in oklab, var(--glow) var(--spill, 52%), transparent),
+      transparent 100%
+    );
   }
 
   /* Raised controls: a face on a lip. Pressing closes the gap. */
@@ -115,22 +119,22 @@
       box-shadow 140ms var(--ease-out),
       background-color 140ms ease;
   }
-  .btn[data-tone="rani"] {
+  .btn[data-tone='rani'] {
     --face: var(--color-rani);
     --lip: var(--color-rani-deep);
     --edge: rgb(255 255 255 / 0.5);
     color: #1a0009;
   }
-  .btn[data-size="small"] {
+  .btn[data-size='small'] {
     min-height: 2.75rem;
     padding: 0 1rem;
     font-size: 0.9375rem;
   }
   /* The spinner stands in its place */
-  .btn[aria-busy="true"] > svg {
+  .btn[aria-busy='true'] > svg {
     display: none;
   }
-  .btn:is(:active, [data-going]):not(:disabled, [aria-disabled="true"]) {
+  .btn:is(:active, [data-going]):not(:disabled, [aria-disabled='true']) {
     transform: translateY(4px);
     box-shadow:
       inset 0 1px 0 var(--edge),
@@ -139,7 +143,7 @@
       0 4px 8px -4px rgb(0 0 0 / 0.7);
     transition-duration: 60ms;
   }
-  .btn:disabled:not([aria-busy="true"]) {
+  .btn:disabled:not([aria-busy='true']) {
     --face: #1b191d;
     --lip: #121014;
     --edge: rgb(255 255 255 / 0.05);
@@ -168,7 +172,11 @@
     border-radius: 0.625rem;
     background-color: var(--field, #050406);
     font-size: 1.1875rem;
-    box-shadow: var(--field-edge, inset 0 2px 6px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.36));
+    box-shadow: var(
+      --field-edge,
+      inset 0 2px 6px rgb(0 0 0 / 0.9),
+      0 0 0 1px rgb(255 255 255 / 0.36)
+    );
   }
   .field:focus-visible,
   .code:focus-within {
@@ -179,7 +187,7 @@
   /* Paper */
 
   .grain::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -243,7 +251,7 @@
     background: var(--color-raised);
   }
   .unprinted:not([data-bare])::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     background:
@@ -257,7 +265,7 @@
       linear-gradient(#000 var(--mark), #0000 0 calc(100% - var(--mark)), #000 0);
   }
   .unprinted:not([data-bare])::after {
-    content: "";
+    content: '';
     position: absolute;
     bottom: calc(var(--in) - 0.4375rem);
     left: 50%;
@@ -343,7 +351,7 @@
   }
   /* Its edge, for where a picture is as dark as the page */
   .loader::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
@@ -366,10 +374,10 @@
     height: 100%;
     animation: next-show 4900ms var(--ease-in-out) calc(400ms - var(--waited, 0ms)) infinite;
   }
-  .loader-reel[data-shows="1"] {
+  .loader-reel[data-shows='1'] {
     animation: same-show 1400ms var(--ease-in-out) 400ms infinite;
   }
-  .loader-reel[data-shows="2"] {
+  .loader-reel[data-shows='2'] {
     animation: two-shows 2800ms var(--ease-in-out) 400ms infinite;
   }
   .loader .poster {
@@ -461,7 +469,8 @@
 
   .ticket {
     --notch: 11px;
-    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 30px 40px var(--shade, rgb(0 0 0 / 0.65)));
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25))
+      drop-shadow(0 30px 40px var(--shade, rgb(0 0 0 / 0.65)));
   }
   .ticket-top,
   .ticket-stub {
@@ -483,13 +492,19 @@
     margin-top: -1px;
     /* Notches at the top, a scalloped tear along the bottom */
     mask:
-      radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000) 0 0 / 51% calc(100% - 7px) no-repeat,
-      radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) 100% 0 / 51% calc(100% - 7px) no-repeat,
-      radial-gradient(circle 4.5px at 50% calc(100% + 0.5px), #0000 96%, #000) 0 100% / 13px 8px round no-repeat;
-    mask-repeat: no-repeat, no-repeat, round no-repeat;
+      radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000) 0 0 / 51% calc(100% - 7px)
+        no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) 100% 0 / 51% calc(100% - 7px)
+        no-repeat,
+      radial-gradient(circle 4.5px at 50% calc(100% + 0.5px), #0000 96%, #000) 0 100% / 13px 8px
+        round no-repeat;
+    mask-repeat:
+      no-repeat,
+      no-repeat,
+      round no-repeat;
   }
   .ticket-stub::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: -2px calc(var(--notch) + 7px) auto;
     height: 4px;
@@ -498,11 +513,12 @@
 
   /* One pass of light when a ticket arrives */
   .sheen::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(105deg, #0000 40%, rgb(255 255 255 / 0.55) 50%, #0000 60%) no-repeat 0 0 / 250% 100%;
+    background: linear-gradient(105deg, #0000 40%, rgb(255 255 255 / 0.55) 50%, #0000 60%) no-repeat
+      0 0 / 250% 100%;
     mix-blend-mode: soft-light;
     animation: sheen 1100ms 350ms var(--ease-in-out) both;
   }
@@ -522,16 +538,16 @@
       fill 160ms ease,
       opacity 160ms ease;
   }
-  .house-line [data-state="held"] {
+  .house-line [data-state='held'] {
     fill: var(--color-rani);
     transform: scaleY(0.66);
   }
-  .house-line [data-state="free"] {
+  .house-line [data-state='free'] {
     opacity: 0.4;
     transform: scaleY(0.3);
   }
 
-  .house-key [data-state="free"] {
+  .house-key [data-state='free'] {
     opacity: 0.75;
   }
 
@@ -546,8 +562,11 @@
     border-radius: 0.25rem 0.25rem 0 0;
     mask:
       linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 7px) no-repeat,
-      radial-gradient(circle 4.5px at 50% calc(100% + 0.5px), #0000 96%, #000) 0 100% / 13px 8px round no-repeat;
-    mask-repeat: no-repeat, round no-repeat;
+      radial-gradient(circle 4.5px at 50% calc(100% + 0.5px), #0000 96%, #000) 0 100% / 13px 8px
+        round no-repeat;
+    mask-repeat:
+      no-repeat,
+      round no-repeat;
   }
   .receipt-paper ::selection {
     color: #0a090b;
@@ -604,10 +623,10 @@
     display: none;
   }
   .fold > summary .fold-mark::before {
-    content: "Show";
+    content: 'Show';
   }
   .fold[open] > summary .fold-mark::before {
-    content: "Hide";
+    content: 'Hide';
   }
 
   .stamp {
@@ -666,20 +685,20 @@
     font-style: normal;
     border-radius: 7px 7px 4px 4px;
   }
-  .seat[data-state="f"] > i {
+  .seat[data-state='f'] > i {
     background: var(--seat, #39343e);
     color: var(--seat-ink, var(--color-ink));
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.3),
       0 2px 0 color-mix(in oklab, var(--seat, #39343e), black 50%);
   }
-  .seat[data-state="t"] {
+  .seat[data-state='t'] {
     cursor: not-allowed;
   }
-  .seat[data-state="t"] > i {
+  .seat[data-state='t'] > i {
     color: #8b848e;
   }
-  .seat[data-state="s"] > i {
+  .seat[data-state='s'] > i {
     background: var(--color-rani);
     color: #1a0009;
     box-shadow:
@@ -693,7 +712,7 @@
     outline-offset: 2px;
   }
   @media (hover: hover) and (pointer: fine) {
-    .seat[data-state="f"]:hover > i {
+    .seat[data-state='f']:hover > i {
       background: color-mix(in oklab, var(--seat, #39343e), white 25%);
     }
   }
@@ -881,7 +900,8 @@
 
 @layer components {
   .stub-link {
-    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)) drop-shadow(0 14px 18px var(--shade, rgb(0 0 0 / 0.5)));
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25))
+      drop-shadow(0 14px 18px var(--shade, rgb(0 0 0 / 0.5)));
     transition: transform 220ms var(--ease-out);
   }
   .stub-link:is(:active, [data-going]) {
@@ -907,7 +927,7 @@
       radial-gradient(circle 9px at var(--tear) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
   }
   .stub::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: 14px auto 14px calc(var(--tear) - 2px);
     width: 4px;

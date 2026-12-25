@@ -10,7 +10,14 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { planSeats, type RowSpec, sectionCapacity, type SectionSpec, validateMap, validateVenueLayout } from '@/modules/catalog/domain/seat-layout.js';
+import {
+  planSeats,
+  type RowSpec,
+  sectionCapacity,
+  type SectionSpec,
+  validateMap,
+  validateVenueLayout,
+} from '@/modules/catalog/domain/seat-layout.js';
 import { validateGates } from '@/modules/catalog/domain/venue-gates.js';
 import type { ChangeMapDto } from '@/modules/catalog/dto/change-map.dto.js';
 import type { ChangePlaceDto } from '@/modules/catalog/dto/change-place.dto.js';
@@ -39,7 +46,16 @@ export class VenuesService {
       const venue = oneRow(
         await tx
           .insert(venues)
-          .values({ orgId, name: input.name, city: input.city, address: input.address, ...pointColumns(input.coordinates), timezone: input.timezone, capacity, stage: input.stage })
+          .values({
+            orgId,
+            name: input.name,
+            city: input.city,
+            address: input.address,
+            ...pointColumns(input.coordinates),
+            timezone: input.timezone,
+            capacity,
+            stage: input.stage,
+          })
           .returning({ id: venues.id }),
       );
 
@@ -47,10 +63,19 @@ export class VenuesService {
         const savedSection = oneRow(
           await tx
             .insert(venueSections)
-            .values({ orgId, venueId: venue.id, name: section.name, kind: section.kind, capacity: sectionCapacity(section), placement: section.placement })
+            .values({
+              orgId,
+              venueId: venue.id,
+              name: section.name,
+              kind: section.kind,
+              capacity: sectionCapacity(section),
+              placement: section.placement,
+            })
             .returning({ id: venueSections.id }),
         );
-        if (section.kind === 'reserved') await insertSeats(tx, orgId, savedSection.id, section.rows);
+        if (section.kind === 'reserved') {
+          await insertSeats(tx, orgId, savedSection.id, section.rows);
+        }
       }
 
       await this.audit.record(tx, orgId, {
@@ -64,7 +89,11 @@ export class VenuesService {
   }
 
   /** Moves the sections and the stage, also while events there are on sale: every seat stays the same seat. No sections and no stage: no map. */
-  changeMap(principal: Principal, venueId: string, { sections, stage }: ChangeMapDto): Promise<VenueDetails> {
+  changeMap(
+    principal: Principal,
+    venueId: string,
+    { sections, stage }: ChangeMapDto,
+  ): Promise<VenueDetails> {
     assertCan(principal, 'catalog.write');
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
@@ -72,36 +101,83 @@ export class VenuesService {
       const placements = new Map(sections.map(({ id, placement }) => [id, placement]));
       const known = new Set(venue.sections.map(({ id }) => id));
       if (placements.size < sections.length || sections.some(({ id }) => !known.has(id))) {
-        throw new DomainError('venue.unknown_section', 'Name each section of this venue once, and no others');
+        throw new DomainError(
+          'venue.unknown_section',
+          'Name each section of this venue once, and no others',
+        );
       }
-      validateMap(venue.sections.map((section) => ({ ...section, placement: placements.get(section.id) })), stage);
+      validateMap(
+        venue.sections.map((section) => ({ ...section, placement: placements.get(section.id) })),
+        stage,
+      );
 
-      await tx.update(venues).set({ stage: stage ?? null }).where(eq(venues.id, venueId));
+      await tx
+        .update(venues)
+        .set({ stage: stage ?? null })
+        .where(eq(venues.id, venueId));
       for (const { id } of venue.sections) {
-        await tx.update(venueSections).set({ placement: placements.get(id) ?? null }).where(eq(venueSections.id, id));
+        await tx
+          .update(venueSections)
+          .set({ placement: placements.get(id) ?? null })
+          .where(eq(venueSections.id, id));
       }
-      await this.audit.record(tx, orgId, { actor: auditActorFor(principal), action: 'venue.map_changed', target: { type: 'venue', id: venueId } });
-      return { ...venue, stage: stage ?? null, sections: venue.sections.map((section) => ({ ...section, placement: placements.get(section.id) ?? null })) };
+      await this.audit.record(tx, orgId, {
+        actor: auditActorFor(principal),
+        action: 'venue.map_changed',
+        target: { type: 'venue', id: venueId },
+      });
+      return {
+        ...venue,
+        stage: stage ?? null,
+        sections: venue.sections.map((section) => ({
+          ...section,
+          placement: placements.get(section.id) ?? null,
+        })),
+      };
     });
   }
 
   /** The address, the point on the map and the gates, all replaced at once, also while events there are on sale. */
   // ponytail: of two people who change it at once the later one wins, whole; take the version it should replace, as for events, when a venue has several people looking after it.
-  changePlace(principal: Principal, venueId: string, { address, coordinates, gates }: ChangePlaceDto): Promise<VenueDetails> {
+  changePlace(
+    principal: Principal,
+    venueId: string,
+    { address, coordinates, gates }: ChangePlaceDto,
+  ): Promise<VenueDetails> {
     assertCan(principal, 'catalog.write');
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const venue = await lockVenue(tx, venueId);
-      validateGates(venue.sections.map(({ id }) => id), gates);
+      validateGates(
+        venue.sections.map(({ id }) => id),
+        gates,
+      );
 
-      await tx.update(venues).set({ address, ...pointColumns(coordinates) }).where(eq(venues.id, venueId));
+      await tx
+        .update(venues)
+        .set({ address, ...pointColumns(coordinates) })
+        .where(eq(venues.id, venueId));
       // Takes them from their sections as well
       await tx.delete(venueGates).where(eq(venueGates.venueId, venueId));
       for (const { name, coordinates: point, note, sectionIds } of gates) {
-        const gate = oneRow(await tx.insert(venueGates).values({ orgId, venueId, name, ...pointColumns(point), note }).returning({ id: venueGates.id }));
-        if (sectionIds.length > 0) await tx.update(venueSections).set({ gateId: gate.id }).where(inArray(venueSections.id, sectionIds));
+        const gate = oneRow(
+          await tx
+            .insert(venueGates)
+            .values({ orgId, venueId, name, ...pointColumns(point), note })
+            .returning({ id: venueGates.id }),
+        );
+        if (sectionIds.length > 0) {
+          await tx
+            .update(venueSections)
+            .set({ gateId: gate.id })
+            .where(inArray(venueSections.id, sectionIds));
+        }
       }
-      await this.audit.record(tx, orgId, { actor: auditActorFor(principal), action: 'venue.place_changed', target: { type: 'venue', id: venueId } });
+      await this.audit.record(tx, orgId, {
+        actor: auditActorFor(principal),
+        action: 'venue.place_changed',
+        target: { type: 'venue', id: venueId },
+      });
       return venueDetails(tx, venueId);
     });
   }
@@ -110,20 +186,43 @@ export class VenuesService {
   list(orgId: string): Promise<VenueList> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const found = await tx
-        .select({ id: venues.id, name: venues.name, city: venues.city, address: venues.address, timezone: venues.timezone, capacity: venues.capacity })
+        .select({
+          id: venues.id,
+          name: venues.name,
+          city: venues.city,
+          address: venues.address,
+          timezone: venues.timezone,
+          capacity: venues.capacity,
+        })
         .from(venues)
         .orderBy(desc(venues.id))
         .limit(LISTED_VENUES);
       const sections = await tx
-        .select({ venueId: venueSections.venueId, id: venueSections.id, name: venueSections.name, kind: venueSections.kind, capacity: venueSections.capacity, placement: venueSections.placement })
+        .select({
+          venueId: venueSections.venueId,
+          id: venueSections.id,
+          name: venueSections.name,
+          kind: venueSections.kind,
+          capacity: venueSections.capacity,
+          placement: venueSections.placement,
+        })
         .from(venueSections)
-        .where(inArray(venueSections.venueId, found.map(({ id }) => id)))
+        .where(
+          inArray(
+            venueSections.venueId,
+            found.map(({ id }) => id),
+          ),
+        )
         .orderBy(asc(venueSections.id));
       const byVenue = Map.groupBy(sections, ({ venueId }) => venueId);
       return {
         venues: found.map((venue) => {
           const own = byVenue.get(venue.id) ?? [];
-          return { ...venue, hasMap: own.some(({ placement }) => placement !== null), sections: own.map(({ id, name, kind, capacity }) => ({ id, name, kind, capacity })) };
+          return {
+            ...venue,
+            hasMap: own.some(({ placement }) => placement !== null),
+            sections: own.map(({ id, name, kind, capacity }) => ({ id, name, kind, capacity })),
+          };
         }),
       };
     });
@@ -135,47 +234,93 @@ export class VenuesService {
 }
 
 /** Two changes must not end up mixed. The second is refused, not queued: each one waiting would keep a connection from the sales. */
-async function lockVenue(tx: Tx, venueId: string): Promise<VenueDetails> {
-  await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for('no key update', { noWait: true });
+const lockVenue = async (tx: Tx, venueId: string): Promise<VenueDetails> => {
+  await tx
+    .select({ id: venues.id })
+    .from(venues)
+    .where(eq(venues.id, venueId))
+    .for('no key update', { noWait: true });
   return venueDetails(tx, venueId);
-}
+};
 
 /** Reads a venue inside the caller's tenant transaction; row-level security hides other organizations' venues. */
-export async function findVenue(tx: Tx, venueId: string) {
+export const findVenue = async (tx: Tx, venueId: string) => {
   const [venue] = await tx
-    .select({ id: venues.id, name: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone, capacity: venues.capacity, stage: venues.stage, createdAt: venues.createdAt })
+    .select({
+      id: venues.id,
+      name: venues.name,
+      city: venues.city,
+      address: venues.address,
+      coordinates: coordinatesOf(venues),
+      timezone: venues.timezone,
+      capacity: venues.capacity,
+      stage: venues.stage,
+      createdAt: venues.createdAt,
+    })
     .from(venues)
     .where(eq(venues.id, venueId));
-  if (!venue) throw new NotFoundException('Venue not found');
+  if (!venue) {
+    throw new NotFoundException('Venue not found');
+  }
 
   const sections = await tx
-    .select({ id: venueSections.id, name: venueSections.name, kind: venueSections.kind, capacity: venueSections.capacity, placement: venueSections.placement })
+    .select({
+      id: venueSections.id,
+      name: venueSections.name,
+      kind: venueSections.kind,
+      capacity: venueSections.capacity,
+      placement: venueSections.placement,
+    })
     .from(venueSections)
     .where(eq(venueSections.venueId, venueId))
     .orderBy(venueSections.id);
   return { ...venue, sections };
-}
+};
 
-async function venueDetails(tx: Tx, venueId: string): Promise<VenueDetails> {
+const venueDetails = async (tx: Tx, venueId: string): Promise<VenueDetails> => {
   const venue = await findVenue(tx, venueId);
   const rows = await tx
-    .select({ sectionId: venueSeats.sectionId, label: venueSeats.rowLabel, seats: sql<number>`count(*)`.mapWith(Number) })
+    .select({
+      sectionId: venueSeats.sectionId,
+      label: venueSeats.rowLabel,
+      seats: sql<number>`count(*)`.mapWith(Number),
+    })
     .from(venueSeats)
-    .where(inArray(venueSeats.sectionId, venue.sections.map(({ id }) => id)))
+    .where(
+      inArray(
+        venueSeats.sectionId,
+        venue.sections.map(({ id }) => id),
+      ),
+    )
     .groupBy(venueSeats.sectionId, venueSeats.rowLabel)
     .orderBy(sql`min(${venueSeats.id}::text)`);
   const bySection = Map.groupBy(rows, ({ sectionId }) => sectionId);
   const gates = await tx
-    .select({ id: venueGates.id, name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note, sectionIds: sql<string[]>`coalesce(array_agg(${venueSections.id}::text order by ${venueSections.id}) filter (where ${venueSections.id} is not null), '{}')` })
+    .select({
+      id: venueGates.id,
+      name: venueGates.name,
+      coordinates: coordinatesOf(venueGates),
+      note: venueGates.note,
+      sectionIds: sql<
+        string[]
+      >`coalesce(array_agg(${venueSections.id}::text order by ${venueSections.id}) filter (where ${venueSections.id} is not null), '{}')`,
+    })
     .from(venueGates)
     .leftJoin(venueSections, eq(venueSections.gateId, venueGates.id))
     .where(eq(venueGates.venueId, venueId))
     .groupBy(venueGates.id)
     .orderBy(asc(venueGates.id));
-  return { ...venue, gates, sections: venue.sections.map((section) => ({ ...section, rows: (bySection.get(section.id) ?? []).map(({ label, seats }) => ({ label, seats })) })) };
-}
+  return {
+    ...venue,
+    gates,
+    sections: venue.sections.map((section) => ({
+      ...section,
+      rows: (bySection.get(section.id) ?? []).map(({ label, seats }) => ({ label, seats })),
+    })),
+  };
+};
 
-function toSectionSpec(section: SectionDto): SectionSpec {
+const toSectionSpec = (section: SectionDto): SectionSpec => {
   const { name, placement } = section;
   switch (section.kind) {
     case 'reserved':
@@ -183,11 +328,11 @@ function toSectionSpec(section: SectionDto): SectionSpec {
     case 'general_admission':
       return { name, placement, kind: 'general_admission', capacity: section.capacity ?? 0 };
   }
-}
+};
 
-async function insertSeats(tx: Tx, orgId: string, sectionId: string, rows: RowSpec[]) {
+const insertSeats = async (tx: Tx, orgId: string, sectionId: string, rows: RowSpec[]) => {
   const seats = planSeats(rows).map((seat) => ({ orgId, sectionId, ...seat }));
   for (let start = 0; start < seats.length; start += SEATS_PER_INSERT) {
     await tx.insert(venueSeats).values(seats.slice(start, start + SEATS_PER_INSERT));
   }
-}
+};

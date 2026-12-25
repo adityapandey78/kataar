@@ -26,7 +26,10 @@ export class AccountController {
   }
 
   @Put('preferences')
-  savePreferences(@CurrentSession() person: SignedIn, @Body() body: PreferencesDto): Promise<Preferences> {
+  savePreferences(
+    @CurrentSession() person: SignedIn,
+    @Body() body: PreferencesDto,
+  ): Promise<Preferences> {
     return this.accounts.savePreferences(person.userId, body);
   }
 }

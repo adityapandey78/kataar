@@ -30,22 +30,42 @@ export class ChosenDatesService {
   ) {}
 
   /** `ask` gets the dates to pass over, and is asked again when it answered with one that has turned out to be sold out. */
-  async of<Answer>(ask: (soldOut: string[]) => Promise<Answer>, shownIn: (answer: Answer) => Shown[]): Promise<{ answer: Answer; counted: Map<string, Counted> }> {
+  async of<Answer>(
+    ask: (soldOut: string[]) => Promise<Answer>,
+    shownIn: (answer: Answer) => Shown[],
+  ): Promise<{ answer: Answer; counted: Map<string, Counted> }> {
     for (let round = 1; ; round++) {
       const known = this.known();
       const answer = await ask(known);
       const shown = shownIn(answer);
       const dates = await this.datesOf(shown);
-      const left = await this.placesLeft.of([...new Map([...shown, ...dates].map((house) => [house.id, house])).values()]);
+      const left = await this.placesLeft.of([
+        ...new Map([...shown, ...dates].map((house) => [house.id, house])).values(),
+      ]);
       const isGone = ({ id }: { id: string }) => left.get(id) === 'none';
       this.remember(dates.filter(isGone));
-      if (round < MOST_ROUNDS && shown.some((one) => one.seriesId !== null && isGone(one) && !known.includes(one.id))) continue;
+      if (
+        round < MOST_ROUNDS &&
+        shown.some((one) => one.seriesId !== null && isGone(one) && !known.includes(one.id))
+      ) {
+        continue;
+      }
 
       const ofSeries = Map.groupBy(dates, ({ seriesId }) => seriesId);
       const counted = shown.map(({ id, seriesId }): [string, Counted] => {
-        const theirs = (ofSeries.get(seriesId) ?? []).map((date): ComingDate => ({ ...date, hasPlaces: !isGone(date) }));
+        const theirs = (ofSeries.get(seriesId) ?? []).map((date): ComingDate => ({
+          ...date,
+          hasPlaces: !isGone(date),
+        }));
         const own = theirs.find((date) => date.id === id);
-        return [id, { left: left.get(id)!, series: seriesId && own ? { id: seriesId, ...othersOf(own, theirs) } : null, days: [...new Set(theirs.map(({ day }) => day))] }];
+        return [
+          id,
+          {
+            left: left.get(id)!,
+            series: seriesId && own ? { id: seriesId, ...othersOf(own, theirs) } : null,
+            days: [...new Set(theirs.map(({ day }) => day))],
+          },
+        ];
       });
       return { answer, counted: new Map(counted) };
     }
@@ -54,10 +74,19 @@ export class ChosenDatesService {
   /** All coming dates of these events' series. */
   private async datesOf(shown: Shown[]) {
     const ids = [...new Set(shown.flatMap(({ seriesId }) => seriesId ?? []))];
-    if (ids.length === 0) return [];
+    if (ids.length === 0) {
+      return [];
+    }
     return this.tenantDb.asPublic((tx) =>
       tx
-        .select({ id: events.id, orgId: events.orgId, seriesId: events.seriesId, startsAt: events.startsAt, day: sql<string>`to_char(${events.startsAt} at time zone ${venues.timezone}, 'YYYY-MM-DD')`, capacity: capacityOf })
+        .select({
+          id: events.id,
+          orgId: events.orgId,
+          seriesId: events.seriesId,
+          startsAt: events.startsAt,
+          day: sql<string>`to_char(${events.startsAt} at time zone ${venues.timezone}, 'YYYY-MM-DD')`,
+          capacity: capacityOf,
+        })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .where(and(listed(this.clock.now()), inArray(events.seriesId, ids)))
@@ -67,12 +96,20 @@ export class ChosenDatesService {
 
   private known(): string[] {
     const now = this.clock.now().getTime();
-    for (const [id, until] of this.soldOut) if (until <= now) this.soldOut.delete(id);
+    for (const [id, until] of this.soldOut) {
+      if (until <= now) {
+        this.soldOut.delete(id);
+      }
+    }
     return [...this.soldOut.keys()];
   }
 
   private remember(dates: { id: string }[]): void {
     const until = this.clock.now().getTime() + REMEMBER_MS;
-    for (const { id } of dates) if (this.soldOut.size < MOST_REMEMBERED) this.soldOut.set(id, until);
+    for (const { id } of dates) {
+      if (this.soldOut.size < MOST_REMEMBERED) {
+        this.soldOut.set(id, until);
+      }
+    }
   }
 }

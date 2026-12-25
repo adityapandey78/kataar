@@ -1,5 +1,12 @@
 /** What someone may do in an organization. A person has exactly one role in each. */
-export const ORG_ROLES = ['owner', 'admin', 'event_manager', 'finance', 'support', 'gate_staff'] as const;
+export const ORG_ROLES = [
+  'owner',
+  'admin',
+  'event_manager',
+  'finance',
+  'support',
+  'gate_staff',
+] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
 /** Every action the API refuses to some members. Reading venues and events is open to the whole team. */

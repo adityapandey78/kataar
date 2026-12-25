@@ -41,15 +41,21 @@ export class RulingsService {
   /** When in doubt. The event keeps its page and its sales. */
   async takeOff(eventId: string, reason: string): Promise<void> {
     await this.rule(eventId, async (tx, event) => {
-      if (event.takenOffBecause === reason) return;
-      await this.change(tx, event, { takenOffBecause: reason }, 'event.taken_off_explore', { reason });
+      if (event.takenOffBecause === reason) {
+        return;
+      }
+      await this.change(tx, event, { takenOffBecause: reason }, 'event.taken_off_explore', {
+        reason,
+      });
       return 'event.taken_off';
     });
   }
 
   async putBack(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, event) => {
-      if (event.takenOffBecause === null) return;
+      if (event.takenOffBecause === null) {
+        return;
+      }
       await this.change(tx, event, { takenOffBecause: null }, 'event.back_on_explore');
       return 'event.back_on';
     });
@@ -59,10 +65,32 @@ export class RulingsService {
   async stop(eventId: string, reason: string): Promise<void> {
     const ruled = await this.rule(eventId, async (tx, event) => {
       // A draft has no sales, and cannot go on sale while another event is stopped. Whoever was there on an earlier date has nothing to fear
-      if (event.stoppedBecause === reason || event.status === 'draft' || (event.id !== eventId && endOf(event) <= this.clock.now())) return;
-      await this.change(tx, event, { stoppedBecause: reason, statusBeforeStop: event.statusBeforeStop ?? event.status, status: 'closed' }, 'event.sales_stopped', { reason });
+      if (
+        event.stoppedBecause === reason ||
+        event.status === 'draft' ||
+        (event.id !== eventId && endOf(event) <= this.clock.now())
+      ) {
+        return;
+      }
+      await this.change(
+        tx,
+        event,
+        {
+          stoppedBecause: reason,
+          statusBeforeStop: event.statusBeforeStop ?? event.status,
+          status: 'closed',
+        },
+        'event.sales_stopped',
+        { reason },
+      );
       // Whoever has heard of the stop need not hear that its reason was put in other words
-      if (event.stoppedBecause === null && event.cancelledAt === null) await queueMailToHolders(tx, this.clock.now(), { kind: 'holder.stopped', orgId: event.orgId, eventId: event.id });
+      if (event.stoppedBecause === null && event.cancelledAt === null) {
+        await queueMailToHolders(tx, this.clock.now(), {
+          kind: 'holder.stopped',
+          orgId: event.orgId,
+          eventId: event.id,
+        });
+      }
       return 'event.stopped';
     });
     await this.refresh(ruled);
@@ -71,9 +99,22 @@ export class RulingsService {
   /** Everything is in order after all. Sales are as they were before: an organizer who had closed them finds them closed. */
   async lift(eventId: string): Promise<void> {
     const ruled = await this.rule(eventId, async (tx, event) => {
-      if (event.statusBeforeStop === null) return;
-      await this.change(tx, event, { stoppedBecause: null, statusBeforeStop: null, status: event.statusBeforeStop }, 'event.stop_lifted');
-      if (event.cancelledAt === null) await queueMailToHolders(tx, this.clock.now(), { kind: 'holder.goes_ahead', orgId: event.orgId, eventId: event.id });
+      if (event.statusBeforeStop === null) {
+        return;
+      }
+      await this.change(
+        tx,
+        event,
+        { stoppedBecause: null, statusBeforeStop: null, status: event.statusBeforeStop },
+        'event.stop_lifted',
+      );
+      if (event.cancelledAt === null) {
+        await queueMailToHolders(tx, this.clock.now(), {
+          kind: 'holder.goes_ahead',
+          orgId: event.orgId,
+          eventId: event.id,
+        });
+      }
       return 'event.open_again';
     });
     await this.refresh(ruled);
@@ -83,28 +124,50 @@ export class RulingsService {
   async takePoster(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, { id, orgId, posterId }) => {
       // Everything with this picture loses it, so the event that was named is enough
-      if (posterId !== null && id === eventId) await this.takeDown(tx, orgId, posterId);
+      if (posterId !== null && id === eventId) {
+        await this.takeDown(tx, orgId, posterId);
+      }
     });
   }
 
   /** The same for the picture of somebody on stage, or of a sponsor. `of`: their name, or the id of the entry, since letters of another script can look the same. */
   async takePicture(eventId: string, of: string): Promise<void> {
     await this.rule(eventId, async (tx, { id, orgId }) => {
-      if (id !== eventId) return;
+      if (id !== eventId) {
+        return;
+      }
       const all = await this.people.withPicture(tx, eventId);
-      const meant = all.filter((one) => one.id === of.toLowerCase() || asRead(one.name) === asRead(of));
-      if (meant.length === 0) throw new NotFoundException(all.length === 0 ? 'Nobody on this event has a picture' : `Nobody of this name has a picture on this event. These have one: ${all.map(plain).map((one) => `${one.name} (${one.id})`).join(', ')}`);
-      for (const pictureId of new Set(meant.map((one) => one.pictureId))) await this.takeDown(tx, orgId, pictureId);
+      const meant = all.filter(
+        (one) => one.id === of.toLowerCase() || asRead(one.name) === asRead(of),
+      );
+      if (meant.length === 0) {
+        throw new NotFoundException(
+          all.length === 0
+            ? 'Nobody on this event has a picture'
+            : `Nobody of this name has a picture on this event. These have one: ${all
+                .map(plain)
+                .map((one) => `${one.name} (${one.id})`)
+                .join(', ')}`,
+        );
+      }
+      for (const pictureId of new Set(meant.map((one) => one.pictureId))) {
+        await this.takeDown(tx, orgId, pictureId);
+      }
     });
   }
 
   /** The same for its video. Greetings of performers are taken down one by one (`GreetingsService.takeDown`). */
   async takeVideo(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, { id, orgId, videoId }) => {
-      if (videoId === null || id !== eventId) return;
+      if (videoId === null || id !== eventId) {
+        return;
+      }
       await this.videos.takeDown(tx, orgId, videoId);
       for (const event of await tx.select().from(events).where(eq(events.videoId, videoId))) {
-        await this.change(tx, event, { videoId: null, videoWords: null }, 'event.video_changed', { videoId: null, videoBefore: videoId });
+        await this.change(tx, event, { videoId: null, videoWords: null }, 'event.video_changed', {
+          videoId: null,
+          videoBefore: videoId,
+        });
       }
     });
   }
@@ -112,8 +175,13 @@ export class RulingsService {
   /** To another type, and so to another category. */
   async move(eventId: string, type: EventType): Promise<void> {
     await this.rule(eventId, async (tx, event) => {
-      if (event.type === type) return;
-      await this.change(tx, event, classify({ type }), 'event.type_changed', { typeBefore: event.type, suggestedTypeBefore: event.suggestedType });
+      if (event.type === type) {
+        return;
+      }
+      await this.change(tx, event, classify({ type }), 'event.type_changed', {
+        typeBefore: event.type,
+        suggestedTypeBefore: event.suggestedType,
+      });
       return 'event.moved';
     });
   }
@@ -121,7 +189,9 @@ export class RulingsService {
   /** Onto the shelf "Picked by Kataar", with every date that is published. Said again, also those that were added since. `/explore/how` promises that no organizer stands there twice for one city, so a second one has to wait. */
   async pick(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, event) => {
-      if (event.pickedAt !== null || event.cancelledAt !== null || event.status === 'draft') return;
+      if (event.pickedAt !== null || event.cancelledAt !== null || event.status === 'draft') {
+        return;
+      }
       await this.refuseSecondPick(tx, event);
       await this.change(tx, event, { pickedAt: this.clock.now() }, 'event.picked');
     });
@@ -129,7 +199,9 @@ export class RulingsService {
 
   async unpick(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, event) => {
-      if (event.pickedAt !== null) await this.change(tx, event, { pickedAt: null }, 'event.unpicked');
+      if (event.pickedAt !== null) {
+        await this.change(tx, event, { pickedAt: null }, 'event.unpicked');
+      }
     });
   }
 
@@ -138,13 +210,27 @@ export class RulingsService {
       .select({ id: events.id, name: events.name, seriesId: events.seriesId, city: venues.city })
       .from(events)
       .innerJoin(venues, eq(venues.id, events.venueId))
-      .where(or(eq(events.id, event.id), and(isNotNull(events.pickedAt), stillSelling(this.clock.now()))));
+      .where(
+        or(
+          eq(events.id, event.id),
+          and(isNotNull(events.pickedAt), stillSelling(this.clock.now())),
+        ),
+      );
     const placeOf = (id: string) => {
       const city = rows.find((row) => row.id === id)?.city ?? '';
       return cityNamed(city)?.name ?? city.toLowerCase();
     };
-    const other = rows.find((row) => (row.seriesId ?? row.id) !== (event.seriesId ?? event.id) && placeOf(row.id) === placeOf(event.id));
-    if (other) throw new ConflictError('event.organizer_is_picked', `"${plain(other).name}" (${other.id}) of the same organizer is picked in this city already. Take it off first, or wait until it is over`);
+    const other = rows.find(
+      (row) =>
+        (row.seriesId ?? row.id) !== (event.seriesId ?? event.id) &&
+        placeOf(row.id) === placeOf(event.id),
+    );
+    if (other) {
+      throw new ConflictError(
+        'event.organizer_is_picked',
+        `"${plain(other).name}" (${other.id}) of the same organizer is picked in this city already. Take it off first, or wait until it is over`,
+      );
+    }
   }
 
   /**
@@ -152,23 +238,46 @@ export class RulingsService {
    * `decide` answers what the organizer has to hear, if it changed something. They hear it once: about the event that was named, or when that
    * one is cancelled, about another one that still takes place.
    */
-  private async rule(eventId: string, decide: (tx: Tx, event: Event) => Promise<OwnersMailKind | void>): Promise<Pick<Event, 'id' | 'orgId'>[]> {
-    const [found] = await this.tenantDb.asPublic((tx) => tx.select({ orgId: events.orgId, seriesId: events.seriesId }).from(events).where(eq(events.id, eventId)));
-    if (!found) throw new NotFoundException('No published event has this id');
+  private async rule(
+    eventId: string,
+    decide: (tx: Tx, event: Event) => Promise<OwnersMailKind | void>,
+  ): Promise<Pick<Event, 'id' | 'orgId'>[]> {
+    const [found] = await this.tenantDb.asPublic((tx) =>
+      tx
+        .select({ orgId: events.orgId, seriesId: events.seriesId })
+        .from(events)
+        .where(eq(events.id, eventId)),
+    );
+    if (!found) {
+      throw new NotFoundException('No published event has this id');
+    }
     const { orgId, seriesId } = found;
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      if (seriesId !== null) await lockSeries(tx, seriesId);
+      if (seriesId !== null) {
+        await lockSeries(tx, seriesId);
+      }
       // Also waits for the bookings that are being written, so that a stop finds everybody who has tickets. Passes first (`passesFor`)
-      const theirs = await tx.select().from(events).where(seriesId === null ? eq(events.id, eventId) : eq(events.seriesId, seriesId)).orderBy(desc(events.isPass), events.id).for('update');
-      const isNamedOff = theirs.some(({ id, cancelledAt }) => id === eventId && cancelledAt !== null);
+      const theirs = await tx
+        .select()
+        .from(events)
+        .where(seriesId === null ? eq(events.id, eventId) : eq(events.seriesId, seriesId))
+        .orderBy(desc(events.isPass), events.id)
+        .for('update');
+      const isNamedOff = theirs.some(
+        ({ id, cancelledAt }) => id === eventId && cancelledAt !== null,
+      );
       const news: { kind: OwnersMailKind; orgId: string; eventId: string }[] = [];
       for (const event of theirs) {
         const kind = await decide(tx, event);
-        if (kind && event.cancelledAt === null) news.push({ kind, orgId: event.orgId, eventId: event.id });
+        if (kind && event.cancelledAt === null) {
+          news.push({ kind, orgId: event.orgId, eventId: event.id });
+        }
       }
       // The last is a date, unless only passes are left
       const told = isNamedOff ? news.at(-1) : news.find((one) => one.eventId === eventId);
-      if (told) await queueMail(tx, this.clock.now(), told);
+      if (told) {
+        await queueMail(tx, this.clock.now(), told);
+      }
       return theirs;
     });
   }
@@ -179,21 +288,48 @@ export class RulingsService {
     await this.pictures.takeDown(tx, orgId, pictureBefore);
     const metadata = { pictureId: null, pictureBefore };
     for (const event of await tx.select().from(events).where(eq(events.posterId, pictureBefore))) {
-      await this.change(tx, event, { posterId: null, posterWidth: null, posterHeight: null }, 'event.poster_changed', metadata);
+      await this.change(
+        tx,
+        event,
+        { posterId: null, posterWidth: null, posterHeight: null },
+        'event.poster_changed',
+        metadata,
+      );
     }
-    for (const id of await this.people.withoutPicture(tx, pictureBefore)) await this.record(tx, orgId, id, 'event.people_changed', metadata);
+    for (const id of await this.people.withoutPicture(tx, pictureBefore)) {
+      await this.record(tx, orgId, id, 'event.people_changed', metadata);
+    }
   }
 
   private async refresh(ruled: Pick<Event, 'id' | 'orgId'>[]): Promise<void> {
-    for (const { id, orgId } of ruled) await this.rooms.refresh(orgId, id);
+    for (const { id, orgId } of ruled) {
+      await this.rooms.refresh(orgId, id);
+    }
   }
 
-  private async change(tx: Tx, { id, orgId }: Event, change: Partial<Event>, action: AuditAction, metadata?: Record<string, unknown>): Promise<void> {
+  private async change(
+    tx: Tx,
+    { id, orgId }: Event,
+    change: Partial<Event>,
+    action: AuditAction,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
     await tx.update(events).set(change).where(eq(events.id, id));
     await this.record(tx, orgId, id, action, metadata);
   }
 
-  private record(tx: Tx, orgId: string, id: string, action: AuditAction, metadata?: Record<string, unknown>): Promise<void> {
-    return this.audit.record(tx, orgId, { actor: { type: 'system' }, action, target: { type: 'event', id }, metadata });
+  private record(
+    tx: Tx,
+    orgId: string,
+    id: string,
+    action: AuditAction,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.record(tx, orgId, {
+      actor: { type: 'system' },
+      action,
+      target: { type: 'event', id },
+      metadata,
+    });
   }
 }

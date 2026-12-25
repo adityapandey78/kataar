@@ -7,7 +7,7 @@ const TIERS = [
 export const FIELD_RADIUS = 66;
 
 /** An example cricket ground of 50,544 seats: three tiers of 24 blocks around the field. */
-export function stadiumBlocks() {
+export const stadiumBlocks = () => {
   return TIERS.flatMap(({ tier, radius, rows }) =>
     Array.from({ length: BLOCKS }, (_, block) => {
       const rotation = (block * 360) / BLOCKS;
@@ -15,9 +15,17 @@ export function stadiumBlocks() {
       return {
         tier,
         block: block + 1,
-        placement: { x: -Math.sin(angle) * radius, y: Math.cos(angle) * radius, rotation, curveRadius: radius },
-        rows: Array.from({ length: rows }, (__, row) => ({ label: String(row + 1), seats: Math.floor((2 * Math.PI * (radius + row * 1.2)) / BLOCKS - 1.6) })),
+        placement: {
+          x: -Math.sin(angle) * radius,
+          y: Math.cos(angle) * radius,
+          rotation,
+          curveRadius: radius,
+        },
+        rows: Array.from({ length: rows }, (__, row) => ({
+          label: String(row + 1),
+          seats: Math.floor((2 * Math.PI * (radius + row * 1.2)) / BLOCKS - 1.6),
+        })),
       };
     }),
   );
-}
+};

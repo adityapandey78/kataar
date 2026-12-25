@@ -7,30 +7,49 @@ import { Overtaken, type RoleChange } from '@/modules/team/services/team-api';
 
 /** The invited person reads other words for an invitation that is over. */
 export const explainTeam = (error: unknown, person?: string): string =>
-  error instanceof ApiError && error.code === 'INVITATION_NOT_FOUND' ? 'This invitation was already answered or cancelled.' : explainAuth(error, person);
+  error instanceof ApiError && error.code === 'INVITATION_NOT_FOUND'
+    ? 'This invitation was already answered or cancelled.'
+    : explainAuth(error, person);
 
 export const invited = (email: string): Says => ({
-  done: { words: `Invited: ${email}`, spoken: `The invitation is on its way to ${email}. It works for 2 days.` },
+  done: {
+    words: `Invited: ${email}`,
+    spoken: `The invitation is on its way to ${email}. It works for 2 days.`,
+  },
   failed: `Not invited: ${email}`,
-  unsure: { words: `We could not tell if it was sent: ${email}`, reason: `We could not tell whether the invitation was sent. Load the page again: if ${email} is in the list, it was.` },
+  unsure: {
+    words: `We could not tell if it was sent: ${email}`,
+    reason: `We could not tell whether the invitation was sent. Load the page again: if ${email} is in the list, it was.`,
+  },
 });
 
 export const invitedAgain = (email: string): Says => ({
-  done: { words: `Sent again: ${email}`, spoken: `The invitation is on its way to ${email} again. It works for 2 more days.` },
+  done: {
+    words: `Sent again: ${email}`,
+    spoken: `The invitation is on its way to ${email} again. It works for 2 more days.`,
+  },
   failed: `Not sent again: ${email}`,
 });
 
 export const invitationCancelled = (email: string): Says => ({
-  done: { words: `Invitation cancelled: ${email}`, spoken: `The invitation for ${email} is cancelled. Its link no longer works.`, mark: 'mail' },
+  done: {
+    words: `Invitation cancelled: ${email}`,
+    spoken: `The invitation for ${email} is cancelled. Its link no longer works.`,
+    mark: 'mail',
+  },
   failed: { words: `The invitation is still open: ${email}`, mark: 'alert' },
 });
 
 export const memberRemoved = (name: string, organization: string): Says => ({
-  done: { words: `Removed from the team: ${name}`, spoken: `${name} is removed from the team, and can no longer open ${organization}.`, mark: 'person' },
+  done: {
+    words: `Removed from the team: ${name}`,
+    spoken: `${name} is removed from the team, and can no longer open ${organization}.`,
+    mark: 'person',
+  },
   failed: { words: `Still on the team: ${name}`, mark: 'alert' },
 });
 
-export function roleSays(change: RoleChange, putBack: () => Promise<void>): Says {
+export const roleSays = (change: RoleChange, putBack: () => Promise<void>): Says => {
   const { name, from, to } = change;
   const old = ROLES[from].name;
   return {
@@ -48,21 +67,26 @@ export function roleSays(change: RoleChange, putBack: () => Promise<void>): Says
     },
     failed: `Still ${old}: ${name}`,
   };
-}
+};
 
-function notUndone(error: unknown, { name, to }: RoleChange): Message {
+const notUndone = (error: unknown, { name, to }: RoleChange): Message => {
   // It may be read on any page
   const way = { words: 'Open Team', go: '/dashboard/team' };
   if (error instanceof Overtaken) {
     switch (error.by) {
       case 'elsewhere':
-        return { words: 'Not undone. Another account or organization is open now.', way: { words: 'Load the page again', go: () => window.location.reload() } };
+        return {
+          words: 'Not undone. Another account or organization is open now.',
+          way: { words: 'Load the page again', go: () => window.location.reload() },
+        };
       case 'gone':
         return { words: `Not undone. No longer on the team: ${name}`, way };
       default:
         return { words: `Not undone. The role is now ${ROLES[error.by].name}: ${name}`, way };
     }
   }
-  if (isUnanswered(error)) return { words: 'We could not tell whether it was undone.', way };
+  if (isUnanswered(error)) {
+    return { words: 'We could not tell whether it was undone.', way };
+  }
   return { words: `Not undone. The role is still ${ROLES[to].name}: ${name}`, way };
-}
+};

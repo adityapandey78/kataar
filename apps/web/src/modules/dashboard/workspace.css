@@ -24,18 +24,18 @@
     color: var(--color-ink);
     font-size: 1rem;
   }
-  .workspace[data-theme="light"],
-  html:has(.workspace[data-theme="light"]) .toasts {
+  .workspace[data-theme='light'],
+  html:has(.workspace[data-theme='light']) .toasts {
     color-scheme: light;
     /* Less of a poster's own light shows on a light page */
     --spill: 24%;
   }
-  .workspace[data-theme="system"],
-  html:has(.workspace[data-theme="system"]) .toasts {
+  .workspace[data-theme='system'],
+  html:has(.workspace[data-theme='system']) .toasts {
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: light) {
-    .workspace[data-theme="system"] {
+    .workspace[data-theme='system'] {
       --spill: 24%;
     }
   }
@@ -63,7 +63,7 @@
       inset 0 1px 0 var(--edge),
       0 4px 0 var(--lip);
   }
-  .workspace .btn[data-tone="quiet"] {
+  .workspace .btn[data-tone='quiet'] {
     --face: light-dark(#ffffff, #232026);
     --lip: light-dark(#cbc4bd, #0f0d11);
     --edge: rgb(255 255 255 / 0.16);
@@ -74,7 +74,7 @@
       inset 0 1px 0 var(--edge),
       0 0 0 var(--lip);
   }
-  .workspace .btn:disabled:not([aria-busy="true"]) {
+  .workspace .btn:disabled:not([aria-busy='true']) {
     --face: light-dark(#dcd6cf, #1b191d);
     --lip: light-dark(#c4beb7, #121014);
     color: var(--color-faint);

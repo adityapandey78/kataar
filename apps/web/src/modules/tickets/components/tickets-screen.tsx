@@ -6,7 +6,9 @@ import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
 import type { Ticket } from '@/modules/tickets/types';
 
-export const TicketsFrame = ({ children }: { children: ReactNode }) => <div className="mx-auto max-w-[84rem] px-5 pt-28 lg:px-10 lg:pt-36">{children}</div>;
+export const TicketsFrame = ({ children }: { children: ReactNode }) => (
+  <div className="mx-auto max-w-[84rem] px-5 pt-28 lg:px-10 lg:pt-36">{children}</div>
+);
 
 interface Props {
   storeSlug: string;
@@ -17,7 +19,7 @@ interface Props {
   onReturned(): Promise<unknown>;
 }
 
-export function TicketsScreen({ storeSlug, tickets, now, outdated, onReturned }: Props) {
+export const TicketsScreen = ({ storeSlug, tickets, now, outdated, onReturned }: Props) => {
   const byEvent = [...Map.groupBy(tickets, (ticket) => ticket.event.id).values()];
   return (
     <TicketsFrame>
@@ -42,9 +44,15 @@ export function TicketsScreen({ storeSlug, tickets, now, outdated, onReturned }:
       <PasskeyOffer className="mt-8" />
       <div className="mt-12 grid gap-x-10 gap-y-14 lg:mt-16 lg:grid-cols-2">
         {byEvent.map((group) => (
-          <EventTickets key={group[0]!.event.id} storeSlug={storeSlug} tickets={group} now={now} onReturned={onReturned} />
+          <EventTickets
+            key={group[0]!.event.id}
+            storeSlug={storeSlug}
+            tickets={group}
+            now={now}
+            onReturned={onReturned}
+          />
         ))}
       </div>
     </TicketsFrame>
   );
-}
+};

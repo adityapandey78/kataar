@@ -6,13 +6,34 @@ import { formatMoney } from '@/common/helpers/format';
 import type { Receipt } from '@/common/services/sales';
 
 const LINES = [
-  { key: 'salesMinor', name: 'Tickets sold', sign: 1, about: 'Every ticket paid for through Kataar, refunded ones included.' },
-  { key: 'refundedMinor', name: 'Refunded', sign: -1, about: 'Paid orders your team gave back to the buyer.' },
-  { key: 'feeMinor', name: "Kataar's fee", sign: -1, about: 'What Kataar charges on each paid ticket. A refund brings it back to you.' },
-  { key: 'gstMinor', name: 'GST on the fee', sign: -1, about: "The tax on Kataar's fee, which we pass on to the government." },
+  {
+    key: 'salesMinor',
+    name: 'Tickets sold',
+    sign: 1,
+    about: 'Every ticket paid for through Kataar, refunded ones included.',
+  },
+  {
+    key: 'refundedMinor',
+    name: 'Refunded',
+    sign: -1,
+    about: 'Paid orders your team gave back to the buyer.',
+  },
+  {
+    key: 'feeMinor',
+    name: "Kataar's fee",
+    sign: -1,
+    about: 'What Kataar charges on each paid ticket. A refund brings it back to you.',
+  },
+  {
+    key: 'gstMinor',
+    name: 'GST on the fee',
+    sign: -1,
+    about: "The tax on Kataar's fee, which we pass on to the government.",
+  },
 ] as const;
 const YOURS = 'What is left of your ticket sales, and belongs to you.';
-const aboutLine = (wanted: (typeof LINES)[number]['key']) => LINES.find(({ key }) => key === wanted)!.about;
+const aboutLine = (wanted: (typeof LINES)[number]['key']) =>
+  LINES.find(({ key }) => key === wanted)!.about;
 /** The same words, for a page that has no receipt. */
 export const ABOUT_MONEY = { fee: aboutLine('feeMinor'), gst: aboutLine('gstMinor') };
 
@@ -35,17 +56,24 @@ interface SlipProps {
 }
 
 /** Money as paper: a line for each part, and what they come to. */
-export function PaperSlip({ title, lines, total, currency, children }: SlipProps) {
+export const PaperSlip = ({ title, lines, total, currency, children }: SlipProps) => {
   const [about, setAbout] = useState<string | null>(null);
   const explained = (text: string, look: string, content: ReactNode) => {
     const explain = () => setAbout(text);
     return (
-      <button type="button" onPointerEnter={explain} onFocus={explain} onClick={explain} className={`receipt-line w-full text-left ${look}`}>
+      <button
+        type="button"
+        onPointerEnter={explain}
+        onFocus={explain}
+        onClick={explain}
+        className={`receipt-line w-full text-left ${look}`}
+      >
         {content}
       </button>
     );
   };
-  const wrap = ({ about: text }: SlipLine, look: string, content: ReactNode) => (text === undefined ? <span className={look}>{content}</span> : explained(text, look, content));
+  const wrap = ({ about: text }: SlipLine, look: string, content: ReactNode) =>
+    text === undefined ? <span className={look}>{content}</span> : explained(text, look, content);
   return (
     <div className="receipt">
       <div className="receipt-paper px-6 pt-7 pb-9">
@@ -59,7 +87,13 @@ export function PaperSlip({ title, lines, total, currency, children }: SlipProps
                 <>
                   <span className="min-w-0 break-words">{line.name}</span>
                   <span aria-hidden className="receipt-dots grow" />
-                  <span className="font-bold">{line.minor === undefined ? <Strokes w="6ch" /> : formatMoney(line.minor, currency)}</span>
+                  <span className="font-bold">
+                    {line.minor === undefined ? (
+                      <Strokes w="6ch" />
+                    ) : (
+                      formatMoney(line.minor, currency)
+                    )}
+                  </span>
                 </>,
               )}
             </li>
@@ -83,20 +117,41 @@ export function PaperSlip({ title, lines, total, currency, children }: SlipProps
             )}
           </li>
         </ul>
-        {total.about === undefined ? <div className="mt-4 text-[0.9375rem] leading-snug">{children}</div> : <output className="mt-4 block min-h-[4.2em] text-[0.9375rem] leading-snug">{about ?? total.about}</output>}
+        {total.about === undefined ? (
+          <div className="mt-4 text-[0.9375rem] leading-snug">{children}</div>
+        ) : (
+          <output className="mt-4 block min-h-[4.2em] text-[0.9375rem] leading-snug">
+            {about ?? total.about}
+          </output>
+        )}
       </div>
     </div>
   );
-}
+};
 
 /** What was sold, what was taken from it, and what is left. */
-export function ReceiptPaper({ receipt, title }: { receipt: Receipt; title: string }) {
+export const ReceiptPaper = ({ receipt, title }: { receipt: Receipt; title: string }) => {
   // Minus nothing is nothing
-  const lines = LINES.map(({ sign, ...line }) => ({ ...line, minor: receipt[line.key] === 0 ? 0 : sign * receipt[line.key] }));
-  return <PaperSlip title={title} lines={lines} total={{ key: 'yoursMinor', name: 'Yours', minor: receipt.yoursMinor, about: YOURS }} currency={receipt.currency} />;
-}
+  const lines = LINES.map(({ sign, ...line }) => ({
+    ...line,
+    minor: receipt[line.key] === 0 ? 0 : sign * receipt[line.key],
+  }));
+  return (
+    <PaperSlip
+      title={title}
+      lines={lines}
+      total={{ key: 'yoursMinor', name: 'Yours', minor: receipt.yoursMinor, about: YOURS }}
+      currency={receipt.currency}
+    />
+  );
+};
 
 /** The slip before the amounts are printed on it. */
 export const BlankReceipt = ({ title }: { title: string }) => (
-  <PaperSlip title={title} lines={LINES.map(({ key, name }) => ({ key, name, about: '' }))} total={{ key: 'yoursMinor', name: 'Yours', about: YOURS }} currency="" />
+  <PaperSlip
+    title={title}
+    lines={LINES.map(({ key, name }) => ({ key, name, about: '' }))}
+    total={{ key: 'yoursMinor', name: 'Yours', about: YOURS }}
+    currency=""
+  />
 );

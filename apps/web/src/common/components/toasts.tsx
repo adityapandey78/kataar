@@ -1,9 +1,28 @@
 'use client';
 import Link from 'next/link';
-import { type CSSProperties, type PointerEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Cross } from '@/common/components/icons';
 import { Figure } from '@/common/components/moods';
-import { allToasts, bringBack, dismiss, handOver, onToasts, putAway, secondsFor, takeHandedOver, type Toast } from '@/common/helpers/toast';
+import {
+  allToasts,
+  bringBack,
+  dismiss,
+  handOver,
+  onToasts,
+  putAway,
+  secondsFor,
+  takeHandedOver,
+  type Toast,
+} from '@/common/helpers/toast';
 import { useForget } from '@/common/hooks/use-answer';
 import '@/common/components/messages.css';
 
@@ -21,17 +40,21 @@ const ABOVE = 'dialog:modal, [popover]:popover-open, [data-over]';
 /** As `--ease-in-out`. */
 const EASE = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
-function onVisibility(tell: () => void): () => void {
+const onVisibility = (tell: () => void): (() => void) => {
   document.addEventListener('visibilitychange', tell);
   return () => document.removeEventListener('visibilitychange', tell);
-}
+};
 
 /** Stands once in the root layout, before the page: it outlives the page, and comes first for the keyboard. */
-export function Toasts() {
+export const Toasts = () => {
   const toasts = useSyncExternalStore(onToasts, allToasts, () => NONE);
   const top = toasts.find((one) => !one.away);
   // Taken off while nobody looks, so its time begins when somebody does
-  const away = useSyncExternalStore(onVisibility, () => document.hidden, () => false);
+  const away = useSyncExternalStore(
+    onVisibility,
+    () => document.hidden,
+    () => false,
+  );
   const [said, setSaid] = useState<Toast | null>(null);
   const tornAtRef = useRef<DOMRect | null>(null);
   useEffect(() => {
@@ -49,12 +72,22 @@ export function Toasts() {
       </div>
       {toasts.length > 0 && !away && (
         <section className="toasts" aria-label="Message">
-          {top ? <Slip key={top.id} toast={top} more={toasts.length > 1} onShown={() => setSaid(top)} tornAtRef={tornAtRef} /> : <Stubs toasts={toasts} tornAtRef={tornAtRef} />}
+          {top ? (
+            <Slip
+              key={top.id}
+              toast={top}
+              more={toasts.length > 1}
+              onShown={() => setSaid(top)}
+              tornAtRef={tornAtRef}
+            />
+          ) : (
+            <Stubs toasts={toasts} tornAtRef={tornAtRef} />
+          )}
         </section>
       )}
     </>
   );
-}
+};
 
 interface Drag {
   x: number;
@@ -66,38 +99,65 @@ interface Drag {
 }
 
 /** What is left of those that failed. Pressed, it gives the words back. */
-function Stubs({ toasts, tornAtRef }: { toasts: readonly Toast[]; tornAtRef: RefObject<DOMRect | null> }) {
+const Stubs = ({
+  toasts,
+  tornAtRef,
+}: {
+  toasts: readonly Toast[];
+  tornAtRef: RefObject<DOMRect | null>;
+}) => {
   const stub = useRef<HTMLButtonElement>(null);
   const [{ words, mark = 'oops' }] = toasts as [Toast];
   // It goes from where it was torn off to its place at the edge
   useLayoutEffect(() => {
     const from = tornAtRef.current;
     tornAtRef.current = null;
-    if (!from || !stub.current || isCalm()) return;
+    if (!from || !stub.current || isCalm()) {
+      return;
+    }
     const to = stub.current.getBoundingClientRect();
     const [x, y] = [from.x - to.x, from.y + from.height / 2 - to.y - to.height / 2];
-    stub.current.animate({ transform: [`translate(${x}px, ${y}px)`, 'none'] }, { duration: MOVE_MS, easing: EASE });
+    stub.current.animate(
+      { transform: [`translate(${x}px, ${y}px)`, 'none'] },
+      { duration: MOVE_MS, easing: EASE },
+    );
   }, [tornAtRef]);
   return (
     <button
       ref={stub}
       type="button"
       className="toast-left"
-      aria-label={toasts.length === 1 ? `${words}. Show` : `${toasts.length} things did not work. Show`}
+      aria-label={
+        toasts.length === 1 ? `${words}. Show` : `${toasts.length} things did not work. Show`
+      }
       onClick={({ detail, currentTarget }) => {
         const place = currentTarget.parentElement;
         bringBack();
         // Pressed with the keyboard, which goes on in the slip and holds its time. After a mouse the time must run
-        if (detail === 0) requestAnimationFrame(() => place?.querySelector<HTMLElement>('.toast-ways > *')?.focus());
+        if (detail === 0) {
+          requestAnimationFrame(() =>
+            place?.querySelector<HTMLElement>('.toast-ways > *')?.focus(),
+          );
+        }
       }}
     >
       <Figure of={mark} />
       {toasts.length > 1 && <span className="figures">{toasts.length}</span>}
     </button>
   );
-}
+};
 
-function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean; onShown(): void; tornAtRef: RefObject<DOMRect | null> }) {
+const Slip = ({
+  toast,
+  more,
+  onShown,
+  tornAtRef,
+}: {
+  toast: Toast;
+  more: boolean;
+  onShown(): void;
+  tornAtRef: RefObject<DOMRect | null>;
+}) => {
   const { turn, tone, words, way } = toast;
   const forget = useForget();
   const slip = useRef<HTMLDivElement>(null);
@@ -108,11 +168,16 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
 
   /** The keyboard goes back to where it was before it came here. */
   const giveBack = () => {
-    if (slip.current?.contains(document.activeElement) && cameFrom.current instanceof HTMLElement) cameFrom.current.focus({ preventScroll: true });
+    if (slip.current?.contains(document.activeElement) && cameFrom.current instanceof HTMLElement) {
+      cameFrom.current.focus({ preventScroll: true });
+    }
   };
   const leave = async (transform = 'translateY(var(--from))') => {
     giveBack();
-    const leaving = slip.current?.animate({ transform, opacity: 0 }, { duration: isCalm() ? 0 : LEAVE_MS, easing: 'ease-out', fill: 'forwards' });
+    const leaving = slip.current?.animate(
+      { transform, opacity: 0 },
+      { duration: isCalm() ? 0 : LEAVE_MS, easing: 'ease-out', fill: 'forwards' },
+    );
     await leaving?.finished.catch(() => undefined);
     dismiss(toast);
     // It is still here if it was written on meanwhile
@@ -121,7 +186,10 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
 
   /** The words tear off, and the stub stays. */
   const tear = async () => {
-    const torn = rest.current?.animate({ transform: 'translate(1.25rem, 0.5rem) rotate(3deg)', opacity: 0 }, { duration: isCalm() ? 0 : TEAR_MS, easing: 'ease-in', fill: 'forwards' });
+    const torn = rest.current?.animate(
+      { transform: 'translate(1.25rem, 0.5rem) rotate(3deg)', opacity: 0 },
+      { duration: isCalm() ? 0 : TEAR_MS, easing: 'ease-in', fill: 'forwards' },
+    );
     await torn?.finished.catch(() => undefined);
     tornAtRef.current = stub.current?.getBoundingClientRect() ?? null;
     putAway(toast);
@@ -131,7 +199,9 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector(ABOVE)) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector(ABOVE)) {
+        return;
+      }
       giveBack();
       dismiss(toast);
     };
@@ -140,19 +210,34 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
   });
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (drag.current || event.button !== 0) return;
-    drag.current = { x: event.clientX, y: event.clientY, at: event.timeStamp, dx: 0, dy: 0, moving: false };
+    if (drag.current || event.button !== 0) {
+      return;
+    }
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      at: event.timeStamp,
+      dx: 0,
+      dy: 0,
+      moving: false,
+    };
     // The clock stands still under a finger, so a press on Undo in the last moment counts
     event.currentTarget.dataset.held = '';
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const now = drag.current;
-    if (!now || !event.isPrimary) return;
+    if (!now || !event.isPrimary) {
+      return;
+    }
     const dx = event.clientX - now.x;
     const dy = event.clientY - now.y;
-    if (!now.moving && Math.hypot(dx, dy) < SLOP) return;
+    if (!now.moving && Math.hypot(dx, dy) < SLOP) {
+      return;
+    }
     // Not before, or the buttons on it could never be pressed
-    if (!now.moving) event.currentTarget.setPointerCapture(event.pointerId);
+    if (!now.moving) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
     now.moving = true;
     const sideways = Math.abs(dx) > Math.abs(dy);
     // To either side, or back over the edge it came from. The other way it gives only a little
@@ -162,17 +247,24 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
     event.currentTarget.style.transform = `translate(${now.dx}px, ${now.dy}px)`;
   };
   const onPointerEnd = (event: PointerEvent<HTMLElement>) => {
-    if (!event.isPrimary) return;
+    if (!event.isPrimary) {
+      return;
+    }
     const now = drag.current;
     drag.current = null;
     const paper = event.currentTarget;
     delete paper.dataset.held;
-    if (!now?.moving) return;
+    if (!now?.moving) {
+      return;
+    }
     const far = Math.abs(now.dx || now.dy);
     const outwards = now.dx !== 0 || now.dy * edgeOf(paper) > 0;
     const enough = far > SWIPED || far / (event.timeStamp - now.at) > FLICK;
-    if (event.type === 'pointerup' && outwards && enough) void leave(`translate(${Math.sign(now.dx) * 120}%, ${Math.sign(now.dy) * 180}%)`);
-    else paper.style.transform = '';
+    if (event.type === 'pointerup' && outwards && enough) {
+      void leave(`translate(${Math.sign(now.dx) * 120}%, ${Math.sign(now.dy) * 180}%)`);
+    } else {
+      paper.style.transform = '';
+    }
   };
 
   return (
@@ -188,7 +280,9 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
       // Pressed near its edge and let go outside, the end would never be heard
       onPointerLeave={onPointerEnd}
       onFocus={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) cameFrom.current = event.relatedTarget;
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          cameFrom.current = event.relatedTarget;
+        }
       }}
     >
       <span key={turn} ref={stub} aria-hidden className="toast-stub">
@@ -216,7 +310,12 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
               {way.words}
             </button>
           )}
-          <button type="button" aria-label="Close this message" className="toast-close" onClick={() => void leave()}>
+          <button
+            type="button"
+            aria-label="Close this message"
+            className="toast-close"
+            onClick={() => void leave()}
+          >
             <Cross className="size-4" />
           </button>
         </span>
@@ -232,14 +331,15 @@ function Slip({ toast, more, onShown, tornAtRef }: { toast: Toast; more: boolean
       </div>
     </div>
   );
-}
+};
 
 /** Which way is out: -1 at the top of the screen, 1 at the bottom. */
-const edgeOf = (paper: HTMLElement) => Math.sign(paper.getBoundingClientRect().top - innerHeight / 2);
+const edgeOf = (paper: HTMLElement) =>
+  Math.sign(paper.getBoundingClientRect().top - innerHeight / 2);
 
 const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function Sign({ toast: { tone, mark } }: { toast: Toast }) {
+const Sign = ({ toast: { tone, mark } }: { toast: Toast }) => {
   switch (tone) {
     case 'done':
       return <Figure of={mark ?? 'nod'} />;
@@ -248,4 +348,4 @@ function Sign({ toast: { tone, mark } }: { toast: Toast }) {
     case 'busy':
       return <span className="spinner" />;
   }
-}
+};

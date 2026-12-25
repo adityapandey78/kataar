@@ -3,6 +3,8 @@ import { DevelopersPage } from '@/modules/settings/pages/developers-page';
 
 export const metadata: Metadata = { title: 'Developers' };
 
-export default function Page() {
+const Page = () => {
   return <DevelopersPage />;
-}
+};
+
+export default Page;

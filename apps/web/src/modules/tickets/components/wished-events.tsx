@@ -10,51 +10,92 @@ import { type WishedEvents as Answer, wishedEventsQuestion } from '@/common/serv
 type Wished = Answer['events'][number];
 
 /** What they keep for later, without what is over. An extra: when it does not load, nobody is told. */
-export function WishedEvents({ email }: { email: string }) {
+export const WishedEvents = ({ email }: { email: string }) => {
   const { saved, waits } = useWishes(email);
   const { data } = useAnswer(wishedEventsQuestion(email));
-  if (!data) return null;
+  if (!data) {
+    return null;
+  }
   const { events, now } = data;
   return (
     <>
-      <Kept id="waits" title="We tell you about" now={now} events={events.filter(({ id }) => waits.includes(id))} under={(event) => <StopTelling event={event} />} />
-      <Kept id="saved" title="Saved" now={now} events={events.filter(({ id }) => saved.includes(id))} />
+      <Kept
+        id="waits"
+        title="We tell you about"
+        now={now}
+        events={events.filter(({ id }) => waits.includes(id))}
+        under={(event) => <StopTelling event={event} />}
+      />
+      <Kept
+        id="saved"
+        title="Saved"
+        now={now}
+        events={events.filter(({ id }) => saved.includes(id))}
+      />
     </>
   );
-}
+};
 
-function Kept({ id, title, now, events, under }: { id: string; title: string; now: string; events: Wished[]; under?(event: Wished): ReactNode }) {
+const Kept = ({
+  id,
+  title,
+  now,
+  events,
+  under,
+}: {
+  id: string;
+  title: string;
+  now: string;
+  events: Wished[];
+  under?(event: Wished): ReactNode;
+}) => {
   const section = useRef<HTMLElement>(null);
   const shown = events.length > 0;
   useEffect(() => {
     // The browser looked for this place before it was there
-    if (shown && location.hash === `#${id}`) section.current?.scrollIntoView();
+    if (shown && location.hash === `#${id}`) {
+      section.current?.scrollIntoView();
+    }
   }, [shown, id]);
   const before = useRef(0);
   useEffect(() => {
     // Taken off: the card went away with its button, so the keyboard starts again at the top of the page
-    if (events.length < before.current && document.activeElement === document.body) document.getElementById('main')?.focus({ preventScroll: true });
+    if (events.length < before.current && document.activeElement === document.body) {
+      document.getElementById('main')?.focus({ preventScroll: true });
+    }
     before.current = events.length;
   }, [events.length]);
-  if (!shown) return null;
+  if (!shown) {
+    return null;
+  }
   return (
     <section ref={section} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24">
-      <h2 id={`${id}-title`} className="mb-5 text-2xl font-bold tracking-[-0.02em] lg:mb-8 lg:text-3xl">
+      <h2
+        id={`${id}-title`}
+        className="mb-5 text-2xl font-bold tracking-[-0.02em] lg:mb-8 lg:text-3xl"
+      >
         {title}
       </h2>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7">
         {events.map((event) => (
           <li key={event.id} className="min-w-0">
-            <ShowCard canSave slug={event.store.slug} event={event} now={now} storeName={event.store.name} when={event.cancelled ? `Cancelled: ${cardDays(event, now)}` : undefined} />
+            <ShowCard
+              canSave
+              slug={event.store.slug}
+              event={event}
+              now={now}
+              storeName={event.store.name}
+              when={event.cancelled ? `Cancelled: ${cardDays(event, now)}` : undefined}
+            />
             {under?.(event)}
           </li>
         ))}
       </ul>
     </section>
   );
-}
+};
 
-function StopTelling({ event }: { event: Wished }) {
+const StopTelling = ({ event }: { event: Wished }) => {
   const { busy, check, press } = useWish('waits', event, { storeSlug: null });
   return (
     <>
@@ -64,4 +105,4 @@ function StopTelling({ event }: { event: Wished }) {
       {check}
     </>
   );
-}
+};

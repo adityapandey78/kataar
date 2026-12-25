@@ -1,6 +1,37 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_BATCHES, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_VIDEO_WORDS, MIN_AGE } from '@kataar/shared';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import {
+  EVENT_TYPES,
+  type EventType,
+  type Language,
+  LANGUAGES,
+  MAX_AGE,
+  MAX_BATCHES,
+  MAX_EVENT_DESCRIPTION,
+  MAX_LANGUAGES,
+  MAX_SERIES_DATES,
+  MAX_SUGGESTED_TYPE,
+  MAX_TERMS,
+  MAX_TICKET_NAME,
+  MAX_VIDEO_WORDS,
+  MIN_AGE,
+} from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 import { BatchDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';

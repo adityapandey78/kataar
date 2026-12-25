@@ -3,6 +3,8 @@ import { InvitationPage } from '@/modules/auth/pages/invitation-page';
 
 export const metadata: Metadata = { title: 'Invitation' };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+const Page = async ({ params }: { params: Promise<{ id: string }> }) => {
   return <InvitationPage invitationId={(await params).id} />;
-}
+};
+
+export default Page;

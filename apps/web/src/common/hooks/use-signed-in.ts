@@ -15,15 +15,19 @@ interface SignedIn {
 }
 
 /** The signed-in person. Somebody who is signed out goes to the sign-in page: the store's, or our own for null. */
-export function useSignedIn(storeSlug: string | null): SignedIn {
+export const useSignedIn = (storeSlug: string | null): SignedIn => {
   const router = useRouter();
   const pathname = usePathname();
   const { viewer, loading, signedOut, failed, refresh } = useViewer();
   useEffect(() => {
-    if (signedOut) router.replace(signInPath(storeSlug, pathname));
+    if (signedOut) {
+      router.replace(signInPath(storeSlug, pathname));
+    }
   }, [signedOut, router, storeSlug, pathname]);
   // Asking again clears the error for a moment, and what says so should not blink
   const [lost, setLost] = useState(failed);
-  if (!loading && lost !== failed) setLost(failed);
+  if (!loading && lost !== failed) {
+    setLost(failed);
+  }
   return { viewer, error: lost && !viewer ? UNREACHABLE : null, refresh };
-}
+};

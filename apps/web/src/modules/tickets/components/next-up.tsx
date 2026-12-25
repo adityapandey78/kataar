@@ -10,12 +10,25 @@ import { MovedNotice } from '@/modules/tickets/components/moved-notice';
 import type { MyShow } from '@/common/helpers/my-shows';
 
 /** The next night out: how far away it is, and the ticket itself. */
-export function NextUp({ show: { store, event, tickets }, soon, now, onReturned }: { show: MyShow; soon: string; now: number; onReturned(): Promise<unknown> }) {
+export const NextUp = ({
+  show: { store, event, tickets },
+  soon,
+  now,
+  onReturned,
+}: {
+  show: MyShow;
+  soon: string;
+  now: number;
+  onReturned(): Promise<unknown>;
+}) => {
   const first = tickets.find(({ status }) => status === 'valid')!;
   const others = tickets.filter((ticket) => ticket !== first);
   const href = `/${store.slug}/tickets/${first.id}`;
   return (
-    <section aria-label="Next up" className="grid gap-x-24 gap-y-9 lg:grid-cols-[minmax(0,1fr)_25rem]">
+    <section
+      aria-label="Next up"
+      className="grid gap-x-24 gap-y-9 lg:grid-cols-[minmax(0,1fr)_25rem]"
+    >
       <div className="contents lg:block lg:pt-4">
         <div>
           <Headline as="h2" max={17}>
@@ -23,7 +36,8 @@ export function NextUp({ show: { store, event, tickets }, soon, now, onReturned 
           </Headline>
           <p className="mt-4 text-xl leading-snug font-bold lg:mt-7 lg:text-2xl">{event.name}</p>
           <p className="text-lg text-mute">
-            {plural(tickets.filter(({ status }) => status === 'valid').length, 'ticket')}, from {store.name}
+            {plural(tickets.filter(({ status }) => status === 'valid').length, 'ticket')}, from{' '}
+            {store.name}
           </p>
         </div>
         <div className="max-lg:order-last lg:mt-9">
@@ -44,12 +58,19 @@ export function NextUp({ show: { store, event, tickets }, soon, now, onReturned 
       </div>
       <Tilt className="rise mx-auto w-full max-w-[25rem]">
         {/* The button beside it does the same, for the keyboard */}
-        <Link href={href} tabIndex={-1} aria-label={`Show the code for ${event.name}, ${placeOf(first)}`} className="block">
+        <Link
+          href={href}
+          tabIndex={-1}
+          aria-label={`Show the code for ${event.name}, ${placeOf(first)}`}
+          className="block"
+        >
           <TicketObject event={event} stock="printed">
             <div className="flex items-end justify-between gap-5">
               <p className="min-w-0 pb-1 leading-tight font-semibold text-balance">
                 {first.section}
-                {first.ticketType !== first.section && <span className="block opacity-85">{first.ticketType}</span>}
+                {first.ticketType !== first.section && (
+                  <span className="block opacity-85">{first.ticketType}</span>
+                )}
               </p>
               {first.seat && <SeatNumbers {...first.seat} />}
             </div>
@@ -58,4 +79,4 @@ export function NextUp({ show: { store, event, tickets }, soon, now, onReturned 
       </Tilt>
     </section>
   );
-}
+};

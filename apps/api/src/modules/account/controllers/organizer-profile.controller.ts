@@ -17,7 +17,10 @@ export class OrganizerProfileController {
   }
 
   @Put()
-  save(@CurrentPrincipal() principal: Principal, @Body() body: OrganizerProfileDto): Promise<{ profile: OrganizerProfile }> {
+  save(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: OrganizerProfileDto,
+  ): Promise<{ profile: OrganizerProfile }> {
     return this.profiles.save(principal, body);
   }
 }

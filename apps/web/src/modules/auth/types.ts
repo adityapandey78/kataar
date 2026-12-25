@@ -20,4 +20,7 @@ export interface SignInScreenProps {
   onPasskey(): void;
 }
 
-export type CodeStepProps = Pick<SignInScreenProps, 'email' | 'busy' | 'pressed' | 'resendIn' | 'onCode' | 'onResend' | 'onChangeEmail'>;
+export type CodeStepProps = Pick<
+  SignInScreenProps,
+  'email' | 'busy' | 'pressed' | 'resendIn' | 'onCode' | 'onResend' | 'onChangeEmail'
+>;

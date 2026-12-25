@@ -32,7 +32,10 @@ interface Drawing {
 }
 
 const across: Turn = (i, n) => i / (n - 1);
-const inGroupsOf = (size: number): Turn => (i, n) => Math.floor(i / size) / Math.floor((n - 1) / size);
+const inGroupsOf =
+  (size: number): Turn =>
+  (i, n) =>
+    Math.floor(i / size) / Math.floor((n - 1) / size);
 const fromTheMiddle: Turn = (i, n) => Math.abs((2 * i) / (n - 1) - 1);
 /** A frame on the wall with the gap behind it, so that a phone ends in a whole one as well. */
 const frame = (n: number) => (n === STROKES.phone ? 8 : 10);
@@ -51,11 +54,24 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
     },
   },
   /** A skyline, one building after another */
-  nightlife: { foot: 'floor', turn: inGroupsOf(4), shape: (i) => standing([12, 22, 16, 36, 20, 28, 14, 40, 18, 26][Math.floor(i / 4) % 10]!) },
+  nightlife: {
+    foot: 'floor',
+    turn: inGroupsOf(4),
+    shape: (i) => standing([12, 22, 16, 36, 20, 28, 14, 40, 18, 26][Math.floor(i / 4) % 10]!),
+  },
   /** A smile that spreads */
-  comedy: { foot: 'floor', turn: across, shape: (i, n) => [[3 + 7 * arch(i, n), 4 + 26 * arch(i, n)]] },
+  comedy: {
+    foot: 'floor',
+    turn: across,
+    shape: (i, n) => [[3 + 7 * arch(i, n), 4 + 26 * arch(i, n)]],
+  },
   /** A closed curtain that opens */
-  theatre: { foot: 'ceiling', turn: fromTheMiddle, before: FIELD, shape: (i, n) => [[0, 7 + 33 * fromTheMiddle(i, n) ** 1.6]] },
+  theatre: {
+    foot: 'ceiling',
+    turn: fromTheMiddle,
+    before: FIELD,
+    shape: (i, n) => [[0, 7 + 33 * fromTheMiddle(i, n) ** 1.6]],
+  },
   /** People who step out into a wave */
   dance: { foot: 'middle', turn: across, shape: (i) => [[13 + 13 * Math.sin(i * 0.31), 14]] },
   /** A garland with flags, being hung */
@@ -68,15 +84,30 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
     },
   },
   /** A crowd that sits until the wave gets it up */
-  sports: { foot: 'floor', turn: across, before: 9, shape: (i) => standing(9 + 31 * Math.exp(-((((i % 40) - 26) / 4.5) ** 2))) },
+  sports: {
+    foot: 'floor',
+    turn: across,
+    before: 9,
+    shape: (i) => standing(9 + 31 * Math.exp(-((((i % 40) - 26) / 4.5) ** 2))),
+  },
   /** A ridge, walked along */
   outdoors: {
     foot: 'floor',
     turn: across,
-    shape: (i) => standing(5 + 17 * (1 - Math.abs(Math.sin(i * 0.105 + 1.05))) + 13 * (1 - Math.abs(Math.sin(i * 0.23 + 0.35))) + 5 * (1 - Math.abs(Math.sin(i * 0.61)))),
+    shape: (i) =>
+      standing(
+        5 +
+          17 * (1 - Math.abs(Math.sin(i * 0.105 + 1.05))) +
+          13 * (1 - Math.abs(Math.sin(i * 0.23 + 0.35))) +
+          5 * (1 - Math.abs(Math.sin(i * 0.61))),
+      ),
   },
   /** A weave, its threads from above and below in turn */
-  workshop: { foot: 'edge', turn: across, shape: (i) => (Math.floor(i / 2) % 2 ? [[0, 27]] : [[13, 27]]) },
+  workshop: {
+    foot: 'edge',
+    turn: across,
+    shape: (i) => (Math.floor(i / 2) % 2 ? [[0, 27]] : [[13, 27]]),
+  },
   /** Bowls, and then the steam over them */
   food: {
     foot: 'floor',
@@ -84,8 +115,11 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
     shape: (i, n) => {
       const along = i % pace(n);
       const wide = (along - (pace(n) - 1) / 2) / (pace(n) * 0.36);
-      const bowl: Pieces = Math.abs(wide) < 1 ? [[20, Math.max(3, 20 * Math.sqrt(1 - wide * wide))]] : [[37, 3]];
-      const steams = [-1, 0, 1].some((side) => along === Math.round(pace(n) / 2 + side * pace(n) * 0.13));
+      const bowl: Pieces =
+        Math.abs(wide) < 1 ? [[20, Math.max(3, 20 * Math.sqrt(1 - wide * wide))]] : [[37, 3]];
+      const steams = [-1, 0, 1].some(
+        (side) => along === Math.round(pace(n) / 2 + side * pace(n) * 0.13),
+      );
       return steams ? [...bowl, STEAM] : bowl;
     },
   },
@@ -95,7 +129,9 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
     turn: across,
     shape: (i, n) => {
       const along = (i % pace(n)) / pace(n);
-      if (along < 0.45) return [[0, chatter(i)]];
+      if (along < 0.45) {
+        return [[0, chatter(i)]];
+      }
       return along > 0.52 ? standing(chatter(i)) : [[18, 4]];
     },
   },
@@ -106,8 +142,15 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
     shape: (i, n) => {
       const along = i % frame(n);
       const side = frame(n) - 3;
-      if (along === 0 || along === side) return [[2, 36]];
-      return along < side ? [[2, 3], [35, 3]] : [];
+      if (along === 0 || along === side) {
+        return [[2, 36]];
+      }
+      return along < side
+        ? [
+            [2, 3],
+            [35, 3],
+          ]
+        : [];
     },
   },
 };
@@ -130,7 +173,7 @@ export interface Stroke {
   from?: number;
 }
 
-export function strokesOf(category: DrawnCategory, count: number): Stroke[] {
+export const strokesOf = (category: DrawnCategory, count: number): Stroke[] => {
   const { shape, foot, turn, before } = DRAWINGS[category];
   return Array.from({ length: count }, (_, i) =>
     shape(i, count).map((piece): Stroke => {
@@ -145,11 +188,11 @@ export function strokesOf(category: DrawnCategory, count: number): Stroke[] {
       };
     }),
   ).flat();
-}
+};
 
 const round = (value: number, steps = 10) => Math.floor(value * steps) / steps;
 
-function originOf(foot: Foot, top: number, height: number): number {
+const originOf = (foot: Foot, top: number, height: number): number => {
   switch (foot) {
     case 'floor':
       return FIELD;
@@ -158,7 +201,9 @@ function originOf(foot: Foot, top: number, height: number): number {
     case 'ceiling':
       return 0;
     case 'edge':
-      if (top === 0) return 0;
+      if (top === 0) {
+        return 0;
+      }
       return top + height > FIELD - 1 ? FIELD : FIELD / 2;
   }
-}
+};

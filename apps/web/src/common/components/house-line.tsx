@@ -10,40 +10,95 @@ type Counted = Pick<Show, 'capacity' | 'sold' | 'held' | 'available'>;
  * The queue motif as the one chart organizers read: a stroke per place, tall when sold, pink and half way up while
  * someone pays, short when free. Decorative, so its numbers must also be written beside it.
  */
-export function HouseLine({ show, most, className = 'h-5' }: { show: Counted; most: number; className?: string }) {
+export const HouseLine = ({
+  show,
+  most,
+  className = 'h-5',
+}: {
+  show: Counted;
+  most: number;
+  className?: string;
+}) => {
   const { sold, held, free } = houseStrokes(show, most);
   const total = sold + held + free;
   return (
-    <svg aria-hidden viewBox={`0 0 ${total * 6 - 3} 20`} preserveAspectRatio="none" className={`house-line w-full ${className}`}>
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${total * 6 - 3} 20`}
+      preserveAspectRatio="none"
+      className={`house-line w-full ${className}`}
+    >
       {Array.from({ length: total }, (_, place) => (
-        <rect key={place} x={place * 6} width="3" height="20" data-state={strokeState(place, sold, held)} />
+        <rect
+          key={place}
+          x={place * 6}
+          width="3"
+          height="20"
+          data-state={strokeState(place, sold, held)}
+        />
       ))}
     </svg>
   );
-}
+};
 
-function strokeState(place: number, sold: number, held: number): 'sold' | 'held' | 'free' {
-  if (place < sold) return 'sold';
+const strokeState = (place: number, sold: number, held: number): 'sold' | 'held' | 'free' => {
+  if (place < sold) {
+    return 'sold';
+  }
   return place < sold + held ? 'held' : 'free';
-}
+};
 
 /** The line's numbers. Each stands next to the stroke it counts, so the text is also the key to the drawing. */
-export function HouseCounts({ show, soldLastHour, explained = false }: { show: Counted; soldLastHour: number; /** Once on a page is enough. */ explained?: boolean }) {
+export const HouseCounts = ({
+  show,
+  soldLastHour,
+  explained = false,
+}: {
+  show: Counted;
+  soldLastHour: number;
+  /** Once on a page is enough. */ explained?: boolean;
+}) => {
   return (
     <ul className="figures flex flex-wrap gap-x-7 gap-y-1">
       <Count state="free">{`${formatCount(show.available)} free`}</Count>
       <Count state="sold">{`${formatCount(soldLastHour)} in the last hour`}</Count>
       {/* Its place is kept while nobody pays, or the page would jump with every buyer */}
-      <Count state="held" unseen={show.held === 0} help={explained && <Help about="being paid for">Somebody has picked these places and has a few minutes to pay. If they do not, the places go back on sale.</Help>}>
+      <Count
+        state="held"
+        unseen={show.held === 0}
+        help={
+          explained && (
+            <Help about="being paid for">
+              Somebody has picked these places and has a few minutes to pay. If they do not, the
+              places go back on sale.
+            </Help>
+          )
+        }
+      >
         {`${formatCount(show.held)} being paid for`}
       </Count>
     </ul>
   );
-}
+};
 
-const Count = ({ state, unseen = false, help, children }: { state: 'sold' | 'held' | 'free'; unseen?: boolean; help?: ReactNode; children: string }) => (
+const Count = ({
+  state,
+  unseen = false,
+  help,
+  children,
+}: {
+  state: 'sold' | 'held' | 'free';
+  unseen?: boolean;
+  help?: ReactNode;
+  children: string;
+}) => (
   <li className={`flex items-end gap-2.5 font-semibold ${unseen ? 'invisible' : ''}`}>
-    <svg aria-hidden viewBox="0 0 3 20" className="house-line house-key mb-[0.28em] h-[0.95em] w-[0.24em]" preserveAspectRatio="none">
+    <svg
+      aria-hidden
+      viewBox="0 0 3 20"
+      className="house-line house-key mb-[0.28em] h-[0.95em] w-[0.24em]"
+      preserveAspectRatio="none"
+    >
       <rect width="3" height="20" data-state={state} />
     </svg>
     <span>{children}</span>

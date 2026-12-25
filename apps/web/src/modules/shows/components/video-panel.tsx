@@ -23,9 +23,17 @@ interface Props {
 }
 
 /** The video of an event that is on sale. It can be changed at any time, and no ticket depends on it. */
-export function VideoPanel({ event: { id, name, video: saved }, mayChange, onSave, onPutBack }: Props) {
+export const VideoPanel = ({
+  event: { id, name, video: saved },
+  mayChange,
+  onSave,
+  onPutBack,
+}: Props) => {
   const [changing, setChanging] = useState(false);
-  const [draft, setDraft] = useState<{ video: Json<Video> | null; videoWords: string }>({ video: null, videoWords: '' });
+  const [draft, setDraft] = useState<{ video: Json<Video> | null; videoWords: string }>({
+    video: null,
+    videoWords: '',
+  });
   const change = (part: Partial<typeof draft>) => setDraft((now) => ({ ...now, ...part }));
   const upload = useVideoUpload((video) => change({ video }));
   const { busy, error, run, clearError } = useAction();
@@ -37,13 +45,23 @@ export function VideoPanel({ event: { id, name, video: saved }, mayChange, onSav
       setChanging(true);
     };
     return (
-      <Panel title="Video" aside={mayChange && <ChangeButton ref={opener} what="the video" onClick={open} />}>
+      <Panel
+        title="Video"
+        aside={mayChange && <ChangeButton ref={opener} what="the video" onClick={open} />}
+      >
         {saved ? (
           <div className="border-t border-line pt-4">
-            <VideoPlayer key={saved.id} video={saved} words={saved.words} name={`the video of ${name}`} />
+            <VideoPlayer
+              key={saved.id}
+              video={saved}
+              words={saved.words}
+              name={`the video of ${name}`}
+            />
           </div>
         ) : (
-          <NothingYet title="No video yet">{mayChange && 'Up to a minute of last year, or a trailer. It never plays by itself.'}</NothingYet>
+          <NothingYet title="No video yet">
+            {mayChange && 'Up to a minute of last year, or a trailer. It never plays by itself.'}
+          </NothingYet>
         )}
       </Panel>
     );
@@ -65,13 +83,24 @@ export function VideoPanel({ event: { id, name, video: saved }, mayChange, onSav
         className="grid gap-4 border-t border-line pt-4"
         onSubmit={async (submitted) => {
           submitted.preventDefault();
-          if (await run(() => onSave({ videoId: video?.id ?? null, words: video && words }), video ? videoSaved(name) : videoTakenAway({ id, name }, putBack))) close();
+          if (
+            await run(
+              () => onSave({ videoId: video?.id ?? null, words: video && words }),
+              video ? videoSaved(name) : videoTakenAway({ id, name }, putBack),
+            )
+          ) {
+            close();
+          }
         }}
       >
         <VideoField video={video} words={videoWords} upload={upload} onChange={change} />
         {error && <Notice tone="failed">{error}</Notice>}
-        <SaveOrCancel busy={busy} disabled={upload.progress !== null || isAsItWas} onCancel={close} />
+        <SaveOrCancel
+          busy={busy}
+          disabled={upload.progress !== null || isAsItWas}
+          onCancel={close}
+        />
       </form>
     </Panel>
   );
-}
+};

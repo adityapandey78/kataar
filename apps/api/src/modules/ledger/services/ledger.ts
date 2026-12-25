@@ -17,14 +17,29 @@ export interface JournalEntry {
  * Records a journal entry inside the caller's transaction, so it commits or rolls back with the change it records.
  * Returns false when this kind of entry was already posted for the reference: retries are safe.
  */
-export async function postEntry(tx: Tx, entry: JournalEntry): Promise<boolean> {
+export const postEntry = async (tx: Tx, entry: JournalEntry): Promise<boolean> => {
   assertBalanced(entry.postings);
   const [created] = await tx
     .insert(journalEntries)
-    .values({ orgId: entry.orgId, kind: entry.kind, referenceId: entry.referenceId, attempt: entry.attempt, currency: entry.currency })
-    .onConflictDoNothing({ target: [journalEntries.orgId, journalEntries.kind, journalEntries.referenceId, journalEntries.attempt] })
+    .values({
+      orgId: entry.orgId,
+      kind: entry.kind,
+      referenceId: entry.referenceId,
+      attempt: entry.attempt,
+      currency: entry.currency,
+    })
+    .onConflictDoNothing({
+      target: [
+        journalEntries.orgId,
+        journalEntries.kind,
+        journalEntries.referenceId,
+        journalEntries.attempt,
+      ],
+    })
     .returning({ id: journalEntries.id });
-  if (!created) return false;
+  if (!created) {
+    return false;
+  }
 
   await tx.insert(ledgerLines).values(
     entry.postings.map((posting) => ({
@@ -35,4 +50,4 @@ export async function postEntry(tx: Tx, entry: JournalEntry): Promise<boolean> {
     })),
   );
   return true;
-}
+};

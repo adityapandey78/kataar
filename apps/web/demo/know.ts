@@ -19,8 +19,25 @@ const SPOKEN: [Language, string[]][] = [
   ['ne', ['Gangtok', 'Darjeeling']],
 ];
 /** Nobody has to understand a word of these. */
-const WORDLESS: EventCategory[] = ['music', 'nightlife', 'dance', 'sports', 'festival', 'exhibition', 'food'];
-const STREETS = ['MG Road', 'Station Road', 'Church Street', 'Lake Road', 'Fort Road', 'Gandhi Chowk', 'Temple Street', 'Ring Road'];
+const WORDLESS: EventCategory[] = [
+  'music',
+  'nightlife',
+  'dance',
+  'sports',
+  'festival',
+  'exhibition',
+  'food',
+];
+const STREETS = [
+  'MG Road',
+  'Station Road',
+  'Church Street',
+  'Lake Road',
+  'Fort Road',
+  'Gandhi Chowk',
+  'Temple Street',
+  'Ring Road',
+];
 
 interface Told {
   id: string;
@@ -29,20 +46,28 @@ interface Told {
   type: EventType | null;
 }
 
-function languagesOf({ city, category }: Told, nth: number): Language[] {
-  if (WORDLESS.includes(category)) return [];
+const languagesOf = ({ city, category }: Told, nth: number): Language[] => {
+  if (WORDLESS.includes(category)) {
+    return [];
+  }
   const local = SPOKEN.find(([, cities]) => cities.includes(city ?? ''))?.[0] ?? 'hi';
-  if (nth % 3 === 0) return ['en'];
+  if (nth % 3 === 0) {
+    return ['en'];
+  }
   return nth % 3 === 1 ? [local, 'en'] : [local];
-}
+};
 
-function minAgeOf({ category, type }: Told): number | null {
-  if (type === 'electronic' || type === 'tastings' || category === 'nightlife') return 21;
-  if (category === 'comedy') return 16;
+const minAgeOf = ({ category, type }: Told): number | null => {
+  if (type === 'electronic' || type === 'tastings' || category === 'nightlife') {
+    return 21;
+  }
+  if (category === 'comedy') {
+    return 16;
+  }
   return category === 'outdoors' ? 12 : null;
-}
+};
 
-function termsOf({ category }: Told): string | null {
+const termsOf = ({ category }: Told): string | null => {
   switch (category) {
     case 'music':
     case 'festival':
@@ -58,24 +83,32 @@ function termsOf({ category }: Told): string | null {
     default:
       return null;
   }
-}
+};
 
 /** A shelf of a large city has room for events that say enough about themselves. Only for the demo's own words, never for what somebody typed. */
-export async function sayMore(db: Database, descriptions: string[]): Promise<void> {
-  await db.query('update events set description = description || $2 where description = any($1) and length(description) < 100', [
-    [...new Set(descriptions)],
-    ' Come alone or bring everyone you know. The way there, the times and what to bring stand on this page and on your ticket.',
-  ]);
-}
+export const sayMore = async (db: Database, descriptions: string[]): Promise<void> => {
+  await db.query(
+    'update events set description = description || $2 where description = any($1) and length(description) < 100',
+    [
+      [...new Set(descriptions)],
+      ' Come alone or bring everyone you know. The way there, the times and what to bring stand on this page and on your ticket.',
+    ],
+  );
+};
 
 /** What buyers of the demo's events have to know. At every start, for whatever does not have it yet, so that older databases get it as well. */
-export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
+export const tellBuyers = async (db: Database, slugs: string[]): Promise<void> => {
   const { rows: events } = await db.query<Told>(
     `select events.id, venues.city, events.category, events.type from events join venues on venues.id = events.venue_id join organization on organization.id = events.org_id
      where slug = any($1) and min_age is null and terms is null and languages = '{}' order by events.id`,
     [slugs],
   );
-  const told = events.map((event, nth) => ({ id: event.id, min_age: minAgeOf(event), languages: languagesOf(event, nth), terms: termsOf(event) }));
+  const told = events.map((event, nth) => ({
+    id: event.id,
+    min_age: minAgeOf(event),
+    languages: languagesOf(event, nth),
+    terms: termsOf(event),
+  }));
   await db.query(
     `update events set min_age = told.min_age, languages = told.languages, terms = told.terms
      from jsonb_to_recordset($1::jsonb) as told(id uuid, min_age int, languages text[], terms text) where events.id = told.id`,
@@ -111,33 +144,57 @@ export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
      on conflict (org_id) do update set state = 'approved', decided_at = now() where organizer_checks.state = 'waiting'`,
     [slugs],
   );
-}
+};
 
 const GROUND = { latitude: 18.94252, longitude: 72.82341 };
 /** A block belongs to the gate on its side of the ground. */
 const GATES = [
-  { name: 'Gate 1', note: 'Station side, next to the ticket office', latitude: 18.94391, longitude: 72.82344 },
+  {
+    name: 'Gate 1',
+    note: 'Station side, next to the ticket office',
+    latitude: 18.94391,
+    longitude: 72.82344,
+  },
   { name: 'Gate 2', note: 'Sea side', latitude: 18.94248, longitude: 72.82187 },
   { name: 'Gate 3', note: 'Where the buses stop', latitude: 18.94117, longitude: 72.82338 },
   { name: 'Gate 4', note: 'Car park, step free', latitude: 18.94256, longitude: 72.82496 },
 ];
 
 /** The cricket ground of the demo has four gates, and every ticket leads to its own. */
-export async function openGates(owner: Person): Promise<void> {
+export const openGates = async (owner: Person): Promise<void> => {
   const { venues } = await owner.call<{ venues: { id: string; name: string }[] }>('/v1/venues');
   for (const { id } of venues.filter(({ name }) => name === 'Harbour Ground')) {
-    const { address, gates, sections } = await owner.call<{ address: string | null; gates: unknown[]; sections: { id: string; name: string }[] }>(`/v1/venues/${id}`);
-    if (gates.length > 0) continue;
+    const { address, gates, sections } = await owner.call<{
+      address: string | null;
+      gates: unknown[];
+      sections: { id: string; name: string }[];
+    }>(`/v1/venues/${id}`);
+    if (gates.length > 0) {
+      continue;
+    }
     const tiers = Map.groupBy(sections, ({ name }) => name.split(' ')[0]);
-    const gateOf = new Map([...tiers.values()].flatMap((blocks) => blocks.map((block, nth) => [block.id, Math.floor((nth * GATES.length) / blocks.length)] as const)));
+    const gateOf = new Map(
+      [...tiers.values()].flatMap((blocks) =>
+        blocks.map(
+          (block, nth) => [block.id, Math.floor((nth * GATES.length) / blocks.length)] as const,
+        ),
+      ),
+    );
     await owner.call(
       `/v1/venues/${id}/place`,
       {
         address,
         coordinates: GROUND,
-        gates: GATES.map(({ name, note, latitude, longitude }, gate) => ({ name, note, coordinates: { latitude, longitude }, sectionIds: sections.filter((section) => gateOf.get(section.id) === gate).map((section) => section.id) })),
+        gates: GATES.map(({ name, note, latitude, longitude }, gate) => ({
+          name,
+          note,
+          coordinates: { latitude, longitude },
+          sectionIds: sections
+            .filter((section) => gateOf.get(section.id) === gate)
+            .map((section) => section.id),
+        })),
       },
       'PUT',
     );
   }
-}
+};

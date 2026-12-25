@@ -1,5 +1,13 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import type { EventCancellation, ExploreAnswer, FairnessReport, ShowDates, ShowList, ShowNames, ShowSales } from '@kataar/shared';
+import type {
+  EventCancellation,
+  ExploreAnswer,
+  FairnessReport,
+  ShowDates,
+  ShowList,
+  ShowNames,
+  ShowSales,
+} from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -31,29 +39,44 @@ export class ShowsController {
   }
 
   @Get(':id/sales')
-  sales(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<ShowSales> {
+  sales(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<ShowSales> {
     return this.shows.sales(principal, id);
   }
 
   @Get(':id/dates')
-  dates(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<ShowDates> {
+  dates(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<ShowDates> {
     return this.shows.dates(principal, id);
   }
 
   /** Why Explore does not show it stands with the event (`explore`). */
   @Get(':id/explore')
-  async explore(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<ExploreAnswer> {
+  async explore(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<ExploreAnswer> {
     return { place: await this.shows.onExplore(principal, id) };
   }
 
   /** Before it is cancelled: whom that concerns. After: how far the refunds are. */
   @Get(':id/cancellation')
-  cancellation(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<EventCancellation> {
+  cancellation(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<EventCancellation> {
     return this.progress.of(principal, id);
   }
 
   @Get(':id/fairness')
-  report(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<FairnessReport> {
+  report(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<FairnessReport> {
     return this.fairness.report(principal, id);
   }
 }

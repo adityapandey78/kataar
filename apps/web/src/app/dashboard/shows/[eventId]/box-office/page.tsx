@@ -3,6 +3,8 @@ import { SellPage } from '@/modules/event/pages/sell-page';
 
 export const metadata: Metadata = { title: 'Box office' };
 
-export default async function Page({ params }: { params: Promise<{ eventId: string }> }) {
+const Page = async ({ params }: { params: Promise<{ eventId: string }> }) => {
   return <SellPage eventId={(await params).eventId} />;
-}
+};
+
+export default Page;

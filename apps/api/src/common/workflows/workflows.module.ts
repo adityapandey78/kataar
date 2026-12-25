@@ -1,5 +1,12 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { Global, Inject, Injectable, Module, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Global,
+  Inject,
+  Injectable,
+  Module,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { ENV, type Env } from '@/config/env.js';
 
 /**
@@ -18,7 +25,9 @@ export class WorkflowRuntime implements OnApplicationBootstrap, OnApplicationShu
   constructor(@Inject(ENV) private readonly env: Env) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    if (DBOS.isInitialized()) return;
+    if (DBOS.isInitialized()) {
+      return;
+    }
     DBOS.setConfig({
       name: 'kataar',
       systemDatabaseUrl: this.env.DATABASE_URL,
@@ -44,7 +53,9 @@ export class WorkflowRuntime implements OnApplicationBootstrap, OnApplicationShu
   }
 
   async onApplicationShutdown(): Promise<void> {
-    if (this.launchedHere) await DBOS.shutdown();
+    if (this.launchedHere) {
+      await DBOS.shutdown();
+    }
   }
 }
 

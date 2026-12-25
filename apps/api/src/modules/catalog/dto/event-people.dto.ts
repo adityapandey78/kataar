@@ -1,10 +1,33 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateBy, ValidateNested } from 'class-validator';
-import { isWebAddress, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS } from '@kataar/shared';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  MaxLength,
+  ValidateBy,
+  ValidateNested,
+} from 'class-validator';
+import {
+  isWebAddress,
+  MAX_PERFORMER_NAME,
+  MAX_PERFORMER_ROLE,
+  MAX_PERFORMERS,
+  MAX_SPONSORS,
+  MAX_WEB_ADDRESS,
+} from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 
 const IsWebAddress = () =>
-  ValidateBy({ name: 'isWebAddress', validator: { validate: (value: unknown) => typeof value === 'string' && isWebAddress(value), defaultMessage: () => '$property must be a full address that starts with https://' } });
+  ValidateBy({
+    name: 'isWebAddress',
+    validator: {
+      validate: (value: unknown) => typeof value === 'string' && isWebAddress(value),
+      defaultMessage: () => '$property must be a full address that starts with https://',
+    },
+  });
 
 /** Somebody on stage. What the API answered can be sent back, with `pictureId` instead of the picture. */
 export class PerformerDto {

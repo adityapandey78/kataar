@@ -1,5 +1,13 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { fakeRazorpay, buySeat, holdBack, holdSeat, openEventSignedIn, showOnSale, signInWithCode } from '@e2e/support';
+import {
+  fakeRazorpay,
+  buySeat,
+  holdBack,
+  holdSeat,
+  openEventSignedIn,
+  showOnSale,
+  signInWithCode,
+} from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 // How waiting looks: one loader in the middle, or a blank page that glows as one
@@ -15,12 +23,23 @@ const lights = (page: Page) =>
     bars
       .filter((bar) => bar.checkVisibility())
       .map((bar) => {
-        const [light] = bar.getAnimations().filter((animation) => animation instanceof CSSAnimation && animation.animationName === 'light');
-        return { left: bar.getBoundingClientRect().left, runs: light?.playState === 'running', starts: Number(light?.startTime), lasts: Number(light?.effect?.getComputedTiming().duration) };
+        const [light] = bar
+          .getAnimations()
+          .filter(
+            (animation) => animation instanceof CSSAnimation && animation.animationName === 'light',
+          );
+        return {
+          left: bar.getBoundingClientRect().left,
+          runs: light?.playState === 'running',
+          starts: Number(light?.startTime),
+          lasts: Number(light?.effect?.getComputedTiming().duration),
+        };
       }),
   );
 
-test('an order that is not known yet has one loader, in the middle of the screen', async ({ page }) => {
+test('an order that is not known yet has one loader, in the middle of the screen', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await openEventSignedIn(page, show);
   await holdSeat(page, 'A', 3);
@@ -96,7 +115,17 @@ test('nothing moves for somebody who asked for less movement', async ({ page }) 
   const release = await holdBack(page, '**/v1/store/*/events/*/seatmap');
   await page.goto(show.path);
   await expect(page.getByText('Getting the map')).toBeVisible();
-  const moving = await page.evaluate(() => document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations === Infinity && animation.effect instanceof KeyframeEffect && animation.effect.target?.closest('.loader, .strokes')).length);
+  const moving = await page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().iterations === Infinity &&
+            animation.effect instanceof KeyframeEffect &&
+            animation.effect.target?.closest('.loader, .strokes'),
+        ).length,
+  );
   expect(moving).toBe(0);
   release();
 });
@@ -114,5 +143,7 @@ test('a ticket does not move when its details arrive', async ({ page }) => {
   release();
   await expect(page.getByText(show.name).first()).toBeVisible();
   // The blank ticket is taken out before the real one is measured
-  await expect.poll(async () => Math.abs(((await ticket.boundingBox())?.y ?? Infinity) - before)).toBeLessThanOrEqual(2);
+  await expect
+    .poll(async () => Math.abs(((await ticket.boundingBox())?.y ?? Infinity) - before))
+    .toBeLessThanOrEqual(2);
 });

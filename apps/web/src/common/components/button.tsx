@@ -7,15 +7,36 @@ interface Look {
   size?: 'small';
 }
 
-export function Button({ tone = 'plain', size, busy = false, disabled, className = '', children, ...rest }: ComponentProps<'button'> & Look & { busy?: boolean }) {
+export const Button = ({
+  tone = 'plain',
+  size,
+  busy = false,
+  disabled,
+  className = '',
+  children,
+  ...rest
+}: ComponentProps<'button'> & Look & { busy?: boolean }) => {
   return (
-    <button type="button" {...rest} disabled={disabled || busy} aria-busy={busy || undefined} data-tone={tone} data-size={size} className={`btn ${className}`}>
+    <button
+      type="button"
+      {...rest}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      data-tone={tone}
+      data-size={size}
+      className={`btn ${className}`}
+    >
       {busy && <span className="spinner" aria-hidden />}
       {children}
     </button>
   );
-}
+};
 
-export function ButtonLink({ tone = 'plain', size, className = '', ...rest }: ComponentProps<typeof Link> & Look) {
+export const ButtonLink = ({
+  tone = 'plain',
+  size,
+  className = '',
+  ...rest
+}: ComponentProps<typeof Link> & Look) => {
   return <Link {...rest} data-tone={tone} data-size={size} className={`btn ${className}`} />;
-}
+};

@@ -10,7 +10,18 @@ import { TextButton } from '@/common/components/text-button';
 import { formatCount } from '@/common/helpers/format';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 import { sectionRemoved } from '@/modules/shows/helpers/says';
-import { cityOptions, MAX_FORM_SECTIONS, newSection, nextKey, putSectionBack, rowSizes, rowsInWords, type SectionForm, totalPlaces, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import {
+  cityOptions,
+  MAX_FORM_SECTIONS,
+  newSection,
+  nextKey,
+  putSectionBack,
+  rowSizes,
+  rowsInWords,
+  type SectionForm,
+  totalPlaces,
+  type VenueForm,
+} from '@/modules/shows/helpers/venue-form';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import '@/modules/shows/venue-map.css';
 
@@ -28,16 +39,49 @@ interface Props {
   onCancel: (() => void) | null;
 }
 
-export function NewVenue({ form, errors, ownCities, busy, error, onChange, leaveField, onSave, onCancel }: Props) {
+export const NewVenue = ({
+  form,
+  errors,
+  ownCities,
+  busy,
+  error,
+  onChange,
+  leaveField,
+  onSave,
+  onCancel,
+}: Props) => {
   const add = useRef<HTMLButtonElement>(null);
   const offerUndo = useUndoOffer(busy);
   const total = totalPlaces(form);
-  const changeSection = (key: number, part: Partial<SectionForm>) => onChange({ ...form, sections: form.sections.map((section) => (section.key === key ? { ...section, ...part } : section)) });
+  const changeSection = (key: number, part: Partial<SectionForm>) =>
+    onChange({
+      ...form,
+      sections: form.sections.map((section) =>
+        section.key === key ? { ...section, ...part } : section,
+      ),
+    });
   return (
     <section aria-label="New venue" className="grid gap-5">
       <div className="grid items-start gap-5 sm:grid-cols-2">
-        <Field label="Venue name" value={form.name} maxLength={MAX_VENUE_NAME} autoComplete="off" error={errors.name} onChange={(event) => onChange({ ...form, name: event.target.value })} onBlur={() => leaveField('name')} />
-        <Select label="City" value={form.city} options={cityOptions(ownCities)} searchable allowOther placeholder="Choose a city" error={errors.city} onChange={(city) => onChange({ ...form, city })} />
+        <Field
+          label="Venue name"
+          value={form.name}
+          maxLength={MAX_VENUE_NAME}
+          autoComplete="off"
+          error={errors.name}
+          onChange={(event) => onChange({ ...form, name: event.target.value })}
+          onBlur={() => leaveField('name')}
+        />
+        <Select
+          label="City"
+          value={form.city}
+          options={cityOptions(ownCities)}
+          searchable
+          allowOther
+          placeholder="Choose a city"
+          error={errors.city}
+          onChange={(city) => onChange({ ...form, city })}
+        />
       </div>
       <TextArea
         label="Address, optional"
@@ -62,8 +106,15 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
                 ? () => {
                     // The button pressed goes away with its section
                     add.current?.focus();
-                    onChange({ ...form, sections: form.sections.filter(({ key }) => key !== section.key) });
-                    offerUndo(sectionRemoved(section.name, index + 1, () => onChange((now) => putSectionBack(now, section, index))));
+                    onChange({
+                      ...form,
+                      sections: form.sections.filter(({ key }) => key !== section.key),
+                    });
+                    offerUndo(
+                      sectionRemoved(section.name, index + 1, () =>
+                        onChange((now) => putSectionBack(now, section, index)),
+                      ),
+                    );
                   }
                 : null
             }
@@ -72,7 +123,17 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-6">
         {form.sections.length < MAX_FORM_SECTIONS ? (
-          <TextButton ref={add} onClick={() => onChange({ ...form, sections: [...form.sections, newSection(nextKey(form.sections))] })}>Add a section</TextButton>
+          <TextButton
+            ref={add}
+            onClick={() =>
+              onChange({
+                ...form,
+                sections: [...form.sections, newSection(nextKey(form.sections))],
+              })
+            }
+          >
+            Add a section
+          </TextButton>
         ) : (
           <span className="text-mute">{MAX_FORM_SECTIONS} sections at most here.</span>
         )}
@@ -80,8 +141,13 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
       </div>
       {errors.total && <p className="font-medium text-alert">{errors.total}</p>}
       <div className="border-t border-line pt-5">
-        <p className="max-w-xl text-[0.9375rem] leading-snug text-mute">Buyers choose from a list of sections. To show them a map as well, draw it afterwards under Events, Venues.</p>
-        <p className="mt-3 max-w-xl leading-snug">Sections and seats cannot be changed later, but you can add another venue.</p>
+        <p className="max-w-xl text-[0.9375rem] leading-snug text-mute">
+          Buyers choose from a list of sections. To show them a map as well, draw it afterwards
+          under Events, Venues.
+        </p>
+        <p className="mt-3 max-w-xl leading-snug">
+          Sections and seats cannot be changed later, but you can add another venue.
+        </p>
         {error && (
           <div className="mt-4">
             <Notice tone="failed">{error}</Notice>
@@ -100,7 +166,7 @@ export function NewVenue({ form, errors, ownCities, busy, error, onChange, leave
       </div>
     </section>
   );
-}
+};
 
 const KINDS: { value: SectionKind; name: string }[] = [
   { value: 'general_admission', name: 'Standing or free seating' },
@@ -116,7 +182,7 @@ interface SectionProps {
   onRemove: (() => void) | null;
 }
 
-function Section({ section, number, errors, leaveField, onChange, onRemove }: SectionProps) {
+const Section = ({ section, number, errors, leaveField, onChange, onRemove }: SectionProps) => {
   const id = useId();
   const { key, kind } = section;
   const sizes = rowSizes(section);
@@ -130,13 +196,20 @@ function Section({ section, number, errors, leaveField, onChange, onRemove }: Se
   });
   return (
     <li>
-      <fieldset aria-label={section.name.trim() || `Section ${number}`} className="border-l-4 border-line pl-4 sm:pl-6">
+      <fieldset
+        aria-label={section.name.trim() || `Section ${number}`}
+        className="border-l-4 border-line pl-4 sm:pl-6"
+      >
         <div className="flex items-end gap-5">
           <div className="grow self-start">
             <Field label="Section name" maxLength={MAX_SECTION_NAME} {...field('name')} />
           </div>
           {onRemove && (
-            <TextButton className="mt-8 self-start" aria-label={`Remove ${section.name.trim() || `section ${number}`}`} onClick={onRemove}>
+            <TextButton
+              className="mt-8 self-start"
+              aria-label={`Remove ${section.name.trim() || `section ${number}`}`}
+              onClick={onRemove}
+            >
               <Trash />
               Remove
             </TextButton>
@@ -145,7 +218,12 @@ function Section({ section, number, errors, leaveField, onChange, onRemove }: Se
         <fieldset className="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Kind">
           {KINDS.map(({ value, name }) => (
             <label key={value} className="option-card">
-              <input type="radio" name={`${id}-kind`} checked={kind === value} onChange={() => onChange({ kind: value })} />
+              <input
+                type="radio"
+                name={`${id}-kind`}
+                checked={kind === value}
+                onChange={() => onChange({ kind: value })}
+              />
               <span className="font-semibold">{name}</span>
             </label>
           ))}
@@ -156,7 +234,11 @@ function Section({ section, number, errors, leaveField, onChange, onRemove }: Se
           ) : (
             <>
               <Field label="Rows" inputMode="numeric" {...field('rows')} />
-              <Field label="Seats in each row" hint="Not all the same? Give each row its own, front row first: 10, 11, 12" {...field('seats')} />
+              <Field
+                label="Seats in each row"
+                hint="Not all the same? Give each row its own, front row first: 10, 11, 12"
+                {...field('seats')}
+              />
             </>
           )}
         </div>
@@ -169,14 +251,23 @@ function Section({ section, number, errors, leaveField, onChange, onRemove }: Se
       </fieldset>
     </li>
   );
-}
+};
 
 /** A mark for every seat, so a wrong number of rows is seen before it is saved. */
-function SeatRows({ sizes }: { sizes: number[] }) {
+const SeatRows = ({ sizes }: { sizes: number[] }) => {
   const widest = Math.max(...sizes);
   return (
-    <svg aria-hidden viewBox={`0 0 ${widest} ${sizes.length}`} className="max-h-40" style={{ width: `min(100%, ${widest * 0.75}rem)` }} preserveAspectRatio="xMinYMin meet">
-      <path d={sizes.map((seats, row) => `M${(widest - seats) / 2} ${row + 0.5}h${seats}`).join('')} className="seat-line" />
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${widest} ${sizes.length}`}
+      className="max-h-40"
+      style={{ width: `min(100%, ${widest * 0.75}rem)` }}
+      preserveAspectRatio="xMinYMin meet"
+    >
+      <path
+        d={sizes.map((seats, row) => `M${(widest - seats) / 2} ${row + 0.5}h${seats}`).join('')}
+        className="seat-line"
+      />
     </svg>
   );
-}
+};

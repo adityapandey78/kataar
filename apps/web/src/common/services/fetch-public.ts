@@ -8,7 +8,9 @@ export const fetchPublic = cache(async (path: string): Promise<unknown> => {
     return await api('GET', path);
   } catch (error) {
     // 400 is a malformed id in the address bar.
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) notFound();
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+      notFound();
+    }
     throw error;
   }
 });

@@ -6,12 +6,20 @@ import { ActionLink } from '@/common/components/text-button';
 export const metadata: Metadata = { title: 'Not found' };
 
 /** Here, and not in the site's own page for this, so that the bar stays. */
-export default function NowherePage() {
+const NowherePage = () => {
   return (
     <Page>
-      <Empty as="h1" size="part" line="gap" title="We could not find this page" action={<ActionLink href="/dashboard">Back to today</ActionLink>}>
+      <Empty
+        as="h1"
+        size="part"
+        line="gap"
+        title="We could not find this page"
+        action={<ActionLink href="/dashboard">Back to today</ActionLink>}
+      >
         The link may be old, or have a letter missing.
       </Empty>
     </Page>
   );
-}
+};
+
+export default NowherePage;

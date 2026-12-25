@@ -32,7 +32,13 @@ export class ApiKeysService {
       target: { type: 'api_key', id: created.id },
       metadata: { name },
     });
-    return { id: created.id, name: created.name, key: created.key, start: created.start, createdAt: created.createdAt };
+    return {
+      id: created.id,
+      name: created.name,
+      key: created.key,
+      start: created.start,
+      createdAt: created.createdAt,
+    };
   }
 
   list(principal: Principal): Promise<ApiKeyView[]> {
@@ -58,7 +64,9 @@ export class ApiKeysService {
       .from(apikey)
       .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.orgId)))
       .limit(1);
-    if (!key) throw new NotFoundException('API key not found');
+    if (!key) {
+      throw new NotFoundException('API key not found');
+    }
 
     await this.auth.api.deleteApiKey({ body: { keyId }, headers });
     this.verifier.forgetAll();
@@ -72,7 +80,9 @@ export class ApiKeysService {
 
   private assertKeyManager(principal: Principal): UserPrincipal {
     assertCan(principal, 'api_key.manage');
-    if (principal.kind !== 'user') throw new ForbiddenException('Only people manage API keys');
+    if (principal.kind !== 'user') {
+      throw new ForbiddenException('Only people manage API keys');
+    }
     return principal;
   }
 }

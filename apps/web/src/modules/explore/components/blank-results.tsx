@@ -26,19 +26,26 @@ export const BlankResults = ({ view }: { view: View }) => (
   </Loading>
 );
 
-function Blank({ view }: { view: View }) {
+const Blank = ({ view }: { view: View }) => {
   switch (view) {
     case 'days':
     case 'weekends':
-      return [0, 1].map((day) => <BlankDay key={day} cards={BLANKS.slice(day * OF_A_DAY, (day + 1) * OF_A_DAY)} />);
+      return [0, 1].map((day) => (
+        <BlankDay key={day} cards={BLANKS.slice(day * OF_A_DAY, (day + 1) * OF_A_DAY)} />
+      ));
     case 'months':
-      return [0, 1].map((month) => <BlankMonth key={month} cards={BLANKS.slice(month * OF_A_MONTH, (month + 1) * OF_A_MONTH)} />);
+      return [0, 1].map((month) => (
+        <BlankMonth
+          key={month}
+          cards={BLANKS.slice(month * OF_A_MONTH, (month + 1) * OF_A_MONTH)}
+        />
+      ));
     case 'posters':
       return <Cards cards={BLANKS} className={RESULT_GRID} />;
     case 'rows':
       return <Cards cards={BLANKS} className={ROWS} lying />;
   }
-}
+};
 
 const FLAT = Array<'day'>(31).fill('day');
 /** Nobody knows yet which days are tall. */
@@ -80,7 +87,15 @@ const BlankDay = ({ cards }: { cards: readonly BlankCard[] }) => (
 );
 
 type BlankCard = (typeof BLANKS)[number];
-const Cards = ({ cards, className, lying = false }: { cards: readonly BlankCard[]; className: string; lying?: boolean }) => (
+const Cards = ({
+  cards,
+  className,
+  lying = false,
+}: {
+  cards: readonly BlankCard[];
+  className: string;
+  lying?: boolean;
+}) => (
   <ul className={className}>
     {cards.map(([title, venue]) => (
       <li key={title}>

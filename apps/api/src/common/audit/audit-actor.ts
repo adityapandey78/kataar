@@ -1,7 +1,7 @@
 import type { Principal } from '@/common/types/principal.js';
 import type { AuditActor } from '@/common/audit/audit.types.js';
 
-export function auditActorFor(principal: Principal): AuditActor {
+export const auditActorFor = (principal: Principal): AuditActor => {
   switch (principal.kind) {
     case 'user':
     case 'buyer':
@@ -9,4 +9,4 @@ export function auditActorFor(principal: Principal): AuditActor {
     case 'api_key':
       return { type: 'api_key', id: principal.keyId };
   }
-}
+};

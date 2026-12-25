@@ -1,6 +1,21 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
-import { ASKED_SETTINGS, type AskedSetting, DISCOVER_SORTS, type DiscoverSort, EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_CITY, MAX_SEARCH, OUTING_LEVELS, type OutingLevel } from '@kataar/shared';
+import {
+  ASKED_SETTINGS,
+  type AskedSetting,
+  DISCOVER_SORTS,
+  type DiscoverSort,
+  EVENT_CATEGORIES,
+  EVENT_TYPES,
+  type EventCategory,
+  type EventType,
+  type Language,
+  LANGUAGES,
+  MAX_CITY,
+  MAX_SEARCH,
+  OUTING_LEVELS,
+  type OutingLevel,
+} from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 

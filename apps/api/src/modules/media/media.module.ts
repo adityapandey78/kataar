@@ -5,5 +5,9 @@ import { FilesService } from '@/modules/media/services/files.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 
-@Module({ controllers: [PicturesController, VideosController], providers: [FilesService, PicturesService, VideosService], exports: [PicturesService, VideosService] })
+@Module({
+  controllers: [PicturesController, VideosController],
+  providers: [FilesService, PicturesService, VideosService],
+  exports: [PicturesService, VideosService],
+})
 export class MediaModule {}

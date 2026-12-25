@@ -11,23 +11,29 @@ const TRY_AGAIN_MS = 5_000;
  * The event of a page that stands open for hours. It is asked for from the API, and not by loading the page again: everyone who
  * waits would do that in the same moment, through our web server, which the API takes for a single visitor.
  */
-export function useEvent(storeSlug: string, loaded: EventDetails) {
+export const useEvent = (storeSlug: string, loaded: EventDetails) => {
   const [event, setEvent] = useState(loaded);
   const [asking, setAsking] = useState<{ withinMs: number } | null>(null);
 
   useEffect(() => {
-    if (!asking) return;
+    if (!asking) {
+      return;
+    }
     let stopped = false;
     const askIn = (delay: number) =>
       setTimeout(() => {
         getEvent(storeSlug, loaded.id).then(
           (latest) => {
-            if (stopped) return;
+            if (stopped) {
+              return;
+            }
             setEvent(latest);
             setAsking(null);
           },
           () => {
-            if (!stopped) timer = askIn(TRY_AGAIN_MS * (1 + Math.random())); // until then, what is known still holds
+            if (!stopped) {
+              timer = askIn(TRY_AGAIN_MS * (1 + Math.random()));
+            } // until then, what is known still holds
           },
         );
       }, delay);
@@ -46,4 +52,4 @@ export function useEvent(storeSlug: string, loaded: EventDetails) {
     lookAgain(CROWD_MS);
   }, [lookAgain]);
   return { event, lookAgain, close };
-}
+};

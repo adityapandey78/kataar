@@ -3,8 +3,14 @@ import { Panel, Row, Rows } from '@/common/components/panel';
 import { buyerRows, checkWords, waitWords } from '@/modules/shows/helpers/fairness';
 
 /** Who got the tickets, who was stopped, and how long the others waited. Nothing until there is something to tell. */
-export function FairnessPanel({ report: { byTickets, check, waits } }: { report: Json<FairnessReport> }) {
-  if (byTickets.length === 0 && !check && !waits) return null;
+export const FairnessPanel = ({
+  report: { byTickets, check, waits },
+}: {
+  report: Json<FairnessReport>;
+}) => {
+  if (byTickets.length === 0 && !check && !waits) {
+    return null;
+  }
   return (
     <Panel title="Who got tickets">
       <Rows>
@@ -18,4 +24,4 @@ export function FairnessPanel({ report: { byTickets, check, waits } }: { report:
       </div>
     </Panel>
   );
-}
+};

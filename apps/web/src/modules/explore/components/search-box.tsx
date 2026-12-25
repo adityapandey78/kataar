@@ -14,7 +14,7 @@ interface Props {
   onFollow(href: string): void;
 }
 
-export function SearchBox({ filters, city, onSearch, onFollow }: Props) {
+export const SearchBox = ({ filters, city, onSearch, onFollow }: Props) => {
   const form = useRef<HTMLFormElement>(null);
   const [typed, setTyped] = useState(filters.q);
   const [open, setOpen] = useState(false);
@@ -29,7 +29,9 @@ export function SearchBox({ filters, city, onSearch, onFollow }: Props) {
 
   const search = (text: string) => {
     setOpen(false);
-    if (text === known) return;
+    if (text === known) {
+      return;
+    }
     setKnown(text);
     onSearch(text);
   };
@@ -53,7 +55,9 @@ export function SearchBox({ filters, city, onSearch, onFollow }: Props) {
           onType={(text) => {
             setTyped(text);
             // An empty box over a list of what stood in it would be a riddle
-            if (!text.trim()) search('');
+            if (!text.trim()) {
+              search('');
+            }
           }}
           onClear={() => {
             setTyped('');
@@ -73,4 +77,4 @@ export function SearchBox({ filters, city, onSearch, onFollow }: Props) {
       </form>
     </search>
   );
-}
+};

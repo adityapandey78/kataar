@@ -5,7 +5,11 @@ const MINUTE = 60_000;
 
 beforeEach(() => {
   const kept = new Map<string, string>();
-  vi.stubGlobal('sessionStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value), removeItem: (key: string) => kept.delete(key) });
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => kept.set(key, value),
+    removeItem: (key: string) => kept.delete(key),
+  });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,7 +27,10 @@ it('forgets it for whoever signs in much later, for something else', () => {
 
 it('leaves what is for another page where it is, for as long as it is good for', () => {
   keepForAfter('picked', { eventId: 'e2' }, 0);
-  const isOf = (id: string) => ({ eventId }: { eventId: string }) => eventId === id;
+  const isOf =
+    (id: string) =>
+    ({ eventId }: { eventId: string }) =>
+      eventId === id;
   expect(takeAfter('picked', isOf('e1'), MINUTE)).toBeNull();
   expect(takeAfter('picked', isOf('e2'), MINUTE)).toEqual({ eventId: 'e2' });
   keepForAfter('picked', { eventId: 'e2' }, 0);

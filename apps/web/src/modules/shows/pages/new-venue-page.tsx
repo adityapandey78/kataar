@@ -17,11 +17,11 @@ import { EMPTY_VENUE, toVenueBody, venueErrors } from '@/modules/shows/helpers/v
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { createVenue, venuesQuestion } from '@/modules/shows/services/shows-api';
 
-export function NewVenuePage() {
+export const NewVenuePage = () => {
   return useAccount().can('catalog.write') ? <Create /> : <NoAccess cannot="add venues" />;
-}
+};
 
-function Create() {
+const Create = () => {
   const router = useRouter();
   const body = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState(EMPTY_VENUE);
@@ -61,7 +61,16 @@ function Create() {
           onCancel={null}
         />
       </div>
-      <ConfirmDialog open={guard.asking} danger title="Leave without saving?" body="What you typed for this venue will be lost." confirmLabel="Leave" cancelLabel="Keep editing" onConfirm={guard.leave} onCancel={guard.stay} />
+      <ConfirmDialog
+        open={guard.asking}
+        danger
+        title="Leave without saving?"
+        body="What you typed for this venue will be lost."
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        onConfirm={guard.leave}
+        onCancel={guard.stay}
+      />
     </Page>
   );
-}
+};

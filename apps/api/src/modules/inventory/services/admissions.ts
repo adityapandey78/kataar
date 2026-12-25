@@ -28,20 +28,36 @@ export class Admissions {
   }
 
   /** When this buyer was let in, or null. An admission is signed for one buyer and one event, so nobody else's helps. */
-  async admittedAt(admission: string | undefined, eventId: string, buyerId: string): Promise<Date | null> {
-    if (!admission) return null;
+  async admittedAt(
+    admission: string | undefined,
+    eventId: string,
+    buyerId: string,
+  ): Promise<Date | null> {
+    if (!admission) {
+      return null;
+    }
     const note = await readNote(await this.key, 'admission', admission, this.clock.now());
-    return note?.eventId === eventId && note.buyerId === buyerId ? new Date(note.until - ADMISSION_MS) : null;
+    return note?.eventId === eventId && note.buyerId === buyerId
+      ? new Date(note.until - ADMISSION_MS)
+      : null;
   }
 
   /** Whoever has seats makes room for the next. Never fails or delays the caller: the admission ends by itself. */
   leave(eventId: string, buyerId: string): void {
-    this.valkey.zrem(roomKeys(eventId).inside, buyerId).catch((error: unknown) => this.logger.warn(`Buyer still counts as choosing: ${describeError(error)}`));
+    this.valkey
+      .zrem(roomKeys(eventId).inside, buyerId)
+      .catch((error: unknown) =>
+        this.logger.warn(`Buyer still counts as choosing: ${describeError(error)}`),
+      );
   }
 
   /** A turn is good for one purchase. Without this the buyer would find that out on their next hold, which is refused in any case. */
   finish(eventId: string, buyerId: string, admittedAt: Date): void {
     const { admitted, places } = roomKeys(eventId);
-    this.valkey.eval(FINISH, 2, admitted, places, buyerId, admittedAt.getTime() + ADMISSION_MS).catch((error: unknown) => this.logger.warn(`Turn not ended after a purchase: ${describeError(error)}`));
+    this.valkey
+      .eval(FINISH, 2, admitted, places, buyerId, admittedAt.getTime() + ADMISSION_MS)
+      .catch((error: unknown) =>
+        this.logger.warn(`Turn not ended after a purchase: ${describeError(error)}`),
+      );
   }
 }

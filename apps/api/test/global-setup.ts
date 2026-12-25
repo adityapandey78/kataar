@@ -10,10 +10,12 @@ declare module 'vitest' {
 }
 
 /** One Postgres and one Valkey for the whole run. */
-export default async function setup(project: TestProject) {
+const setup = async (project: TestProject) => {
   const stores = await startStores();
   project.provide('databaseUrl', stores.databaseUrl);
   project.provide('ownerDatabaseUrl', stores.ownerDatabaseUrl);
   project.provide('valkeyUrl', stores.valkeyUrl);
   return stores.stop;
-}
+};
+
+export default setup;

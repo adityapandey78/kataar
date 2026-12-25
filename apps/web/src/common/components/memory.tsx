@@ -8,13 +8,16 @@ import { ApiError } from '@/common/services/api';
 const KEPT_MS = 30 * 60_000;
 
 /** They are signed out, or may not see it any more. */
-const isLockedOut = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
+const isLockedOut = (error: unknown) =>
+  error instanceof ApiError && (error.status === 401 || error.status === 403);
 
-function newMemory(): QueryClient {
+const newMemory = (): QueryClient => {
   const client = new QueryClient({
     queryCache: new QueryCache({
       onError: (error) => {
-        if (!isLockedOut(error)) return;
+        if (!isLockedOut(error)) {
+          return;
+        }
         // What they saw before is not for whoever sits here now. The frame of the page then finds out who that is
         forgetTheirs(client);
         void client.invalidateQueries({ queryKey: [WHO] });
@@ -33,10 +36,10 @@ function newMemory(): QueryClient {
     },
   });
   return client;
-}
+};
 
 /** The answers a page got from the API, for as long as it is not loaded anew. One for each request on the server, or a visitor would get the answers of another. */
-export function Memory({ children }: { children: ReactNode }) {
+export const Memory = ({ children }: { children: ReactNode }) => {
   const [client] = useState(newMemory);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-}
+};

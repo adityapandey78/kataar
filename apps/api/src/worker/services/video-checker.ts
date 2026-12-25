@@ -42,9 +42,13 @@ export class VideoChecker {
   }
 
   async run(signal: AbortSignal, workMs = WORK_MS): Promise<void> {
-    if (!this.storage.isOn) return;
+    if (!this.storage.isOn) {
+      return;
+    }
     const missing = await whatIsMissing(this.tools, signal);
-    if (signal.aborted) return;
+    if (signal.aborted) {
+      return;
+    }
     await this.clearLeftovers();
     const work = { kind: 'video', leaseMs: LEASE_MS, isUsed } as const;
     if (missing !== null) {
@@ -53,7 +57,13 @@ export class VideoChecker {
       await this.files.run(signal, { ...work, check: null });
       return;
     }
-    await Promise.all([this.tellThatVideosAreOn(signal), this.files.run(signal, { ...work, check: (id, folder) => this.check(id, folder, workMs, signal) })]);
+    await Promise.all([
+      this.tellThatVideosAreOn(signal),
+      this.files.run(signal, {
+        ...work,
+        check: (id, folder) => this.check(id, folder, workMs, signal),
+      }),
+    ]);
   }
 
   private async tellThatVideosAreOn(signal: AbortSignal): Promise<void> {
@@ -69,16 +79,25 @@ export class VideoChecker {
     }
   }
 
-  private async check(id: string, publicFolder: string, workMs: number, stopping: AbortSignal): Promise<Checked> {
+  private async check(
+    id: string,
+    publicFolder: string,
+    workMs: number,
+    stopping: AbortSignal,
+  ): Promise<Checked> {
     await this.clearLeftovers();
     const folder = join(tmpdir(), FOLDER + id);
     await rm(folder, { recursive: true, force: true });
     try {
       await mkdir(folder);
       const sent = join(folder, 'sent');
-      if (!(await this.storage.saveUpload(id, sent, stopping))) return { problem: 'missing' };
+      if (!(await this.storage.saveUpload(id, sent, stopping))) {
+        return { problem: 'missing' };
+      }
       const made = await this.makeInTime(sent, folder, workMs, stopping);
-      if (made.problem !== null) return made;
+      if (made.problem !== null) {
+        return made;
+      }
       await this.storage.publish(publicFolder, STILL_FILE, 'image/webp', made.still);
       await this.storage.publish(publicFolder, VIDEO_FILE, 'video/mp4', made.video);
       return { problem: null, width: made.width, height: made.height, seconds: made.seconds };
@@ -87,13 +106,23 @@ export class VideoChecker {
     }
   }
 
-  private async makeInTime(sent: string, folder: string, workMs: number, stopping: AbortSignal): Promise<MadeVideo> {
+  private async makeInTime(
+    sent: string,
+    folder: string,
+    workMs: number,
+    stopping: AbortSignal,
+  ): Promise<MadeVideo> {
     const limit = AbortSignal.timeout(workMs);
     try {
-      return await makeVideo(sent, folder, { tools: this.tools, signal: AbortSignal.any([stopping, limit]) });
+      return await makeVideo(sent, folder, {
+        tools: this.tools,
+        signal: AbortSignal.any([stopping, limit]),
+      });
     } catch (error) {
       // It would take as long the next time
-      if (limit.aborted && !stopping.aborted) return { problem: 'too_slow' };
+      if (limit.aborted && !stopping.aborted) {
+        return { problem: 'too_slow' };
+      }
       throw error;
     }
   }
@@ -102,19 +131,33 @@ export class VideoChecker {
   private async clearLeftovers(): Promise<void> {
     // Without the folder nothing can be made either, and that is where it is said
     for (const name of await readdir(tmpdir()).catch(() => [])) {
-      if (!name.startsWith(FOLDER)) continue;
+      if (!name.startsWith(FOLDER)) {
+        continue;
+      }
       const path = join(tmpdir(), name);
       // Another worker on this machine clears up as well, or is still at work in it
       const found = await stat(path).catch(() => null);
-      if (found && found.mtimeMs < Date.now() - LEASE_MS) await rm(path, { recursive: true, force: true });
+      if (found && found.mtimeMs < Date.now() - LEASE_MS) {
+        await rm(path, { recursive: true, force: true });
+      }
     }
   }
 }
 
 /** Also by a greeting that its organizer has not looked at yet. */
-async function isUsed(tx: Tx, id: string): Promise<boolean> {
-  const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.videoId, id)).limit(1);
-  if (event) return true;
-  const [greeting] = await tx.select({ id: eventGreetings.id }).from(eventGreetings).where(eq(eventGreetings.fileId, id)).limit(1);
+const isUsed = async (tx: Tx, id: string): Promise<boolean> => {
+  const [event] = await tx
+    .select({ id: events.id })
+    .from(events)
+    .where(eq(events.videoId, id))
+    .limit(1);
+  if (event) {
+    return true;
+  }
+  const [greeting] = await tx
+    .select({ id: eventGreetings.id })
+    .from(eventGreetings)
+    .where(eq(eventGreetings.fileId, id))
+    .limit(1);
   return greeting !== undefined;
-}
+};

@@ -16,7 +16,8 @@ const sdk = new NodeSDK({
       // An organizer's webhook address may hold a token, and the link of a performer is one. They have no place in a trace
       '@opentelemetry/instrumentation-http': {
         ignoreIncomingRequestHook: ({ url }) => holdsSecret(url),
-        ignoreOutgoingRequestHook: ({ headers }) => !!headers && 'user-agent' in headers && headers['user-agent'] === WEBHOOK_USER_AGENT,
+        ignoreOutgoingRequestHook: ({ headers }) =>
+          !!headers && 'user-agent' in headers && headers['user-agent'] === WEBHOOK_USER_AGENT,
       },
     }),
   ],

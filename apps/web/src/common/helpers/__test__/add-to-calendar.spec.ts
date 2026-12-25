@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { calendarFile, type CalendarEntry, googleCalendarLink } from '@/common/helpers/add-to-calendar';
+import {
+  calendarFile,
+  type CalendarEntry,
+  googleCalendarLink,
+} from '@/common/helpers/add-to-calendar';
 
 const entry: CalendarEntry = {
   id: '0190c2a8-7a31-7cc5-8f0e-6f1f0e4b8a11',
@@ -40,7 +44,9 @@ describe('the calendar file of an event', () => {
   });
 
   it('spans all days of an event of several, from its first start to its last end', () => {
-    expect(read(file({ endsAt: '2030-01-17T18:00:00.000Z' }))).toEqual(expect.arrayContaining(['DTSTART:20300115T143000Z', 'DTEND:20300117T180000Z']));
+    expect(read(file({ endsAt: '2030-01-17T18:00:00.000Z' }))).toEqual(
+      expect.arrayContaining(['DTSTART:20300115T143000Z', 'DTEND:20300117T180000Z']),
+    );
   });
 
   it('makes up no end when nobody has said one', () => {
@@ -51,11 +57,18 @@ describe('the calendar file of an event', () => {
 
   it('keeps the same UID when anything about the event changes, so that a second file takes the place of the first', () => {
     const uid = (text: string) => read(text).find((line) => line.startsWith('UID:'));
-    expect(uid(file({ name: 'Raga at Dusk', startsAt: '2030-01-16T14:30:00.000Z' }))).toBe(uid(file()));
+    expect(uid(file({ name: 'Raga at Dusk', startsAt: '2030-01-16T14:30:00.000Z' }))).toBe(
+      uid(file()),
+    );
   });
 
   it('lets nothing an organizer wrote end its line, or begin one of its own', () => {
-    const lines = read(file({ name: 'Tea; cake, and a \\ slash\r\nBEGIN:VALARM\u0007', address: 'Lane 1\nLane 2\rLane 3' }));
+    const lines = read(
+      file({
+        name: 'Tea; cake, and a \\ slash\r\nBEGIN:VALARM\u0007',
+        address: 'Lane 1\nLane 2\rLane 3',
+      }),
+    );
     expect(lines).toContain('SUMMARY:Tea\\; cake\\, and a \\\\ slash\\nBEGIN:VALARM');
     expect(lines).toContain('LOCATION:Rang Bhavan\\, Lane 1 Lane 2 Lane 3\\, Mumbai');
     expect(lines).not.toContain('BEGIN:VALARM');
@@ -91,10 +104,15 @@ describe('the link to Google Calendar', () => {
   });
 
   it('ends at its start when nobody has said an end, because Google asks for one', () => {
-    for (const unsaid of [{ endsAt: null }, { endIsGuess: true }]) expect(asked(unsaid)).toMatchObject({ dates: '20300115T143000Z/20300115T143000Z' });
+    for (const unsaid of [{ endsAt: null }, { endIsGuess: true }]) {
+      expect(asked(unsaid)).toMatchObject({ dates: '20300115T143000Z/20300115T143000Z' });
+    }
   });
 
   it('keeps signs in a name from becoming parts of the address', () => {
-    expect(asked({ name: 'Rock & Roll = fun? #1' })).toMatchObject({ text: 'Rock & Roll = fun? #1', action: 'TEMPLATE' });
+    expect(asked({ name: 'Rock & Roll = fun? #1' })).toMatchObject({
+      text: 'Rock & Roll = fun? #1',
+      action: 'TEMPLATE',
+    });
   });
 });

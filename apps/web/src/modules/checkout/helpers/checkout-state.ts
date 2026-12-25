@@ -2,35 +2,52 @@ import type { Checkout, CheckoutScreenProps, Hold, PaymentWindow } from '@/modul
 
 type CheckoutState = CheckoutScreenProps['state'];
 
-export function checkoutState(hold: Hold, checkout: Checkout | null, payment: PaymentWindow, isEventOff: boolean): CheckoutState {
+export const checkoutState = (
+  hold: Hold,
+  checkout: Checkout | null,
+  payment: PaymentWindow,
+  isEventOff: boolean,
+): CheckoutState => {
   const state = stateOf(hold, checkout, payment);
   // With free tickets nothing but the event itself says that they are taken back
   return isEventOff && (state === 'confirmed' || state === 'ready') ? 'cancelled' : state;
-}
+};
 
-function stateOf(hold: Hold, checkout: Checkout | null, payment: PaymentWindow): CheckoutState {
+const stateOf = (hold: Hold, checkout: Checkout | null, payment: PaymentWindow): CheckoutState => {
   switch (checkout?.status) {
     case 'completed':
       return 'confirmed';
     case 'refunding':
     case 'refunded':
       // A hold that was sold stays confirmed after a refund, so it cannot tell
-      return checkout.refunds.some(({ reason }) => reason === 'organizer_request' || reason === 'buyer_request') ? 'cancelled' : 'refunding';
+      return checkout.refunds.some(
+        ({ reason }) => reason === 'organizer_request' || reason === 'buyer_request',
+      )
+        ? 'cancelled'
+        : 'refunding';
     case 'expired':
     case 'opening':
     case 'awaiting_payment':
     case 'failed':
     case undefined:
-      if (hold.status === 'confirmed') return 'confirmed';
-      if (hold.status !== 'active') return 'expired';
+      if (hold.status === 'confirmed') {
+        return 'confirmed';
+      }
+      if (hold.status !== 'active') {
+        return 'expired';
+      }
       return WITH_WINDOW[payment];
   }
-}
+};
 
-const WITH_WINDOW = { closed: 'ready', open: 'paying', paid: 'confirming' } as const satisfies Record<PaymentWindow, CheckoutState>;
+const WITH_WINDOW = {
+  closed: 'ready',
+  open: 'paying',
+  paid: 'confirming',
+} as const satisfies Record<PaymentWindow, CheckoutState>;
 
 /** Whether the next answer is about to matter, so that it is asked for every two seconds. */
-export function isSettling(state: CheckoutState | null, secondsLeft: number): boolean {
+export const isSettling = (state: CheckoutState | null, secondsLeft: number): boolean => {
   switch (state) {
     case 'paying':
     case 'confirming':
@@ -44,10 +61,10 @@ export function isSettling(state: CheckoutState | null, secondsLeft: number): bo
     case null:
       return false;
   }
-}
+};
 
 /** Whether the server can still change what the page shows. A payment made just in time may arrive after expiry. */
-export function mayStillChange(state: CheckoutState): boolean {
+export const mayStillChange = (state: CheckoutState): boolean => {
   switch (state) {
     case 'ready':
     case 'paying':
@@ -59,4 +76,4 @@ export function mayStillChange(state: CheckoutState): boolean {
     case 'cancelled':
       return false;
   }
-}
+};
