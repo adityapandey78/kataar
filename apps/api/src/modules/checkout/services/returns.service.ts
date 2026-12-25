@@ -1,10 +1,11 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { AUDIT_ACTION, REFUND_REASON } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import { movesSince } from '@/common/db/event-moves.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { bookings, checkouts, events, holds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
@@ -25,24 +26,24 @@ export class ReturnsService {
   async giveBack(buyer: Buyer, bookingId: string): Promise<void> {
     const { orgId, userId } = buyer;
     const refund = await this.tenantDb.withTenant(orgId, async (tx) => {
-      const [order] = await tx
-        .select({
-          cancelledAt: bookings.cancelledAt,
-          checkoutId: checkouts.id,
-          totalMinor: bookings.totalMinor,
-          startsAt: events.startsAt,
-          eventCancelledAt: events.cancelledAt,
-          movedAt: movesSince(events.id, holds.id).lastAt.mapWith(events.startsAt),
-        })
-        .from(bookings)
-        .innerJoin(holds, eq(holds.id, bookings.holdId))
-        .innerJoin(events, eq(events.id, bookings.eventId))
-        .leftJoin(checkouts, isCheckoutOfBooking)
-        // Somebody else's order is not found, rather than forbidden
-        .where(and(eq(bookings.id, bookingId), eq(holds.buyerId, userId)));
-      if (!order) {
-        throw new NotFoundException('Order not found');
-      }
+      const order = firstOrNotFound(
+        await tx
+          .select({
+            cancelledAt: bookings.cancelledAt,
+            checkoutId: checkouts.id,
+            totalMinor: bookings.totalMinor,
+            startsAt: events.startsAt,
+            eventCancelledAt: events.cancelledAt,
+            movedAt: movesSince(events.id, holds.id).lastAt.mapWith(events.startsAt),
+          })
+          .from(bookings)
+          .innerJoin(holds, eq(holds.id, bookings.holdId))
+          .innerJoin(events, eq(events.id, bookings.eventId))
+          .leftJoin(checkouts, isCheckoutOfBooking)
+          // Somebody else's order is not found, rather than forbidden
+          .where(and(eq(bookings.id, bookingId), eq(holds.buyerId, userId))),
+        'Order',
+      );
       const { checkoutId, cancelledAt } = order;
       if (cancelledAt === null) {
         assertMayReturn(order, this.clock.now());

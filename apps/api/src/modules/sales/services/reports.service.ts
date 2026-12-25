@@ -3,6 +3,7 @@ import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import { PERMISSION, type Receipt, type SalesDay, type SalesReport } from '@kataar/shared';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, holds } from '@/common/db/schema/index.js';
+import { sumWhere } from '@/common/db/sum-where.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -109,9 +110,6 @@ const addUp = (parts: Counts[]): Counts => {
 const sumBy = (parts: Part[], key: (part: Part) => string): Part[] =>
   [...Map.groupBy(parts, key).values()].map((group) => ({ ...group[0]!, ...addUp(group) }));
 
-const total = (what: typeof ticketsInHold | typeof bookings.totalMinor, where = sql`true`) =>
-  sql<number>`coalesce(sum(${what}) filter (where ${where}), 0)`.mapWith(Number);
-
 const bookedByDay = (tx: Tx, { start, end }: Period, eventId?: string) => {
   const day = reportDay(bookings.createdAt);
   return tx
@@ -119,9 +117,9 @@ const bookedByDay = (tx: Tx, { start, end }: Period, eventId?: string) => {
       day,
       eventId: bookings.eventId,
       currency: bookings.currency,
-      tickets: total(ticketsInHold),
-      refundedTickets: total(ticketsInHold, sql`${bookings.cancelledAt} is not null`),
-      outsideMinor: total(bookings.totalMinor, soldOutside),
+      tickets: sumWhere(ticketsInHold),
+      refundedTickets: sumWhere(ticketsInHold, sql`${bookings.cancelledAt} is not null`),
+      outsideMinor: sumWhere(bookings.totalMinor, soldOutside),
     })
     .from(bookings)
     .innerJoin(holds, eq(holds.id, bookings.holdId))

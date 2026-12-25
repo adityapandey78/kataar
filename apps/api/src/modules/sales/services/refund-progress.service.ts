@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   and,
   asc,
@@ -21,6 +21,7 @@ import {
 } from '@kataar/shared';
 import { buyerIdentity } from '@/common/db/buyer-identity.js';
 import { otherEventsOfSeries } from '@/common/db/events-of-series.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { reference } from '@/common/db/reference.js';
 import { bookings, checkouts, events, holds } from '@/common/db/schema/index.js';
@@ -42,18 +43,18 @@ export class RefundProgressService {
   of(principal: Principal, eventId: string): Promise<EventCancellation> {
     assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [event] = await tx
-        .select({
-          id: events.id,
-          seriesId: events.seriesId,
-          isPass: events.isPass,
-          cancelledAt: events.cancelledAt,
-        })
-        .from(events)
-        .where(eq(events.id, eventId));
-      if (!event) {
-        throw new NotFoundException('Event not found');
-      }
+      const event = firstOrNotFound(
+        await tx
+          .select({
+            id: events.id,
+            seriesId: events.seriesId,
+            isPass: events.isPass,
+            cancelledAt: events.cancelledAt,
+          })
+          .from(events)
+          .where(eq(events.id, eventId)),
+        'Event',
+      );
       const { cancelledAt, seriesId, isPass } = event;
       return {
         cancelledAt,

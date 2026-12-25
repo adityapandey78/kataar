@@ -1,11 +1,12 @@
-import { NotFoundException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { HOLD_STATUS } from '@kataar/shared';
 import { oneRow } from '@/common/db/db.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { isSoldAndNotCancelled, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
+import { sumWhere } from '@/common/db/sum-where.js';
 import type { Tx } from '@/common/types/db.js';
 import type { BuyerRecord } from '@/modules/inventory/types/domain.js';
 
@@ -37,7 +38,7 @@ export const buyerRecord = async (
   return oneRow(
     await tx
       .select({
-        tickets: sql<number>`coalesce(sum(${ticketsInHold}) filter (where ${isSoldAndNotCancelled}), 0)::int`,
+        tickets: sumWhere(ticketsInHold, isSoldAndNotCancelled),
         boughtInTurn: sql<boolean>`coalesce(bool_or(${holds.status} = 'confirmed' and ${holds.admittedAt} = ${turn?.toISOString() ?? null}::timestamptz), false)`,
         unpaid: sql<number>`(count(*) filter (where ${holds.status} in ('released', 'expired') and ${holds.createdAt} > ${since.toISOString()}::timestamptz))::int`,
       })
@@ -69,24 +70,24 @@ export const eventSalesState = async (tx: Tx, eventId: string, holdId: string) =
   );
 
 export const lockHold = async (tx: Tx, holdId: string, buyerId: string | null) => {
-  const [hold] = await tx
-    .select({
-      eventId: holds.eventId,
-      buyerId: holds.buyerId,
-      status: holds.status,
-      admittedAt: holds.admittedAt,
-      expiresAt: holds.expiresAt,
-      totalMinor: holds.totalMinor,
-      bookingFeeMinor: holds.bookingFeeMinor,
-      currency: holds.currency,
-      seatIds: holds.seatIds,
-      checkoutId: holds.checkoutId,
-    })
-    .from(holds)
-    .where(ownHold(holdId, buyerId))
-    .for('update');
-  if (!hold) {
-    throw new NotFoundException('Hold not found');
-  }
+  const hold = firstOrNotFound(
+    await tx
+      .select({
+        eventId: holds.eventId,
+        buyerId: holds.buyerId,
+        status: holds.status,
+        admittedAt: holds.admittedAt,
+        expiresAt: holds.expiresAt,
+        totalMinor: holds.totalMinor,
+        bookingFeeMinor: holds.bookingFeeMinor,
+        currency: holds.currency,
+        seatIds: holds.seatIds,
+        checkoutId: holds.checkoutId,
+      })
+      .from(holds)
+      .where(ownHold(holdId, buyerId))
+      .for('update'),
+    'Hold',
+  );
   return hold;
 };

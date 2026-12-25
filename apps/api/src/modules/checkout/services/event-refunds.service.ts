@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
 import { AUDIT_ACTION, AUDIT_ACTOR_TYPE, PERMISSION, REFUND_STATUS } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
+import { assertEventExists } from '@/common/db/first-or-not-found.js';
 import { bookings, checkouts, events, holds, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
@@ -59,10 +60,7 @@ export class EventRefundsService {
     assertCan(principal, PERMISSION.ORDER_REFUND);
     const { orgId } = principal;
     const refused = await this.tenantDb.withTenant(orgId, async (tx) => {
-      const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
-      if (!event) {
-        throw new NotFoundException('Event not found');
-      }
+      await assertEventExists(tx, eventId);
       const [found] = await tx
         .select({ refused: count() })
         .from(refusedOf(tx, eventId).as('refused'));

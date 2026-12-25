@@ -20,6 +20,7 @@ import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { PERSON_KIND } from '@/common/constants/people.js';
 import { oneRow } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { greetingsOf, isGreetingOfPerson } from '@/common/db/greeting-of-person.js';
 import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import {
@@ -261,10 +262,10 @@ const eventColumns = {
 };
 
 const eventBy = async (tx: Tx, id: string) => {
-  const [event] = await tx.select(eventColumns).from(events).where(eq(events.id, id));
-  if (!event) {
-    throw new NotFoundException('Event not found');
-  }
+  const event = firstOrNotFound(
+    await tx.select(eventColumns).from(events).where(eq(events.id, id)),
+    'Event',
+  );
   return event;
 };
 
@@ -283,10 +284,7 @@ const lockedOnes = (tx: Tx, which: SQL | undefined) => {
 type Locked = Awaited<ReturnType<typeof lockedOnes>>[number];
 
 const locked = async (tx: Tx, id: string): Promise<Locked> => {
-  const [greeting] = await lockedOnes(tx, eq(eventGreetings.id, id));
-  if (!greeting) {
-    throw new NotFoundException('Greeting not found');
-  }
+  const greeting = firstOrNotFound(await lockedOnes(tx, eq(eventGreetings.id, id)), 'Greeting');
   return greeting;
 };
 

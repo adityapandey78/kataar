@@ -7,6 +7,7 @@ import {
   SECTION_KIND,
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
+import { assertEventExists } from '@/common/db/first-or-not-found.js';
 import {
   eventSeats,
   eventSections,
@@ -126,7 +127,7 @@ export class InventoryService {
   availability(orgId: string, eventId: string): Promise<EventAvailability> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      await assertEventVisible(tx, eventId);
+      await assertEventExists(tx, eventId);
       const reservedCounts = await tx
         .select({
           sectionId: eventSeats.sectionId,
@@ -244,7 +245,7 @@ export class InventoryService {
   seats(orgId: string, eventId: string, sectionId: string) {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      await assertEventVisible(tx, eventId);
+      await assertEventExists(tx, eventId);
       const rows = await tx
         .select({
           seatId: eventSeats.seatId,
@@ -281,11 +282,4 @@ const gaCounts = (tx: Tx, eventId: string) => {
     .from(gaBuckets)
     .where(eq(gaBuckets.eventId, eventId))
     .groupBy(gaBuckets.sectionId);
-};
-
-const assertEventVisible = async (tx: Tx, eventId: string): Promise<void> => {
-  const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
-  if (!event) {
-    throw new NotFoundException('Event not found');
-  }
 };

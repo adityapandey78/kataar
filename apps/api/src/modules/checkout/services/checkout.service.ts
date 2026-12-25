@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import {
   CHECKOUT_ERROR,
@@ -10,6 +10,7 @@ import {
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { checkouts, holds, paymentRoutes, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError, UpstreamError } from '@/common/errors/domain-error.js';
@@ -125,31 +126,31 @@ export class CheckoutService {
     buyerId: string | null = null,
   ): Promise<CheckoutView> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const [checkout] = await tx
-        .select({
-          id: checkouts.id,
-          holdId: checkouts.holdId,
-          provider: checkouts.provider,
-          status: checkouts.status,
-          amountMinor: checkouts.amountMinor,
-          currency: checkouts.currency,
-          clientParams: checkouts.clientParams,
-          bookingId: checkouts.bookingId,
-          failureReason: checkouts.failureReason,
-          createdAt: checkouts.createdAt,
-          expiresAt: holds.expiresAt,
-        })
-        .from(checkouts)
-        .innerJoin(holds, eq(holds.id, checkouts.holdId))
-        .where(
-          and(
-            eq(checkouts.id, checkoutId),
-            buyerId === null ? undefined : eq(holds.buyerId, buyerId),
+      const checkout = firstOrNotFound(
+        await tx
+          .select({
+            id: checkouts.id,
+            holdId: checkouts.holdId,
+            provider: checkouts.provider,
+            status: checkouts.status,
+            amountMinor: checkouts.amountMinor,
+            currency: checkouts.currency,
+            clientParams: checkouts.clientParams,
+            bookingId: checkouts.bookingId,
+            failureReason: checkouts.failureReason,
+            createdAt: checkouts.createdAt,
+            expiresAt: holds.expiresAt,
+          })
+          .from(checkouts)
+          .innerJoin(holds, eq(holds.id, checkouts.holdId))
+          .where(
+            and(
+              eq(checkouts.id, checkoutId),
+              buyerId === null ? undefined : eq(holds.buyerId, buyerId),
+            ),
           ),
-        );
-      if (!checkout) {
-        throw new NotFoundException('Checkout not found');
-      }
+        'Checkout',
+      );
       const refundList = await tx
         .select({
           id: refunds.id,

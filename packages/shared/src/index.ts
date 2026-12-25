@@ -72,6 +72,7 @@ export * from './helpers/event-types.ts';
 export * from './helpers/india-days.ts';
 export * from './helpers/listing-check.ts';
 export * from './helpers/payouts.ts';
+export * from './helpers/plural.ts';
 export * from './helpers/type-search.ts';
 export * from './helpers/values-of.ts';
 export * from './helpers/web-address.ts';

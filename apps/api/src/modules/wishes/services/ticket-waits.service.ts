@@ -5,6 +5,7 @@ import { MAX_TICKET_WAITS, WAIT_ERROR, WISH_ERROR } from '@kataar/shared';
 import { InFlightLoads } from '@/common/cache/in-flight-loads.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { vacanciesOf } from '@/common/db/free-places.js';
 import { isSoldAndNotCancelled } from '@/common/db/hold-size.js';
 import { bookings, events, holds, ticketWaits } from '@/common/db/schema/index.js';
@@ -52,12 +53,12 @@ export class TicketWaitsService {
       return;
     }
 
-    const [event] = await this.tenantDb.asPublic((tx) =>
-      tx.select({ orgId: events.orgId }).from(events).where(eq(events.id, eventId)),
+    const event = firstOrNotFound(
+      await this.tenantDb.asPublic((tx) =>
+        tx.select({ orgId: events.orgId }).from(events).where(eq(events.id, eventId)),
+      ),
+      'Event',
     );
-    if (!event) {
-      throw new NotFoundException('Event not found');
-    }
     const { orgId } = event;
     await this.botCheck.require(eventId, userId, check);
     const now = this.clock.now();

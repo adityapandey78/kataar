@@ -1,5 +1,5 @@
 import type { KeyObject } from 'node:crypto';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
 import { returnBy, TICKET_ERROR, type TicketCodes, type TicketView } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
@@ -7,6 +7,7 @@ import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import {
   bookings,
   checkouts,
@@ -109,17 +110,17 @@ export class TicketsService {
   /** The QR codes to show at the gate, for the ticket's owner. */
   codes(orgId: string, ownerId: string, ticketId: string): Promise<TicketCodes> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const [ticket] = await tx
-        .select({
-          eventId: tickets.eventId,
-          cancelledAt: sql<Date | null>`coalesce(${tickets.cancelledAt}, ${events.cancelledAt})`,
-        })
-        .from(tickets)
-        .innerJoin(events, eq(events.id, tickets.eventId))
-        .where(and(eq(tickets.id, ticketId), eq(tickets.ownerId, ownerId)));
-      if (!ticket) {
-        throw new NotFoundException('Ticket not found');
-      }
+      const ticket = firstOrNotFound(
+        await tx
+          .select({
+            eventId: tickets.eventId,
+            cancelledAt: sql<Date | null>`coalesce(${tickets.cancelledAt}, ${events.cancelledAt})`,
+          })
+          .from(tickets)
+          .innerJoin(events, eq(events.id, tickets.eventId))
+          .where(and(eq(tickets.id, ticketId), eq(tickets.ownerId, ownerId))),
+        'Ticket',
+      );
       if (ticket.cancelledAt !== null) {
         throw new ConflictError(TICKET_ERROR.CANCELLED, 'This ticket was cancelled');
       }

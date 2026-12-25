@@ -9,13 +9,13 @@ import {
   ticketBatches,
   ticketTypes,
 } from '@/common/db/schema/index.js';
+import { sumWhere } from '@/common/db/sum-where.js';
 import type { Tx } from '@/common/types/db.js';
 import { allowedChanges } from '@/modules/inventory/domain/batches.js';
 
 /** What each batch of an event has sold, also one without a number, which nothing counts while it sells. */
 export const batchSales = async (tx: Tx, eventId: string, now: Date): Promise<BatchSales[]> => {
-  const sumOf = (which: ReturnType<typeof sql>) =>
-    sql<number>`coalesce(sum(${holdBatches.quantity}) filter (where ${which}), 0)`.mapWith(Number);
+  const sumOf = (which: ReturnType<typeof sql>) => sumWhere(holdBatches.quantity, which);
   const found = await tx
     .select({
       batch: {

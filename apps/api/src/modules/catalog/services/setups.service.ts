@@ -13,6 +13,7 @@ import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import {
   events,
   eventSections,
@@ -113,13 +114,13 @@ export class SetupsService {
     eventId: string,
     which?: WhichDates,
   ): Promise<{ event: EventSetup; others: EventSetup[] }> {
-    const [found] = await tx
-      .select({ seriesId: events.seriesId, isPass: events.isPass })
-      .from(events)
-      .where(eq(events.id, eventId));
-    if (!found) {
-      throw new NotFoundException('Event not found');
-    }
+    const found = firstOrNotFound(
+      await tx
+        .select({ seriesId: events.seriesId, isPass: events.isPass })
+        .from(events)
+        .where(eq(events.id, eventId)),
+      'Event',
+    );
     const { seriesId } = found;
     if (seriesId !== null) {
       await lockSeries(tx, seriesId);
@@ -219,10 +220,7 @@ export class SetupsService {
   }
 
   async find(tx: Tx, eventId: string): Promise<EventSetup> {
-    const [event] = await this.findAll(tx, [eventId]);
-    if (!event) {
-      throw new NotFoundException('Event not found');
-    }
+    const event = firstOrNotFound(await this.findAll(tx, [eventId]), 'Event');
     return event;
   }
 

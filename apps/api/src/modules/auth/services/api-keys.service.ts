@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   type ApiKeyView,
@@ -11,6 +11,7 @@ import {
 import { AuditService } from '@/common/audit/audit.service.js';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { DB } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { apikey } from '@/common/db/schema/index.js';
 import type { Db } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -67,14 +68,14 @@ export class ApiKeysService {
 
   async revoke(principal: Principal, keyId: string, headers: Headers): Promise<void> {
     const user = this.assertKeyManager(principal);
-    const [key] = await this.db
-      .select({ name: apikey.name })
-      .from(apikey)
-      .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.orgId)))
-      .limit(1);
-    if (!key) {
-      throw new NotFoundException('API key not found');
-    }
+    const key = firstOrNotFound(
+      await this.db
+        .select({ name: apikey.name })
+        .from(apikey)
+        .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.orgId)))
+        .limit(1),
+      'API key',
+    );
 
     await this.auth.api.deleteApiKey({ body: { keyId }, headers });
     this.verifier.forgetAll();

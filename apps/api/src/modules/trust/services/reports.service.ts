@@ -1,5 +1,5 @@
 import { normalizeIP } from '@better-auth/core/utils/ip';
-import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { subHours } from 'date-fns';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
@@ -9,6 +9,7 @@ import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import type { ReportAnswer } from '@/common/constants/trust.js';
 import { oneRow } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { eventReports } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -90,12 +91,12 @@ export class ReportsService {
 
   /** Settles a report, and tells whoever wanted to hear. Its first answer stands. */
   async answer(reportId: string, answer: ReportAnswer, text: string | null): Promise<void> {
-    const [report] = await this.tenantDb.asOperator((tx) =>
-      tx.select().from(eventReports).where(eq(eventReports.id, reportId)),
+    const report = firstOrNotFound(
+      await this.tenantDb.asOperator((tx) =>
+        tx.select().from(eventReports).where(eq(eventReports.id, reportId)),
+      ),
+      'Report',
     );
-    if (!report) {
-      throw new NotFoundException('Report not found');
-    }
     const { orgId, eventId, email } = report;
     const now = this.clock.now();
     await this.tenantDb.withTenant(orgId, async (tx) => {

@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   AUDIT_ACTION,
@@ -16,6 +16,7 @@ import { SEAT_STATUS } from '@/common/constants/inventory.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { oneRow } from '@/common/db/db.js';
 import { datesChangedSincePurchase } from '@/common/db/events-of-series.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { bookings, eventSeats, gaBuckets, holds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
@@ -102,18 +103,18 @@ export class BookingsService {
         principal,
         hold.buyerId === null ? PERMISSION.SALE_OPERATE : PERMISSION.ORDER_REFUND,
       );
-      const [booking] = await tx
-        .select({
-          id: bookings.id,
-          amountMinor: bookings.totalMinor,
-          currency: bookings.currency,
-          paidBy: bookings.paidBy,
-        })
-        .from(bookings)
-        .where(eq(bookings.holdId, orderId));
-      if (!booking) {
-        throw new NotFoundException('Order not found');
-      }
+      const booking = firstOrNotFound(
+        await tx
+          .select({
+            id: bookings.id,
+            amountMinor: bookings.totalMinor,
+            currency: bookings.currency,
+            paidBy: bookings.paidBy,
+          })
+          .from(bookings)
+          .where(eq(bookings.holdId, orderId)),
+        'Order',
+      );
       assertNotPaidThroughKataar(hold);
       // Asked twice, it is cancelled once
       if (!(await this.cancelBooking(tx, booking.id))) {
@@ -157,21 +158,21 @@ export class BookingsService {
 
   /** Cancels a sold booking and puts its seats and places back on sale, once. False if it was already cancelled. */
   async cancelBooking(tx: Tx, bookingId: string): Promise<boolean> {
-    const [booking] = await tx
-      .select({
-        orgId: bookings.orgId,
-        eventId: bookings.eventId,
-        holdId: bookings.holdId,
-        cancelledAt: bookings.cancelledAt,
-        seatIds: holds.seatIds,
-      })
-      .from(bookings)
-      .innerJoin(holds, eq(holds.id, bookings.holdId))
-      .where(eq(bookings.id, bookingId))
-      .for('update', { of: bookings });
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
+    const booking = firstOrNotFound(
+      await tx
+        .select({
+          orgId: bookings.orgId,
+          eventId: bookings.eventId,
+          holdId: bookings.holdId,
+          cancelledAt: bookings.cancelledAt,
+          seatIds: holds.seatIds,
+        })
+        .from(bookings)
+        .innerJoin(holds, eq(holds.id, bookings.holdId))
+        .where(eq(bookings.id, bookingId))
+        .for('update', { of: bookings }),
+      'Booking',
+    );
     if (booking.cancelledAt !== null) {
       return false;
     }

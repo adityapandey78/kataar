@@ -1,10 +1,11 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { type FairnessReport, roomKeys } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
+import { assertEventExists } from '@/common/db/first-or-not-found.js';
 import { isSoldAndNotCancelled, ticketsInHold } from '@/common/db/hold-size.js';
-import { bookings, events, holds } from '@/common/db/schema/index.js';
+import { bookings, holds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
@@ -21,10 +22,7 @@ export class FairnessService {
   async report({ orgId }: Principal, eventId: string): Promise<FairnessReport> {
     // First of all, since the other two know nothing of organizations
     const byTickets = await this.tenantDb.forReport(orgId, async (tx) => {
-      const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
-      if (!event) {
-        throw new NotFoundException('Event not found');
-      }
+      await assertEventExists(tx, eventId);
       const buyers = tx
         .select({ tickets: sql<number>`sum(${ticketsInHold})::int`.as('tickets') })
         .from(holds)

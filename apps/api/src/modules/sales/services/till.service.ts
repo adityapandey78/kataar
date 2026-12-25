@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gte, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, lt, or, sql } from 'drizzle-orm';
 import { indiaDay, PERMISSION, type TillView } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
+import { sumWhere } from '@/common/db/sum-where.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -33,17 +34,15 @@ export class TillService {
       lt(bookings.cancelledAt, end),
       sql`(${events.cancelledAt} is null or ${bookings.cancelledAt} < ${events.cancelledAt})`,
     );
-    const sum = (what: SQL, when: SQL | undefined) =>
-      sql<number>`coalesce(sum(${what}) filter (where ${when}), 0)`.mapWith(Number);
     return this.tenantDb.forReport(principal.orgId, async (tx) => {
       const ways = await tx
         .select({
           paidBy: bookings.paidBy,
           currency: bookings.currency,
-          orders: sum(sql`1`, sold),
-          tickets: sum(ticketsInHold, sold),
-          soldMinor: sum(sql`${bookings.totalMinor}`, sold),
-          returnedMinor: sum(sql`${bookings.totalMinor}`, returned),
+          orders: sumWhere(sql`1`, sold),
+          tickets: sumWhere(ticketsInHold, sold),
+          soldMinor: sumWhere(sql`${bookings.totalMinor}`, sold),
+          returnedMinor: sumWhere(sql`${bookings.totalMinor}`, returned),
         })
         .from(bookings)
         .innerJoin(holds, eq(holds.id, bookings.holdId))

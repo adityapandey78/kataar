@@ -17,6 +17,7 @@ import {
   refunds,
   venues,
 } from '@/common/db/schema/index.js';
+import { sumWhere } from '@/common/db/sum-where.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Period } from '@/modules/sales/types/domain.js';
 
@@ -63,16 +64,13 @@ type Lines = Pick<ReturnType<typeof orderLedger>, 'account' | 'amountMinor' | 'k
 const credited = (
   { account, amountMinor }: Pick<Lines, 'account' | 'amountMinor'> | typeof ledgerLines,
   wanted: LedgerAccount,
-) =>
-  sql<number>`-coalesce(sum(${amountMinor}) filter (where ${account} = ${wanted}), 0)`.mapWith(
-    Number,
-  );
+) => sql<number>`-${sumWhere(amountMinor, sql`${account} = ${wanted}`)}`.mapWith(Number);
 const moved = (
   { kind, account, amountMinor }: Lines,
   wanted: JournalEntryKind,
   by: LedgerAccount,
 ) =>
-  sql<number>`abs(coalesce(sum(${amountMinor}) filter (where ${kind} = ${wanted} and ${account} = ${by}), 0))`.mapWith(
+  sql<number>`abs(${sumWhere(amountMinor, sql`${kind} = ${wanted} and ${account} = ${by}`)})`.mapWith(
     Number,
   );
 

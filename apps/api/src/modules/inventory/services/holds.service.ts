@@ -1,9 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { addSeconds } from 'date-fns';
 import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { HOLD_ERROR, HOLD_STATUS, type HoldView, PERMISSION } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { SEAT_STATUS } from '@/common/constants/inventory.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import {
   eventSeats,
   events,
@@ -187,23 +188,23 @@ export class HoldsService {
 
   get(buyer: Buyer, holdId: string): Promise<HoldView> {
     return this.tenantDb.withTenant(buyer.orgId, async (tx) => {
-      const [hold] = await tx
-        .select({
-          id: holds.id,
-          eventId: holds.eventId,
-          status: holds.status,
-          totalMinor: holds.totalMinor,
-          bookingFeeMinor: holds.bookingFeeMinor,
-          currency: holds.currency,
-          seatIds: holds.seatIds,
-          checkoutId: holds.checkoutId,
-          expiresAt: holds.expiresAt,
-        })
-        .from(holds)
-        .where(ownHold(holdId, buyer.userId));
-      if (!hold) {
-        throw new NotFoundException('Hold not found');
-      }
+      const hold = firstOrNotFound(
+        await tx
+          .select({
+            id: holds.id,
+            eventId: holds.eventId,
+            status: holds.status,
+            totalMinor: holds.totalMinor,
+            bookingFeeMinor: holds.bookingFeeMinor,
+            currency: holds.currency,
+            seatIds: holds.seatIds,
+            checkoutId: holds.checkoutId,
+            expiresAt: holds.expiresAt,
+          })
+          .from(holds)
+          .where(ownHold(holdId, buyer.userId)),
+        'Hold',
+      );
       const generalAdmission = quantitiesBySection(await gaItemsOf(tx, [holdId]));
       const seats = await tx
         .select({
@@ -470,23 +471,23 @@ export class HoldsService {
 }
 
 const findEventOnSale = async (tx: Tx, eventId: string) => {
-  const [event] = await tx
-    .select({
-      status: events.status,
-      startsAt: events.startsAt,
-      salesEndAt: events.salesEndAt,
-      holdTtlSeconds: events.holdTtlSeconds,
-      maxTicketsPerHold: events.maxTicketsPerHold,
-      maxTicketsPerPerson: events.maxTicketsPerPerson,
-      salesOpenAt: events.salesOpenAt,
-      waitingRoom: events.waitingRoom,
-      hasBatches: sql<boolean>`exists (select 1 from ticket_batches batch where batch.event_id = events.id)`,
-    })
-    .from(events)
-    .where(eq(events.id, eventId));
-  if (!event) {
-    throw new NotFoundException('Event not found');
-  }
+  const event = firstOrNotFound(
+    await tx
+      .select({
+        status: events.status,
+        startsAt: events.startsAt,
+        salesEndAt: events.salesEndAt,
+        holdTtlSeconds: events.holdTtlSeconds,
+        maxTicketsPerHold: events.maxTicketsPerHold,
+        maxTicketsPerPerson: events.maxTicketsPerPerson,
+        salesOpenAt: events.salesOpenAt,
+        waitingRoom: events.waitingRoom,
+        hasBatches: sql<boolean>`exists (select 1 from ticket_batches batch where batch.event_id = events.id)`,
+      })
+      .from(events)
+      .where(eq(events.id, eventId)),
+    'Event',
+  );
   assertEventOnSale(event.status);
   return event;
 };

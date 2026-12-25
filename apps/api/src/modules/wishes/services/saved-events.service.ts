@@ -1,8 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { MAX_SAVED_EVENTS, WISH_ERROR } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { isOver } from '@/common/db/event-times.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { events, savedEvents } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
@@ -21,15 +22,15 @@ export class SavedEventsService {
 
   async save(userId: string, eventId: string): Promise<void> {
     const now = this.clock.now();
-    const [event] = await this.tenantDb.asPublic((tx) =>
-      tx
-        .select({ isOver: isOver(now) })
-        .from(events)
-        .where(eq(events.id, eventId)),
+    const event = firstOrNotFound(
+      await this.tenantDb.asPublic((tx) =>
+        tx
+          .select({ isOver: isOver(now) })
+          .from(events)
+          .where(eq(events.id, eventId)),
+      ),
+      'Event',
     );
-    if (!event) {
-      throw new NotFoundException('Event not found');
-    }
     if (event.isOver) {
       throw new ConflictError(
         WISH_ERROR.OVER,

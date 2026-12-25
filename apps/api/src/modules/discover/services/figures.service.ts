@@ -5,6 +5,7 @@ import { CLOCK } from '@/common/clock/clock.js';
 import { DB } from '@/common/db/db.js';
 import { isSoldAndNotCancelled, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds, organization, venues } from '@/common/db/schema/index.js';
+import { sumWhere } from '@/common/db/sum-where.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Db } from '@/common/types/db.js';
@@ -74,11 +75,8 @@ export class FiguresService {
       const [theirs] = await this.tenantDb.withTenant(id, (tx) =>
         tx
           .select({
-            sold: sql<number>`coalesce(sum(${ticketsInHold}), 0)`.mapWith(Number),
-            fromExplore:
-              sql<number>`coalesce(sum(${ticketsInHold}) filter (where ${holds.fromExplore}), 0)`.mapWith(
-                Number,
-              ),
+            sold: sumWhere(ticketsInHold),
+            fromExplore: sumWhere(ticketsInHold, sql`${holds.fromExplore}`),
           })
           .from(holds)
           .innerJoin(bookings, eq(bookings.holdId, holds.id))

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   AUDIT_ACTION,
@@ -13,6 +13,7 @@ import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { coordinatesOf, pointColumns } from '@/common/db/coordinates.js';
 import { oneRow } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { venueGates, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
@@ -253,23 +254,23 @@ const lockVenue = async (tx: Tx, venueId: string): Promise<VenueDetails> => {
 
 /** Reads a venue inside the caller's tenant transaction; row-level security hides other organizations' venues. */
 export const findVenue = async (tx: Tx, venueId: string) => {
-  const [venue] = await tx
-    .select({
-      id: venues.id,
-      name: venues.name,
-      city: venues.city,
-      address: venues.address,
-      coordinates: coordinatesOf(venues),
-      timezone: venues.timezone,
-      capacity: venues.capacity,
-      stage: venues.stage,
-      createdAt: venues.createdAt,
-    })
-    .from(venues)
-    .where(eq(venues.id, venueId));
-  if (!venue) {
-    throw new NotFoundException('Venue not found');
-  }
+  const venue = firstOrNotFound(
+    await tx
+      .select({
+        id: venues.id,
+        name: venues.name,
+        city: venues.city,
+        address: venues.address,
+        coordinates: coordinatesOf(venues),
+        timezone: venues.timezone,
+        capacity: venues.capacity,
+        stage: venues.stage,
+        createdAt: venues.createdAt,
+      })
+      .from(venues)
+      .where(eq(venues.id, venueId)),
+    'Venue',
+  );
 
   const sections = await tx
     .select({

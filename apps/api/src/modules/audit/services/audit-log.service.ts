@@ -14,6 +14,7 @@ import {
 } from '@kataar/shared';
 import { apikey, auditEvents, checkouts, events, user, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { toPage } from '@/common/db/to-page.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { type AuditQueryDto, SYSTEM } from '@/modules/audit/dto/audit-query.dto.js';
@@ -49,10 +50,10 @@ export class AuditLogService {
         )
         .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
         .limit(limit + 1);
-      const rows = found.slice(0, limit);
+      const { page, nextCursor } = toPage(found, limit);
       return {
-        data: await named(tx, rows),
-        nextCursor: found.length > limit ? (rows.at(-1)?.id ?? null) : null,
+        data: await named(tx, page),
+        nextCursor,
       };
     });
   }

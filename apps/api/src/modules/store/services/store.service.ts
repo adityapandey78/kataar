@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, isNotNull, isNull, ne, not, type SQL, sql } from 'drizzle-orm';
 import {
   toBuyerPrice,
@@ -17,6 +17,7 @@ import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { greetingsOf, isGreetingOfPerson } from '@/common/db/greeting-of-person.js';
 import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import {
@@ -70,28 +71,28 @@ export class StoreService {
   ) {}
 
   async find(slug: string): Promise<Store> {
-    const [store] = await this.db
-      .select({ orgId: organization.id, name: organization.name, slug: organization.slug })
-      .from(organization)
-      .where(eq(organization.slug, slug));
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
+    const store = firstOrNotFound(
+      await this.db
+        .select({ orgId: organization.id, name: organization.name, slug: organization.slug })
+        .from(organization)
+        .where(eq(organization.slug, slug)),
+      'Store',
+    );
     return store;
   }
 
   /** The organization behind a published event of this store. Drafts and other stores' events are not found. */
   async orgOfEvent(slug: string, eventId: string): Promise<string> {
     const { orgId } = await this.find(slug);
-    const [event] = await this.tenantDb.withTenant(orgId, (tx) =>
-      tx
-        .select({ id: events.id })
-        .from(events)
-        .where(and(eq(events.id, eventId), isPublished)),
+    firstOrNotFound(
+      await this.tenantDb.withTenant(orgId, (tx) =>
+        tx
+          .select({ id: events.id })
+          .from(events)
+          .where(and(eq(events.id, eventId), isPublished)),
+      ),
+      'Event',
     );
-    if (!event) {
-      throw new NotFoundException('Event not found');
-    }
     return orgId;
   }
 
@@ -141,16 +142,16 @@ export class StoreService {
 
   private async datesOf(orgId: string, seriesId: string): Promise<Omit<SeriesDates, 'now'>> {
     const now = this.clock.now();
-    const [known] = await this.tenantDb.withTenant(orgId, (tx) =>
-      tx
-        .select({ id: events.id })
-        .from(events)
-        .where(and(eq(events.seriesId, seriesId), isPublished))
-        .limit(1),
+    firstOrNotFound(
+      await this.tenantDb.withTenant(orgId, (tx) =>
+        tx
+          .select({ id: events.id })
+          .from(events)
+          .where(and(eq(events.seriesId, seriesId), isPublished))
+          .limit(1),
+      ),
+      'Series',
     );
-    if (!known) {
-      throw new NotFoundException('Series not found');
-    }
     const all = (await this.coming(orgId, now, eq(events.seriesId, seriesId))).map(
       ({ id, name, startsAt, endsAt, status, cancelled, salesOpenAt, left, cheapest, isPass }) => ({
         date: { id, startsAt, endsAt, status, cancelled, salesOpenAt, left },
@@ -229,51 +230,51 @@ export class StoreService {
   event(orgId: string, eventId: string): Promise<EventDetails> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const [found] = await tx
-        .select({
-          id: events.id,
-          seriesId: events.seriesId,
-          isPass: events.isPass,
-          venueId: events.venueId,
-          name: events.name,
-          poster: posterOf(events),
-          video: videoOf(events),
-          startsAt: events.startsAt,
-          endsAt: events.endsAt,
-          endIsGuess: events.endIsGuess,
-          status: publicStatus(now),
-          stopped: sql<boolean>`${events.stoppedBecause} is not null`,
-          cancelled: isCancelled,
-          doorsAt: events.doorsAt,
-          description: events.description,
-          minAge: events.minAge,
-          languages: events.languages,
-          terms: events.terms,
-          ...visitOf(events),
-          category: events.category,
-          type: events.type,
-          maxTicketsPerHold: events.maxTicketsPerHold,
-          maxTicketsPerPerson: events.maxTicketsPerPerson,
-          salesOpenAt: openingAhead(now),
-          nextTicketsAt: nextTicketsAt(now),
-          waitingRoom: events.waitingRoom,
-          venue: {
-            name: venues.name,
-            city: venues.city,
-            timezone: venues.timezone,
-            address: venues.address,
-            coordinates: coordinatesOf(venues),
-          },
-          seller: profileFields,
-        })
-        .from(events)
-        .innerJoin(venues, eq(venues.id, events.venueId))
-        .leftJoin(organizerProfiles, eq(organizerProfiles.orgId, events.orgId))
-        .leftJoin(mediaFiles, isItsVideo)
-        .where(and(eq(events.id, eventId), isPublished));
-      if (!found) {
-        throw new NotFoundException('Event not found');
-      }
+      const found = firstOrNotFound(
+        await tx
+          .select({
+            id: events.id,
+            seriesId: events.seriesId,
+            isPass: events.isPass,
+            venueId: events.venueId,
+            name: events.name,
+            poster: posterOf(events),
+            video: videoOf(events),
+            startsAt: events.startsAt,
+            endsAt: events.endsAt,
+            endIsGuess: events.endIsGuess,
+            status: publicStatus(now),
+            stopped: sql<boolean>`${events.stoppedBecause} is not null`,
+            cancelled: isCancelled,
+            doorsAt: events.doorsAt,
+            description: events.description,
+            minAge: events.minAge,
+            languages: events.languages,
+            terms: events.terms,
+            ...visitOf(events),
+            category: events.category,
+            type: events.type,
+            maxTicketsPerHold: events.maxTicketsPerHold,
+            maxTicketsPerPerson: events.maxTicketsPerPerson,
+            salesOpenAt: openingAhead(now),
+            nextTicketsAt: nextTicketsAt(now),
+            waitingRoom: events.waitingRoom,
+            venue: {
+              name: venues.name,
+              city: venues.city,
+              timezone: venues.timezone,
+              address: venues.address,
+              coordinates: coordinatesOf(venues),
+            },
+            seller: profileFields,
+          })
+          .from(events)
+          .innerJoin(venues, eq(venues.id, events.venueId))
+          .leftJoin(organizerProfiles, eq(organizerProfiles.orgId, events.orgId))
+          .leftJoin(mediaFiles, isItsVideo)
+          .where(and(eq(events.id, eventId), isPublished)),
+        'Event',
+      );
       const { venueId, ...event } = found;
 
       const gates = await tx

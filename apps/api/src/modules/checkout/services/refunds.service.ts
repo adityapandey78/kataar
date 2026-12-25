@@ -1,5 +1,5 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   AUDIT_ACTION,
@@ -16,6 +16,7 @@ import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { JOURNAL_ENTRY_KIND } from '@/common/constants/ledger.js';
 import { oneRow } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { bookings, checkouts, paymentRoutes, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
@@ -118,21 +119,21 @@ export class RefundsService {
     checkoutId: string,
     { reason = REFUND_REASON.ORGANIZER_REQUEST, ...by }: RefundRequestedBy,
   ): Promise<RefundOrder | null> {
-    const [checkout] = await tx
-      .select({
-        status: checkouts.status,
-        provider: checkouts.provider,
-        providerPaymentId: checkouts.providerPaymentId,
-        amountMinor: checkouts.amountMinor,
-        currency: checkouts.currency,
-        bookingId: checkouts.bookingId,
-      })
-      .from(checkouts)
-      .where(eq(checkouts.id, checkoutId))
-      .for('update');
-    if (!checkout) {
-      throw new NotFoundException('Checkout not found');
-    }
+    const checkout = firstOrNotFound(
+      await tx
+        .select({
+          status: checkouts.status,
+          provider: checkouts.provider,
+          providerPaymentId: checkouts.providerPaymentId,
+          amountMinor: checkouts.amountMinor,
+          currency: checkouts.currency,
+          bookingId: checkouts.bookingId,
+        })
+        .from(checkouts)
+        .where(eq(checkouts.id, checkoutId))
+        .for('update'),
+      'Checkout',
+    );
     if (checkout.providerPaymentId === null) {
       throw new ConflictError(
         CHECKOUT_ERROR.NOT_REFUNDABLE,
@@ -196,24 +197,24 @@ export class RefundsService {
     actor: AuditActor,
   ): Promise<{ order: RefundOrder; isPending: boolean }> {
     const { status, ...refund } = await this.tenantDb.withTenant(orgId, async (tx) => {
-      const [found] = await tx
-        .select({
-          status: refunds.status,
-          checkoutId: refunds.checkoutId,
-          provider: checkouts.provider,
-          providerPaymentId: refunds.providerPaymentId,
-          amountMinor: refunds.amountMinor,
-          currency: refunds.currency,
-          reason: refunds.reason,
-          attempt: refunds.attempt,
-        })
-        .from(refunds)
-        .innerJoin(checkouts, eq(checkouts.id, refunds.checkoutId))
-        .where(eq(refunds.id, refundId))
-        .for('update', { of: refunds });
-      if (!found) {
-        throw new NotFoundException('Refund not found');
-      }
+      const found = firstOrNotFound(
+        await tx
+          .select({
+            status: refunds.status,
+            checkoutId: refunds.checkoutId,
+            provider: checkouts.provider,
+            providerPaymentId: refunds.providerPaymentId,
+            amountMinor: refunds.amountMinor,
+            currency: refunds.currency,
+            reason: refunds.reason,
+            attempt: refunds.attempt,
+          })
+          .from(refunds)
+          .innerJoin(checkouts, eq(checkouts.id, refunds.checkoutId))
+          .where(eq(refunds.id, refundId))
+          .for('update', { of: refunds }),
+        'Refund',
+      );
       if (found.status !== REFUND_STATUS.FAILED) {
         return found;
       }

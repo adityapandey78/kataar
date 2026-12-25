@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, count, desc, eq, lt, or } from 'drizzle-orm';
 import {
   DELIVERY_STATE,
@@ -13,8 +13,10 @@ import {
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { webhookDeliveries, webhookEndpoints } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { toPage } from '@/common/db/to-page.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
@@ -52,10 +54,10 @@ export class DeliveriesService {
         )
         .orderBy(desc(webhookDeliveries.id))
         .limit(limit + 1);
-      const shown = rows.slice(0, limit);
+      const { page, nextCursor } = toPage(rows, limit);
       return {
-        data: shown.map(view),
-        nextCursor: rows.length > limit ? (shown.at(-1)?.id ?? null) : null,
+        data: page.map(view),
+        nextCursor,
       };
     });
   }
@@ -87,15 +89,15 @@ export class DeliveriesService {
     deliveryId: string,
   ): Promise<WebhookDelivery> {
     return this.send(principal, endpointId, async (tx) => {
-      const [before] = await tx
-        .select()
-        .from(webhookDeliveries)
-        .where(
-          and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.endpointId, endpointId)),
-        );
-      if (!before) {
-        throw new NotFoundException('Delivery not found');
-      }
+      const before = firstOrNotFound(
+        await tx
+          .select()
+          .from(webhookDeliveries)
+          .where(
+            and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.endpointId, endpointId)),
+          ),
+        'Delivery',
+      );
       if (before.state === DELIVERY_STATE.WAITING) {
         throw new ConflictError(WEBHOOK_ERROR.STILL_SENDING, 'This one is still being sent');
       }
@@ -153,14 +155,10 @@ export class DeliveriesService {
 
 /** Locked, so nobody turns the address off halfway. */
 const findEndpoint = async (tx: Tx, id: string, lock: 'share' | 'update' = 'share') => {
-  const [endpoint] = await tx
-    .select()
-    .from(webhookEndpoints)
-    .where(eq(webhookEndpoints.id, id))
-    .for(lock);
-  if (!endpoint) {
-    throw new NotFoundException('Webhook address not found');
-  }
+  const endpoint = firstOrNotFound(
+    await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, id)).for(lock),
+    'Webhook address',
+  );
   return endpoint;
 };
 

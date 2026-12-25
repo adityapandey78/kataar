@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { subHours } from 'date-fns';
 import { and, asc, desc, eq, inArray, ne, not, type SQL, sql, sum } from 'drizzle-orm';
 import {
@@ -22,6 +22,7 @@ import { CLOCK } from '@/common/clock/clock.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
+import { assertEventExists, firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { isSoldAndNotCancelled, ticketsInHold, isActiveHold } from '@/common/db/hold-size.js';
 import {
   bookings,
@@ -39,7 +40,9 @@ import {
   venueSections,
   visitOf,
 } from '@/common/db/schema/index.js';
+import { sumWhere } from '@/common/db/sum-where.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { toPage } from '@/common/db/to-page.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
@@ -74,11 +77,11 @@ export class ShowsService {
       const found = await (group
         ? seriesRows(tx, which, nearest, after, orderBy, limit + 1)
         : showRows(tx, and(which, after), orderBy, limit + 1));
-      const page = found.slice(0, limit);
+      const { page, nextCursor } = toPage(found, limit);
       return {
         now,
         shows: await this.withSales(tx, page, now, isAllowed(principal, PERMISSION.ORDER_READ)),
-        nextCursor: found.length > limit ? (page.at(-1)?.id ?? null) : null,
+        nextCursor,
       };
     });
   }
@@ -110,13 +113,13 @@ export class ShowsService {
   dates(principal: Principal, eventId: string): Promise<ShowDates> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [event] = await tx
-        .select({ id: events.id, seriesId: events.seriesId })
-        .from(events)
-        .where(eq(events.id, eventId));
-      if (!event) {
-        throw new NotFoundException('Event not found');
-      }
+      const event = firstOrNotFound(
+        await tx
+          .select({ id: events.id, seriesId: events.seriesId })
+          .from(events)
+          .where(eq(events.id, eventId)),
+        'Event',
+      );
       // The latest of them, so that what is still to come is never cut off
       const found = await showRows(
         tx,
@@ -141,10 +144,7 @@ export class ShowsService {
     const seesMoney = isAllowed(principal, PERMISSION.ORDER_READ);
     const sales = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
-      const [show] = await this.withSales(tx, found, now, seesMoney);
-      if (!show) {
-        throw new NotFoundException('Event not found');
-      }
+      const show = firstOrNotFound(await this.withSales(tx, found, now, seesMoney), 'Event');
       const {
         doorsAt,
         endIsGuess,
@@ -213,12 +213,7 @@ export class ShowsService {
 
   /** Where people find it at this moment. */
   async onExplore(principal: Principal, eventId: string): Promise<ExplorePlace | null> {
-    const [ours] = await this.tenantDb.withTenant(principal.orgId, (tx) =>
-      tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)),
-    );
-    if (!ours) {
-      throw new NotFoundException('Event not found');
-    }
+    await this.tenantDb.withTenant(principal.orgId, (tx) => assertEventExists(tx, eventId));
     return this.standing.of(eventId);
   }
 
@@ -250,13 +245,13 @@ export class ShowsService {
     const counts = await tx
       .select({
         eventId: holds.eventId,
-        sold: total(ticketsInHold, isSoldAndNotCancelled),
-        held: total(ticketsInHold, isActiveHold(now)),
-        soldLastHour: total(
+        sold: sumWhere(ticketsInHold, isSoldAndNotCancelled),
+        held: sumWhere(ticketsInHold, isActiveHold(now)),
+        soldLastHour: sumWhere(
           ticketsInHold,
           sql`${isSoldAndNotCancelled} and ${bookings.createdAt} > ${hourAgo}::timestamptz`,
         ),
-        grossMinor: total(sql`${bookings.totalMinor}`, isSoldAndNotCancelled),
+        grossMinor: sumWhere(sql`${bookings.totalMinor}`, isSoldAndNotCancelled),
       })
       .from(holds)
       .leftJoin(bookings, eq(bookings.holdId, holds.id))
@@ -407,16 +402,13 @@ const rowsOf = (tx: Tx, ids: SQL<string[]> | SQL.Aliased<string[]>) =>
 const soldFromExplore = async (tx: Tx, eventId: string): Promise<number> => {
   const [found] = await tx
     .select({
-      tickets: total(ticketsInHold, sql`${isSoldAndNotCancelled} and ${holds.fromExplore}`),
+      tickets: sumWhere(ticketsInHold, sql`${isSoldAndNotCancelled} and ${holds.fromExplore}`),
     })
     .from(holds)
     .leftJoin(bookings, eq(bookings.holdId, holds.id))
     .where(eq(holds.eventId, eventId));
   return found?.tickets ?? 0;
 };
-
-const total = (size: SQL, where: SQL) =>
-  sql<number>`coalesce(sum(${size}) filter (where ${where}), 0)`.mapWith(Number);
 
 const sectionSales = async (tx: Tx, eventId: string, now: Date): Promise<SectionSales[]> => {
   const sections = await tx

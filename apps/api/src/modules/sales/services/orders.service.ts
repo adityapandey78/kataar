@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   and,
   asc,
@@ -25,6 +25,7 @@ import {
   REFUND_STATUS,
 } from '@kataar/shared';
 import { isCancelled } from '@/common/db/event-times.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { reference } from '@/common/db/reference.js';
 import {
   bookings,
@@ -41,6 +42,7 @@ import {
   venueSections,
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { toPage } from '@/common/db/to-page.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
@@ -76,23 +78,22 @@ export class OrdersService {
         where: matching(tx, filters),
         limit: limit + 1,
       });
-      const orders = rows
-        .slice(0, limit)
-        .map(
-          ({ checkoutId: _checkoutId, providerPaymentId: _paymentId, venue: _venue, ...order }) =>
-            order,
-        );
-      return { orders, nextCursor: rows.length > limit ? (orders.at(-1)?.id ?? null) : null };
+      const { page, nextCursor } = toPage(rows, limit);
+      const orders = page.map(
+        ({ checkoutId: _checkoutId, providerPaymentId: _paymentId, venue: _venue, ...order }) =>
+          order,
+      );
+      return { orders, nextCursor };
     });
   }
 
   get(principal: Principal, orderId: string): Promise<OrderView> {
     assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [found] = await orderRows(tx, { where: eq(holds.id, orderId), limit: 1 });
-      if (!found) {
-        throw new NotFoundException('Order not found');
-      }
+      const found = firstOrNotFound(
+        await orderRows(tx, { where: eq(holds.id, orderId), limit: 1 }),
+        'Order',
+      );
       const { providerPaymentId, ...order } = found;
       const { checkoutId, provider } = order;
       return {
