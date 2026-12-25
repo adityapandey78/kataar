@@ -84,6 +84,7 @@ describe('discovering events (e2e)', () => {
       cheapest: { priceMinor: 50_000, currency: 'INR' },
       store: { name: 'lantern org', slug: expect.any(String) },
       left: 'many',
+      series: null,
     });
   });
 
@@ -458,7 +459,8 @@ describe('discovering events (e2e)', () => {
     const times = asked.mock.calls.length;
     asked.mockRestore();
 
-    expect(times).toBe(1);
+    // The list, and what is counted beside it
+    expect(times).toBe(2);
     for (const answer of answers) expect(answer).toEqual(answers[0]);
 
     await show(first, 'Newcomer', place, 0);

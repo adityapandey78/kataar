@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import type { ExploreAnswer, FairnessReport, ShowList, ShowSales } from '@kataar/shared';
+import type { ExploreAnswer, FairnessReport, ShowDates, ShowList, ShowSales } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -25,6 +25,11 @@ export class ShowsController {
   @Get(':id/sales')
   sales(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<ShowSales> {
     return this.shows.sales(principal, id);
+  }
+
+  @Get(':id/dates')
+  dates(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<ShowDates> {
+    return this.shows.dates(principal, id);
   }
 
   /** Why Explore does not show it stands with the event (`explore`). */

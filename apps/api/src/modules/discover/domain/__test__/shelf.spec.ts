@@ -3,7 +3,7 @@ import { type Candidate, onShelf } from '@/modules/discover/domain/shelf.js';
 
 let made = 0;
 /** One that has everything, each by an organizer of its own and an hour after the one before. */
-const event = (id: string, more: Partial<Candidate> = {}): Candidate => ({ id, orgId: `org-${++made}`, startsAt: new Date(made * 3_600_000), hasPlaces: true, isComplete: true, ...more });
+const event = (id: string, more: Partial<Candidate> = {}): Candidate => ({ id, seriesId: null, orgId: `org-${++made}`, startsAt: new Date(made * 3_600_000), hasPlaces: true, isComplete: true, ...more });
 const ids = (events: Candidate[]) => events.map(({ id }) => id);
 const shelf = { most: 5, choosy: false };
 
@@ -23,6 +23,11 @@ describe('who stands on a shelf', () => {
   it('is at most two events of one organizer', () => {
     const same = { orgId: 'busy' };
     expect(ids(onShelf([event('a', same), event('b', same), event('c', same), event('d'), event('e')], shelf))).toEqual(['a', 'b', 'd', 'e']);
+  });
+
+  it('is one date of a series, and not Saturday and Sunday of the same', () => {
+    const both = { seriesId: 'camp' };
+    expect(ids(onShelf([event('sat', both), event('sun', both), event('a'), event('b'), event('c')], shelf))).toEqual(['sat', 'a', 'b', 'c']);
   });
 
   it('is first who has a poster, a description and an address, and in a large city nobody else', () => {

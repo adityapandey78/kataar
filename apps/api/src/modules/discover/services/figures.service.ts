@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import { listingCheck } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { stands, ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { listed } from '@/modules/discover/helpers/listed.js';
+import { countOfSeries, listed, nthOfSeries } from '@/modules/discover/helpers/listed.js';
 import { type SearchReport, SearchTally } from '@/modules/discover/services/search-tally.js';
 
 const TOLD = 25;
@@ -46,23 +46,26 @@ export class FiguresService {
           endIsSaid: sql<boolean>`${events.endsAt} is not null and not ${events.endIsGuess}`,
           ageIsSaid: sql<boolean>`${events.minAge} is not null or ${events.allAges}`,
           languages: events.languages,
+          nth: nthOfSeries(),
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .where(listed(now));
       const own = await tx
-        .select({ word: sql<string>`min(${events.suggestedType})`, events: count() })
+        .select({ word: sql<string>`min(${events.suggestedType})`, events: countOfSeries })
         .from(events)
         .where(and(isNotNull(events.suggestedType), gte(events.publishedAt, moment)))
         .groupBy(sql`lower(${events.suggestedType})`)
-        .orderBy(desc(count()), sql`min(${events.suggestedType})`)
+        .orderBy(desc(countOfSeries), sql`min(${events.suggestedType})`)
         .limit(TOLD);
       return { found: rows, words: own };
     });
+    // A series is typed once, so it is one listing
+    const listings = found.filter(({ nth }) => Number(nth) === 1);
     return {
       ...(await this.sold(moment)),
       searches: await this.tally.since(moment),
-      listings: { listed: found.length, whole: found.filter((facts) => listingCheck(facts).every(({ isDone }) => isDone)).length },
+      listings: { listed: listings.length, whole: listings.filter((facts) => listingCheck(facts).every(({ isDone }) => isDone)).length },
       words,
     };
   }

@@ -6,6 +6,11 @@ export class ShowsQueryDto extends PageDto {
   @IsOptional()
   @IsIn(SHOW_LISTS)
   when: ShowListName = 'upcoming';
+
+  /** One row for all dates of a series that are on this list. Left out: one for each date. */
+  @IsOptional()
+  @IsIn(['series'])
+  group?: 'series';
 }
 
 export class OrdersQueryDto extends PageDto {

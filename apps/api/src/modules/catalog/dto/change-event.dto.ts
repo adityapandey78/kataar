@@ -1,8 +1,25 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf } from 'class-validator';
-import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SUGGESTED_TYPE, MAX_TERMS, MIN_AGE } from '@kataar/shared';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
-import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
+
+export class WhichDatesDto {
+  /** The same for every date of the series that is still to come and that it fits. Left out: this one alone. */
+  @IsOptional()
+  @IsIn(['coming'])
+  dates?: 'coming';
+}
+
+export class AddDatesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_SERIES_DATES - 1)
+  @ValidateNested({ each: true })
+  @Type(() => EventDateDto)
+  dates!: EventDateDto[];
+}
 
 export class PublishEventDto {
   /** The `version` of the event as it was seen. Left out: whatever is saved now. */
@@ -87,7 +104,7 @@ export class ChangeOpeningDto {
   waitingRoom!: boolean;
 }
 
-export class ChangeEventDto extends CreateEventDto {
+export class ChangeEventDto extends EventDto {
   /** The `version` of the event that is replaced. Left out: whatever is saved now. */
   @IsOptional()
   @IsString()

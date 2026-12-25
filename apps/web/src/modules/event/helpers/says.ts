@@ -1,4 +1,4 @@
-import { eventDate, plural } from '@/common/helpers/format';
+import { eventDate, formatDay, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import type { Message } from '@/common/helpers/toast';
 import { ApiError, isUnanswered, messageOf } from '@/common/services/api';
@@ -13,6 +13,12 @@ const TOO_LATE: ReadonlySet<string | null> = new Set(['hold.seats_unavailable', 
 const hasMost = ({ code, details }: ApiError): boolean => code === 'hold.person_limit' && details.left === 0;
 /** Whoever has the most is led to their tickets, and never asked to try again. */
 const seeTickets = (words: string): Message => ({ words, mark: 'note', way: { words: 'My tickets', go: '/tickets' } });
+
+/** Another date of the series did not come, so the page is still about this one. */
+export const dateSays = ({ startsAt, venue }: Pick<EventDetails, 'startsAt' | 'venue'>): Pick<Says, 'failed'> & Required<Pick<Says, 'unsure'>> => {
+  const words = `That date did not load. This is still ${formatDay(startsAt, venue.timezone)}`;
+  return { failed: words, unsure: { words, reason: 'Press the date again.' } };
+};
 
 export const holdSays = ({ name, venue }: About, count: number): Says<string> => ({
   done: (until) => {

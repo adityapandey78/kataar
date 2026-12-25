@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { EventPage } from '@/modules/event/pages/event-page';
 import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
-import { fetchEvent } from '@/modules/event/services/fetch-event';
+import { fetchEvent, fetchSeries } from '@/modules/event/services/fetch-event';
 import { fetchStore } from '@/modules/store/services/fetch-store';
 
 interface Props {
@@ -26,10 +26,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const { store, eventId } = await params;
   const [{ name, slug }, event] = await Promise.all([fetchStore(store), fetchEvent(store, eventId)]);
+  // Without its other dates this one can still be bought
+  const series = event.seriesId ? await fetchSeries(store, event.seriesId).catch(() => null) : null;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: eventData(event, { name, slug }) }} />
-      <EventPage storeSlug={store} storeName={name} event={event} />
+      <EventPage storeSlug={store} storeName={name} event={event} series={series} />
     </>
   );
 }

@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Headline } from '@/common/components/headline';
-import { Poster } from '@/common/components/poster';
-import { largeDate } from '@/common/helpers/event-days';
+import { Poster, PosterPile } from '@/common/components/poster';
+import { largeDate, moreDates } from '@/common/helpers/event-days';
+import { moreOf } from '@/common/components/show-card';
 import { invitation } from '@/common/helpers/invitation';
 import type { ListedEvent } from '@/common/types/event';
 
@@ -12,7 +13,9 @@ export function LeadEvent({ slug, event, now }: { slug: string; event: ListedEve
   const tone = soldOut ? undefined : 'rani';
   return (
     <Link href={`/${slug}/events/${event.id}`} className="poster-link group grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_29rem] lg:gap-14">
-      <Poster seed={event.id} name={event.name} picture={event.poster} className={`aspect-[4/5] w-full lg:order-2 ${soldOut ? 'opacity-55 grayscale' : ''}`} />
+      <PosterPile seed={event.id} more={moreOf(event)} className={`w-full lg:order-2 ${soldOut ? 'opacity-55 grayscale' : ''}`}>
+        <Poster seed={event.id} name={event.name} picture={event.poster} className="aspect-[4/5]" />
+      </PosterPile>
       <div className="lg:pb-2">
         <Headline as="h2" className="max-lg:sr-only">
           {event.name}
@@ -23,7 +26,10 @@ export function LeadEvent({ slug, event, now }: { slug: string; event: ListedEve
             <span className="leading-tight font-semibold">
               {month}
               <br />
-              <span className="text-mute">{line}</span>
+              <span className="text-mute">
+                {line}
+                {moreDates(event)}
+              </span>
               <br />
               <span className="text-mute">{event.venue.name}</span>
             </span>

@@ -67,6 +67,8 @@ interface ShowSettings {
   salesOpenAt?: string;
   waitingRoom?: boolean;
   startsAt?: string;
+  /** More dates of the same event, on sale too. */
+  moreDates?: string[];
   /** When we think it ends. Nobody has said so. */
   guessedEnd?: string;
   /** Kataar has not looked at this organizer yet. */
@@ -76,7 +78,7 @@ interface ShowSettings {
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', guessedEnd, unchecked = false, also = [] }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, also = [] }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `${unchecked ? 'unchecked' : 'show'}-${randomUUID().slice(0, 8)}`;
@@ -107,8 +109,9 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
   };
   const [event] = await Promise.all(
     [{ name, startsAt }, ...also].map(async (one) => {
-      const made = await post<{ id: string }>(api, '/v1/events', { startsAt, ...facts, ...one });
-      await post(api, `/v1/events/${made.id}/publish`);
+      const more = one.name === name ? { moreDates: moreDates.map((date) => ({ startsAt: date })) } : {};
+      const made = await post<{ id: string }>(api, '/v1/events', { startsAt, ...facts, ...more, ...one });
+      await post(api, `/v1/events/${made.id}/publish?dates=coming`);
       return made;
     }),
   );

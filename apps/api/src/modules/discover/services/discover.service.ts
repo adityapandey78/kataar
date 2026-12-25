@@ -15,14 +15,14 @@ import { type SearchTerm, searchTerms } from '@/modules/discover/domain/search-t
 import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
 import { asCard, cardColumns, cheapest } from '@/modules/discover/helpers/cards.js';
-import { cityKey, hasWord, isOn, listed } from '@/modules/discover/helpers/listed.js';
+import { cityKey, firstOnSale, hasWord, isOn, listed, nthOfSeries, seriesKey } from '@/modules/discover/helpers/listed.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
+import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
-import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import { SearchTally } from '@/modules/discover/services/search-tally.js';
 
-/** To the millisecond, which is all that a cursor can say. */
-const publishedAt = sql<Date>`date_trunc('milliseconds', coalesce(${events.publishedAt}, ${events.createdAt}))`.mapWith(events.publishedAt);
+/** When it went on sale, to the millisecond, which is all that a cursor can say. For a series it is its first date: one more Saturday makes it no news. */
+const publishedAt = sql<Date>`date_trunc('milliseconds', coalesce(${firstOnSale}, ${events.createdAt}))`.mapWith(events.publishedAt);
 
 /** More than we know. Only organizers who make up places could reach it. */
 const MOST_CITIES = 300;
@@ -32,7 +32,7 @@ export class DiscoverService {
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
-    private readonly placesLeft: PlacesLeftService,
+    private readonly chosenDates: ChosenDatesService,
     private readonly keptAnswers: KeptAnswersService,
     private readonly storage: MediaStorage,
     private readonly tally: SearchTally,
@@ -71,30 +71,32 @@ export class DiscoverService {
     const { value, after, orderBy } = ordered(sort, last, running);
     const byDate = sort === 'soonest';
 
-    const { found, counts } = await this.tenantDb.asPublic(async (tx) => {
+    const find = (tx: Tx, soldOut: string[]) => {
       // One more than asked for, to know whether there is a next page
       const chosen = byDate
-        ? chosenByDay(tx, asked, { running, perDay, after }).orderBy(...orderBy).limit(limit + 1).as('chosen')
-        : chosenFrom(tx, asked, after).orderBy(...orderBy).limit(limit + 1).as('chosen');
-      const rows = await tx
+        ? chosenByDay(tx, asked, soldOut, { running, perDay, after }).orderBy(...orderBy).limit(limit + 1).as('chosen')
+        : chosenFrom(tx, asked, soldOut, after).orderBy(...orderBy).limit(limit + 1).as('chosen');
+      return tx
         .select({ ...cardColumns(now), day: chosen.day, ofDay: chosen.ofDay, sortedBy: value })
         .from(chosen)
         .innerJoin(events, eq(events.id, chosen.id))
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
         .orderBy(...orderBy);
-      if (last) return { found: rows, counts: null };
+    };
+    const pageOf = <T>(rows: T[]) => rows.slice(0, limit);
+    const { answer: found, counted: finished } = await this.chosenDates.of((soldOut) => this.tenantDb.asPublic((tx) => find(tx, soldOut)), pageOf);
+    const counts = last ? null : await this.tenantDb.asPublic(async (tx) => {
       const counted = await count(tx, asked, { category, type, maxPriceMinor });
       const isKnown = city === undefined || cityNamed(city) !== null || counted.cities.some(({ name }) => name.toLowerCase() === city.toLowerCase());
       if (!isKnown) counted.cities.push(...(await nameOf(tx, and(listed(now), inCity))));
-      return { found: rows, counts: counted };
+      return counted;
     });
 
-    const page = found.slice(0, limit);
-    const left = await this.placesLeft.of(page);
+    const page = pageOf(found);
     const end = found.length > limit ? page.at(-1) : undefined;
     return {
-      events: page.map((event) => asCard(event, left.get(event.id)!, this.storage)),
+      events: page.map((event) => asCard(event, finished.get(event.id)!, this.storage)),
       counts,
       days: byDate ? daysOfPage(page) : null,
       nextCursor: end ? writeCursor(sort, { now: orderedAt, value: Number(end.sortedBy), startsAt: end.startsAt, id: end.id }) : null,
@@ -120,28 +122,38 @@ type Asked = Record<'others' | 'inCity' | 'ofKind' | 'inLanguage' | 'forPrice', 
 const isAsked = ({ others, inCity, ofKind, inLanguage, forPrice }: Asked) => and(others, inCity, ofKind, inLanguage, forPrice);
 
 /** For a list by price or by newest, which has no days. */
-const chosenFrom = (tx: Tx, asked: Asked, after: SQL | undefined) =>
-  tx
+function chosenFrom(tx: Tx, asked: Asked, soldOut: string[], after: SQL | undefined) {
+  const one = oneOfEach(tx, asked, soldOut);
+  return tx
     .select({ id: events.id, day: sql<string | null>`null::text`.as('day'), ofDay: sql<number>`0`.mapWith(Number).as('of_day') })
-    .from(events)
-    .innerJoin(venues, eq(venues.id, events.venueId))
-    .innerJoin(organization, eq(organization.id, events.orgId))
-    .where(and(isAsked(asked), after));
+    .from(one)
+    .innerJoin(events, eq(events.id, one.id))
+    .where(and(eq(one.nth, 1), after));
+}
 
-/** With their days. Of each `perDay` at most, and there everybody has a place before one organizer has a third. */
-function chosenByDay(tx: Tx, asked: Asked, { running, perDay, after }: { running: ReturnType<typeof whereRunningStands>; perDay: number | undefined; after: SQL | undefined }) {
-  const day = sql<string | null>`case when ${events.startsAt} >= ${moment(running.since)} then to_char(${events.startsAt} at time zone 'Asia/Kolkata', 'YYYY-MM-DD') end`;
-  const matching = tx
-    .select({
-      id: events.id,
-      startsAt: events.startsAt,
-      day: day.as('day'),
-      ofOrganizer: sql<number>`row_number() over (partition by ${day}, ${events.orgId} order by ${events.startsAt}, ${events.id})`.as('of_organizer'),
-    })
+/** Everything that matches. Of a series only the first in `nth` is listed. */
+const oneOfEach = (tx: Tx, asked: Asked, soldOut: string[]) =>
+  tx
+    .select({ id: events.id, startsAt: events.startsAt, orgId: events.orgId, nth: nthOfSeries(soldOut).as('nth_of_series') })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
     .innerJoin(organization, eq(organization.id, events.orgId))
     .where(isAsked(asked))
+    .as('one');
+
+/** With their days. Of each `perDay` at most, and there everybody has a place before one organizer has a third. */
+function chosenByDay(tx: Tx, asked: Asked, soldOut: string[], { running, perDay, after }: { running: ReturnType<typeof whereRunningStands>; perDay: number | undefined; after: SQL | undefined }) {
+  const one = oneOfEach(tx, asked, soldOut);
+  const day = sql<string | null>`case when ${one.startsAt} >= ${moment(running.since)} then to_char(${one.startsAt} at time zone 'Asia/Kolkata', 'YYYY-MM-DD') end`;
+  const matching = tx
+    .select({
+      id: one.id,
+      startsAt: one.startsAt,
+      day: day.as('day'),
+      ofOrganizer: sql<number>`row_number() over (partition by ${day}, ${one.orgId} order by ${one.startsAt}, ${one.id})`.as('of_organizer'),
+    })
+    .from(one)
+    .where(eq(one.nth, 1))
     .as('matching');
   const numbered = tx
     .select({
@@ -165,6 +177,7 @@ async function count(tx: Tx, { others, inCity, ofKind, inLanguage }: Asked, chos
   const seen = tx.$with('seen').as(
     tx
       .select({
+        series: seriesKey.as('series'),
         key: cityKey.as('key'),
         city: sql`${venues.city}`.as('city'),
         category: sql`${events.category}`.as('category'),
@@ -187,10 +200,10 @@ async function count(tx: Tx, { others, inCity, ofKind, inLanguage }: Asked, chos
       .with(seen)
       .select({
         byCity: rowsOf<{ city: string; events: number }>(
-          sql`select min(city) as city, count(*)::int as events from seen where city is not null and fits and spoken and ${affordable} group by key order by count(*) desc, key limit ${MOST_CITIES}`,
+          sql`select min(city) as city, count(distinct series)::int as events from seen where city is not null and fits and spoken and ${affordable} group by key order by count(distinct series) desc, key limit ${MOST_CITIES}`,
         ),
-        byType: rowsOf<{ category: EventCategory; type: EventType | null; events: number }>(sql`select category, type, count(*)::int as events from seen where here and spoken and ${affordable} group by category, type`),
-        byLanguage: rowsOf<{ language: Language; events: number }>(sql`select unnest(languages) as language, count(*)::int as events from seen where here and fits and ${affordable} group by 1`),
+        byType: rowsOf<{ category: EventCategory; type: EventType | null; events: number }>(sql`select category, type, count(distinct series)::int as events from seen where here and spoken and ${affordable} group by category, type`),
+        byLanguage: rowsOf<{ language: Language; events: number }>(sql`select language, count(distinct series)::int as events from seen, unnest(languages) language where here and fits and ${affordable} group by 1`),
         prices: rowsOf<{ lowestMinor: number | null; highestMinor: number | null }>(sql`select min(price) as "lowestMinor", max(price) as "highestMinor" from seen where here and fits and spoken`),
       })
       .from(sql`(select 1) one`),

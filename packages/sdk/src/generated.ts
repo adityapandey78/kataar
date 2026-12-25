@@ -67,6 +67,19 @@ export interface ChangedEvent {
     currency: string;
     sectionIds: string[];
   }[];
+  /** Standing sections that sell fewer places than they have. */
+  sectionLimits?: {
+    sectionId: string;
+    places: number;
+  }[];
+  /** The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them. */
+  moreDates?: {
+    startsAt: string;
+    /** This and the two below, left out: as far from the start as on the first date. */
+    endsAt?: string;
+    doorsAt?: string;
+    salesEndAt?: string;
+  }[];
   /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
   version?: string;
 }
@@ -187,6 +200,14 @@ export interface Event {
     currency: string;
     sectionIds: string[];
   }[];
+  sectionLimits: {
+    sectionId: string;
+    places: number;
+  }[];
+  /** The same for all dates of one event. Null: it has only one. */
+  seriesId: string | null;
+  /** One ticket for all dates of its series. */
+  isPass: boolean;
 }
 
 export interface EventRow {
@@ -200,6 +221,12 @@ export interface EventRow {
   poster: Picture | null;
   startsAt: string;
   endsAt: string | null;
+  /** Null: it has only one date. */
+  seriesId: string | null;
+  /** One ticket for all dates of its series. */
+  isPass: boolean;
+  /** So many dates this row stands for: the numbers are of all of them, and the rest is of this one. */
+  dates: number;
   status: 'draft' | 'on_sale' | 'closed';
   publishedAt: string | null;
   salesOpenAt: string | null;
@@ -294,6 +321,21 @@ export interface NewEvent {
     currency: string;
     sectionIds: string[];
   }[];
+  /** Standing sections that sell fewer places than they have. */
+  sectionLimits?: {
+    sectionId: string;
+    places: number;
+  }[];
+  /** The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them. */
+  moreDates?: {
+    startsAt: string;
+    /** This and the two below, left out: as far from the start as on the first date. */
+    endsAt?: string;
+    doorsAt?: string;
+    salesEndAt?: string;
+  }[];
+  /** One date of a series. This event is then a ticket for all of them: it stands beside the dates to choose from, and on no list. Set places aside for it with `sectionLimits`, here and on the dates. */
+  passFor?: string;
 }
 
 export interface NewHold {
@@ -770,6 +812,8 @@ class Events {
     limit?: number;
     cursor?: string;
     when?: 'upcoming' | 'draft' | 'over';
+    /** One row for all dates of a series that are on this list. Left out: one for each date. */
+    group?: 'series';
   } = {}, options?: RequestOptions): Promise<{
     now: string;
     shows: EventRow[];
@@ -790,8 +834,45 @@ class Events {
   }
 
   /** Replace a draft. */
-  change(id: string, body: ChangedEvent, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}`, { body, ...options });
+  change(id: string, body: ChangedEvent, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}`, { body, query, ...options });
+  }
+
+  /**
+   * List all dates of an event and how each sells.
+   * Drafts and passes too. An event with one date is the only one on its list.
+   */
+  dates(id: string, options?: RequestOptions): Promise<{
+    now: string;
+    shows: EventRow[];
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/dates`, { ...options });
+  }
+
+  /**
+   * Put the same event on more dates.
+   * As drafts, with its details, sections and prices. An event with one date becomes a series.
+   */
+  addDates(id: string, body: {
+    dates: {
+      startsAt: string;
+      /** This and the two below, left out: as far from the start as on the first date. */
+      endsAt?: string;
+      doorsAt?: string;
+      salesEndAt?: string;
+    }[];
+  }, options?: RequestOptions): Promise<{
+    seriesId: string;
+    /** Drafts, by when they start. */
+    added: {
+      id: string;
+      startsAt: string;
+    }[];
+  }> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/dates`, { body, ...options });
   }
 
   /**
@@ -801,18 +882,27 @@ class Events {
   publish(id: string, body: {
     /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
     version?: string;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('POST', `/v1/events/${part(id)}/publish`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/publish`, { body, query, ...options });
   }
 
   /** Stop selling. */
-  close(id: string, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('POST', `/v1/events/${part(id)}/close`, { ...options });
+  close(id: string, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/close`, { query, ...options });
   }
 
   /** Sell again. */
-  reopen(id: string, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('POST', `/v1/events/${part(id)}/reopen`, { ...options });
+  reopen(id: string, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('POST', `/v1/events/${part(id)}/reopen`, { query, ...options });
   }
 
   /**
@@ -823,8 +913,11 @@ class Events {
     /** Null: at once. */
     salesOpenAt: string | null;
     waitingRoom: boolean;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/opening`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/opening`, { body, query, ...options });
   }
 
   /**
@@ -833,8 +926,11 @@ class Events {
    */
   changeEnd(id: string, body: {
     endsAt: string;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/end`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/end`, { body, query, ...options });
   }
 
   /**
@@ -845,15 +941,21 @@ class Events {
     type?: EventType;
     /** What you call it when no `type` fits. Buyers do not see it, and Kataar makes new types from it. */
     suggestedType?: string;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/type`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/type`, { body, query, ...options });
   }
 
   /** Change the description, also while on sale. */
   describe(id: string, body: {
     description: string | null;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/description`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/description`, { body, query, ...options });
   }
 
   /**
@@ -863,8 +965,11 @@ class Events {
   changePoster(id: string, body: {
     /** Null: we draw a poster again. */
     pictureId: string | null;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/poster`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/poster`, { body, query, ...options });
   }
 
   /**
@@ -873,8 +978,11 @@ class Events {
    */
   changeExplore(id: string, body: {
     onExplore: boolean;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/explore`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/explore`, { body, query, ...options });
   }
 
   /** Where people find an event on Explore. */
@@ -924,8 +1032,11 @@ class Events {
     allAges?: boolean;
     languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
     terms: string | null;
-  }, options?: RequestOptions): Promise<Event> {
-    return this.#client.request('PUT', `/v1/events/${part(id)}/rules`, { body, ...options });
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/rules`, { body, query, ...options });
   }
 
   /** How one event sells, section by section. */

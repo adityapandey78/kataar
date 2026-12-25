@@ -359,6 +359,22 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternatives:** asking for everything before an event may be listed (a listing with a gap sells more than none), and a service for web statistics (the browser would talk to somebody else, and a law asks for consent).
 - **Proven by:** `packages/shared/src/helpers/__test__/listing-check.spec.ts`, `apps/api/test/listing-check.e2e.test.ts` and `apps/web/e2e/listing-check.spec.ts`, where an organizer fills every gap without leaving the page.
 
+### D23. How a series is built (R2.1, R2.2)
+- **Decision:** `events.series_id` and nothing else. No table for the series: it has no state of its own, only dates that belong together.
+  - The id of a series is the id of its first date. An event becomes a series when it gets a second date: `moreDates` when it is created or changed as a draft, or `POST /v1/events/:id/dates` at any time. New dates are drafts and copies: venue, prices, texts, poster, limits. 60 coming dates at most, no two at the same start.
+  - A change for all is the same change with `?dates=coming`: every coming date is changed in one transaction, each with its own audit event. Dates keep their day. Those that began at the same time of day go along with a new time, so a trek at six becomes a trek at seven, and the afternoon show stays where it is.
+  - On Explore, in stores, on shelves, in suggestions, in all counts, in the sitemap and in the dashboard a series is **one**.
+- **The date on a card** is the first with places that fits the question. Whether a date has places is no fact in the database that everybody may read: holds and bookings belong to the organizer. So the places of all dates of the series on a page are counted as before (kept for 30 s), and each process remembers sold out dates of series for two minutes. The question passes them over, and is asked again, twice at most, when a shown date turns out to be sold out.
+- **The drawn poster** starts from the last twelve digits of an event's id, and all dates of a series share those. So every page that knows an event also knows the poster of its series: the ticket, the order, the loading page that has only the address. The other way was to send a second id with every answer that names an event, at about 25 places. All posters that were drawn before look different now, once.
+- **A new date does not make a series new:** "New this week" and the order by newest look at the first date that went on sale. Otherwise a date added each Monday would stay on top for a year.
+- **The event page** asks for the dates apart from the event (`GET /v1/store/:store/series/:id`), so when only they fail, the rest still sells. Choosing a date changes the page in place, with what was chosen. `/<store>/series/<id>` goes on to the next date with places: that is the address for a poster and a profile.
+- **Limits:** 200,000 seats go on sale in one go, because each is a row written in one transaction. A series is one venue in the form, while the API lets a tour change it for each date: then the card names the city of the date it shows. A date of a series can show up twice in a long list when it sells out while somebody reads on.
+- **Fewer places than the venue has (R2.2):** `event_sections.places`, for standing sections only. A seat has a row and a number, and which ones to leave out would be a question of its own.
+  `events.capacity` is written when a draft is saved, so that lists do not add up sections.
+- **A pass** is an event of its own in the series, with its own places (`is_pass`): ten garba nights sell 4,500 places each and the pass 500, on a ground for 5,000. Lists leave it out, and the page of each date shows it under the dates.
+  Shared places between a pass and its nights would lock ten rows for each sale. That waits for an organizer who needs it.
+- **In the dashboard** a series is one row (`GET /v1/events?group=series`), and `GET /v1/events/:id/dates` lists its dates.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:

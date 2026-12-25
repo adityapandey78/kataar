@@ -1,5 +1,5 @@
 import { addDays, dayParts, todayIn } from '@/common/helpers/calendar';
-import { eventDays, FAR_DAYS, timeOnDay } from '@/common/helpers/event-days';
+import { cardDays, FAR_DAYS } from '@/common/helpers/event-days';
 import { EVENTS_OF_DAY } from '@/modules/explore/helpers/filters';
 import type { Filters, Results } from '@/modules/explore/types';
 
@@ -82,4 +82,4 @@ export function onlyDay(filters: Filters, day: string, now: string): Filters {
 }
 
 /** Beside a day that is already said. */
-export const whenOnDay = (event: FoundEvent, day: string | null, now: string): string => (day === null ? eventDays(event, event.venue.timezone, now) : timeOnDay(event, event.venue.timezone));
+export const whenOnDay = (event: FoundEvent, day: string | null, now: string): string => cardDays(event, now, { dayIsSaid: day !== null });

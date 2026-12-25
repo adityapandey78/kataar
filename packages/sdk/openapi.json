@@ -450,6 +450,18 @@
                 "over"
               ]
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "description": "One row for all dates of a series that are on this list. Left out: one for each date.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "series"
+              ]
+            }
           }
         ],
         "responses": {
@@ -586,6 +598,18 @@
             }
           },
           {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -616,6 +640,171 @@
         }
       }
     },
+    "/v1/events/{id}/dates": {
+      "get": {
+        "operationId": "events.dates",
+        "tags": [
+          "events"
+        ],
+        "summary": "List all dates of an event and how each sells",
+        "description": "Drafts and passes too. An event with one date is the only one on its list.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List all dates of an event and how each sells",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "now": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "shows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventRow"
+                      }
+                    }
+                  },
+                  "required": [
+                    "now",
+                    "shows"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "events.addDates",
+        "tags": [
+          "events"
+        ],
+        "summary": "Put the same event on more dates",
+        "description": "As drafts, with its details, sections and prices. An event with one date becomes a series.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startsAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "endsAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "This and the two below, left out: as far from the start as on the first date."
+                        },
+                        "doorsAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "salesEndAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "startsAt"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 59
+                  }
+                },
+                "required": [
+                  "dates"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Put the same event on more dates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seriesId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "startsAt"
+                        ]
+                      },
+                      "description": "Drafts, by when they start."
+                    }
+                  },
+                  "required": [
+                    "seriesId",
+                    "added"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/publish": {
       "post": {
         "operationId": "events.publish",
@@ -632,6 +821,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -692,6 +893,18 @@
             }
           },
           {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -727,6 +940,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -766,6 +991,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -839,6 +1076,18 @@
             }
           },
           {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -894,6 +1143,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -954,6 +1215,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -1023,6 +1296,18 @@
             }
           },
           {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -1086,6 +1371,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -1370,6 +1667,18 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
             }
           },
           {
@@ -3137,6 +3446,58 @@
             },
             "maxItems": 50
           },
+          "sectionLimits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "places": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "sectionId",
+                "places"
+              ]
+            },
+            "maxItems": 100,
+            "description": "Standing sections that sell fewer places than they have."
+          },
+          "moreDates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "endsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "This and the two below, left out: as far from the start as on the first date."
+                },
+                "doorsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "salesEndAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "startsAt"
+              ]
+            },
+            "maxItems": 59,
+            "description": "The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them."
+          },
           "version": {
             "type": "string",
             "minLength": 1,
@@ -3818,6 +4179,41 @@
                 "sectionIds"
               ]
             }
+          },
+          "sectionLimits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "places": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sectionId",
+                "places"
+              ]
+            }
+          },
+          "seriesId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for all dates of one event. Null: it has only one."
+          },
+          "isPass": {
+            "type": "boolean",
+            "description": "One ticket for all dates of its series."
           }
         },
         "required": [
@@ -3850,7 +4246,10 @@
           "publishedAt",
           "createdAt",
           "version",
-          "ticketTypes"
+          "ticketTypes",
+          "sectionLimits",
+          "seriesId",
+          "isPass"
         ]
       },
       "EventRow": {
@@ -3900,6 +4299,26 @@
                 "type": "null"
               }
             ]
+          },
+          "seriesId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it has only one date."
+          },
+          "isPass": {
+            "type": "boolean",
+            "description": "One ticket for all dates of its series."
+          },
+          "dates": {
+            "type": "integer",
+            "description": "So many dates this row stands for: the numbers are of all of them, and the rest is of this one."
           },
           "status": {
             "type": "string",
@@ -4040,6 +4459,9 @@
           "poster",
           "startsAt",
           "endsAt",
+          "seriesId",
+          "isPass",
+          "dates",
           "status",
           "publishedAt",
           "salesOpenAt",
@@ -4378,6 +4800,63 @@
               ]
             },
             "maxItems": 50
+          },
+          "sectionLimits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sectionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "places": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "sectionId",
+                "places"
+              ]
+            },
+            "maxItems": 100,
+            "description": "Standing sections that sell fewer places than they have."
+          },
+          "moreDates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "endsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "This and the two below, left out: as far from the start as on the first date."
+                },
+                "doorsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "salesEndAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "startsAt"
+              ]
+            },
+            "maxItems": 59,
+            "description": "The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them."
+          },
+          "passFor": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One date of a series. This event is then a ticket for all of them: it stands beside the dates to choose from, and on no list. Set places aside for it with `sectionLimits`, here and on the dates."
           }
         },
         "required": [

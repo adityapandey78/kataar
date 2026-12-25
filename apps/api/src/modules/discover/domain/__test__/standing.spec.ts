@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { placeOnShelves } from '@/modules/discover/domain/standing.js';
 
-const event = (id: string, slug = `store-${id}`, day = 2) => ({ id, name: `Event ${id}`, startsAt: new Date(Date.UTC(2027, 0, day)), store: { slug } });
+const event = (id: string, slug = `store-${id}`, day = 2) => ({ id, seriesId: null, series: null as { id: string } | null, name: `Event ${id}`, startsAt: new Date(Date.UTC(2027, 0, day)), store: { slug } });
 const mine = event('mine', 'us');
 const four = ['a', 'b', 'c', 'd'].map((id) => event(id));
 /** Of the weekend and new, complete, in a large city, and on no shelf. */
@@ -11,6 +11,12 @@ describe('where an event stands on Explore', () => {
   it('is the shelf that people see it on', () => {
     expect(placeOnShelves({ ...seen, shelves: { weekend: [...four, mine], fresh: [] } })).toEqual({ shelf: 'weekend', miss: null });
     expect(placeOnShelves({ ...seen, shelves: { weekend: four, fresh: [mine] } })).toEqual({ shelf: 'fresh', miss: null });
+  });
+
+  it('is also where another date of its series stands', () => {
+    const saturday = { ...event('first', 'us'), series: { id: 'trek' } };
+    expect(placeOnShelves({ ...seen, event: { ...mine, seriesId: 'trek' }, shelves: { weekend: [saturday, ...four], fresh: [] } })).toEqual({ shelf: 'weekend', miss: null });
+    expect(placeOnShelves({ ...seen, shelves: { weekend: [saturday, ...four], fresh: [] } })?.miss).not.toBeNull();
   });
 
   it('is told about the next shelf only, and about none that it does not fit', () => {

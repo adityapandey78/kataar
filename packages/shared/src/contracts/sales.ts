@@ -25,6 +25,12 @@ export interface ShowRow extends Places {
   startsAt: Date;
   /** Null: it does not say. */
   endsAt: Date | null;
+  /** Null: it has only one date. */
+  seriesId: string | null;
+  /** One ticket for all dates of the series. */
+  isPass: boolean;
+  /** So many dates this row stands for: the numbers are of all of them, and the rest is of this one. */
+  dates: number;
   status: EventStatus;
   publishedAt: Date | null;
   /** Null: as soon as it was published. */
@@ -46,6 +52,9 @@ export interface ShowList {
   shows: ShowRow[];
   nextCursor: string | null;
 }
+
+/** All dates of an event, and its passes, by when they start. */
+export type ShowDates = Pick<ShowList, 'now' | 'shows'>;
 
 export interface SectionSales extends Places {
   id: string;

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
-import { EMPTY_SELECTION, letGoInWords, limitInWords, mostInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
+import { EMPTY_SELECTION, fewerInWords, fittedTo, letGoInWords, limitInWords, mostInWords, setQuantity, summarize, takenInWords, ticketCount, toggleSeat, withoutTakenSeats } from '@/modules/event/helpers/selection';
 
 const section = { gateId: null, capacity: 10, ticketType: 'Entry', currency: 'INR' };
 const event: EventDetails = {
   id: 'e',
+  seriesId: null,
+  isPass: false,
   name: 'Opening Night',
   poster: null,
   startsAt: '2030-01-15T14:30:00.000Z',
@@ -96,5 +98,24 @@ describe('selection', () => {
       totalMinor: 349_900,
       currency: 'INR',
     });
+  });
+});
+
+describe('what was picked for one date, on another', () => {
+  const isFree = (index: number) => index !== 4;
+  const left = { floor: 2 };
+  const picked = { seats: new Set([3, 4]), quantities: { floor: 3 } };
+
+  it('stays, up to what that one has left', () => {
+    expect(fittedTo(picked, { isFree, left })).toEqual({ seats: new Set([3]), quantities: { floor: 2 } });
+    expect(fittedTo({ seats: new Set([3]), quantities: { floor: 2 } }, { isFree, left })).toBeNull();
+    // Another venue has other sections
+    expect(fittedTo({ seats: new Set(), quantities: { balcony: 1 } }, { isFree, left })).toEqual({ seats: new Set(), quantities: { balcony: 0 } });
+  });
+
+  it('says how much of it is still picked', () => {
+    expect(fewerInWords(5, 3, 'Sat 9 Jan')).toMatchObject({ title: 'Sat 9 Jan has fewer places left', text: '3 of your 5 places are still picked. Choose others, or another date.' });
+    expect(fewerInWords(2, 1, 'Sat 9 Jan').text).toBe('1 of your 2 places is still picked. Choose others, or another date.');
+    expect(fewerInWords(2, 0, 'Sat 9 Jan').text).toBe('What you picked is not free on this date, so nothing is picked now. Choose others, or another date.');
   });
 });

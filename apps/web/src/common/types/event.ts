@@ -8,4 +8,6 @@ export type ListedEvent = shared.Json<shared.ListedEvent>;
 export type EventSummary = shared.Json<shared.EventSummary>;
 export type EventSection = shared.EventSection;
 export type EventDetails = shared.Json<shared.EventDetails>;
+/** What a buyer can choose from when an event is on several dates. */
+export type SeriesDates = shared.Json<shared.SeriesDates>;
 export type TicketLine = Pick<shared.TicketView, 'section' | 'seat'>;

@@ -1,4 +1,4 @@
-import { categoryOfType, endOf, type EventCategory, type EventStatus, type EventType, MAX_EVENT_DAYS, MAX_TICKETS_PER_HOLD, salesEndOf } from '@kataar/shared';
+import { categoryOfType, endOf, type EventCategory, type EventStatus, type EventType, MAX_EVENT_DAYS, MAX_TICKETS_PER_HOLD, salesEndOf, type SectionKind } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 export interface TicketTypeSpec {
@@ -62,6 +62,26 @@ function validatePrice(type: TicketTypeSpec): void {
   if (type.sectionIds.length === 0) {
     throw new DomainError('event.ticket_type_without_sections', `Ticket type "${type.name}" covers no sections`);
   }
+}
+
+export interface SectionLimit {
+  sectionId: string;
+  places: number;
+}
+
+/** Where fewer places are sold than there are: the rest is for guests, or for whoever has a pass. `capacity` is what the event sells in all, or null for the whole venue. */
+export function limited(sections: { id: string; kind: SectionKind; capacity: number }[], asked: SectionLimit[]): { limits: SectionLimit[]; capacity: number | null } {
+  if (new Set(asked.map(({ sectionId }) => sectionId)).size < asked.length) throw new DomainError('event.section_limited_twice', 'One section has two limits. Send one for each.');
+  const limits = asked.filter(({ sectionId, places }) => {
+    const section = sections.find(({ id }) => id === sectionId);
+    if (!section) throw new DomainError('event.unknown_section', `Section ${sectionId} is not part of this venue`, { sectionId });
+    if (section.kind !== 'general_admission') throw new DomainError('event.limit_not_standing', 'Seats are sold one by one, so only a standing section can sell fewer places than it has.');
+    if (places > section.capacity) throw new DomainError('event.limit_too_high', `This section has ${section.capacity} places. Sell as many or fewer.`);
+    return places < section.capacity;
+  });
+  if (limits.length === 0) return { limits, capacity: null };
+  const places = new Map(limits.map((limit) => [limit.sectionId, limit.places]));
+  return { limits, capacity: sections.reduce((sum, { id, capacity }) => sum + (places.get(id) ?? capacity), 0) };
 }
 
 interface Kind {
@@ -176,10 +196,14 @@ export function assertGuessFits({ startsAt, endsAt }: Pick<EventTimes, 'startsAt
   }
 }
 
+type End = Pick<EventTimes, 'endsAt' | 'startsAt'> & { endIsGuess: boolean };
+
+export const isEndOpen = ({ endsAt, endIsGuess, startsAt }: End, now: Date): boolean => startsAt > now && (endsAt === null || endIsGuess);
+
 /** Buyers plan their way home by the end. It moves once: when somebody puts right what a form has guessed, or says it for the first time. */
-export function assertEndIsOpen({ endsAt, endIsGuess, startsAt }: Pick<EventTimes, 'endsAt' | 'startsAt'> & { endIsGuess: boolean }, now: Date): void {
-  if (startsAt <= now) throw new ConflictError('event.has_started', 'The event has started, so its end stays as it is.');
-  if (endsAt && !endIsGuess) throw new ConflictError('event.end_is_said', 'Buyers have been told when this event ends, so that stays as it is.');
+export function assertEndIsOpen(event: End, now: Date): void {
+  if (event.startsAt <= now) throw new ConflictError('event.has_started', 'The event has started, so its end stays as it is.');
+  if (!isEndOpen(event, now)) throw new ConflictError('event.end_is_said', 'Buyers have been told when this event ends, so that stays as it is.');
 }
 
 /** Until sales open nobody has bought, so their time can still move. */

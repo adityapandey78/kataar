@@ -225,6 +225,13 @@
       "when": 1798181961726,
       "tag": "0031_listing_check",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798184831825,
+      "tag": "0032_series",
+      "breakpoints": true
     }
   ]
 }

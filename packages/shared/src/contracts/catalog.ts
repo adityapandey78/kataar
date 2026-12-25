@@ -50,6 +50,10 @@ export interface ExploreStanding {
 /** An event as its organizer set it up: what creating and changing one answers. */
 export interface EventSetup {
   id: string;
+  /** Null: it stands alone. Otherwise the id of the first date of its series. */
+  seriesId: string | null;
+  /** A ticket for all dates of its series. */
+  isPass: boolean;
   venueId: string;
   name: string;
   /** Null: we draw one. */
@@ -95,4 +99,12 @@ export interface EventSetup {
   /** Differs after every change. Sent back with a change or on publishing, it refuses what was meant for an older state. */
   version: string;
   ticketTypes: { id: string; name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
+  /** Standing sections that sell fewer places than they have. */
+  sectionLimits: { sectionId: string; places: number }[];
+}
+
+/** The dates that were added to a series, as drafts. */
+export interface AddedDates {
+  seriesId: string;
+  added: { id: string; startsAt: Date }[];
 }

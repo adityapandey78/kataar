@@ -5,6 +5,8 @@ import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engine
 const section = { gateId: null, id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketType: 'Standard', priceMinor: 90_000, currency: 'INR' };
 const event: Json<EventDetails> = {
   id: 'e1',
+  seriesId: null,
+  isPass: false,
   name: 'Raga at Dawn',
   poster: null,
   startsAt: '2027-01-10T14:00:00.000Z',

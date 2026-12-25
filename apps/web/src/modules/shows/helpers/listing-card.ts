@@ -25,6 +25,7 @@ export function cardOfForm(form: EventForm, venue: Venue, id: string): ListedEve
     venue,
     cheapest: cheapestOf(ticketTypes(form, venue).map(({ priceMinor }) => ({ priceMinor, currency: CURRENCY }))),
     left: 'many',
+    series: null,
   };
 }
 
@@ -42,4 +43,5 @@ export const cardOfSales = ({ now, show, category, type, sections, place }: Sale
   venue: { ...show.venue, city: place.city },
   cheapest: cheapestOf(sections),
   left: 'many',
+  series: null,
 });
