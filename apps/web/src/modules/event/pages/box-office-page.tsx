@@ -1,9 +1,9 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { indiaDay } from '@kataar/shared';
 import { DatePicker } from '@/common/components/controls';
 import { Ticket } from '@/common/components/icons';
-import { MoreButton } from '@/common/components/more-button';
+import { LongList } from '@/common/components/long-list';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
@@ -14,11 +14,11 @@ import { eventDays } from '@/common/helpers/event-days';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
 import { useAccount } from '@/common/hooks/use-account';
-import { useLoaded } from '@/common/hooks/use-loaded';
-import { usePages } from '@/common/hooks/use-pages';
-import { fetchShows } from '@/common/services/sales';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { useList } from '@/common/hooks/use-list';
+import { allShowsQuestion } from '@/common/services/sales';
 import { inTill } from '@/modules/event/helpers/box-office';
-import { fetchTill } from '@/modules/event/services/box-office-api';
+import { tillQuestion } from '@/modules/event/services/box-office-api';
 
 /** Which event to sell for, and what was taken today. */
 export function BoxOfficePage() {
@@ -39,7 +39,8 @@ export function BoxOfficePage() {
 }
 
 function OnSale() {
-  const { pages, error, reload, hasMore, more, busy, moreError } = usePages(useCallback((cursor: string | null) => fetchShows('upcoming', { cursor }), []));
+  const list = useList(allShowsQuestion('upcoming'));
+  const { pages, error, reload, next } = list;
   const [first] = pages;
   const shows = pages.flatMap((page) => page.shows).filter(({ status }) => status === 'on_sale');
   return (
@@ -49,37 +50,38 @@ function OnSale() {
           <RowsBlank rows={3} />
         </Waiting>
       )}
-      {first && shows.length === 0 && !hasMore && <NothingYet title="Nothing is on sale">An event that you put on sale can be sold here too, until it is over.</NothingYet>}
+      {first && shows.length === 0 && !next.exists && <NothingYet title="Nothing is on sale">An event that you put on sale can be sold here too, until it is over.</NothingYet>}
       {first && (
-        <Rows>
-          {shows.map((show) => (
-            <Row
-              key={show.id}
-              title={show.name}
-              detail={`${eventDays(show, show.venue.timezone, first.now)}, ${show.venue.name}`}
-              action={
-                <ActionLink href={`/dashboard/shows/${show.id}/box-office`} aria-label={`Sell tickets for ${show.name}, ${eventDays(show, show.venue.timezone, first.now)}`}>
-                  <Ticket />
-                  Sell
-                </ActionLink>
-              }
-            />
-          ))}
-        </Rows>
+        <LongList list={list} shown={shows.length} what="events">
+          <Rows>
+            {shows.map((show) => (
+              <Row
+                key={show.id}
+                title={show.name}
+                detail={`${eventDays(show, show.venue.timezone, first.now)}, ${show.venue.name}`}
+                action={
+                  <ActionLink href={`/dashboard/shows/${show.id}/box-office`} aria-label={`Sell tickets for ${show.name}, ${eventDays(show, show.venue.timezone, first.now)}`}>
+                    <Ticket />
+                    Sell
+                  </ActionLink>
+                }
+              />
+            ))}
+          </Rows>
+        </LongList>
       )}
-      <MoreButton shown={hasMore} busy={busy} error={moreError} onMore={more} />
     </Panel>
   );
 }
 
 function TheTill() {
   const [day, setDay] = useState<string | null>(null);
-  const { data: till, error, reload } = useLoaded(useCallback(() => fetchTill(day), [day]));
+  const { data: till, error, outdated, reload } = useAnswer(tillQuestion(day), { keep: true });
   const [today] = useState(() => indiaDay(Date.now()));
   return (
     <Panel title="The till">
       <DatePicker label="Day" value={day ?? till?.day ?? today} max={today} onChange={setDay} />
-      <div className="mt-6">
+      <div aria-busy={outdated || undefined} className={`mt-6 transition-opacity ${outdated ? 'opacity-40' : ''}`}>
         {(error || !till) && (
           <Waiting what="the till" error={error} onRetry={reload}>
             <RowsBlank rows={2} />
