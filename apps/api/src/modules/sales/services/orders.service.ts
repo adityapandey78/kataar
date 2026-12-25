@@ -1,43 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  exists,
-  gte,
-  inArray,
-  isNull,
-  lt,
-  ne,
-  or,
-  type SQL,
-  sql,
-} from 'drizzle-orm';
-import { unionAll } from 'drizzle-orm/pg-core';
-import {
-  CHECKOUT_STATUS,
-  type OrderList,
-  type OrderStatus,
-  type OrderView,
-  PERMISSION,
-  QUERY_FLAG,
-  REFUND_STATUS,
-} from '@kataar/shared';
-import { isCancelled } from '@/common/db/event-times.js';
+import { and, asc, eq, exists, or, type SQL, sql } from 'drizzle-orm';
+import { omit } from 'es-toolkit';
+import { type OrderList, type OrderView, PERMISSION, QUERY_FLAG } from '@kataar/shared';
 import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { reference } from '@/common/db/reference.js';
 import {
   bookings,
-  checkouts,
-  events,
   holdBatches,
   holds,
   refunds,
   tickets,
   ticketTypes,
   user,
-  venues,
   venueSeats,
   venueSections,
 } from '@/common/db/schema/index.js';
@@ -47,13 +21,12 @@ import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { OrdersQueryDto } from '@/modules/sales/dto/list-query.dto.js';
-import { atBoxOffice, saleSplit } from '@/modules/sales/services/receipts.js';
-import type { FoundOrder, Wanted } from '@/modules/sales/types/services.js';
-
-const status = sql<OrderStatus>`case when ${checkouts.status} = 'refunding' then 'refunding' when ${checkouts.status} = 'refunded' then 'refunded' when ${bookings.cancelledAt} is not null then 'cancelled' else 'sold' end`;
-
-/** When it was sold, or when money was first asked for. */
-const placedAt = sql<Date>`coalesce(${bookings.createdAt}, ${checkouts.createdAt}, ${holds.createdAt})`;
+import {
+  loadOrders,
+  orderStatus,
+  selectRefusedRefund,
+} from '@/modules/sales/repositories/orders.js';
+import { loadSaleSplit } from '@/modules/sales/repositories/receipts.js';
 
 /** An order is a hold that was sold, or one that took money. Holds that ran out are not. Its id is the hold's. */
 @Injectable()
@@ -67,22 +40,16 @@ export class OrdersService {
     assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       // One more than asked for, to know whether there is a next page
-      const period = {
+      const rows = await loadOrders(tx, {
+        eventId,
         from: from === undefined ? undefined : new Date(from),
         to: to === undefined ? undefined : new Date(to),
-      };
-      const rows = await orderRows(tx, {
-        eventId,
-        ...period,
         before: cursor,
-        where: matching(tx, filters),
+        where: matchesFilters(tx, filters),
         limit: limit + 1,
       });
       const { page, nextCursor } = toPage(rows, limit);
-      const orders = page.map(
-        ({ checkoutId: _checkoutId, providerPaymentId: _paymentId, venue: _venue, ...order }) =>
-          order,
-      );
+      const orders = page.map((row) => omit(row, ['checkoutId', 'providerPaymentId', 'venue']));
       return { orders, nextCursor };
     });
   }
@@ -90,132 +57,33 @@ export class OrdersService {
   get(principal: Principal, orderId: string): Promise<OrderView> {
     assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const found = firstOrNotFound(
-        await orderRows(tx, { where: eq(holds.id, orderId), limit: 1 }),
+      const { providerPaymentId, ...order } = firstOrNotFound(
+        await loadOrders(tx, { where: eq(holds.id, orderId), limit: 1 }),
         'Order',
       );
-      const { providerPaymentId, ...order } = found;
       const { checkoutId, provider } = order;
+      const lines = await loadTicketLines(tx, orderId);
+      if (checkoutId === null || provider === null) {
+        return { ...order, lines, payment: null, refunds: [] };
+      }
       return {
         ...order,
-        lines: await ticketLines(tx, orderId),
-        payment:
-          checkoutId === null || provider === null
-            ? null
-            : { provider, providerPaymentId, ...(await saleSplit(tx, checkoutId)) },
-        refunds: checkoutId === null ? [] : await refundsOf(tx, checkoutId),
+        lines,
+        payment: { provider, providerPaymentId, ...(await loadSaleSplit(tx, checkoutId)) },
+        refunds: await loadRefunds(tx, checkoutId),
       };
     });
   }
 }
 
-export const orderRows = async (
+const matchesFilters = (
   tx: Tx,
-  { eventId, from, to, before, where, limit }: Wanted,
-): Promise<FoundOrder[]> => {
-  /** Each list knows its own moment (`placedAt`), so a period is cut out before anything is joined to it. */
-  const during = (placed: typeof bookings.createdAt | typeof checkouts.createdAt) =>
-    and(from && gte(placed, from), to && lt(placed, to));
-  const sold = tx
-    .select({ holdId: bookings.holdId })
-    .from(bookings)
-    .where(
-      and(
-        eventId === undefined ? undefined : eq(bookings.eventId, eventId),
-        during(bookings.createdAt),
-        before === undefined ? undefined : lt(bookings.holdId, before),
-      ),
-    )
-    .$dynamic();
-  const paidForNothing = tx
-    .select({ holdId: checkouts.holdId })
-    .from(checkouts)
-    .where(
-      and(
-        isNull(checkouts.bookingId),
-        inArray(checkouts.status, [CHECKOUT_STATUS.REFUNDING, CHECKOUT_STATUS.REFUNDED]),
-        eventId === undefined
-          ? undefined
-          : inArray(
-              checkouts.holdId,
-              tx.select({ id: holds.id }).from(holds).where(eq(holds.eventId, eventId)),
-            ),
-        during(checkouts.createdAt),
-        before === undefined ? undefined : lt(checkouts.holdId, before),
-      ),
-    )
-    .$dynamic();
-  if (where === undefined) {
-    // Each list is in order by an index, so with nothing else to match a page needs only the first of each
-    void sold.orderBy(desc(bookings.holdId)).limit(limit);
-    void paidForNothing.orderBy(desc(checkouts.holdId)).limit(limit);
-  }
-  const orders = unionAll(sold, paidForNothing).as('orders');
-  const rows = await tx
-    .select({
-      id: holds.id,
-      reference,
-      status,
-      refundRefused: exists(refusedRefund(tx)).mapWith(Boolean) as SQL<boolean>,
-      createdAt: placedAt.mapWith(holds.createdAt),
-      event: {
-        id: events.id,
-        name: events.name,
-        startsAt: events.startsAt,
-        timezone: venues.timezone,
-        cancelled: isCancelled,
-      },
-      buyerName: sql<string | null>`coalesce(${user.name}, ${bookings.buyerName})`,
-      buyerEmail: sql<string | null>`coalesce(${user.email}, ${bookings.buyerEmail})`,
-      isBoxOffice: atBoxOffice.mapWith(Boolean) as SQL<boolean>,
-      paidBy: bookings.paidBy,
-      tickets: sql<number>`(select count(*)::int from ${tickets} where ${tickets.bookingId} = ${bookings.id})`,
-      totalMinor: holds.totalMinor,
-      bookingFeeMinor:
-        sql<number>`coalesce(${checkouts.amountMinor} - ${holds.totalMinor}, 0)`.mapWith(Number),
-      currency: holds.currency,
-      provider: checkouts.provider,
-      venue: venues.name,
-      checkoutId: checkouts.id,
-      providerPaymentId: checkouts.providerPaymentId,
-    })
-    .from(orders)
-    .innerJoin(holds, eq(holds.id, orders.holdId))
-    .innerJoin(events, eq(events.id, holds.eventId))
-    .innerJoin(venues, eq(venues.id, events.venueId))
-    .leftJoin(bookings, eq(bookings.holdId, holds.id))
-    .leftJoin(
-      checkouts,
-      and(eq(checkouts.holdId, holds.id), ne(checkouts.status, CHECKOUT_STATUS.FAILED)),
-    )
-    .leftJoin(user, eq(user.id, holds.buyerId))
-    .where(where)
-    .orderBy(desc(orders.holdId))
-    .limit(limit);
-  return rows.map(({ buyerName, buyerEmail, isBoxOffice, paidBy, ...order }) => ({
-    ...order,
-    buyer:
-      buyerName === null && buyerEmail === null
-        ? null
-        : { name: buyerName ?? '', email: buyerEmail },
-    boxOffice: isBoxOffice ? { paidBy } : null,
-  }));
-};
-
-export const refusedRefund = (tx: Tx) =>
-  tx
-    .select({ one: sql`1` })
-    .from(refunds)
-    .where(and(eq(refunds.checkoutId, checkouts.id), eq(refunds.status, REFUND_STATUS.FAILED)));
-
-const matching = (
-  tx: Tx,
-  { status: wanted, refundRefused, q }: Pick<OrdersQueryDto, 'status' | 'refundRefused' | 'q'>,
+  { status, refundRefused, q }: Pick<OrdersQueryDto, 'status' | 'refundRefused' | 'q'>,
 ): SQL | undefined => {
   const text = q?.trim();
   return and(
-    wanted === undefined ? undefined : eq(status, wanted),
-    refundRefused === QUERY_FLAG.TRUE ? exists(refusedRefund(tx)) : undefined,
+    status === undefined ? undefined : eq(orderStatus, status),
+    refundRefused === QUERY_FLAG.TRUE ? exists(selectRefusedRefund(tx)) : undefined,
     // `position` and not `like`, so that % and _ are only themselves
     text
       ? or(
@@ -226,7 +94,7 @@ const matching = (
   );
 };
 
-const ticketLines = (tx: Tx, holdId: string): Promise<OrderView['lines']> => {
+const loadTicketLines = (tx: Tx, holdId: string): Promise<OrderView['lines']> => {
   return tx
     .select({
       id: tickets.id,
@@ -262,7 +130,7 @@ const ticketLines = (tx: Tx, holdId: string): Promise<OrderView['lines']> => {
     );
 };
 
-const refundsOf = (tx: Tx, checkoutId: string): Promise<OrderView['refunds']> => {
+const loadRefunds = (tx: Tx, checkoutId: string): Promise<OrderView['refunds']> => {
   return tx
     .select({
       id: refunds.id,

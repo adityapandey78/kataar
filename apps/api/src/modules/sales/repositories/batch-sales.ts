@@ -14,9 +14,8 @@ import type { Tx } from '@/common/types/db.js';
 import { allowedChanges } from '@/modules/inventory/domain/batches.js';
 
 /** What each batch of an event has sold, also one without a number, which nothing counts while it sells. */
-export const batchSales = async (tx: Tx, eventId: string, now: Date): Promise<BatchSales[]> => {
-  const sumOf = (which: ReturnType<typeof sql>) => sumWhere(holdBatches.quantity, which);
-  const found = await tx
+export const loadBatchSales = async (tx: Tx, eventId: string, now: Date): Promise<BatchSales[]> => {
+  const rows = await tx
     .select({
       batch: {
         id: ticketBatches.id,
@@ -31,8 +30,8 @@ export const batchSales = async (tx: Tx, eventId: string, now: Date): Promise<Ba
       ticketType: ticketTypes.name,
       currency: ticketTypes.currency,
       salesOpenAt: events.salesOpenAt,
-      sold: sumOf(sql`${bookings.id} is not null`),
-      held: sumOf(sql`${bookings.id} is null and ${isActiveHold(now)}`),
+      sold: sumWhere(holdBatches.quantity, sql`${bookings.id} is not null`),
+      held: sumWhere(holdBatches.quantity, sql`${bookings.id} is null and ${isActiveHold(now)}`),
       hasBuyers: sql<boolean>`coalesce(bool_or(${holds.buyerId} is not null and (${bookings.id} is not null or ${isActiveHold(now)})), false)`,
     })
     .from(ticketBatches)
@@ -44,17 +43,15 @@ export const batchSales = async (tx: Tx, eventId: string, now: Date): Promise<Ba
     .where(eq(ticketBatches.eventId, eventId))
     .groupBy(ticketBatches.id, ticketTypes.id, events.id)
     .orderBy(asc(ticketBatches.ticketTypeId), asc(ticketBatches.position));
-  return [...Map.groupBy(found, ({ batch }) => batch.ticketTypeId).values()].flatMap((own) => {
-    const changes = allowedChanges(
-      own.map(({ batch, sold, held, hasBuyers }) => ({
-        ...batch,
-        isTaken: sold + held > 0,
-        hasBuyers,
-      })),
-      own[0]!.salesOpenAt,
-      now,
-    );
-    return own.map(({ batch, ticketType, currency, sold, held }, index) => ({
+  const rowsByType = Map.groupBy(rows, ({ batch }) => batch.ticketTypeId);
+  return [...rowsByType.values()].flatMap((rowsOfType) => {
+    const batchesOfType = rowsOfType.map(({ batch, sold, held, hasBuyers }) => ({
+      ...batch,
+      isTaken: sold + held > 0,
+      hasBuyers,
+    }));
+    const changes = allowedChanges(batchesOfType, rowsOfType[0]!.salesOpenAt, now);
+    return rowsOfType.map(({ batch, ticketType, currency, sold, held }, index) => ({
       ...batch,
       ticketType,
       currency,

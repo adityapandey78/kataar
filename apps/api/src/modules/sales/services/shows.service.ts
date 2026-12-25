@@ -1,14 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { subHours } from 'date-fns';
-import { and, asc, desc, eq, inArray, ne, not, type SQL, sql, sum } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, not, sql, sum } from 'drizzle-orm';
+import { sumBy } from 'es-toolkit';
 import {
-  EVENT_STATUS,
   type ExplorePlace,
   PERMISSION,
   type Places,
-  type SectionSales,
+  type Receipt,
   SHOW_LIST,
-  SHOW_OVER_AFTER_HOURS,
   type ShowDates,
   type ShowList,
   type ShowListName,
@@ -16,24 +15,17 @@ import {
   type ShowRow,
   type ShowSales,
   WAITING_STEP,
-  withCurrentPrice,
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { peopleOf } from '@/common/db/event-people.js';
-import { isCancelled, isOver } from '@/common/db/event-times.js';
-import { exploreColumns } from '@/common/db/explore-state.js';
 import { assertEventExists, firstOrNotFound } from '@/common/db/first-or-not-found.js';
-import { isSoldAndNotCancelled, ticketsInHold, isActiveHold } from '@/common/db/hold-size.js';
+import { isActiveHold, isSoldAndNotCancelled, ticketsInHold } from '@/common/db/hold-size.js';
 import {
   bookings,
   events,
-  eventSeats,
   eventSections,
-  gaBuckets,
-  holdGaItems,
   holds,
   placesOf,
-  posterOf,
   ticketTypes,
   ticketWaits,
   venues,
@@ -48,11 +40,17 @@ import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { isAllowed } from '@/modules/auth/helpers/permissions.js';
-import { StandingService } from '@/modules/discover/services/standing.service.js';
+import { ExplorePlaceService } from '@/modules/discover/services/explore-place.service.js';
 import type { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
-import { batchSales } from '@/modules/sales/services/batch-sales.js';
-import { receiptsByShow } from '@/modules/sales/services/receipts.js';
-import type { List } from '@/modules/sales/types/services.js';
+import { loadBatchSales } from '@/modules/sales/repositories/batch-sales.js';
+import { loadReceiptsByShow } from '@/modules/sales/repositories/receipts.js';
+import { loadSectionSales } from '@/modules/sales/repositories/section-sales.js';
+import {
+  type FoundShow,
+  loadSeriesRows,
+  loadShowRows,
+  showListQuery,
+} from '@/modules/sales/repositories/show-rows.js';
 
 /** ponytail: no paging. A weekly series passes this after four years; then its oldest dates need a page of their own. */
 const MOST_DATES = 200;
@@ -66,54 +64,38 @@ export class ShowsService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly tenantDb: TenantDb,
     private readonly storage: MediaStorage,
-    private readonly standing: StandingService,
+    private readonly explorePlace: ExplorePlaceService,
   ) {}
 
   list(principal: Principal, { when, limit, cursor, group }: ShowsQueryDto): Promise<ShowList> {
     const now = this.clock.now();
-    const { which, after, orderBy, nearest } = listed(when, now, cursor);
+    const seesMoney = isAllowed(principal, PERMISSION.ORDER_READ);
+    const query = showListQuery(when, now, cursor);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       // One more than asked for, to know whether there is a next page
-      const found = await (group
-        ? seriesRows(tx, which, nearest, after, orderBy, limit + 1)
-        : showRows(tx, and(which, after), orderBy, limit + 1));
-      const { page, nextCursor } = toPage(found, limit);
-      return {
-        now,
-        shows: await this.withSales(tx, page, now, isAllowed(principal, PERMISSION.ORDER_READ)),
-        nextCursor,
-      };
+      const rows = group
+        ? await loadSeriesRows(tx, query, limit + 1)
+        : await loadShowRows(tx, and(query.condition, query.afterCursor), query.orderBy, limit + 1);
+      const { page, nextCursor } = toPage(rows, limit);
+      return { now, shows: await this.addSales(tx, page, now, seesMoney), nextCursor };
     });
   }
 
   /** Only what a choice of them needs, because the numbers of a list are added up for every row. */
-  names(principal: Principal): Promise<ShowNames> {
+  listNames(principal: Principal): Promise<ShowNames> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const namesOf = (when: ShowListName, limit: number) => {
-        const { which, orderBy } = listed(when, now, undefined);
-        return tx
-          .select({
-            id: events.id,
-            name: events.name,
-            startsAt: events.startsAt,
-            timezone: venues.timezone,
-          })
-          .from(events)
-          .innerJoin(venues, eq(venues.id, events.venueId))
-          .where(which)
-          .orderBy(...orderBy)
-          .limit(limit);
-      };
-      const coming = await namesOf(SHOW_LIST.UPCOMING, MOST_NAMES);
-      return { shows: [...coming, ...(await namesOf(SHOW_LIST.OVER, MOST_NAMES - coming.length))] };
+      const upcoming = await loadShowNames(tx, SHOW_LIST.UPCOMING, now, MOST_NAMES);
+      const over = await loadShowNames(tx, SHOW_LIST.OVER, now, MOST_NAMES - upcoming.length);
+      return { shows: [...upcoming, ...over] };
     });
   }
 
-  dates(principal: Principal, eventId: string): Promise<ShowDates> {
+  listDates(principal: Principal, eventId: string): Promise<ShowDates> {
     const now = this.clock.now();
+    const seesMoney = isAllowed(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const event = firstOrNotFound(
+      const { id, seriesId } = firstOrNotFound(
         await tx
           .select({ id: events.id, seriesId: events.seriesId })
           .from(events)
@@ -121,335 +103,197 @@ export class ShowsService {
         'Event',
       );
       // The latest of them, so that what is still to come is never cut off
-      const found = await showRows(
+      const latestFirst = await loadShowRows(
         tx,
-        event.seriesId === null ? eq(events.id, event.id) : eq(events.seriesId, event.seriesId),
+        seriesId === null ? eq(events.id, id) : eq(events.seriesId, seriesId),
         [desc(events.startsAt), desc(events.id)],
         MOST_DATES,
       );
-      return {
-        now,
-        shows: await this.withSales(
-          tx,
-          found.toReversed(),
-          now,
-          isAllowed(principal, PERMISSION.ORDER_READ),
-        ),
-      };
+      return { now, shows: await this.addSales(tx, latestFirst.toReversed(), now, seesMoney) };
     });
   }
 
-  async sales(principal: Principal, eventId: string): Promise<ShowSales> {
+  async loadSales(principal: Principal, eventId: string): Promise<ShowSales> {
     const now = this.clock.now();
+    const { orgId } = principal;
     const seesMoney = isAllowed(principal, PERMISSION.ORDER_READ);
-    const sales = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
-      const show = firstOrNotFound(await this.withSales(tx, found, now, seesMoney), 'Event');
-      const {
-        doorsAt,
-        endIsGuess,
-        description,
-        category,
-        type,
-        suggestedType,
-        minAge,
-        allAges,
-        languages,
-        terms,
-        holdTtlSeconds,
-        maxTicketsPerHold,
-        maxTicketsPerPerson,
-      } = events;
-      const [setup] = await tx
-        .select({
-          doorsAt,
-          endIsGuess,
-          description,
-          category,
-          type,
-          suggestedType,
-          minAge,
-          allAges,
-          languages,
-          terms,
-          ...visitOf(events),
-          holdTtlSeconds,
-          maxTicketsPerHold,
-          maxTicketsPerPerson,
-          place: { venueId: venues.id, city: venues.city, address: venues.address },
-        })
-        .from(events)
-        .innerJoin(venues, eq(venues.id, events.venueId))
-        .where(eq(events.id, eventId));
+    const sales = await this.tenantDb.withTenant(orgId, async (tx) => {
+      const rows = await loadShowRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
+      const show = firstOrNotFound(await this.addSales(tx, rows, now, seesMoney), 'Event');
+      const setup = await loadSetup(tx, eventId);
       const people = await peopleOf(tx, this.storage, [eventId]);
-      const batches = await batchSales(tx, eventId, now);
-      const sections = (await sectionSales(tx, eventId, now)).map((section) =>
-        withCurrentPrice(
-          section,
-          batches.filter(({ ticketType }) => ticketType === section.ticketType),
-          now,
-        ),
-      );
-      const [receipt] = seesMoney ? await receiptsByShow(tx, eventId) : [];
+      const batches = await loadBatchSales(tx, eventId, now);
+      const sections = await loadSectionSales(tx, eventId, batches, now);
       return {
         now,
         // Counted once, so the show's numbers are always the sum of its sections
         show: { ...show, ...addUp(sections) },
-        ...setup!,
+        ...setup,
         ...people(eventId),
         sections,
         batches,
-        fromExplore: await soldFromExplore(tx, eventId),
-        money: receipt && receipt.salesMinor > 0 ? withoutKeys(receipt) : null,
+        fromExplore: await countSoldFromExplore(tx, eventId),
+        money: seesMoney ? await loadMoney(tx, eventId) : null,
       };
     });
-    // Theirs alone, so their rows are not open in here. The event is this organization's, or it would not have been found above
-    const waiting = await this.tenantDb.asKataar(principal.orgId, (tx) =>
-      tx.$count(ticketWaits, and(eq(ticketWaits.eventId, eventId), not(ticketWaits.stopped))),
-    );
-    // An exact number goes down by one when somebody who waited buys, and their order says who that was
-    return { ...sales, waiting: waiting - (waiting % WAITING_STEP) };
+    return { ...sales, waiting: await this.countWaiting(orgId, eventId) };
   }
 
   /** Where people find it at this moment. */
-  async onExplore(principal: Principal, eventId: string): Promise<ExplorePlace | null> {
+  async findOnExplore(principal: Principal, eventId: string): Promise<ExplorePlace | null> {
     await this.tenantDb.withTenant(principal.orgId, (tx) => assertEventExists(tx, eventId));
-    return this.standing.of(eventId);
+    return this.explorePlace.explainPlace(eventId);
   }
 
-  /** Counted from holds and bookings, not from seats: a list may span grounds of 50,000. */
-  // ponytail: adds up a show's bookings on every read; keep counters per show when dashboards slow a big sale down.
-  private async withSales(
+  /** Call it only for an event that was found in the organization. */
+  private async countWaiting(orgId: string, eventId: string): Promise<number> {
+    // Theirs alone, so their rows are not open to the organization
+    const waiting = await this.tenantDb.asKataar(orgId, (tx) =>
+      tx.$count(ticketWaits, and(eq(ticketWaits.eventId, eventId), not(ticketWaits.stopped))),
+    );
+    // An exact number goes down by one when somebody who waited buys, and their order says who that was
+    return waiting - (waiting % WAITING_STEP);
+  }
+
+  private async addSales(
     tx: Tx,
-    shows: FoundShow[],
+    rows: FoundShow[],
     now: Date,
     seesMoney: boolean,
   ): Promise<ShowRow[]> {
-    const ids = shows.flatMap((show) => show.ids);
-    if (ids.length === 0) {
+    const eventIds = rows.flatMap((row) => row.ids);
+    if (eventIds.length === 0) {
       return [];
     }
-    const capacities = await tx
-      .select({
-        eventId: eventSections.eventId,
-        capacity: sum(placesOf).mapWith(Number),
-        currency: sql<string>`min(${ticketTypes.currency})`,
-      })
-      .from(eventSections)
-      .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
-      .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
-      .where(inArray(eventSections.eventId, ids))
-      .groupBy(eventSections.eventId);
-    const hourAgo = subHours(now, 1).toISOString();
-    // One statement, so a hold that becomes a booking meanwhile is counted once
-    const counts = await tx
-      .select({
-        eventId: holds.eventId,
-        sold: sumWhere(ticketsInHold, isSoldAndNotCancelled),
-        held: sumWhere(ticketsInHold, isActiveHold(now)),
-        soldLastHour: sumWhere(
-          ticketsInHold,
-          sql`${isSoldAndNotCancelled} and ${bookings.createdAt} > ${hourAgo}::timestamptz`,
-        ),
-        grossMinor: sumWhere(sql`${bookings.totalMinor}`, isSoldAndNotCancelled),
-      })
-      .from(holds)
-      .leftJoin(bookings, eq(bookings.holdId, holds.id))
-      .where(inArray(holds.eventId, ids))
-      .groupBy(holds.eventId);
+    const capacities = await loadCapacities(tx, eventIds);
+    const counts = await countTickets(tx, eventIds, now);
 
-    const capacityOf = new Map(capacities.map((one) => [one.eventId, one]));
-    const countsOf = new Map(counts.map((one) => [one.eventId, one]));
-    return shows.map(({ ids: its, ...show }) => {
-      const sumOf = (figure: (id: string) => number | undefined) =>
-        its.reduce((sum, id) => sum + (figure(id) ?? 0), 0);
-      const capacity = sumOf((id) => capacityOf.get(id)?.capacity);
-      const sold = sumOf((id) => countsOf.get(id)?.sold);
-      const held = sumOf((id) => countsOf.get(id)?.held);
-      const soldLastHour = sumOf((id) => countsOf.get(id)?.soldLastHour);
-      const grossMinor = sumOf((id) => countsOf.get(id)?.grossMinor);
-      const currency = capacityOf.get(show.id)?.currency ?? 'INR';
+    return rows.map(({ ids, ...show }) => {
+      const countsOfShow = ids.flatMap((id) => counts.get(id) ?? []);
+      const capacity = sumBy(ids, (id) => capacities.get(id)?.capacity ?? 0);
+      const sold = sumBy(countsOfShow, (count) => count.sold);
+      const held = sumBy(countsOfShow, (count) => count.held);
+      const grossMinor = sumBy(countsOfShow, (count) => count.grossMinor);
+      const currency = capacities.get(show.id)?.currency ?? 'INR';
       return {
         ...show,
-        poster: this.storage.picture(show.poster),
+        poster: this.storage.toPicture(show.poster),
         capacity,
         sold,
         held,
         available: capacity - sold - held,
-        dates: its.length,
-        soldLastHour,
+        dates: ids.length,
+        soldLastHour: sumBy(countsOfShow, (count) => count.soldLastHour),
         sales: seesMoney ? { grossMinor, currency } : null,
       };
     });
   }
 }
 
-const withoutKeys = ({
-  eventId: _eventId,
-  owedToBuyersMinor: _owed,
-  ...receipt
-}: Awaited<ReturnType<typeof receiptsByShow>>[number]) => receipt;
-
-const addUp = (sections: Places[]): Places => {
-  const total: Places = { capacity: 0, sold: 0, held: 0, available: 0 };
-  for (const section of sections) {
-    for (const name of Object.keys(total) as (keyof Places)[]) {
-      total[name] += section[name];
-    }
-  }
-  return total;
-};
-
-/** Which shows a list has, in which order, and after which one it continues. */
-const listed = (when: ShowListName, now: Date, cursor: string | undefined): List => {
-  const over = isOver(subHours(now, SHOW_OVER_AFTER_HOURS));
-  const published = ne(events.status, EVENT_STATUS.DRAFT);
-  const first = [asc(events.startsAt), asc(events.id)];
-  const latest = [desc(events.startsAt), desc(events.id)];
-  const last = sql`(select last.starts_at, last.id from ${events} last where last.id = ${cursor})`;
-  switch (when) {
-    case SHOW_LIST.UPCOMING:
-      return {
-        which: and(published, not(over)),
-        after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) > ${last}`,
-        orderBy: first,
-        nearest: first,
-      };
-    case SHOW_LIST.OVER:
-      return {
-        which: and(published, over),
-        after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) < ${last}`,
-        orderBy: latest,
-        nearest: latest,
-      };
-    case SHOW_LIST.DRAFT:
-      return {
-        which: eq(events.status, EVENT_STATUS.DRAFT),
-        after: cursor === undefined ? undefined : sql`${events.id} < ${cursor}`,
-        orderBy: [desc(events.id)],
-        nearest: first,
-      };
-  }
-};
-
-type FoundShow = Awaited<ReturnType<typeof showRows>>[number];
-
-/** Each event for itself. */
-const showRows = (tx: Tx, where: SQL | undefined, orderBy: SQL[], limit: number) =>
-  rowsOf(tx, sql<string[]>`array[${events.id}::text]`)
-    .where(where)
-    .orderBy(...orderBy)
-    .limit(limit);
-
-/** One for all dates of a series. A pass is no date, so it stays by itself. A cancelled date neither counts nor stands for the others, unless all of them are off. */
-const seriesRows = (
-  tx: Tx,
-  which: SQL | undefined,
-  nearest: SQL[],
-  after: SQL | undefined,
-  orderBy: SQL[],
-  limit: number,
-) => {
-  const ofOne = sql`partition by case when ${events.isPass} then ${events.id} else coalesce(${events.seriesId}, ${events.id}) end`;
-  const one = tx
+const loadShowNames = (tx: Tx, when: ShowListName, now: Date, limit: number) => {
+  const { condition, orderBy } = showListQuery(when, now, undefined);
+  return tx
     .select({
       id: events.id,
-      ids: sql<
-        string[]
-      >`coalesce(array_agg(${events.id}::text) filter (where ${events.cancelledAt} is null) over (${ofOne}), array[${events.id}::text])`.as(
-        'ids',
-      ),
-      nth: sql<number>`row_number() over (${ofOne} order by ${sql.join([isCancelled, ...nearest], sql`, `)})`.as(
-        'nth',
-      ),
-    })
-    .from(events)
-    .where(which)
-    .as('one');
-  return rowsOf(tx, one.ids)
-    .innerJoin(one, and(eq(one.id, events.id), eq(one.nth, 1)))
-    .where(after)
-    .orderBy(...orderBy)
-    .limit(limit);
-};
-
-/** `ids` are the events whose numbers are added up in a row. */
-const rowsOf = (tx: Tx, ids: SQL<string[]> | SQL.Aliased<string[]>) =>
-  tx
-    .select({
-      id: events.id,
-      ids,
-      seriesId: events.seriesId,
-      isPass: events.isPass,
       name: events.name,
-      poster: posterOf(events),
       startsAt: events.startsAt,
-      endsAt: events.endsAt,
-      status: events.status,
-      publishedAt: events.publishedAt,
-      salesOpenAt: events.salesOpenAt,
-      salesEndAt: events.salesEndAt,
-      waitingRoom: events.waitingRoom,
-      stoppedBecause: events.stoppedBecause,
-      cancelledAt: events.cancelledAt,
-      explore: exploreColumns,
-      venue: { name: venues.name, timezone: venues.timezone },
+      timezone: venues.timezone,
     })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
-    .$dynamic();
+    .where(condition)
+    .orderBy(...orderBy)
+    .limit(limit);
+};
 
-const soldFromExplore = async (tx: Tx, eventId: string): Promise<number> => {
-  const [found] = await tx
+/** Of events that were found. */
+const loadCapacities = async (tx: Tx, eventIds: string[]) => {
+  const capacities = await tx
+    .select({
+      eventId: eventSections.eventId,
+      capacity: sum(placesOf).mapWith(Number),
+      currency: sql<string>`min(${ticketTypes.currency})`,
+    })
+    .from(eventSections)
+    .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
+    .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
+    .where(inArray(eventSections.eventId, eventIds))
+    .groupBy(eventSections.eventId);
+  return new Map(capacities.map((capacity) => [capacity.eventId, capacity]));
+};
+
+/** Counted from holds and bookings, not from seats: a list may span grounds of 50,000. */
+// ponytail: adds up a show's bookings on every read; keep counters per show when dashboards slow a big sale down.
+const countTickets = async (tx: Tx, eventIds: string[], now: Date) => {
+  const hourAgo = subHours(now, 1).toISOString();
+  // One statement, so a hold that becomes a booking meanwhile is counted once
+  const counts = await tx
+    .select({
+      eventId: holds.eventId,
+      sold: sumWhere(ticketsInHold, isSoldAndNotCancelled),
+      held: sumWhere(ticketsInHold, isActiveHold(now)),
+      soldLastHour: sumWhere(
+        ticketsInHold,
+        sql`${isSoldAndNotCancelled} and ${bookings.createdAt} > ${hourAgo}::timestamptz`,
+      ),
+      grossMinor: sumWhere(sql`${bookings.totalMinor}`, isSoldAndNotCancelled),
+    })
+    .from(holds)
+    .leftJoin(bookings, eq(bookings.holdId, holds.id))
+    .where(inArray(holds.eventId, eventIds))
+    .groupBy(holds.eventId);
+  return new Map(counts.map((count) => [count.eventId, count]));
+};
+
+/** What the organizer has said about the event. */
+const loadSetup = async (tx: Tx, eventId: string) => {
+  const [setup] = await tx
+    .select({
+      doorsAt: events.doorsAt,
+      endIsGuess: events.endIsGuess,
+      description: events.description,
+      category: events.category,
+      type: events.type,
+      suggestedType: events.suggestedType,
+      minAge: events.minAge,
+      allAges: events.allAges,
+      languages: events.languages,
+      terms: events.terms,
+      ...visitOf(events),
+      holdTtlSeconds: events.holdTtlSeconds,
+      maxTicketsPerHold: events.maxTicketsPerHold,
+      maxTicketsPerPerson: events.maxTicketsPerPerson,
+      place: { venueId: venues.id, city: venues.city, address: venues.address },
+    })
+    .from(events)
+    .innerJoin(venues, eq(venues.id, events.venueId))
+    .where(eq(events.id, eventId));
+  return setup!;
+};
+
+const loadMoney = async (tx: Tx, eventId: string): Promise<Receipt | null> => {
+  const [row] = await loadReceiptsByShow(tx, eventId);
+  if (!row || row.salesMinor <= 0) {
+    return null;
+  }
+  const { eventId: _eventId, owedToBuyersMinor: _owedToBuyersMinor, ...receipt } = row;
+  return receipt;
+};
+
+const countSoldFromExplore = async (tx: Tx, eventId: string): Promise<number> => {
+  const [counted] = await tx
     .select({
       tickets: sumWhere(ticketsInHold, sql`${isSoldAndNotCancelled} and ${holds.fromExplore}`),
     })
     .from(holds)
     .leftJoin(bookings, eq(bookings.holdId, holds.id))
     .where(eq(holds.eventId, eventId));
-  return found?.tickets ?? 0;
+  return counted?.tickets ?? 0;
 };
 
-const sectionSales = async (tx: Tx, eventId: string, now: Date): Promise<SectionSales[]> => {
-  const sections = await tx
-    .select({
-      id: venueSections.id,
-      name: venueSections.name,
-      kind: venueSections.kind,
-      ticketType: ticketTypes.name,
-      priceMinor: ticketTypes.priceMinor,
-      currency: ticketTypes.currency,
-      capacity: placesOf,
-    })
-    .from(eventSections)
-    .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
-    .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
-    .where(eq(eventSections.eventId, eventId))
-    .orderBy(asc(venueSections.id));
-  const seated = await tx
-    .select({
-      sectionId: eventSeats.sectionId,
-      sold: sql<number>`count(*) filter (where ${eventSeats.status} = 'sold')::int`,
-      held: sql<number>`count(*) filter (where ${eventSeats.status} = 'held' and ${eventSeats.holdExpiresAt} > ${now.toISOString()}::timestamptz)::int`,
-    })
-    .from(eventSeats)
-    .where(eq(eventSeats.eventId, eventId))
-    .groupBy(eventSeats.sectionId);
-  const standing = await tx
-    .select({
-      sectionId: gaBuckets.sectionId,
-      sold: sql<number>`coalesce(sum(${holdGaItems.quantity}) filter (where ${isSoldAndNotCancelled}), 0)::int`,
-      held: sql<number>`coalesce(sum(${holdGaItems.quantity}) filter (where ${isActiveHold(now)}), 0)::int`,
-    })
-    .from(holds)
-    .innerJoin(holdGaItems, eq(holdGaItems.holdId, holds.id))
-    .innerJoin(gaBuckets, eq(gaBuckets.id, holdGaItems.bucketId))
-    .leftJoin(bookings, eq(bookings.holdId, holds.id))
-    .where(eq(holds.eventId, eventId))
-    .groupBy(gaBuckets.sectionId);
-  const taken = new Map([...seated, ...standing].map((counts) => [counts.sectionId, counts]));
-  return sections.map((section) => {
-    const { sold, held } = taken.get(section.id) ?? { sold: 0, held: 0 };
-    return { ...section, sold, held, available: section.capacity - sold - held };
-  });
-};
+const addUp = (sections: Places[]): Places => ({
+  capacity: sumBy(sections, (section) => section.capacity),
+  sold: sumBy(sections, (section) => section.sold),
+  held: sumBy(sections, (section) => section.held),
+  available: sumBy(sections, (section) => section.available),
+});

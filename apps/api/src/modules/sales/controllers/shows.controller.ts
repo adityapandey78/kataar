@@ -35,7 +35,7 @@ export class ShowsController {
   /** To choose from. Drafts are not among them: nothing was sold for one. */
   @Get('names')
   names(@CurrentPrincipal() principal: Principal): Promise<ShowNames> {
-    return this.shows.names(principal);
+    return this.shows.listNames(principal);
   }
 
   @Get(':id/sales')
@@ -43,7 +43,7 @@ export class ShowsController {
     @CurrentPrincipal() principal: Principal,
     @Param('id', UuidPipe) id: string,
   ): Promise<ShowSales> {
-    return this.shows.sales(principal, id);
+    return this.shows.loadSales(principal, id);
   }
 
   @Get(':id/dates')
@@ -51,7 +51,7 @@ export class ShowsController {
     @CurrentPrincipal() principal: Principal,
     @Param('id', UuidPipe) id: string,
   ): Promise<ShowDates> {
-    return this.shows.dates(principal, id);
+    return this.shows.listDates(principal, id);
   }
 
   /** Why Explore does not show it stands with the event (`explore`). */
@@ -60,7 +60,7 @@ export class ShowsController {
     @CurrentPrincipal() principal: Principal,
     @Param('id', UuidPipe) id: string,
   ): Promise<ExploreAnswer> {
-    return { place: await this.shows.onExplore(principal, id) };
+    return { place: await this.shows.findOnExplore(principal, id) };
   }
 
   /** Before it is cancelled: whom that concerns. After: how far the refunds are. */
@@ -69,7 +69,7 @@ export class ShowsController {
     @CurrentPrincipal() principal: Principal,
     @Param('id', UuidPipe) id: string,
   ): Promise<EventCancellation> {
-    return this.progress.of(principal, id);
+    return this.progress.loadProgress(principal, id);
   }
 
   @Get(':id/fairness')
@@ -77,6 +77,6 @@ export class ShowsController {
     @CurrentPrincipal() principal: Principal,
     @Param('id', UuidPipe) id: string,
   ): Promise<FairnessReport> {
-    return this.fairness.report(principal, id);
+    return this.fairness.loadReport(principal, id);
   }
 }

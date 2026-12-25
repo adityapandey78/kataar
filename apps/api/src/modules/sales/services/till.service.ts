@@ -11,7 +11,7 @@ import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { periodOf } from '@/modules/sales/domain/period.js';
 import type { TillQueryDto } from '@/modules/sales/dto/report-query.dto.js';
-import { atBoxOffice } from '@/modules/sales/services/receipts.js';
+import { isBoxOfficeOrder } from '@/modules/sales/repositories/receipts.js';
 
 /** What has to be in the till at the end of a day, by the way it was paid. */
 @Injectable()
@@ -21,15 +21,15 @@ export class TillService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  view(
+  loadTill(
     principal: Principal,
     { day = indiaDay(this.clock.now()), eventId }: TillQueryDto,
   ): Promise<TillView> {
     assertCan(principal, PERMISSION.ORDER_READ);
     const { start, end } = periodOf({ from: day, to: day });
-    const sold = and(gte(bookings.createdAt, start), lt(bookings.createdAt, end));
+    const isSoldThatDay = and(gte(bookings.createdAt, start), lt(bookings.createdAt, end));
     // Nobody stood at the till for an event that was called off: its organizer gives that money back in their own time
-    const returned = and(
+    const isReturnedThatDay = and(
       gte(bookings.cancelledAt, start),
       lt(bookings.cancelledAt, end),
       sql`(${events.cancelledAt} is null or ${bookings.cancelledAt} < ${events.cancelledAt})`,
@@ -39,18 +39,18 @@ export class TillService {
         .select({
           paidBy: bookings.paidBy,
           currency: bookings.currency,
-          orders: sumWhere(sql`1`, sold),
-          tickets: sumWhere(ticketsInHold, sold),
-          soldMinor: sumWhere(sql`${bookings.totalMinor}`, sold),
-          returnedMinor: sumWhere(sql`${bookings.totalMinor}`, returned),
+          orders: sumWhere(sql`1`, isSoldThatDay),
+          tickets: sumWhere(ticketsInHold, isSoldThatDay),
+          soldMinor: sumWhere(sql`${bookings.totalMinor}`, isSoldThatDay),
+          returnedMinor: sumWhere(sql`${bookings.totalMinor}`, isReturnedThatDay),
         })
         .from(bookings)
         .innerJoin(holds, eq(holds.id, bookings.holdId))
         .innerJoin(events, eq(events.id, bookings.eventId))
         .where(
           and(
-            atBoxOffice,
-            or(sold, returned),
+            isBoxOfficeOrder,
+            or(isSoldThatDay, isReturnedThatDay),
             eventId === undefined ? undefined : eq(bookings.eventId, eventId),
           ),
         )

@@ -19,9 +19,21 @@ export class FairnessService {
     private readonly botCheck: BotCheck,
   ) {}
 
-  async report({ orgId }: Principal, eventId: string): Promise<FairnessReport> {
+  async loadReport({ orgId }: Principal, eventId: string): Promise<FairnessReport> {
     // First of all, since the other two know nothing of organizations
-    const byTickets = await this.tenantDb.forReport(orgId, async (tx) => {
+    const byTickets = await this.countBuyersByTickets(orgId, eventId);
+    const [check, waits] = await Promise.all([
+      this.botCheck.loadFigures(eventId),
+      this.loadWaits(eventId),
+    ]);
+    return { byTickets, check, waits };
+  }
+
+  private countBuyersByTickets(
+    orgId: string,
+    eventId: string,
+  ): Promise<FairnessReport['byTickets']> {
+    return this.tenantDb.forReport(orgId, async (tx) => {
       await assertEventExists(tx, eventId);
       const buyers = tx
         .select({ tickets: sql<number>`sum(${ticketsInHold})::int`.as('tickets') })
@@ -36,18 +48,15 @@ export class FairnessService {
         .groupBy(buyers.tickets)
         .orderBy(buyers.tickets);
     });
-    const [check, waits] = await Promise.all([this.botCheck.figures(eventId), this.waits(eventId)]);
-    return { byTickets, check, waits };
   }
 
-  /** Counted by the gate. */
-  private async waits(eventId: string): Promise<FairnessReport['waits']> {
-    const people = Object.entries(await this.valkey.hgetall(roomKeys(eventId).waits));
-    if (people.length === 0) {
-      return null;
-    }
-    return people
-      .map(([minutes, number]) => ({ minutes: Number(minutes), people: Number(number) }))
-      .toSorted((one, other) => one.minutes - other.minutes);
+  /** How many people waited how many minutes, counted by the gate. */
+  private async loadWaits(eventId: string): Promise<FairnessReport['waits']> {
+    const peopleByMinutes = await this.valkey.hgetall(roomKeys(eventId).waits);
+    const waits = Object.entries(peopleByMinutes).map(([minutes, people]) => ({
+      minutes: Number(minutes),
+      people: Number(people),
+    }));
+    return waits.length === 0 ? null : waits.toSorted((a, b) => a.minutes - b.minutes);
   }
 }

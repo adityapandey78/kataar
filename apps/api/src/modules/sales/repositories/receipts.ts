@@ -26,13 +26,15 @@ export const reportDay = (moment: typeof journalEntries.createdAt | typeof booki
   sql<string>`(${moment} at time zone ${sql.raw(`'${REPORT_TIMEZONE}'`)})::date::text`;
 
 /** A booking the organizer confirmed without a payment through Kataar, whatever has become of it. */
-export const notThroughKataar: SQL = and(
+export const isPaidOutsideKataar: SQL = and(
   gt(bookings.totalMinor, 0),
   sql`not exists (select 1 from ${checkouts} where ${isCheckoutOfBooking})`,
 )!;
+
 /** An order that the organizer sold and not the store. Of one that the organizer paid for through Kataar, the checkout stays on its hold. */
-export const atBoxOffice = sql`(${bookings.id} is not null and ${holds.checkoutId} is null and (${holds.buyerId} is null or ${bookings.paidBy} is not null))`;
-export const soldOutside: SQL = and(isNull(bookings.cancelledAt), notThroughKataar)!;
+export const isBoxOfficeOrder = sql`(${bookings.id} is not null and ${holds.checkoutId} is null and (${holds.buyerId} is null or ${bookings.paidBy} is not null))`;
+
+export const isSoldOutsideKataar: SQL = and(isNull(bookings.cancelledAt), isPaidOutsideKataar)!;
 
 /** Every ledger line that belongs to an order, with whose it is. */
 const orderLedger = (tx: Tx) =>
@@ -58,34 +60,35 @@ const orderLedger = (tx: Tx) =>
     .innerJoin(holds, eq(holds.id, checkouts.holdId))
     .as('order_ledger');
 
-type Lines = Pick<ReturnType<typeof orderLedger>, 'account' | 'amountMinor' | 'kind'>;
+type OrderLines = Pick<ReturnType<typeof orderLedger>, 'account' | 'amountMinor' | 'kind'>;
 
 /** Credits are negative in the ledger; what is owed or earned reads better positive. */
-const credited = (
-  { account, amountMinor }: Pick<Lines, 'account' | 'amountMinor'> | typeof ledgerLines,
-  wanted: LedgerAccount,
-) => sql<number>`-${sumWhere(amountMinor, sql`${account} = ${wanted}`)}`.mapWith(Number);
-const moved = (
-  { kind, account, amountMinor }: Lines,
-  wanted: JournalEntryKind,
-  by: LedgerAccount,
+const sumCredits = (
+  { account, amountMinor }: Pick<OrderLines, 'account' | 'amountMinor'> | typeof ledgerLines,
+  ofAccount: LedgerAccount,
+) => sql<number>`-${sumWhere(amountMinor, sql`${account} = ${ofAccount}`)}`.mapWith(Number);
+/** What entries of one kind moved on an account, whichever way. */
+const sumMoved = (
+  { kind, account, amountMinor }: OrderLines,
+  ofKind: JournalEntryKind,
+  onAccount: LedgerAccount,
 ) =>
-  sql<number>`abs(${sumWhere(amountMinor, sql`${kind} = ${wanted} and ${account} = ${by}`)})`.mapWith(
+  sql<number>`abs(${sumWhere(amountMinor, sql`${kind} = ${ofKind} and ${account} = ${onAccount}`)})`.mapWith(
     Number,
   );
 
-const receiptOf = (lines: Lines) => ({
-  salesMinor: moved(lines, JOURNAL_ENTRY_KIND.SALE, LEDGER_ACCOUNT.GATEWAY_CLEARING),
-  refundedMinor: moved(lines, JOURNAL_ENTRY_KIND.SALE_REVERSAL, LEDGER_ACCOUNT.REFUNDS_PAYABLE),
-  feeMinor: credited(lines, LEDGER_ACCOUNT.PLATFORM_FEE_REVENUE),
-  gstMinor: credited(lines, LEDGER_ACCOUNT.GST_PAYABLE),
-  yoursMinor: credited(lines, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
+const receiptColumns = (lines: OrderLines) => ({
+  salesMinor: sumMoved(lines, JOURNAL_ENTRY_KIND.SALE, LEDGER_ACCOUNT.GATEWAY_CLEARING),
+  refundedMinor: sumMoved(lines, JOURNAL_ENTRY_KIND.SALE_REVERSAL, LEDGER_ACCOUNT.REFUNDS_PAYABLE),
+  feeMinor: sumCredits(lines, LEDGER_ACCOUNT.PLATFORM_FEE_REVENUE),
+  gstMinor: sumCredits(lines, LEDGER_ACCOUNT.GST_PAYABLE),
+  yoursMinor: sumCredits(lines, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
 });
 
 /** What each show brought in, one row per currency, from the ledger. */
 // ponytail: reads every ledger line of the organization, also for one show: 177 ms at 17,600 orders, and an open show
 // page asks every 15 seconds. Keep running balances per show when an organizer grows past that.
-export const receiptsByShow = (
+export const loadReceiptsByShow = (
   tx: Tx,
   eventId?: string,
 ): Promise<(Receipt & { eventId: string; owedToBuyersMinor: number })[]> => {
@@ -94,8 +97,8 @@ export const receiptsByShow = (
     .select({
       eventId: lines.eventId,
       currency: lines.currency,
-      ...receiptOf(lines),
-      owedToBuyersMinor: credited(lines, LEDGER_ACCOUNT.REFUNDS_PAYABLE),
+      ...receiptColumns(lines),
+      owedToBuyersMinor: sumCredits(lines, LEDGER_ACCOUNT.REFUNDS_PAYABLE),
     })
     .from(lines)
     .where(eventId === undefined ? undefined : eq(lines.eventId, eventId))
@@ -103,7 +106,7 @@ export const receiptsByShow = (
 };
 
 /** The same for each day of a period. */
-export const receiptsByDay = (
+export const loadReceiptsByDay = (
   tx: Tx,
   { start, end }: Period,
   eventId?: string,
@@ -114,7 +117,7 @@ export const receiptsByDay = (
       day: lines.day,
       eventId: lines.eventId,
       currency: lines.currency,
-      ...receiptOf(lines),
+      ...receiptColumns(lines),
     })
     .from(lines)
     .where(
@@ -128,7 +131,7 @@ export const receiptsByDay = (
 };
 
 /** What some orders brought in so far, by checkout. */
-export const receiptsByCheckout = async (
+export const loadReceiptsByCheckout = async (
   tx: Tx,
   checkoutIds: string[],
 ): Promise<Map<string, Receipt>> => {
@@ -137,7 +140,7 @@ export const receiptsByCheckout = async (
   }
   const lines = orderLedger(tx);
   const rows = await tx
-    .select({ checkoutId: lines.checkoutId, currency: lines.currency, ...receiptOf(lines) })
+    .select({ checkoutId: lines.checkoutId, currency: lines.currency, ...receiptColumns(lines) })
     .from(lines)
     .where(inArray(lines.checkoutId, checkoutIds))
     .groupBy(lines.checkoutId, lines.currency);
@@ -145,15 +148,15 @@ export const receiptsByCheckout = async (
 };
 
 /** One checkout's share for Kataar, the state and the organizer. All zero when it never became a sale. */
-export const saleSplit = async (
+export const loadSaleSplit = async (
   tx: Tx,
   checkoutId: string,
 ): Promise<{ feeMinor: number; gstMinor: number; yoursMinor: number }> => {
   const [split] = await tx
     .select({
-      feeMinor: credited(ledgerLines, LEDGER_ACCOUNT.PLATFORM_FEE_REVENUE),
-      gstMinor: credited(ledgerLines, LEDGER_ACCOUNT.GST_PAYABLE),
-      yoursMinor: credited(ledgerLines, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
+      feeMinor: sumCredits(ledgerLines, LEDGER_ACCOUNT.PLATFORM_FEE_REVENUE),
+      gstMinor: sumCredits(ledgerLines, LEDGER_ACCOUNT.GST_PAYABLE),
+      yoursMinor: sumCredits(ledgerLines, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
     })
     .from(journalEntries)
     .innerJoin(ledgerLines, eq(ledgerLines.entryId, journalEntries.id))
@@ -161,8 +164,8 @@ export const saleSplit = async (
   return split!;
 };
 
-/** What a receipt says about its show. */
-export const showsOf = async (tx: Tx, eventIds: string[]) => {
+/** What a receipt says about its show, by id. */
+export const loadShows = async (tx: Tx, eventIds: string[]) => {
   const rows = await tx
     .select({
       id: events.id,
