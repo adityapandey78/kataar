@@ -158,7 +158,7 @@ test('two people change one bill, and the second is told instead of undoing what
   await expect(nameFields(page)).toHaveValue('Tara');
   expect((await setupOf(show, show.eventId)).performers.map(({ name }) => name)).toEqual(['Meera', 'Arjun Rao']);
 
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Meera, Arjun Rao')).toBeVisible();
   await change.click();
   await nameFields(page).first().fill('Tara');

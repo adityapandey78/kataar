@@ -266,7 +266,7 @@ describe('worker: outbox to Kafka to email', () => {
     for (const { event } of [paidFor, free]) expect((await organizer.owner.request('POST', `/v1/events/${event.id}/cancel`)).statusCode).toBe(202);
 
     const words = async (email: string) => (await eventually(() => mail.sent.find(({ to, subject }) => to === email && subject.endsWith('is cancelled'))))?.text;
-    expect(await words(through.email)).toMatch(/You get all your money back: ₹1,998\S* is on its way/);
+    expect(await words(through.email)).toMatch(/You get all your money back: ₹2,068\.72 is on its way/);
     expect(await words(atTheDoor.email)).toMatch(/You paid \S.* directly, so please ask them for your ₹1,998\S* back/);
     expect(await words(forNothing.email)).toContain('Your tickets were free, so there is no money to send back.');
   });
