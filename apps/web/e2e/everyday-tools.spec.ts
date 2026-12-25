@@ -127,6 +127,8 @@ test('with a mouse the link of an event is copied', async ({ page, context, isMo
 
 const saveButton = (page: Page, name: string) => page.getByRole('button', { name: `Save: ${name}`, exact: true });
 const savedButton = (page: Page, name: string) => page.getByRole('button', { name: `Saved: ${name}. Take it off your list`, exact: true });
+/** The buttons change at once. This comes when the API has said yes, so only after it may a test leave the page or end the session. */
+const said = (page: Page, words: string) => expect(page.getByText(words).first()).toBeAttached();
 
 test('pressing Save signed out asks to sign in, saves it then, and My tickets has it until it is taken off', async ({ page }) => {
   const show = await showOnSale({ startsAt: '2030-01-15T14:30:00.000Z', moreDates: ['2030-01-22T14:30:00.000Z'] });
@@ -159,6 +161,7 @@ test('pressing Save signed out asks to sign in, saves it then, and My tickets ha
   await expect(saved.getByRole('link', { name: new RegExp(show.name) })).toBeVisible();
   await savedButton(page, show.name).click();
   await expect(saved).toHaveCount(0);
+  await said(page, `Not saved any more: ${show.name}`);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
   await expect(saved).toHaveCount(0);
@@ -175,6 +178,7 @@ test('Explore saves an event from its card without opening it, and says so when 
   for (const name of [walk, stage]) {
     await saveButton(page, name).click();
     await expect(savedButton(page, name)).toBeVisible();
+    await said(page, `Saved: ${name}`);
   }
   expect(page.url()).toBe(address);
   await page.getByRole('link', { name: 'See saved' }).click();
@@ -209,7 +213,7 @@ test('taking a heart off when the session has ended takes it off after signing i
   await page.goto(show.path);
   const email = await signInFromHere(page);
   await saveButton(page, show.name).click();
-  await expect(savedButton(page, show.name)).toBeVisible();
+  await said(page, `Saved: ${show.name}`);
   await page.context().clearCookies();
   await savedButton(page, show.name).click();
   await signInWithCode(page, email);
@@ -222,7 +226,7 @@ test('hearts go when their owner signs out in another tab, and are not shown to 
   const show = await showOnSale();
   await openEventSignedIn(page, show);
   await saveButton(page, show.name).click();
-  await expect(savedButton(page, show.name)).toBeVisible();
+  await said(page, `Saved: ${show.name}`);
 
   const other = await context.newPage();
   await other.goto('/tickets');
@@ -268,7 +272,7 @@ test('taking a heart off with the keyboard leaves it at the top of the page, and
   await expect(savedButton(page, show.name)).toBeVisible();
   await sellOut(show);
   await page.getByRole('button', { name: 'Tell me if tickets come back' }).click();
-  await expect(page.getByRole('button', { name: 'Stop telling me' })).toBeVisible();
+  await said(page, `We write to you if tickets for ${show.name} come back.`);
   expect(await fits()).toBe(true);
 
   await page.goto('/tickets');
@@ -361,7 +365,7 @@ test('in a sold out waiting room one press has us write, and before it nobody as
   expect(asked).toEqual([]);
   await tell.click();
   await expect(page.getByRole('button', { name: 'Stop telling me' })).toBeVisible();
-  await expect(page.getByText('We tell you if tickets come back').first()).toBeVisible();
+  await said(page, `We write to you if tickets for ${show.name} come back.`);
   expect(asked).toContain('PUT');
 });
 
