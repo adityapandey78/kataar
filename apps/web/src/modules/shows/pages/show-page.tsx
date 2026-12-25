@@ -34,6 +34,7 @@ import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
 import { ListingCheck, type Way } from '@/modules/shows/components/listing-check';
 import { LiveMark } from '@/modules/shows/components/live-mark';
 import { OpeningPanel } from '@/modules/shows/components/opening-panel';
+import { PeoplePanel } from '@/modules/shows/components/people-panel';
 import { PosterPanel } from '@/modules/shows/components/poster-panel';
 import { RulesPanel } from '@/modules/shows/components/rules-panel';
 import { RoomPanel } from '@/modules/shows/components/room-panel';
@@ -50,7 +51,7 @@ import { newsNotice } from '@/modules/shows/helpers/notices';
 import { endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { addDates, changeDescription, changeExplore, changePoster, changeRules, changeOpening, changeType, fetchDates, fetchFairness, fetchPlace, fetchRoom, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, fetchDates, fetchFairness, fetchPlace, fetchRoom, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
@@ -207,6 +208,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           )}
           {!draft && <PosterPanel event={show} mayChange={can('catalog.write')} asked={asked.poster} onSave={(picture) => which.ask((dates) => changePoster(show.id, picture?.id ?? null, dates)).then(reloadAll)} />}
           {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} asked={asked.about} onSave={(words) => which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)} />}
+          {!draft && <PeoplePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(people) => which.ask((dates) => changePeople(show.id, people, dates)).then(reloadAll)} />}
           {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={asked.type} onSave={(kind) => which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)} />}
           {!draft && <RulesPanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}

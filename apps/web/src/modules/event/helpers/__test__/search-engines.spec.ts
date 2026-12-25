@@ -22,6 +22,8 @@ const event: Json<EventDetails> = {
   minAge: null,
   languages: [],
   terms: null,
+  performers: [],
+  sponsors: [],
   seller: null,
   maxTicketsPerHold: 6,
   maxTicketsPerPerson: null,
@@ -66,6 +68,14 @@ describe('what others are told about an event', () => {
       inLanguage: ['mr', 'en'],
       typicalAgeRange: '18-',
       location: { address: { streetAddress: '12 Church Street', addressLocality: 'Pune' }, geo: { '@type': 'GeoCoordinates', latitude: 18.52, longitude: 73.85 } },
+    });
+  });
+
+  it('names who is on stage and who pays for it, by the names that stand on the page', () => {
+    const person = (name: string) => ({ id: name, name, role: 'Sitar', picture: null });
+    expect(dataOf({ performers: [person('Arjun Rao'), person('Meera')], sponsors: [{ ...person('Chai Point & Sons'), link: 'https://chai.example' }, { ...person('Radio'), link: null }] })).toMatchObject({
+      performer: [{ '@type': 'PerformingGroup', name: 'Arjun Rao' }, { '@type': 'PerformingGroup', name: 'Meera' }],
+      sponsor: [{ '@type': 'Organization', name: 'Chai Point & Sons', url: 'https://chai.example' }, { '@type': 'Organization', name: 'Radio' }],
     });
   });
 

@@ -210,6 +210,26 @@ describe('pictures (e2e)', () => {
     expect(left.map((statuses) => [...new Set(statuses)])).toEqual([[404], [200], [404]]);
   });
 
+  it('stays while somebody on stage or a sponsor shows it, and goes with the last of them', async () => {
+    startChecker();
+    const id = await readyPicture();
+    const { shareUrl } = (await read(id)).picture!;
+    const event = await newEvent({ performers: [{ name: 'Meera', pictureId: id }], sponsors: [{ name: 'Chai Point & Sons', pictureId: id }] });
+    const change = async (body: object) => expect((await organizer.api('PUT', `/v1/events/${event.id}/people`, body)).statusCode).toBe(200);
+    const isLookedAt = () => eventually(async () => (await ownerQuery('select 1 from media_queue where file_id = $1', [id])).length === 0);
+    // A day after it arrived, and an hour after one of the two let go of it
+    t.clock.advance(DAY + 60);
+    await isLookedAt();
+    await change({ performers: [{ name: 'Meera', pictureId: null }], sponsors: [{ name: 'Chai Point & Sons' }] });
+    t.clock.advance(HOUR + 60);
+    await isLookedAt();
+    expect([(await read(id)).status, await statusOf(shareUrl)]).toEqual(['ready', 200]);
+    await change({ performers: [], sponsors: [] });
+    t.clock.advance(HOUR + 60);
+    await isLookedAt();
+    expect([(await organizer.api('GET', `/v1/pictures/${id}`)).statusCode, await statusOf(shareUrl)]).toEqual([404, 404]);
+  });
+
   it('leaves every event of its organizer when Kataar takes it down, and cannot be chosen again', async () => {
     startChecker();
     const id = await readyPicture();

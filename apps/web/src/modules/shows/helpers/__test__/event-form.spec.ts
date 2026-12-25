@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, leftForPass, limitWords, minorToPrice, openingErrors, passOf, pricesBack, priceToMinor, reachable, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { startOf } from '@/modules/shows/helpers/form-times';
+import { newPerson } from '@/modules/shows/helpers/people-form';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup } from '@/modules/shows/services/shows-api';
@@ -18,9 +19,12 @@ const form: EventForm = {
   tickets: { a: { name: 'Floor', price: '1,800' }, b: { name: 'Sides', price: '900.50' }, c: { name: 'sides ', price: '900.5' } },
 };
 const PICTURE = { id: 'p', width: 800, height: 1000, sizes: [], shareUrl: '' };
+const entry = <T extends { name: string; pictureId: string | null }>({ pictureId, ...rest }: T) => ({ ...rest, id: rest.name, picture: pictureId === null ? null : { ...PICTURE, id: pictureId } });
 /** The draft the API keeps of what it was sent. */
 const savedAs = (body: EventBody): Setup => ({
   ...body,
+  performers: body.performers.map(entry),
+  sponsors: body.sponsors.map(entry),
   poster: body.posterId === null ? null : { ...PICTURE, id: body.posterId },
   type: body.type ?? null,
   suggestedType: body.suggestedType ?? null,
@@ -209,6 +213,19 @@ describe('the steps', () => {
   });
 });
 
+describe('who is on stage', () => {
+  const people = { performers: [{ ...newPerson(), key: 'Meera', id: 'Meera', name: 'Meera', role: 'Sitar', picture: PICTURE }], sponsors: [] };
+
+  it('comes back from a draft as it was typed, with its id', () => {
+    expect(fromSetup(savedAs(toBody({ ...form, people }, venue)), venue).people).toEqual(people);
+  });
+
+  it('holds the details back while two fields say the same name', () => {
+    const twice = { ...people, performers: [...people.performers, { ...newPerson(), key: 'again', name: 'meera' }] };
+    expect(errorsIn('details', { ...form, people: twice }, venue, now)).toEqual({ 'person:again': 'Two fields say the same name.' });
+  });
+});
+
 describe('what the API is sent', () => {
   it('is trimmed, in paise, and without an empty description', () => {
     expect(toBody(form, venue)).toEqual({
@@ -226,6 +243,8 @@ describe('what the API is sent', () => {
       maxTicketsPerPerson: 10,
       waitingRoom: false,
       onExplore: true,
+      performers: [],
+      sponsors: [],
       sectionLimits: [],
       ticketTypes: [
         { name: 'Floor', priceMinor: 180_000, currency: 'INR', sectionIds: ['a'] },

@@ -298,7 +298,7 @@ export async function eventNamed(name: string): Promise<string> {
 
 /** Creates the show with its first groups of guests, and returns its id. */
 async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]): Promise<string> {
-  const { name, type, suggestedType, description, startsAt, moreDates, days = 1, hours = 3, doorsHours, venue, groupsSold, boxOffice = 0, perPerson, draft, queue, opensInDays } = show;
+  const { name, type, suggestedType, description, people, startsAt, moreDates, days = 1, hours = 3, doorsHours, venue, groupsSold, boxOffice = 0, perPerson, draft, queue, opensInDays } = show;
   const fromStart = (hour: number) => new Date(Date.parse(startsAt) + hour * 3_600_000).toISOString();
   const endsAt = fromStart((days - 1) * 24 + hours);
   const { sections } = venue;
@@ -310,6 +310,7 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     type,
     suggestedType,
     description,
+    ...people,
     startsAt,
     endsAt,
     moreDates: moreDates?.map((date) => ({ startsAt: date, endsAt: new Date(Date.parse(date) + hours * 3_600_000).toISOString() })),

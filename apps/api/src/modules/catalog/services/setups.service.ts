@@ -6,6 +6,7 @@ import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
+import { peopleOf } from '@/common/db/event-people.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import { events, eventSections, posterOf, ticketTypes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -119,6 +120,7 @@ export class SetupsService {
       .from(eventSections)
       .where(inArray(eventSections.eventId, ids))
       .orderBy(eventSections.sectionId);
+    const peopleIn = await peopleOf(tx, this.storage, ids);
     const typesOf = Map.groupBy(types, ({ eventId }) => eventId);
     const sectionsOf = Map.groupBy(sections, ({ eventId }) => eventId);
 
@@ -134,8 +136,10 @@ export class SetupsService {
         })),
       };
       // What Kataar decides meanwhile is no change of the event, and neither is one more date, so they are not in its version
-      const said = sectionLimits.length > 0 ? { ...setup, sectionLimits } : setup;
-      return { ...setup, sectionLimits, seriesId, isPass, explore, stoppedBecause, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
+      const people = peopleIn(ours.id);
+      const named = people.performers.length + people.sponsors.length > 0;
+      const said = { ...setup, ...(sectionLimits.length > 0 && { sectionLimits }), ...(named && people) };
+      return { ...setup, ...people, sectionLimits, seriesId, isPass, explore, stoppedBecause, version: createHash('sha256').update(JSON.stringify(said)).digest('base64url') };
     });
   }
 }

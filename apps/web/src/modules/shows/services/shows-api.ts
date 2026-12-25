@@ -2,6 +2,7 @@ import type { AddedDates, EventSetup, ExploreAnswer, FairnessReport, Json, RoomF
 import { api, ApiError } from '@/common/services/api';
 import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
 import type { DateTimes } from '@/modules/shows/helpers/form-times';
+import { peopleBody, type PeopleForm } from '@/modules/shows/helpers/people-form';
 import { type PlaceForm, toPlaceBody } from '@/modules/shows/helpers/place-form';
 import type { VenueBody } from '@/modules/shows/helpers/venue-form';
 import type { toMapBody } from '@/modules/shows/helpers/venue-map';
@@ -34,6 +35,8 @@ export const reopenSales = (eventId: string, which?: WhichDates) => api('POST', 
 export const changeDescription = (eventId: string, words: string, which?: WhichDates) => api('PUT', partOf(eventId, '/description', which), { description: words.trim() || null });
 /** Also for an event on sale. Without a picture we draw one. */
 export const changePoster = (eventId: string, pictureId: string | null, which?: WhichDates) => api('PUT', partOf(eventId, '/poster', which), { pictureId });
+/** Also for an event on sale. Whoever is not in the lists is gone. */
+export const changePeople = (eventId: string, people: PeopleForm, which?: WhichDates) => api('PUT', partOf(eventId, '/people', which), peopleBody(people));
 /** Until sales have opened. Without a time: now. */
 export function changeOpening(eventId: string, opening: { salesOpenAt: string | null; waitingRoom: boolean }, which?: WhichDates): Promise<unknown> {
   const changed = api('PUT', partOf(eventId, '/opening', which), opening);

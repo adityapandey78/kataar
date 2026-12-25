@@ -47,7 +47,7 @@ export function SearchBox({ filters, city, onSearch, onFollow }: Props) {
       >
         <SuggestField
           label="Search"
-          placeholder="Event, place or trek"
+          placeholder="Artist, event or place"
           maxLength={MAX_SEARCH}
           typed={typed}
           onType={(text) => {

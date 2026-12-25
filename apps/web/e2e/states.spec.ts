@@ -265,7 +265,7 @@ test('Explore opens with its search and filters, and a filter never brings blank
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' }).click();
   await expect(page.getByText('Loading events')).toBeAttached();
   // To be seen, but not to be typed into: the page that comes would lose it
-  const waiting = page.locator('[inert]').getByPlaceholder('Event, place or trek');
+  const waiting = page.locator('[inert]').getByPlaceholder('Artist, event or place');
   await expect(waiting).toBeVisible();
   release();
   await expect(page.getByText('Loading events')).toHaveCount(0);

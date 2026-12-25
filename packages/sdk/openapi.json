@@ -1376,6 +1376,182 @@
         }
       }
     },
+    "/v1/events/{id}/people": {
+      "put": {
+        "operationId": "events.changePeople",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change who is on stage and who pays for it, also while on sale",
+        "description": "Send both lists whole: whoever is not in them is gone. Send the `id` of each entry back, and it stays the same one under another name.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dates",
+            "in": "query",
+            "required": false,
+            "description": "The same for every date of its series that is still to come and that it fits. Left out: this one alone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "coming"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "performers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "In your own words, such as \"Tabla\"."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "pictureId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    },
+                    "maxItems": 30,
+                    "description": "Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture."
+                  },
+                  "sponsors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "In your own words, such as \"Tabla\"."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "pictureId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                        },
+                        "link": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "Their page, with https://."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    },
+                    "maxItems": 12,
+                    "description": "Who pays for it. They stand at the end of the page."
+                  }
+                },
+                "required": [
+                  "performers",
+                  "sponsors"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change who is on stage and who pays for it, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/explore": {
       "put": {
         "operationId": "events.changeExplore",
@@ -1827,6 +2003,103 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "performers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Stays when you send it back with the list."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "picture": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/Picture"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null: we draw one."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "picture"
+                        ]
+                      }
+                    },
+                    "sponsors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Stays when you send it back with the list."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "picture": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/Picture"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null: we draw one."
+                          },
+                          "link": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "picture",
+                          "link"
+                        ]
+                      }
+                    },
                     "show": {
                       "$ref": "#/components/schemas/EventRow"
                     },
@@ -2066,6 +2339,8 @@
                   },
                   "required": [
                     "now",
+                    "performers",
+                    "sponsors",
                     "show",
                     "doorsAt",
                     "endIsGuess",
@@ -3381,6 +3656,115 @@
             "maxLength": 4000,
             "description": "House rules in your own words. Buyers see them before they pay."
           },
+          "performers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 30,
+            "description": "Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture."
+          },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                },
+                "link": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300,
+                      "description": "Their page, with https://."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 12,
+            "description": "Who pays for it. They stand at the end of the page."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time",
@@ -4043,6 +4427,103 @@
               }
             ]
           },
+          "performers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stays when you send it back with the list."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Picture"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null: we draw one."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role",
+                "picture"
+              ]
+            }
+          },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stays when you send it back with the list."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Picture"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null: we draw one."
+                },
+                "link": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role",
+                "picture",
+                "link"
+              ]
+            }
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -4271,6 +4752,8 @@
           "allAges",
           "languages",
           "terms",
+          "performers",
+          "sponsors",
           "startsAt",
           "endsAt",
           "endIsGuess",
@@ -4756,6 +5239,115 @@
             "minLength": 1,
             "maxLength": 4000,
             "description": "House rules in your own words. Buyers see them before they pay."
+          },
+          "performers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 30,
+            "description": "Who is on stage, in the order of the bill. Buyers find the event by these names. You need their permission to use name and picture."
+          },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Of an entry that the event has already, so that it stays the same one under another name."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "In your own words, such as \"Tabla\"."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pictureId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture that is `ready`. Null: none. Left out: as it is."
+                },
+                "link": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300,
+                      "description": "Their page, with https://."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 12,
+            "description": "Who pays for it. They stand at the end of the page."
           },
           "startsAt": {
             "type": "string",

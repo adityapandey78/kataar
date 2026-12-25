@@ -20,6 +20,8 @@ const event: EventDetails = {
   minAge: null,
   languages: [],
   terms: null,
+  performers: [],
+  sponsors: [],
   seller: null,
   salesOpenAt: null,
   now: '2027-01-01T00:00:00.000Z',

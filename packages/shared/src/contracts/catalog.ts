@@ -3,6 +3,7 @@ import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
 import type { ExploreState } from '../constants/trust.ts';
 import type { Picture } from './media.ts';
+import type { EventPeople } from './people.ts';
 import type { Coordinates, Gate } from './place.ts';
 import type { Placement, Stage } from './seat-map.ts';
 
@@ -48,7 +49,7 @@ export interface ExploreStanding {
 }
 
 /** An event as its organizer set it up: what creating and changing one answers. */
-export interface EventSetup {
+export interface EventSetup extends EventPeople {
   id: string;
   /** Null: it stands alone. Otherwise the id of the first date of its series. */
   seriesId: string | null;

@@ -417,7 +417,7 @@ describe('discovering events (e2e)', () => {
     });
 
     it('says what to try before anything is typed, and nothing for signs alone', async () => {
-      expect(await suggest({ city: 'Dibrugarh' })).toEqual({ city: 'Dibrugarh', kinds: [{ category: 'outdoors', type: 'treks', events: 2 }, { category: 'outdoors', type: 'camping', events: 1 }], cities: [], events: [], stores: [] });
+      expect(await suggest({ city: 'Dibrugarh' })).toEqual({ city: 'Dibrugarh', kinds: [{ category: 'outdoors', type: 'treks', events: 2 }, { category: 'outdoors', type: 'camping', events: 1 }], cities: [], events: [], stores: [], performers: [] });
       expect((await suggest({ q: '?!' })).events).toEqual([]);
     });
 

@@ -108,9 +108,12 @@ export class DiscoverService {
 /** Every term is found somewhere. */
 const isAbout = (terms: SearchTerm[]): SQL | undefined => (terms.length > 0 ? and(...terms.map(isFound)) : sql`false`);
 
+/** The comma keeps the end of one name and the start of the next from being one word group. */
+const performersInOne = sql`array_to_string(${events.performerNames}, ', ')`;
+
 const isFound = ({ text, places, types, categories }: SearchTerm): SQL | undefined =>
   or(
-    ...[events.name, venues.name, venues.city, organization.name].map((column) => hasWord(column, text)),
+    ...[events.name, performersInOne, venues.name, venues.city, organization.name].map((column) => hasWord(column, text)),
     ...(places.length > 0 ? [inArray(cityKey, places)] : []),
     ...(types.length > 0 ? [inArray(events.type, types)] : []),
     ...(categories.length > 0 ? [inArray(events.category, categories)] : []),

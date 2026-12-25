@@ -9,6 +9,7 @@ export type Command =
   | { name: 'not-yet'; store: string; reason: string }
   | { name: 'off-explore' | 'stop'; eventId: string; reason: string }
   | { name: 'on-explore' | 'open' | 'take-poster'; eventId: string }
+  | { name: 'take-picture'; eventId: string; of: string }
   | { name: 'move'; eventId: string; type: EventType }
   | { name: 'answer'; reportId: string; answer: ReportAnswer; text: string | null };
 
@@ -21,6 +22,7 @@ pnpm operator on-explore <event>
 pnpm operator stop <event> "<why>"                  nobody can buy, its money stays here, and everybody with a ticket is told
 pnpm operator open <event>                          the end of that
 pnpm operator take-poster <event>                   the drawn poster again
+pnpm operator take-picture <event> "<name>"         no picture next to that performer or sponsor
 pnpm operator move <event> <type>                   such as: move <event> treks
 pnpm operator answer <report> <answer> ["<more>"]   ${REPORT_ANSWERS.join(' | ')}
 
@@ -49,6 +51,8 @@ export function readCommand([name, about = '', ...rest]: string[]): Command | nu
     case 'open':
     case 'take-poster':
       return isEvent && !words ? { name, eventId: about } : null;
+    case 'take-picture':
+      return isEvent && words ? { name, eventId: about, of: words } : null;
     case 'move': {
       const type = EVENT_TYPES.find((one) => one === words);
       return isEvent && type ? { name, eventId: about, type } : null;

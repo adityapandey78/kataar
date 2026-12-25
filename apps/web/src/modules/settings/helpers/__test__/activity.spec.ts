@@ -26,6 +26,8 @@ describe('the activity in words', () => {
     [entry('event.poster_changed', { target: target('event', 'Monsoon'), metadata: { pictureId: null, pictureBefore: 'p1' } }), 'took the picture off the poster of Monsoon'],
     [entry('event.end_said', { target: target('event', 'Monsoon'), metadata: { endsAt: '2027-01-02T17:00:00.000Z', endsAtBefore: '2027-01-02T17:00:00.000Z' } }), 'said that Monsoon ends when we guessed'],
     [entry('event.end_said', { target: target('event', 'Monsoon'), metadata: { endsAt: '2027-01-02T18:00:00.000Z', endsAtBefore: null } }), 'said when Monsoon ends'],
+    [entry('event.people_changed', { target: target('event', 'Monsoon'), metadata: { performers: ['Meera'], performersBefore: [] } }), 'changed who is on stage or supports Monsoon'],
+    [entry('event.people_changed', { target: target('event', 'Monsoon'), actor: { type: 'system', id: null, name: null }, metadata: { pictureId: null, pictureBefore: 'p1' } }), 'took a picture next to a name off Monsoon'],
     [entry('event.rules_changed', { target: target('event', 'Monsoon'), metadata: { minAge: 18, minAgeBefore: null } }), 'changed the age, the languages or the terms of Monsoon. Before: All ages'],
     [entry('event.rules_changed', { target: target('event', 'Monsoon'), metadata: { minAge: 16, minAgeBefore: 16 } }), 'changed the age, the languages or the terms of Monsoon'],
     [entry('something.new'), 'something.new'],

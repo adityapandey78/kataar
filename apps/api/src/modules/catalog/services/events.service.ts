@@ -13,6 +13,7 @@ import { agesOf, assertCanChange, assertGuessFits, assertNoneStopped, assertNotO
 import { alongWith, assertDatesFit, assertFitInOneGo, assertHasDates, assertIsDate, assertPassFits, isSameTime, type SharedSection } from '@/modules/catalog/domain/series.js';
 import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
@@ -27,6 +28,7 @@ export class EventsService {
     private readonly tenantDb: TenantDb,
     private readonly setups: SetupsService,
     private readonly posters: PostersService,
+    private readonly people: PeopleService,
     private readonly inventory: InventoryService,
     private readonly rooms: RoomsService,
     private readonly checks: ChecksService,
@@ -46,6 +48,7 @@ export class EventsService {
       const ofSeries = seriesId === null ? {} : { id: idIn(seriesId), seriesId, isPass: true };
       const { id } = oneRow(await tx.insert(events).values({ orgId, ...fields, ...poster, capacity, ...ofSeries }).returning({ id: events.id }));
       await priceSections(tx, orgId, id, input.ticketTypes, limits);
+      await this.people.replace(tx, orgId, [id], input);
       await this.setups.record(tx, principal, 'event.created', id);
       if (input.moreDates?.length) await this.add(tx, principal, id, input.moreDates);
       return this.setups.find(tx, id);
@@ -81,6 +84,7 @@ export class EventsService {
       await tx.delete(ticketTypes).where(inArray(ticketTypes.eventId, [eventId, ...along]));
       await priceSections(tx, orgId, eventId, input.ticketTypes, limits);
       await copyPrices(tx, eventId, along);
+      await this.people.replace(tx, orgId, [eventId, ...along], input);
       await this.checkSeries(tx, event.seriesId);
       if (input.moreDates?.length) await this.add(tx, principal, eventId, input.moreDates);
       return this.setups.find(tx, eventId);
@@ -196,8 +200,10 @@ export class EventsService {
       .values(times.map((one) => ({ ...same, ...fresh, ...one, id: idIn(seriesId), endIsGuess: event.endIsGuess && one.endsAt !== null })))
       .returning({ id: events.id, startsAt: events.startsAt });
     await this.checkSeries(tx, seriesId);
-    await copyPrices(tx, eventId, added.map(({ id }) => id));
-    for (const { id } of added) await this.setups.record(tx, principal, 'event.created', id);
+    const ids = added.map(({ id }) => id);
+    await copyPrices(tx, eventId, ids);
+    await this.people.copy(tx, eventId, ids);
+    for (const id of ids) await this.setups.record(tx, principal, 'event.created', id);
     return { seriesId, added };
   }
 

@@ -9,6 +9,7 @@ import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { queueMail, queueMailToHolders } from '@/common/mail/queue-mail.js';
 import { classify } from '@/modules/catalog/domain/event-rules.js';
+import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { lockSeries } from '@/modules/catalog/services/setups.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
@@ -27,6 +28,7 @@ export class RulingsService {
     private readonly audit: AuditService,
     private readonly rooms: RoomsService,
     private readonly pictures: PicturesService,
+    private readonly people: PeopleService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -71,16 +73,21 @@ export class RulingsService {
     await this.refresh(ruled);
   }
 
-  /** The drawn poster again, on every event that shows this picture. Its organizer cannot choose it another time. */
+  /** The drawn poster again. */
   async takePoster(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, { id, orgId, posterId }) => {
-      // All events with this picture lose it, so the one that was named is enough
-      if (posterId === null || id !== eventId) return;
-      // First, so that nobody can choose it between the two
-      await this.pictures.takeDown(tx, orgId, posterId);
-      for (const event of await tx.select().from(events).where(eq(events.posterId, posterId))) {
-        await this.change(tx, event, { posterId: null, posterWidth: null, posterHeight: null }, 'event.poster_changed', { pictureId: null, pictureBefore: posterId });
-      }
+      // Everything with this picture loses it, so the event that was named is enough
+      if (posterId !== null && id === eventId) await this.takeDown(tx, orgId, posterId);
+    });
+  }
+
+  /** The same for the picture of somebody on stage, or of a sponsor. */
+  async takePicture(eventId: string, name: string): Promise<void> {
+    await this.rule(eventId, async (tx, { id, orgId }) => {
+      if (id !== eventId) return;
+      const shown = await this.people.picturesOf(tx, eventId, name);
+      if (shown.length === 0) throw new NotFoundException('Nobody of this name has a picture on this event');
+      for (const pictureId of shown) await this.takeDown(tx, orgId, pictureId);
     });
   }
 
@@ -107,13 +114,28 @@ export class RulingsService {
     });
   }
 
+  /** From every event of the organization, as a poster and next to a name. Its organizer cannot choose it another time. */
+  private async takeDown(tx: Tx, orgId: string, pictureBefore: string): Promise<void> {
+    // First, so that nobody can choose it between the two
+    await this.pictures.takeDown(tx, orgId, pictureBefore);
+    const metadata = { pictureId: null, pictureBefore };
+    for (const event of await tx.select().from(events).where(eq(events.posterId, pictureBefore))) {
+      await this.change(tx, event, { posterId: null, posterWidth: null, posterHeight: null }, 'event.poster_changed', metadata);
+    }
+    for (const id of await this.people.withoutPicture(tx, pictureBefore)) await this.record(tx, orgId, id, 'event.people_changed', metadata);
+  }
+
   private async refresh(ruled: Pick<Event, 'id' | 'orgId'>[]): Promise<void> {
     for (const { id, orgId } of ruled) await this.rooms.refresh(orgId, id);
   }
 
   private async change(tx: Tx, { id, orgId }: Event, change: Partial<Event>, action: AuditAction, metadata?: Record<string, unknown>): Promise<void> {
     await tx.update(events).set(change).where(eq(events.id, id));
-    await this.audit.record(tx, orgId, { actor: { type: 'system' }, action, target: { type: 'event', id }, metadata });
+    await this.record(tx, orgId, id, action, metadata);
+  }
+
+  private record(tx: Tx, orgId: string, id: string, action: AuditAction, metadata?: Record<string, unknown>): Promise<void> {
+    return this.audit.record(tx, orgId, { actor: { type: 'system' }, action, target: { type: 'event', id }, metadata });
   }
 
   private mail(tx: Tx, { id, orgId }: Event, kind: OwnersMailKind): Promise<void> {

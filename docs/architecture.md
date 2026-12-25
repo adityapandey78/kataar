@@ -139,7 +139,7 @@ flowchart LR
   runs. The build turns `@/` into plain
   relative imports, so nothing extra runs in production.
 - A module changes only its own tables, and may read others' in its queries. `sales` only reads: how shows, orders and
-  money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. Only `discover` reads across organizations, through
+  money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. It never reads `event_people`: `catalog` writes the names on stage into the event as well, where Explore's rules about who may be seen hold for them. Only `discover` reads across organizations, through
   `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
 - Two exceptions. The first: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
 - The other: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.

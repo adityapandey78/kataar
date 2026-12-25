@@ -2,6 +2,7 @@ import { type EventType, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVEN
 import { formatCount, plural } from '@/common/helpers/format';
 import { PASSED } from '@/modules/shows/helpers/series-form';
 import { NO_TIMES, salesEndErrors, startOf, timeErrors, type DateTimes, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
+import { NOBODY, type PeopleBody, peopleBody, peopleErrors, type PeopleForm, peopleFrom } from '@/modules/shows/helpers/people-form';
 import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
@@ -37,6 +38,7 @@ export interface EventForm extends TimesForm, RulesForm {
   /** Null: we draw one. */
   poster: Picture | null;
   about: string;
+  people: PeopleForm;
   venueId: string | null;
   free: boolean;
   /** By section. A section nobody has touched yet is not in it. */
@@ -62,7 +64,7 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', venueId: null, free: false, tickets: {}, places: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', people: NOBODY, venueId: null, free: false, tickets: {}, places: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -182,7 +184,7 @@ function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors
   Object.assign(errors, timeErrors(form, zoneOf(venue), now));
   const tooLong = aboutProblem(form.about);
   if (tooLong) errors.about = tooLong;
-  return { ...errors, ...rulesErrors(form) };
+  return { ...errors, ...peopleErrors(form.people), ...rulesErrors(form) };
 }
 
 function ticketErrors(form: EventForm, venue: Venue | null, now: number): Errors {
@@ -228,7 +230,7 @@ export function reachable(asked: string | null, form: EventForm, venue: Venue | 
 /** What an event is, as the API takes it. The category follows from it. */
 export type KindBody = { type: EventType } | { suggestedType: string };
 
-export interface EventBody {
+export interface EventBody extends PeopleBody {
   venueId: string;
   name: string;
   posterId: string | null;
@@ -283,6 +285,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     allAges,
     languages,
     ...(terms !== null && { terms }),
+    ...peopleBody(form.people),
     ...timesToSend(form, venue.timezone),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
@@ -310,6 +313,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     ...timesFrom(setup, timezone),
     poster: setup.poster,
     about: setup.description ?? '',
+    people: peopleFrom(setup),
     venueId: setup.venueId,
     free: types.every(({ priceMinor }) => priceMinor === 0),
     tickets: Object.fromEntries(types.flatMap(({ name, priceMinor, sectionIds }) => sectionIds.map((id) => [id, { name, price: minorToPrice(priceMinor) }]))),

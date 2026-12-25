@@ -55,13 +55,13 @@ A "batch" is a part of the tickets that goes on sale together. `Stage` is alread
 | `media_files`, `media_queue` | whose, picture or video, state, size, length | `media`, a new module. The worker finishes them |
 | `event_people` | kind (performer or sponsor), name, role, picture, video, link, position | `catalog` |
 
-Every one has its organization's row security and its event in the key. Explore may read batches and the names of performers across organizations, nothing else.
+Every one has its organization's row security and its event in the key. Explore may read batches across organizations, nothing else. The names of performers reach it through the event itself (D26).
 
 **Sort and filter on Explore** (as built in R1.4; the addresses are D17)
 
 | What | Choices, first is the default | Address |
 |---|---|---|
-| Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. Later in a performer too | `q=` |
+| Search | Every word must be found: in the event, venue, city or store, or as a word for what it is. In a performer too (D26) | `q=` |
 | Category | All, then one of the twelve with a name (D16) | `/music` |
 | Type | None. From a suggestion or a link | `/garba` for festivals, else `type=treks` |
 | City, When, Price | Bangalore and Bengaluru are one city, and Thane is part of Mumbai | `/pune`, `/this-weekend`, `/free`, else `from=`, `to=`, `price=500` |
@@ -390,6 +390,28 @@ keyboard to the first new entry, and the foot of the page can be reached.
   That is past the 150 ms of D6, so the table of its own for Explore comes at the latest with 10,000 events on sale.
 - **Rolling out:** migration 0032 only adds columns that may be empty. The API goes out before the website, as with D22.
 - **Proven by:** `apps/api/src/modules/catalog/domain/__test__/series.spec.ts`, `apps/api/test/series.e2e.test.ts`, `apps/api/test/series-on-explore.e2e.test.ts`, `apps/web/src/modules/shows/helpers/__test__/series-form.spec.ts` and `apps/web/e2e/series.spec.ts`.
+
+### D26. Who is on stage, and who pays for it (R2.5)
+- **Decision (2026-12-25):** an event has two lists, performers in the order of the bill and sponsors. Each entry has a name, a few words on what they do, and a picture; a sponsor also has a web address. 30 performers and 12 sponsors at most. All of it is optional.
+  They are written with the event, and changed at any time with `PUT /v1/events/:id/people`, always as whole lists: a bill changes until the evening itself. Activity keeps the names from before, because somebody may have bought for one of them.
+- **An entry keeps its id** (`event_people`, key: event and id) when the list is saved again, in another order or with a corrected name. The form sends it back. Without one, the same name is the same entry. So what comes later can refer to an entry, such as a performer's own video (step 14).
+  An id that this event does not know counts for nothing and is no error. One name can stand once in each list (`event.name_twice`).
+- **All dates of a series have the same entries, with the same ids.** New dates copy them, in one statement for all. `?dates=coming` gives every coming date the lists of the one that was changed.
+- **Explore never reads `event_people`.** The names on stage are written into the event as well (`events.performer_names`), in the same transaction. Section 3 wanted a policy that opens the table to Explore. Then a second rule would have to say what "public" means, and one day the two differ: a draft would give a name away.
+  With the names in the event, whatever hides the event hides them: a draft, a stopped event, one off Explore, an organizer who waits for our yes. Sponsors are not searched: nobody looks for a show by who pays for the tea.
+- **Search:** a performer's name is one more place where a word may be found (D16). "arjun pune" finds what Arjun plays in Pune.
+- **Suggestions (D18)** have a group "Artists", three at most, after the events. They have no page of their own (`docs/listing/pm.md`, section 4), so a press searches for the name in every city. The same name at two organizers is one line: we do not know whether it is one person, and the search shows both.
+- **Pictures** go the way of the poster (D5): private upload, checked and drawn anew by the worker, `ready` before anything can show them. One picture may stand next to several names and on a poster. The worker deletes a file only when no event and no entry shows it any more.
+  Without one, the page shows a sheet drawn from the entry's id, without a name on it, because the name stands beside it.
+- **A sponsor's address** is `https` only, without a user name or password in it. The page links to it with `rel="sponsored noopener noreferrer"` in a new tab. We never open it, so it cannot lead our servers anywhere.
+- **Rights:** as soon as somebody is named, the form says: "Add only names and pictures you have permission to use, from the person or whoever speaks for them." A person who finds themselves there presses "Report this event", "It uses my picture or name" (D21). `pnpm operator take-picture <event> "<name>"` takes the picture away wherever that organizer shows it, also from posters, and its file cannot be chosen again.
+- **The event page** has "On stage" after the description, and "Supported by" at the end, small. From seven names on, six stand there and a press shows the rest, because the tickets come after them. Cards do not name anybody (`docs/listing/ux.md`, section 8). Search engines are told `performer` and `sponsor`.
+- **Measured** in a test database with 10,000 events on sale and 20,000 names, median of ten, with and without the names in turn on the same busy computer: a search that nobody's name fits 100 and 84 ms, one that every event fits 146 and 146 ms, "arjun pune" 135 ms and "arjun rao" (half of all events) 155 ms. Suggestions 30 to 61 ms, and 13 to 43 ms without names.
+  There is no index. A search looks at every event on sale once in any case, and D6's table replaces that. Its text has to hold the names on stage as well.
+- **Rolling out:** migration 0033 adds a table and a column with a default, and has nothing written by hand. The API before it goes on working; a new date that it adds while the new one starts has no performers. The API goes out before the website, as with D16, because the website reads the two lists from every event.
+- **Limits:** the organizer's page changes one date. All coming dates at once are for the API until the page asks "this date or all" for every panel. Whoever has a ticket is not told that the bill changed, and the form says so.
+- **Alternatives:** one text field for the bill (nobody can be found, given a picture or send a video), and a table of artists for all organizers (it needs one identity for each, and invites people to pose as somebody).
+- **Proven by:** `apps/api/test/people.e2e.test.ts` (ids, a series, another tenant's picture, names that leak nowhere), `pictures.e2e.test.ts` (one picture next to two names) and `apps/web/e2e/people.spec.ts` (with the keyboard alone, at 360 px).
 
 ## 5. Order of work
 

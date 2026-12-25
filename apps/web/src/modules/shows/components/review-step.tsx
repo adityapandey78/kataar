@@ -7,7 +7,9 @@ import { WhenLines } from '@/common/components/when-lines';
 import { ageInWords } from '@/common/helpers/age';
 import { languagesInWords } from '@/common/helpers/languages';
 import { formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
+import { PeopleLines } from '@/modules/shows/components/people-lines';
 import { CURRENCY, type EventForm, ifAllSell, limitWords, openingOf, placesOf, type Step, ticketTypes } from '@/modules/shows/helpers/event-form';
+import { peopleBody } from '@/modules/shows/helpers/people-form';
 import { datesInWords, datesOf } from '@/modules/shows/helpers/series-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
 import { salesEndWords } from '@/modules/shows/helpers/times-words';
@@ -49,6 +51,7 @@ export function ReviewStep({ form, isPass, venue, seed, note, check, onChange }:
         <p className="text-lg">{[ageInWords(wholeNumber(form.minAge, MAX_AGE)), form.languages.length > 0 && `In ${languagesInWords(form.languages)}`].filter(Boolean).join('. ')}</p>
         <p className="text-lg">{whereBought(form, isPass)}</p>
         {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
+        <PeopleLines {...peopleBody(form.people)} />
         {form.terms.trim() && (
           <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">
             <strong className="block text-ink">Terms</strong>
