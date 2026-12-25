@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { type EventSetup, type Json, salesEndOf, type ShowSales, type TicketBatch } from '@kataar/shared';
+import { type EventSetup, hasOpenedOnline, type Json, salesEndOf, type ShowSales, type TicketBatch } from '@kataar/shared';
 import { standingClub, type VenueResponse } from '@test/fixtures.js';
 import { type Client, createOrganizer, createTestApp, type Organizer, signInWithCode, type TestApp } from '@test/support.js';
 
@@ -33,7 +33,9 @@ type Step =
   | { do: 'wait'; hours: number }
   | { do: 'move'; hours: number }
   | { do: 'open'; hours: number | null }
-  | { do: 'say the end'; minutes: number };
+  | { do: 'say the end'; minutes: number }
+  /** Another number and end for the batch that buyers can have now. Null: it ends at once. */
+  | { do: 'change what is on sale'; more: number; endsIn: number | null };
 
 const gap = fc.integer({ min: 12, max: 48 });
 /** Every other time none. */
@@ -52,6 +54,7 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ do: fc.constant('move' as const), hours: fc.integer({ min: 30, max: 400 }) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant('open' as const), hours: fc.option(fc.integer({ min: 1, max: 200 })) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('say the end' as const), minutes: fc.integer({ min: 5, max: 300 }) }) },
+  { weight: 3, arbitrary: fc.record({ do: fc.constant('change what is on sale' as const), more: fc.integer({ min: -2, max: 2 }), endsIn: fc.option(fc.integer({ min: 1, max: 60 })) }) },
 );
 
 let t: TestApp;
@@ -96,12 +99,25 @@ async function wayOut(id: string, from: number): Promise<void> {
   const soon = Math.max(now(), from, Date.parse(show.salesOpenAt ?? '1970'));
   const less = batches.flatMap(({ name, priceMinor, quantity, opensAt, endsAt, mayChange }, index): Json<TicketBatch>[] => {
     const isLast = index === batches.length - 1;
-    if (mayChange === 'nothing') return [asSetUp({ name, priceMinor, quantity, opensAt, endsAt })];
+    if (hasOpenedOnline(mayChange)) return [asSetUp({ name, priceMinor, quantity, opensAt, endsAt })];
     if (mayChange === 'all' && !isLast) return [];
     return [{ name, priceMinor, quantity, opensAt: null, endsAt: isLast || quantity !== null ? null : new Date(soon + (index + 1) * 60_000).toISOString() }];
   });
   const answer = await organizer.api('PUT', `/v1/events/${id}/batches`, { ticketType: 'Floor', batches: less });
   assert.equal(answer.statusCode, 200, `${answer.body} for ${JSON.stringify(less)}`);
+}
+
+/** Changes the batch that buyers can have now. Refused when that leaves it fewer than it has sold, or does not fit the times around it. */
+async function changeOnSale(id: string, more: number, endsIn: number | null): Promise<boolean> {
+  const { batches } = await figures(id);
+  const changed = batches.map((batch) => {
+    if (batch.mayChange !== 'quantity_and_end') return asSetUp(batch);
+    const quantity = batch.quantity === null ? null : Math.max(1, batch.quantity + more);
+    return { ...asSetUp(batch), quantity, ...(endsIn === null ? { endsNow: true } : { endsAt: inHours(endsIn) }) };
+  });
+  const answer = await organizer.api('PUT', `/v1/events/${id}/batches`, { ticketType: 'Floor', batches: changed });
+  assert.ok(answer.statusCode === 200 || answer.json<{ code?: string }>().code?.startsWith('batch.'), answer.body);
+  return answer.statusCode === 200 && batches.some(({ mayChange }) => mayChange === 'quantity_and_end');
 }
 
 /** Asks for it, and if a batch is in the way, once more after that has been changed. True when a batch was. */
@@ -134,18 +150,19 @@ async function assertSold(id: string, sold: Map<string, number>): Promise<void> 
   assert.deepEqual(new Map(counted), sold);
 }
 
-/** By its name, and for good. */
+/** What a buyer has read of a batch stays for good: its name, price and opening. */
 async function assertAsBought(id: string, bought: Map<string, Json<TicketBatch>>): Promise<void> {
   const { batches } = await figures(id);
   for (const [name, was] of bought) {
     const is = batches.find((batch) => batch.name === name)!;
-    assert.deepEqual([asSetUp(is), is.mayChange], [was, 'nothing'], `${name} was bought online`);
+    assert.deepEqual([is.priceMinor, is.opensAt, hasOpenedOnline(is.mayChange)], [was.priceMinor, was.opensAt, true], `${name} was bought online`);
   }
 }
 const asSetUp = ({ name, priceMinor, quantity, opensAt, endsAt }: Json<TicketBatch>): Json<TicketBatch> => ({ name, priceMinor, quantity, opensAt, endsAt });
 
 it('nothing about batches is ever refused without something that the organizer can change', async () => {
   let refusals = 0;
+  let changedOnSale = 0;
   let tickets = 0;
   let online = 0;
   await fc.assert(
@@ -196,6 +213,9 @@ it('nothing about batches is ever refused without something that the organizer c
             if (await ask(id, () => organizer.api('PUT', `/v1/events/${id}/end`, { endsAt }))) refusals++;
             break;
           }
+          case 'change what is on sale':
+            if (await changeOnSale(id, next.more, next.endsIn)) changedOnSale++;
+            break;
         }
         await assertPossible(id);
         await assertSold(id, sold);
@@ -209,6 +229,7 @@ it('nothing about batches is ever refused without something that the organizer c
   );
   // Or this has proved nothing
   expect(refusals).toBeGreaterThan(5);
+  expect(changedOnSale).toBeGreaterThan(5);
   expect(tickets).toBeGreaterThan(20);
   expect(online).toBeGreaterThan(10);
   // As in `inventory.property.test.ts`: seconds alone, and more than the usual minute beside other work

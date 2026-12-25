@@ -32,6 +32,7 @@ describe('a form that stands open while tickets sell', () => {
   it('cannot be saved once less can change than when it was opened, and says of which batch', () => {
     expect(less('nothing', 'nothing', 'all')).toBe(`Second release has opened or ended meanwhile. ${again}`);
     expect(less('nothing', 'nothing', 'nothing')).toBe(`Second release and Regular have opened or ended meanwhile. ${again}`);
+    expect(less('nothing', 'quantity_and_end', 'all')).toBe(`Second release is on sale by now, so only its number of tickets and its end can change. ${again}`);
     expect(less('nothing', 'times', 'all')).toBe(`Only the times of Second release can change by now. ${again}`);
     expect(less('nothing', 'times', 'nothing')).toBe(`Regular has opened or ended meanwhile. Only the times of Second release can change by now. ${again}`);
   });
@@ -111,6 +112,31 @@ describe('the batches of a ticket in the form', () => {
     // Of one that keeps all but its times, only those are typed
     const emptied = { name: '', price: '', quantity: '', ends: true, endsDate: '2027-01-02', endsTime: '10:00' };
     expect(Object.keys(wrong(emptied, 0, { changes: ['times', 'all', 'all'] }))).toEqual(['0.endsTime']);
+  });
+
+  describe('while buyers can have them', () => {
+    const endsAt = at('04', '10:00');
+    const onSale = { ...early, ends: true, endsDate: '2027-01-04', endsTime: '10:00' };
+    const now = at('03', '12:00');
+    const errorsOf = (changed: Partial<BatchRow>, saved = { taken: 20, endsAt }) =>
+      batchErrors([{ ...onSale, ...changed }, second, last], { ...around, now, changes: ['quantity_and_end', 'all', 'all'], onSale: new Map([[0, saved]]) });
+
+    it('have at least as many tickets as are taken', () => {
+      expect(errorsOf({ quantity: '20' })).toEqual({});
+      expect(errorsOf({ quantity: '19' })).toEqual({ '0.quantity': '20 are sold or being paid for, so it cannot have fewer.' });
+      expect(errorsOf({ quantity: '' })).toEqual({ '0.quantity': 'Type how many.' });
+    });
+
+    it('end after this moment, unless they end now or keep their end', () => {
+      expect(errorsOf({ endsDate: '2027-01-03', endsTime: '11:00' })).toEqual({ '0.endsTime': 'That time has passed. Choose a later one.' });
+      expect(errorsOf({ endsDate: '2027-01-03', endsTime: '11:00', endsNow: true })).toEqual({});
+      // The event has moved to an earlier day since, and nobody has asked for another end
+      expect(batchErrors([onSale, last], { ...around, now, salesEnd: at('03', '20:00'), changes: ['quantity_and_end', 'all'], onSale: new Map([[0, { taken: 0, endsAt }]]) })).toEqual({});
+    });
+
+    it('are never wrong in what nobody can type', () => {
+      expect(errorsOf({ name: '', price: '' })).toEqual({});
+    });
   });
 
   it('have no end to fit before once online sales are over, because a later date may open them again', () => {

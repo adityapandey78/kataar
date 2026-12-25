@@ -1,4 +1,4 @@
-import { BATCH_CHANGES, type BatchChange, type Json, MAX_BATCHES, MAX_TICKET_NAME, type TicketBatch } from '@kataar/shared';
+import { BATCH_CHANGES, type BatchChange, hasOpenedOnline, type Json, MAX_BATCHES, MAX_TICKET_NAME, type TicketBatch } from '@kataar/shared';
 import { formatCount, formatDayTime, formatPrice, plural } from '@/common/helpers/format';
 import { CURRENCY, minorToPrice, PRICE_RULE, priceToMinor } from '@/modules/shows/helpers/price';
 import { PASSED } from '@/modules/shows/helpers/series-form';
@@ -20,9 +20,13 @@ export interface BatchRow {
   ends: boolean;
   endsDate: string | null;
   endsTime: string | null;
+  /** Only of one that is on sale: it is over as soon as this is saved. */
+  endsNow?: boolean;
 }
 
 type Batch = Json<TicketBatch>;
+/** As the API takes it from a form. */
+export type ChangedBatch = Batch & { endsNow?: boolean };
 
 /** Only what an organizer has set, whatever else is known of a batch. */
 export const asSetUp = ({ name, priceMinor, opensAt, endsAt, quantity }: Batch): Batch => ({ name, priceMinor, opensAt, endsAt, quantity });
@@ -44,13 +48,21 @@ type Known = Batch & { mayChange: BatchChange };
 export function lessInWords(seen: Known[], now: Known[]): string | null {
   if (!sameBatches(seen, now)) return null;
   const became = (what: BatchChange) => now.filter(({ mayChange }, index) => mayChange === what && BATCH_CHANGES.indexOf(what) < BATCH_CHANGES.indexOf(seen[index]!.mayChange)).map(({ name }) => name);
-  const [over, taken] = [became('nothing'), became('times')];
-  if (over.length + taken.length === 0) return null;
-  return [over.length > 0 && `${inWords(over)} ${over.length === 1 ? 'has' : 'have'} opened or ended meanwhile.`, taken.length > 0 && `Only the times of ${inWords(taken)} can change by now.`, START_AGAIN].filter(Boolean).join(' ');
+  const [over, onSale, taken] = [became('nothing'), became('quantity_and_end'), became('times')];
+  if (over.length + onSale.length + taken.length === 0) return null;
+  return [
+    over.length > 0 && `${inWords(over)} ${over.length === 1 ? 'has' : 'have'} opened or ended meanwhile.`,
+    onSale.length > 0 && `${inWords(onSale)} ${onSale.length === 1 ? 'is' : 'are'} on sale by now, so only its number of tickets and its end can change.`,
+    taken.length > 0 && `Only the times of ${inWords(taken)} can change by now.`,
+    START_AGAIN,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** What stays as it is while the others are changed. `names` of those of which nothing, or only the times, can change. */
 export const staysInWords = (names: string[]) => `${inWords(names)} ${names.length === 1 ? 'has' : 'have'} opened or ended, and ${names.length === 1 ? 'stays' : 'stay'} as buyers know ${names.length === 1 ? 'it' : 'them'}.`;
+export const onSaleInWords = (names: string[]) => `${inWords(names)} ${names.length === 1 ? 'is' : 'are'} on sale. The number of tickets and the end can change. The name and the price stay, because buyers know them.`;
 export const onlyTimesInWords = (names: string[]) => `Only the times of ${inWords(names)} can change. The rest stays, because somebody has tickets already or a later batch is over.`;
 
 /** What a ticket and its event give its batches. */
@@ -65,7 +77,19 @@ export interface AroundBatches {
   now: number;
   /** On an event that is on sale, what of each row can still change. Left out: all of all. */
   changes?: BatchChange[];
+  /** The batches that buyers can have now, by the key of their row. */
+  onSale?: Map<number, BatchOnSale>;
 }
+
+export interface BatchOnSale {
+  /** Sold or being paid for. */
+  taken: number;
+  /** As it is saved now. */
+  endsAt: number | null;
+}
+
+/** Whether both are the same as far as a form can say: it knows no seconds. */
+const isSameMinute = (one: number | null, other: number | null) => one === other || (one !== null && other !== null && Math.floor(one / 60_000) === Math.floor(other / 60_000));
 
 const emptyRow = (key: number, name = ''): BatchRow => ({ key, name, price: '', quantity: '', opensLater: false, opensDate: null, opensTime: null, ends: false, endsDate: null, endsTime: null });
 
@@ -91,7 +115,7 @@ const opensOf = ({ opensLater, opensDate, opensTime }: BatchRow, timezone: strin
 const endsOf = ({ ends, endsDate, endsTime }: BatchRow, timezone: string) => (ends && endsDate && endsTime ? momentAt(endsDate, endsTime, timezone) : null);
 
 /** What is wrong, by row and field, as in "2.price". The rules of the API, said beside the field that breaks them. */
-export function batchErrors(rows: BatchRow[], { lastPriceMinor, places, timezone, salesOpen, salesEnd, now, changes = [] }: AroundBatches): Record<string, string> {
+export function batchErrors(rows: BatchRow[], { lastPriceMinor, places, timezone, salesOpen, salesEnd, now, changes = [], onSale }: AroundBatches): Record<string, string> {
   const errors: Record<string, string> = {};
   const names = new Set<string>();
   let dearest = 0;
@@ -99,8 +123,8 @@ export function batchErrors(rows: BatchRow[], { lastPriceMinor, places, timezone
   for (const [index, row] of rows.entries()) {
     const isLast = index === rows.length - 1;
     const mayChange = changes[index] ?? 'all';
-    // What cannot be typed cannot be wrong either: Save would do nothing, and nobody would see why
-    const isTyped = (field: string) => mayChange === 'all' || (mayChange === 'times' && /^(opens|ends)/.test(field));
+    const isTyped = (field: string) => mayBeTyped(mayChange, field);
+    const saved = onSale?.get(row.key);
     const wrong = (field: string, words: string) => {
       if (isTyped(field)) errors[`${row.key}.${field}`] ??= words;
     };
@@ -108,7 +132,7 @@ export function batchErrors(rows: BatchRow[], { lastPriceMinor, places, timezone
     // Once online sales are over nothing has to fit before their end: a later date may open them again
     const isAfterSales = (moment: number) => salesEnd !== null && salesEnd > now && moment >= salesEnd;
     // As in the API: one on sale that has a number can sell out long before its end, and none on sale stands in the way of one that has only its times left to change
-    const ahead = rows.slice(0, index).filter(({ quantity }, before) => changes[before] !== 'nothing' || (!quantity.trim() && mayChange === 'all'));
+    const ahead = rows.slice(0, index).filter(({ quantity }, before) => !hasOpenedOnline(changes[before] ?? 'all') || (!quantity.trim() && mayChange === 'all'));
     const lastOpening = Math.max(0, ...ahead.flatMap((one) => opensOf(one, timezone) ?? []));
 
     const name = row.name.trim();
@@ -135,11 +159,15 @@ export function batchErrors(rows: BatchRow[], { lastPriceMinor, places, timezone
 
     const quantity = wholeNumber(row.quantity, places);
     counted += quantity ?? 0;
-    if (!row.quantity.trim() && !row.ends) wrong('quantity', 'Type how many, or set when it ends. Otherwise the next batch never opens.');
+    if (saved && !row.quantity.trim()) wrong('quantity', 'Type how many.');
+    else if (saved && quantity !== null && quantity < saved.taken) wrong('quantity', `${formatCount(saved.taken)} are sold or being paid for, so it cannot have fewer.`);
+    else if (!row.quantity.trim() && !row.ends) wrong('quantity', 'Type how many, or set when it ends. Otherwise the next batch never opens.');
     else if (row.quantity.trim() && quantity === null) wrong('quantity', `Use a number from 1 to ${formatCount(places)}.`);
     else if (quantity !== null && counted >= places) wrong('quantity', `That is ${plural(counted, 'ticket')} in batches, and there are ${plural(places, 'place')}. Leave some for the last batch.`);
 
+    if (row.endsNow) continue;
     const ends = endsOf(row, timezone);
+    if (saved && isSameMinute(ends, saved.endsAt)) continue;
     if (row.ends && !row.endsDate) wrong('endsDate', 'Choose the day it ends.');
     if (row.ends && !row.endsTime) wrong('endsTime', 'Choose the time it ends.');
     if (ends !== null) {
@@ -154,14 +182,46 @@ export function batchErrors(rows: BatchRow[], { lastPriceMinor, places, timezone
   return errors;
 }
 
+/** What nobody can type cannot be wrong either: Save would do nothing, and nobody would see why. */
+function mayBeTyped(change: BatchChange, field: string): boolean {
+  switch (change) {
+    case 'nothing':
+      return false;
+    case 'quantity_and_end':
+      return field === 'quantity' || field.startsWith('ends');
+    case 'times':
+      return field.startsWith('opens') || field.startsWith('ends');
+    case 'all':
+      return true;
+  }
+}
+
+/** What could not be typed goes back exactly as it came. `typed` is what the form says, and `saved` what the API has said. */
+export function asItStays(typed: ChangedBatch, saved: (Batch & { mayChange: BatchChange }) | undefined): ChangedBatch {
+  switch (saved?.mayChange) {
+    case undefined: // a new one
+    case 'all':
+      return typed;
+    case 'times':
+      return { ...asSetUp(saved), opensAt: typed.opensAt, endsAt: typed.endsAt };
+    case 'quantity_and_end': {
+      const [typedEnd, savedEnd] = [typed.endsAt, saved.endsAt].map((end) => (end === null ? null : Date.parse(end))) as [number | null, number | null];
+      const endsAt = isSameMinute(typedEnd, savedEnd) ? saved.endsAt : typed.endsAt;
+      return { ...asSetUp(saved), quantity: typed.quantity, endsAt, ...(typed.endsNow && { endsNow: true }) };
+    }
+    case 'nothing':
+      return asSetUp(saved);
+  }
+}
+
 const iso = (moment: number | null) => (moment === null ? null : new Date(moment).toISOString());
 
 /** As the API takes them. Only for rows without errors. */
-export const batchesToSend = (rows: BatchRow[], lastPriceMinor: number, timezone: string): Batch[] =>
+export const batchesToSend = (rows: BatchRow[], lastPriceMinor: number, timezone: string): ChangedBatch[] =>
   rows.map((row, index) => {
     const batch = { name: row.name.trim(), opensAt: iso(opensOf(row, timezone)) };
     if (index === rows.length - 1) return { ...batch, priceMinor: lastPriceMinor, endsAt: null, quantity: null };
-    return { ...batch, priceMinor: priceToMinor(row.price)!, endsAt: iso(endsOf(row, timezone)), quantity: wholeNumber(row.quantity, Number.MAX_SAFE_INTEGER) };
+    return { ...batch, priceMinor: priceToMinor(row.price)!, endsAt: iso(endsOf(row, timezone)), quantity: wholeNumber(row.quantity, Number.MAX_SAFE_INTEGER), ...(row.endsNow && { endsNow: true }) };
   });
 
 /** The other way round. */

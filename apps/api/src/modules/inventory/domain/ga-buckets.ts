@@ -19,6 +19,23 @@ export function planBuckets(capacity: number, size = TARGET_BUCKET_SIZE): number
   return Array.from({ length: count }, (_, i) => base + (i < remainder ? 1 : 0));
 }
 
+/**
+ * The capacity of each bucket of a batch that gets another number of tickets. Every bucket keeps the tickets taken from it. What is free fills
+ * one bucket after the other, because an order has to fit into one, and new buckets take the rest.
+ */
+export function resizeBuckets(takenPerBucket: number[], quantity: number): number[] {
+  const planned = planBuckets(quantity, BATCH_BUCKET_SIZE);
+  const bucketSize = Math.max(...planned);
+  let free = quantity - takenPerBucket.reduce((total, taken) => total + taken, 0);
+
+  return Array.from({ length: Math.max(takenPerBucket.length, planned.length) }, (_, index) => {
+    const taken = takenPerBucket[index] ?? 0;
+    const added = Math.min(free, Math.max(0, bucketSize - taken));
+    free -= added;
+    return taken + added;
+  });
+}
+
 export interface BucketAvailability {
   bucketId: string;
   remaining: number;

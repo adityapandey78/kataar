@@ -1288,8 +1288,8 @@
         "tags": [
           "events"
         ],
-        "summary": "Change the batches of a ticket that have not opened, also while on sale",
-        "description": "Send all batches of the ticket. Those that buyers could already have go back as they are. More can be added before the last one, and the price of the ticket is that of the last.",
+        "summary": "Change the batches of a ticket, also while on sale",
+        "description": "Send all batches of the ticket. What of each can change is its `mayChange` in the figures: of one on sale the number of tickets and the end, of one to come everything. More can be added before the last one, and the price of the ticket is that of the last.",
         "parameters": [
           {
             "name": "id",
@@ -1368,6 +1368,10 @@
                             }
                           ],
                           "description": "How many tickets there are at this price. All batches together: fewer than the type has places."
+                        },
+                        "endsNow": {
+                          "type": "boolean",
+                          "description": "Ends a batch that is on sale at this moment, whatever `endsAt` says. Whoever is paying keeps its price."
                         }
                       },
                       "required": [
@@ -1376,7 +1380,7 @@
                       ]
                     },
                     "maxItems": 10,
-                    "description": "Tickets that go on sale one batch after the other. Left out: all at one price."
+                    "description": "All batches of the ticket, in the order they sell. What of each can change is its `mayChange` in the figures of the event."
                   },
                   "version": {
                     "type": "string",
@@ -1395,7 +1399,7 @@
         },
         "responses": {
           "200": {
-            "description": "Change the batches of a ticket that have not opened, also while on sale",
+            "description": "Change the batches of a ticket, also while on sale",
             "content": {
               "application/json": {
                 "schema": {
@@ -3258,10 +3262,11 @@
                             "type": "string",
                             "enum": [
                               "nothing",
+                              "quantity_and_end",
                               "times",
                               "all"
                             ],
-                            "description": "On an event that is on sale. nothing: buyers can have it online or have it, or it has ended. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any."
+                            "description": "On an event that is on sale. nothing: it is over, or it is the last one and on sale. quantity_and_end: buyers can have it now or already do, so its name, price and opening stay. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any."
                           }
                         },
                         "required": [

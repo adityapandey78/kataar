@@ -54,20 +54,32 @@ export function assertPriceSeen(expectedTotalMinor: number | undefined, change: 
 
 const hasEnded = (batch: Times, now: Date) => isBatchOver({ ...batch, soldOut: false }, now);
 
-/**
- * What of each batch of a type can still change (`BATCH_CHANGES`). `isTaken`: somebody has tickets of it. `hasBuyers`: and not only from the door, so it stays for good, also
- * when a ticket of the one before it comes back. One that has ended stays too, or a later end would bring its price back after a dearer one has sold. Of the others only
- * the clock opens one online: the door sells before that, and may even empty it. All before one that stays keep their place.
- */
-export function changesOf(batches: readonly (Times & { isTaken: boolean; hasBuyers: boolean })[], salesOpenAt: Date | null, now: Date): BatchChange[] {
-  const isSelling = isBatchOpen({ opensAt: salesOpenAt }, now);
-  const isOpen = (batch: Times, index: number) => isBatchOpen(batch, now) && batches.slice(0, index).every((before) => isBatchOver(before, now));
-  const stays = batches.map((batch, index) => batch.hasBuyers || (isSelling && (hasEnded(batch, now) || isOpen(batch, index))));
-  const lastKept = batches.findLastIndex(({ isTaken }, index) => isTaken || stays[index]);
-  return stays.map((isAsItWas, index) => {
-    if (isAsItWas) return 'nothing';
-    return index <= lastKept ? 'times' : 'all';
+interface SoldBatch extends Times {
+  isTaken: boolean;
+  /** Somebody has it from online, and not only from the door. */
+  hasBuyers: boolean;
+}
+
+/** What of each batch of a ticket type can still change (`BATCH_CHANGES`). `batches` are in the order they sell. */
+export function changesOf(batches: readonly SoldBatch[], salesOpenAt: Date | null, now: Date): BatchChange[] {
+  const hasStarted = batches.map((batch, index) => batch.hasBuyers || hasBeenOnSale(batches, index, salesOpenAt, now));
+  const lastThatStays = batches.findLastIndex((batch, index) => batch.isTaken || hasStarted[index]);
+
+  return batches.map((batch, index) => {
+    if (hasStarted[index]) {
+      const isLast = index === batches.length - 1;
+      return isLast || isBatchOver(batch, now) ? 'nothing' : 'quantity_and_end';
+    }
+    return index <= lastThatStays ? 'times' : 'all';
   });
+}
+
+/** Only the clock opens a batch online. The door sells before that, and may even empty it. */
+function hasBeenOnSale(batches: readonly SoldBatch[], index: number, salesOpenAt: Date | null, now: Date): boolean {
+  if (!isBatchOpen({ opensAt: salesOpenAt }, now)) return false;
+  const batch = batches[index]!;
+  if (hasEnded(batch, now)) return true;
+  return isBatchOpen(batch, now) && batches.slice(0, index).every((earlier) => isBatchOver(earlier, now));
 }
 
 /** How many tickets of a type buyers can have at this moment: of the open batch, and of those that follow it without a wait. */
