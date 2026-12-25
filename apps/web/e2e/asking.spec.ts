@@ -33,8 +33,9 @@ test('Today asks at most ten times a minute', async ({ page }) => {
   await page.getByRole('link', { name: 'Today', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your store' })).toBeVisible();
   // From here on only this test moves the time, second by second, or everything that is due in between would be asked at once
-  await page.clock.pauseAt(opened + 10_000);
-  for (let second = 10; second < 59; second++) await page.clock.runFor(1_000);
+  const paused = (await page.evaluate(() => Date.now())) + 2_000;
+  await page.clock.pauseAt(paused);
+  for (let time = paused; time < opened + 58_000; time += 1_000) await page.clock.runFor(1_000);
   expect(asked.length).toBeLessThanOrEqual(10);
   // And yet what is being sold is looked at again
   expect(asked.filter((path) => path === '/v1/orders').length).toBeGreaterThan(2);

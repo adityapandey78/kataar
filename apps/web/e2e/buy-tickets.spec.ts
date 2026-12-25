@@ -335,6 +335,13 @@ const saysInTime = (page: Page, title: string) =>
     await says(page, title, 1_500);
   }).toPass({ timeout: 20_000 });
 
+/** Until the page counts by itself. The server draws the countdown too, and time that passes before the page's code is there goes unnoticed. */
+async function countsDown(page: Page): Promise<void> {
+  const left = page.getByRole('timer');
+  const drawn = await left.innerText();
+  await expect(left).not.toHaveText(drawn);
+}
+
 /** Signed in, on the page of an event whose sales open later. */
 async function openEarly(page: Page, show: Show, signIn: string): Promise<void> {
   await page.goto(show.path);
@@ -448,6 +455,7 @@ test('an opening that is put off at the last moment brings the countdown back', 
   await openSales(show, { waitingRoom: false, at: new Date(Date.now() + 50_000).toISOString() });
   await openEarly(page, show, 'Sign in to be ready');
   await says(page, /^Sales open /);
+  await countsDown(page);
 
   // The page would find out by itself at its next look, a minute after it was opened
   await openSales(show, { waitingRoom: false, at: OPENS_LATER });
