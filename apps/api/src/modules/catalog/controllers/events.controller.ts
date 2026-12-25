@@ -3,7 +3,7 @@ import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 
@@ -61,5 +61,11 @@ export class EventsController {
   @Put(':id/type')
   changeType(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeTypeDto) {
     return this.events.changeType(principal, id, body);
+  }
+
+  /** Age, languages and terms. Also at any time: a mistake in them has to be put right before people stand at the gate. */
+  @Put(':id/rules')
+  changeRules(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeRulesDto) {
+    return this.events.changeRules(principal, id, body);
   }
 }

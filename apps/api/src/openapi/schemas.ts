@@ -1,13 +1,14 @@
 import {
-  type CheckFigures, CHECKOUT_STATUSES, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, type FairnessReport, HOLD_STATUSES,
+  type CheckFigures, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, type FairnessReport, HOLD_STATUSES,
   MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
   REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
 } from '@kataar/shared';
-import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeDescriptionDto, ChangeEventDto, ChangeOpeningDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
+import { ChangePlaceDto, type CoordinatesDto, type GateDto } from '@/modules/catalog/dto/change-place.dto.js';
 import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
@@ -53,6 +54,9 @@ const onMap = decimalBetween(-MAP_EDGE, MAP_EDGE);
 const size = decimalBetween(1, MAP_EDGE);
 const placementRequest = object<PlacementDto>({ x: onMap, y: onMap, rotation: decimalBetween(-360, 360), curveRadius: optional(size), width: optional(size), depth: optional(size) });
 const stageRequest = object<StageDto>({ label: short(MAX_STAGE_LABEL), shape: oneOf(STAGE_SHAPES), x: onMap, y: onMap, width: size, depth: size });
+const latitude = about(decimalBetween(-90, 90), 'Google Maps copies it first.');
+const point = { latitude, longitude: decimalBetween(-180, 180) };
+const pointRequest = object<CoordinatesDto>(point);
 export const newVenue = {
   dto: CreateVenueDto,
   schema: name(
@@ -60,6 +64,8 @@ export const newVenue = {
     object<CreateVenueDto>({
       name: short(MAX_VENUE_NAME),
       city: optional(short(MAX_CITY)),
+      address: optional(about(short(MAX_ADDRESS), 'Buyers see it, and Google can show your event with it.')),
+      coordinates: optional(pointRequest),
       timezone,
       sections: list(
         object<SectionDto>({
@@ -79,6 +85,25 @@ export const changedMap = {
   dto: ChangeMapDto,
   schema: name('ChangedMap', object<ChangeMapDto>({ sections: list(object<PlacedSectionDto>({ id, placement: placementRequest }), { maxItems: MAX_SECTIONS }), stage: optional(stageRequest) })),
 };
+export const changedPlace = {
+  dto: ChangePlaceDto,
+  schema: name(
+    'ChangedPlace',
+    object<ChangePlaceDto>({
+      address: orNull(short(MAX_ADDRESS)),
+      coordinates: orNull(pointRequest),
+      gates: list(
+        object<GateDto>({
+          name: about(short(MAX_GATE_NAME), 'As it is written at the venue, such as "Gate 4".'),
+          coordinates: orNull(pointRequest),
+          note: orNull(about(short(MAX_GATE_NOTE), 'What helps to find it, such as "Metro side".')),
+          sectionIds: about(list(id, { maxItems: MAX_SECTIONS }), 'Whose tickets say to enter here. A section has one gate at most.'),
+        }),
+        { maxItems: MAX_GATES },
+      ),
+    }),
+  ),
+};
 const version = about(short(64), 'The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now.');
 const eventFields = {
   venueId: id,
@@ -87,6 +112,9 @@ const eventFields = {
   type: optional(about(type, 'Decides the category, and where buyers find the event.')),
   suggestedType: optional(suggestedType),
   category: optional(about(category, 'Only for an event with neither `type` nor `suggestedType`.')),
+  minAge: optional(about(between(MIN_AGE, MAX_AGE), 'Left out: all ages.')),
+  languages: optional(about(list(oneOf(LANGUAGES), { maxItems: MAX_LANGUAGES }), 'What is spoken or sung.')),
+  terms: optional(about(short(MAX_TERMS), 'House rules in your own words. Buyers see them before they pay.')),
   startsAt: about(moment, 'With its offset, such as 2027-01-10T19:30:00+05:30.'),
   endsAt: optional(about(moment, 'On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start.')),
   doorsAt: optional(about(moment, 'When people may come in, at most a day before the start.')),
@@ -103,6 +131,10 @@ export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', 
 export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
 export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
 export const newType = { dto: ChangeTypeDto, schema: object<ChangeTypeDto>({ type: optional(type), suggestedType: optional(suggestedType) }) };
+export const newRules = {
+  dto: ChangeRulesDto,
+  schema: object<ChangeRulesDto>({ minAge: about(orNull(between(MIN_AGE, MAX_AGE)), 'Null: all ages.'), languages: list(oneOf(LANGUAGES), { maxItems: MAX_LANGUAGES }), terms: orNull(short(MAX_TERMS)) }),
+};
 export const newOpening = {
   dto: ChangeOpeningDto,
   schema: object<ChangeOpeningDto>({ salesOpenAt: about(orNull(moment), 'Null: at once.'), waitingRoom: yesNo }),
@@ -117,12 +149,15 @@ export const newCheckout = { dto: StartCheckoutDto, schema: object<StartCheckout
 
 const placement = object<Placement>({ x: decimal, y: decimal, rotation: decimal, curveRadius: optional(decimal), width: optional(decimal), depth: optional(decimal) });
 const stage = object<Stage>({ label: text, shape: oneOf(STAGE_SHAPES), x: decimal, y: decimal, width: decimal, depth: decimal });
+const coordinates = orNull(object<Coordinates>(point));
 export const venue = name(
   'Venue',
   object<VenueDetails>({
     id,
     name: text,
     city: orNull(text),
+    address: orNull(text),
+    coordinates,
     timezone,
     capacity: whole,
     stage: orNull(stage),
@@ -137,6 +172,7 @@ export const venue = name(
         rows: about(list(object<VenueDetails['sections'][number]['rows'][number]>({ label: text, seats: whole })), 'Front row first. None for a standing section.'),
       }),
     ),
+    gates: list(object<VenueDetails['gates'][number]>({ id, name: text, coordinates, note: orNull(text), sectionIds: list(id) })),
   }),
 );
 export const venues = object<VenueList>({
@@ -163,6 +199,9 @@ export const event = name(
     category,
     type: orNull(type),
     suggestedType: orNull(text),
+    minAge: about(orNull(whole), 'Null: all ages.'),
+    languages: list(oneOf(LANGUAGES)),
+    terms: orNull(text),
     startsAt: time,
     endsAt: orNull(time),
     doorsAt: orNull(time),
@@ -211,6 +250,9 @@ export const eventSales = object<ShowSales>({
   category,
   type: orNull(type),
   suggestedType: orNull(text),
+  minAge: orNull(whole),
+  languages: list(oneOf(LANGUAGES)),
+  terms: orNull(text),
   holdTtlSeconds: whole,
   maxTicketsPerHold: whole,
   maxTicketsPerPerson: orNull(whole),

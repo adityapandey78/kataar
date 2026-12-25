@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
@@ -9,9 +10,11 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
+  Min,
   ValidateNested,
 } from 'class-validator';
-import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
+import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_LANGUAGES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
@@ -67,6 +70,27 @@ export class CreateEventDto {
   @IsOptional()
   @IsIn(EVENT_CATEGORIES)
   category?: EventCategory;
+
+  /** Left out: all ages. */
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_AGE)
+  @Max(MAX_AGE)
+  minAge?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LANGUAGES)
+  @ArrayUnique()
+  @IsIn(LANGUAGES, { each: true })
+  languages?: Language[];
+
+  /** House rules in the organizer's own words. */
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @Length(1, MAX_TERMS)
+  terms?: string;
 
   @IsMoment()
   startsAt!: string;

@@ -2,9 +2,10 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, min, ne, sql } from 'drizzle-orm';
 import type { EventDetails, StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { eventEnd, moment, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { events, eventSections, organization, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
+import { events, eventSections, organization, organizerProfiles, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
@@ -83,34 +84,47 @@ export class StoreService {
   event(orgId: string, eventId: string): Promise<EventDetails> {
     const now = this.clock.now();
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const [event] = await tx
+      const [found] = await tx
         .select({
           id: events.id,
+          venueId: events.venueId,
           name: events.name,
           startsAt: events.startsAt,
           endsAt: events.endsAt,
           status: publicStatus(now),
           doorsAt: events.doorsAt,
           description: events.description,
+          minAge: events.minAge,
+          languages: events.languages,
+          terms: events.terms,
           category: events.category,
           type: events.type,
           maxTicketsPerHold: events.maxTicketsPerHold,
           maxTicketsPerPerson: events.maxTicketsPerPerson,
           salesOpenAt: openingAhead(now),
           waitingRoom: events.waitingRoom,
-          venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
+          venue: { name: venues.name, city: venues.city, timezone: venues.timezone, address: venues.address, coordinates: coordinatesOf(venues) },
+          seller: profileFields,
         })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
+        .leftJoin(organizerProfiles, eq(organizerProfiles.orgId, events.orgId))
         .where(and(eq(events.id, eventId), isPublished));
-      if (!event) throw new NotFoundException('Event not found');
+      if (!found) throw new NotFoundException('Event not found');
+      const { venueId, ...event } = found;
 
+      const gates = await tx
+        .select({ id: venueGates.id, name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note })
+        .from(venueGates)
+        .where(eq(venueGates.venueId, venueId))
+        .orderBy(asc(venueGates.id));
       const rows = await tx
         .select({
           id: venueSections.id,
           name: venueSections.name,
           kind: venueSections.kind,
           capacity: venueSections.capacity,
+          gateId: venueSections.gateId,
           ticketType: ticketTypes.name,
           priceMinor: ticketTypes.priceMinor,
           currency: ticketTypes.currency,
@@ -123,6 +137,7 @@ export class StoreService {
         .orderBy(asc(venueSections.id));
       return {
         ...event,
+        venue: { ...event.venue, gates },
         hasMap: rows.some(({ placement }) => placement !== null),
         sections: rows.map(({ placement: _placement, ...section }) => section),
         now,

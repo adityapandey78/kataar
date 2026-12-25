@@ -3,7 +3,8 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { TicketCodes, TicketView } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { events, tickets, ticketTypes, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import { coordinatesOf } from '@/common/db/coordinates.js';
+import { events, tickets, ticketTypes, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { ENV, type Env } from '@/config/env.js';
@@ -37,7 +38,8 @@ export class TicketsService {
           ticketType: ticketTypes.name,
           section: venueSections.name,
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
-          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, doorsAt: events.doorsAt, venue: venues.name, timezone: venues.timezone },
+          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone },
+          gate: { name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note },
         })
         .from(tickets)
         .innerJoin(events, eq(events.id, tickets.eventId))
@@ -45,6 +47,7 @@ export class TicketsService {
         .innerJoin(ticketTypes, eq(ticketTypes.id, tickets.ticketTypeId))
         .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
         .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
+        .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
         .where(eq(tickets.ownerId, ownerId))
         .orderBy(desc(events.startsAt), asc(events.id), asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber), asc(tickets.id))
         .limit(WALLET_SIZE);

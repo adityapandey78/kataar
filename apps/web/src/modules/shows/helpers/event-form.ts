@@ -1,7 +1,8 @@
-import { type EventType, MAX_EVENT_DESCRIPTION, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
+import { type EventType, type Language, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
 import { NO_TIMES, PASSED, salesEndErrors, startOf, timeErrors, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
 import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
+import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup, Venue } from '@/modules/shows/services/shows-api';
 
@@ -17,7 +18,15 @@ const PRICE_RULE = 'Use ₹0, or a price from ₹1 to ₹5,00,000.';
 const HOME_ZONE = 'Asia/Kolkata';
 export const zoneOf = (venue: Venue | null) => venue?.timezone ?? HOME_ZONE;
 
-export interface EventForm extends TimesForm {
+/** What somebody has to know before they buy. */
+export interface RulesForm {
+  /** As typed. Empty: all ages. */
+  minAge: string;
+  languages: Language[];
+  terms: string;
+}
+
+export interface EventForm extends TimesForm, RulesForm {
   name: string;
   type: TypeChoice;
   /** What its organizer calls it when none of ours fits. Kept while another type is chosen. */
@@ -44,7 +53,7 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, name: '', type: '', ownType: '', about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', languages: [], terms: '', name: '', type: '', ownType: '', about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -130,6 +139,13 @@ export function typeErrors({ type, ownType }: TypeForm): Errors {
   return type === SOMETHING_ELSE && !ownType.trim() ? { ownType: 'Tell us in a word or two what it is.' } : {};
 }
 
+export function rulesErrors({ minAge, terms }: RulesForm): Errors {
+  const errors: Errors = {};
+  if (minAge.trim() && !wholeNumber(minAge, MAX_AGE)) errors.minAge = `Use a number from 1 to ${MAX_AGE}.`;
+  if (terms.trim().length > MAX_TERMS) errors.terms = `Use at most ${formatCount(MAX_TERMS)} characters.`;
+  return errors;
+}
+
 function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors {
   const errors: Errors = {};
   if (!form.name.trim()) errors.name = 'Give the event a name.';
@@ -137,7 +153,7 @@ function detailErrors(form: EventForm, venue: Venue | null, now: number): Errors
   Object.assign(errors, timeErrors(form, zoneOf(venue), now));
   const tooLong = aboutProblem(form.about);
   if (tooLong) errors.about = tooLong;
-  return errors;
+  return { ...errors, ...rulesErrors(form) };
 }
 
 function ticketErrors(form: EventForm, venue: Venue | null, now: number): Errors {
@@ -187,6 +203,9 @@ export interface EventBody {
   description?: string;
   type?: EventType;
   suggestedType?: string;
+  minAge?: number;
+  languages: Language[];
+  terms?: string;
   startsAt: string;
   endsAt?: string;
   doorsAt?: string;
@@ -205,15 +224,23 @@ export const kindOf = ({ type, ownType }: TypeForm): KindBody => (type && type !
 /** The other way round. Nothing is chosen for an event that was made before there were types. */
 export const typeOf = ({ type, suggestedType }: Pick<Setup, 'type' | 'suggestedType'>): TypeForm => ({ type: type ?? (suggestedType ? SOMETHING_ELSE : ''), ownType: suggestedType ?? '' });
 
+/** What the API is sent for an event that is on sale. Only for a form without errors. */
+export const rulesBody = ({ minAge, languages, terms }: RulesForm) => ({ minAge: wholeNumber(minAge, MAX_AGE), languages, terms: terms.trim() || null });
+export const rulesOf = ({ minAge, languages, terms }: Pick<Setup, 'minAge' | 'languages' | 'terms'>): RulesForm => ({ minAge: minAge === null ? '' : String(minAge), languages, terms: terms ?? '' });
+
 /** What the API is sent. Only for a form without errors. */
 export function toBody(form: EventForm, venue: Venue): EventBody {
   const description = form.about.trim();
   const opening = openingOf(form, venue.timezone);
+  const { minAge, languages, terms } = rulesBody(form);
   return {
     venueId: venue.id,
     name: form.name.trim(),
     ...(description && { description }),
     ...kindOf(form),
+    ...(minAge !== null && { minAge }),
+    languages,
+    ...(terms !== null && { terms }),
     ...timesToSend(form, venue.timezone),
     holdTtlSeconds: form.holdSeconds,
     maxTicketsPerHold: form.maxTickets,
@@ -232,6 +259,7 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
   return {
     name: setup.name,
     ...typeOf(setup),
+    ...rulesOf(setup),
     ...timesFrom(setup, timezone),
     about: setup.description ?? '',
     venueId: setup.venueId,

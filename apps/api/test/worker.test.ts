@@ -109,6 +109,8 @@ describe('worker: outbox to Kafka to email', () => {
   const purchase = async (email = uniqueEmail('buyer'), { late = false } = {}) => {
     const buyer = await signInWithCode(t, email);
     const onSale = await driver.theatre();
+    const gates = onSale.venue.sections.map(({ id }, index) => ({ name: `Gate ${index + 1}`, coordinates: null, note: null, sectionIds: [id] }));
+    await organizer.api('PUT', `/v1/venues/${onSale.venue.id}/place`, { address: '12 Fort Road', coordinates: null, gates });
     const store = `/v1/store/${organizer.slug}`;
     const generalAdmission = [{ sectionId: onSale.venue.sections[1]?.id, quantity: 2 }];
     const hold = (await buyer.request('POST', `${store}/events/${onSale.event.id}/holds`, { body: { generalAdmission } })).json<{ id: string }>();
@@ -159,7 +161,8 @@ describe('worker: outbox to Kafka to email', () => {
 
     expect(mail.to(earlyBuyer)).toEqual(['Your tickets for Opening Night']);
     const text = mail.sent.find((message) => message.to === earlyBuyer)?.text;
-    expect(text).toContain('2 x Floor');
+    expect(text).toMatch(/^Rang Bhavan, 12 Fort Road$/m);
+    expect(text).toMatch(/^2 x Floor\. Enter by Gate 2$/m);
     expect(text).toContain(`/${organizer.slug}/tickets`);
   });
 

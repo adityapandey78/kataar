@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import type { EventSetup, Json } from '@kataar/shared';
+import type { EventSetup, Json, VenueList } from '@kataar/shared';
 import { GATE_URL } from '@e2e/addresses';
 import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, rewrite, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
 
@@ -38,6 +38,45 @@ test('a buyer goes from browsing to a ticket with a changing QR code', async ({ 
   await expect(qr).toBeVisible();
   const first = await qr.innerHTML();
   await expect.poll(() => qr.innerHTML(), { timeout: 35_000 }).not.toBe(first);
+});
+
+test('a buyer knows who may come and where to enter before buying, and the ticket names their own gate', async ({ page }) => {
+  const show = await showOnSale({ free: true, city: 'Mumbai' });
+  const { organizer, eventId } = show;
+  const { venues } = (await (await organizer.get('/v1/venues')).json()) as Json<VenueList>;
+  const { id: venueId, sections } = venues[0]!;
+  const sectionId = (name: string) => sections.find((section) => section.name === name)!.id;
+  const place = {
+    address: '12, MG Road, Mumbai',
+    coordinates: { latitude: 18.94252, longitude: 72.82341 },
+    gates: [
+      { name: 'Gate 4', note: 'Metro side', coordinates: { latitude: 18.94391, longitude: 72.82344 }, sectionIds: [sectionId('Stalls')] },
+      { name: 'Gate 1', note: null, coordinates: null, sectionIds: [sectionId('Floor')] },
+    ],
+  };
+  expect((await organizer.put(`/v1/venues/${venueId}/place`, { data: place })).ok()).toBe(true);
+  expect((await organizer.put(`/v1/events/${eventId}/rules`, { data: { minAge: 18, languages: ['hi', 'en'], terms: 'No bags.' } })).ok()).toBe(true);
+  const seller = { legalName: 'Indie Nights LLP', address: '4, Lamp Street, Mumbai', email: 'hello@indie.test', phone: null, gstin: null };
+  expect((await organizer.put('/v1/organizer-profile', { data: seller })).ok()).toBe(true);
+
+  await openEventSignedIn(page, show);
+  await expect(page.getByText('From 18 years. In Hindi and English')).toBeVisible();
+  const known = page.getByRole('region', { name: 'Good to know' });
+  await expect(known.getByText('For Stalls. Metro side')).toBeVisible();
+  const wayTo = (name: string) => known.getByRole('link', { name: `Open in Google Maps to reach ${name} (new tab)` });
+  await expect(wayTo('Rang Bhavan')).toHaveAttribute('href', /google\.com\/maps\/dir\/\?api=1&destination=18\.94252%2C72\.82341$/);
+  await expect(wayTo('Gate 4')).toHaveAttribute('href', /destination=18\.94391%2C72\.82344$/);
+  await expect(wayTo('Gate 1')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Terms' })).toContainText('No bags.');
+  await expect(page.getByRole('region', { name: 'Who sells this' })).toContainText('Indie Nights LLP');
+
+  await holdSeat(page, 'A', 1);
+  await page.getByRole('button', { name: 'Get tickets' }).click();
+  const showTicket = page.getByRole('link', { name: 'Show ticket' });
+  await expect(showTicket).toHaveAttribute('href', /\/tickets\/./);
+  await showTicket.click();
+  await expect(page.getByText('Enter by Gate 4')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open in Google Maps to reach Gate 4 (new tab)' })).toHaveAttribute('href', /destination=18\.94391%2C72\.82344$/);
 });
 
 test('a paid order is confirmed even if the API is briefly too busy to say so', async ({ page }) => {

@@ -4,6 +4,7 @@ import { emptyRoom, type openLocalDatabase } from '../../api/test/fakes/local-da
 import type { FakePaymentProviders } from '../../api/test/fakes/payment-providers.ts';
 import { Person } from './client.ts';
 import { indiaStores } from './india.ts';
+import { openGates, tellBuyers } from './know.ts';
 import { type DemoShow, HARBOUR_SHOWS, inDays, SHOWS, SLOW_HANDS_SHOWS, THIRD_BELL_SHOWS } from './shows.ts';
 
 type Database = ReturnType<typeof openLocalDatabase>;
@@ -117,6 +118,7 @@ export async function seed(db: Database, fake: FakePaymentProviders, pay: Pay, k
     }
     if (!(await hasPassword(db, owner))) await owner.setPassword();
   }
+  await tellBuyers(db, STORES.map(({ store }) => store.slug));
 }
 
 /** Hundreds of events all over India. It takes some minutes, so the demo does not wait for it. */
@@ -132,6 +134,7 @@ export async function fillIndia(db: Database, pay: Pay): Promise<void> {
     await publishOverTime(db, store.slug);
     if (!(await hasPassword(db, owner))) await owner.setPassword();
   }
+  await tellBuyers(db, indiaStores().map(({ slug }) => slug));
   await db.query('analyze');
 }
 
@@ -244,6 +247,7 @@ export async function freshen(db: Database, pay: Pay): Promise<void> {
   await Promise.all([MEERA.signIn(), ASHA.signIn()]);
   await MEERA.call('/v1/auth/organization/invite-member', { email: 'support@rang-bhavan.test', role: 'support', resend: true });
   await addWebhook(db);
+  await openGates(MEERA);
   // Load tests leave their shows on sale, and buyers would find them between the real ones
   await db.query(`update events set status = 'closed' where status = 'on_sale' and org_id in (select id from organization where slug ~ '^(load|viewers)-[0-9]+$')`);
   await reopenQueue(db);

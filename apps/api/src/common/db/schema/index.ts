@@ -1,6 +1,7 @@
 export * from '@/common/db/schema/auth.js';
 export * from '@/common/db/schema/audit.js';
 export * from '@/common/db/schema/preferences.js';
+export * from '@/common/db/schema/organizer-profile.js';
 export * from '@/common/db/schema/catalog.js';
 export * from '@/common/db/schema/idempotency.js';
 export * from '@/common/db/schema/inventory.js';

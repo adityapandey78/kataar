@@ -262,7 +262,11 @@ does not exist. Every other way to write a list leads to its one address (`docs/
   tab. It goes back in the browser's history where it can, so the list opens at the same place, with every page that was opened.
 - Under the title: category, then "{venue}, {city}".
 - After date and venue: "About", with `description`, line breaks kept, plain text only, folded after 6 lines with "Read more". No description, no heading.
-- Last line of the page: "Sold by {store}. See everything they sell", to `/<store>`.
+- Under them, if the organizer gave either: "From 18 years. In Hindi and English", in one line, because it decides whether to read on.
+- After the sections: **"Good to know"**. Age ("From {n} years" or "All ages"), language, "Getting there" (venue, address, "Open in Google Maps") and "Gates", each with whom it lets in, its note and its own link.
+  Then "Terms" in the organizer's words, folded after 6 lines like "About".
+- Google Maps opens in a tab of its own, with directions to the coordinates, or to the name and the address when there are none. Google hears nothing before somebody presses it.
+- Last on the page: "Sold by {store}. See everything they sell", to `/<store>`, and under it who that is: legal name, address, email, phone and GSTIN, once the organizer has filled them in (Settings, Organization, "Who sells").
 - **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". More can be bought as usual.
 - **It is over:** "This one is over" in place of the sections, with where and when it was and "What {store} has on". Who had tickets reads how many, with "My tickets". A page that was left open until then says so as soon as it asks again.
 - **They are holding tickets for it:** in the same place, "You already hold tickets here", with "Finish paying". It goes away by
@@ -426,6 +430,7 @@ Refund words:
 | Never bought | "No tickets yet". "Nothing in your pocket so far. When you buy a ticket, it lands here with its entry code." Button "Explore events", to `/explore`. Beside it a blank ticket with the name "You" |
 | Only past events | "Nothing coming up". "What you had before is further down. Ready for the next one?" Button "Explore events" |
 | `/<store>/tickets`, nothing from there | "No tickets from this store yet". "When you buy one, it lands here with its entry code." Button "See what this store has on" |
+| `/<store>/tickets/<id>` | Under the code, "Enter by {gate}" with how to find it, or the venue's name when any gate will do. Then the address, and "Open in Google Maps" to that gate, or to the venue |
 | `/<store>/tickets/<id>`, not theirs | "This ticket is not in your account". "It may be under another email address. You are signed in as {email}." Button "All your tickets" |
 | `/<store>/tickets/<id>`, the event is over (12 hours after its end, by the server's clock) | The ticket in grey with "Over", and no code. "This one is over. We hope it was a good one." |
 | Block 5 fails | The block is left out. Tickets matter more |
@@ -535,6 +540,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
 | 6a | What it is | "Garba night" and "Buyers find it under Festivals and Dance.", or the organizer's own word and "On Explore, but under no category." "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
+| 6b | Good to know | "From 18 years" or "All ages", "In Hindi and English", and the terms. "Change" opens the three fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
 | 7 | Rules | "Doors open 6:30 pm. It ends Sat 2 Jan, 10:30 pm. Online sales end when it starts.", each only if it is known. Then "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 | 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
 
@@ -661,6 +667,9 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Ends at | time picker. For one date three hours after the start is filled in, until somebody chooses. A time before 6 in the morning belongs to the night of the day before | needed, after the start | Choose when it ends. / It ends before it starts. Check the time. |
 | Doors open, "optional" | time picker, and "Clear" once it is set. A time later than the start's is that of the evening before | at most 12 hours before the start | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
+| Youngest age | a number, hint "Empty means all ages." | 1 to 99 | Use a number from 1 to 99. |
+| In which language? | 19 languages as chips, hint "More than one is fine. For music without words, leave it empty." | 5 at most | |
+| Terms, "optional" | text area, 4,000, hint "What may be brought in, whether people may go out and come back, what happens when it rains." | at most 4,000 | Use at most 4,000 characters. |
 
 Under date and time: "In the venue's local time."
 
@@ -676,6 +685,7 @@ New venue form:
 |---|---|---|---|
 | Venue name | text, 120 | needed | Give the venue a name. |
 | City | select with search over the 193 cities of our list with their suburbs, also found by their other names, plus those of own venues, and "Use '{typed}'" at the end | needed, 80 at most | Choose the city, so buyers nearby can find it. |
+| Address, optional | text, 300 | none | Gates and the place on the map come later, on the venue's own page (3.13) |
 | Sections | list, starts with one named "Main floor", "Add a section", 20 at most here | at least 1 | A venue needs at least one section. |
 | Section name | text, 80 | needed, no two alike | Name this section. / Two sections are called {name}. |
 | Kind | two choices side by side: "Standing or free seating", "Numbered seats" | default the first | none |
@@ -968,8 +978,10 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `event.opening_changed` | changed when sales open for {event} |
 | | `event.description_changed` | changed the description of {event} |
 | | `event.type_changed` | changed what {event} is |
+| | `event.rules_changed` | changed the age, the languages or the terms of {event} |
 | | `venue.created` | added the venue {venue}, {capacity} places |
 | | `venue.map_changed` | changed the map of {venue} |
+| | `venue.place_changed` | changed the address or the gates of {venue} |
 | Refunds | `booking.refunded` | refunded {amount} on order {reference} |
 | | `refund.retried` | tried the refund of {amount} on order {reference} again |
 | Team | `invitation.created`, `invitation.cancelled` | invited {email} as {role}, cancelled the invitation for {email} |
@@ -977,6 +989,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `member.role_updated` | changed {name} from {role} to {role} |
 | | `member.removed` | removed {name}, or left the team when it was themselves |
 | Organization | `organization.created`, `organization.updated` | opened the store, renamed the organization to {name} |
+| | `organization.profile_changed` | changed what buyers read about who sells |
 | Payouts | `payout.created`, `payout.failed` | made a payout of {amount}, could not send a payout of {amount} |
 | | `payout_account.created`, `payout_account.change_requested`, `payout_account.changed` | set up payouts to the account ending {last4}, asked to change the bank account to the one ending {last4}, changed the bank account to the one ending {last4} |
 | Developers | `api_key.created`, `api_key.revoked` | made the API key {name}, revoked the API key {name} |
@@ -1006,8 +1019,13 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 - **List:** newest first, each with city, places, and "With a map" or "No map yet". At its end "Draw the map" or "Open".
 - **Empty:** "No venues yet", "Add a place once, with its sections and seats, and use it for every event there." Without `catalog.write`: "They show up here once your team adds one."
 - **Add a venue** (`/venues/new`): the form of 3.7. Saving it opens the venue's own page.
-- **One venue** (`/venues/<id>`): the map editor, then its sections. Without `catalog.write` the map can only be looked at.
+- **One venue** (`/venues/<id>`): the map editor, "Getting there", then its sections. Without `catalog.write` everything can only be looked at.
   Without a map they read "No map yet", "Buyers choose from a list of sections until there is one." The map's frame stands there while it loads.
+- **Getting there** turns into a form in place, also while tickets sell: the address, the place on the map, and up to 40 gates, each with its name, how to find it, its place, and who enters there.
+  - A place is one field: "In Google Maps, press the place and hold, or right-click it. Copy the two numbers and paste them here." Or "Use where I am now", for whoever stands there.
+  - A gate more than 5 km from the venue asks "Is this right?", "The two numbers may be in the wrong order." It can still be saved.
+  - A section enters by one gate. Choosing it at another takes it from the first. A section without one is open to every gate.
+  - Tickets that were sold before name the new gate as well.
 
 **The editor**
 - A venue without a map starts with a stage and its sections in rows, ready to save. "Arrange in rows" does the same later.
@@ -1030,8 +1048,11 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | `GET /v1/discover/overview` | public | exists, for the sitemap. Answers `groups` (how much of each kind is on in each city) and `events` (their addresses) |
 | `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
 | `GET /v1/venues/:id` | Principal, any member | exists. With rows, placements and stage |
+| `PUT /v1/venues/:id/place` | `catalog.write`, writes `venue.place_changed` | exists. Address, coordinates and all gates, whole each time. 422 `venue.duplicate_gate`, `venue.section_two_gates`, `venue.unknown_section` |
 | `PUT /v1/venues/:id/map` | `catalog.write`, writes `venue.map_changed` | Every section's placement and the stage, or no sections for no map. 422 `venue.map_incomplete`, `venue.unknown_section`, `venue.invalid_placement` |
 | `POST /v1/venues`, `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | as today | exist, with `city`, `type` or `suggestedType`, and `description`. `category` alone still works |
+| `PUT /v1/events/:id/rules` | `catalog.write`, writes `event.rules_changed` | exists, also while on sale. `minAge`, `languages`, `terms` |
+| `GET`, `PUT /v1/organizer-profile` | any member reads, `organization.update` saves, so no API key can | exists. Legal name, address, email, phone, GSTIN |
 | `PUT /v1/events/:id/type` | `catalog.write` | exists, also while on sale. `type`, or `suggestedType` when none fits; answers the event |
 
 **Added for these screens** (both exist):

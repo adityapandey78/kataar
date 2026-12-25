@@ -35,53 +35,27 @@
     color: var(--color-canvas);
     font-size: 0.875rem;
   }
-  /* A chip is a small ticket: bitten on both sides */
-  .explore-chip {
-    --bite: 5px;
-    display: inline-flex;
-    min-height: 2.75rem;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0 1.125rem;
-    border-radius: 0.375rem;
-    background: var(--color-lifted);
-    font-weight: 600;
-    white-space: nowrap;
-    mask:
-      radial-gradient(circle var(--bite) at 0 50%, #0000 96%, #000) 0 0 / 51% 100% no-repeat,
-      radial-gradient(circle var(--bite) at 100% 50%, #0000 96%, #000) 100% 0 / 51% 100% no-repeat;
-  }
-  .explore-chip,
   .explore-kind {
     transition:
       background-color 140ms ease,
       transform 140ms var(--ease-out);
   }
-  /* In a popup, which has the colour of a chip itself */
-  .drop .explore-chip:not(:has(:checked)) {
-    background: color-mix(in oklab, var(--color-ink) 8%, transparent);
-  }
-  .explore-chip:has(:checked),
   .explore-kind[aria-current] {
     background: var(--color-ink);
     color: var(--color-canvas);
   }
-  .explore-chip:active,
   .explore-kind:active {
     transform: scale(0.96);
   }
-  /* The mask, and the row that is pushed, would cut an outline off, so the focus is drawn inside */
-  .explore-chip:is(:focus-visible, :has(:focus-visible)),
+  /* The row that is pushed would cut an outline off, so the focus is drawn inside */
   .explore-kind:focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: -4px;
   }
-  .explore-chip:has(:checked:focus-visible),
   .explore-kind[aria-current]:focus-visible {
     outline-color: var(--color-canvas);
   }
   @media (hover: hover) and (pointer: fine) {
-    .explore-chip:hover:not(:has(:checked)),
     .explore-kind:hover:not([aria-current]) {
       background: color-mix(in oklab, var(--color-lifted), white 12%);
     }

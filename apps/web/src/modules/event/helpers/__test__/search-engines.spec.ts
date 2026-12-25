@@ -2,7 +2,7 @@ import type { EventDetails, Json } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
 import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
 
-const section = { id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketType: 'Standard', priceMinor: 90_000, currency: 'INR' };
+const section = { gateId: null, id: 's', name: 'Floor', kind: 'general_admission' as const, capacity: 100, ticketType: 'Standard', priceMinor: 90_000, currency: 'INR' };
 const event: Json<EventDetails> = {
   id: 'e1',
   name: 'Raga at Dawn',
@@ -13,8 +13,12 @@ const event: Json<EventDetails> = {
   category: 'music',
   type: 'indian-classical',
   salesOpenAt: null,
-  venue: { name: 'Roof Garden', city: 'Pune', timezone: 'Asia/Kolkata' },
+  venue: { name: 'Roof Garden', city: 'Pune', timezone: 'Asia/Kolkata', address: null, coordinates: null, gates: [] },
   description: 'Bring a shawl.',
+  minAge: null,
+  languages: [],
+  terms: null,
+  seller: null,
   maxTicketsPerHold: 6,
   maxTicketsPerPerson: null,
   waitingRoom: false,
@@ -44,6 +48,15 @@ describe('what others are told about an event', () => {
       location: { '@type': 'Place', name: 'Roof Garden', address: { '@type': 'PostalAddress', addressLocality: 'Pune', addressCountry: 'IN' } },
       organizer: { '@type': 'Organization', name: 'Rang Bhavan', url: 'http://localhost:3100/rang' },
       offers: { '@type': 'AggregateOffer', url: 'http://localhost:3100/rang/events/e1', priceCurrency: 'INR', lowPrice: 900, highPrice: 2499.5 },
+    });
+  });
+
+  it('has the address, the point, the language and the age, once somebody said', () => {
+    const venue = { ...event.venue, address: '12 Church Street', coordinates: { latitude: 18.52, longitude: 73.85 } };
+    expect(dataOf({ venue, minAge: 18, languages: ['mr', 'en'] })).toMatchObject({
+      inLanguage: ['mr', 'en'],
+      typicalAgeRange: '18-',
+      location: { address: { streetAddress: '12 Church Street', addressLocality: 'Pune' }, geo: { '@type': 'GeoCoordinates', latitude: 18.52, longitude: 73.85 } },
     });
   });
 

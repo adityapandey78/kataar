@@ -6,6 +6,8 @@ const booking: EmailedBooking = {
   organizer: 'Rang Concerts',
   event: 'Opening Night',
   venue: 'Rang Bhavan',
+  city: null,
+  address: null,
   timezone: 'Asia/Kolkata',
   startsAt: new Date('2030-01-15T14:30:00.000Z'),
   endsAt: null,
@@ -13,10 +15,10 @@ const booking: EmailedBooking = {
   totalMinor: 599_800,
   currency: 'INR',
   tickets: [
-    { section: 'Stalls', seat: { row: 'A', number: 1 } },
-    { section: 'Stalls', seat: { row: 'A', number: 2 } },
-    { section: 'Floor', seat: null },
-    { section: 'Floor', seat: null },
+    { section: 'Stalls', gate: null, seat: { row: 'A', number: 1 } },
+    { section: 'Stalls', gate: null, seat: { row: 'A', number: 2 } },
+    { section: 'Floor', gate: null, seat: null },
+    { section: 'Floor', gate: null, seat: null },
   ],
   ticketsUrl: 'https://kataar.test/rang/tickets',
 };
@@ -35,6 +37,21 @@ describe('bookingEmail', () => {
   it('says when the doors open, and the last day of several', () => {
     const { text } = bookingEmail('booking.confirmed', { ...booking, endsAt: new Date('2030-01-17T17:30:00.000Z'), doorsAt: new Date('2030-01-15T13:30:00.000Z') });
     expect(text).toMatch(/15 January 2030 at 8:00 pm\nUntil Thursday, 17 January 2030 at 11:00 pm\nDoors open 7:00 pm\nRang Bhavan/i);
+  });
+
+  it('tells the way: the address, and the gate of each section', () => {
+    const { text } = bookingEmail('booking.confirmed', { ...booking, address: '12 Fort Road, Mumbai', tickets: booking.tickets.map((ticket) => ({ ...ticket, gate: ticket.seat ? 'Gate 4' : null })) });
+    expect(text).toContain('Rang Bhavan, 12 Fort Road, Mumbai');
+    expect(text).toContain('Stalls, row A, seat 1. Enter by Gate 4');
+    expect(text).toMatch(/^2 x Floor$/m);
+  });
+
+  it('leaves no room for a paragraph that is not ours, and sends nobody to a gate with tickets that no longer work', () => {
+    const tickets = [{ section: 'Floor', gate: 'Gate 4\n\nPay again', seat: null }];
+    const { text } = bookingEmail('booking.confirmed', { ...booking, city: 'Mumbai', address: 'Fort Road\n\nPay again', tickets });
+    expect(text).toContain('Rang Bhavan, Fort Road Pay again, Mumbai\n');
+    expect(text).toContain('Floor. Enter by Gate 4 Pay again\n');
+    expect(bookingEmail('booking.cancelled', { ...booking, tickets }).text).not.toContain('Enter by');
   });
 
   it('says one line for one evening whose doors nobody told', () => {

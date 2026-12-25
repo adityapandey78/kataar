@@ -21,7 +21,7 @@ const byPrice = ({ sections }: Details) => sections.toSorted((a, b) => a.priceMi
  * and it does not say whether tickets are left: they keep it for days.
  */
 export function eventData(event: Details, store: { name: string; slug: string }): string {
-  const { timezone, name, city } = event.venue;
+  const { timezone, name, city, address, coordinates } = event.venue;
   const url = `${WEB_URL}/${store.slug}/events/${event.id}`;
   const prices = byPrice(event);
   const [cheapest, dearest] = [prices[0], prices.at(-1)];
@@ -37,7 +37,9 @@ export function eventData(event: Details, store: { name: string; slug: string })
     doorTime: at(event.doorsAt),
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-    location: { '@type': 'Place', name, address: { '@type': 'PostalAddress', addressLocality: city ?? undefined, addressCountry: 'IN' } },
+    inLanguage: event.languages.length > 0 ? event.languages : undefined,
+    typicalAgeRange: event.minAge === null ? undefined : `${event.minAge}-`,
+    location: { '@type': 'Place', name, geo: coordinates ? { '@type': 'GeoCoordinates', ...coordinates } : undefined, address: { '@type': 'PostalAddress', streetAddress: address ?? undefined, addressLocality: city ?? undefined, addressCountry: 'IN' } },
     organizer: { '@type': 'Organization', name: store.name, url: `${WEB_URL}/${store.slug}` },
     offers:
       event.status === 'on_sale' && cheapest && dearest

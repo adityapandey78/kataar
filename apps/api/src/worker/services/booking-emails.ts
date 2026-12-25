@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
-import { bookings, events, holds, organization, processedEvents, tickets, user, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import { bookings, events, holds, organization, processedEvents, tickets, user, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import type { DomainEvent } from '@/common/events/domain-events.js';
@@ -66,6 +66,8 @@ export class BookingEmails {
         slug: organization.slug,
         event: events.name,
         venue: venues.name,
+        city: venues.city,
+        address: venues.address,
         timezone: venues.timezone,
         startsAt: events.startsAt,
         endsAt: events.endsAt,
@@ -83,10 +85,11 @@ export class BookingEmails {
     if (!booking) return null;
     const { slug, ...details } = booking;
     const booked = await tx
-      .select({ section: venueSections.name, seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber } })
+      .select({ section: venueSections.name, gate: venueGates.name, seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber } })
       .from(tickets)
       .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
       .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
+      .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
       .where(eq(tickets.bookingId, bookingId))
       .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
     return { ...details, tickets: booked, ticketsUrl: `${this.env.WEB_URL}/${slug}/tickets` };

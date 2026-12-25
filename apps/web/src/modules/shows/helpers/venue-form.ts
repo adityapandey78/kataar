@@ -2,6 +2,7 @@ import { CITIES, cityNamed, MAX_CITY, MAX_SEATS_PER_ROW, MAX_VENUE_CAPACITY, typ
 import { formatCount, plural } from '@/common/helpers/format';
 import type { Option } from '@/common/helpers/listbox';
 import type { Errors } from '@/modules/shows/helpers/event-form';
+import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 
 /** Of the form. The API takes more. */
 export const MAX_FORM_SECTIONS = 20;
@@ -21,11 +22,12 @@ export interface SectionForm {
 export interface VenueForm {
   name: string;
   city: string;
+  address: string;
   sections: SectionForm[];
 }
 
 export const newSection = (key: number, name = ''): SectionForm => ({ key, name, kind: 'general_admission', places: '', rows: '', seats: '' });
-export const EMPTY_VENUE: VenueForm = { name: '', city: '', sections: [newSection(0, 'Main floor')] };
+export const EMPTY_VENUE: VenueForm = { name: '', city: '', address: '', sections: [newSection(0, 'Main floor')] };
 
 export const nextKey = (sections: SectionForm[]) => Math.max(...sections.map(({ key }) => key)) + 1;
 
@@ -35,13 +37,6 @@ export function putSectionBack(form: VenueForm, section: SectionForm, place: num
   // One that was added since may have been given its key
   const key = sections.some((other) => other.key === section.key) ? nextKey(sections) : section.key;
   return { ...form, sections: sections.toSpliced(place, 0, { ...section, key }) };
-}
-
-/** A whole number from 1 to `max`, or null. */
-export function wholeNumber(typed: string, max: number): number | null {
-  const text = typed.replaceAll(/[,\s]/g, '');
-  const value = /^\d{1,9}$/.test(text) ? Number(text) : 0;
-  return value >= 1 && value <= max ? value : null;
 }
 
 /** A to Z, then AA, AB, as theatres count. */
@@ -113,15 +108,18 @@ export function venueErrors(form: VenueForm): Errors {
 export interface VenueBody {
   name: string;
   city: string;
+  address?: string;
   timezone: string;
   sections: ({ name: string; kind: 'general_admission'; capacity: number } | { name: string; kind: 'reserved'; rows: { label: string; seats: number }[] })[];
 }
 
 /** What the API is sent. Only for a form without errors. */
 export function toVenueBody(form: VenueForm): VenueBody {
+  const address = form.address.trim();
   return {
     name: form.name.trim(),
     city: form.city.trim(),
+    ...(address && { address }),
     timezone: 'Asia/Kolkata',
     sections: form.sections.map((section) => {
       const name = section.name.trim();

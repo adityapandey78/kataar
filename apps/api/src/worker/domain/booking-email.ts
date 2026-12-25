@@ -1,4 +1,4 @@
-import { daysOf } from '@kataar/shared';
+import { addressLine, daysOf } from '@kataar/shared';
 import type { DomainEvent } from '@/common/events/domain-events.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
 
@@ -7,19 +7,21 @@ export interface EmailedBooking {
   organizer: string;
   event: string;
   venue: string;
+  city: string | null;
+  address: string | null;
   timezone: string;
   startsAt: Date;
   endsAt: Date | null;
   doorsAt: Date | null;
   totalMinor: number;
   currency: string;
-  tickets: { section: string; seat: { row: string; number: number } | null }[];
+  tickets: { section: string; gate: string | null; seat: { row: string; number: number } | null }[];
   ticketsUrl: string;
 }
 
 export function bookingEmail(type: DomainEvent['type'], booking: EmailedBooking): MailMessage {
   const total = formatMoney(booking.totalMinor, booking.currency);
-  const what = `${booking.event}\n${whenLines(booking).join('\n')}\n${booking.venue}\n\n${ticketLines(booking.tickets).join('\n')}`;
+  const what = `${booking.event}\n${whenLines(booking).join('\n')}\n${[booking.venue, addressLine(booking)].filter(Boolean).join(', ')}\n\n${ticketLines(booking.tickets, type === 'booking.confirmed').join('\n')}`;
   const from = `${booking.organizer}, through Kataar`;
   switch (type) {
     case 'booking.confirmed':
@@ -60,12 +62,13 @@ function whenLines({ startsAt, endsAt, doorsAt, timezone }: EmailedBooking): str
   ];
 }
 
-/** One line per seat, then one per standing section with its count. */
-function ticketLines(tickets: EmailedBooking['tickets']): string[] {
+/** One line per seat, then one per standing section with its count, and the way in while they work. */
+function ticketLines(tickets: EmailedBooking['tickets'], valid: boolean): string[] {
   const standing = Map.groupBy(tickets.filter((ticket) => ticket.seat === null), (ticket) => ticket.section);
+  const enter = (gate: string | null | undefined) => (valid && gate ? `. Enter by ${gate.replaceAll(/\s+/g, ' ')}` : '');
   return [
-    ...tickets.flatMap(({ section, seat }) => (seat ? [`${section}, row ${seat.row}, seat ${seat.number}`] : [])),
-    ...[...standing].map(([section, places]) => `${places.length} x ${section}`),
+    ...tickets.flatMap(({ section, gate, seat }) => (seat ? [`${section}, row ${seat.row}, seat ${seat.number}${enter(gate)}`] : [])),
+    ...[...standing].map(([section, places]) => `${places.length} x ${section}${enter(places[0]?.gate)}`),
   ];
 }
 

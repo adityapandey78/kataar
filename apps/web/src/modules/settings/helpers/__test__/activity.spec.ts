@@ -22,6 +22,8 @@ describe('the activity in words', () => {
     [entry('member.removed', { target: target('member', 'Ravi'), metadata: { userId: 'u2' } }), 'removed Ravi'],
     [entry('booking.created', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { totalMinor: 0 } }), 'gave out free tickets, order 1A2B3C4D'],
     [entry('orders.downloaded', { metadata: { from: '2027-01-01', to: '2027-01-31' } }), 'downloaded the orders from Fri 1 Jan to Sun 31 Jan'],
+    [entry('event.rules_changed', { target: target('event', 'Monsoon'), metadata: { minAge: 18, minAgeBefore: null } }), 'changed the age, the languages or the terms of Monsoon. Before: All ages'],
+    [entry('event.rules_changed', { target: target('event', 'Monsoon'), metadata: { minAge: 16, minAgeBefore: 16 } }), 'changed the age, the languages or the terms of Monsoon'],
     [entry('something.new'), 'something.new'],
   ])('%#: %s', (of, said) => {
     expect(text(of)).toBe(said);

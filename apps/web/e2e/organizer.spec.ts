@@ -235,8 +235,8 @@ test('settings change what they say they change', async ({ page }) => {
   await expect(page.locator('.toast')).toContainText('Password changed. Other devices are logged out.');
 
   await page.getByRole('link', { name: 'Organization' }).click();
-  await page.getByRole('textbox', { name: 'Name' }).fill('The Front Room');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('The Front Room');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('link', { name: 'The Front Room' })).toBeVisible();
   await page.getByRole('button', { name: 'Your account' }).click();
   await expect(page.getByText('Asha R', { exact: true })).toBeVisible();
@@ -655,6 +655,71 @@ test('sales are closed and reopened, and the words about an event on sale put be
   await theirs.reload();
   await expect(theirs.getByText('Two hours, no interval.')).toBeVisible();
   await expect(theirs.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
+});
+
+test('an organizer says where to enter, who may come and who sells, while the event is on sale', async ({ page, browser }) => {
+  const show = await showOnSale({ venue: theatreWithMap });
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  await page.getByRole('button', { name: 'Change the age, the languages and the terms' }).click();
+  const age = page.getByRole('textbox', { name: 'Youngest age' });
+  await expect(age).toBeFocused();
+  await age.fill('180');
+  await expect(page.getByText('Use a number from 1 to 99.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await age.fill('16');
+  await page.getByRole('group', { name: 'In which language?' }).getByText('Marathi').click();
+  await page.getByRole('textbox', { name: 'Terms, optional' }).fill('No bags.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.toast')).toContainText('Saved: what buyers of Monsoon Sessions have to know');
+  await expect(page.getByText('In Marathi', { exact: true })).toBeVisible();
+
+  await page.goto('/dashboard/shows/venues');
+  await page.getByRole('link', { name: 'Open Rang Bhavan' }).click();
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 18.942521, longitude: 72.823412 });
+  await page.getByRole('button', { name: 'Change the address and the gates' }).click();
+  await page.getByRole('textbox', { name: 'Address' }).fill('12, MG Road, Mumbai');
+  await page.getByRole('button', { name: 'Use where I am now for Rang Bhavan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Place on the map', exact: true })).toHaveValue('18.94252, 72.82341');
+  const addGate = page.getByRole('button', { name: 'Add a gate' });
+  await addGate.click();
+  await addGate.click();
+  const [first, second] = [page.getByRole('group', { name: /^Gate (1|4)$/ }), page.getByRole('group', { name: 'Gate 2' })];
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(first.getByText('Name this gate, as it is written there.')).toBeVisible();
+  await first.getByRole('textbox', { name: 'Gate', exact: true }).fill('Gate 4');
+  await first.getByRole('textbox', { name: 'Place on the map, optional' }).fill('72.82344, 18.94391');
+  await expect(first.getByText('Is this right?')).toBeVisible();
+  await first.getByRole('textbox', { name: 'Place on the map, optional' }).fill('18.94391, 72.82344');
+  await expect(first.getByText('Is this right?')).toHaveCount(0);
+  await second.getByRole('textbox', { name: 'Gate', exact: true }).fill('Gate 2');
+  // A section enters by one gate: choosing it there takes it from here
+  await first.getByText('Stalls').click();
+  await expect(first.getByRole('checkbox', { name: 'Stalls' })).toBeChecked();
+  await second.getByText('Stalls').click();
+  await expect(first.getByRole('checkbox', { name: 'Stalls' })).not.toBeChecked();
+  await first.getByText('Stalls').click();
+  await page.getByRole('button', { name: 'Remove Gate 2' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.toast')).toContainText('Saved: the way to Rang Bhavan');
+  await expect(page.getByRole('button', { name: 'Change the address and the gates' })).toBeFocused();
+
+  await page.goto('/dashboard/settings/organization');
+  await fillWhenReady(page.getByRole('textbox', { name: 'Legal name' }), 'Indie Nights LLP');
+  await page.getByRole('textbox', { name: 'Address', exact: true }).fill('4, Lamp Street, Mumbai');
+  await page.getByRole('textbox', { name: 'Email for buyers' }).fill('hello@indie.test');
+  await page.getByRole('textbox', { name: 'GSTIN, optional' }).fill('12345');
+  await page.getByRole('button', { name: 'Save who sells' }).click();
+  await expect(page.getByText('It has fifteen characters, as in 29ABCDE1234F1Z5.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'GSTIN, optional' }).fill('29abcde1234f1z5');
+  await page.getByRole('button', { name: 'Save who sells' }).click();
+  await expect(page.locator('.toast')).toContainText('Saved: who sells');
+
+  const buyer = await (await browser.newContext()).newPage();
+  await buyer.goto(show.path);
+  await expect(buyer.getByText('From 16 years. In Marathi')).toBeVisible();
+  await expect(buyer.getByRole('region', { name: 'Good to know' }).getByText('For Stalls')).toBeVisible();
+  await expect(buyer.getByRole('region', { name: 'Who sells this' })).toContainText('GSTIN 29ABCDE1234F1Z5');
 });
 
 test('sales open later, with a waiting room, or as soon as the organizer says so', async ({ page }) => {

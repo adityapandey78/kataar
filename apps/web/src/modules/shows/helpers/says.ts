@@ -84,6 +84,12 @@ export const typeSaved = (name: string): Says => ({
   unsure: unsureIfSaved(`what ${name} is`),
 });
 
+export const rulesSaved = (name: string): Says => ({
+  done: { words: `Saved: what buyers of ${name} have to know`, spoken: `Saved. Buyers of ${name} read it within a minute.` },
+  failed: { words: `Not saved: what buyers of ${name} have to know`, spoken: `What buyers of ${name} have to know was not saved.` },
+  unsure: unsureIfSaved(`what buyers of ${name} have to know`),
+});
+
 export function venueSaved(name: string): Says {
   const { words } = unsureIfSaved(name);
   return {
@@ -93,6 +99,12 @@ export function venueSaved(name: string): Says {
     unsure: { words, spoken: `${words}. Look again before you repeat it.`, reason: 'We could not tell whether the venue was saved. Look under Venues in another tab before you save it again.' },
   };
 }
+
+export const placeSaved = (venue: string): Says => ({
+  done: { words: `Saved: the way to ${venue}`, spoken: `Saved. Tickets for ${venue} lead there from now on.` },
+  failed: { words: `Not saved: the way to ${venue}`, spoken: `The way to ${venue} was not saved.` },
+  unsure: unsureIfSaved(`the way to ${venue}`),
+});
 
 export const mapSaved = (venue: string): Says => ({
   done: 'Map saved. Buyers see it within five minutes.',

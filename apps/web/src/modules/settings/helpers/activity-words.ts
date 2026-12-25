@@ -1,5 +1,6 @@
 import { type AuditAction, isOrgRole, referenceOf } from '@kataar/shared';
 import { ROLES } from '@/common/constants/roles';
+import { ageInWords } from '@/common/helpers/age';
 import { addDays, todayIn } from '@/common/helpers/calendar';
 import { formatDay, formatMoney, plural } from '@/common/helpers/format';
 import type { Entry } from '@/modules/settings/services/activity-api';
@@ -54,10 +55,14 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['changed the description of ', target];
     case 'event.type_changed':
       return ['changed what ', target, ' is'];
+    case 'event.rules_changed':
+      return ['changed the age, the languages or the terms of ', target, metadata.minAgeBefore === metadata.minAge ? '' : `. Before: ${ageInWords(counted('minAgeBefore') || null)}`];
     case 'venue.created':
       return ['added the venue ', target, `, ${plural(counted('capacity'), 'place')}`];
     case 'venue.map_changed':
       return ['changed the map of ', target];
+    case 'venue.place_changed':
+      return ['changed the address or the gates of ', target];
     case 'booking.refunded':
       return [`refunded ${money()} on order `, target];
     case 'refund.retried':
@@ -76,6 +81,8 @@ export function whatWasDone(entry: Entry): Sentence {
       return ['opened the store'];
     case 'organization.updated':
       return ['renamed the organization to ', word('name')];
+    case 'organization.profile_changed':
+      return ['changed what buyers read about who sells'];
     case 'payout.created':
       return ['made a ', { name: `payout of ${money()}`, href: '/dashboard/money/payouts' }];
     case 'payout.failed':

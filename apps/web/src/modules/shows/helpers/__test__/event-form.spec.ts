@@ -24,6 +24,8 @@ const savedAs = (body: EventBody): Setup => ({
   suggestedType: body.suggestedType ?? null,
   category: 'other',
   description: body.description ?? null,
+  minAge: body.minAge ?? null,
+  terms: body.terms ?? null,
   endsAt: body.endsAt ?? null,
   doorsAt: body.doorsAt ?? null,
   salesOpenAt: body.salesOpenAt ?? null,
@@ -38,6 +40,25 @@ const savedAs = (body: EventBody): Setup => ({
 });
 const later = (opensDate: string | null, opensTime: string | null) => ({ opensLater: true, opensDate, opensTime });
 const openingWrong = (opening: Parameters<typeof openingErrors>[0]) => openingErrors(opening, startOf(form, 'Asia/Kolkata'), 'Asia/Kolkata', now);
+
+describe('what a buyer has to know', () => {
+  const said = { ...form, minAge: ' 18 ', languages: ['hi', 'en'] as const, terms: ' No re-entry. ' };
+
+  it('is sent, and comes back as it was typed', () => {
+    const body = toBody({ ...said, languages: [...said.languages] }, venue);
+    expect(body).toMatchObject({ minAge: 18, languages: ['hi', 'en'], terms: 'No re-entry.' });
+    expect(fromSetup(savedAs(body), venue)).toMatchObject({ minAge: '18', languages: ['hi', 'en'], terms: 'No re-entry.' });
+  });
+
+  it('may be left out', () => {
+    expect(toBody(form, venue)).not.toHaveProperty('minAge');
+    expect(toBody(form, venue)).not.toHaveProperty('terms');
+  });
+
+  it.each(['0', '100', '12.5', 'eighteen'])('has no youngest age of "%s"', (minAge) => {
+    expect(errorsIn('details', { ...form, minAge }, venue, now)).toEqual({ minAge: 'Use a number from 1 to 99.' });
+  });
+});
 
 describe('prices', () => {
   it.each([
@@ -179,6 +200,7 @@ describe('what the API is sent', () => {
       venueId: 'v',
       name: 'Trial',
       type: 'stand-up',
+      languages: [],
       startsAt: '2027-01-10T14:00:00.000Z',
       endsAt: '2027-01-10T17:00:00.000Z',
       holdTtlSeconds: 480,

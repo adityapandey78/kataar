@@ -1,5 +1,5 @@
-import { IsBoolean, IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
-import { EVENT_TYPES, type EventType, MAX_EVENT_DESCRIPTION, MAX_SUGGESTED_TYPE } from '@kataar/shared';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
+import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SUGGESTED_TYPE, MAX_TERMS, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
@@ -32,6 +32,27 @@ export class ChangeTypeDto {
   @IsString()
   @Length(1, MAX_SUGGESTED_TYPE)
   suggestedType?: string;
+}
+
+export class ChangeRulesDto {
+  /** Null: all ages. */
+  @ValidateIf((body: ChangeRulesDto) => body.minAge !== null)
+  @IsInt()
+  @Min(MIN_AGE)
+  @Max(MAX_AGE)
+  minAge!: number | null;
+
+  @IsArray()
+  @ArrayMaxSize(MAX_LANGUAGES)
+  @ArrayUnique()
+  @IsIn(LANGUAGES, { each: true })
+  languages!: Language[];
+
+  @ValidateIf((body: ChangeRulesDto) => body.terms !== null)
+  @Trim()
+  @IsString()
+  @Length(1, MAX_TERMS)
+  terms!: string | null;
 }
 
 export class ChangeOpeningDto {

@@ -3,14 +3,17 @@ import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { VenueDetails, VenueList } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
+import { coordinatesOf, pointColumns } from '@/common/db/coordinates.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
-import { venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
+import { venueGates, venueSeats, venueSections, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { planSeats, type RowSpec, sectionCapacity, type SectionSpec, validateMap, validateVenueLayout } from '@/modules/catalog/domain/seat-layout.js';
+import { validateGates } from '@/modules/catalog/domain/venue-gates.js';
 import type { ChangeMapDto } from '@/modules/catalog/dto/change-map.dto.js';
+import type { ChangePlaceDto } from '@/modules/catalog/dto/change-place.dto.js';
 import type { CreateVenueDto, SectionDto } from '@/modules/catalog/dto/create-venue.dto.js';
 
 /** Postgres allows 65,535 parameters per statement; 4 columns x 5,000 seats stays well under it. */
@@ -36,7 +39,7 @@ export class VenuesService {
       const venue = oneRow(
         await tx
           .insert(venues)
-          .values({ orgId, name: input.name, city: input.city, timezone: input.timezone, capacity, stage: input.stage })
+          .values({ orgId, name: input.name, city: input.city, address: input.address, ...pointColumns(input.coordinates), timezone: input.timezone, capacity, stage: input.stage })
           .returning({ id: venues.id }),
       );
 
@@ -65,9 +68,7 @@ export class VenuesService {
     assertCan(principal, 'catalog.write');
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      // Two maps must not end up mixed. The second change is refused, not queued: each one waiting would keep a connection from the sales
-      await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for('no key update', { noWait: true });
-      const venue = await venueDetails(tx, venueId);
+      const venue = await lockVenue(tx, venueId);
       const placements = new Map(sections.map(({ id, placement }) => [id, placement]));
       const known = new Set(venue.sections.map(({ id }) => id));
       if (placements.size < sections.length || sections.some(({ id }) => !known.has(id))) {
@@ -81,6 +82,27 @@ export class VenuesService {
       }
       await this.audit.record(tx, orgId, { actor: auditActorFor(principal), action: 'venue.map_changed', target: { type: 'venue', id: venueId } });
       return { ...venue, stage: stage ?? null, sections: venue.sections.map((section) => ({ ...section, placement: placements.get(section.id) ?? null })) };
+    });
+  }
+
+  /** The address, the point on the map and the gates, all replaced at once, also while events there are on sale. */
+  // ponytail: of two people who change it at once the later one wins, whole; take the version it should replace, as for events, when a venue has several people looking after it.
+  changePlace(principal: Principal, venueId: string, { address, coordinates, gates }: ChangePlaceDto): Promise<VenueDetails> {
+    assertCan(principal, 'catalog.write');
+    const { orgId } = principal;
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const venue = await lockVenue(tx, venueId);
+      validateGates(venue.sections.map(({ id }) => id), gates);
+
+      await tx.update(venues).set({ address, ...pointColumns(coordinates) }).where(eq(venues.id, venueId));
+      // Takes them from their sections as well
+      await tx.delete(venueGates).where(eq(venueGates.venueId, venueId));
+      for (const { name, coordinates: point, note, sectionIds } of gates) {
+        const gate = oneRow(await tx.insert(venueGates).values({ orgId, venueId, name, ...pointColumns(point), note }).returning({ id: venueGates.id }));
+        if (sectionIds.length > 0) await tx.update(venueSections).set({ gateId: gate.id }).where(inArray(venueSections.id, sectionIds));
+      }
+      await this.audit.record(tx, orgId, { actor: auditActorFor(principal), action: 'venue.place_changed', target: { type: 'venue', id: venueId } });
+      return venueDetails(tx, venueId);
     });
   }
 
@@ -112,10 +134,16 @@ export class VenuesService {
   }
 }
 
+/** Two changes must not end up mixed. The second is refused, not queued: each one waiting would keep a connection from the sales. */
+async function lockVenue(tx: Tx, venueId: string): Promise<VenueDetails> {
+  await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for('no key update', { noWait: true });
+  return venueDetails(tx, venueId);
+}
+
 /** Reads a venue inside the caller's tenant transaction; row-level security hides other organizations' venues. */
 export async function findVenue(tx: Tx, venueId: string) {
   const [venue] = await tx
-    .select({ id: venues.id, name: venues.name, city: venues.city, timezone: venues.timezone, capacity: venues.capacity, stage: venues.stage, createdAt: venues.createdAt })
+    .select({ id: venues.id, name: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone, capacity: venues.capacity, stage: venues.stage, createdAt: venues.createdAt })
     .from(venues)
     .where(eq(venues.id, venueId));
   if (!venue) throw new NotFoundException('Venue not found');
@@ -137,7 +165,14 @@ async function venueDetails(tx: Tx, venueId: string): Promise<VenueDetails> {
     .groupBy(venueSeats.sectionId, venueSeats.rowLabel)
     .orderBy(sql`min(${venueSeats.id}::text)`);
   const bySection = Map.groupBy(rows, ({ sectionId }) => sectionId);
-  return { ...venue, sections: venue.sections.map((section) => ({ ...section, rows: (bySection.get(section.id) ?? []).map(({ label, seats }) => ({ label, seats })) })) };
+  const gates = await tx
+    .select({ id: venueGates.id, name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note, sectionIds: sql<string[]>`coalesce(array_agg(${venueSections.id}::text order by ${venueSections.id}) filter (where ${venueSections.id} is not null), '{}')` })
+    .from(venueGates)
+    .leftJoin(venueSections, eq(venueSections.gateId, venueGates.id))
+    .where(eq(venueGates.venueId, venueId))
+    .groupBy(venueGates.id)
+    .orderBy(asc(venueGates.id));
+  return { ...venue, gates, sections: venue.sections.map((section) => ({ ...section, rows: (bySection.get(section.id) ?? []).map(({ label, seats }) => ({ label, seats })) })) };
 }
 
 function toSectionSpec(section: SectionDto): SectionSpec {
