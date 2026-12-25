@@ -71,7 +71,7 @@ const worker = built('worker.js');
 /** `pnpm operator` for the tests: its words come as a JSON array. */
 const operator = createServer((request, response) => {
   void json(request).then((words) =>
-    execFile(process.execPath, ['dist/operator.js', ...(words as string[])], { cwd: fileURLToPath(new URL('..', import.meta.url)), env }, (error, said) => response.writeHead(error ? 422 : 200).end(said)),
+    execFile(process.execPath, ['dist/operator.js', ...(words as string[])], { cwd: fileURLToPath(new URL('..', import.meta.url)), env }, (error, said, trouble) => response.writeHead(error ? 422 : 200).end(said || trouble)),
   );
 }).listen(Number(OPERATOR_PORT));
 

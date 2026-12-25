@@ -270,7 +270,7 @@ test('no to an invitation is asked about first, because it cannot be taken back'
   const { organizer } = await showOnSale();
   const email = uniqueEmail('invited');
   expect((await organizer.post('/v1/auth/organization/invite-member', { data: { email, role: 'gate_staff' } })).ok()).toBe(true);
-  await page.goto(linkIn(await lastMailTo(email)));
+  await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
   await page.getByRole('link', { name: 'Create an account' }).click();
   // Too many requests is no answer about the invitation
   await page.route('**/organization/get-invitation**', (route) => route.fulfill({ status: 429, json: { message: 'Too many requests' } }), { times: 1 });
@@ -297,7 +297,7 @@ test('an invitation for somebody else offers to change accounts', async ({ page 
   await page.goto('/tickets');
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
-  await page.goto(linkIn(await lastMailTo(email)));
+  await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
   await expect(page.getByRole('heading', { level: 1, name: 'This invitation is for someone else' })).toBeVisible();
   await page.getByRole('button', { name: 'Use another account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'You are invited' })).toBeVisible();

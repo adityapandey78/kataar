@@ -6,13 +6,13 @@ import { theatre } from '@e2e/venues';
 
 export const uniqueEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
 
-/** The text of the newest mail to an address, once it has arrived. */
-export async function lastMailTo(email: string): Promise<string> {
+/** The text of the newest mail to an address about something, once it has arrived. Kataar writes to organizers at moments of its own, so the newest of all may be any. */
+export async function lastMailTo(email: string, about: string): Promise<string> {
   const mail = await request.newContext({ baseURL: MAILPIT_URL });
   let id: string | undefined;
   await expect
     .poll(async () => {
-      const found = (await (await mail.get('/api/v1/search', { params: { query: `to:"${email}"` } })).json()) as { messages: { ID: string }[] };
+      const found = (await (await mail.get('/api/v1/search', { params: { query: `to:"${email}" subject:"${about}"` } })).json()) as { messages: { ID: string }[] };
       id = found.messages[0]?.ID;
       return id;
     })
@@ -27,10 +27,10 @@ const usedCodes = new Set<string>();
 
 async function freshCode(email: string): Promise<string> {
   let code = '';
-  // Mail is sent after the answer, and an earlier code, link or notice may still be the newest one
+  // Mail is sent after the answer, and an earlier code may still be the newest one
   await expect
     .poll(async () => {
-      code = codeIn(await lastMailTo(email));
+      code = codeIn(await lastMailTo(email, 'sign-in code'));
       return code !== '' && !usedCodes.has(code);
     })
     .toBe(true);
