@@ -1,8 +1,8 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { MAX_SAVED_EVENTS } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { eventEnd, moment } from '@/common/db/event-times.js';
+import { isOver } from '@/common/db/event-times.js';
 import { events, savedEvents } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
@@ -20,7 +20,7 @@ export class SavedEventsService {
 
   async save(userId: string, eventId: string): Promise<void> {
     const now = this.clock.now();
-    const [event] = await this.tenantDb.asPublic((tx) => tx.select({ isOver: sql<boolean>`${eventEnd} <= ${moment(now)}` }).from(events).where(eq(events.id, eventId)));
+    const [event] = await this.tenantDb.asPublic((tx) => tx.select({ isOver: isOver(now) }).from(events).where(eq(events.id, eventId)));
     if (!event) throw new NotFoundException('Event not found');
     if (event.isOver) throw new ConflictError('wish.over', 'This event is over, so there is nothing to save it for.');
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Json, MAX_SAVED_EVENTS, MAX_TICKET_WAITS, type WishedEvents, type Wishes } from '@kataar/shared';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { publishedEvent, standingClub } from '@test/fixtures.js';
 import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, signInWithCode, type TestApp, uniqueEmail } from '@test/support.js';
 
@@ -11,7 +12,8 @@ describe('what a person keeps for later (e2e)', () => {
   let organizer: Organizer;
 
   beforeAll(async () => {
-    t = await createTestApp();
+    // The limit of an address is out of the way, the one of a person counts
+    t = await createTestApp([], { RATE_LIMIT_PER_MINUTE: 1_000_000 });
     organizer = await createOrganizer(t, 'wishes');
   });
 
@@ -123,13 +125,26 @@ describe('what a person keeps for later (e2e)', () => {
 
   describe('waiting for places of a sold out event', () => {
     const wait = (client: Client, eventId: string) => client.request('PUT', `/v1/account/waits/${eventId}`);
-    const soldOut = async (event: Record<string, unknown> = {}) => {
+    const soldOut = async (event: Record<string, unknown> = {}, buyer?: Client) => {
       const { event: made, venue } = await publishedEvent(organizer.api, standingClub(2), event, 0);
-      const hold = await organizer.api('POST', `/v1/events/${made.id}/holds`, { generalAdmission: [{ sectionId: venue.sections[0]!.id, quantity: 2 }] });
+      const places = (quantity: number) => ({ generalAdmission: [{ sectionId: venue.sections[0]!.id, quantity }] });
+      if (buyer) {
+        const held = await buyer.request('POST', `/v1/store/${organizer.slug}/events/${made.id}/holds`, { body: places(1) });
+        expect((await buyer.request('POST', `/v1/store/${organizer.slug}/holds/${held.json<{ id: string }>().id}/claim`)).statusCode).toBeLessThan(300);
+      }
+      const hold = await organizer.api('POST', `/v1/events/${made.id}/holds`, places(buyer ? 1 : 2));
       expect(hold.statusCode).toBe(201);
       return made.id;
     };
-
+    const stop = (client: Client, eventId: string) => client.request('DELETE', `/v1/account/waits/${eventId}`);
+    const waiting = async (eventId: string) => (await organizer.api('GET', `/v1/events/${eventId}/sales`)).json<{ waiting: number }>().waiting;
+    /** So many more people wait for it. */
+    const crowd = (eventId: string, count: number) =>
+      ownerQuery(
+        `with people as (insert into "user" (name, email, email_verified) select 'Waits', gen_random_uuid() || '@example.com', true from generate_series(1, $2::int) returning id)
+         insert into ticket_waits (org_id, event_id, user_id, asked_at) select events.org_id, events.id, people.id, now() from events, people where events.id = $1`,
+        [eventId, count],
+      );
     it('is asked once however often it is pressed, stands with what they saved, and stops', async () => {
       const me = await person();
       const id = await soldOut();
@@ -139,11 +154,7 @@ describe('what a person keeps for later (e2e)', () => {
       const someoneElse = await person();
       await someoneElse.request('DELETE', `/v1/account/waits/${id}`);
       expect((await wishes(me)).waits).toEqual([id]);
-      // The organizer reads how many, and nothing that says who
-      const sales = await organizer.api('GET', `/v1/events/${id}/sales`);
-      expect(sales.json()).toMatchObject({ waiting: 1 });
-      expect(sales.body).not.toContain(await userIdOf(me));
-      for (let i = 0; i < 2; i++) expect((await me.request('DELETE', `/v1/account/waits/${id}`)).statusCode).toBe(204);
+      for (let i = 0; i < 2; i++) expect((await stop(me, id)).statusCode).toBe(204);
       expect((await wishes(me)).waits).toEqual([]);
       for (const method of ['PUT', 'DELETE'] as const) expect((await new Client(t.http).request(method, `/v1/account/waits/${id}`)).statusCode).toBe(401);
     });
@@ -168,6 +179,63 @@ describe('what a person keeps for later (e2e)', () => {
       expect((await wishes(me)).waits).toEqual([]);
     });
 
+    it('is counted for the organizer in fives, so that no number points at one person', async () => {
+      const [id, other] = [await soldOut(), await soldOut()];
+      const me = await person();
+      await wait(me, id);
+      await crowd(other, 9);
+      const sales = await organizer.api('GET', `/v1/events/${id}/sales`);
+      expect(sales.json()).toMatchObject({ waiting: 0 });
+      expect(sales.body).not.toContain(await userIdOf(me));
+      await crowd(id, 3);
+      expect(await waiting(id)).toBe(0);
+      await crowd(id, 1);
+      expect([await waiting(id), await waiting(other)]).toEqual([5, 5]);
+      // Whoever has stopped does not count
+      await stop(me, id);
+      expect(await waiting(id)).toBe(0);
+    });
+
+    it('is not for whoever has tickets already, and tells them so', async () => {
+      const me = await person();
+      const id = await soldOut({}, me);
+      expect((await wait(me, id)).json()).toMatchObject({ statusCode: 409, code: 'wait.has_tickets' });
+      expect((await wishes(me)).waits).toEqual([]);
+    });
+
+    it('counts the places once for everybody who asks at the same moment, and not at all for whoever is on the list', async () => {
+      const id = await soldOut();
+      const people = await Promise.all(Array.from({ length: 10 }, person));
+      const db = t.app.get(TenantDb);
+      const [asPublic, withTenant] = [vi.spyOn(db, 'asPublic'), vi.spyOn(db, 'withTenant')];
+      const counts = () => withTenant.mock.calls.filter(([orgId]) => orgId === organizer.orgId).length;
+      // The first count takes until all of them have looked the event up
+      const { promise: allHere, resolve: goOn } = Promise.withResolvers<void>();
+      withTenant.mockImplementation(async (orgId, fn) => {
+        await allHere;
+        return TenantDb.prototype.withTenant.call(db, orgId, fn) as never;
+      });
+      const answers = people.flatMap((one) => Array.from({ length: 5 }, () => wait(one, id)));
+      await vi.waitFor(() => expect(asPublic.mock.settledResults.filter(({ type }) => type === 'fulfilled')).toHaveLength(answers.length), 20_000);
+      goOn();
+      expect((await Promise.all(answers)).map(({ statusCode }) => statusCode)).toEqual(answers.map(() => 204));
+      expect(counts()).toBe(1);
+      expect((await wait(people[0]!, id)).statusCode).toBe(204);
+      expect(counts()).toBe(1);
+      asPublic.mockRestore();
+      withTenant.mockRestore();
+    });
+
+    it('can be asked for 30 times in a minute by one person', async () => {
+      const [me, someoneElse] = [await person(), await person()];
+      const id = await soldOut();
+      for (let i = 0; i < 30; i++) expect((await wait(me, id)).statusCode).toBe(204);
+      expect((await wait(me, id)).json()).toMatchObject({ statusCode: 429, code: 'rate_limited' });
+      expect((await wait(someoneElse, id)).statusCode).toBe(204);
+      // It never keeps anybody from stopping
+      expect((await stop(me, id)).statusCode).toBe(204);
+    });
+
     it('has a limit, which two at once do not pass', async () => {
       const me = await person();
       await ownerQuery('insert into ticket_waits (org_id, user_id, event_id, asked_at) select org_id, $1, id, now() from events where id = any($2::uuid[])', [await userIdOf(me), await many(MAX_TICKET_WAITS - 1)]);
@@ -175,6 +243,15 @@ describe('what a person keeps for later (e2e)', () => {
       const answers = await Promise.all(ids.map((id) => wait(me, id)));
       expect(answers.map(({ statusCode }) => statusCode).toSorted()).toEqual([204, 409]);
       expect(answers.find(({ statusCode }) => statusCode === 409)!.json()).toMatchObject({ code: 'wish.too_many' });
+      // One that they have stopped makes room for another, and is one too many when they ask for it again
+      const [first] = (await wishes(me)).waits;
+      const [last] = ids.filter((_, i) => answers[i]!.statusCode === 409);
+      await stop(me, first!);
+      expect((await wait(me, last!)).statusCode).toBe(204);
+      const [again] = ids.filter((id) => id !== last);
+      await stop(me, again!);
+      await ownerQuery('insert into ticket_waits (org_id, user_id, event_id, asked_at) select org_id, $1, id, now() from events where id = $2', [await userIdOf(me), await soldOut()]);
+      expect((await wait(me, again!)).json()).toMatchObject({ code: 'wish.too_many' });
     });
 
     it('stops with the code from a mail, for its one event and person, without signing in', async () => {
@@ -183,11 +260,11 @@ describe('what a person keeps for later (e2e)', () => {
       for (const [client, eventId] of [[me, id], [me, other], [someoneElse, id]] as const) await wait(client, eventId);
       const [mine] = await ownerQuery<{ stop_code: string }>('select stop_code from ticket_waits where event_id = $1 and user_id = $2', [id, await userIdOf(me)]);
       const nobody = new Client(t.http);
-      const stop = (code: unknown) => nobody.request('POST', '/v1/account/waits/stop', { body: { code } });
-      for (const code of [mine!.stop_code, mine!.stop_code, randomUUID()]) expect((await stop(code)).statusCode).toBe(204);
+      const stopWith = (code: unknown) => nobody.request('POST', '/v1/account/waits/stop', { body: { code } });
+      for (const code of [mine!.stop_code, mine!.stop_code, randomUUID()]) expect((await stopWith(code)).statusCode).toBe(204);
       expect((await wishes(me)).waits).toEqual([other]);
       expect((await wishes(someoneElse)).waits).toEqual([id]);
-      expect((await stop('%')).statusCode).toBe(400);
+      expect((await stopWith('%')).statusCode).toBe(400);
     });
   });
 });

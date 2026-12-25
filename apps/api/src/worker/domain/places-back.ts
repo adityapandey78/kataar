@@ -12,6 +12,7 @@ export const HEAD_START_MS = 10 * 60 * 1000;
 export const ONCE_IN_MS = 24 * 60 * 60 * 1000;
 /** In one transaction. The rest follow with the next look. */
 const MOST_AT_ONCE = 500;
+const LOOK_AGAIN_MS = 10 * 1000;
 
 export interface Watch {
   since: Date;
@@ -32,3 +33,6 @@ export function restedPlaces(watch: Watch | null, now: Date, hasQueue: boolean):
 
 /** One person for each place, so that nobody is called to a crowd in front of one seat. `toldJustNow` still have their head start. */
 export const mayHear = (places: number, toldJustNow: number): number => Math.min(Math.max(places - toldJustNow, 0), MOST_AT_ONCE);
+
+/** Looking takes a tenth of the time at most, however many large events people wait for. Then it takes longer until places are noticed. */
+export const lookAgainIn = (tookMs: number): number => Math.max(LOOK_AGAIN_MS, tookMs * 9);

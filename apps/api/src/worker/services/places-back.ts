@@ -1,33 +1,28 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, eq, exists, gt, inArray, isNull, lte, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, inArray, isNull, lte, not, notExists, or, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
-import { houseOf } from '@/common/db/free-places.js';
+import { isOver } from '@/common/db/event-times.js';
+import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
 import { stands, waiting } from '@/common/db/hold-size.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
-import { bookings, holds, ticketWaits } from '@/common/db/schema/index.js';
+import { bookings, events, holds, ticketWaits } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { queueMail } from '@/common/mail/queue-mail.js';
-import { HEAD_START_MS, keepWatch, mayHear, ONCE_IN_MS, restedPlaces, type Watch } from '@/worker/domain/places-back.js';
+import { HEAD_START_MS, keepWatch, lookAgainIn, mayHear, ONCE_IN_MS, restedPlaces, type Watch } from '@/worker/domain/places-back.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
-
-const LOOK_AGAIN_MS = 10 * 1000;
-
-interface Waited {
-  orgId: string;
-  eventId: string;
-}
 
 /**
  * Tells people who wait for a sold out event that places came back. It counts, and nobody reports to it: holding and giving back
  * tickets cost what they cost before, and only events that somebody waits for are counted at all.
- * ponytail: one event after another, a few milliseconds each. With thousands that are waited for, a look takes longer and places are noticed later; share them out between workers then.
+ * ponytail: every worker looks at all of them, one organization after another, and a count takes 0.15 s for 50,000 places (`docs/benchmarks/phase-6.5.md`).
+ * With many such events it looks less often by itself; then share them out between workers, or count seats instead of holds.
  */
 @Injectable()
 export class PlacesBack {
   private readonly logger = new Logger('PlacesBack');
-  /** By event. In memory: a worker that starts again begins to watch again, and tells half a minute later. */
+  /** By event. In memory: a worker that starts again begins to watch again, for half a minute, or for 12 with a waiting room. */
   private watched = new Map<string, Watch>();
 
   constructor(
@@ -37,53 +32,60 @@ export class PlacesBack {
 
   run(signal: AbortSignal): Promise<void> {
     return untilStopped(signal, this.logger, async () => {
-      await this.look();
-      await pause(LOOK_AGAIN_MS, signal);
+      const started = performance.now();
+      await this.look(signal);
+      await pause(lookAgainIn(performance.now() - started), signal);
     });
   }
 
-  async look(): Promise<void> {
-    const waited: Waited[] = await this.tenantDb.asKataar(null, (tx) => tx.selectDistinct({ orgId: ticketWaits.orgId, eventId: ticketWaits.eventId }).from(ticketWaits));
+  /** `signal` ends it between two organizations or events. */
+  async look(signal?: AbortSignal): Promise<void> {
+    const waited = await this.tenantDb.asKataar(null, (tx) =>
+      tx.select({ orgId: ticketWaits.orgId, eventId: ticketWaits.eventId, isWaitedFor: sql<boolean>`bool_or(not ${ticketWaits.stopped})` }).from(ticketWaits).groupBy(ticketWaits.orgId, ticketWaits.eventId),
+    );
+    // The others do not wait for one that fails
+    const later = (what: string) => (error: unknown) => this.logger.error(`${what} is counted again later: ${describeError(error)}`);
     const watched = new Map<string, Watch>();
-    for (const event of waited) {
+    for (const [orgId, theirs] of Map.groupBy(waited, (event) => event.orgId)) {
+      if (signal?.aborted) return;
       try {
-        const watch = await this.lookAt(event, this.watched.get(event.eventId) ?? null);
-        if (watch) watched.set(event.eventId, watch);
+        const vacancies = await this.count(orgId, theirs.filter(({ isWaitedFor }) => isWaitedFor).map(({ eventId }) => eventId));
+        for (const [eventId, { free, hasQueue }] of vacancies) {
+          if (signal?.aborted) return;
+          const now = this.clock.now();
+          const watch = keepWatch(this.watched.get(eventId) ?? null, free, now);
+          const places = restedPlaces(watch, now, hasQueue);
+          if (places > 0) await this.tenantDb.asKataar(orgId, (tx) => this.tell(tx, { orgId, eventId }, places, now)).catch(later(`Event ${eventId}`));
+          else if (watch) watched.set(eventId, watch);
+        }
       } catch (error) {
-        // The others do not wait for it
-        this.logger.error(`Event ${event.eventId} is counted again later: ${describeError(error)}`);
+        later(`Organization ${orgId}`)(error);
       }
     }
     this.watched = watched;
   }
 
-  /** What to remember until the next look, if anything. */
-  private lookAt({ orgId, eventId }: Waited, before: Watch | null): Promise<Watch | null> {
+  /** Those of one organization that people could buy for, in one call. Whoever waited for one that is over is let go. */
+  private count(orgId: string, eventIds: string[]): Promise<Map<string, Vacancy>> {
     return this.tenantDb.asKataar(orgId, async (tx) => {
       const now = this.clock.now();
-      const house = await houseOf(tx, eventId, now);
-      if (!house || house.isOver) {
-        await tx.delete(ticketWaits).where(eq(ticketWaits.eventId, eventId));
-        return null;
-      }
-      // Nobody could buy them. Sales may open again, and then people still want to know
-      if (!house.isSelling) return null;
-      if (house.free <= 0) await this.waitAgain(tx, eventId, now);
-      const watch = keepWatch(before, house.free, now);
-      const places = restedPlaces(watch, now, house.hasQueue);
-      if (places === 0) return watch;
-      await this.tell(tx, { orgId, eventId }, places, now);
-      return null;
+      const over = tx.select({ id: events.id }).from(events).where(and(eq(events.orgId, orgId), isOver(now)));
+      await tx.delete(ticketWaits).where(and(eq(ticketWaits.orgId, orgId), inArray(ticketWaits.eventId, over)));
+      // Sales that are closed may open again, and then people still want to know
+      const selling = new Map([...(await vacanciesOf(tx, eventIds, now))].filter(([, { isSelling }]) => isSelling));
+      const soldOut = [...selling].filter(([, { free }]) => free <= 0).map(([id]) => id);
+      if (soldOut.length > 0) await this.waitAgain(tx, soldOut, now);
+      return selling;
     });
   }
 
   /** Sold out again: whoever was told and did not get one has a turn again. Only once their mail has gone out, which looks at this. */
-  private async waitAgain(tx: Tx, eventId: string, now: Date): Promise<void> {
-    await tx.update(ticketWaits).set({ waits: true }).where(and(eq(ticketWaits.eventId, eventId), eq(ticketWaits.waits, false), lte(ticketWaits.toldAt, before(now, HEAD_START_MS))));
+  private async waitAgain(tx: Tx, eventIds: string[], now: Date): Promise<void> {
+    await tx.update(ticketWaits).set({ waits: true }).where(and(inArray(ticketWaits.eventId, eventIds), eq(ticketWaits.waits, false), lte(ticketWaits.toldAt, before(now, HEAD_START_MS))));
   }
 
   /** Who is told is written down with their mail, so a worker that stops halfway has told nobody, and a second one finds it done. */
-  private async tell(tx: Tx, { orgId, eventId }: Waited, places: number, now: Date): Promise<void> {
+  private async tell(tx: Tx, { orgId, eventId }: { orgId: string; eventId: string }, places: number, now: Date): Promise<void> {
     await oneAtATime(tx, `waits:${eventId}`);
     const theirs = tx.select({ one: sql`1` }).from(holds).leftJoin(bookings, eq(bookings.holdId, holds.id)).where(and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), stands));
     await tx.delete(ticketWaits).where(and(eq(ticketWaits.eventId, eventId), exists(theirs)));
@@ -95,7 +97,7 @@ export class PlacesBack {
     const next = await tx
       .select({ userId: ticketWaits.userId })
       .from(ticketWaits)
-      .where(and(eq(ticketWaits.eventId, eventId), ticketWaits.waits, or(isNull(ticketWaits.toldAt), lte(ticketWaits.toldAt, before(now, ONCE_IN_MS))), notExists(holding)))
+      .where(and(eq(ticketWaits.eventId, eventId), ticketWaits.waits, not(ticketWaits.stopped), or(isNull(ticketWaits.toldAt), lte(ticketWaits.toldAt, before(now, ONCE_IN_MS))), notExists(holding)))
       // Whoever never heard comes before whoever did, and each group in the order they asked
       .orderBy(sql`${ticketWaits.toldAt} nulls first`, asc(ticketWaits.askedAt), asc(ticketWaits.userId))
       .limit(most);

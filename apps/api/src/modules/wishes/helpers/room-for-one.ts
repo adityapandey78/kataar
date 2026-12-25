@@ -1,7 +1,7 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, not } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
-import type { savedEvents, ticketWaits } from '@/common/db/schema/index.js';
+import { type savedEvents, ticketWaits } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 
 type List = typeof savedEvents | typeof ticketWaits;
@@ -17,10 +17,10 @@ interface Room {
   full: string;
 }
 
-/** Refuses one more than somebody can keep. Inside `TenantDb.asBuyer`, and before the insert, which has to be in the same transaction. */
+/** Refuses one more than somebody can keep. Before the insert, and in the same transaction. */
 export async function roomForOne(tx: Tx, list: List, { userId, eventId, most, over, full }: Room): Promise<void> {
   await oneAtATime(tx, userId);
   if (over.length > 0) await tx.delete(list).where(and(eq(list.userId, userId), inArray(list.eventId, over)));
-  const others = await tx.$count(list, and(eq(list.userId, userId), ne(list.eventId, eventId)));
+  const others = await tx.$count(list, and(eq(list.userId, userId), ne(list.eventId, eventId), list === ticketWaits ? not(ticketWaits.stopped) : undefined));
   if (others >= most) throw new ConflictError('wish.too_many', full);
 }

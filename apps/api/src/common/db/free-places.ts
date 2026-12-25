@@ -1,10 +1,13 @@
-import { eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
-import { eventEnd, moment, openingAhead, stillSelling } from '@/common/db/event-times.js';
+import { isOver, openingAhead, stillSelling } from '@/common/db/event-times.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, capacityOf, events, holds, venues } from '@/common/db/schema/index.js';
 
-/** Places that are sold, or held at this moment, by event. An event without any is not in it. */
+/**
+ * Places that are sold, or held at this moment, by event. An event without any is not in it.
+ * It reads every hold that an event ever had: 0.15 s for one of 50,000 places (`docs/benchmarks/phase-6.5.md`), so many who ask share one count.
+ */
 export async function takenPlaces(tx: Tx, eventIds: string[], now: Date): Promise<Map<string, number>> {
   const counts = await tx
     .select({ eventId: holds.eventId, tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number) })
@@ -15,7 +18,7 @@ export async function takenPlaces(tx: Tx, eventIds: string[], now: Date): Promis
   return new Map(counts.map(({ eventId, tickets }) => [eventId, tickets]));
 }
 
-export interface House {
+export interface Vacancy {
   isOver: boolean;
   /** Somebody could buy right now if there were places: sales have opened, and nobody has closed or stopped them. */
   isSelling: boolean;
@@ -23,12 +26,13 @@ export interface House {
   free: number;
 }
 
-/** An event as somebody sees it who waits for places. Null for a draft, and for what is not there. In the transaction of its organization. */
-export async function houseOf(tx: Tx, eventId: string, now: Date): Promise<House | null> {
-  const [event] = await tx
+/** Events as somebody sees them who waits for places. A draft is not in it, nor what is not there. In the transaction of their organization. */
+export async function vacanciesOf(tx: Tx, eventIds: string[], now: Date): Promise<Map<string, Vacancy>> {
+  if (eventIds.length === 0) return new Map();
+  const found = await tx
     .select({
-      status: events.status,
-      isOver: sql<boolean>`${eventEnd} <= ${moment(now)}`,
+      id: events.id,
+      isOver: isOver(now),
       isSelling: sql<boolean>`${events.status} = 'on_sale' and ${stillSelling(now)}`,
       opens: openingAhead(now),
       hasQueue: events.waitingRoom,
@@ -36,8 +40,7 @@ export async function houseOf(tx: Tx, eventId: string, now: Date): Promise<House
     })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
-    .where(eq(events.id, eventId));
-  if (!event || event.status === 'draft') return null;
-  const taken = (await takenPlaces(tx, [eventId], now)).get(eventId) ?? 0;
-  return { isOver: event.isOver, isSelling: event.isSelling && event.opens === null, hasQueue: event.hasQueue, free: event.capacity - taken };
+    .where(and(inArray(events.id, eventIds), ne(events.status, 'draft')));
+  const taken = await takenPlaces(tx, eventIds, now);
+  return new Map(found.map(({ id, opens, capacity, ...event }) => [id, { ...event, isSelling: event.isSelling && opens === null, free: capacity - (taken.get(id) ?? 0) }]));
 }

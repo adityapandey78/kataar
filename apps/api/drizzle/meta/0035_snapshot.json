@@ -1,5 +1,5 @@
 {
-  "id": "98171b8a-8322-4b80-84d7-990666cab6ff",
+  "id": "847c9ee2-20af-408e-9cf3-28a74fdb199e",
   "prevId": "beb600bf-0ee5-4474-bb52-a0d5f3b4ac7f",
   "version": "7",
   "dialect": "postgresql",
@@ -5921,6 +5921,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "stopped": {
+          "name": "stopped",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "stop_code": {
           "name": "stop_code",

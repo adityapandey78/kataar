@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keepWatch, mayHear, restedPlaces, type Watch } from '@/worker/domain/places-back.js';
+import { keepWatch, lookAgainIn, mayHear, restedPlaces, type Watch } from '@/worker/domain/places-back.js';
 
 const start = Date.parse('2030-01-15T10:00:00.000Z');
 const at = (seconds: number) => new Date(start + seconds * 1000);
@@ -40,4 +40,10 @@ describe('how many hear of them', () => {
   it('is never more than one transaction can write', () => {
     expect(mayHear(20_000, 0)).toBe(500);
   });
+});
+
+it('looks again after ten seconds, and later when a look itself takes long', () => {
+  expect(lookAgainIn(3)).toBe(10_000);
+  expect(lookAgainIn(900)).toBe(10_000);
+  expect(lookAgainIn(9_000)).toBe(81_000);
 });

@@ -13,6 +13,7 @@ CREATE TABLE "ticket_waits" (
 	"asked_at" timestamp with time zone NOT NULL,
 	"told_at" timestamp with time zone,
 	"waits" boolean DEFAULT true NOT NULL,
+	"stopped" boolean DEFAULT false NOT NULL,
 	"stop_code" uuid DEFAULT gen_random_uuid() NOT NULL,
 	CONSTRAINT "ticket_waits_event_id_user_id_pk" PRIMARY KEY("event_id","user_id"),
 	CONSTRAINT "ticket_waits_stop_code_unique" UNIQUE("stop_code")

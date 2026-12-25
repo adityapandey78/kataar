@@ -1,5 +1,5 @@
-import { Controller, Delete, Get, HttpCode, Param, Put, UseGuards } from '@nestjs/common';
-import type { WishedEvents, Wishes } from '@kataar/shared';
+import { Controller, Delete, Get, Headers, HttpCode, Param, Put, UseGuards } from '@nestjs/common';
+import { CHECK_HEADER, type WishedEvents, type Wishes } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { SignedIn } from '@/common/types/principal.js';
 import { CurrentSession } from '@/modules/auth/decorators/current-session.decorator.js';
@@ -42,8 +42,8 @@ export class WishesController {
 
   @Put('waits/:eventId')
   @HttpCode(204)
-  wait(@CurrentSession() { userId }: SignedIn, @Param('eventId', UuidPipe) eventId: string): Promise<void> {
-    return this.ticketWaits.wait(userId, eventId);
+  wait(@CurrentSession() { userId }: SignedIn, @Param('eventId', UuidPipe) eventId: string, @Headers(CHECK_HEADER) check?: string): Promise<void> {
+    return this.ticketWaits.wait(userId, eventId, check);
   }
 
   @Delete('waits/:eventId')

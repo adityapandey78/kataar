@@ -49,3 +49,5 @@ export const MAX_API_KEY_NAME = 64;
 export const MAX_SAVED_EVENTS = 100;
 /** Sold out events one person can wait for at once. */
 export const MAX_TICKET_WAITS = 20;
+/** An organizer reads how many wait for places in steps of so many, so that no number points at one person. */
+export const WAITING_STEP = 5;

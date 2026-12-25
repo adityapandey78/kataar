@@ -37,6 +37,8 @@ export const ticketWaits = pgTable(
     toldAt: timestamp('told_at', { withTimezone: true }),
     /** Their turn is still to come. Off from the moment they are told until the event has been sold out again. */
     waits: boolean('waits').notNull().default(true),
+    /** They do not want to hear any more. Kept until the event is over: whoever asks again has the place in the order they had, and hears no second time that day. */
+    stopped: boolean('stopped').notNull().default(false),
     /** In the link of the mail that stops it, for whoever is not signed in where they read it. */
     stopCode: uuid('stop_code').notNull().default(sql`gen_random_uuid()`).unique(),
   },

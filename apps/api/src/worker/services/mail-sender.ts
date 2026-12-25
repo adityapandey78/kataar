@@ -1,9 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, not, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
-import { houseOf } from '@/common/db/free-places.js';
-import { ticketsInHold } from '@/common/db/hold-size.js';
+import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
+import { ticketsInHold, waiting } from '@/common/db/hold-size.js';
 import { bookings, checkouts, eventReports, events, holds, mailQueue, member, organization, organizerChecks, organizerProfiles, ticketWaits, user, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
@@ -18,6 +18,8 @@ import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
 const IDLE_MS = 1_000;
 /** Longer than a mail server may take. A worker that dies with one in hand leaves it to the next one after this. */
 const LEASE_MS = 15 * 60 * 1000;
+/** The mails about one event come one after another, and each asks whether there still are places. */
+const COUNT_GOOD_FOR_MS = 5_000;
 /** About a day and a half. */
 const MAX_TRIES = 45;
 
@@ -31,6 +33,7 @@ type About = { eventId: string; userId: string };
 @Injectable()
 export class MailSender {
   private readonly logger = new Logger('MailSender');
+  private counted: { eventId: string; at: Date; vacancy: Vacancy | undefined } | null = null;
 
   constructor(
     @Inject(ENV) private readonly env: Env,
@@ -122,15 +125,28 @@ export class MailSender {
     return { web: this.env.WEB_URL, store: plain(store), seller: seller ? plain(seller) : null, check: check ?? null, event: event ? plain(event) : null, holder, waiter, report: report ? plain(report) : null };
   }
 
-  /** Null when the places are gone before the mail is. Then they have heard nothing and keep their turn, unless an earlier try may have reached them. */
+  /**
+   * Null when the places are gone before the mail is, or when they hold some themselves. Then they have heard nothing and keep their turn,
+   * unless an earlier try may have reached them: once a day is a promise, so they wait for the next day.
+   */
   private async placesFor(tx: Tx, { eventId, userId }: About, isFirstTry: boolean): Promise<Told['waiter']> {
-    const theirs = and(eq(ticketWaits.eventId, eventId), eq(ticketWaits.userId, userId), eq(ticketWaits.waits, false));
+    const theirs = and(eq(ticketWaits.eventId, eventId), eq(ticketWaits.userId, userId), eq(ticketWaits.waits, false), not(ticketWaits.stopped));
     const [wait] = await tx.select({ stopCode: ticketWaits.stopCode }).from(ticketWaits).where(theirs);
     if (!wait) return null;
-    const house = await houseOf(tx, eventId, this.clock.now());
-    if (house?.isSelling && house.free > 0) return { places: house.free, stopCode: wait.stopCode };
+    const now = this.clock.now();
+    const vacancy = await this.vacancy(tx, eventId, now);
+    const holding = await tx.$count(holds, and(eq(holds.eventId, eventId), eq(holds.buyerId, userId), waiting(now)));
+    if (vacancy?.isSelling && vacancy.free > 0 && holding === 0) return { places: vacancy.free, stopCode: wait.stopCode };
     if (isFirstTry) await tx.update(ticketWaits).set({ waits: true, toldAt: null }).where(theirs);
     return null;
+  }
+
+  private async vacancy(tx: Tx, eventId: string, now: Date): Promise<Vacancy | undefined> {
+    const { counted } = this;
+    if (counted?.eventId === eventId && now.getTime() - counted.at.getTime() < COUNT_GOOD_FOR_MS) return counted.vacancy;
+    const vacancy = (await vacanciesOf(tx, [eventId], now)).get(eventId);
+    this.counted = { eventId, at: now, vacancy };
+    return vacancy;
   }
 
   private later(ms: number): Date {
