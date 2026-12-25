@@ -150,7 +150,7 @@ export function EventScreen(props: EventScreenProps) {
               <Ticket />
               Show ticket
             </ButtonLink>
-            <AddToCalendar event={{ ...event, venue: event.venue.name, address: event.venue.address, city: event.venue.city }} path={`/${storeSlug}/events/${event.id}`} className="lg:col-span-2" />
+            {!event.isPass && <AddToCalendar event={{ ...event, venue: event.venue.name, address: event.venue.address, city: event.venue.city }} path={`/${storeSlug}/events/${event.id}`} className="lg:col-span-2" />}
           </Prompt>
         )}
         {!closed && room !== null && <WaitingRoom {...props} room={room} soldOut={soldOut} error={whileWaiting} />}

@@ -91,6 +91,8 @@ export interface EventDetails extends EventSummary, EventPeople {
   seriesId: string | null;
   /** A ticket for all dates of its series. */
   isPass: boolean;
+  /** `endsAt` was filled in, and nobody has said yet that it is right. */
+  endIsGuess: boolean;
   /** Kataar has stopped its sales, for whatever reason: strangers are not told. It is `closed` too. */
   stopped: boolean;
   /** When people may come in. */

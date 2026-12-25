@@ -203,6 +203,16 @@ describe('storefront (e2e)', () => {
       expect(await listed()).toBeUndefined();
     });
 
+    it('says of an end whether anybody has said it, or a form filled it in', async () => {
+      const at = (minutes: number) => new Date(t.clock.now().getTime() + minutes * 60_000).toISOString();
+      const endOf = async (change: object) => {
+        const { event } = await publishedEvent(organizer.api, smallTheatre, { startsAt: at(60), endsAt: at(180), ...change });
+        return (await new Client(t.http).request('GET', `${store}/events/${event.id}`)).json<object>();
+      };
+      expect(await endOf({ endIsGuess: true })).toMatchObject({ endsAt: expect.any(String), endIsGuess: true, isPass: false });
+      expect(await endOf({})).toMatchObject({ endsAt: expect.any(String), endIsGuess: false });
+    });
+
     it('hides drafts, other organizers\' events and unknown stores', async () => {
       const venue = (await organizer.api('POST', '/v1/venues', smallTheatre)).json<VenueResponse>();
       const draft = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<{ id: string }>();

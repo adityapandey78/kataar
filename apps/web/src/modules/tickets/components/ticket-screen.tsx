@@ -31,7 +31,7 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
           {!used && (
             <>
               <WayIn ticket={ticket} />
-              <AddToCalendar event={ticket.event} path={`/${storeSlug}/events/${ticket.event.id}`} />
+              {!ticket.event.isPass && <AddToCalendar event={ticket.event} path={`/${storeSlug}/events/${ticket.event.id}`} />}
             </>
           )}
           <Link href={`/${storeSlug}/tickets`} className="btn mt-7 max-lg:w-full" data-size="small">

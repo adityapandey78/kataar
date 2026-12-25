@@ -36,6 +36,12 @@ describe('bookingEmail', () => {
     }
   });
 
+  it('puts no pass in a calendar: one entry from its first day to its last would block every day between', () => {
+    const { text } = bookingEmail('booking.confirmed', { ...booking, calendarUrl: null });
+    expect(text).not.toMatch(/calendar|null/i);
+    expect(text).toContain(`Your tickets: ${booking.ticketsUrl}\n\n`);
+  });
+
   it('says when the doors open, and the last day of several', () => {
     const { text } = bookingEmail('booking.confirmed', { ...booking, endsAt: new Date('2030-01-17T17:30:00.000Z'), doorsAt: new Date('2030-01-15T13:30:00.000Z') });
     expect(text).toMatch(/15 January 2030 at 8:00 pm\nUntil Thursday, 17 January 2030 at 11:00 pm\nDoors open 7:00 pm\nRang Bhavan/i);

@@ -6,6 +6,7 @@ const entry: CalendarEntry = {
   name: 'Raga at Dawn',
   startsAt: '2030-01-15T14:30:00.000Z',
   endsAt: '2030-01-15T17:30:00.000Z',
+  endIsGuess: false,
   venue: 'Rang Bhavan',
   address: '12 Fort Road',
   city: 'Mumbai',
@@ -44,6 +45,8 @@ describe('the calendar file of an event', () => {
 
   it('makes up no end when nobody has said one', () => {
     expect(file({ endsAt: null })).not.toContain('DTEND');
+    // A form has filled one in
+    expect(file({ endIsGuess: true })).not.toContain('DTEND');
   });
 
   it('keeps the same UID when anything about the event changes, so that a second file takes the place of the first', () => {
@@ -88,7 +91,7 @@ describe('the link to Google Calendar', () => {
   });
 
   it('ends at its start when nobody has said an end, because Google asks for one', () => {
-    expect(asked({ endsAt: null })).toMatchObject({ dates: '20300115T143000Z/20300115T143000Z' });
+    for (const unsaid of [{ endsAt: null }, { endIsGuess: true }]) expect(asked(unsaid)).toMatchObject({ dates: '20300115T143000Z/20300115T143000Z' });
   });
 
   it('keeps signs in a name from becoming parts of the address', () => {

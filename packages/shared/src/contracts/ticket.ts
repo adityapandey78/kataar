@@ -10,7 +10,7 @@ export interface TicketView {
   seat: { row: string; number: number } | null;
   /** The way in for this section. Null: any. */
   gate: Gate | null;
-  event: { id: string; name: string; startsAt: Date; endsAt: Date | null; doorsAt: Date | null; venue: string; city: string | null; address: string | null; coordinates: Coordinates | null; timezone: string };
+  event: { id: string; name: string; startsAt: Date; endsAt: Date | null; endIsGuess: boolean; isPass: boolean; doorsAt: Date | null; venue: string; city: string | null; address: string | null; coordinates: Coordinates | null; timezone: string };
 }
 
 export interface TicketCode {

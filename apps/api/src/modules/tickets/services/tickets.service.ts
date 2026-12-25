@@ -38,7 +38,7 @@ export class TicketsService {
           ticketType: ticketTypes.name,
           section: venueSections.name,
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
-          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone },
+          event: { id: events.id, name: events.name, startsAt: events.startsAt, endsAt: events.endsAt, endIsGuess: events.endIsGuess, isPass: events.isPass, doorsAt: events.doorsAt, venue: venues.name, city: venues.city, address: venues.address, coordinates: coordinatesOf(venues), timezone: venues.timezone },
           gate: { name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note },
         })
         .from(tickets)

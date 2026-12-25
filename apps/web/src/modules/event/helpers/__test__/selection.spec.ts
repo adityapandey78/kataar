@@ -7,6 +7,7 @@ const event: EventDetails = {
   id: 'e',
   seriesId: null,
   isPass: false,
+  endIsGuess: false,
   name: 'Opening Night',
   poster: null,
   startsAt: '2030-01-15T14:30:00.000Z',

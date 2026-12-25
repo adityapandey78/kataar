@@ -1,4 +1,4 @@
-import { addressLine, endOf } from '@kataar/shared';
+import { addressLine } from '@kataar/shared';
 
 /** An event as somebody's own calendar has it. */
 export interface CalendarEntry {
@@ -7,6 +7,8 @@ export interface CalendarEntry {
   startsAt: string;
   /** Null: nobody has said. */
   endsAt: string | null;
+  /** Filled in by a form. The event's page shows it, because it helps to plan. In a calendar it would stand beside other plans as a fact. */
+  endIsGuess: boolean;
   venue: string;
   address: string | null;
   city: string | null;
@@ -19,6 +21,7 @@ const LINE_OCTETS = 75;
 
 /** 20300115T143000Z: in UTC, so the calendar shows it in the time of wherever its owner is. */
 const inUtc = (iso: string) => new Date(iso).toISOString().replaceAll(/[-:]|\.\d+/g, '');
+const endSaid = ({ endsAt, endIsGuess }: CalendarEntry) => (endIsGuess ? null : endsAt);
 const placeOf = (entry: CalendarEntry) => [entry.venue, addressLine(entry)].filter(Boolean).join(', ');
 
 /** Text as RFC 5545, 3.3.11 wants it: what an organizer wrote can neither end its line nor begin another. */
@@ -48,6 +51,7 @@ function folded(line: string): string {
 
 /** An .ics file, which the calendar of every phone and computer can read. `now` says which of two files about the same event is newer. */
 export function calendarFile(entry: CalendarEntry, now: string): string {
+  const end = endSaid(entry);
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -56,7 +60,7 @@ export function calendarFile(entry: CalendarEntry, now: string): string {
     `UID:${entry.id}@kataar`,
     `DTSTAMP:${inUtc(now)}`,
     `DTSTART:${inUtc(entry.startsAt)}`,
-    ...(entry.endsAt ? [`DTEND:${inUtc(entry.endsAt)}`] : []),
+    ...(end ? [`DTEND:${inUtc(end)}`] : []),
     `SUMMARY:${escaped(entry.name)}`,
     `LOCATION:${escaped(placeOf(entry))}`,
     // Many calendars do not show the URL
@@ -71,6 +75,6 @@ export function calendarFile(entry: CalendarEntry, now: string): string {
 
 /** Opens Google Calendar with everything filled in. A plain link: Google hears nothing until somebody presses it. */
 export function googleCalendarLink(entry: CalendarEntry): string {
-  const dates = `${inUtc(entry.startsAt)}/${inUtc(endOf(entry))}`;
+  const dates = `${inUtc(entry.startsAt)}/${inUtc(endSaid(entry) ?? entry.startsAt)}`;
   return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: entry.name, dates, location: placeOf(entry), details: entry.url })}`;
 }
