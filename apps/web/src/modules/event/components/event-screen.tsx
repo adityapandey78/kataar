@@ -15,6 +15,7 @@ import { linesInWords } from '@/common/helpers/seat-words';
 import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
 import { About } from '@/modules/event/components/about';
+import { DateTickets } from '@/modules/event/components/date-tickets';
 import { EventFacts, EventFrame } from '@/modules/event/components/event-frame';
 import { GoodToKnow } from '@/modules/event/components/good-to-know';
 import { Opening } from '@/modules/event/components/opening';
@@ -54,7 +55,7 @@ function whyNotYet({ event, signedOut, opensAt, room, activeHold, error }: Event
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, event, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, onToggleSeat, onRetryMap, onReport } = props;
+  const { storeSlug, storeName, event, dates, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, onToggleSeat, onRetryMap, onReport } = props;
   const closed = event.status === 'closed';
   const stopped = event.stopped && over === null;
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
@@ -96,6 +97,8 @@ export function EventScreen(props: EventScreenProps) {
     <>
       <EventFrame eventId={event.id} name={event.name} picture={event.poster} low={waits}>
         <Headline max={18}>{event.name}</Headline>
+        {/* Before the facts: without a date there is nothing to decide */}
+        {dates && <DateTickets storeSlug={storeSlug} event={event} dates={dates} />}
         <EventFacts
           icon={categoryOf(event.category).Icon}
           category={labelOf(event)}

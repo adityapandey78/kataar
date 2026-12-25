@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import type { Sales, Show } from '@/common/services/sales';
+import { cardOfSales } from '@/modules/shows/helpers/listing-card';
+import { putOnSale } from '@/modules/shows/constants/put-on-sale';
+import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
+
+const date = (id: string, startsAt: string, more: Partial<Show> = {}) => ({ id, startsAt, status: 'on_sale', isPass: false, ...more }) as Show;
+const over = date('over', '2026-12-19T00:30:00Z');
+const next = date('next', '2027-01-02T00:30:00Z');
+const draft = date('draft', '2027-01-09T00:30:00Z', { status: 'draft' });
+const other = date('other', '2027-01-16T00:30:00Z', { status: 'draft' });
+const pass = date('pass', '2027-01-02T00:30:00Z', { isPass: true });
+const dates = { now: '2026-12-25T10:00:00Z', shows: [over, next, draft, other, pass] };
+
+describe('a change to one date', () => {
+  it('can be meant for those to come, and not for a pass', () => {
+    expect(comingDates(next, dates).map(({ id }) => id)).toEqual(['next', 'draft', 'other']);
+    expect(comingDates(pass, dates)).toEqual([]);
+  });
+
+  it('puts all drafts among them on sale together, and a pass by itself', () => {
+    expect(comingDrafts(draft, dates)).toBe(2);
+    expect(comingDrafts({ ...pass, status: 'draft' } as Show, dates)).toBe(1);
+  });
+});
+
+describe('the card in the preview', () => {
+  const place = { city: 'Lonavala' };
+  const cardOf = (coming: string[], seriesId: string | null = 'over') =>
+    cardOfSales({ now: dates.now, show: { ...next, seriesId, venue: { name: 'Village', timezone: 'Asia/Kolkata' } }, sections: [{ priceMinor: 100, currency: 'INR' }], place } as unknown as Sales, coming.map((startsAt) => ({ startsAt }))).series;
+
+  it('says how many more days there are, or how many more times on the only day', () => {
+    expect(cardOf(['2027-01-02T00:30:00Z', '2027-01-09T00:30:00Z', '2027-01-09T10:30:00Z'])).toEqual({ id: 'over', dates: 1, times: 0 });
+    expect(cardOf(['2027-01-02T00:30:00Z', '2027-01-02T10:30:00Z'])).toEqual({ id: 'over', dates: 0, times: 1 });
+    expect(cardOf(['2027-01-02T00:30:00Z'])).toBeNull();
+    expect(cardOf([], null)).toBeNull();
+  });
+});
+
+describe('the question before dates go on sale', () => {
+  it('says how many, and that buyers can choose any of them', () => {
+    expect(putOnSale('Fort Trek', null, 'shown', 12)).toMatchObject({ title: 'Put 12 dates on sale?', confirmLabel: 'Put 12 dates on sale' });
+    expect(putOnSale('Fort Trek', '2 Jan, 10:00 am', 'shown', 12).body).toContain('Buyers can choose any of them at once, and buy from 2 Jan, 10:00 am. Dates, venue and prices can no longer be changed.');
+    expect(putOnSale('Fort Trek', null, 'shown')).toMatchObject({ title: 'Put Fort Trek on sale?', confirmLabel: 'Put on sale' });
+  });
+});

@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { BlankPoster, Poster } from '@/common/components/poster';
+import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
 import { labelOf } from '@/common/helpers/event-label';
-import { eventDays } from '@/common/helpers/event-days';
+import { cardDays } from '@/common/helpers/event-days';
 import { formatDateTime, formatFrom } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
@@ -33,20 +33,22 @@ const SHAPES = {
 
 /** An event as a store or Explore sells it: its poster, when, where and from what price. */
 export function ShowCard({ slug, event, now, storeName, shape = 'standing', when, as: Name = 'h3' }: Props) {
-  const { timezone, name, city } = event.venue;
+  const { name, city } = event.venue;
   const grey = event.status === 'closed' || event.left === 'none';
   const { dark, paper } = paletteFor(event.id);
   const look = SHAPES[shape];
   return (
     <Link href={`/${slug}/events/${event.id}`} className={`poster-link ${look.card}`}>
-      <Poster seed={event.id} name={event.name} picture={event.poster} className={`aspect-[4/5] ${look.poster} ${grey ? 'opacity-55 grayscale' : ''}`} />
+      <PosterPile seed={event.id} more={moreOf(event)} className={`${look.poster} ${grey ? 'opacity-55 grayscale' : ''}`}>
+        <Poster seed={event.id} name={event.name} picture={event.poster} className="aspect-[4/5]" />
+      </PosterPile>
       <div className={look.words}>
         <p className="label inline-block rounded-[3px] px-1.5 pt-1 pb-0.5" style={grey ? { background: 'var(--color-lifted)' } : { background: paper, color: dark }}>
           {labelOf(event)}
         </p>
         <Name className={`mt-2 line-clamp-2 text-balance ${look.name}`}>{event.name}</Name>
         <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
-          {when ?? eventDays(event, timezone, now)}
+          {when ?? cardDays(event, now)}
           <br />
           {city ? `${name}, ${city}` : name}
         </p>
@@ -56,6 +58,9 @@ export function ShowCard({ slug, event, now, storeName, shape = 'standing', when
     </Link>
   );
 }
+
+/** Dates besides the one that stands there. */
+export const moreOf = ({ series }: Pick<ListedEvent, 'series'>): number => (series ? series.dates + series.times : 0);
 
 function Price({ cheapest, left, salesOpenAt, venue }: ListedEvent) {
   if (left === 'none') return <p className="mt-2 font-bold text-mute">Sold out</p>;

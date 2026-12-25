@@ -3,6 +3,8 @@ import { EVENTS_FOR_SHELF, MOST_OF_ORGANIZER } from '@kataar/shared';
 /** What `/explore/how` says decides who stands on a shelf. When a rule changes here, that page changes on the same day. */
 export interface Candidate {
   id: string;
+  /** One of its dates stands for all of them. */
+  seriesId: string | null;
   orgId: string;
   startsAt: Date;
   /** Sold out is of no use to anybody who is looking for something to do. */
@@ -30,7 +32,9 @@ export function onShelf<T extends Candidate>(events: T[], { most, choosy, parts 
     .toSorted((a, b) => Number(b.isComplete) - Number(a.isComplete) || soonest(a, b));
   for (const event of inOrder) {
     const part = parts && `part:${parts.of(event)}`;
-    if (chosen.length === most || !hasRoom(event.orgId, MOST_OF_ORGANIZER) || (part && !hasRoom(part, parts.most))) continue;
+    const series = `series:${event.seriesId ?? event.id}`;
+    if (chosen.length === most || !hasRoom(series, 1) || !hasRoom(event.orgId, MOST_OF_ORGANIZER) || (part && !hasRoom(part, parts.most))) continue;
+    take(series);
     take(event.orgId);
     if (part) take(part);
     chosen.push(event);

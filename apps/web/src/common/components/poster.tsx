@@ -1,5 +1,5 @@
 import type { Picture } from '@kataar/shared';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { fitType, INK_STRIP, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
 import { ART } from '@/common/components/poster-art';
 import { PosterPicture } from '@/common/components/poster-picture';
@@ -41,6 +41,19 @@ export function Poster({ seed, name, picture, strip = false, className = '' }: P
     </div>
   );
 }
+
+/** A series is a pile of sheets: up to two more look out behind the one on top, in its own inks. */
+export const PosterPile = ({ seed, more, className = '', children }: { seed: string; more: number; className?: string; children: ReactNode }) => {
+  const { a, b } = paletteFor(seed);
+  return (
+    <div className={`poster-pile ${className}`}>
+      {[a, b].slice(0, more).map((ink) => (
+        <i key={ink} aria-hidden style={{ background: ink }} />
+      ))}
+      {children}
+    </div>
+  );
+};
 
 const STRIP = `linear-gradient(90deg, ${INK_STRIP.map((ink, i) => `${ink} 0 ${((i + 1) / INK_STRIP.length) * 100}%`).join(', ')})`;
 

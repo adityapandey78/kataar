@@ -4,6 +4,9 @@ import { play } from '@/common/helpers/sound';
 import { allToasts, dismiss, type Message, toast, toastFailed } from '@/common/helpers/toast';
 import { type ApiError, isUnanswered } from '@/common/services/api';
 
+/** The person thought better of it before anything was done. There is nothing to say about that. */
+export class Stopped extends Error {}
+
 type Said = string | Message;
 /** Only what the person waited for has a sound. A refund or a cancellation never does. */
 type Done = string | (Message & { sound?: Sound });

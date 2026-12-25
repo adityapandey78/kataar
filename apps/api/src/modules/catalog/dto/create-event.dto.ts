@@ -14,7 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_LANGUAGES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, MIN_AGE } from '@kataar/shared';
+import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_LANGUAGES, MAX_SECTIONS, MAX_SERIES_DATES, MAX_SUGGESTED_TYPE, MAX_TERMS, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_CAPACITY, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 
@@ -39,7 +39,37 @@ export class TicketTypeDto {
   sectionIds!: string[];
 }
 
-export class CreateEventDto {
+export class SectionLimitDto {
+  @IsUUID('all')
+  sectionId!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(MAX_VENUE_CAPACITY)
+  places!: number;
+}
+
+/** One more date of the same event. When its sales open is said once for all dates. */
+export class EventDateDto {
+  @IsMoment()
+  startsAt!: string;
+
+  /** This and the two below: null for none, and left out for as far from the start as on the first date. */
+  @IsOptional()
+  @IsMoment()
+  endsAt?: string | null;
+
+  @IsOptional()
+  @IsMoment()
+  doorsAt?: string | null;
+
+  @IsOptional()
+  @IsMoment()
+  salesEndAt?: string | null;
+}
+
+/** What an organizer says about an event, new or changed. */
+export class EventDto {
   @IsUUID('all')
   venueId!: string;
 
@@ -158,4 +188,27 @@ export class CreateEventDto {
   @ValidateNested({ each: true })
   @Type(() => TicketTypeDto)
   ticketTypes!: TicketTypeDto[];
+
+  /** Standing sections that sell fewer places than they have. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SECTIONS)
+  @ValidateNested({ each: true })
+  @Type(() => SectionLimitDto)
+  sectionLimits?: SectionLimitDto[];
+
+  /** The same event on more dates: each sells its own places, and lists show one card for all of them. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SERIES_DATES - 1)
+  @ValidateNested({ each: true })
+  @Type(() => EventDateDto)
+  moreDates?: EventDateDto[];
+}
+
+export class CreateEventDto extends EventDto {
+  /** One date of a series. This event is then a ticket for all of them. */
+  @IsOptional()
+  @IsUUID('all')
+  passFor?: string;
 }

@@ -1,16 +1,20 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
 
 @Controller('v1/events')
 @UseGuards(PrincipalGuard)
 export class EventsController {
-  constructor(private readonly events: EventsService) {}
+  constructor(
+    private readonly events: EventsService,
+    private readonly details: DetailsService,
+  ) {}
 
   @Post()
   create(@CurrentPrincipal() principal: Principal, @Body() body: CreateEventDto) {
@@ -23,65 +27,71 @@ export class EventsController {
   }
 
   @Put(':id')
-  change(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeEventDto) {
-    return this.events.change(principal, id, body);
+  change(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeEventDto) {
+    return this.events.change(principal, id, body, dates);
+  }
+
+  /** The same event on more dates, as drafts. */
+  @Post(':id/dates')
+  addDates(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: AddDatesDto) {
+    return this.events.addDates(principal, id, body.dates);
   }
 
   @Post(':id/publish')
   @HttpCode(200)
-  publish(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body?: PublishEventDto) {
-    return this.events.publish(principal, id, body?.version);
+  publish(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body?: PublishEventDto) {
+    return this.events.publish(principal, id, body?.version, dates);
   }
 
   @Post(':id/close')
   @HttpCode(200)
-  close(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
-    return this.events.setSales(principal, id, 'closed');
+  close(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto) {
+    return this.events.setSales(principal, id, 'closed', dates);
   }
 
   @Post(':id/reopen')
   @HttpCode(200)
-  reopen(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
-    return this.events.setSales(principal, id, 'on_sale');
+  reopen(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto) {
+    return this.events.setSales(principal, id, 'on_sale', dates);
   }
 
   /** Until sales have opened. */
   @Put(':id/opening')
-  changeOpening(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeOpeningDto) {
-    return this.events.changeOpening(principal, id, body);
+  changeOpening(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeOpeningDto) {
+    return this.events.changeOpening(principal, id, body, dates);
   }
 
   /** Says when it ends, or that what the form has guessed is right. */
   @Put(':id/end')
-  changeEnd(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeEndDto) {
-    return this.events.changeEnd(principal, id, body);
+  changeEnd(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeEndDto) {
+    return this.details.changeEnd(principal, id, body, dates);
   }
 
   /** At any time, unlike the rest of an event: nobody bought a ticket at a wording. */
   @Put(':id/description')
-  describe(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeDescriptionDto) {
-    return this.events.describe(principal, id, body.description);
+  describe(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeDescriptionDto) {
+    return this.details.describe(principal, id, body.description, dates);
   }
 
   @Put(':id/poster')
-  changePoster(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangePosterDto) {
-    return this.events.changePoster(principal, id, body.pictureId);
+  changePoster(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangePosterDto) {
+    return this.details.changePoster(principal, id, body.pictureId, dates);
   }
 
   @Put(':id/explore')
-  changeExplore(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeExploreDto) {
-    return this.events.changeExplore(principal, id, body.onExplore);
+  changeExplore(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeExploreDto) {
+    return this.details.changeExplore(principal, id, body.onExplore, dates);
   }
 
   /** At any time too: it moves the event to another list and changes nothing that somebody bought. */
   @Put(':id/type')
-  changeType(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeTypeDto) {
-    return this.events.changeType(principal, id, body);
+  changeType(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeTypeDto) {
+    return this.details.changeType(principal, id, body, dates);
   }
 
   /** Age, languages and terms. Also at any time: a mistake in them has to be put right before people stand at the gate. */
   @Put(':id/rules')
-  changeRules(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeRulesDto) {
-    return this.events.changeRules(principal, id, body);
+  changeRules(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeRulesDto) {
+    return this.details.changeRules(principal, id, body, dates);
   }
 }

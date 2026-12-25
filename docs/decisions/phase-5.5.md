@@ -116,7 +116,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Three requests for one picture.** `POST /v1/pictures` with its type and size answers an address that takes this one file for ten minutes. The browser sends it there. `POST /v1/pictures/:id/sent` puts it before the worker, and `GET /v1/pictures/:id` says when it is `ready`, or why it was `refused`.
   An event takes a picture that is ready: `posterId` in a draft, `PUT /v1/events/:id/poster` at any time, also while it sells. All of it is in the public API and the SDK.
 - **The signature covers type and size,** so the storage itself refuses another file. The worker trusts neither: it stops reading at 10 MB, takes nothing that says it is packed (`Content-Encoding`, which a sender can add and `fetch` would unpack), looks at the first bytes, lets `sharp` open nothing but these three kinds, and gives up after 30 seconds. What it stores is drawn anew, upright, and without the place where the photo was taken.
-- **Sizes** of 320, 640 and 1,280 pixels as WebP, never larger than the picture, and one JPEG of 1200 by 630 for shared links, because WhatsApp and others do not cut a poster well. The picture lies whole on it, over a blurred copy of itself.
+- **Sizes** of 320, 640 and 1,280 pixels as WebP, never larger than the picture, and one JPEG of 1200 by 630 for shared links, because WhatsApp and others do not cut a poster well. The picture lies whole on it, over a blurred copy of itself. The copy is blurred small and then enlarged: blurring it in full size took up to two seconds for a picture with a transparency channel, as screenshots have, and everybody's next picture waited for that.
 - **The files have fixed names under the picture's id** and are never written twice, so a browser may keep them for a year. Whoever stands in front of the storage asks again after an hour (`s-maxage`), so that a deleted one is gone there too. A new poster is a new id.
 - **`media_queue` is what the worker works from,** a row for each file that needs something done, with a time and a number of tries. It has no row security, like the outbox, because the worker works for all organizers. It holds ids and nothing else. Several workers share it (`for update skip locked`), and a worker that dies loses its row after five minutes.
   It is one queue for everybody, the oldest first. So an organizer has ten pictures in it at most, and the next one is refused with `media.still_checking`.
@@ -359,6 +359,38 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Alternatives:** asking for everything before an event may be listed (a listing with a gap sells more than none), and a service for web statistics (the browser would talk to somebody else, and a law asks for consent).
 - **Proven by:** `packages/shared/src/helpers/__test__/listing-check.spec.ts`, `apps/api/test/listing-check.e2e.test.ts` and `apps/web/e2e/listing-check.spec.ts`, where an organizer fills every gap without leaving the page.
 
+### D23. How a series is built (R2.1, R2.2)
+- **Decision:** `events.series_id` and nothing else. No table for the series: it has no state of its own, only dates that belong together.
+  - The id of a series is the id of its first date. An event becomes a series when it gets a second date: `moreDates` when it is created or changed as a draft, or `POST /v1/events/:id/dates` at any time. New dates are drafts and copies: venue, prices, texts, poster, limits. 60 coming dates at most, no two at the same start.
+    Times that a further date leaves out are as far from its start as on the first.
+  - A change for all is the same change with `?dates=coming`: every coming date is changed in one transaction, each with its own audit event. Dates keep their day. Those that began at the same time of day go along with a new time, so a trek at six becomes a trek at seven, and the afternoon show keeps its times. Everything else is changed on that too. A pass is no date, so `?dates=coming` is refused for it.
+  - **Whoever changes a series locks its first date first,** also for a change of one date. What the dates may be together, and with a pass, is then checked against what is really there.
+  - On Explore, in stores, on shelves, in suggestions, in all counts, in the sitemap and in the dashboard a series is **one**.
+- **The date on a card** is the first with places that fits the question. Whether a date has places is no fact in the database that everybody may read: holds and bookings belong to the organizer. So the places of all dates of the series on a page are counted as before (kept for 30 s), and each process remembers sold out dates of series for two minutes. The question passes them over, and is asked again, twice at most, when a shown date turns out to be sold out.
+- **The drawn poster** starts from the last twelve digits of an event's id, and all dates of a series share those. So every page that knows an event also knows the poster of its series: the ticket, the order, the loading page that has only the address. The other way was to send a second id with every answer that names an event, at about 25 places. All posters that were drawn before look different now, once.
+- **A new date does not make a series new:** "New this week" and the order by newest look at the first date that went on sale. Otherwise a date added each Monday would stay on top for a year.
+- **The event page** asks for the dates apart from the event (`GET /v1/store/:store/series/:id`), so when only they fail, the rest still sells. Choosing a date changes the page in place, with what was chosen. `/<store>/series/<id>` goes on to the next date with places: that is the address for a poster and a profile.
+- **Limits:** 200,000 seats go on sale in one go, because each is a row written in one transaction. A series is one venue in the form, while the API lets a tour change it for each date: then the card names the city of the date it shows. A date of a series can show up twice in a long list when it sells out while somebody reads on.
+  Putting several drafts on sale checks the version of the one that was open. A colleague's change to another of them a moment before goes on sale unseen. That needs a version for the whole series, and waits for the first team that works like that.
+  The dates on the event's page are kept for 15 seconds, because everybody in a crowd asks for the same ones. The places of the date that is open are live as ever.
+- **Fewer places than the venue has (R2.2):** `event_sections.places`, for standing sections only. A seat has a row and a number, and which ones to leave out would be a question of its own.
+  `events.capacity` is written when a draft is saved, so that lists do not add up sections.
+- **A pass** is an event of its own in the series, with its own places (`is_pass`): ten garba nights sell 4,500 places each and the pass 500, on a ground for 5,000. Lists leave it out, and the page of each date shows it under the dates.
+  Shared places between a pass and its nights would lock ten rows for each sale. That waits for an organizer who needs it.
+  **Together they never sell more than a section holds:** whichever goes on sale last is refused with `series.pass_too_big` when the passes and the date that sells the most need more places than there are. Dates that are over do not count. So a series has no pass where its dates sell seats, because an event sells all seats of a section; the form says that before anything is typed.
+  A pass is not on Explore by itself, whatever its switch says. Its price stands on the page of the dates.
+- **What Kataar decides is about the whole series** (D21): off Explore, another type and the end of a stop reach every date, those that are over too, because a new date is a copy of any of them. A stop reaches what is not over, the pass that has begun included. Only the date that was named may be over.
+- **What was picked goes along to another date** where both have the same sections. At another venue seat 12 is another seat, so nothing goes along and the page says so.
+- **In the dashboard** a series is one row (`GET /v1/events?group=series`), and `GET /v1/events/:id/dates` lists its dates.
+- **In the form** the organizer says a pattern (days of the week, first and last date, one or more times) and reads what comes of it in one sentence, with a chip for each date to take out. Only the dates themselves are sent and kept.
+  Nothing remembers the pattern: whoever wants three months more adds dates, and a date that was moved stays moved. A pattern that lives on would have to be reconciled with every exception, as calendars do.
+- **Every change to one date of several asks** "Change only Sat 2 Jan, or all 12 coming dates?" after Save is pressed, so nobody has to know in advance that the choice exists. Leaving the question changes nothing.
+  Several drafts go on sale together, from the event's page. The form of one date only saves, because of several it would not be clear which change goes on sale with which date.
+- **Measured** with 10,000 events on sale, median of nine questions whose answer was not kept, without a series and with 170 series of 60 dates: all of India 152 and 137 ms, one city 109 and 194 ms, a search 149 and 203 ms, by price 136 and 187 ms, one category 105 and 164 ms, shelves 119 and 356 ms.
+  That is past the 150 ms of D6, so the table of its own for Explore comes at the latest with 10,000 events on sale.
+- **Rolling out:** migration 0032 only adds columns that may be empty. The API goes out before the website, as with D22.
+- **Proven by:** `apps/api/src/modules/catalog/domain/__test__/series.spec.ts`, `apps/api/test/series.e2e.test.ts`, `apps/api/test/series-on-explore.e2e.test.ts`, `apps/web/src/modules/shows/helpers/__test__/series-form.spec.ts` and `apps/web/e2e/series.spec.ts`.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -376,7 +408,13 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.8 Kataar's yes, reports, off Explore, stop a payout (D21) | new | Built (2026-12-25) |
 | | R1.9 The listing check (D22) | new | Built (2026-12-25) |
 | | R1.10 Two counts: where an order began, searches that found nothing (D22) | new | Built (2026-12-25) |
-| **2. Every weekend** | R2.1 Series · R2.2 fewer places than the venue · R2.3 cancel one date · R2.4 questions for outings and exhibitions · R2.5 performers and sponsors · R2.6 Outdoors and Festivals · R2.7 picked by Kataar | 11, new | |
+| **2. Every weekend** | R2.1 One event on many dates, and a pass for all of them (D23) | new | Built (2026-12-25) |
+| | R2.2 Fewer places than the venue has (D23) | new | Built (2026-12-25) |
+| | R2.3 Cancel one date | new | |
+| | R2.4 Questions for outings and exhibitions | new | |
+| | R2.5 Performers and sponsors | 11 | |
+| | R2.6 Outdoors and Festivals | new | |
+| | R2.7 Picked by Kataar | new | |
 | **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |
 | **4. Videos** | From the organizer, and by a performer's link | 13, 14 | |
 

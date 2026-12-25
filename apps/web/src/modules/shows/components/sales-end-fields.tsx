@@ -18,8 +18,9 @@ export function SalesEndFields({ form, errors, change, leaveField, hourCycle }: 
   return (
     <fieldset className="min-w-0">
       <legend className="mb-3 text-[1.125rem] font-bold">When do online sales end?</legend>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {WAYS.map(({ end, name }) => (
+      <div className={`grid gap-2 ${form.shape === 'series' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+        {/* One moment cannot be the end of sales for twelve dates */}
+        {WAYS.filter(({ end }) => end !== 'set' || form.shape !== 'series').map(({ end, name }) => (
           <label key={end} className="option-card">
             <input type="radio" name={`${id}-end`} checked={chosen === end} onChange={() => change({ salesEnd: end })} />
             <span className="font-semibold">{name}</span>
@@ -32,7 +33,7 @@ export function SalesEndFields({ form, errors, change, leaveField, hourCycle }: 
             label="Last day of sales"
             value={form.salesEndDate}
             min={todayIn()}
-            max={(form.severalDays ? form.lastDay : form.date) ?? undefined}
+            max={(form.shape === 'days' ? form.lastDay : form.date) ?? undefined}
             error={errors.salesEndDate}
             onChange={(salesEndDate) => {
               change({ salesEndDate });

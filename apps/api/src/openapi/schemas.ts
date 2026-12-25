@@ -1,12 +1,12 @@
 import {
-  type CheckFigures, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
+  type AddedDates, type CheckFigures, MAX_SERIES_DATES, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
   MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
-  REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
+  REFUND_REASONS, REFUND_STATUSES, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage,
 } from '@kataar/shared';
-import { ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto } from '@/modules/catalog/dto/change-event.dto.js';
-import { CreateEventDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { CreateEventDto, type EventDateDto, type SectionLimitDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { ChangePlaceDto, type CoordinatesDto, type GateDto } from '@/modules/catalog/dto/change-place.dto.js';
 import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
@@ -35,7 +35,7 @@ const show = object<{ id: string; name: string; startsAt: Date; timezone: string
 
 // Requests
 
-export const eventsQuery = { dto: ShowsQueryDto, schema: object<ShowsQueryDto>({ ...page, when: optional(oneOf(SHOW_LISTS)) }) };
+export const eventsQuery = { dto: ShowsQueryDto, schema: object<ShowsQueryDto>({ ...page, when: optional(oneOf(SHOW_LISTS)), group: optional(about(oneOf(['series']), 'One row for all dates of a series that are on this list. Left out: one for each date.')) }) };
 export const ordersQuery = {
   dto: OrdersQueryDto,
   schema: object<OrdersQueryDto>({
@@ -106,6 +106,12 @@ export const changedPlace = {
   ),
 };
 const version = about(short(64), 'The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now.');
+const eventDate = object<EventDateDto>({
+  startsAt: moment,
+  endsAt: optional(about(orNull(moment), 'This and the two below, left out: as far from the start as on the first date. Null: none.')),
+  doorsAt: optional(orNull(moment)),
+  salesEndAt: optional(orNull(moment)),
+});
 const eventFields = {
   venueId: id,
   name: short(MAX_EVENT_NAME),
@@ -130,8 +136,15 @@ const eventFields = {
   waitingRoom: optional(about(yesNo, 'Buyers queue for their turn instead of all choosing seats at once.')),
   onExplore: optional(about(yesNo, 'Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it.')),
   ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }) }), { maxItems: MAX_TICKET_TYPES }),
+  sectionLimits: optional(about(list(object<SectionLimitDto>({ sectionId: id, places: atLeast(1) }), { maxItems: MAX_SECTIONS }), 'Standing sections that sell fewer places than they have.')),
+  moreDates: optional(about(list(eventDate, { maxItems: MAX_SERIES_DATES - 1 }), 'The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them.')),
 };
-export const newEvent = { dto: CreateEventDto, schema: name('NewEvent', object<CreateEventDto>(eventFields)) };
+export const newEvent = {
+  dto: CreateEventDto,
+  schema: name('NewEvent', object<CreateEventDto>({ ...eventFields, passFor: optional(about(id, 'One date of a series. This event is then a ticket for all of them: it stands beside the dates to choose from, and on no list. Set places aside for it with `sectionLimits`, here and on the dates.')) })),
+};
+export const whichDates = { dto: WhichDatesDto, schema: object<WhichDatesDto>({ dates: optional(about(oneOf(['coming']), 'The same for every date of its series that is still to come and that it fits. Left out: this one alone.')) }) };
+export const moreDates = { dto: AddDatesDto, schema: object<AddDatesDto>({ dates: list(eventDate, { minItems: 1, maxItems: MAX_SERIES_DATES - 1 }) }) };
 export const changedEvent = { dto: ChangeEventDto, schema: name('ChangedEvent', object<ChangeEventDto>({ ...eventFields, version: optional(version) })) };
 export const publishEvent = { dto: PublishEventDto, schema: object<PublishEventDto>({ version: optional(version) }) };
 export const newDescription = { dto: ChangeDescriptionDto, schema: object<ChangeDescriptionDto>({ description: orNull(short(MAX_EVENT_DESCRIPTION)) }) };
@@ -256,8 +269,13 @@ export const event = name(
     createdAt: time,
     version: about(text, 'Differs after every change.'),
     ticketTypes: list(object<EventSetup['ticketTypes'][number]>({ id, name: text, priceMinor: money, currency, sectionIds: list(id) })),
+    sectionLimits: list(object<EventSetup['sectionLimits'][number]>({ sectionId: id, places: whole })),
+    seriesId: about(orNull(id), 'The same for all dates of one event. Null: it has only one.'),
+    isPass: about(yesNo, 'One ticket for all dates of its series.'),
   }),
 );
+
+export const addedDates = object<AddedDates>({ seriesId: id, added: about(list(object<AddedDates['added'][number]>({ id, startsAt: time })), 'Drafts, by when they start.') });
 
 const places: { [K in keyof Places]: Schema<number> } = { capacity: whole, sold: whole, held: whole, available: whole };
 const eventRow = name(
@@ -269,6 +287,9 @@ const eventRow = name(
     poster,
     startsAt: time,
     endsAt: orNull(time),
+    seriesId: about(orNull(id), 'Null: it has only one date.'),
+    isPass: about(yesNo, 'One ticket for all dates of its series.'),
+    dates: about(whole, 'So many dates this row stands for: the numbers are of all of them, and the rest is of this one.'),
     status: oneOf(EVENT_STATUSES),
     publishedAt: orNull(time),
     salesOpenAt: orNull(time),
@@ -282,6 +303,7 @@ const eventRow = name(
   }),
 );
 export const events = object<ShowList>({ now: time, shows: list(eventRow), nextCursor });
+export const eventDates = object<ShowDates>({ now: time, shows: list(eventRow) });
 
 const receiptFields: { [K in keyof Receipt]: Schema<Receipt[K]> } = { currency, salesMinor: money, refundedMinor: money, feeMinor: money, gstMinor: money, yoursMinor: money };
 const receipt = name('Receipt', about(object<Receipt>(receiptFields), 'sales - refunded - fee - gst = yours, always.'));

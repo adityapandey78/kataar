@@ -273,6 +273,9 @@ does not exist. Every other way to write a list leads to its one address (`docs/
   tab. It goes back in the browser's history where it can, so the list opens at the same place, with every page that was opened.
 - Under the title: category, then "{venue}, {city}".
 - After date and venue: "About", with `description`, line breaks kept, plain text only, folded after 6 lines with "Read more". No description, no heading.
+- **An event on several dates** has "Choose your date" under the one date, or "Choose your Saturday" when all of them are one: a small ticket for each, "Sat 2 Jan", with what is left on it, in a row that can be pushed sideways, and "All {n} dates" for a long one. The page belongs to the date in its address, and choosing another changes it in place, with the tickets
+  that were picked. If the other date has fewer places, it says so: "Sat 9 Jan has fewer places left", "1 of your 3 places is still picked. Choose others, or another date." Two times on one day are chosen after the day, under "Choose a time". A date that does not load leaves the page as it was.
+  A date at another venue says "Tue 22 Jan is at another venue", and nothing is picked. Under the dates stand the season passes, each an event with a page of its own. `/<store>/series/<id>` leads to the next date with places: the address for a printed poster.
 - Under them, if the organizer gave either: "From 18 years. In Hindi and English", in one line, because it decides whether to read on.
 - After the sections: **"Good to know"**. Age ("From {n} years" or "All ages"), language, "Getting there" (venue, address, "Open in Google Maps") and "Gates", each with whom it lets in, its note and its own link.
   Then "Terms" in the organizer's words, folded after 6 lines like "About".
@@ -531,6 +534,7 @@ The "Your role" panel goes. The account menu already says it, and gate staff see
 1. Three words as tabs, kept in the address: Coming up, Drafts, Over (`?when=`).
 2. Rows: poster chip, name, date and venue, house line, "{sold} of {capacity} sold", "{held} being paid for" when above 0, state label, where it stands with Explore ("On Explore", "By link only", "Being checked", or in amber "Answer our email" and "Off Explore") until it starts, and `grossMinor` with `order.read`.
 3. "Show more" when `nextCursor` is set.
+4. An event on several dates is one row, a pile of posters: "Sat 2 Jan, 6:00 am and 11 more dates", with the places and the money of all of them. A pass has its own row. The filters on Orders and Money keep the single dates.
 
 **Primary action:** "+ Create event" in the header. The line about the Kataar API at the end of the page goes.
 **Empty:** Coming up "Nothing coming up", "Events that are on sale stand here until they are over.", with "Create event" for `catalog.write`. Drafts "No drafts", "An event you save without putting it on sale
@@ -550,6 +554,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
 | 3a | The listing check | Only with `catalog.write`, and until the event starts, also for a draft. Seven strokes, "4 of 7 done", "Nothing here stops you from selling. Each point brings more people." Then each point that is missing, with what is won by it and one button. The button opens the block below with the keyboard in its first field, and for a draft the form. The end asks "We guessed that it ends at 10:30 pm. Is that right?" with "Yes, that is right" and "It ends at another time", which asks for a time and says which day that is and, once it is on sale, that it can be said only once. The age also offers "All ages may come", and the address leads to the venue. "What is done" is folded. Beside it "How buyers see it": the event as one card in a row, on a phone | `catalog.write` |
+| 3b | Dates | Until the event is over. Of a series: its next six dates and its passes, each with its own sales and state, a link to its page, and "All {n} dates". "Add dates" opens the fields of step 1 (3.7) in place, for drafts like this one: "2 dates are not on sale yet.", "Put them on sale". Under it "Selling a season pass as well?", with the way to a form that is filled in from this event but for the price, with the places its dates leave over. When they leave none: "No places left for a season pass", and what to do about it. For an event with one date: "Does it take place again? Add more dates here." (`catalog.write`) | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
 | 5a | Poster | "Drawn by us" or "Your own picture". "Change" opens the field of step 1 (3.7) in place (`catalog.write`), also while it sells. Not for a draft | any |
@@ -566,6 +571,9 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 **Primary action:** a draft has "Put on sale" (`catalog.write`, existing `POST /v1/events/:id/publish`), asking with the modal of section 7,
 and "Change" beside it, to `/edit`. Every other state has none.
 Until the event is over, the heading has "Close sales" or "Reopen sales" (`catalog.write`), which asks first.
+
+**One date or all of them.** Of a series, every change on this page asks when it is saved: "Change only Sat 2 Jan, or all 12 coming dates?", "Every date keeps its own day, its tickets and its sales.", with "Only this date", "All coming dates" and "Cancel".
+Escape is "Cancel": nothing is changed, what was typed stays, and the keyboard is back on the button. "Put on sale" does not ask: all coming dates that are drafts go together, "Put 12 dates on sale?", "Buyers can choose any of them at once. Dates, venue and prices can no longer be changed."
 
 | State | What changes |
 |---|---|
@@ -677,7 +685,7 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Event name | text, 160 | needed | Give the event a name. |
 | What is it? | list of the 62 types with a search that knows other words for them, "Something else" always last | needed | Choose what it is, so buyers can find it. |
 | What would you call it? | text, 40, only for "Something else" | needed then | Tell us in a word or two what it is. |
-| When? | two choices side by side, each with a small week in strokes: "One date" (the default) and "Several days, one ticket" | | |
+| When? | three choices side by side, each with the days around it in strokes: "One date" (the default), "Several days, one ticket" and "Several dates, a ticket for each". The last is not there for a date of a series or a pass | | |
 | Date, or First day | date picker, from today to 2 years ahead | needed | Choose a date. |
 | Start time | time picker, steps of 15 minutes, any minute can be typed | needed, and in the future | Choose a start time. / That time has passed. Choose a later one. |
 | Last day, only for several days | date picker, from the day after the first to a year after it | needed | Choose the last day. / The last day has to come after the first. |
@@ -691,6 +699,17 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Show it on Explore | switch, on. Under it "People find it there who do not know you yet. We check each store once, within a working day. Until then your link sells.", or once it is off "Only people with your link can see it. Good for private evenings and presales." | | |
 
 Under date and time: "In the venue's local time."
+
+**Several dates, a ticket for each.** In place of the date:
+
+| Field | Control | Rule | Message |
+|---|---|---|---|
+| On which days? | the seven days of the week as chips. The day of the first date is chosen until somebody chooses | one at least | Choose at least one day of the week. |
+| First date, Last date | two date pickers, a year apart at most | needed | Choose the first date. / Choose the last date. / The last date has to come after the first. |
+| Start time | time picker, and "Add another time" for a second show on the same day. "Ends at" and "Doors open" belong to the first one, and the others last as long | needed, no two alike | Choose a start time. / That start time is there already. |
+| The dates | what comes of it in one sentence, "12 dates: every Saturday, 6:00 am, from 2 January to 20 March.", and each date as a chip that takes it out, with "Undo" in the toast. "Add one more date" for one beside the pattern | 2 to 60, all in the future | in the same box |
+
+Under it: "You type everything once. Each date has its own places and its own sales." Sales cannot end at a set time then: one moment is no end for twelve dates.
 
 **Step 2, Venue.** Heading "Where is it?"
 
@@ -722,7 +741,7 @@ New venue form:
 
 1. Switch "This event is free". On: prices become 0 and their fields go.
 2. One row per section: section name and places, **Ticket name** (filled in with the section's name), **Price** with ₹ in front.
-   Above 1 section, the first row has "Use this price for all".
+   Above 1 section, the first row has "Use this price for all". A standing section has "Sell fewer places", which opens "Places to sell", "Empty: all 5,000.", "Type a number from 1 to 5,000."
 3. "Most tickets in one order": stepper, 1 to 50, starts at 10. Beside it "Most tickets for one person": the same stepper, from the number for one order to 50, starts at 10 and goes up with
    the other when that passes it. Under it the switch "Limit per person", on for a new event; off, the number reads "No limit". Hint "All orders of one account count together. Tickets sold at the box office do not count."
 4. "Time to pay": select of 5, 8, 10, 15, 30 minutes, starts at 8. Hint "Seats go back on sale after this."
@@ -752,7 +771,7 @@ The rupee amount becomes paise by reading the text, never by multiplying a decim
 **Step 4, Review.** Heading "Ready?"
 
 1. The event as buyers will see it: poster, name, category, date, time, venue, city, about.
-2. Tickets: name, sections, places, price. Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
+2. Tickets: name, sections, places, price. Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", of a series "12 dates with 30 places each." and the amount of all of them, and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
 3. Opening: "Sales open Fri 2 Jan, 12 noon" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
    Buyers stand in line in the order they come." or "No waiting room. Everyone can choose at the same time."
 4. "Change" beside each part, back to its step.

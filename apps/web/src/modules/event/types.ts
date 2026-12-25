@@ -1,6 +1,7 @@
 import type { Told } from '@/common/components/notice';
 import type { PlacedSection } from '@/common/helpers/seat-geometry';
 import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types/event';
+import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
 import type { Report } from '@/modules/event/helpers/report';
 
 // The contract between how the event page looks (components) and what it does (pages/event-page.tsx, which owns data,
@@ -69,6 +70,8 @@ export interface EventScreenProps {
   storeSlug: string;
   storeName: string;
   event: EventDetails;
+  /** Null for an event with one date. */
+  dates: DatesOfEvent | null;
   /** For certain. Until it is known, and when it cannot be found out, the page is as for someone signed in: holding seats asks then. */
   signedOut: boolean;
   signInHref: string;

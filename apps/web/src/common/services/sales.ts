@@ -15,7 +15,8 @@ export type Receipt = NonNullable<Sales['money']>;
 export const query = (values: Record<string, string | number | null | undefined>) =>
   new URLSearchParams(Object.entries(values).flatMap(([key, value]) => (value ? [[key, String(value)]] : []))).toString();
 
-export const fetchShows = (when: ShowListName, page: { cursor?: string | null; limit?: number } = {}) => api<Shows>('GET', `/v1/events?${query({ when, ...page })}`);
+/** `group`: one row for all dates of a series. */
+export const fetchShows = (when: ShowListName, page: { cursor?: string | null; limit?: number; group?: 'series' } = {}) => api<Shows>('GET', `/v1/events?${query({ when, ...page })}`);
 
 /** Every show that can have orders: what is coming, then what is over. */
 export async function fetchSoldShows() {

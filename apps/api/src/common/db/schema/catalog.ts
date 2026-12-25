@@ -108,7 +108,13 @@ export const events = pgTable(
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     orgId: tenantOrgId(),
+    /** The first date of the series this one belongs to. All of them share the last twelve digits of their id, which their drawn poster is made of. */
+    seriesId: uuid('series_id'),
+    /** A ticket for all dates of its series. It is no date of it, and no card of its own. */
+    isPass: boolean('is_pass').notNull().default(false),
     venueId: uuid('venue_id').notNull(),
+    /** Null: all places of the venue. Otherwise the sum of its sections, because buyers' lists may not read those. */
+    capacity: integer('capacity'),
     name: text('name').notNull(),
     /** Null: we draw one. Its size stands here too, so that the lists of buyers need not look it up. */
     posterId: uuid('poster_id'),
@@ -159,6 +165,7 @@ export const events = pgTable(
     // By the end of sales, so that Explore passes over everything that was sold before
     index('events_selling_idx').on(sql`coalesce(${table.salesEndAt}, ${table.startsAt})`).where(sql`${table.status} = 'on_sale'`),
     index('events_venue_idx').on(table.venueId),
+    index('events_series_idx').on(table.seriesId, table.startsAt).where(sql`${table.seriesId} is not null`),
     index('events_poster_idx').on(table.posterId).where(sql`${table.posterId} is not null`),
     unique('events_org_id_unique').on(table.orgId, table.id),
     foreignKey({
@@ -167,10 +174,17 @@ export const events = pgTable(
       foreignColumns: [venues.orgId, venues.id],
     }),
     foreignKey({
+      name: 'events_series_same_org_fk',
+      columns: [table.orgId, table.seriesId],
+      foreignColumns: [table.orgId, table.id],
+    }),
+    foreignKey({
       name: 'events_poster_same_org_fk',
       columns: [table.orgId, table.posterId],
       foreignColumns: [mediaFiles.orgId, mediaFiles.id],
     }),
+    check('events_pass_of_series', sql`${table.seriesId} is not null or not ${table.isPass}`),
+    check('events_capacity_positive', sql`${table.capacity} > 0`),
     check('events_poster_with_size', sql`num_nulls(${table.posterId}, ${table.posterWidth}, ${table.posterHeight}) in (0, 3)`),
     check('events_sales_open_before_start', sql`${table.salesOpenAt} < ${table.startsAt}`),
     check('events_end_after_start', sql`${table.endsAt} > ${table.startsAt}`),
@@ -186,6 +200,9 @@ export const events = pgTable(
     publicReads(sql`${table.status} <> 'draft'`),
   ],
 );
+
+/** How many places an event sells. Asked of events with their venue. */
+export const capacityOf = sql<number>`coalesce(${events.capacity}, ${venues.capacity})`.mapWith(Number);
 
 /** What the address of an event's poster is made of (`MediaStorage.picture`). */
 export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({ id: posterId, width: posterWidth, height: posterHeight });
@@ -223,9 +240,12 @@ export const eventSections = pgTable(
     ticketTypeId: uuid('ticket_type_id')
       .notNull()
       .references(() => ticketTypes.id, { onDelete: 'cascade' }),
+    /** Of a standing section, when fewer are sold than it holds. */
+    places: integer('places'),
   },
   (table) => [
     primaryKey({ columns: [table.eventId, table.sectionId] }),
+    check('event_sections_places_positive', sql`${table.places} > 0`),
     foreignKey({
       name: 'event_sections_section_same_org_fk',
       columns: [table.orgId, table.sectionId],
@@ -234,3 +254,6 @@ export const eventSections = pgTable(
     tenantIsolation(table.orgId),
   ],
 );
+
+/** How many places an event sells in one section. Asked of its sections with those of the venue. */
+export const placesOf = sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);

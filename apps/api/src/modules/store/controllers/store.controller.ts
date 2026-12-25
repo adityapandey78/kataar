@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { ADMISSION_HEADER, CHECK_HEADER, type StoreHome } from '@kataar/shared';
+import { ADMISSION_HEADER, CHECK_HEADER, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Buyer } from '@/common/types/principal.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
@@ -32,6 +32,12 @@ export class StoreController {
   async event(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string) {
     const { orgId } = await this.stores.find(slug);
     return this.stores.event(orgId, eventId);
+  }
+
+  @Get('series/:seriesId')
+  async series(@Param('store') slug: string, @Param('seriesId', UuidPipe) seriesId: string): Promise<SeriesDates> {
+    const { orgId } = await this.stores.find(slug);
+    return this.stores.series(orgId, seriesId);
   }
 
   /** From anybody, without an account. The answer has nothing in it, so that nobody learns what others have sent. */

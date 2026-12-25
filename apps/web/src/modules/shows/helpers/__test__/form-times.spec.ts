@@ -5,7 +5,7 @@ import { endTimeOf, NO_TIMES, salesEndErrors, salesEndOf, timeErrors, type Times
 const zone = 'Asia/Kolkata';
 const now = Date.parse('2026-12-23T10:00:00Z');
 const evening: TimesForm = { ...NO_TIMES, date: '2027-01-02', time: '19:30' };
-const festival: TimesForm = { ...NO_TIMES, severalDays: true, date: '2027-01-02', time: '12:00', lastDay: '2027-01-03', endTime: '22:00' };
+const festival: TimesForm = { ...NO_TIMES, shape: 'days', date: '2027-01-02', time: '12:00', lastDay: '2027-01-03', endTime: '22:00' };
 const wrong = (form: TimesForm) => timeErrors(form, zone, now);
 const sent = (form: TimesForm) => timesToSend(form, zone);
 const saved = (times: Partial<Setup>) => timesFrom({ startsAt: '2027-01-02T14:00:00.000Z', endsAt: null, endIsGuess: false, doorsAt: null, salesEndAt: null, ...times }, zone);
@@ -60,8 +60,44 @@ describe('several days on one ticket', () => {
   });
 
   it('forget their last day once it is one date again', () => {
-    const one = { ...festival, severalDays: false };
+    const one = { ...festival, shape: 'one' as const };
     expect(sent(one)).toEqual({ startsAt: '2027-01-02T06:30:00.000Z', endsAt: '2027-01-02T16:30:00.000Z', endIsGuess: false });
+  });
+});
+
+describe('several dates, a ticket for each', () => {
+  const saturdays: TimesForm = { ...evening, shape: 'series', time: '06:00', weekdays: [5], until: '2027-01-16' };
+
+  it('are sent as the first one and the others, all as long as the first', () => {
+    expect(wrong(saturdays)).toEqual({});
+    expect(sent({ ...saturdays, endTime: '11:00', doorsTime: '05:30' })).toEqual({
+      startsAt: '2027-01-02T00:30:00.000Z',
+      endsAt: '2027-01-02T05:30:00.000Z',
+      doorsAt: '2027-01-02T00:00:00.000Z',
+      endIsGuess: false,
+      moreDates: [
+        { startsAt: '2027-01-09T00:30:00.000Z', endsAt: '2027-01-09T05:30:00.000Z', doorsAt: '2027-01-09T00:00:00.000Z' },
+        { startsAt: '2027-01-16T00:30:00.000Z', endsAt: '2027-01-16T05:30:00.000Z', doorsAt: '2027-01-16T00:00:00.000Z' },
+      ],
+    });
+  });
+
+  it('begin with the first that takes place, also when that is not the first day or the first start time', () => {
+    const play = { ...saturdays, date: '2026-12-30', time: '19:30', moreTimes: ['15:00'], until: '2027-01-02', endTime: '21:30' };
+    expect(sent(play)).toMatchObject({ startsAt: '2027-01-02T09:30:00.000Z', endsAt: '2027-01-02T11:30:00.000Z', moreDates: [{ startsAt: '2027-01-02T14:00:00.000Z', endsAt: '2027-01-02T16:00:00.000Z' }] });
+  });
+
+  it('end their sales with the start or the end of each, and not at one moment for all', () => {
+    expect(salesEndOf({ ...saturdays, salesEnd: 'set' })).toBe('start');
+    expect(sent({ ...saturdays, salesEnd: 'end' })).toMatchObject({ salesEndAt: '2027-01-02T03:30:00.000Z', moreDates: [{ salesEndAt: '2027-01-09T03:30:00.000Z' }, { salesEndAt: '2027-01-16T03:30:00.000Z' }] });
+  });
+
+  it('say what is wrong with the dates, the end and the doors', () => {
+    expect(wrong({ ...saturdays, until: null, endTime: '06:00', doorsTime: '07:00' })).toEqual({ until: 'Choose the last date.', endTime: 'It ends before it starts. Check the time.', doorsTime: 'Doors have to open before the start.' });
+  });
+
+  it('are kept while another shape is chosen', () => {
+    expect(sent({ ...saturdays, shape: 'one' })).not.toHaveProperty('moreDates');
   });
 });
 

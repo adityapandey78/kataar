@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { cityNamed, type ExplorePlace, indiaDay, type ListingPart, TELLING_DESCRIPTION, weekendOf } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { events, organization, venues } from '@/common/db/schema/index.js';
+import { capacityOf, events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { placeOnShelves } from '@/modules/discover/domain/standing.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
-import { cityKey, listed } from '@/modules/discover/helpers/listed.js';
+import { cityKey, countOfSeries, firstOnSale, listed } from '@/modules/discover/helpers/listed.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import { NEW_MS, ShelvesService } from '@/modules/discover/services/shelves.service.js';
 
@@ -27,16 +27,17 @@ export class StandingService {
       const [event] = await tx
         .select({
           id: events.id,
+          seriesId: events.seriesId,
           orgId: events.orgId,
           name: events.name,
           startsAt: events.startsAt,
-          publishedAt: events.publishedAt,
+          publishedAt: firstOnSale,
           posterId: events.posterId,
           // As the shelves count them
           aboutLength: sql<number>`length(coalesce(${events.description}, ''))`,
           address: venues.address,
           writtenCity: venues.city,
-          capacity: venues.capacity,
+          capacity: capacityOf,
           store: { slug: organization.slug },
         })
         .from(events)
@@ -46,7 +47,7 @@ export class StandingService {
       if (!event) return null;
       const city = event.writtenCity && (cityNamed(event.writtenCity)?.name ?? event.writtenCity);
       const [there] = await tx
-        .select({ events: count() })
+        .select({ events: countOfSeries })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .where(and(listed(now), city ? inArray(cityKey, spellingsOf(city)) : undefined));

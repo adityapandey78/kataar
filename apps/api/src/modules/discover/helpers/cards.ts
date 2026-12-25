@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import type { DiscoveredEvent, PlacesLeft } from '@kataar/shared';
+import type { DiscoveredEvent, OtherDates, PlacesLeft } from '@kataar/shared';
 import { openingAhead } from '@/common/db/event-times.js';
-import { events, organization, posterOf, ticketTypes, venues } from '@/common/db/schema/index.js';
+import { capacityOf, events, organization, posterOf, ticketTypes, venues } from '@/common/db/schema/index.js';
 import type { MediaStorage } from '@/common/storage/media-storage.js';
 
 /** Correlated, so that an event is one row however many prices it has. */
@@ -13,6 +13,7 @@ const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketT
 export const cardColumns = (now: Date) => ({
   id: events.id,
   orgId: events.orgId,
+  seriesId: events.seriesId,
   name: events.name,
   poster: posterOf(events),
   startsAt: events.startsAt,
@@ -24,13 +25,18 @@ export const cardColumns = (now: Date) => ({
   venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
   cheapest: { priceMinor: cheapest, currency },
   store: { name: organization.name, slug: organization.slug },
-  // Every section of the venue is on sale, so the venue's capacity is the event's
-  capacity: venues.capacity,
+  capacity: capacityOf,
 });
 
-type Row = Omit<DiscoveredEvent, 'poster' | 'left'> & { poster: Parameters<MediaStorage['picture']>[0] };
+type Row = Omit<DiscoveredEvent, 'poster' | 'left' | 'series'> & { poster: Parameters<MediaStorage['picture']>[0] };
+
+/** What is counted for a card, and not read with it. */
+export interface Counted {
+  left: PlacesLeft;
+  series: OtherDates | null;
+}
 
 /** Only what a card needs, whatever else was asked for. */
-export const asCard = ({ id, name, poster, startsAt, endsAt, status, category, type, salesOpenAt, venue, cheapest: price, store }: Row, left: PlacesLeft, storage: MediaStorage): DiscoveredEvent => ({
-  id, name, poster: storage.picture(poster), startsAt, endsAt, status, category, type, salesOpenAt, venue, cheapest: price, store, left,
+export const asCard = ({ id, name, poster, startsAt, endsAt, status, category, type, salesOpenAt, venue, cheapest: price, store }: Row, { left, series }: Counted, storage: MediaStorage): DiscoveredEvent => ({
+  id, name, poster: storage.picture(poster), startsAt, endsAt, status, category, type, salesOpenAt, venue, cheapest: price, store, left, series,
 });

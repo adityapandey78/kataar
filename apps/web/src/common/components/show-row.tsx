@@ -2,11 +2,11 @@ import Link from 'next/link';
 import type { ExploreState } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { Rows } from '@/common/components/panel';
-import { BlankPoster, Poster } from '@/common/components/poster';
+import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
 import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
 import { eventDays } from '@/common/helpers/event-days';
-import { formatCount, formatMoney } from '@/common/helpers/format';
+import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { showState } from '@/common/helpers/show-state';
 import type { Show } from '@/common/services/sales';
 
@@ -20,11 +20,14 @@ export function ShowRow({ show, now }: { show: Show; now: string }) {
   return (
     <li>
       <Link href={`/dashboard/shows/${id}`} className={`poster-link row-link ${LINE}`}>
-        <Poster seed={id} name={name} picture={poster} className="aspect-[4/5] w-full" />
+        <PosterPile seed={id} more={show.dates - 1}>
+          <Poster seed={id} name={name} picture={poster} className="aspect-[4/5] w-full" />
+        </PosterPile>
         <span className="min-w-0 max-lg:col-span-2">
           <span className={NAME}>{name}</span>
           <span className="mt-1.5 block leading-snug text-mute">
             {eventDays(show, venue.timezone, now)}
+            {show.dates > 1 && ` and ${plural(show.dates - 1, 'more date')}`}
             <br />
             {venue.name}
           </span>

@@ -8,7 +8,7 @@ const NOW = '2026-12-24T04:00:00.000Z';
 type Event = Results['events'][number];
 const event = (id: string, more: Partial<Event> = {}): Event => ({
   id, name: id, poster: null, startsAt: '2026-12-26T13:30:00.000Z', endsAt: null, status: 'on_sale', category: 'music', type: null, salesOpenAt: null,
-  venue: { name: 'Hall', city: 'Pune', timezone: 'Asia/Kolkata' }, cheapest: { priceMinor: 0, currency: 'INR' }, left: 'many', store: { name: 'Store', slug: 'store' }, ...more,
+  venue: { name: 'Hall', city: 'Pune', timezone: 'Asia/Kolkata' }, cheapest: { priceMinor: 0, currency: 'INR' }, left: 'many', series: null, store: { name: 'Store', slug: 'store' }, ...more,
 });
 const page = (ids: string, days: Results['days'], nextCursor: string | null = null): Results => ({ events: [...ids].map((id) => event(id)), days, counts: null, nextCursor, now: NOW });
 const ids = (groups: DayGroup[]) => groups.map(({ day, events, all }) => [day, events.map(({ id }) => id).join(''), all]);

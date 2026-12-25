@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertGuessFits, assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, classify, type EventTimes, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertGuessFits, assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, classify, type EventTimes, limited, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -201,5 +201,26 @@ describe('an end that software has guessed', () => {
 
   it('is nothing without an end', () => {
     expect(guessed(null)).not.toThrow();
+  });
+});
+
+describe('fewer places than the venue has', () => {
+  const sections = [
+    { id: 'stalls', kind: 'reserved' as const, capacity: 100 },
+    { id: 'floor', kind: 'general_admission' as const, capacity: 300 },
+    { id: 'balcony', kind: 'general_admission' as const, capacity: 50 },
+  ];
+
+  it('add up to what the event sells, and none at all is the whole venue', () => {
+    expect(limited(sections, [{ sectionId: 'floor', places: 20 }])).toEqual({ limits: [{ sectionId: 'floor', places: 20 }], capacity: 170 });
+    expect(limited(sections, [])).toEqual({ limits: [], capacity: null });
+    expect(limited(sections, [{ sectionId: 'floor', places: 300 }])).toEqual({ limits: [], capacity: null });
+  });
+
+  it('are of standing sections of this venue, each once', () => {
+    expect(errorCode(() => limited(sections, [{ sectionId: 'stalls', places: 20 }]))).toBe('event.limit_not_standing');
+    expect(errorCode(() => limited(sections, [{ sectionId: 'floor', places: 301 }]))).toBe('event.limit_too_high');
+    expect(errorCode(() => limited(sections, [{ sectionId: 'elsewhere', places: 1 }]))).toBe('event.unknown_section');
+    expect(errorCode(() => limited(sections, [{ sectionId: 'floor', places: 1 }, { sectionId: 'floor', places: 2 }]))).toBe('event.section_limited_twice');
   });
 });

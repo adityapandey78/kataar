@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventDays, largeDate, nightOf, wasWhen, whenLines } from '@/common/helpers/event-days';
+import { cardDays, eventDays, largeDate, nightOf, wasWhen, whenLines } from '@/common/helpers/event-days';
 
 const zone = 'Asia/Kolkata';
 const now = '2026-12-24T06:30:00.000Z';
@@ -57,4 +57,24 @@ it('names the night of an event that begins after midnight', () => {
   expect(nightOf(at('2027-01-01T04:59'), zone)).not.toBeNull();
   expect(nightOf(at('2027-01-01T05:00'), zone)).toBeNull();
   expect(nightOf(at('2027-01-01T23:59'), zone)).toBeNull();
+});
+
+describe('when a series is, on a card', () => {
+  const card = (dates: number, times: number, startsAt = '2027-01-02T19:30', endsAt: string | null = null) => ({ ...event(startsAt, endsAt), venue: { timezone: zone }, series: { id: 'trek', dates, times } });
+  it.each([
+    ['more dates, whose times are on its page', card(11, 0), 'Sat 2 Jan and 11 more dates'],
+    ['one more', card(1, 3), 'Sat 2 Jan and 1 more date'],
+    ['all left on one day', card(0, 2), 'Sat 2 Jan, 7:30 pm and 2 more times'],
+    ['one more time', card(0, 1), 'Sat 2 Jan, 7:30 pm and 1 more time'],
+    ['one date left', card(0, 0), 'Sat 2 Jan, 7:30 pm'],
+    ['weekends', card(3, 0, '2027-01-02T08:00', '2027-01-03T18:00'), 'Sat 2 to Sun 3 Jan and 3 more dates'],
+    ['no series', { ...card(0, 0), series: null }, 'Sat 2 Jan, 7:30 pm'],
+  ])('%s', (_case, listed, words) => {
+    expect(cardDays(listed, now)).toBe(words);
+  });
+
+  it('beside its day says the time, and how many more', () => {
+    expect(cardDays(card(10, 0, '2027-01-02T04:30'), now, { dayIsSaid: true })).toBe('4:30 am and 10 more dates');
+    expect(cardDays(card(0, 2), now, { dayIsSaid: true })).toBe('7:30 pm and 2 more times');
+  });
 });

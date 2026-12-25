@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, limitWords, minorToPrice, openingErrors, pricesBack, priceToMinor, reachable, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, leftForPass, limitWords, minorToPrice, openingErrors, passOf, pricesBack, priceToMinor, reachable, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
 import { startOf } from '@/modules/shows/helpers/form-times';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
@@ -35,6 +35,9 @@ const savedAs = (body: EventBody): Setup => ({
   salesEndAt: body.salesEndAt ?? null,
   maxTicketsPerPerson: body.maxTicketsPerPerson ?? null,
   id: 'e',
+  seriesId: null,
+  isPass: false,
+  sectionLimits: body.sectionLimits,
   status: 'draft',
   onExplore: body.onExplore ?? true,
   explore: { state: 'shown', reason: null },
@@ -223,6 +226,7 @@ describe('what the API is sent', () => {
       maxTicketsPerPerson: 10,
       waitingRoom: false,
       onExplore: true,
+      sectionLimits: [],
       ticketTypes: [
         { name: 'Floor', priceMinor: 180_000, currency: 'INR', sectionIds: ['a'] },
         { name: 'Sides', priceMinor: 90_050, currency: 'INR', sectionIds: ['b', 'c'] },
@@ -253,5 +257,48 @@ describe('what the API is sent', () => {
     const body = toBody({ ...form, poster: PICTURE, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true, maxPerPerson: 20, onExplore: false }, there);
     expect(body).toMatchObject({ posterId: 'p', salesOpenAt, waitingRoom: true, maxTicketsPerPerson: 20, onExplore: false });
     expect(toBody(fromSetup(savedAs(body), there), there)).toEqual(body);
+  });
+});
+
+describe('fewer places than a standing section has', () => {
+  const fewer = { ...form, places: { a: '150', b: '100', c: ' ' } };
+
+  it('are sold, counted and sent, and all of them when nothing or everything is typed', () => {
+    expect(ticketTypes(fewer, venue).map(({ sections }) => sections.map(({ capacity }) => capacity))).toEqual([[150], [100, 50]]);
+    expect(toBody(fewer, venue).sectionLimits).toEqual([{ sectionId: 'a', places: 150 }]);
+    expect(fromSetup(savedAs(toBody(fewer, venue)), venue).places).toEqual({ a: '150' });
+  });
+
+  it('are a number from one to what the section has', () => {
+    const wrong = (places: string) => errorsIn('tickets', { ...form, places: { a: places } }, venue, now);
+    for (const places of ['0', '201', 'many']) expect(wrong(places)).toEqual({ 'places:a': 'Type a number from 1 to 200.' });
+    for (const places of ['', '1', '200']) expect(wrong(places)).toEqual({});
+  });
+
+  it('are not for seats, which have rows and numbers', () => {
+    const seated = { ...venue, sections: [{ ...venue.sections[0]!, kind: 'reserved' as const }, ...venue.sections.slice(1)] };
+    expect(toBody(fewer, seated).sectionLimits).toEqual([]);
+  });
+});
+
+describe('a series', () => {
+  it('is sent as the first date with the others behind it, and one date without any', () => {
+    const series: EventForm = { ...form, shape: 'series', date: '2027-01-02', time: '06:00', weekdays: [5], until: '2027-01-16' };
+    expect(errorsIn('details', series, venue, now)).toEqual({});
+    expect(toBody(series, venue)).toMatchObject({ startsAt: '2027-01-02T00:30:00.000Z', moreDates: [{ startsAt: '2027-01-09T00:30:00.000Z' }, { startsAt: '2027-01-16T00:30:00.000Z' }] });
+    expect(toBody(form, venue)).not.toHaveProperty('moreDates');
+  });
+
+  it('has a pass that begins with the first date, ends with the last and has no price yet', () => {
+    const date = savedAs(toBody({ ...form, places: { a: '150', b: '80', c: '49' } }, venue));
+    const dates = [{ startsAt: '2027-01-10T14:00:00.000Z', endsAt: '2027-01-10T17:00:00.000Z' }, { startsAt: '2027-01-19T14:00:00.000Z', endsAt: '2027-01-19T19:30:00.000Z' }];
+    const pass = passOf(date, venue, dates);
+    expect(pass).toMatchObject({ name: 'Season pass: Trial', shape: 'days', date: '2027-01-10', time: '19:30', lastDay: '2027-01-19', endTime: '01:00', places: { a: '50', b: '20', c: '1' }, onExplore: false, type: 'stand-up' });
+    expect(Object.values(pass.tickets).map(({ price }) => price)).toEqual(['', '', '']);
+  });
+
+  it('has no pass where the dates sell every place of a section', () => {
+    expect(leftForPass(savedAs(toBody({ ...form, places: { a: '150', b: '80' } }, venue)), venue)).toBeNull();
+    expect(leftForPass(savedAs(toBody(form, venue)), venue)).toBeNull();
   });
 });

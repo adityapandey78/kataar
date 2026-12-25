@@ -23,7 +23,19 @@ export interface EventSummary {
   venue: { name: string; city: string | null; timezone: string };
 }
 
+/** What else one could go to in the series of a card. All zero for its last date. */
+export interface OtherDates {
+  /** Of the series. */
+  id: string;
+  /** Other days on which there are places, or once nothing is left, other days at all. */
+  dates: number;
+  /** Other times of the same day, only when there is no other day. */
+  times: number;
+}
+
 export interface ListedEvent extends EventSummary {
+  /** Null: it is no part of a series. A list has one card for all dates of one. */
+  series: OtherDates | null;
   cheapest: { priceMinor: number; currency: string };
   /** A word and not a number: it may be half a minute old, and how much was sold is the organizer's business. */
   left: PlacesLeft;
@@ -34,6 +46,26 @@ export interface StoreHome {
   slug: string;
   events: ListedEvent[];
   /** What runs already is written differently, and a page drawn on our server must say the same in the browser. */
+  now: Date;
+}
+
+/** One date of a series, to choose from. */
+export interface SeriesDate {
+  id: string;
+  startsAt: Date;
+  endsAt: Date | null;
+  status: PublicEventStatus;
+  /** Null once sales are open. */
+  salesOpenAt: Date | null;
+  left: PlacesLeft;
+}
+
+/** The dates of a series that are still to come, the next one first. */
+export interface SeriesDates {
+  id: string;
+  dates: SeriesDate[];
+  /** Tickets for all of them at once. */
+  passes: (SeriesDate & { name: string; cheapest: ListedEvent['cheapest'] })[];
   now: Date;
 }
 
@@ -51,6 +83,10 @@ export interface EventSection {
 }
 
 export interface EventDetails extends EventSummary {
+  /** Null: it stands alone. */
+  seriesId: string | null;
+  /** A ticket for all dates of its series. */
+  isPass: boolean;
   /** Kataar has stopped its sales, for whatever reason: strangers are not told. It is `closed` too. */
   stopped: boolean;
   /** When people may come in. */

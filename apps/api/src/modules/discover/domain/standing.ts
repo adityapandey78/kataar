@@ -2,13 +2,15 @@ import { EVENTS_FOR_CHOICE, EVENTS_FOR_SHELF, EVENTS_FOR_TOOLS, type ListingPart
 
 interface Listed {
   id: string;
+  /** Whichever of its dates stands there. */
+  series: { id: string } | null;
   name: string;
   startsAt: Date;
   store: { slug: string };
 }
 
 interface Seen {
-  event: Listed;
+  event: Omit<Listed, 'series'> & { seriesId: string | null };
   /** Begins on the weekend that the shelf is about. */
   isOfWeekend: boolean;
   /** Went on sale lately enough for "New on Kataar". */
@@ -24,7 +26,7 @@ interface Seen {
 /** Where an event stands at the top of its city's page, or why it does not. By what is on the shelves (`onShelf`), so that this can never say something else than the page. */
 export function placeOnShelves({ event, isOfWeekend, isNew, hasPlaces, missing, eventsThere, shelves }: Seen): ShelfPlace | null {
   for (const name of ['weekend', 'fresh'] as const) {
-    if (shelves[name].some(({ id }) => id === event.id)) return { shelf: name, miss: null };
+    if (shelves[name].some(({ id, series }) => id === event.id || (series !== null && series.id === event.seriesId))) return { shelf: name, miss: null };
   }
   const shelf = shelfFor({ isOfWeekend, isNew });
   return shelf && { shelf, miss: whyNot() };
