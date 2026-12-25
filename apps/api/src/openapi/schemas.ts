@@ -6,7 +6,7 @@ import {
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS, type Performer, type Sponsor,
   GREETING_STATES, type Greeting, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MAX_VIDEO_WORDS, type NewGreeting, type NewVideo, type ShownVideo, type Video, VIDEO_PROBLEMS, VIDEO_TYPES, type VideoFile,
 } from '@kataar/shared';
-import { AddDatesDto, ChangeBatchesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { AddDatesDto, ChangeBatchesDto, ChangedBatchDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { type BatchDto, CreateEventDto, type EventDateDto, type SectionLimitDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleDto, type PerformerDto, type SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
@@ -133,18 +133,17 @@ const sponsorsRequest = about(
   list(object<SponsorDto>({ ...personFields, link: optional(orNull(about(short(MAX_WEB_ADDRESS), 'Their page, with https://.'))) }), { maxItems: MAX_SPONSORS }),
   'Who pays for it. They stand at the end of the page.',
 );
-const batches = about(
-  list(
-    object<BatchDto>({
-      name: about(short(MAX_TICKET_NAME), 'Buyers see it, such as Early bird.'),
-      priceMinor: about(money, 'Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type.'),
-      opensAt: optional(about(orNull(moment), 'Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it.')),
-      endsAt: optional(about(orNull(moment), 'Every batch but the last has an end, a `quantity` or both. The last one sells the rest.')),
-      quantity: optional(about(orNull(between(1, MAX_VENUE_CAPACITY)), 'How many tickets there are at this price. All batches together: fewer than the type has places.')),
-    }),
-    { maxItems: MAX_BATCHES },
-  ),
-  'Tickets that go on sale one batch after the other. Left out: all at one price.',
+const batchFields = {
+  name: about(short(MAX_TICKET_NAME), 'Buyers see it, such as Early bird.'),
+  priceMinor: about(money, 'Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type.'),
+  opensAt: optional(about(orNull(moment), 'Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it.')),
+  endsAt: optional(about(orNull(moment), 'Every batch but the last has an end, a `quantity` or both. The last one sells the rest.')),
+  quantity: optional(about(orNull(between(1, MAX_VENUE_CAPACITY)), 'How many tickets there are at this price. All batches together: fewer than the type has places.')),
+};
+const batches = about(list(object<BatchDto>(batchFields), { maxItems: MAX_BATCHES }), 'Tickets that go on sale one batch after the other. Left out: all at one price.');
+const changedBatches = about(
+  list(object<ChangedBatchDto>({ ...batchFields, endsNow: optional(about(yesNo, 'Ends a batch that is on sale at this moment, whatever `endsAt` says. Whoever is paying keeps its price.')) }), { maxItems: MAX_BATCHES }),
+  'All batches of the ticket, in the order they sell. What of each can change is its `mayChange` in the figures of the event.',
 );
 const eventFields = {
   venueId: id,
@@ -223,7 +222,7 @@ export const newOpening = {
 };
 export const newBatches = {
   dto: ChangeBatchesDto,
-  schema: object<ChangeBatchesDto>({ ticketType: about(short(MAX_TICKET_NAME), 'The name of the ticket. It has to have batches already.'), batches, version: optional(version) }),
+  schema: object<ChangeBatchesDto>({ ticketType: about(short(MAX_TICKET_NAME), 'The name of the ticket. It has to have batches already.'), batches: changedBatches, version: optional(version) }),
 };
 export const newHold = {
   dto: PlaceHoldDto,
@@ -442,7 +441,7 @@ export const eventSales = object<ShowSales>({
         id, ticketTypeId: id, ticketType: text, name: text, priceMinor: money, currency, opensAt: orNull(time), endsAt: orNull(time), quantity: orNull(whole), soldOut: yesNo,
         sold: about(whole, 'Also those that were refunded: nobody else can have them at this price.'),
         held: whole,
-        mayChange: about(oneOf(BATCH_CHANGES), 'On an event that is on sale. nothing: buyers can have it online or have it, or it has ended. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any.'),
+        mayChange: about(oneOf(BATCH_CHANGES), 'On an event that is on sale. nothing: it is over, or it is the last one and on sale. quantity_and_end: buyers can have it now or already do, so its name, price and opening stay. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any.'),
       }),
     ),
     'In the order they sell. None for a ticket with one price.',

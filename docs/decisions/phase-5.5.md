@@ -93,8 +93,10 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Between two batches** nothing is sold online, and the page says when it goes on: "The next 500 tickets open on Friday at 10:00." With a waiting room, that opening is one like the first, with a draw of its own.
 - **The last batch** has no number and no end: it takes the rest, and its price is the type's.
 - **Alternatives:** a ticket type for each batch, which would mean pricing the seat map again in the middle of a sale. A list in JSON, on which the database cannot guard a number.
-- **A price never falls from one batch to the next,** and buyers see the list before sales open. Nobody can end a batch by hand or type "sold out": both come from the count.
-- **On sale already:** a batch that has not opened online can still be changed or added, one that has opened cannot. Once the door has sold tickets of one that has not opened, only its times can change.
+- **A price never falls from one batch to the next,** and buyers see the list before sales open. Nobody can type "sold out": that comes from the count.
+- **On sale already (owner, 2026-12-26):** a batch that has not opened online can still be changed or added. Of one that buyers can have now, the number of tickets and the end can change, and it can end at once. Its name, price and opening stay,
+  because buyers know them. Once a batch is over, nothing of it changes. When the door has sold tickets of one that has not opened, only its times can change. Until this day nothing of an open batch could change, which left an organizer
+  with no way to cut an early bird short or add to it.
 - **As built (2026-12-25):**
   - **Rules** (`catalog/domain/batches.ts`): at most ten batches for a ticket. Every one but the last has an end, a number or both. The numbers together are fewer than the places, or nobody would ever see the last price. What a batch did not sell
     stays on sale with the ones after it, and their numbers do not grow. They are checked again when a draft goes on sale, against that moment: an early bird that is over by then is refused (422 `batch.ends_before_sales`), and with it a date that
@@ -112,7 +114,12 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - **The door sells on:** the box office (O6 in `phase-6.5.md`), and software of the organizer that names no buyer, sell before sales open and between two batches too, at the price of the first batch that is not over, and out of its number.
     Somebody is standing there, and the price is one they can read on the page. The page at the door sends the total it shows as well, so whoever sells is told before a ticket costs more than they have said.
   - **While on sale:** `PUT /v1/events/:id/batches` takes all batches of one ticket. What of each can still change is worked out in one place (`changesOf` in `inventory/domain/batches.ts`), and the figures say it too (`mayChange`):
-    - **`nothing`:** buyers can have it online now, or a buyer holds or has bought tickets of it, or it has ended. It goes back as it is, or the answer is 409 `batch.already_open`. Only the clock and the count of those before it open a batch, never the door.
+    - **`quantity_and_end`:** buyers can have it online now, or a buyer holds or has bought tickets of it. Only the clock and the count of those before it open a batch, never the door. Another name, price or opening is 409 `batch.already_open`.
+      - **Its number** goes up or down, never below what is sold or being paid for (409 `batch.fewer_than_taken`, with that count). With exactly that many it is full and the next one opens. The counters are changed under the locks that a hold takes, so nobody
+        who has a ticket loses it, and no more are sold than the new number. A batch without a number gets none, and one that has a number keeps having one.
+      - **Its end** goes sooner or later. `endsNow` ends it at this moment by the clock of the API. An end that has passed is refused (422 `batch.end_has_passed`), so a wrong day in a form does not end a sale. Whoever is paying keeps their price.
+      - **An end that nobody changes is not looked at.** After a move it may be behind the end of sales, and that is no reason to refuse another number.
+    - **`nothing`:** it is over, by its end or because its tickets are gone, or it is the last one and on sale. It goes back as it is, or the answer is 409 `batch.already_open`. More tickets for one that is gone would bring its price back after a dearer one has sold.
       - **What a buyer has stays for good,** also when a held ticket of the batch before comes back and that one is on sale again, or when a group skipped a batch that had too few left for them. If nobody has any of it by then, it can change like every other that is still to come.
       - **What has ended stays over.** A later end would bring its price back after a dearer one has sold. Whoever wants to go on at that price puts a new batch before the last one.
     - **`times`:** none of that, but somebody has tickets of it from the door, or it stands before a batch that has to stay. Its name, price, number and place in the list stay (409 `batch.already_sold`). When it opens and ends can change. A hold that was let go

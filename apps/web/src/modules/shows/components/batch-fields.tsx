@@ -51,7 +51,7 @@ export function BatchFields({ label, rows, lastPrice, errors, leaveField, onChan
                 row={row}
                 before={rows[index - 1]}
                 isLast={index === rows.length - 1}
-                onlyTimes={changes[index] === 'times'}
+                mayChange={changes[index] ?? 'all'}
                 lastPrice={lastPrice}
                 errors={errors}
                 latest={latest}
@@ -59,7 +59,7 @@ export function BatchFields({ label, rows, lastPrice, errors, leaveField, onChan
                 onChange={(part) => set(row.key, part)}
                 leaveField={(field) => leaveField(`${row.key}.${field}`)}
                 // One batch before the last is the least: without it there is one price
-                onRemove={rows.length > 2 && index < rows.length - 1 && changes[index] !== 'times' ? () => remove(row.key) : undefined}
+                onRemove={rows.length > 2 && index < rows.length - 1 && (changes[index] ?? 'all') === 'all' ? () => remove(row.key) : undefined}
               />
             </li>
           ),
@@ -80,8 +80,8 @@ interface RowProps extends Pick<BatchFieldsProps, 'lastPrice' | 'latest' | 'hour
   /** Undefined for the first one. */
   before: BatchRow | undefined;
   isLast: boolean;
-  /** Somebody has tickets of it: its name, price and number are read, not typed. */
-  onlyTimes: boolean;
+  /** Of one that somebody has tickets of, the name and the price are read, not typed. */
+  mayChange: BatchChange;
   /** Of all rows. */
   errors: Record<string, string>;
   onChange(part: Partial<BatchRow>): void;
@@ -90,21 +90,25 @@ interface RowProps extends Pick<BatchFieldsProps, 'lastPrice' | 'latest' | 'hour
   onRemove?(): void;
 }
 
-function BatchRowFields({ row, before, isLast, onlyTimes, lastPrice, errors, latest, hourCycle, onChange, leaveField, onRemove }: RowProps) {
+function BatchRowFields({ row, before, isLast, mayChange, lastPrice, errors, latest, hourCycle, onChange, leaveField, onRemove }: RowProps) {
   const error = (field: string) => errors[`${row.key}.${field}`];
   const name = row.name.trim() || 'this batch';
   const priceMinor = priceToMinor(isLast ? lastPrice : row.price);
   const price = priceMinor === null ? 'As above' : formatPrice(priceMinor, CURRENCY);
+  // One on sale keeps selling by number, or by its end alone
+  const [hadNumber] = useState(row.quantity !== '');
   // The first one opens with the sales, and only software sets another time. Its switch stays, or turning it off would take it away under somebody's finger
+  const isOnSale = mayChange === 'quantity_and_end';
+  const typesNumber = mayChange === 'all' || (isOnSale && hadNumber);
   const [everLater, setEverLater] = useState(row.opensLater);
   if (row.opensLater && !everLater) setEverLater(true);
   return (
     <fieldset aria-label={row.name.trim() || 'New batch'} className="grid gap-4">
-      {onlyTimes ? (
+      {mayChange !== 'all' ? (
         <div className="flex items-baseline justify-between gap-5">
           <p className="min-w-0">
             <span className="block font-bold break-words">{row.name}</span>
-            {row.quantity && <span className="figures block text-[0.9375rem] text-mute">{plural(Number(row.quantity), 'ticket')}</span>}
+            {!isOnSale && row.quantity && <span className="figures block text-[0.9375rem] text-mute">{plural(Number(row.quantity), 'ticket')}</span>}
           </p>
           <p className="figures shrink-0 text-lg font-bold">{price}</p>
         </div>
@@ -121,7 +125,7 @@ function BatchRowFields({ row, before, isLast, onlyTimes, lastPrice, errors, lat
           )}
         </div>
       )}
-      {(before || everLater) && (
+      {!isOnSale && (before || everLater) && (
         <div>
           <Switch on={row.opensLater} onChange={(opensLater) => onChange({ opensLater })}>
             Opens at a set time
@@ -137,19 +141,25 @@ function BatchRowFields({ row, before, isLast, onlyTimes, lastPrice, errors, lat
         <p className="text-[0.9375rem] leading-snug text-mute">The last batch sells what is left, at the price of the ticket, until online sales end.</p>
       ) : (
         <>
-          {!onlyTimes && (
+          {typesNumber && (
             <div className="max-w-56">
-              <Field label="Tickets" hint="Empty: no limit until it ends." value={row.quantity} inputMode="numeric" autoComplete="off" className="figures" error={error('quantity')} onChange={(event) => onChange({ quantity: event.target.value })} onBlur={() => leaveField('quantity')} />
+              <Field label="Tickets" hint={isOnSale ? 'With as many as are sold already, it is over.' : 'Empty: no limit until it ends.'} value={row.quantity} inputMode="numeric" autoComplete="off" className="figures" error={error('quantity')} onChange={(event) => onChange({ quantity: event.target.value })} onBlur={() => leaveField('quantity')} />
             </div>
           )}
           <div>
+            {isOnSale && (
+              <Switch on={row.endsNow ?? false} onChange={(endsNow) => onChange({ endsNow })}>
+                End it now
+              </Switch>
+            )}
+            {row.endsNow && <p className="text-[0.9375rem] text-mute">It is over as soon as you save. Whoever is paying at that moment keeps this price.</p>}
             {/* One whose number stays empty needs its end, or the next one never opens */}
-            {!(onlyTimes && !row.quantity) && (
+            {!row.endsNow && (mayChange === 'all' || hadNumber) && (
               <Switch on={row.ends} onChange={(ends) => onChange({ ends })}>
                 Ends at a set time
               </Switch>
             )}
-            {row.ends && <Moment day="Last day" time="Ends at" of="ends" {...{ row, error, latest, hourCycle, onChange, leaveField }} />}
+            {!row.endsNow && row.ends && <Moment day="Last day" time="Ends at" of="ends" {...{ row, error, latest, hourCycle, onChange, leaveField }} />}
           </div>
         </>
       )}

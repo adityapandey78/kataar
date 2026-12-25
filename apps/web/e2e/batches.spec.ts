@@ -143,13 +143,13 @@ test('a batch that is taken away in the form while its turn comes stays, and so 
   await expect(third!).toBeVisible();
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('alert').getByText('Second release has opened or ended meanwhile. Press Cancel to see the batches as they are now, then change them again.').first()).toBeVisible();
+  await expect(page.getByRole('alert').getByText('Second release is on sale by now, so only its number of tickets and its end can change. Press Cancel to see the batches as they are now, then change them again.').first()).toBeVisible();
   expect(await batchesOf(show)).toEqual(before);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await change.click();
   await expect(third!).toBeVisible();
-  await expect(second!).toHaveCount(0);
-  await expect(page.getByText('Early bird and Second release have opened or ended, and stay as buyers know them.')).toBeVisible();
+  await expect(second!.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
+  await expect(page.getByText('Early bird has opened or ended, and stays as buyers know it.')).toBeVisible();
 });
 
 test('a price that is typed for a batch while its turn comes is not said to be saved', async ({ page }) => {
@@ -160,7 +160,7 @@ test('a price that is typed for a batch while its turn comes is not said to be s
   await price.fill('3000');
   await earlyOnesGo(page, show, 2);
   await expect(price).toHaveValue('3000');
-  const why = page.getByRole('alert').getByText(/Regular has opened or ended meanwhile\./).first();
+  const why = page.getByRole('alert').getByText(/Early bird and Regular have opened or ended meanwhile\./).first();
   for (const typed of ['3000', '']) {
     await price.fill(typed);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -168,6 +168,37 @@ test('a price that is typed for a batch while its turn comes is not said to be s
   }
   await expect(page.locator('.toast')).toContainText('Not saved: the batches of');
   expect(await batchesOf(show)).toEqual(['Early bird 150000', 'Regular 250000']);
+});
+
+test('an organizer gives a batch that is on sale another number, and ends it, while buyers keep what they have', async ({ page }) => {
+  const show = await showOnSale({ batches: [{ ...EARLY, quantity: 9 }, REGULAR] });
+  await takeSeats(show, 0, 2);
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  const early = page.getByRole('list', { name: 'Batches of Stalls' }).getByRole('listitem').first();
+  const change = page.getByRole('button', { name: 'Change the batches of Stalls' });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const row = page.getByRole('group', { name: 'Early bird' });
+  const tickets = row.getByRole('textbox', { name: 'Tickets' });
+
+  await change.click();
+  await expect(page.getByText('Early bird is on sale. The number of tickets and the end can change. The name and the price stay, because buyers know them.')).toBeVisible();
+  await expect(row.getByRole('textbox')).toHaveCount(1);
+  await tickets.fill('1');
+  await save.click();
+  await expect(page.getByText('2 are sold or being paid for, so it cannot have fewer.')).toBeVisible();
+  await tickets.fill('4');
+  await fitsOnAPhone(page);
+  await save.click();
+  await expect(page.locator('.toast')).toContainText('Saved: the batches of');
+  await expect(early).toHaveText(/On sale now, 4 tickets.*0 of 4 sold, 2 being paid for/);
+
+  await change.click();
+  await row.getByRole('switch', { name: 'End it now' }).check();
+  await expect(row.getByText('It is over as soon as you save. Whoever is paying at that moment keeps this price.')).toBeVisible();
+  await expect(row.getByRole('switch', { name: 'Ends at a set time' })).toHaveCount(0);
+  await save.click();
+  await expect(early).toHaveText(/Over/);
+  await expect(page.getByRole('list', { name: 'Batches of Stalls' }).getByRole('listitem').nth(1)).toHaveText(/On sale now/);
 });
 
 test('an early bird that the door has sold before sales open keeps its price, and its end can still change', async ({ page }) => {
@@ -240,8 +271,7 @@ test('an organizer sells in batches, reads what each has sold, and changes one t
   const batches = page.getByRole('list', { name: 'Batches of Stalls' });
   await expect(batches.getByRole('listitem').first()).toHaveText(/Early bird.*On sale now, 5 tickets.*0 of 5 sold, 2 being paid for.*₹1,500/);
   await page.getByRole('button', { name: 'Change the batches of Stalls' }).click();
-  await expect(page.getByText('Early bird has opened or ended, and stays as buyers know it.')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Early bird' })).toHaveCount(0);
+  await expect(page.getByText(/^Early bird is on sale\./)).toBeVisible();
   await page.getByRole('group', { name: 'Second release' }).getByRole('textbox', { name: 'Tickets' }).fill('8');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('Saved: the batches of Batched');

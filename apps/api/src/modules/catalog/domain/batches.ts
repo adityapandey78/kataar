@@ -1,4 +1,4 @@
-import { type BatchChange, salesEndOf, type TicketBatch } from '@kataar/shared';
+import { type BatchChange, hasOpenedOnline, salesEndOf, type TicketBatch } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { EventTimes, SectionLimit } from '@/modules/catalog/domain/event-rules.js';
 
@@ -24,7 +24,7 @@ export function validateBatches(type: { name: string; priceMinor: number }, batc
     const mayChange = changes[index] ?? 'all';
     if (mayChange === 'nothing') continue;
     // One with a number can sell out long before its end. And the times of one that is on sale may not stand in the way of one that has only its own left to change
-    const ahead = batches.slice(0, index).filter(({ quantity }, before) => changes[before] !== 'nothing' || (quantity === null && mayChange === 'all'));
+    const ahead = batches.slice(0, index).filter(({ quantity }, before) => !hasOpenedOnline(changes[before] ?? 'all') || (quantity === null && mayChange === 'all'));
     assertInTime(batch, ahead);
     if (endsBeforeSales(batch, sales)) throw new DomainError('batch.ends_before_sales', `"${name}" of "${type.name}" ends before sales open, so nobody could buy it. Give it a later end first.`, { batch: name, ticketType: type.name });
     if (isAfter(batch, sales.endsAt)) throw new DomainError('batch.after_sales', `"${name}" goes on after online sales have ended. Choose earlier times.`, { batch: name, ticketType: type.name });
@@ -55,10 +55,17 @@ export function assertBatchesFollow(unopened: (Pick<TicketBatch, 'name' | 'opens
   throw new DomainError('batch.cannot_follow', `Online sales would end before the batch "${name}" of ${tickets} has opened or ended. Change that batch first, or choose a later date.`, { batch: name, ticketType, isPass });
 }
 
-/** Of an event on sale: one that is over at once would only be there to be read. */
-export function assertStillToOpen(batches: TicketBatch[], now: Date): void {
-  const over = batches.find(({ endsAt }) => endsAt && endsAt <= now);
-  if (over) throw new DomainError('batch.over_before_it_opens', `"${over.name}" would be over before it opens. Choose a later end.`, { batch: over.name });
+/** The batches of an event on sale end after this moment. Only one that buyers can have now may end at once, and only when somebody says so. */
+export function assertEndsToCome(batches: TicketBatch[], { changes, endNow, now }: { changes: BatchChange[]; endNow: boolean[]; now: Date }): void {
+  for (const [index, { name, endsAt }] of batches.entries()) {
+    const change = changes[index]!;
+    const endsNow = endNow[index]!;
+    const isOnSale = change === 'quantity_and_end';
+    if (endsNow && !isOnSale) throw new DomainError('batch.not_on_sale', `"${name}" is not on sale, so it cannot end now.`, { batch: name });
+    if (endsNow || change === 'nothing' || endsAt === null || endsAt > now) continue;
+    if (isOnSale) throw new DomainError('batch.end_has_passed', `The new end of "${name}" has passed already. Choose a later one, or end it now.`, { batch: name });
+    throw new DomainError('batch.over_before_it_opens', `"${name}" would be over before it opens. Choose a later end.`, { batch: name });
+  }
 }
 
 /** Something is left for the last batch, or nobody ever sees its price. `limits`: the sections that sell fewer places than they have. */

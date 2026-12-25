@@ -5,6 +5,7 @@ import { moment } from '@/common/db/event-times.js';
 import { batchBuckets, ticketBatches } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { assertBuyersCanHave, type Batch, type OverBatch } from '@/modules/inventory/domain/batches.js';
+import { resizeBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { pricesChanged } from '@/modules/inventory/repositories/batches.js';
 
 // Counts the tickets of batches with a number. Every transaction locks in the same order: ticket types by id, their batches in the order they sell,
@@ -76,6 +77,26 @@ async function countAgain(tx: Tx, batchId: string, now: Date): Promise<void> {
     .update(ticketBatches)
     .set({ fullAt: sql`case when exists (select 1 from batch_buckets where batch_id = ${batchId} and ${FREE} > 0) then null else coalesce(${ticketBatches.fullAt}, ${moment(now)}) end` })
     .where(eq(ticketBatches.id, batchId));
+}
+
+/** Gives a batch another number of tickets, never fewer than are sold or held. With exactly that many it is full, and the next one opens. */
+export async function resizeBatch(tx: Tx, batch: { id: string; orgId: string; eventId: string; name: string }, quantity: number, now: Date): Promise<void> {
+  const ofBatch = eq(batchBuckets.batchId, batch.id);
+  const buckets = await tx.select().from(batchBuckets).where(ofBatch).orderBy(batchBuckets.id).for('update');
+  const takenPerBucket = buckets.map(({ held, sold }) => held + sold);
+  const taken = takenPerBucket.reduce((total, count) => total + count, 0);
+  if (quantity < taken) {
+    throw new ConflictError('batch.fewer_than_taken', `${taken} tickets of "${batch.name}" are sold or being paid for, so it cannot have fewer.`, { batch: batch.name, taken });
+  }
+
+  const { orgId, eventId, id: batchId } = batch;
+  for (const [index, capacity] of resizeBuckets(takenPerBucket, quantity).entries()) {
+    const bucket = buckets[index];
+    if (!bucket) await tx.insert(batchBuckets).values({ orgId, eventId, batchId, capacity });
+    else if (bucket.capacity !== capacity) await tx.update(batchBuckets).set({ capacity }).where(eq(batchBuckets.id, bucket.id));
+  }
+  await tx.update(ticketBatches).set({ quantity }).where(eq(ticketBatches.id, batchId));
+  await countAgain(tx, batchId, now);
 }
 
 /** What these holds have of batches with a number is sold, or goes back on sale. Once: they do not hold it any more after that. */

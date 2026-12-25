@@ -6,7 +6,7 @@ import { ticketTypes } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { assertFewerThanPlaces, assertStillToOpen, validateBatches } from '@/modules/catalog/domain/batches.js';
+import { assertEndsToCome, assertFewerThanPlaces, validateBatches } from '@/modules/catalog/domain/batches.js';
 import { assertPublished, assertUnchanged } from '@/modules/catalog/domain/event-rules.js';
 import type { ChangeBatchesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { BatchDto } from '@/modules/catalog/dto/create-event.dto.js';
@@ -33,8 +33,6 @@ export class BatchesService {
   async change(principal: Principal, eventId: string, input: ChangeBatchesDto): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
     const { orgId } = principal;
-    const batches = batchesFrom(input.batches);
-    const { priceMinor } = batches.at(-1)!;
     // Or a hold that ran out would still count as somebody with tickets
     await this.holds.reclaimAllExpiredHolds(orgId, eventId);
     const { setup } = await this.setups.each(principal, eventId, undefined, async (tx, event) => {
@@ -45,13 +43,14 @@ export class BatchesService {
       if (type.batches.length === 0) throw new DomainError('batch.one_price', `"${type.name}" is on sale at one price, and that cannot change any more.`);
       const { sections } = await findVenue(tx, event.venueId);
       const now = this.clock.now();
+      const batches = batchesFrom(input.batches.map((batch) => (batch.endsNow ? { ...batch, endsAt: now.toISOString() } : batch)));
+      const { priceMinor } = batches.at(-1)!;
       const salesEndAt = salesEndOf(event);
       await changeBatches(tx, { orgId, eventId, ticketTypeId: type.id }, batches, { salesOpenAt: event.salesOpenAt, now }, (changes) => {
-        // Without an opening, a batch of the past is one that has opened and stays, or `assertStillToOpen` refuses it. And once online sales are over,
-        // nothing has to fit before their end: a later date may open them again
+        assertEndsToCome(batches, { changes, endNow: input.batches.map(({ endsNow = false }) => endsNow), now });
+        // Once online sales are over, nothing has to fit before their end: a later date may open them again
         validateBatches({ ...type, priceMinor }, batches, { opensAt: event.salesOpenAt ?? new Date(0), endsAt: salesEndAt > now ? salesEndAt : END_OF_TIME }, changes);
         assertFewerThanPlaces(type, batches, sections, event.sectionLimits);
-        assertStillToOpen(batches.filter((_, index) => changes[index] !== 'nothing'), now);
       });
       await tx.update(ticketTypes).set({ priceMinor }).where(eq(ticketTypes.id, type.id));
       await this.setups.record(tx, principal, 'event.batches_changed', eventId, { ticketType: type.name, before: type.batches, after: batches });

@@ -128,8 +128,8 @@ export const ROUTES: Route[] = [
   }),
   route(EventsController, 'changeBatches', {
     name: 'events.changeBatches',
-    summary: 'Change the batches of a ticket that have not opened, also while on sale',
-    description: 'Send all batches of the ticket. Those that buyers could already have go back as they are. More can be added before the last one, and the price of the ticket is that of the last.',
+    summary: 'Change the batches of a ticket, also while on sale',
+    description: 'Send all batches of the ticket. What of each can change is its `mayChange` in the figures: of one on sale the number of tickets and the end, of one to come everything. More can be added before the last one, and the price of the ticket is that of the last.',
     body: s.newBatches,
     answer: s.event,
   }),

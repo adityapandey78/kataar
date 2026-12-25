@@ -59,9 +59,9 @@ describe('what of a batch can still change', () => {
   const taken = (index: number) => changed(index, { isTaken: true });
 
   it.each([
-    [9, ['nothing', 'all', 'all']],
+    [9, ['quantity_and_end', 'all', 'all']],
     [10, ['nothing', 'all', 'all']],
-    [12, ['nothing', 'nothing', 'all']],
+    [12, ['nothing', 'quantity_and_end', 'all']],
     [14, ['nothing', 'nothing', 'nothing']],
   ])('at %i:00: %s', (hour, changes) => {
     expect(changesOf(list, null, at(hour))).toEqual(changes);
@@ -70,6 +70,7 @@ describe('what of a batch can still change', () => {
   it('is all of it before sales open, and only its times once the door has sold tickets of it or of one behind it', () => {
     expect(changesOf(list, at(10), at(9))).toEqual(['all', 'all', 'all']);
     expect(changesOf(taken(1), at(10), at(9))).toEqual(['times', 'times', 'all']);
+    expect(changesOf(taken(2), null, at(9))).toEqual(['quantity_and_end', 'times', 'times']);
     expect(changesOf(taken(2), null, at(11))).toEqual(['nothing', 'times', 'times']);
     expect(changesOf([], null, at(9))).toEqual([]);
   });
@@ -81,11 +82,18 @@ describe('what of a batch can still change', () => {
     expect(changesOf(changed(0, { soldOut: true, isTaken: true }), at(10), at(9))).toEqual(['times', 'all', 'all']);
   });
 
-  it('is nothing once a buyer has it, or it has ended, also while one before it is on sale', () => {
+  it('is the number and the end while buyers can have it or already do, and nothing once it is over', () => {
     const early = changed(0, { endsAt: null, quantity: 5 });
-    expect(changesOf(early, null, at(13))).toEqual(['nothing', 'all', 'all']);
-    expect(changesOf(changed(1, { isTaken: true, hasBuyers: true }, early), null, at(13))).toEqual(['nothing', 'nothing', 'all']);
-    expect(changesOf(changed(2, { isTaken: true, hasBuyers: true }, early), null, at(13))).toEqual(['nothing', 'times', 'nothing']);
-    expect(changesOf(early, null, at(14))).toEqual(['nothing', 'nothing', 'all']);
+    const bought = { isTaken: true, hasBuyers: true };
+    expect(changesOf(early, null, at(13))).toEqual(['quantity_and_end', 'all', 'all']);
+    expect(changesOf(changed(1, bought, early), null, at(13))).toEqual(['quantity_and_end', 'quantity_and_end', 'all']);
+    expect(changesOf(early, null, at(14))).toEqual(['quantity_and_end', 'nothing', 'all']);
+    expect(changesOf(changed(0, { ...bought, soldOut: true }, early), null, at(13))).toEqual(['nothing', 'quantity_and_end', 'all']);
+  });
+
+  it('is nothing for the last batch once it is on sale or bought, because it has no number and no end', () => {
+    expect(changesOf(list, null, at(14))).toEqual(['nothing', 'nothing', 'nothing']);
+    const lastIsBought = changed(2, { isTaken: true, hasBuyers: true }, changed(0, { endsAt: null, quantity: 5 }));
+    expect(changesOf(lastIsBought, null, at(13))).toEqual(['quantity_and_end', 'times', 'nothing']);
   });
 });

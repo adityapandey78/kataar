@@ -1250,13 +1250,13 @@ class Events {
   }
 
   /**
-   * Change the batches of a ticket that have not opened, also while on sale.
-   * Send all batches of the ticket. Those that buyers could already have go back as they are. More can be added before the last one, and the price of the ticket is that of the last.
+   * Change the batches of a ticket, also while on sale.
+   * Send all batches of the ticket. What of each can change is its `mayChange` in the figures: of one on sale the number of tickets and the end, of one to come everything. More can be added before the last one, and the price of the ticket is that of the last.
    */
   changeBatches(id: string, body: {
     /** The name of the ticket. It has to have batches already. */
     ticketType: string;
-    /** Tickets that go on sale one batch after the other. Left out: all at one price. */
+    /** All batches of the ticket, in the order they sell. What of each can change is its `mayChange` in the figures of the event. */
     batches: {
       /** Buyers see it, such as Early bird. */
       name: string;
@@ -1268,6 +1268,8 @@ class Events {
       endsAt?: string | null;
       /** How many tickets there are at this price. All batches together: fewer than the type has places. */
       quantity?: number | null;
+      /** Ends a batch that is on sale at this moment, whatever `endsAt` says. Whoever is paying keeps its price. */
+      endsNow?: boolean;
     }[];
     /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
     version?: string;
@@ -1544,8 +1546,8 @@ class Events {
       /** Also those that were refunded: nobody else can have them at this price. */
       sold: number;
       held: number;
-      /** On an event that is on sale. nothing: buyers can have it online or have it, or it has ended. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any. */
-      mayChange: 'nothing' | 'times' | 'all';
+      /** On an event that is on sale. nothing: it is over, or it is the last one and on sale. quantity_and_end: buyers can have it now or already do, so its name, price and opening stay. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any. */
+      mayChange: 'nothing' | 'quantity_and_end' | 'times' | 'all';
     }[];
     place: {
       venueId: string;

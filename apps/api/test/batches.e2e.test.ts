@@ -22,6 +22,7 @@ interface BatchBody {
   priceMinor: number;
   opensAt?: string;
   endsAt?: string;
+  endsNow?: boolean;
   quantity?: number;
 }
 
@@ -598,11 +599,11 @@ describe('tickets that go on sale in batches (e2e)', () => {
       t.clock.advance(HOUR);
 
       expect(await change(bought, laterSecond)).toMatchObject({ http: 409, code: 'batch.already_open' });
-      expect(await changes(bought)).toEqual(['nothing', 'nothing', 'all']);
+      expect(await changes(bought)).toEqual(['quantity_and_end', 'quantity_and_end', 'all']);
       expect((await change(bought, [few({ quantity: 1 }), second({ endsAt }), regular({ priceMinor: 300_000 })])).http).toBe(200);
       // Nobody has any of it, so it is like any other that is still to come
       expect((await change(letGo, batches)).http).toBe(200);
-      expect(await changes(letGo)).toEqual(['nothing', 'all', 'all']);
+      expect(await changes(letGo)).toEqual(['quantity_and_end', 'all', 'all']);
       expect((await change(letGo, laterSecond)).http).toBe(200);
 
       // Somebody who wants two buys them of the next one, while the last early one is still on sale
@@ -611,6 +612,90 @@ describe('tickets that go on sale in batches (e2e)', () => {
       expect(totalMinor).toBe(499_800);
       await confirm(two);
       expect(await change(group, laterSecond)).toMatchObject({ http: 409, code: 'batch.already_open' });
+    });
+
+    describe('while buyers can have them', () => {
+      const orderFor = async (eventId: string, tickets: number) => hold(await signInWithCode(t), eventId, tickets);
+      const batchesOf = async (eventId: string) => (await organizer.api('GET', `/v1/events/${eventId}/sales`)).json<Json<ShowSales>>().batches;
+
+      it('can have more tickets, at the price that buyers know', async () => {
+        const id = await onSale([few(), regular()]);
+        await orderFor(id, 1);
+        expect((await change(id, [few({ quantity: 5 }), regular()])).http).toBe(200);
+        expect(await orderFor(id, 4)).toMatchObject({ http: 201, totalMinor: 4 * 199_900 });
+        expect(await orderFor(id, 1)).toMatchObject({ http: 201, totalMinor: 279_900 });
+      });
+
+      it('can have fewer, down to what is sold or being paid for, and are over with that', async () => {
+        const id = await onSale([few({ quantity: 50 }), regular()]);
+        await confirm((await orderFor(id, 2)).id);
+        await orderFor(id, 1);
+        expect(await change(id, [few({ quantity: 2 }), regular()])).toMatchObject({ http: 409, code: 'batch.fewer_than_taken', details: { batch: 'Early bird', taken: 3 } });
+        expect((await change(id, [few({ quantity: 3 }), regular()])).http).toBe(200);
+        expect(await orderFor(id, 1)).toMatchObject({ http: 201, totalMinor: 279_900 });
+        expect((await batchesOf(id))[0]).toMatchObject({ quantity: 3, sold: 2, held: 1, soldOut: true, mayChange: 'nothing' });
+      });
+
+      it('keep every ticket that is counted when their number changes over several buckets', async () => {
+        const id = await onSale([few({ quantity: 150 }), regular()]);
+        const held = await Promise.all(Array.from({ length: 30 }, () => atTheDoor(id, 4)));
+        expect(held.every(({ http }) => http === 201)).toBe(true);
+        const counted = () => ownerQuery('select sum(capacity)::int as capacity, sum(held + sold)::int as taken from batch_buckets where event_id = $1', [id]);
+        for (const quantity of [190, 130, 120]) {
+          expect((await change(id, [few({ quantity }), regular()])).http).toBe(200);
+          expect(await counted()).toEqual([{ capacity: quantity, taken: 120 }]);
+        }
+      });
+
+      it('can end later, sooner or at once, and whoever is paying keeps the price', async () => {
+        const id = await onSale([few({ quantity: 50, endsAt: inHours(24) }), regular()]);
+        expect((await change(id, [few({ quantity: 50, endsAt: inHours(48) }), regular()])).http).toBe(200);
+        t.clock.advance(30 * HOUR);
+        const paying = await orderFor(id, 1);
+        expect(paying).toMatchObject({ http: 201, totalMinor: 199_900 });
+
+        expect((await change(id, [few({ quantity: 50, endsNow: true }), regular()])).http).toBe(200);
+        expect(await orderFor(id, 1)).toMatchObject({ http: 201, totalMinor: 279_900 });
+        await confirm(paying.id);
+        expect(await pricesOf(paying.id)).toEqual([199_900]);
+        const [ended] = await batchesOf(id);
+        expect(ended).toMatchObject({ sold: 1, mayChange: 'nothing' });
+        expect(Date.parse(ended!.endsAt!)).toBeLessThanOrEqual(t.clock.now().getTime());
+      });
+
+      it('that have no number end at once too, and get none', async () => {
+        const id = await onSale([early(), regular()]);
+        t.clock.advance(HOUR);
+        expect(await change(id, [early({ quantity: 20 }), regular()])).toMatchObject({ http: 409, code: 'batch.already_open' });
+        expect((await change(id, [early({ endsNow: true }), regular()])).http).toBe(200);
+        expect(await orderFor(id, 1)).toMatchObject({ http: 201, totalMinor: 279_900 });
+      });
+
+      it('keep their name, price and opening', async () => {
+        const opensAt = inHours(-1);
+        const id = await onSale([few({ opensAt }), regular()]);
+        const refused = { http: 409, code: 'batch.already_open' };
+        for (const first of [few({ opensAt, name: 'Earliest' }), few({ opensAt, priceMinor: 100 }), few({ opensAt: inHours(5) }), few()]) expect(await change(id, [first, regular()])).toMatchObject(refused);
+      });
+
+      it('do not end in the past by mistake, and only what is on sale can end at once', async () => {
+        const id = await onSale([few({ endsAt: inHours(24) }), second(), regular()]);
+        t.clock.advance(2 * HOUR);
+        expect(await change(id, [few({ endsAt: inHours(-1) }), second(), regular()])).toMatchObject({ http: 422, code: 'batch.end_has_passed' });
+        expect(await change(id, [few({ endsAt: inHours(22) }), second({ endsNow: true }), regular()])).toMatchObject({ http: 422, code: 'batch.not_on_sale' });
+      });
+
+      it('sell no more than their new number while buyers come in, and lose nobody who has one', async () => {
+        for (let round = 0; round < 5; round++) {
+          const id = await onSale([few({ quantity: 40 }), regular()]);
+          const [changed, ...sales] = await Promise.all([change(id, [few({ quantity: 15 }), regular()]), ...Array.from({ length: 30 }, () => atTheDoor(id, 1))]);
+          expect([200, 409]).toContain(changed.http);
+          expect(sales.filter(({ http }) => http !== 201).every(({ code }) => code === 'busy.retry')).toBe(true);
+          const earlyOnes = sales.filter(({ totalMinor }) => totalMinor === 199_900).length;
+          const [counted] = await ownerQuery('select sum(capacity)::int as capacity, sum(held)::int as held from batch_buckets where event_id = $1', [id]);
+          expect(counted).toEqual({ capacity: changed.http === 200 ? 15 : 40, held: earlyOnes });
+        }
+      });
     });
 
     it('stay once they have ended too, and nobody is asked for a later end', async () => {
@@ -710,7 +795,7 @@ describe('tickets that go on sale in batches (e2e)', () => {
     const id = await onSale([{ name: 'Early bird', priceMinor: 199_900, quantity: 5 }, regular()]);
     const figures = async () => (await organizer.api('GET', `/v1/events/${id}/sales`)).json<Json<ShowSales>>();
     const { id: held } = await atTheDoor(id, 3);
-    expect((await figures()).batches).toMatchObject([{ name: 'Early bird', ticketType: 'Floor', currency: 'INR', sold: 0, held: 3, soldOut: false, mayChange: 'nothing' }, { name: 'Regular', sold: 0, held: 0, mayChange: 'all' }]);
+    expect((await figures()).batches).toMatchObject([{ name: 'Early bird', ticketType: 'Floor', currency: 'INR', sold: 0, held: 3, soldOut: false, mayChange: 'quantity_and_end' }, { name: 'Regular', sold: 0, held: 0, mayChange: 'all' }]);
     expect((await figures()).sections[0]?.priceMinor).toBe(199_900);
     const booking = (await organizer.api('POST', `/v1/holds/${held}/confirm`)).json<{ id: string }>();
     await t.app.get(TenantDb).withTenant(organizer.orgId, (tx) => t.app.get(BookingsService).cancelBooking(tx, booking.id));

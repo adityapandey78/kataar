@@ -140,6 +140,13 @@ export class ChangeOpeningDto {
   waitingRoom!: boolean;
 }
 
+export class ChangedBatchDto extends BatchDto {
+  /** Ends a batch that is on sale at this moment, whatever `endsAt` says. */
+  @IsOptional()
+  @IsBoolean()
+  endsNow?: boolean;
+}
+
 export class ChangeBatchesDto {
   /** The name of the ticket whose batches these are. */
   @Trim()
@@ -147,13 +154,13 @@ export class ChangeBatchesDto {
   @Length(1, MAX_TICKET_NAME)
   ticketType!: string;
 
-  /** All of them. Those that have opened are sent as they are. */
+  /** All of them. What of each can change is its `mayChange` in the figures. */
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_BATCHES)
   @ValidateNested({ each: true })
-  @Type(() => BatchDto)
-  batches!: BatchDto[];
+  @Type(() => ChangedBatchDto)
+  batches!: ChangedBatchDto[];
 
   /** The `version` of the event as it was seen. Left out: whatever is saved now. */
   @IsOptional()
