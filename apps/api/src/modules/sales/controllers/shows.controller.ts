@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import type { EventCancellation, ExploreAnswer, FairnessReport, ShowDates, ShowList, ShowSales } from '@kataar/shared';
+import type { EventCancellation, ExploreAnswer, FairnessReport, ShowDates, ShowList, ShowNames, ShowSales } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -22,6 +22,12 @@ export class ShowsController {
   @Get()
   list(@CurrentPrincipal() principal: Principal, @Query() query: ShowsQueryDto): Promise<ShowList> {
     return this.shows.list(principal, query);
+  }
+
+  /** To choose from. Drafts are not among them: nothing was sold for one. */
+  @Get('names')
+  names(@CurrentPrincipal() principal: Principal): Promise<ShowNames> {
+    return this.shows.names(principal);
   }
 
   @Get(':id/sales')

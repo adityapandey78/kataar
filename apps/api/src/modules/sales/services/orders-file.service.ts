@@ -1,6 +1,5 @@
 import { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
-import { and, gte, lt } from 'drizzle-orm';
 import { REPORT_TIMEZONE } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
@@ -10,7 +9,7 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { CSV_START, csvLine, harmless, inMajorUnits, sheetTime } from '@/modules/sales/domain/csv.js';
 import { periodOf } from '@/modules/sales/domain/period.js';
 import type { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
-import { type FoundOrder, orderRows, placedAt } from '@/modules/sales/services/orders.service.js';
+import { type FoundOrder, orderRows } from '@/modules/sales/services/orders.service.js';
 import { receiptsByCheckout } from '@/modules/sales/services/receipts.js';
 
 const PAGE = 1_000;
@@ -30,11 +29,11 @@ export class OrdersFileService {
     assertCan(principal, 'order.read');
     const { orgId } = principal;
     const { start, end } = periodOf({ from, to });
-    // ponytail: every page sorts the whole period again and adds up the whole ledger, so 20,000 orders take some seconds.
+    // ponytail: every page adds up the whole ledger, so 20,000 orders take some seconds.
     // Make the file in a workflow and mail a link when an organizer has more.
     const read = (before?: string) =>
       this.tenantDb.forReport(orgId, async (tx) => {
-        const orders = await orderRows(tx, { eventId, before, where: and(gte(placedAt, start.toISOString()), lt(placedAt, end.toISOString())), limit: PAGE });
+        const orders = await orderRows(tx, { eventId, from: start, to: end, before, limit: PAGE });
         const receipts = await receiptsByCheckout(tx, orders.flatMap(({ checkoutId }) => checkoutId ?? []));
         return { last: orders.length < PAGE ? undefined : orders.at(-1)?.id, lines: orders.map((order) => lineOf(order, receipts.get(order.checkoutId ?? '') ?? NO_MONEY)).join('') };
       });

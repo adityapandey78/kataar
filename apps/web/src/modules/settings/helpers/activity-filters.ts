@@ -1,4 +1,5 @@
 import { AUDIT_KINDS, type AuditFilter, NOT_SALES } from '@kataar/shared';
+import { type DayRange, readRange } from '@/common/helpers/calendar';
 
 export const EVERYTHING = 'all';
 export const ACTOR_SYSTEM = 'system';
@@ -6,7 +7,11 @@ export const ACTOR_SYSTEM = 'system';
 export interface ActivityFilters {
   actor: string | null;
   kind: AuditFilter | typeof EVERYTHING;
+  /** Of the person who looks. */
+  days: DayRange | null;
 }
+
+export const NO_FILTERS: ActivityFilters = { actor: null, kind: NOT_SALES, days: null };
 
 const KIND_NAMES: Readonly<Record<ActivityFilters['kind'], string>> = {
   [NOT_SALES]: 'Everything except sales',
@@ -26,10 +31,11 @@ export const KIND_OPTIONS = ([NOT_SALES, EVERYTHING, ...AUDIT_KINDS] as const).m
 export const readActivity = (address: URLSearchParams): ActivityFilters => ({
   actor: address.get('actor') || null,
   kind: KIND_OPTIONS.find(({ value }) => value === address.get('kind'))?.value ?? NOT_SALES,
+  days: readRange(address.get('from'), address.get('to')),
 });
 
-export function activityPath({ actor, kind }: ActivityFilters): string {
-  const address = new URLSearchParams();
+export function activityPath({ actor, kind, days }: ActivityFilters): string {
+  const address = new URLSearchParams({ ...days });
   if (actor) address.set('actor', actor);
   if (kind !== NOT_SALES) address.set('kind', kind);
   return `/dashboard/settings/activity${address.size > 0 ? `?${address}` : ''}`;

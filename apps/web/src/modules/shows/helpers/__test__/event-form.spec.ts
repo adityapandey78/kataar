@@ -4,7 +4,7 @@ import { startOf } from '@/modules/shows/helpers/form-times';
 import { newPerson } from '@/modules/shows/helpers/people-form';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { NOTHING_SAID } from '@/modules/shows/helpers/visit-form';
-import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
+import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import type { Setup } from '@/modules/shows/services/shows-api';
 
 const section = (id: string, name: string, capacity: number) => ({ id, name, kind: 'general_admission' as const, capacity });

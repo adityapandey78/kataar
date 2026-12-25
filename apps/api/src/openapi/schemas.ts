@@ -2,7 +2,7 @@ import {
   type AddedDates, type CheckFigures, MAX_SERIES_DATES, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventCancellation, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
   MAP_EDGE, MAX_BUYER_NAME, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAID_BY, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
-  REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type TillView, type VenueDetails, type VenueList,
+  REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowNames, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type TillView, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS, type Performer, type Sponsor,
   GREETING_STATES, type Greeting, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MAX_VIDEO_WORDS, type NewGreeting, type NewVideo, type ShownVideo, type Video, VIDEO_PROBLEMS, VIDEO_TYPES, type VideoFile,
 } from '@kataar/shared';
@@ -46,6 +46,8 @@ export const ordersQuery = {
   dto: OrdersQueryDto,
   schema: object<OrdersQueryDto>({
     ...page,
+    from: optional(about(moment, 'Placed at this moment or later, with its offset, such as 2027-01-10T00:00:00+05:30.')),
+    to: optional(about(moment, 'Placed before this moment.')),
     eventId: optional(id),
     status: optional(oneOf(ORDER_STATUSES)),
     refundRefused: optional(about(oneOf(['true', 'false']), 'Only orders whose money the payment provider would not send back.')),
@@ -393,6 +395,7 @@ const eventRow = name(
   }),
 );
 export const events = object<ShowList>({ now: time, shows: list(eventRow), nextCursor });
+export const eventNames = object<ShowNames>({ shows: about(list(show), 'At most 500: what is coming first, soonest first, then what is over, latest first.') });
 export const eventDates = object<ShowDates>({ now: time, shows: list(eventRow) });
 
 const receiptFields: { [K in keyof Receipt]: Schema<Receipt[K]> } = { currency, salesMinor: money, refundedMinor: money, feeMinor: money, gstMinor: money, yoursMinor: money };

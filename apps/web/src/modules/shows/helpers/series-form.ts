@@ -1,7 +1,7 @@
 import { MAX_SERIES_DATES } from '@kataar/shared';
 import { addDays, dayParts, weekday, weekdayName } from '@/common/helpers/calendar';
 import { eventDate, plural } from '@/common/helpers/format';
-import { momentAt } from '@/modules/shows/helpers/venue-time';
+import { momentAt } from '@/common/helpers/wall-clock';
 
 /** One date of a series with its start, by the clock at the venue: '2027-01-02 06:00'. They sort as text. */
 type Slot = string;

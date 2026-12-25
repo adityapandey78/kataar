@@ -6,7 +6,7 @@ import { NOBODY, type PeopleBody, peopleBody, peopleErrors, type PeopleForm, peo
 import { SOMETHING_ELSE, type TypeChoice } from '@/modules/shows/helpers/type-choice';
 import { EMPTY_VISIT, visitBody, visitErrors, type VisitForm, visitFormOf, venueWords } from '@/modules/shows/helpers/visit-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
+import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import type { Setup, Venue } from '@/modules/shows/services/shows-api';
 
 export const STEPS = ['details', 'venue', 'tickets', 'review'] as const;

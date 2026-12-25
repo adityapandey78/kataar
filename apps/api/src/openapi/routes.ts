@@ -90,6 +90,7 @@ export const ROUTES: Route[] = [
   route(VideosController, 'get', { name: 'videos.get', summary: 'Read whether a video is ready', answer: s.videoFile }),
 
   route(ShowsController, 'list', { name: 'events.list', summary: 'List your events and how they sell', query: s.eventsQuery, answer: s.events }),
+  route(ShowsController, 'names', { name: 'events.names', summary: 'List the names of your published events, to choose one', answer: s.eventNames }),
   route(EventsController, 'create', { name: 'events.create', summary: 'Create a draft event', body: s.newEvent, answer: s.event }),
   route(EventsController, 'get', { name: 'events.get', summary: 'Read one event as it is set up', answer: s.event }),
   route(EventsController, 'change', { name: 'events.change', summary: 'Replace a draft', description: 'What is left out is taken back, except what `PUT /v1/events/{id}/visit` takes: that stays as it is, and null takes it back.', query: s.whichDates, body: s.changedEvent, answer: s.event }),

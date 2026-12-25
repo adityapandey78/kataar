@@ -1,3 +1,6 @@
+import { type DayRange, readRange } from '@/common/helpers/calendar';
+import { momentsOf } from '@/common/helpers/wall-clock';
+
 /** The words above the list. A refused refund is a kind of `refunding`, but the one that needs a person. */
 export const STATUS_FILTERS = [
   { value: null, name: 'All' },
@@ -21,7 +24,11 @@ export interface Filters {
   eventId: string | null;
   status: (typeof STATUS_FILTERS)[number]['value'];
   q: string | null;
+  /** Of the person who looks, and not of the event. */
+  days: DayRange | null;
 }
+
+export const NO_FILTERS: Filters = { eventId: null, status: null, q: null, days: null };
 
 /** What the address asks for. Anything it may not ask for is left out, so a mistyped one shows every order. */
 export function readFilters(address: URLSearchParams): Filters {
@@ -29,15 +36,17 @@ export function readFilters(address: URLSearchParams): Filters {
     eventId: address.get('eventId') || null,
     status: STATUS_FILTERS.find(({ value }) => value !== null && value === address.get('status'))?.value ?? null,
     q: searchOf(address.get('q')),
+    days: readRange(address.get('from'), address.get('to')),
   };
 }
 
-export function ordersPath(filters: Filters): string {
-  const query = new URLSearchParams(Object.entries(filters).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();
+export function ordersPath({ days, ...filters }: Filters): string {
+  const query = new URLSearchParams(Object.entries({ ...filters, ...days }).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();
   return `/dashboard/orders${query && `?${query}`}`;
 }
 
-export const toQuery = ({ eventId, status, q }: Filters) => ({
+export const toQuery = ({ eventId, status, q, days }: Filters, timeZone: string) => ({
+  ...(days && momentsOf(days, timeZone)),
   eventId,
   q,
   status: status === 'refused' ? null : status,
@@ -58,7 +67,8 @@ interface Nothing {
 }
 
 /** Why the list is empty. To have no refused refund is good news, and to find nothing is not. */
-export function nothingFound({ q, eventId, status }: Filters): Nothing {
+export function nothingFound({ q, eventId, status, days }: Filters): Nothing {
+  const other = days ? 'Try other dates, another event or status.' : 'Try another event or status.';
   if (q) return { filtered: true, line: 'gap', title: `Nothing for '${q}'`, text: 'An order number works here too.' };
   switch (status) {
     case 'refused':
@@ -68,8 +78,8 @@ export function nothingFound({ q, eventId, status }: Filters): Nothing {
     case 'sold':
     case 'refunded':
     case 'cancelled':
-      return { filtered: true, line: 'gap', title: 'No orders like that', text: 'Try another event or status.' };
+      return { filtered: true, line: 'gap', title: 'No orders like that', text: other };
     case null:
-      return eventId ? { filtered: true, line: 'gap', title: 'No orders like that', text: 'Try another event or status.' } : { filtered: false, line: 'none', title: 'No orders yet', text: 'The first one shows up here when a ticket is sold.' };
+      return eventId || days ? { filtered: true, line: 'gap', title: 'No orders like that', text: other } : { filtered: false, line: 'none', title: 'No orders yet', text: 'The first one shows up here when a ticket is sold.' };
   }
 }

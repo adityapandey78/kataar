@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, ne, not, type SQL, sql, sum } from 'drizzle-orm';
-import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowDates, type ShowList, type ShowListName, type ShowRow, type ShowSales, WAITING_STEP } from '@kataar/shared';
+import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowDates, type ShowList, type ShowListName, type ShowNames, type ShowRow, type ShowSales, WAITING_STEP } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
@@ -19,6 +19,8 @@ import { receiptsByShow } from '@/modules/sales/services/receipts.js';
 const HOUR_MS = 60 * 60 * 1000;
 /** ponytail: no paging. A weekly series passes this after four years; then its oldest dates need a page of their own. */
 const MOST_DATES = 200;
+/** ponytail: no paging. Whoever has had more events than this finds the oldest by their page; then the choice needs a search of its own. */
+const MOST_NAMES = 500;
 
 /** How an organizer's shows are selling. */
 @Injectable()
@@ -42,6 +44,25 @@ export class ShowsService {
         shows: await this.withSales(tx, page, now, isAllowed(principal, 'order.read')),
         nextCursor: found.length > limit ? (page.at(-1)?.id ?? null) : null,
       };
+    });
+  }
+
+  /** Only what a choice of them needs, because the numbers of a list are added up for every row. */
+  names(principal: Principal): Promise<ShowNames> {
+    const now = this.clock.now();
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      const namesOf = (when: ShowListName, limit: number) => {
+        const { which, orderBy } = listed(when, now, undefined);
+        return tx
+          .select({ id: events.id, name: events.name, startsAt: events.startsAt, timezone: venues.timezone })
+          .from(events)
+          .innerJoin(venues, eq(venues.id, events.venueId))
+          .where(which)
+          .orderBy(...orderBy)
+          .limit(limit);
+      };
+      const coming = await namesOf('upcoming', MOST_NAMES);
+      return { shows: [...coming, ...(await namesOf('over', MOST_NAMES - coming.length))] };
     });
   }
 
