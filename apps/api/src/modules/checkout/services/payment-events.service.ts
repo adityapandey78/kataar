@@ -4,6 +4,7 @@ import {
   CHECKOUT_STATUS,
   type PaymentProviderName,
   REFUND_REASON,
+  REFUND_STATUS,
   type RefundReason,
   WEBHOOK_ERROR,
 } from '@kataar/shared';
@@ -17,18 +18,25 @@ import { BadRequestError, ConflictError } from '@/common/errors/domain-error.js'
 import type { Clock } from '@/common/types/clock.js';
 import type { Db, Tx } from '@/common/types/db.js';
 import { PAYMENT_EVENT_ACTION } from '@/modules/checkout/constants/checkout.js';
-import { actionForPaymentEvent } from '@/modules/checkout/domain/checkout-lifecycle.js';
-import { readRefundRef } from '@/modules/checkout/domain/refund-attempts.js';
+import { decidePaymentAction } from '@/modules/checkout/domain/checkout-lifecycle.js';
+import { parseRefundRef } from '@/modules/checkout/domain/refund-attempts.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
-import type { PaymentAttemptEvent, RefundOrder } from '@/modules/checkout/types/services.js';
+import type {
+  PaymentAttemptEvent,
+  PaymentRoute,
+  RefundOrder,
+} from '@/modules/checkout/types/services.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { bookingFeePostings, salePostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
 import { InvalidWebhookError } from '@/modules/payments/providers/payment-provider.js';
 import type {
   CapturedPayment,
+  PaymentCapturedEvent,
   PaymentEvent,
+  PaymentFailedEvent,
   PaymentProvider,
+  RefundEvent,
   WebhookHeaders,
 } from '@/modules/payments/types/providers.js';
 
@@ -52,21 +60,7 @@ export class PaymentEventsService {
     rawBody: Buffer | undefined,
     headers: WebhookHeaders,
   ): Promise<void> {
-    let event: PaymentEvent | null;
-    try {
-      if (!rawBody) {
-        throw new InvalidWebhookError('The webhook has no body');
-      }
-      event = provider.parseWebhook(rawBody, headers, this.clock.now());
-    } catch (error) {
-      if (error instanceof InvalidWebhookError) {
-        throw new BadRequestError(
-          WEBHOOK_ERROR.INVALID,
-          'The webhook signature or body is invalid',
-        );
-      }
-      throw error;
-    }
+    const event = this.readWebhook(provider, rawBody, headers);
     if (!event) {
       return;
     }
@@ -81,19 +75,8 @@ export class PaymentEventsService {
         return;
       }
       case PAYMENT_EVENT_KIND.REFUND_SUCCEEDED:
-      case PAYMENT_EVENT_KIND.REFUND_FAILED: {
-        // A refund made outside Kataar (the provider's dashboard) carries no name of ours.
-        const attempt = readRefundRef(event.refundRef);
-        if (!attempt) {
-          return;
-        }
-        const route = await this.routeOf(provider.name, event.providerPaymentId);
-        const outcome = event.kind === PAYMENT_EVENT_KIND.REFUND_SUCCEEDED ? 'succeeded' : 'failed';
-        if (route) {
-          await this.refundsService.settle(route.orgId, attempt, outcome, event.providerRefundId);
-        }
-        return;
-      }
+      case PAYMENT_EVENT_KIND.REFUND_FAILED:
+        return this.applyRefundReport(provider.name, event);
     }
   }
 
@@ -111,87 +94,77 @@ export class PaymentEventsService {
     });
   }
 
+  private readWebhook(
+    provider: PaymentProvider,
+    rawBody: Buffer | undefined,
+    headers: WebhookHeaders,
+  ): PaymentEvent | null {
+    try {
+      if (!rawBody) {
+        throw new InvalidWebhookError('The webhook has no body');
+      }
+      return provider.parseWebhook(rawBody, headers, this.clock.now());
+    } catch (error) {
+      if (error instanceof InvalidWebhookError) {
+        throw new BadRequestError(
+          WEBHOOK_ERROR.INVALID,
+          'The webhook signature or body is invalid',
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** Returns the refund to start, if the money cannot become a booking. */
   private async applyPaymentAttempt(
     provider: PaymentProviderName,
     event: PaymentAttemptEvent,
   ): Promise<RefundOrder | null> {
-    const route = await this.routeOf(provider, event.providerOrderRef);
+    const route = await this.findRoute(provider, event.providerOrderRef);
     // Not ours: another app on the same provider account.
-    return route ? this.onPaymentAttempt(route.orgId, route.checkoutId, provider, event) : null;
+    if (!route) {
+      return null;
+    }
+    switch (event.kind) {
+      case PAYMENT_EVENT_KIND.PAYMENT_FAILED:
+        await this.recordFailure(route, event);
+        return null;
+      case PAYMENT_EVENT_KIND.PAYMENT_CAPTURED:
+        return this.applyCapturedPayment(route, provider, event);
+    }
   }
 
-  /** Settles, records or ignores a payment attempt. Returns the refund to start when the money cannot become a booking. */
-  private async onPaymentAttempt(
-    orgId: string,
-    checkoutId: string,
+  private recordFailure(
+    { orgId, checkoutId }: PaymentRoute,
+    event: PaymentFailedEvent,
+  ): Promise<void> {
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const checkout = await lockCheckout(tx, checkoutId);
+      const { action } = decidePaymentAction(checkout, event);
+      if (action !== PAYMENT_EVENT_ACTION.RECORD_FAILURE) {
+        return;
+      }
+      await tx
+        .update(checkouts)
+        .set({ failureReason: event.reason, updatedAt: this.clock.now() })
+        .where(eq(checkouts.id, checkoutId));
+    });
+  }
+
+  private async applyCapturedPayment(
+    route: PaymentRoute,
     provider: PaymentProviderName,
-    event: PaymentAttemptEvent,
+    event: PaymentCapturedEvent,
   ): Promise<RefundOrder | null> {
-    const refundReason = await this.tenantDb.withTenant(
-      orgId,
-      async (tx): Promise<RefundReason | null> => {
-        const checkout = oneRow(
-          await tx
-            .select({
-              status: checkouts.status,
-              providerPaymentId: checkouts.providerPaymentId,
-              holdId: checkouts.holdId,
-              amountMinor: checkouts.amountMinor,
-              currency: checkouts.currency,
-              feeBps: checkouts.feeBps,
-            })
-            .from(checkouts)
-            .where(eq(checkouts.id, checkoutId))
-            .for('update'),
-        );
-        const decision = actionForPaymentEvent(checkout, event);
-        switch (decision.action) {
-          case PAYMENT_EVENT_ACTION.IGNORE:
-            return null;
-          case PAYMENT_EVENT_ACTION.REFUND:
-            return decision.reason;
-          case PAYMENT_EVENT_ACTION.RECORD_FAILURE:
-            if (event.kind === PAYMENT_EVENT_KIND.PAYMENT_FAILED) {
-              await tx
-                .update(checkouts)
-                .set({ failureReason: event.reason, updatedAt: this.clock.now() })
-                .where(eq(checkouts.id, checkoutId));
-            }
-            return null;
-          case PAYMENT_EVENT_ACTION.SETTLE:
-            if (event.kind !== PAYMENT_EVENT_KIND.PAYMENT_CAPTURED) {
-              return null;
-            }
-            if (
-              event.amountMinor !== checkout.amountMinor ||
-              event.currency !== checkout.currency
-            ) {
-              // Providers charge exactly what the order asks; anything else is a provider fault, kept for a human to see.
-              throw new Error(
-                `Checkout ${checkoutId} was paid ${event.amountMinor} ${event.currency}, not ${checkout.amountMinor} ${checkout.currency}`,
-              );
-            }
-            try {
-              await tx.transaction((savepoint) =>
-                this.settle(savepoint, orgId, checkoutId, provider, event, checkout),
-              );
-              return null;
-            } catch (error) {
-              // The hold expired or its seats are gone: the money cannot become a booking.
-              if (error instanceof ConflictError) {
-                return REFUND_REASON.LATE_PAYMENT;
-              }
-              throw error;
-            }
-        }
-      },
+    const refundReason = await this.tenantDb.withTenant(route.orgId, (tx) =>
+      this.settleOrGiveReason(tx, route, event),
     );
-    if (refundReason === null || event.kind !== PAYMENT_EVENT_KIND.PAYMENT_CAPTURED) {
+    if (refundReason === null) {
       return null;
     }
     return {
-      orgId,
-      checkoutId,
+      orgId: route.orgId,
+      checkoutId: route.checkoutId,
       provider,
       providerPaymentId: event.providerPaymentId,
       amountMinor: event.amountMinor,
@@ -200,14 +173,44 @@ export class PaymentEventsService {
     };
   }
 
-  /** The sale: booking, ledger entries and completed checkout commit together or not at all. */
-  private async settle(
+  /** Null when the payment is settled, now or before. Otherwise why it has to go back. */
+  private async settleOrGiveReason(
     tx: Tx,
-    orgId: string,
-    checkoutId: string,
-    provider: PaymentProviderName,
-    event: Extract<PaymentEvent, { kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED }>,
+    route: PaymentRoute,
+    event: PaymentCapturedEvent,
+  ): Promise<RefundReason | null> {
+    const checkout = await lockCheckout(tx, route.checkoutId);
+    const decision = decidePaymentAction(checkout, event);
+    switch (decision.action) {
+      case PAYMENT_EVENT_ACTION.IGNORE:
+      case PAYMENT_EVENT_ACTION.RECORD_FAILURE:
+        return null;
+      case PAYMENT_EVENT_ACTION.REFUND:
+        return decision.reason;
+      case PAYMENT_EVENT_ACTION.SETTLE:
+        assertPaidExactly(route.checkoutId, checkout, event);
+        try {
+          // A savepoint: a sale that fails halfway is undone, and the checkout stays locked
+          await tx.transaction((savepoint) =>
+            this.completeSale(savepoint, route, checkout, event.providerPaymentId),
+          );
+          return null;
+        } catch (error) {
+          // The hold expired or its seats are gone: the money cannot become a booking.
+          if (error instanceof ConflictError) {
+            return REFUND_REASON.LATE_PAYMENT;
+          }
+          throw error;
+        }
+    }
+  }
+
+  /** Booking, ledger entries and completed checkout commit together or not at all. */
+  private async completeSale(
+    tx: Tx,
+    { orgId, checkoutId }: PaymentRoute,
     checkout: { holdId: string; amountMinor: number; currency: string; feeBps: number },
+    providerPaymentId: string,
   ): Promise<void> {
     const booking = await this.bookingsService.confirmForCheckout(
       tx,
@@ -232,19 +235,42 @@ export class PaymentEventsService {
         postings: bookingFeePostings(bookingFeeMinor),
       });
     }
+    // The payment's own route (refund webhooks name the payment) is written when a refund is recorded.
     await tx
       .update(checkouts)
       .set({
         status: CHECKOUT_STATUS.COMPLETED,
         bookingId: booking.id,
-        providerPaymentId: event.providerPaymentId,
+        providerPaymentId,
         updatedAt: this.clock.now(),
       })
       .where(eq(checkouts.id, checkoutId));
-    // The payment's own route (refund webhooks name the payment) is written when a refund is recorded.
   }
 
-  private async routeOf(provider: PaymentProviderName, providerRef: string) {
+  private async applyRefundReport(
+    provider: PaymentProviderName,
+    event: RefundEvent,
+  ): Promise<void> {
+    // A refund made outside Kataar (the provider's dashboard) carries no name of ours.
+    const attempt = parseRefundRef(event.refundRef);
+    if (!attempt) {
+      return;
+    }
+    const route = await this.findRoute(provider, event.providerPaymentId);
+    if (!route) {
+      return;
+    }
+    const outcome =
+      event.kind === PAYMENT_EVENT_KIND.REFUND_SUCCEEDED
+        ? REFUND_STATUS.SUCCEEDED
+        : REFUND_STATUS.FAILED;
+    await this.refundsService.applyOutcome(route.orgId, attempt, outcome, event.providerRefundId);
+  }
+
+  private async findRoute(
+    provider: PaymentProviderName,
+    providerRef: string,
+  ): Promise<PaymentRoute | undefined> {
     const [route] = await this.db
       .select({ orgId: paymentRoutes.orgId, checkoutId: paymentRoutes.checkoutId })
       .from(paymentRoutes)
@@ -252,3 +278,32 @@ export class PaymentEventsService {
     return route;
   }
 }
+
+const lockCheckout = async (tx: Tx, checkoutId: string) =>
+  oneRow(
+    await tx
+      .select({
+        status: checkouts.status,
+        providerPaymentId: checkouts.providerPaymentId,
+        holdId: checkouts.holdId,
+        amountMinor: checkouts.amountMinor,
+        currency: checkouts.currency,
+        feeBps: checkouts.feeBps,
+      })
+      .from(checkouts)
+      .where(eq(checkouts.id, checkoutId))
+      .for('update'),
+  );
+
+/** Providers charge exactly what the order asks; anything else is a provider fault, kept for a human to see. */
+const assertPaidExactly = (
+  checkoutId: string,
+  asked: { amountMinor: number; currency: string },
+  paid: { amountMinor: number; currency: string },
+): void => {
+  if (paid.amountMinor !== asked.amountMinor || paid.currency !== asked.currency) {
+    throw new Error(
+      `Checkout ${checkoutId} was paid ${paid.amountMinor} ${paid.currency}, not ${asked.amountMinor} ${asked.currency}`,
+    );
+  }
+};

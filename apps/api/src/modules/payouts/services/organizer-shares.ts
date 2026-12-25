@@ -1,3 +1,4 @@
+import { sumBy } from 'es-toolkit';
 import { and, eq, inArray, ne, not, sql } from 'drizzle-orm';
 import { PAYMENT_PROVIDER, PAYOUT_CURRENCY, PAYOUT_STATUS } from '@kataar/shared';
 import { LEDGER_ACCOUNT } from '@/common/constants/ledger.js';
@@ -15,20 +16,52 @@ import {
   venues,
 } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
+import { isOwed } from '@/modules/payouts/domain/payout-rules.js';
+import type { OwedEvent } from '@/modules/payouts/types/services.js';
 
 /** Only money Razorpay holds, in rupees, can be sent through Razorpay. */
-const paidOutHere = and(
+const isPaidOutHere = and(
   eq(checkouts.provider, PAYMENT_PROVIDER.RAZORPAY),
   eq(journalEntries.currency, PAYOUT_CURRENCY),
 )!;
-const share = sql<number>`-sum(${ledgerLines.amountMinor})`.mapWith(Number);
+
+/** The event that ends first at the top. */
+export const loadOwedByEvent = async (tx: Tx): Promise<OwedEvent[]> => {
+  const shares = await selectShares(tx).where(isPaidOutHere);
+  if (shares.length === 0) {
+    return [];
+  }
+  const paidOut = await loadPaidOutByEvent(tx);
+  const shareOf = new Map(shares.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
+  const soldEvents = await loadEvents(tx, [...shareOf.keys()]);
+  return soldEvents.flatMap(({ wasCancelled, ...event }) => {
+    const amountMinor = shareOf.get(event.id)! - (paidOut.get(event.id) ?? 0);
+    return isOwed(amountMinor, wasCancelled) ? [{ event, amountMinor }] : [];
+  });
+};
+
+/** The organizer's share of sales that payouts do not cover, per currency. */
+export const loadOwedElsewhere = async (tx: Tx) => {
+  const shares = await selectShares(tx).where(not(isPaidOutHere));
+  return [...Map.groupBy(shares, ({ currency }) => currency)]
+    .map(([currency, ofCurrency]) => ({
+      currency,
+      amountMinor: sumBy(ofCurrency, ({ amountMinor }) => amountMinor),
+    }))
+    .filter(({ amountMinor }) => amountMinor !== 0);
+};
 
 /** The organizer's share of every sale and refund, from the ledger. */
 // ponytail: reads every ledger line of the organization, once a day and when the page opens. Keep running balances per
-// event when an organizer grows past the point where that is quick (see receiptsByShow).
-const shares = (tx: Tx) =>
+// event when an organizer grows past the point where that is quick (see loadReceiptsByShow).
+const selectShares = (tx: Tx) =>
   tx
-    .select({ eventId: holds.eventId, currency: journalEntries.currency, amountMinor: share })
+    .select({
+      eventId: holds.eventId,
+      currency: journalEntries.currency,
+      // Credits are negative in the ledger
+      amountMinor: sql<number>`-sum(${ledgerLines.amountMinor})`.mapWith(Number),
+    })
     .from(journalEntries)
     .innerJoin(
       ledgerLines,
@@ -46,13 +79,8 @@ const shares = (tx: Tx) =>
     .innerJoin(holds, eq(holds.id, checkouts.holdId))
     .groupBy(holds.eventId, journalEntries.currency);
 
-/** What is still owed for each event, the one that ends first at the top. Negative when its tickets were refunded after it was paid out. */
-export const owedByEvent = async (tx: Tx) => {
-  const earned = await shares(tx).where(paidOutHere);
-  if (earned.length === 0) {
-    return [];
-  }
-  const paid = await tx
+const loadPaidOutByEvent = async (tx: Tx): Promise<Map<string, number>> => {
+  const paidOut = await tx
     .select({
       eventId: payoutLines.eventId,
       amountMinor: sql<number>`sum(${payoutLines.amountMinor})`.mapWith(Number),
@@ -61,8 +89,11 @@ export const owedByEvent = async (tx: Tx) => {
     .innerJoin(payouts, eq(payouts.id, payoutLines.payoutId))
     .where(ne(payouts.status, PAYOUT_STATUS.FAILED))
     .groupBy(payoutLines.eventId);
-  const paidFor = new Map(paid.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
-  const shows = await tx
+  return new Map(paidOut.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
+};
+
+const loadEvents = (tx: Tx, eventIds: string[]) =>
+  tx
     .select({
       id: events.id,
       name: events.name,
@@ -70,38 +101,9 @@ export const owedByEvent = async (tx: Tx) => {
       overAt: latestEnd,
       timezone: venues.timezone,
       stopped: sql<boolean>`${events.stoppedBecause} is not null`,
-      isCancelled,
+      wasCancelled: isCancelled,
     })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
-    .where(
-      inArray(
-        events.id,
-        earned.map(({ eventId }) => eventId),
-      ),
-    )
+    .where(inArray(events.id, eventIds))
     .orderBy(latestEnd, events.id);
-  const earnedBy = new Map(earned.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
-  return (
-    shows
-      .map(({ isCancelled: isOff, ...event }) => ({
-        event,
-        isOff,
-        amountMinor: earnedBy.get(event.id)! - (paidFor.get(event.id) ?? 0),
-      }))
-      // What a cancelled event has earned is on its way back to the buyers, also while some of its refunds are still to be written down
-      .filter(({ isOff, amountMinor }) => (isOff ? amountMinor < 0 : amountMinor !== 0))
-      .map(({ event, amountMinor }) => ({ event, amountMinor }))
-  );
-};
-
-/** The organizer's share of sales that payouts do not cover, per currency. */
-export const owedElsewhere = async (tx: Tx) => {
-  const totals = new Map<string, number>();
-  for (const { currency, amountMinor } of await shares(tx).where(not(paidOutHere))) {
-    totals.set(currency, (totals.get(currency) ?? 0) + amountMinor);
-  }
-  return [...totals]
-    .filter(([, amountMinor]) => amountMinor !== 0)
-    .map(([currency, amountMinor]) => ({ currency, amountMinor }));
-};

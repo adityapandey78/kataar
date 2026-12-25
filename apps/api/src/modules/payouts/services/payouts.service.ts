@@ -5,6 +5,7 @@ import {
   AUDIT_ACTION,
   AUDIT_ACTOR_TYPE,
   AUDIT_TARGET_TYPE,
+  type AuditAction,
   canPayOut,
   PAYOUT_CURRENCY,
   PAYOUT_STATUS,
@@ -35,15 +36,15 @@ import { TRANSFER_OUTCOME } from '@/modules/payments/constants/transfers.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 import type { TransferAnswer } from '@/modules/payments/types/providers.js';
 import {
-  canReceive,
-  isCooling,
-  isDue,
-  payableAt,
-  payoutFor,
+  canReceivePayout,
+  isCoolingDown,
+  isPayoutDue,
+  getPayableAt,
+  calculatePayout,
 } from '@/modules/payouts/domain/payout-rules.js';
+import { loadOwedByEvent, loadOwedElsewhere } from '@/modules/payouts/services/organizer-shares.js';
 import { PayoutAccountsService } from '@/modules/payouts/services/payout-accounts.service.js';
-import { owedByEvent, owedElsewhere } from '@/modules/payouts/services/shares.js';
-import type { PayoutOrder } from '@/modules/payouts/types/services.js';
+import type { OwedEvent, PayoutOrder } from '@/modules/payouts/types/services.js';
 
 const LISTED_PAYOUTS = 50;
 
@@ -54,8 +55,8 @@ const LISTED_PAYOUTS = 50;
 @Injectable()
 export class PayoutsService {
   private readonly logger = new Logger(PayoutsService.name);
-  private readonly daily: (scheduledAt: Date, context: unknown) => Promise<void>;
-  private readonly send: (order: PayoutOrder) => Promise<void>;
+  private readonly dailyWorkflow: (scheduledAt: Date, context: unknown) => Promise<void>;
+  private readonly payoutWorkflow: (order: PayoutOrder) => Promise<void>;
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -66,43 +67,36 @@ export class PayoutsService {
     private readonly audit: AuditService,
     runtime: WorkflowRuntime,
   ) {
-    this.daily = DBOS.registerWorkflow(
+    this.dailyWorkflow = DBOS.registerWorkflow(
       (_scheduledAt: Date, _context: unknown) => this.payEveryone(),
       { name: 'pay_everyone' },
     );
-    this.send = DBOS.registerWorkflow((order: PayoutOrder) => this.payOut(order), {
+    this.payoutWorkflow = DBOS.registerWorkflow((order: PayoutOrder) => this.payOut(order), {
       name: 'payout',
     });
     // In the morning, after the night's reconciliation has settled and refunded what was missed.
     runtime.schedule({
       scheduleName: 'daily-payouts',
-      workflowFn: this.daily,
+      workflowFn: this.dailyWorkflow,
       schedule: '0 10 * * *',
       cronTimezone: 'Asia/Kolkata',
     });
   }
 
-  /** Runs the day's payouts now and waits until each is written down and on its way. */
+  /** For tests: runs the day's payouts now and waits until each is written down and on its way. */
   async runNow(): Promise<void> {
-    const handle = await DBOS.startWorkflow(this.daily)(this.clock.now(), null);
+    const handle = await DBOS.startWorkflow(this.dailyWorkflow)(this.clock.now(), null);
     await handle.getResult();
   }
 
-  view(principal: Principal): Promise<PayoutsView> {
+  loadPayouts(principal: Principal): Promise<PayoutsView> {
     assertCan(principal, PERMISSION.PAYOUT_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => ({
       now: this.clock.now(),
-      account: await this.accounts.view(tx),
-      upcoming: (await owedByEvent(tx)).map(
-        ({ event: { overAt, stopped, ...event }, amountMinor }) => ({
-          event,
-          amountMinor,
-          payableAt: payableAt(overAt),
-          stopped,
-        }),
-      ),
-      payouts: await listed(tx),
-      elsewhere: await owedElsewhere(tx),
+      account: await this.accounts.loadAccount(tx),
+      upcoming: (await loadOwedByEvent(tx)).map(toUpcomingPayout),
+      payouts: await loadLatestPayouts(tx),
+      elsewhere: await loadOwedElsewhere(tx),
     }));
   }
 
@@ -114,10 +108,10 @@ export class PayoutsService {
       { name: 'organizations' },
     );
     for (const { orgId } of organizations) {
-      const pending = await DBOS.runStep(() => this.dueFor(orgId), { name: 'due' });
+      const pending = await DBOS.runStep(() => this.preparePayouts(orgId), { name: 'due' });
       // One already on its way is not started twice: the workflow's id is the payout's.
       for (const payoutId of pending) {
-        await DBOS.startWorkflow(this.send, { workflowID: `payout:${payoutId}` })({
+        await DBOS.startWorkflow(this.payoutWorkflow, { workflowID: `payout:${payoutId}` })({
           orgId,
           payoutId,
         });
@@ -125,31 +119,30 @@ export class PayoutsService {
     }
   }
 
-  /** Every payout of the organization still to be handed over. One organization's trouble must not stop the others. */
-  private async dueFor(orgId: string): Promise<string[]> {
+  /** Returns every payout of the organization still to be handed over. One organization's trouble must not stop the others. */
+  private async preparePayouts(orgId: string): Promise<string[]> {
     await this.logFailure(`follow up on the payouts of ${orgId}`, () => this.followUp(orgId));
     await this.logFailure(`check the payout account of ${orgId}`, () =>
-      this.accounts.refresh(orgId),
+      this.accounts.refreshStatus(orgId),
     );
-    const due = await this.logFailure(`write down the payout of ${orgId}`, () =>
+    const pending = await this.logFailure(`write down the payout of ${orgId}`, () =>
       this.tenantDb.withTenant(orgId, async (tx) => {
         await this.createPayout(tx, orgId);
-        const pending = await tx
+        return tx
           .select({ id: payouts.id })
           .from(payouts)
           .where(eq(payouts.status, PAYOUT_STATUS.PENDING));
-        return pending.map(({ id }) => id);
       }),
     );
-    return due ?? [];
+    return (pending ?? []).map(({ id }) => id);
   }
 
   /** For what the next day's run makes good. */
-  private async logFailure<T>(what: string, work: () => Promise<T>): Promise<T | undefined> {
+  private async logFailure<T>(task: string, work: () => Promise<T>): Promise<T | undefined> {
     try {
       return await work();
     } catch (error) {
-      this.logger.error(`Could not ${what}`, error);
+      this.logger.error(`Could not ${task}`, error);
       return undefined;
     }
   }
@@ -159,20 +152,22 @@ export class PayoutsService {
     // Locked, so two runs at once cannot both pay the same events
     const [account] = await tx.select().from(payoutAccounts).for('update');
     const now = this.clock.now();
-    if (!account || !canReceive(account, now)) {
+    if (!account || !canReceivePayout(account, now)) {
       return;
     }
-    const due = (await owedByEvent(tx)).filter(
-      (owed) => isDue(owed.event.overAt, now) && canPayOut(owed.event.stopped, owed.amountMinor),
+    const due = (await loadOwedByEvent(tx)).filter(
+      ({ event, amountMinor }) =>
+        isPayoutDue(event.overAt, now) && canPayOut(event.stopped, amountMinor),
     );
-    const payout = payoutFor(
+    const payout = calculatePayout(
       due.map(({ event, amountMinor }) => ({ eventId: event.id, amountMinor })),
     );
     if (!payout) {
       return;
     }
+
     const { amountMinor, lines } = payout;
-    const { id } = oneRow(
+    const { id: payoutId } = oneRow(
       await tx
         .insert(payouts)
         .values({
@@ -184,54 +179,44 @@ export class PayoutsService {
         })
         .returning({ id: payouts.id }),
     );
-    await tx.insert(payoutLines).values(lines.map((line) => ({ orgId, payoutId: id, ...line })));
+    await tx.insert(payoutLines).values(lines.map((line) => ({ orgId, payoutId, ...line })));
     await postEntry(tx, {
       orgId,
       kind: JOURNAL_ENTRY_KIND.PAYOUT,
-      referenceId: id,
+      referenceId: payoutId,
       currency: PAYOUT_CURRENCY,
       postings: payoutPostings(amountMinor),
     });
-    await this.audit.record(tx, orgId, {
-      actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
-      action: AUDIT_ACTION.PAYOUT_CREATED,
-      target: { type: AUDIT_TARGET_TYPE.PAYOUT, id },
-      metadata: { amountMinor, currency: PAYOUT_CURRENCY },
+    await this.recordAudit(tx, orgId, payoutId, AUDIT_ACTION.PAYOUT_CREATED, {
+      amountMinor,
+      currency: PAYOUT_CURRENCY,
     });
   }
 
   private async payOut({ orgId, payoutId }: PayoutOrder): Promise<void> {
     const answer = await untilDone('transfer', () => this.transfer(orgId, payoutId));
-    await untilDone('apply', () => this.apply(orgId, payoutId, answer));
+    await untilDone('apply', () => this.applyAnswer(orgId, payoutId, answer));
   }
 
   private async transfer(orgId: string, payoutId: string): Promise<TransferAnswer> {
-    const { route } = this.providers;
+    const { razorpayRoute: route } = this.providers;
     if (!route) {
       throw new Error('Payouts need Razorpay, which is not configured');
     }
-    const { payout, account, stopped } = await this.tenantDb.withTenant(orgId, async (tx) => ({
-      payout: oneRow(await tx.select().from(payouts).where(eq(payouts.id, payoutId))),
-      account: oneRow(await tx.select().from(payoutAccounts)),
-      stopped: await tx
-        .select({ id: events.id })
-        .from(payoutLines)
-        .innerJoin(events, eq(events.id, payoutLines.eventId))
-        .where(
-          and(
-            eq(payoutLines.payoutId, payoutId),
-            gt(payoutLines.amountMinor, 0),
-            isNotNull(events.stoppedBecause),
-          ),
-        )
-        .limit(1),
-    }));
+    const { payout, account, hasStoppedEvent } = await this.tenantDb.withTenant(
+      orgId,
+      async (tx) => ({
+        payout: oneRow(await tx.select().from(payouts).where(eq(payouts.id, payoutId))),
+        account: oneRow(await tx.select().from(payoutAccounts)),
+        hasStoppedEvent: await paysStoppedEvent(tx, payoutId),
+      }),
+    );
     // A transfer goes to whichever bank account Razorpay has by now. Waits, and does not give up: an earlier try may have
     // moved the money.
-    if (isCooling(account, this.clock.now())) {
+    if (isCoolingDown(account, this.clock.now())) {
       throw new Error(`Payout ${payoutId} waits, because the bank account changed`);
     }
-    if (stopped.length > 0) {
+    if (hasStoppedEvent) {
       throw new Error(`Payout ${payoutId} waits, because the sales of an event in it are stopped`);
     }
     return route.transfer({
@@ -243,50 +228,71 @@ export class PayoutsService {
     });
   }
 
-  private apply(orgId: string, payoutId: string, answer: TransferAnswer): Promise<void> {
-    const pending = and(eq(payouts.id, payoutId), eq(payouts.status, PAYOUT_STATUS.PENDING));
+  private applyAnswer(orgId: string, payoutId: string, answer: TransferAnswer): Promise<void> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       switch (answer.outcome) {
         case TRANSFER_OUTCOME.SENT:
           await tx
             .update(payouts)
             .set({ status: PAYOUT_STATUS.SENT, providerTransferId: answer.transferId })
-            .where(pending);
+            .where(isStillPending(payoutId));
           return;
-        case TRANSFER_OUTCOME.REFUSED: {
-          const [failed] = await tx
-            .update(payouts)
-            .set({ status: PAYOUT_STATUS.FAILED, failureReason: answer.reason })
-            .where(pending)
-            .returning();
-          if (!failed) {
-            return;
-          }
-          const { amountMinor, currency } = failed;
-          // Owed again, so tomorrow's run pays it with whatever else is due
-          await postEntry(tx, {
-            orgId,
-            kind: JOURNAL_ENTRY_KIND.PAYOUT_RETURNED,
-            referenceId: payoutId,
-            currency,
-            postings: payoutReturnedPostings(amountMinor),
-          });
-          await this.audit.record(tx, orgId, {
-            actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
-            action: AUDIT_ACTION.PAYOUT_FAILED,
-            target: { type: AUDIT_TARGET_TYPE.PAYOUT, id: payoutId },
-            metadata: { amountMinor, currency, reason: answer.reason },
-          });
-          this.logger.error(`Payout ${payoutId} was refused: ${answer.reason}`);
+        case TRANSFER_OUTCOME.REFUSED:
+          await this.returnPayout(tx, orgId, payoutId, answer.reason);
           return;
-        }
       }
+    });
+  }
+
+  /** Owed again, so tomorrow's run pays it with whatever else is due. */
+  private async returnPayout(
+    tx: Tx,
+    orgId: string,
+    payoutId: string,
+    reason: string,
+  ): Promise<void> {
+    const [failed] = await tx
+      .update(payouts)
+      .set({ status: PAYOUT_STATUS.FAILED, failureReason: reason })
+      .where(isStillPending(payoutId))
+      .returning();
+    if (!failed) {
+      return;
+    }
+    const { amountMinor, currency } = failed;
+    await postEntry(tx, {
+      orgId,
+      kind: JOURNAL_ENTRY_KIND.PAYOUT_RETURNED,
+      referenceId: payoutId,
+      currency,
+      postings: payoutReturnedPostings(amountMinor),
+    });
+    await this.recordAudit(tx, orgId, payoutId, AUDIT_ACTION.PAYOUT_FAILED, {
+      amountMinor,
+      currency,
+      reason,
+    });
+    this.logger.error(`Payout ${payoutId} was refused: ${reason}`);
+  }
+
+  private recordAudit(
+    tx: Tx,
+    orgId: string,
+    payoutId: string,
+    action: AuditAction,
+    metadata: { amountMinor: number; currency: string; reason?: string },
+  ): Promise<void> {
+    return this.audit.record(tx, orgId, {
+      actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
+      action,
+      target: { type: AUDIT_TARGET_TYPE.PAYOUT, id: payoutId },
+      metadata,
     });
   }
 
   /** Asks whether payouts sent earlier have reached the bank. Razorpay documents no webhook that says so. */
   private async followUp(orgId: string): Promise<void> {
-    const { route } = this.providers;
+    const { razorpayRoute: route } = this.providers;
     if (!route) {
       return;
     }
@@ -298,24 +304,57 @@ export class PayoutsService {
     );
     for (const { id, transferId } of sent) {
       await this.logFailure(`follow up on payout ${id}`, async () => {
-        const bankReference = transferId && (await route.bankReference(transferId));
-        if (!bankReference) {
-          return;
+        const bankReference = transferId && (await route.findBankReference(transferId));
+        if (bankReference) {
+          await this.markPaid(orgId, id, bankReference);
         }
-        await this.tenantDb.withTenant(orgId, (tx) =>
-          tx
-            .update(payouts)
-            .set({ status: PAYOUT_STATUS.PAID, bankReference, paidAt: this.clock.now() })
-            .where(and(eq(payouts.id, id), eq(payouts.status, PAYOUT_STATUS.SENT))),
-        );
       });
     }
   }
+
+  private async markPaid(orgId: string, payoutId: string, bankReference: string): Promise<void> {
+    await this.tenantDb.withTenant(orgId, (tx) =>
+      tx
+        .update(payouts)
+        .set({ status: PAYOUT_STATUS.PAID, bankReference, paidAt: this.clock.now() })
+        .where(and(eq(payouts.id, payoutId), eq(payouts.status, PAYOUT_STATUS.SENT))),
+    );
+  }
 }
 
-const listed = async (tx: Tx): Promise<PayoutsView['payouts']> => {
-  const rows = await tx.select().from(payouts).orderBy(desc(payouts.id)).limit(LISTED_PAYOUTS);
-  if (rows.length === 0) {
+/** A step may run twice, and only the first may change the payout. */
+const isStillPending = (payoutId: string) =>
+  and(eq(payouts.id, payoutId), eq(payouts.status, PAYOUT_STATUS.PENDING));
+
+const paysStoppedEvent = async (tx: Tx, payoutId: string): Promise<boolean> => {
+  const stopped = await tx
+    .select({ id: events.id })
+    .from(payoutLines)
+    .innerJoin(events, eq(events.id, payoutLines.eventId))
+    .where(
+      and(
+        eq(payoutLines.payoutId, payoutId),
+        gt(payoutLines.amountMinor, 0),
+        isNotNull(events.stoppedBecause),
+      ),
+    )
+    .limit(1);
+  return stopped.length > 0;
+};
+
+const toUpcomingPayout = ({
+  event: { overAt, stopped, ...event },
+  amountMinor,
+}: OwedEvent): PayoutsView['upcoming'][number] => ({
+  event,
+  amountMinor,
+  payableAt: getPayableAt(overAt),
+  stopped,
+});
+
+const loadLatestPayouts = async (tx: Tx): Promise<PayoutsView['payouts']> => {
+  const latest = await tx.select().from(payouts).orderBy(desc(payouts.id)).limit(LISTED_PAYOUTS);
+  if (latest.length === 0) {
     return [];
   }
   const lines = await tx
@@ -330,12 +369,12 @@ const listed = async (tx: Tx): Promise<PayoutsView['payouts']> => {
     .where(
       inArray(
         payoutLines.payoutId,
-        rows.map(({ id }) => id),
+        latest.map(({ id }) => id),
       ),
     )
     .orderBy(events.startsAt, events.id);
   const linesOf = Map.groupBy(lines, ({ payoutId }) => payoutId);
-  return rows.map(({ id, status, amountMinor, currency, bankReference, createdAt, paidAt }) => ({
+  return latest.map(({ id, status, amountMinor, currency, bankReference, createdAt, paidAt }) => ({
     id,
     status,
     amountMinor,

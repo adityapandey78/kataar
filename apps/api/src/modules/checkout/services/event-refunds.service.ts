@@ -2,9 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Injectable, Logger } from '@nestjs/common';
 import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
-import { AUDIT_ACTION, AUDIT_ACTOR_TYPE, PERMISSION, REFUND_STATUS } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  PERMISSION,
+  REFUND_STATUS,
+  SECOND_MS,
+} from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { isCheckoutOfBooking } from '@/common/db/booking-payment.js';
+import { oneRow } from '@/common/db/db.js';
 import { assertEventExists } from '@/common/db/first-or-not-found.js';
 import { bookings, checkouts, events, holds, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -13,8 +20,13 @@ import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { QUICK_RETRIES, RETRY_ROUND_MS, untilDone } from '@/common/workflows/until-done.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
+import { RefundRequestsService } from '@/modules/checkout/services/refund-requests.service.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
-import type { CancelledEvent, PaidOrder, RefundOrder } from '@/modules/checkout/types/services.js';
+import type {
+  CancelledEvent,
+  OrderToCancel,
+  RefundOrder,
+} from '@/modules/checkout/types/services.js';
 
 /**
  * How many orders are given back in a second, and so how many refunds a provider is asked for. 1,000 orders take about two minutes.
@@ -30,18 +42,19 @@ const ORDERS_PER_SECOND = 10;
 @Injectable()
 export class EventRefundsService {
   private readonly logger = new Logger(EventRefundsService.name);
-  private readonly workflow: (event: CancelledEvent, isOnePass: boolean) => Promise<void>;
-  private readonly retries: (event: CancelledEvent) => Promise<void>;
+  private readonly refundWorkflow: (event: CancelledEvent, isOnePass: boolean) => Promise<void>;
+  private readonly retryWorkflow: (event: CancelledEvent) => Promise<void>;
 
   constructor(
     private readonly tenantDb: TenantDb,
-    private readonly refunds: RefundsService,
+    private readonly refundRequests: RefundRequestsService,
+    private readonly refundsService: RefundsService,
   ) {
-    this.workflow = DBOS.registerWorkflow(
+    this.refundWorkflow = DBOS.registerWorkflow(
       (event: CancelledEvent, isOnePass: boolean) => this.refundAll(event, isOnePass),
       { name: 'refund_event' },
     );
-    this.retries = DBOS.registerWorkflow((event: CancelledEvent) => this.retryAll(event), {
+    this.retryWorkflow = DBOS.registerWorkflow((event: CancelledEvent) => this.retryAll(event), {
       name: 'retry_refused',
     });
   }
@@ -52,7 +65,7 @@ export class EventRefundsService {
    */
   async start(event: CancelledEvent, again?: string): Promise<void> {
     const workflowID = ['refund_event', event.eventId, again].filter(Boolean).join(':');
-    await DBOS.startWorkflow(this.workflow, { workflowID })(event, again !== undefined);
+    await DBOS.startWorkflow(this.refundWorkflow, { workflowID })(event, again !== undefined);
   }
 
   /** Sends every refund of this event that the provider refused once more, in the background, and answers how many. Of two that ask at once, each is sent by one. */
@@ -61,13 +74,13 @@ export class EventRefundsService {
     const { orgId } = principal;
     const refused = await this.tenantDb.withTenant(orgId, async (tx) => {
       await assertEventExists(tx, eventId);
-      const [found] = await tx
-        .select({ refused: count() })
-        .from(refusedOf(tx, eventId).as('refused'));
-      return found!.refused;
+      const { total } = oneRow(
+        await tx.select({ total: count() }).from(selectRefusedRefunds(tx, eventId).as('refused')),
+      );
+      return total;
     });
     if (refused > 0) {
-      await DBOS.startWorkflow(this.retries, {
+      await DBOS.startWorkflow(this.retryWorkflow, {
         workflowID: `retry_refused:${eventId}:${randomUUID()}`,
       })({ orgId, eventId, actor: auditActorFor(principal) });
     }
@@ -75,49 +88,25 @@ export class EventRefundsService {
   }
 
   /** Cancelled since then, in whichever organization. */
-  async cancelledSince(since: Date): Promise<CancelledEvent[]> {
-    const found = await this.tenantDb.asPublic((tx) =>
+  async loadCancelledSince(since: Date): Promise<CancelledEvent[]> {
+    const cancelled = await this.tenantDb.asPublic((tx) =>
       tx
         .select({ orgId: events.orgId, eventId: events.id })
         .from(events)
         .where(gt(events.cancelledAt, since)),
     );
-    return found.map((event) => ({ ...event, actor: { type: AUDIT_ACTOR_TYPE.SYSTEM } }));
+    return cancelled.map((event) => ({ ...event, actor: { type: AUDIT_ACTOR_TYPE.SYSTEM } }));
   }
 
   private async refundAll(event: CancelledEvent, isOnePass: boolean): Promise<void> {
-    await untilDone('last_bookings', () => this.lastBookings(event));
-    let after: string | null = null;
-    let hasFailed = false;
+    await untilDone('last_bookings', () => this.waitForLastBookings(event));
     for (;;) {
-      const orders: PaidOrder[] = await untilDone('next_orders', () =>
-        this.nextPaidOrders(event, after),
-      );
-      for (const order of orders) {
-        try {
-          const refund = await DBOS.runStep(() => this.takeBack(event, order), {
-            name: 'take_back',
-            ...QUICK_RETRIES,
-          });
-          if (refund) {
-            await this.refunds.start(refund);
-          }
-        } catch (error) {
-          hasFailed = true;
-          this.logger.error(
-            `Booking ${order.bookingId} of cancelled event ${event.eventId} is tried again later: ${describeError(error)}`,
-          );
-        }
-      }
-      after = orders.at(-1)?.bookingId ?? null;
-      if (after === null && (isOnePass || !hasFailed)) {
+      const areAllDone = await this.refundEachOrder(event);
+      if (areAllDone || isOnePass) {
         return;
       }
-      if (after === null) {
-        hasFailed = false;
-      }
-      // After the last one it begins again with those that are left
-      await DBOS.sleep(after === null ? RETRY_ROUND_MS : 1_000);
+      // Then it begins again with those that are left
+      await DBOS.sleep(RETRY_ROUND_MS);
     }
   }
 
@@ -125,48 +114,36 @@ export class EventRefundsService {
    * Waits for the bookings that had begun when the event was cancelled. Each holds the key of its event until it is written, and one that
    * comes after this lock sees that the event is off. Here and not in the request: during a rush one follows the other, and this can take its turn late.
    */
-  private async lastBookings({ orgId, eventId }: CancelledEvent): Promise<void> {
+  private async waitForLastBookings({ orgId, eventId }: CancelledEvent): Promise<void> {
     await this.tenantDb.withTenant(orgId, (tx) =>
       tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update'),
     );
   }
 
-  /** Each at most once, and one that is refused again waits for the next person who asks. */
-  private async retryAll({ orgId, eventId, actor }: CancelledEvent): Promise<void> {
+  /** One pass over all orders. False when one of them could not be written. */
+  private async refundEachOrder(event: CancelledEvent): Promise<boolean> {
+    let areAllDone = true;
     let after: string | null = null;
     for (;;) {
-      const refused: { id: string }[] = await untilDone('next_refused', () =>
-        this.tenantDb.withTenant(orgId, (tx) =>
-          refusedOf(tx, eventId, after).orderBy(asc(refunds.id)).limit(ORDERS_PER_SECOND),
-        ),
+      const orders: OrderToCancel[] = await untilDone('next_orders', () =>
+        this.loadNextOrders(event, after),
       );
-      for (const { id } of refused) {
-        try {
-          const { order, isPending } = await DBOS.runStep(
-            () => this.refunds.tryAgain(orgId, id, actor),
-            { name: 'try_again', ...QUICK_RETRIES },
-          );
-          if (isPending) {
-            await this.refunds.start(order);
-          }
-        } catch (error) {
-          this.logger.error(
-            `Refund ${id} of event ${eventId} was not tried again: ${describeError(error)}`,
-          );
-        }
+      for (const order of orders) {
+        const isDone = await this.refundOrder(event, order);
+        areAllDone &&= isDone;
       }
-      after = refused.at(-1)?.id ?? null;
+      after = orders.at(-1)?.bookingId ?? null;
       if (after === null) {
-        return;
+        return areAllDone;
       }
-      await DBOS.sleep(1_000);
+      await DBOS.sleep(SECOND_MS);
     }
   }
 
-  private nextPaidOrders(
+  private loadNextOrders(
     { orgId, eventId }: CancelledEvent,
     after: string | null,
-  ): Promise<PaidOrder[]> {
+  ): Promise<OrderToCancel[]> {
     return this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({ bookingId: bookings.id, checkoutId: checkouts.id })
@@ -184,17 +161,84 @@ export class EventRefundsService {
     );
   }
 
-  private takeBack(
+  private async refundOrder(event: CancelledEvent, order: OrderToCancel): Promise<boolean> {
+    try {
+      const refund = await DBOS.runStep(() => this.cancelOrder(event, order), {
+        name: 'take_back',
+        ...QUICK_RETRIES,
+      });
+      if (refund) {
+        await this.refundsService.start(refund);
+      }
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Booking ${order.bookingId} of cancelled event ${event.eventId} is tried again later: ${describeError(error)}`,
+      );
+      return false;
+    }
+  }
+
+  private cancelOrder(
     { orgId, actor }: CancelledEvent,
-    order: PaidOrder,
+    order: OrderToCancel,
   ): Promise<RefundOrder | null> {
     return this.tenantDb.withTenant(orgId, (tx) =>
-      this.refunds.cancelOrder(tx, orgId, order, { actor, action: AUDIT_ACTION.BOOKING_CANCELLED }),
+      this.refundRequests.cancelOrder(tx, orgId, order, {
+        actor,
+        action: AUDIT_ACTION.BOOKING_CANCELLED,
+      }),
     );
+  }
+
+  /** Each at most once, and one that is refused again waits for the next person who asks. */
+  private async retryAll(event: CancelledEvent): Promise<void> {
+    let after: string | null = null;
+    for (;;) {
+      const refused: { id: string }[] = await untilDone('next_refused', () =>
+        this.loadNextRefused(event, after),
+      );
+      for (const { id } of refused) {
+        await this.retryRefund(event, id);
+      }
+      after = refused.at(-1)?.id ?? null;
+      if (after === null) {
+        return;
+      }
+      await DBOS.sleep(SECOND_MS);
+    }
+  }
+
+  private loadNextRefused(
+    { orgId, eventId }: CancelledEvent,
+    after: string | null,
+  ): Promise<{ id: string }[]> {
+    return this.tenantDb.withTenant(orgId, (tx) =>
+      selectRefusedRefunds(tx, eventId, after).orderBy(asc(refunds.id)).limit(ORDERS_PER_SECOND),
+    );
+  }
+
+  private async retryRefund(
+    { orgId, eventId, actor }: CancelledEvent,
+    refundId: string,
+  ): Promise<void> {
+    try {
+      const { order, isPending } = await DBOS.runStep(
+        () => this.refundRequests.prepareRetry(orgId, refundId, actor),
+        { name: 'try_again', ...QUICK_RETRIES },
+      );
+      if (isPending) {
+        await this.refundsService.start(order);
+      }
+    } catch (error) {
+      this.logger.error(
+        `Refund ${refundId} of event ${eventId} was not tried again: ${describeError(error)}`,
+      );
+    }
   }
 }
 
-const refusedOf = (tx: Tx, eventId: string, after: string | null = null) =>
+const selectRefusedRefunds = (tx: Tx, eventId: string, after: string | null = null) =>
   tx
     .select({ id: refunds.id })
     .from(refunds)

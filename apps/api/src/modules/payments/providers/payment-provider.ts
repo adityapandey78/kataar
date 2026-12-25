@@ -31,6 +31,17 @@ export class PaymentProviderError extends Error {
   }
 }
 
+/** What was asked for may still work, or may even have happened: ask again later. */
+export const retryableError = (
+  provider: PaymentProviderName,
+  message: string,
+  options?: ErrorOptions,
+) => new PaymentProviderError(provider, undefined, true, message, options);
+
+/** The provider has said no, and will say it again. */
+export const finalError = (provider: PaymentProviderName, message: string) =>
+  new PaymentProviderError(provider, undefined, false, message);
+
 /** A webhook whose signature does not verify, or whose signed body is not an event we understand. */
 export class InvalidWebhookError extends Error {
   constructor(message: string) {
@@ -41,7 +52,7 @@ export class InvalidWebhookError extends Error {
 
 const PROVIDER_TIMEOUT_MS = 10_000;
 /** What a provider answers when it has looked at the request and says no. Everything else, like a changed key, a limit or a server in between, says nothing about it. */
-const REFUSALS = [400, 402, 404, 422];
+const REFUSAL_STATUSES = [400, 402, 404, 422];
 
 /** Calls a provider's API and returns its JSON body, or throws a PaymentProviderError saying whether to retry. */
 export const callProvider = async (
@@ -60,24 +71,20 @@ export const callProvider = async (
     })
     .catch((error: Error) => {
       // Only its words: axios's own error carries the request, and with it our key, into logs and stored workflows
-      throw new PaymentProviderError(
-        provider,
-        undefined,
-        true,
-        `${provider} could not be reached`,
-        { cause: new Error(error.message) },
-      );
+      const cause = new Error(error.message);
+      throw retryableError(provider, `${provider} could not be reached`, { cause });
     });
   if (status >= 200 && status < 300) {
     return body;
   }
 
-  const reason = errorText(body);
-  const refused = REFUSALS.includes(status) && reason !== null;
+  const reason = readErrorText(body);
+  // Without the provider's own words, something in between may have answered
+  const isRefusal = REFUSAL_STATUSES.includes(status) && reason !== null;
   throw new PaymentProviderError(
     provider,
     status,
-    !refused,
+    !isRefusal,
     `${provider} answered ${status}: ${reason ?? 'no error description'}`,
     { reason },
   );
@@ -91,38 +98,35 @@ export const readResponse = <T>(
 ): T => {
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    throw new PaymentProviderError(
-      provider,
-      undefined,
-      true,
-      `${provider} sent an unexpected response`,
-    );
+    throw retryableError(provider, `${provider} sent an unexpected response`);
   }
   return parsed.data;
 };
 
 /** The provider's own error text (Razorpay: error.description, Stripe: error.message), shortened. */
-const errorText = (body: unknown): string | null => {
+const readErrorText = (body: unknown): string | null => {
   const error = (body as { error?: { description?: unknown; message?: unknown } } | null)?.error;
   const text = error?.description ?? error?.message;
   return typeof text === 'string' ? text.slice(0, 200) : null;
 };
 
 /** The single value of a header, or undefined when it is missing or repeated. */
-export const singleHeader = (headers: WebhookHeaders, name: string): string | undefined => {
+export const readSingleHeader = (headers: WebhookHeaders, name: string): string | undefined => {
   const value = headers[name];
   return typeof value === 'string' ? value : undefined;
 };
 
 /** Compares two signatures in constant time, so an attacker cannot learn one byte by byte from response timing. */
-export const signaturesMatch = (expected: string, received: string): boolean => {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(received);
-  return a.length === b.length && timingSafeEqual(a, b);
+export const isSameSignature = (expected: string, received: string): boolean => {
+  const expectedBytes = Buffer.from(expected);
+  const receivedBytes = Buffer.from(received);
+  return (
+    expectedBytes.length === receivedBytes.length && timingSafeEqual(expectedBytes, receivedBytes)
+  );
 };
 
 /** A webhook's JSON body, read only after its signature has been verified. */
-export const webhookJson = (rawBody: Buffer): unknown => {
+export const parseWebhookJson = (rawBody: Buffer): unknown => {
   try {
     return JSON.parse(rawBody.toString('utf8'));
   } catch {

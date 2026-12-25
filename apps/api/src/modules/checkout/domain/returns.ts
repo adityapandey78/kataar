@@ -1,9 +1,9 @@
 import { RETURN_ERROR, returnBy } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
-import type { Returnable } from '@/modules/checkout/types/domain.js';
+import type { ReturnableOrder } from '@/modules/checkout/types/domain.js';
 
 export const assertMayReturn = (
-  { movedAt, startsAt, eventCancelledAt, checkoutId, totalMinor }: Returnable,
+  { movedAt, startsAt, eventCancelledAt, checkoutId, totalMinor }: ReturnableOrder,
   now: Date,
 ): void => {
   // The tickets would be gone, and the money still with whoever took it

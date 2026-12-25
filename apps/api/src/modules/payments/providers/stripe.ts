@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
+import { getUnixTime } from 'date-fns';
 import { z } from 'zod';
-import { PAYMENT_PROVIDER, REFUND_STATUS } from '@kataar/shared';
+import { HTTP_METHOD, MINUTE_MS, PAYMENT_PROVIDER, REFUND_STATUS, SECOND_MS } from '@kataar/shared';
 import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
 import {
   STRIPE_EVENT,
@@ -9,46 +10,48 @@ import {
 } from '@/modules/payments/constants/stripe.js';
 import {
   callProvider,
+  finalError,
   InvalidWebhookError,
+  isSameSignature,
   LIST_PAGE_SIZE,
-  PaymentProviderError,
+  parseWebhookJson,
   readResponse,
-  signaturesMatch,
-  singleHeader,
-  webhookJson,
+  readSingleHeader,
 } from '@/modules/payments/providers/payment-provider.js';
 import type {
+  CapturedPayment,
   CapturedPaymentPage,
   CreatePaymentRequest,
   PaymentEvent,
   PaymentProvider,
   ProviderPayment,
   ProviderRefund,
+  RefundEvent,
   RefundRequest,
   StripeConfig,
   WebhookHeaders,
 } from '@/modules/payments/types/providers.js';
 
 /** Stripe refuses signatures older (or newer) than this, so a captured delivery cannot be replayed later. */
-const SIGNATURE_TOLERANCE_SECONDS = 300;
+const SIGNATURE_TOLERANCE_MS = 5 * MINUTE_MS;
 
-const paymentIntent = z.object({ id: z.string(), client_secret: z.string() });
-const refund = z.object({ id: z.string(), status: z.string() });
-const event = z.object({ type: z.string(), data: z.object({ object: z.unknown() }) });
-const succeededIntent = z.object({
+const createdIntentSchema = z.object({ id: z.string(), client_secret: z.string() });
+const createdRefundSchema = z.object({ id: z.string(), status: z.string() });
+const eventSchema = z.object({ type: z.string(), data: z.object({ object: z.unknown() }) });
+const succeededIntentSchema = z.object({
   id: z.string(),
   amount_received: z.number().int(),
   currency: z.string(),
 });
-const succeededEvents = z.object({
-  data: z.array(z.object({ id: z.string(), data: z.object({ object: succeededIntent }) })),
+const succeededEventsSchema = z.object({
+  data: z.array(z.object({ id: z.string(), data: z.object({ object: succeededIntentSchema }) })),
   has_more: z.boolean(),
 });
-const failedIntent = z.object({
+const failedIntentSchema = z.object({
   id: z.string(),
   last_payment_error: z.object({ message: z.string().optional() }).nullish(),
 });
-const refundObject = z.object({
+const webhookRefundSchema = z.object({
   id: z.string(),
   payment_intent: z.string(),
   status: z.string(),
@@ -62,42 +65,37 @@ export class StripeProvider implements PaymentProvider {
   constructor(private readonly config: StripeConfig) {}
 
   async createPayment(request: CreatePaymentRequest): Promise<ProviderPayment> {
-    const created = readResponse(
-      PAYMENT_PROVIDER.STRIPE,
-      paymentIntent,
-      await this.call('/v1/payment_intents', `checkout_${request.checkoutId}`, {
+    const intent = await this.post(createdIntentSchema, {
+      path: '/v1/payment_intents',
+      idempotencyKey: `checkout_${request.checkoutId}`,
+      form: {
         amount: String(request.amountMinor),
         currency: request.currency.toLowerCase(),
         'automatic_payment_methods[enabled]': 'true',
         'metadata[kataar_checkout_id]': request.checkoutId,
-      }),
-    );
-    return { providerOrderRef: created.id, clientParams: { clientSecret: created.client_secret } };
+      },
+    });
+    return { providerOrderRef: intent.id, clientParams: { clientSecret: intent.client_secret } };
   }
 
   async refund(request: RefundRequest): Promise<ProviderRefund> {
-    const created = readResponse(
-      PAYMENT_PROVIDER.STRIPE,
-      refund,
-      await this.call('/v1/refunds', `refund_${request.refundRef}`, {
+    const { id, status } = await this.post(createdRefundSchema, {
+      path: '/v1/refunds',
+      idempotencyKey: `refund_${request.refundRef}`,
+      form: {
         payment_intent: request.providerPaymentId,
         amount: String(request.amountMinor),
         'metadata[kataar_refund_id]': request.refundRef,
-      }),
-    );
-    switch (created.status) {
+      },
+    });
+    switch (status) {
       case STRIPE_REFUND_STATUS.SUCCEEDED:
-        return { providerRefundId: created.id, status: REFUND_STATUS.SUCCEEDED };
+        return { providerRefundId: id, status: REFUND_STATUS.SUCCEEDED };
       case STRIPE_REFUND_STATUS.FAILED:
       case STRIPE_REFUND_STATUS.CANCELED:
-        throw new PaymentProviderError(
-          PAYMENT_PROVIDER.STRIPE,
-          undefined,
-          false,
-          `Stripe refund ${created.id} ${created.status}`,
-        );
+        throw finalError(PAYMENT_PROVIDER.STRIPE, `Stripe refund ${id} ${status}`);
       default:
-        return { providerRefundId: created.id, status: REFUND_STATUS.PENDING };
+        return { providerRefundId: id, status: REFUND_STATUS.PENDING };
     }
   }
 
@@ -111,66 +109,53 @@ export class StripeProvider implements PaymentProvider {
     cursor: string | null,
   ): Promise<CapturedPaymentPage> {
     const query = new URLSearchParams({
-      type: 'payment_intent.succeeded',
-      'created[gte]': String(Math.floor(from.getTime() / 1000)),
-      'created[lt]': String(Math.ceil(to.getTime() / 1000)),
+      type: STRIPE_EVENT.PAYMENT_SUCCEEDED,
+      'created[gte]': String(getUnixTime(from)),
+      // Rounded up, so that the second `to` falls into is not left out
+      'created[lt]': String(Math.ceil(to.getTime() / SECOND_MS)),
       limit: String(LIST_PAGE_SIZE),
       ...(cursor && { starting_after: cursor }),
     });
-    const page = readResponse(
-      PAYMENT_PROVIDER.STRIPE,
-      succeededEvents,
-      await callProvider(PAYMENT_PROVIDER.STRIPE, {
-        baseURL: this.config.apiUrl,
-        url: `/v1/events?${query}`,
-        headers: { authorization: `Bearer ${this.config.secretKey}` },
-      }),
-    );
+    const answer = await callProvider(PAYMENT_PROVIDER.STRIPE, {
+      baseURL: this.config.apiUrl,
+      url: `/v1/events?${query}`,
+      headers: { authorization: `Bearer ${this.config.secretKey}` },
+    });
+    const page = readResponse(PAYMENT_PROVIDER.STRIPE, succeededEventsSchema, answer);
+    const lastEventId = page.data.at(-1)?.id ?? null;
     return {
-      payments: page.data.map(({ data: { object: intent } }) => ({
-        providerOrderRef: intent.id,
-        providerPaymentId: intent.id,
-        amountMinor: intent.amount_received,
-        currency: intent.currency.toUpperCase(),
-      })),
-      nextCursor: page.has_more ? (page.data.at(-1)?.id ?? null) : null,
+      payments: page.data.map(({ data }) => toCapturedPayment(data.object)),
+      nextCursor: page.has_more ? lastEventId : null,
     };
   }
 
   parseWebhook(rawBody: Buffer, headers: WebhookHeaders, now: Date): PaymentEvent | null {
-    this.verifySignature(rawBody, singleHeader(headers, 'stripe-signature'), now);
+    this.verifySignature(rawBody, readSingleHeader(headers, 'stripe-signature'), now);
 
-    const parsed = event.safeParse(webhookJson(rawBody));
+    const parsed = eventSchema.safeParse(parseWebhookJson(rawBody));
     if (!parsed.success) {
       throw new InvalidWebhookError('Stripe webhook is not an event');
     }
     const { type, data } = parsed.data;
-
     switch (type) {
-      case STRIPE_EVENT.PAYMENT_SUCCEEDED: {
-        const intent = this.readEvent(succeededIntent, data.object);
+      case STRIPE_EVENT.PAYMENT_SUCCEEDED:
         return {
           kind: PAYMENT_EVENT_KIND.PAYMENT_CAPTURED,
-          providerOrderRef: intent.id,
-          providerPaymentId: intent.id,
-          amountMinor: intent.amount_received,
-          currency: intent.currency.toUpperCase(),
+          ...toCapturedPayment(readEventObject(succeededIntentSchema, data.object)),
         };
-      }
       case STRIPE_EVENT.PAYMENT_FAILED: {
-        const intent = this.readEvent(failedIntent, data.object);
-        const reason = intent.last_payment_error?.message ?? 'Payment failed';
+        const intent = readEventObject(failedIntentSchema, data.object);
         return {
           kind: PAYMENT_EVENT_KIND.PAYMENT_FAILED,
           providerOrderRef: intent.id,
           providerPaymentId: intent.id,
-          reason,
+          reason: intent.last_payment_error?.message ?? 'Payment failed',
         };
       }
       case STRIPE_EVENT.REFUND_CREATED:
       case STRIPE_EVENT.REFUND_UPDATED:
       case STRIPE_EVENT.REFUND_FAILED:
-        return this.refundEvent(this.readEvent(refundObject, data.object));
+        return toRefundEvent(readEventObject(webhookRefundSchema, data.object));
       default:
         return null;
     }
@@ -178,15 +163,15 @@ export class StripeProvider implements PaymentProvider {
 
   /** `Stripe-Signature: t=<unix seconds>,v1=<hex>[,v1=<hex>...]`, signed over `"<t>.<raw body>"`. */
   private verifySignature(rawBody: Buffer, header: string | undefined, now: Date): void {
-    const pairs = (header ?? '').split(',').map((pair) => pair.split('='));
-    const timestamp = Number(pairs.find(([key]) => key === STRIPE_SIGNATURE_PART.TIME)?.[1]);
-    const signatures = pairs
+    const parts = (header ?? '').split(',').map((part) => part.split('='));
+    const timestamp = Number(parts.find(([key]) => key === STRIPE_SIGNATURE_PART.TIME)?.[1]);
+    const signatures = parts
       .filter(([key]) => key === STRIPE_SIGNATURE_PART.SIGNATURE)
       .map(([, value]) => value ?? '');
     if (!Number.isInteger(timestamp) || signatures.length === 0) {
       throw new InvalidWebhookError('Stripe signature header is malformed');
     }
-    if (Math.abs(now.getTime() / 1000 - timestamp) > SIGNATURE_TOLERANCE_SECONDS) {
+    if (Math.abs(now.getTime() - timestamp * SECOND_MS) > SIGNATURE_TOLERANCE_MS) {
       throw new InvalidWebhookError('Stripe signature is outside the allowed time window');
     }
 
@@ -194,35 +179,21 @@ export class StripeProvider implements PaymentProvider {
       .update(`${timestamp}.`)
       .update(rawBody)
       .digest('hex');
-    if (!signatures.some((signature) => signaturesMatch(expected, signature))) {
+    if (!signatures.some((signature) => isSameSignature(expected, signature))) {
       throw new InvalidWebhookError('Stripe signature does not match');
     }
   }
 
-  private refundEvent(refundEvent: z.infer<typeof refundObject>): PaymentEvent | null {
-    const common = {
-      providerPaymentId: refundEvent.payment_intent,
-      providerRefundId: refundEvent.id,
-      refundRef: refundEvent.metadata?.kataar_refund_id ?? null,
-    };
-    switch (refundEvent.status) {
-      case STRIPE_REFUND_STATUS.SUCCEEDED:
-        return { kind: PAYMENT_EVENT_KIND.REFUND_SUCCEEDED, ...common };
-      case STRIPE_REFUND_STATUS.FAILED:
-      case STRIPE_REFUND_STATUS.CANCELED:
-        return { kind: PAYMENT_EVENT_KIND.REFUND_FAILED, ...common };
-      default:
-        return null;
-    }
-  }
-
-  private call(
-    path: string,
-    idempotencyKey: string,
-    form: Record<string, string>,
-  ): Promise<unknown> {
-    return callProvider(PAYMENT_PROVIDER.STRIPE, {
-      method: 'POST',
+  private async post<T>(
+    schema: z.ZodType<T>,
+    {
+      path,
+      idempotencyKey,
+      form,
+    }: { path: string; idempotencyKey: string; form: Record<string, string> },
+  ): Promise<T> {
+    const answer = await callProvider(PAYMENT_PROVIDER.STRIPE, {
+      method: HTTP_METHOD.POST,
       baseURL: this.config.apiUrl,
       url: path,
       // Stripe returns the first response for a repeated key, so a retried call never creates twice.
@@ -233,13 +204,39 @@ export class StripeProvider implements PaymentProvider {
       // Sent as a form, which is what Stripe reads
       data: new URLSearchParams(form),
     });
-  }
-
-  private readEvent<T>(schema: z.ZodType<T>, object: unknown): T {
-    const parsed = schema.safeParse(object);
-    if (!parsed.success) {
-      throw new InvalidWebhookError('Stripe event object has an unexpected shape');
-    }
-    return parsed.data;
+    return readResponse(PAYMENT_PROVIDER.STRIPE, schema, answer);
   }
 }
+
+const readEventObject = <T>(schema: z.ZodType<T>, object: unknown): T => {
+  const parsed = schema.safeParse(object);
+  if (!parsed.success) {
+    throw new InvalidWebhookError('Stripe event object has an unexpected shape');
+  }
+  return parsed.data;
+};
+
+const toCapturedPayment = (intent: z.infer<typeof succeededIntentSchema>): CapturedPayment => ({
+  providerOrderRef: intent.id,
+  providerPaymentId: intent.id,
+  amountMinor: intent.amount_received,
+  currency: intent.currency.toUpperCase(),
+});
+
+/** Null while the refund is on its way. */
+const toRefundEvent = (refund: z.infer<typeof webhookRefundSchema>): RefundEvent | null => {
+  const names = {
+    providerPaymentId: refund.payment_intent,
+    providerRefundId: refund.id,
+    refundRef: refund.metadata?.kataar_refund_id ?? null,
+  };
+  switch (refund.status) {
+    case STRIPE_REFUND_STATUS.SUCCEEDED:
+      return { kind: PAYMENT_EVENT_KIND.REFUND_SUCCEEDED, ...names };
+    case STRIPE_REFUND_STATUS.FAILED:
+    case STRIPE_REFUND_STATUS.CANCELED:
+      return { kind: PAYMENT_EVENT_KIND.REFUND_FAILED, ...names };
+    default:
+      return null;
+  }
+};

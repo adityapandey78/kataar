@@ -1,13 +1,12 @@
 import type {
   BusinessType,
+  HTTP_METHOD,
   PaymentProviderName,
   PayoutAccountStatus,
   REFUND_STATUS,
 } from '@kataar/shared';
 import type { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
 import type { TRANSFER_OUTCOME } from '@/modules/payments/constants/transfers.js';
-
-/** One interface over Razorpay and Stripe: create a payment, refund it, and read their webhooks. */
 
 export interface CreatePaymentRequest {
   checkoutId: string;
@@ -34,33 +33,34 @@ export interface ProviderRefund {
   status: typeof REFUND_STATUS.SUCCEEDED | typeof REFUND_STATUS.PENDING;
 }
 
-export type PaymentEvent =
-  | {
-      kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED;
-      providerOrderRef: string;
-      providerPaymentId: string;
-      amountMinor: number;
-      currency: string;
-    }
-  | {
-      kind: typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED;
-      providerOrderRef: string;
-      providerPaymentId: string;
-      reason: string;
-    }
-  | {
-      kind: typeof PAYMENT_EVENT_KIND.REFUND_SUCCEEDED | typeof PAYMENT_EVENT_KIND.REFUND_FAILED;
-      providerPaymentId: string;
-      providerRefundId: string;
-      /** The `refundRef` it was asked for under, or null for a refund made outside Kataar (the provider's dashboard). */
-      refundRef: string | null;
-    };
+/** Money the provider has taken from a buyer. */
+export interface CapturedPayment {
+  providerOrderRef: string;
+  providerPaymentId: string;
+  amountMinor: number;
+  currency: string;
+}
 
-/** A payment the provider captured, as reconciliation sees it. */
-export type CapturedPayment = Omit<
-  Extract<PaymentEvent, { kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED }>,
-  'kind'
->;
+export interface PaymentCapturedEvent extends CapturedPayment {
+  kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED;
+}
+
+export interface PaymentFailedEvent {
+  kind: typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED;
+  providerOrderRef: string;
+  providerPaymentId: string;
+  reason: string;
+}
+
+export interface RefundEvent {
+  kind: typeof PAYMENT_EVENT_KIND.REFUND_SUCCEEDED | typeof PAYMENT_EVENT_KIND.REFUND_FAILED;
+  providerPaymentId: string;
+  providerRefundId: string;
+  /** The `refundRef` it was asked for under, or null for a refund made outside Kataar (the provider's dashboard). */
+  refundRef: string | null;
+}
+
+export type PaymentEvent = PaymentCapturedEvent | PaymentFailedEvent | RefundEvent;
 
 export interface CapturedPaymentPage {
   payments: CapturedPayment[];
@@ -70,6 +70,7 @@ export interface CapturedPaymentPage {
 
 export type WebhookHeaders = Record<string, string | string[] | undefined>;
 
+/** What Razorpay and Stripe both do for us. */
 export interface PaymentProvider {
   readonly name: PaymentProviderName;
   createPayment(request: CreatePaymentRequest): Promise<ProviderPayment>;
@@ -84,6 +85,13 @@ export interface RazorpayCredentials {
   apiUrl: string;
   keyId: string;
   keySecret: string;
+}
+
+export interface RazorpayRequest {
+  method: typeof HTTP_METHOD.GET | typeof HTTP_METHOD.POST | typeof HTTP_METHOD.PATCH;
+  path: string;
+  body?: object;
+  headers?: Record<string, string>;
 }
 
 export interface BankAccount {

@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, isNotNull } from 'drizzle-orm';
 import {
   AUDIT_ACTION,
@@ -15,6 +15,7 @@ import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { webhookDeliveries, webhookEndpoints, webhookQueue } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -28,6 +29,9 @@ import { ENV, type Env } from '@/config/env.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { CreateWebhookDto, UpdateWebhookDto } from '@/modules/webhooks/dto/webhook.dto.js';
 import type { Endpoint } from '@/modules/webhooks/types/services.js';
+
+/** What a 404 calls it. */
+const WEBHOOK_ADDRESS = 'Webhook address';
 
 /** The addresses an organization's software listens on. */
 @Injectable()
@@ -43,10 +47,11 @@ export class WebhooksService {
     assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const endpoints = await tx.select().from(webhookEndpoints).orderBy(asc(webhookEndpoints.id));
+      // One query each, and there are at most MAX_WEBHOOKS
       const views: WebhookView[] = [];
       for (const endpoint of endpoints) {
-        views.push(await view(tx, endpoint));
-      } // at most MAX_WEBHOOKS
+        views.push(await loadView(tx, endpoint));
+      }
       return views;
     });
   }
@@ -54,17 +59,17 @@ export class WebhooksService {
   get(principal: Principal, id: string): Promise<WebhookView> {
     assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [endpoint] = await tx
-        .select()
-        .from(webhookEndpoints)
-        .where(eq(webhookEndpoints.id, id));
-      return view(tx, found(endpoint));
+      const endpoint = firstOrNotFound(
+        await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, id)),
+        WEBHOOK_ADDRESS,
+      );
+      return loadView(tx, endpoint);
     });
   }
 
   create(principal: Principal, { url, events }: CreateWebhookDto): Promise<NewWebhook> {
     assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
-    assertReachable(url);
+    assertPublicAddress(url);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       await lockUntilCommit(tx, principal.orgId);
       const { existing } = oneRow(await tx.select({ existing: count() }).from(webhookEndpoints));
@@ -81,9 +86,9 @@ export class WebhooksService {
           .values({ orgId: principal.orgId, url, events, enabledSince: now, createdAt: now })
           .returning(),
       );
-      await this.record(tx, principal, endpoint, AUDIT_ACTION.WEBHOOK_CREATED);
+      await this.recordAudit(tx, principal, endpoint, AUDIT_ACTION.WEBHOOK_CREATED);
       return {
-        ...(await view(tx, endpoint)),
+        ...(await loadView(tx, endpoint)),
         secret: signingSecret(this.env.WEBHOOK_SIGNING_KEY, endpoint.id),
       };
     });
@@ -96,59 +101,52 @@ export class WebhooksService {
   ): Promise<WebhookView> {
     assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
     if (url !== undefined) {
-      assertReachable(url);
+      assertPublicAddress(url);
     }
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [locked] = await tx
-        .select()
-        .from(webhookEndpoints)
-        .where(eq(webhookEndpoints.id, id))
-        .for('update');
-      const before = found(locked);
+      const before = firstOrNotFound(
+        await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, id)).for('update'),
+        WEBHOOK_ADDRESS,
+      );
       const wasEnabled = before.enabledSince !== null;
+      const isSwitched = enabled !== undefined && enabled !== wasEnabled;
       const after: Endpoint = {
         ...before,
         url: url ?? before.url,
         events: events ?? before.events,
       };
-      if (enabled !== undefined && enabled !== wasEnabled) {
+      if (isSwitched) {
         after.enabledSince = enabled ? this.clock.now() : null;
       }
       await tx.update(webhookEndpoints).set(after).where(eq(webhookEndpoints.id, id));
 
-      if (
-        after.url !== before.url ||
-        after.events.toSorted().join() !== before.events.toSorted().join()
-      ) {
-        await this.record(tx, principal, after, AUDIT_ACTION.WEBHOOK_UPDATED);
+      const hasOtherEvents = after.events.toSorted().join() !== before.events.toSorted().join();
+      if (after.url !== before.url || hasOtherEvents) {
+        await this.recordAudit(tx, principal, after, AUDIT_ACTION.WEBHOOK_UPDATED);
       }
-      if (after.enabledSince !== before.enabledSince) {
-        await this.record(
-          tx,
-          principal,
-          after,
-          after.enabledSince ? AUDIT_ACTION.WEBHOOK_TURNED_ON : AUDIT_ACTION.WEBHOOK_TURNED_OFF,
-        );
+      if (isSwitched) {
+        const action = enabled ? AUDIT_ACTION.WEBHOOK_TURNED_ON : AUDIT_ACTION.WEBHOOK_TURNED_OFF;
+        await this.recordAudit(tx, principal, after, action);
       }
       if (after.enabledSince === null) {
         await stopSending(tx, id);
       }
-      return view(tx, after);
+      return loadView(tx, after);
     });
   }
 
   remove(principal: Principal, id: string): Promise<void> {
     assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [removed] = await tx
-        .delete(webhookEndpoints)
-        .where(eq(webhookEndpoints.id, id))
-        .returning();
-      await this.record(tx, principal, found(removed), AUDIT_ACTION.WEBHOOK_REMOVED);
+      const removed = firstOrNotFound(
+        await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.id, id)).returning(),
+        WEBHOOK_ADDRESS,
+      );
+      await this.recordAudit(tx, principal, removed, AUDIT_ACTION.WEBHOOK_REMOVED);
     });
   }
 
-  private record(
+  private recordAudit(
     tx: Tx,
     principal: Principal,
     { id, url }: Endpoint,
@@ -178,7 +176,7 @@ const stopSending = async (tx: Tx, endpointId: string): Promise<void> => {
   await tx.delete(webhookQueue).where(eq(webhookQueue.endpointId, endpointId));
 };
 
-const view = async (
+const loadView = async (
   tx: Tx,
   { id, url, events, enabledSince, createdAt }: Endpoint,
 ): Promise<WebhookView> => {
@@ -198,14 +196,7 @@ const view = async (
   };
 };
 
-const found = (endpoint: Endpoint | undefined): Endpoint => {
-  if (!endpoint) {
-    throw new NotFoundException('Webhook address not found');
-  }
-  return endpoint;
-};
-
-const assertReachable = (url: string): void => {
+const assertPublicAddress = (url: string): void => {
   const problem = addressProblem(url);
   if (problem) {
     throw new DomainError(WEBHOOK_ERROR.ADDRESS_REFUSED, problem);

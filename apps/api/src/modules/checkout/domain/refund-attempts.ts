@@ -6,14 +6,14 @@ import type { RefundAttempt, RefundState } from '@/modules/checkout/types/domain
  * What the provider knows an attempt by. Each needs its own: under an old name the provider would only repeat its old
  * refusal. The first is the refund's id alone.
  */
-export const refundRef = (refundId: string, attempt: number): string =>
+export const toRefundRef = (refundId: string, attempt: number): string =>
   attempt === 1 ? refundId : `${refundId}:${attempt}`;
 
-const REF = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?::([1-9]\d*))?$/i;
+const REFUND_REF = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?::([1-9]\d*))?$/i;
 
 /** Null for a refund that was made outside Kataar. */
-export const readRefundRef = (ref: string | null): RefundAttempt | null => {
-  const [, refundId, attempt = 1] = REF.exec(ref ?? '') ?? [];
+export const parseRefundRef = (ref: string | null): RefundAttempt | null => {
+  const [, refundId, attempt = 1] = REFUND_REF.exec(ref ?? '') ?? [];
   return refundId === undefined ? null : { refundId, attempt: Number(attempt) };
 };
 
@@ -22,23 +22,25 @@ export const readRefundRef = (ref: string | null): RefundAttempt | null => {
  * Money that arrived counts from any attempt, once. A refusal counts only for the attempt under way. A failure of the
  * attempt that was paid means the buyer's bank sent the money back.
  */
-export const refundChange = (
+export const decideRefundChange = (
   refund: RefundState,
   report: {
     outcome: typeof REFUND_STATUS.SUCCEEDED | typeof REFUND_STATUS.FAILED;
     attempt: number;
   },
 ): RefundChange | null => {
-  const ofPaidAttempt = report.attempt === refund.paidAttempt;
+  const isPaidAttempt = report.attempt === refund.paidAttempt;
+  const hasArrived = refund.status === REFUND_STATUS.SUCCEEDED;
   switch (report.outcome) {
     case REFUND_STATUS.SUCCEEDED:
-      return refund.status === REFUND_STATUS.SUCCEEDED || ofPaidAttempt ? null : REFUND_CHANGE.PAID;
-    case REFUND_STATUS.FAILED:
-      if (refund.status === REFUND_STATUS.SUCCEEDED) {
-        return ofPaidAttempt ? REFUND_CHANGE.RETURNED : null;
+      return hasArrived || isPaidAttempt ? null : REFUND_CHANGE.PAID;
+    case REFUND_STATUS.FAILED: {
+      if (hasArrived) {
+        return isPaidAttempt ? REFUND_CHANGE.RETURNED : null;
       }
-      return refund.status === REFUND_STATUS.PENDING && refund.attempt === report.attempt
-        ? REFUND_CHANGE.REFUSED
-        : null;
+      const isUnderWay =
+        refund.status === REFUND_STATUS.PENDING && refund.attempt === report.attempt;
+      return isUnderWay ? REFUND_CHANGE.REFUSED : null;
+    }
   }
 };

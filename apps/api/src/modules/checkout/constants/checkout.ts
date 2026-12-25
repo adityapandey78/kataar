@@ -7,7 +7,6 @@ export const PAYMENT_EVENT_ACTION = {
   REFUND: 'refund',
   IGNORE: 'ignore',
 } as const;
-export type PaymentEventActionName = ValueOf<typeof PAYMENT_EVENT_ACTION>;
 
 /** What a provider's report does to a refund. */
 export const REFUND_CHANGE = {

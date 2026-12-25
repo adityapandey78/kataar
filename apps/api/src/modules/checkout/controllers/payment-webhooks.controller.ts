@@ -14,7 +14,7 @@ import { PaymentProviders } from '@/modules/payments/services/payment-providers.
 
 /** Public: payment providers call these. Each request is trusted only once its signature checks out. */
 @Controller('v1/webhooks')
-export class WebhooksController {
+export class PaymentWebhooksController {
   constructor(
     private readonly paymentEvents: PaymentEventsService,
     private readonly providers: PaymentProviders,
