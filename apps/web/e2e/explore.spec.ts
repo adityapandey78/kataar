@@ -22,8 +22,9 @@ test('anyone finds an event by place, kind, price and name, and comes back to th
   const events = list(page).getByRole('link', { name: /Raga at Dawn|Paper Crown/ });
   const count = (words: string) => expect(page.getByRole('main').getByText(words, { exact: true })).toBeVisible();
 
-  // The API keeps an answer for some seconds, and another test may just have asked for the same page
-  await expect.poll(async () => (await page.request.get('/explore')).text(), { timeout: 20_000 }).toContain(city);
+  // The API keeps an answer for some seconds, and another test may just have asked for the same one. The shelves above the list are an
+  // answer of their own, so it is the list of cities that has to have it.
+  await expect.poll(async () => (await page.request.get('/explore')).text(), { timeout: 20_000 }).toContain(`\\"name\\":\\"${city}\\"`);
   await page.goto('/explore');
   await sayInTitle(page, 'across India', city, city);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`What's on in ${city}, any day`);
