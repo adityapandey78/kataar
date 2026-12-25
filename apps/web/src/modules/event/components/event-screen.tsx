@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AddToCalendar } from '@/common/components/add-to-calendar';
 import { ButtonLink } from '@/common/components/button';
 import { Connection } from '@/common/components/connection';
 import { Headline } from '@/common/components/headline';
 import { Rupee, Ticket } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
+import { SaveEvent } from '@/common/components/save-event';
 import { TextLink } from '@/common/components/text-link';
 import { WhenLines } from '@/common/components/when-lines';
 import { categoryOf, labelOf } from '@/common/helpers/event-label';
@@ -21,10 +23,13 @@ import { GoodToKnow } from '@/modules/event/components/good-to-know';
 import { OnStage, SupportedBy } from '@/modules/event/components/on-stage';
 import { Opening } from '@/modules/event/components/opening';
 import { ReportEvent } from '@/modules/event/components/report-event';
+import { Prompt } from '@/modules/event/components/prompt';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
 import { Seller } from '@/modules/event/components/seller';
+import { ShareEvent } from '@/modules/event/components/share-event';
+import { TellMe } from '@/modules/event/components/tell-me';
 import { VenueMap } from '@/modules/event/components/venue-map';
 import { WaitingRoom } from '@/modules/event/components/waiting-room';
 import { atAGlance } from '@/modules/event/helpers/know';
@@ -47,16 +52,15 @@ function lookAtSeats() {
 }
 
 /** What the map answers when a free seat is tapped too early. */
-function whyNotYet({ event, signedOut, opensAt, room, activeHold, error }: EventScreenProps): string | null {
+function whyNotYet({ event, opensAt, room, activeHold, error }: EventScreenProps): string | null {
   if (opensAt !== null) return `Sales open ${formatDateTime(opensAt, event.venue.timezone)}`;
   if (error?.hasMost) return 'You have the most for one person';
   if (room !== null && room.step.name !== 'inside') return 'Choose when it is your turn';
-  if (activeHold !== null) return 'Pay for the tickets you are holding first';
-  return signedOut ? 'Sign in to choose seats' : null;
+  return activeHold !== null ? 'Pay for the tickets you are holding first' : null;
 }
 
 export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, event, dates, signedOut, signInHref, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, onToggleSeat, onRetryMap, onReport } = props;
+  const { storeSlug, storeName, event, dates, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, over, going, email, onToggleSeat, onRetryMap, onReport } = props;
   const closed = event.status === 'closed';
   const stopped = event.stopped && over === null;
   const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
@@ -64,11 +68,13 @@ export function EventScreen(props: EventScreenProps) {
   const open = !closed && opensAt === null && (room === null || inside);
   const known = room === null || inside;
   const hasMost = error?.hasMost ?? false;
-  const canChoose = open && !signedOut && !soldOut && activeHold === null && !hasMost;
+  const canChoose = open && !soldOut && activeHold === null && !hasMost;
   // Someone who saw the countdown sees it turn into the opening. Whoever comes later finds the usual page.
   const [sawCountdown] = useState(opensAt !== null);
   const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
   const waits = !closed && (room !== null || showsOpening);
+  // Which places are free is not known outside, but the room says when none are
+  const nothingLeft = soldOut || room?.step.name === 'sold_out' || (room?.step.name === 'outside' && room.step.soldOut);
   useEffect(() => {
     // The router looks for this place while the page still loads, does not find it, and stays at the top. Whoever is further down has moved
     // there before this code came, and may be pressing something
@@ -122,6 +128,10 @@ export function EventScreen(props: EventScreenProps) {
           }
         />
         {glance && <p className="mt-4 text-lg font-semibold">{glance}</p>}
+        <div className="mt-3 flex flex-wrap gap-x-7">
+          {!over && <SaveEvent event={event} storeSlug={storeSlug} quiet={!known} />}
+          <ShareEvent name={event.name} path={`/${storeSlug}/events/${event.id}`} />
+        </div>
 
         {!holdRefused && !stopped && holding}
         {/* Once their turn is over, the waiting room says it in large letters */}
@@ -140,6 +150,7 @@ export function EventScreen(props: EventScreenProps) {
               <Ticket />
               Show ticket
             </ButtonLink>
+            {!event.isPass && <AddToCalendar event={{ ...event, venue: event.venue.name, address: event.venue.address, city: event.venue.city }} path={`/${storeSlug}/events/${event.id}`} className="lg:col-span-2" />}
           </Prompt>
         )}
         {!closed && room !== null && <WaitingRoom {...props} room={room} soldOut={soldOut} error={whileWaiting} />}
@@ -151,6 +162,7 @@ export function EventScreen(props: EventScreenProps) {
         {stopped && <Stopped {...props} />}
         {closed && !stopped && !over && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
         {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." />}
+        {nothingLeft && !closed && over === null && opensAt === null && !going && activeHold === null && <TellMe event={event} storeSlug={storeSlug} email={email} quiet={!known} />}
 
         <section aria-labelledby="sections" hidden={over !== null || stopped} className="mt-12">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
@@ -160,13 +172,6 @@ export function EventScreen(props: EventScreenProps) {
             {!closed && known && <Connection live={live} />}
           </div>
           {!closed && room !== null && !hasMost && <p className="mt-4 text-mute">{known ? 'Every place shown as free is free right now.' : 'Have a look around while you wait. Which places are free shows when it is your turn.'}</p>}
-          {open && signedOut && !soldOut && (
-            <Prompt text="Sign in first, so the seats you choose are held in your name.">
-              <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
-                Sign in to choose
-              </ButtonLink>
-            </Prompt>
-          )}
           {holdRefused && holding}
           {hasMost && open && (
             <div className="mt-6">
@@ -236,16 +241,6 @@ export function EventScreen(props: EventScreenProps) {
 function headingFor(open: boolean, over: boolean): string {
   if (over) return 'Tickets';
   return open ? 'Choose your place' : 'Places and prices';
-}
-
-/** What to do before seats can be chosen. In the page, not floating over it, so it never covers the map. */
-function Prompt({ text, children }: { text: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="mt-6 grid gap-4 rounded-xl bg-lifted p-5 shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_0_0_1px_var(--color-line)] lg:grid-cols-[1fr_auto] lg:items-center lg:gap-8 lg:py-4 lg:pr-4 lg:pl-6">
-      <p className="min-w-0 leading-snug font-medium">{text}</p>
-      {children}
-    </div>
-  );
 }
 
 const Over = ({ storeSlug, storeName, event, had }: EventScreenProps & { had: number }) =>

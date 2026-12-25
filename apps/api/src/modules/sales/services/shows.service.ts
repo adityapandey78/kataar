@@ -1,13 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, ne, type SQL, sql, sum } from 'drizzle-orm';
-import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowDates, type ShowList, type ShowListName, type ShowRow, type ShowSales } from '@kataar/shared';
+import { and, asc, desc, eq, inArray, ne, not, type SQL, sql, sum } from 'drizzle-orm';
+import { type ExplorePlace, type Places, type SectionSales, SHOW_OVER_AFTER_HOURS, type ShowDates, type ShowList, type ShowListName, type ShowRow, type ShowSales, WAITING_STEP } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
-import { eventEnd, moment } from '@/common/db/event-times.js';
+import { isOver } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
-import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, venues, venueSections } from '@/common/db/schema/index.js';
+import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, ticketWaits, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -56,10 +56,10 @@ export class ShowsService {
     });
   }
 
-  sales(principal: Principal, eventId: string): Promise<ShowSales> {
+  async sales(principal: Principal, eventId: string): Promise<ShowSales> {
     const now = this.clock.now();
     const seesMoney = isAllowed(principal, 'order.read');
-    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+    const sales = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
       const [show] = await this.withSales(tx, found, now, seesMoney);
       if (!show) throw new NotFoundException('Event not found');
@@ -83,6 +83,10 @@ export class ShowsService {
         money: receipt && receipt.salesMinor > 0 ? withoutKeys(receipt) : null,
       };
     });
+    // Theirs alone, so their rows are not open in here. The event is this organization's, or it would not have been found above
+    const waiting = await this.tenantDb.asKataar(principal.orgId, (tx) => tx.$count(ticketWaits, and(eq(ticketWaits.eventId, eventId), not(ticketWaits.stopped))));
+    // An exact number goes down by one when somebody who waited buys, and their order says who that was
+    return { ...sales, waiting: waiting - (waiting % WAITING_STEP) };
   }
 
   /** Where people find it at this moment. */
@@ -153,16 +157,16 @@ interface List {
 
 /** Which shows a list has, in which order, and after which one it continues. */
 function listed(when: ShowListName, now: Date, cursor: string | undefined): List {
-  const over = moment(new Date(now.getTime() - SHOW_OVER_AFTER_HOURS * HOUR_MS));
+  const over = isOver(new Date(now.getTime() - SHOW_OVER_AFTER_HOURS * HOUR_MS));
   const published = ne(events.status, 'draft');
   const first = [asc(events.startsAt), asc(events.id)];
   const latest = [desc(events.startsAt), desc(events.id)];
   const last = sql`(select last.starts_at, last.id from ${events} last where last.id = ${cursor})`;
   switch (when) {
     case 'upcoming':
-      return { which: and(published, sql`${eventEnd} > ${over}`), after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) > ${last}`, orderBy: first, nearest: first };
+      return { which: and(published, not(over)), after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) > ${last}`, orderBy: first, nearest: first };
     case 'over':
-      return { which: and(published, sql`${eventEnd} <= ${over}`), after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) < ${last}`, orderBy: latest, nearest: latest };
+      return { which: and(published, over), after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) < ${last}`, orderBy: latest, nearest: latest };
     case 'draft':
       return { which: eq(events.status, 'draft'), after: cursor === undefined ? undefined : sql`${events.id} < ${cursor}`, orderBy: [desc(events.id)], nearest: first };
   }

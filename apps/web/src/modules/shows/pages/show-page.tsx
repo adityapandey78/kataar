@@ -1,6 +1,6 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { type ListingPoint, PAYOUT_CURRENCY, type RoomFigures, salesEndOf } from '@kataar/shared';
+import { type ListingPoint, PAYOUT_CURRENCY, type RoomFigures, salesEndOf, WAITING_STEP } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
 import { Edit, Open, People } from '@/common/components/icons';
@@ -167,6 +167,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           {selling && <AtTheDoor sales={sales} change={which.ask} onChanged={reloadAll} />}
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
+            {(sales.waiting > 0 || (selling && show.available === 0)) && <p className="mt-4 text-mute">{sales.waiting > 0 ? `At least ${formatCount(sales.waiting)}` : `Fewer than ${WAITING_STEP}`} people wait for places.</p>}
           </Panel>
           {state !== 'over' && dates.data !== undefined && (
             <DatesPanel

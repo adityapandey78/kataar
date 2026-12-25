@@ -200,7 +200,6 @@ test('nobody is asked to sign in before it is known who they are', async ({ page
   await says(page, 'Only 20 left');
   await expect(page.getByRole('link', { name: /Sign in/ })).toHaveCount(0);
   release();
-  await expect(page.getByRole('link', { name: 'Sign in to choose' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 });
 

@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm';
-import type { HolderMailKind, MailKind } from '@/common/constants/mails.js';
+import type { HolderMailKind, MailKind, PersonMailKind } from '@/common/constants/mails.js';
 import type { Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
 import { bookings, holds, mailQueue } from '@/common/db/schema/index.js';
 
-type NewMail = { orgId: string; eventId?: string; reportId?: string } & ({ kind: Exclude<MailKind, HolderMailKind> } | { kind: HolderMailKind; eventId: string; userId: string });
+type NewMail = { orgId: string; eventId?: string; reportId?: string } & ({ kind: Exclude<MailKind, PersonMailKind> } | { kind: PersonMailKind; eventId: string; userId: string });
 
 /** Has the worker send mails about a change, in the transaction of the change: either both happen or neither. */
 export async function queueMail(tx: Tx, now: Date, ...mails: NewMail[]): Promise<void> {

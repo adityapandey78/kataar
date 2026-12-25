@@ -56,6 +56,8 @@ describe('tickets (e2e)', () => {
     const tickets = await walletOf(buyer);
     expect(tickets).toHaveLength(5);
     expect(tickets.every((ticket) => ticket.status === 'valid' && ticket.event.id === onSale.event.id)).toBe(true);
+    // What a calendar may be told
+    expect(tickets[0]!.event).toMatchObject({ endIsGuess: false, isPass: false });
     expect(tickets.filter((ticket) => ticket.seat).map((ticket) => [ticket.section, ticket.ticketType, ticket.seat])).toEqual([
       ['Stalls', 'Stalls', { row: 'A', number: 1 }],
       ['Stalls', 'Stalls', { row: 'A', number: 2 }],

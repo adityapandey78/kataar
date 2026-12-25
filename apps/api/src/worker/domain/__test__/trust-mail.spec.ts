@@ -20,6 +20,7 @@ const told: Told = {
   check: { state: 'waiting', reason: null },
   event,
   holder: { tickets: 2, totalMinor: 299_900, currency: 'INR' },
+  waiter: { places: 2, stopCode: 'c0de' },
   report: { id: 'r1', reason: 'not_real', details: 'The venue does not know it.', email: 'asha@example.test', answer: null, answerText: null },
 };
 const why = 'The venue does not know about it.';
@@ -58,6 +59,9 @@ describe('a mail about Explore', () => {
     ['event.open_again', stopped],
     ['holder.stopped', told],
     ['holder.goes_ahead', stopped],
+    ['waiter.places_back', { ...told, holder: null, waiter: null }],
+    ['waiter.places_back', { ...stopped, holder: null }],
+    ['waiter.places_back', told],
     ['kataar.store_waiting', { ...told, check: { state: 'approved', reason: null } }],
     ['kataar.report', { ...told, report: { ...told.report!, answer: 'corrected' } }],
   ] as [Parameters<typeof trustMail>[0], Told][])('is not sent when it does not hold any more: %s', (kind, now) => {
@@ -79,6 +83,21 @@ describe('a mail to whoever has tickets', () => {
 
   it('is not sent to somebody who has none left', () => {
     expect(trustMail('holder.stopped', { ...stopped, holder: null })).toBeNull();
+  });
+});
+
+describe('a mail to whoever waits for tickets', () => {
+  it('says how many there are, that they are not held, and how to stop', () => {
+    const letter = trustMail('waiter.places_back', { ...told, holder: null });
+    expect(letter?.subject).toBe('Tickets are back: Opening Night');
+    expect(letter?.text).toContain('2 places are free right now: https://kataar.test/rang/events/e1');
+    expect(letter?.text).toContain('We cannot hold them for you');
+    // After the #, where no server on the way writes it down
+    expect(letter?.text).toContain('https://kataar.test/tickets/stop#c0de');
+  });
+
+  it('counts one as one', () => {
+    expect(trustMail('waiter.places_back', { ...told, holder: null, waiter: { places: 1, stopCode: 'c0de' } })?.text).toContain('One place is free right now');
   });
 });
 

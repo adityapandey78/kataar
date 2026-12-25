@@ -28,7 +28,7 @@ export function DayList({ filters, groups, now, without }: Props) {
           <ul className="grid gap-x-7 gap-y-8 lg:grid-cols-2">
             {shown.map((event) => (
               <li key={event.id} className={`min-w-0 ${shown.length === 1 ? 'lg:col-span-2' : ''}`}>
-                <ShowCard as="h4" shape={shown.length === 1 ? 'large' : 'lying'} slug={event.store.slug} event={event} now={now} when={whenOnDay(event, day, now)} storeName={event.store.name} />
+                <ShowCard canSave as="h4" shape={shown.length === 1 ? 'large' : 'lying'} slug={event.store.slug} event={event} now={now} when={whenOnDay(event, day, now)} storeName={event.store.name} />
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { addressLine, TICKET_CODE_SECONDS } from '@kataar/shared';
+import { AddToCalendar } from '@/common/components/add-to-calendar';
 import { BlankHeadline, Headline } from '@/common/components/headline';
 import { MapsLink } from '@/common/components/maps-link';
 import { Queue } from '@/common/components/queue';
@@ -27,7 +28,12 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
           <p className="max-w-md text-lg leading-snug text-mute lg:mt-10 lg:text-xl">
             {wordsFor(cancelled, over)}
           </p>
-          {!used && <WayIn ticket={ticket} />}
+          {!used && (
+            <>
+              <WayIn ticket={ticket} />
+              {!ticket.event.isPass && <AddToCalendar event={ticket.event} path={`/${storeSlug}/events/${ticket.event.id}`} />}
+            </>
+          )}
           <Link href={`/${storeSlug}/tickets`} className="btn mt-7 max-lg:w-full" data-size="small">
             All tickets
           </Link>

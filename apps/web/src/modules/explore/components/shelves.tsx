@@ -22,7 +22,7 @@ export function TopShelves({ filters, shelves: { weekend, fresh, now } }: { filt
                 <ul className="explore-weekend">
                   {events.map((event, place) => (
                     <li key={event.id} className="min-w-0">
-                      <ShowCard as="h4" shape={place === 0 ? 'standing' : 'beside'} slug={event.store.slug} event={event} now={now} when={whenOnDay(event, day, now)} />
+                      <ShowCard canSave as="h4" shape={place === 0 ? 'standing' : 'beside'} slug={event.store.slug} event={event} now={now} when={whenOnDay(event, day, now)} />
                     </li>
                   ))}
                 </ul>
@@ -52,7 +52,7 @@ const Row = ({ events, now }: { events: FoundEvent[]; now: string }) => (
   <ul className="explore-row">
     {events.map((event) => (
       <li key={event.id} className="min-w-0">
-        <ShowCard slug={event.store.slug} event={event} now={now} />
+        <ShowCard canSave slug={event.store.slug} event={event} now={now} />
       </li>
     ))}
   </ul>

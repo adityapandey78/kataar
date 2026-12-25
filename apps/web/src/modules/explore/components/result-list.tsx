@@ -34,7 +34,7 @@ function Grid({ pages, now }: { pages: Results[]; now: string }) {
     <ul className={RESULT_GRID}>
       {events.map((event) => (
         <li key={event.id} className="min-w-0">
-          <ShowCard slug={event.store.slug} event={event} now={now} storeName={event.store.name} />
+          <ShowCard canSave slug={event.store.slug} event={event} now={now} storeName={event.store.name} />
         </li>
       ))}
     </ul>

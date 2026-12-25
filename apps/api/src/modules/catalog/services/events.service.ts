@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, ne, not, sql } from 'drizzle-orm';
 import type { AddedDates, EventSetup, PublicEventStatus } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
-import { eventEnd, moment } from '@/common/db/event-times.js';
+import { isOver } from '@/common/db/event-times.js';
 import { events, eventSections, placesOf, ticketTypes, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -223,7 +223,7 @@ export class EventsService {
       .from(events)
       .innerJoin(eventSections, eq(eventSections.eventId, events.id))
       .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
-      .where(and(eq(events.seriesId, seriesId), ne(events.status, 'draft'), sql`${eventEnd} > ${moment(this.clock.now())}`))
+      .where(and(eq(events.seriesId, seriesId), ne(events.status, 'draft'), not(isOver(this.clock.now()))))
       .groupBy(venueSections.id)
       .having(sql`bool_or(${events.isPass}) and not bool_and(${events.isPass})`)
       .orderBy(venueSections.id);

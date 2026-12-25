@@ -151,6 +151,8 @@ describe('worker: outbox to Kafka to email', () => {
     expect(text).toMatch(/^2 x Floor\. Enter by Gate 2$/m);
     expect(text).toContain("Paid: ₹2,068.72. That includes Kataar's booking fee of ₹70.72, with GST.");
     expect(text).toContain(`/${organizer.slug}/tickets`);
+    const [sold] = await ownerQuery<{ event_id: string }>('select event_id from holds join "user" on "user".id = buyer_id where email = $1', [earlyBuyer]);
+    expect(text).toMatch(new RegExp(`/${organizer.slug}/events/${sold!.event_id}/calendar\\.ics$`, 'm'));
   });
 
   it('emails once when Kafka delivers the same event again, and skips messages it cannot read', async () => {

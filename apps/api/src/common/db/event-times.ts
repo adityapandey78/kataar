@@ -6,6 +6,8 @@ export const moment = (at: Date): SQL => sql`${at.toISOString()}::timestamptz`;
 
 /** `endOf` of the shared helpers, as a query asks it. */
 export const eventEnd = sql`coalesce(${events.endsAt}, ${events.startsAt})`;
+/** At its end and not after it. `not(isOver(now))` for what is still to come or runs. */
+export const isOver = (now: Date) => sql<boolean>`${eventEnd} <= ${moment(now)}`;
 /** The same for `salesEndOf`. `events_selling_idx` is by exactly this. */
 const salesEnd = sql`coalesce(${events.salesEndAt}, ${events.startsAt})`;
 

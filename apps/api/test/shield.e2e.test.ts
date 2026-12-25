@@ -68,6 +68,18 @@ describe('the check for bots', () => {
     expect((await hold(waited, show, { headers: { [ADMISSION_HEADER]: admission } })).statusCode).toBe(201);
   });
 
+  it('stands before "Tell me if tickets come back", or many accounts could fill the front of that queue', async () => {
+    const show = await club(1);
+    expect((await organizer.api('POST', `/v1/events/${show.event.id}/holds`, places(show))).statusCode).toBe(201);
+    const wait = (headers: Record<string, string> = {}) => buyer.request('PUT', `/v1/account/waits/${show.event.id}`, { headers });
+    expect((await wait()).json()).toMatchObject({ statusCode: 422, code: CHECK_REQUIRED });
+    expect((await buyer.request('GET', '/v1/account/wishes')).json()).toMatchObject({ waits: [] });
+    expect((await wait(solved())).statusCode).toBe(204);
+    // What is only for themselves costs nobody anything
+    const someoneElse = await signInWithCode(t);
+    expect((await someoneElse.request('PUT', `/v1/account/saved/${show.event.id}`)).statusCode).toBe(204);
+  });
+
   it('is not for the box office or an API key', async () => {
     const show = await club(10);
     const url = `/v1/events/${show.event.id}/holds`;

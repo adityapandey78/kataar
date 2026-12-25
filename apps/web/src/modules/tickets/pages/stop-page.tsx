@@ -1,0 +1,42 @@
+'use client';
+import { useState } from 'react';
+import { Button, ButtonLink } from '@/common/components/button';
+import { Empty } from '@/common/components/empty';
+import { Notice } from '@/common/components/notice';
+import { useAction } from '@/common/hooks/use-action';
+import { NO_MORE_MAILS, whyNotStopped } from '@/modules/tickets/helpers/says';
+import { stopWaiting } from '@/modules/tickets/services/tickets-api';
+
+/** Where the link in "Tickets are back" leads. It takes a press, because mail programs open links by themselves to look at them. */
+export function StopPage() {
+  const { busy, error, run } = useAction(whyNotStopped);
+  const [stopped, setStopped] = useState(false);
+  // After the #, so that it never reached a server's log
+  const stop = () => run(() => stopWaiting(window.location.hash.slice(1)), NO_MORE_MAILS).then(setStopped);
+  return (
+    <div className="mx-auto max-w-[84rem] px-5 pt-26 lg:px-10 lg:pt-32">
+      {stopped ? (
+        <Empty as="h1" title="No more of these" action={<ButtonLink href="/tickets">My tickets</ButtonLink>}>
+          We do not write to you about this event any more. If you change your mind, ask again on its page.
+        </Empty>
+      ) : (
+        <Empty
+          as="h1"
+          title="Stop these mails?"
+          action={
+            <Button tone="rani" busy={busy} onClick={() => void stop()}>
+              Stop them
+            </Button>
+          }
+        >
+          You asked us to tell you when tickets for an event come back. Press the button, and we do not write to you about it any more.
+        </Empty>
+      )}
+      {error && (
+        <div className="mt-8 max-w-xl">
+          <Notice tone="failed" text={error} />
+        </div>
+      )}
+    </div>
+  );
+}

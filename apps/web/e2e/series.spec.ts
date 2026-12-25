@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Json, ShowDates } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
-import { choose, chooseDay, holdBack, openDashboard, openEventSignedIn, type Show, showOnSale, signInWithCode } from '@e2e/support';
+import { choose, chooseDay, holdBack, openDashboard, openEventSignedIn, type Show, showOnSale, signInFromHere, signInWithCode } from '@e2e/support';
 import { floorOnly } from '@e2e/venues';
 
 /** Tuesdays at 8 pm in India. */
@@ -37,8 +37,6 @@ test('a weekly event is one card, and its page sells the date that somebody choo
   await page.goto(show.path);
   await expect(dateTicket(page, '15')).toBeChecked();
   await expect(page.getByText('Tue 15 Jan 2030')).toBeVisible();
-  await page.getByRole('link', { name: 'Sign in to choose' }).click();
-  await signInWithCode(page);
 
   await onFloor(page).click();
   await onFloor(page).click();
@@ -46,7 +44,11 @@ test('a weekly event is one card, and its page sells the date that somebody choo
   const [, second] = await datesOf(show);
   await expect(page.getByText('Tue 22 Jan 2030')).toBeVisible();
   await page.waitForURL(`/${show.slug}/events/${second!.id}`);
-  // What was picked goes along
+  // What was picked goes along, to the other date and through signing in
+  await page.getByRole('button', { name: /^Hold 2 tickets/ }).click();
+  await page.waitForURL(/\/sign-in\?/);
+  await signInWithCode(page);
+  await page.waitForURL(({ pathname }) => pathname === `/${show.slug}/events/${second!.id}`);
   await page.getByRole('button', { name: /^Hold 2 tickets/ }).click();
   await page.waitForURL('**/checkout/**');
   await page.getByRole('button', { name: 'Get tickets' }).click();
@@ -72,8 +74,7 @@ test('says when another date has fewer places than were picked', async ({ page }
   const [, second] = await datesOf(show);
   await keep(show, second!.id, 99);
   await page.goto(show.path);
-  await page.getByRole('link', { name: 'Sign in to choose' }).click();
-  await signInWithCode(page);
+  await signInFromHere(page);
   for (let i = 0; i < 3; i++) await onFloor(page).click();
   await dateTicket(page, '22').check({ force: true });
   await expect(page.getByText('Tue 22 Jan has fewer places left')).toBeVisible();

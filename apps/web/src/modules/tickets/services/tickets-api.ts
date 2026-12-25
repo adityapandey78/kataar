@@ -7,3 +7,6 @@ export const getTickets = (storeSlug: string) => api<{ tickets: Ticket[] }>('GET
 export const getTicketCodes = (storeSlug: string, ticketId: string) => api<TicketCodes>('GET', `/v1/store/${storeSlug}/tickets/${ticketId}/codes`);
 
 export const getStoreHome = (storeSlug: string) => api<Json<StoreHome>>('GET', `/v1/store/${storeSlug}`);
+
+/** `code` is from the mail, so nobody has to be signed in. */
+export const stopWaiting = (code: string) => api<void>('POST', '/v1/account/waits/stop', { code });

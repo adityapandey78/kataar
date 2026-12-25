@@ -86,6 +86,7 @@ On one event the label is its type in the singular: Trek, Garba night. Without a
 | `/explore` | buyer | All events on sale | new |
 | `/explore/how` | buyer | How we order events | new |
 | `/tickets` | buyer | My tickets | exists |
+| `/tickets/stop#<code>` | whoever has the link from our mail | No more mails about tickets that come back for one event | exists |
 | `/sign-in` | buyer | Sign in | exists |
 | `/<store>`, `/<store>/events/<id>`, `/<store>/checkout/<holdId>`, `/<store>/tickets/<id>` | buyer | One organizer's store, and buying | exists, new header |
 | `/organizers` | organizer | What Kataar does for organizers | the old landing page, moved |
@@ -168,7 +169,7 @@ Signed in without an organization, "Open your store" leads to `/welcome`. On `/w
 
 **Browsing needs no login: yes, open to all.** Organizers share links, search engines read them, and the API is public. The first page
 still leads through sign-in, because the seats a buyer holds need a name, and the account shows their own things. Someone who does not want to
-yet uses "Look around first". Login is asked again only at "Sign in to choose" on an event.
+yet uses "Look around first". Login is asked again only where something needs a name: at "Hold tickets", at the heart, and at "Tell me if tickets come back". What was picked or pressed is still there afterwards.
 
 **This replaces an older decision.** `docs/product-proposal.md`, section 6, rejected a list of all events. The user has decided otherwise. Every
 published event is listed; letting an organizer keep one off the list is P1.
@@ -241,7 +242,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 
 | Line | Content |
 |---|---|
-| Poster | 4:5. The organizer's own picture, or else ours with the name on it (section 0). What it is as a small label (section 0) |
+| Poster | 4:5. The organizer's own picture, or else ours with the name on it (section 0). What it is as a small label (section 0). On its upper right corner a heart, which is a button of its own and opens nothing: "Save", and full once it is saved |
 | 1 | Name, at most 2 lines |
 | 2 | "Sat 10 Jan, 7:30 pm" |
 | 3 | "{venue}, {city}"; without a city only the venue |
@@ -285,15 +286,20 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 - Last on the page: "Sold by {store}. See everything they sell", to `/<store>`, and under it who that is: legal name, address, email, phone and GSTIN, once the organizer has filled them in (Settings, Organization, "Who sells").
 - Below that, quietly: "Report this event". It opens a sheet, "What is wrong with it?", with five reasons, "What did you see?" and "Your email, if you want an answer. The organizer never sees it." Nobody has to sign in. What was typed stays when the sheet is closed or the report does not go out. Then "Thank you. A person reads this."
 - **Stopped by Kataar:** in place of everything about buying stands "You cannot buy tickets here right now. Kataar has stopped the sales of this event while we check something with the organizer.", and "See what's on in {city}". Whoever has a ticket reads "We are checking this event" instead: the ticket stays, the money is not paid out until it is settled, please do not set out before we write. No reason and nobody to blame, on neither. Off Explore, the page says nothing at all.
-- **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket". More can be bought as usual.
+- **"Save" and "Share"** under the date and the venue. "Save" is a heart, and full it says "Saved". Toasts: "Saved: {event}" with "See saved", "Not saved any more: {event}" with "Undo". Signed out it asks to sign in, and has saved it when they are back. "Share" opens the phone's own sheet;
+  with a mouse it is "Copy link". Of a series both mean the date that is shown.
+- **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket", and under that "Add to calendar" and "Google Calendar", not for a pass. More can be bought as usual.
 - **It is over:** "This one is over" in place of the sections, with where and when it was and "What {store} has on". Who had tickets reads how many, with "My tickets". A page that was left open until then says so as soon as it asks again.
 - **They are holding tickets for it:** in the same place, "You already hold tickets here", with "Finish paying". It goes away by
   itself when their time runs out. Nothing is asked for those who are signed out.
-- **"Sign in to choose"** leads back to the seats, not to the top of the page.
+- **Signed out, everything can be picked,** on the map and in the list. Under the button stands "You sign in next. What you picked stays picked, but others can still take it." "Hold tickets" leads to the sign-in page and back to the seats, where the same places are picked again. What others took meanwhile is said as below.
+  Only what is picked waits in this tab, for 15 minutes, and none of it is in the address.
 - **Somebody else takes a seat they had chosen:** "Seat C12 has been taken. Choose another." More than two are counted instead of named.
 - **"Find a free seat"** marks the seat it found, for a finger and a mouse as well as for the keyboard.
 - **The map** opens with the whole venue in view. A tap where nobody sits goes to the nearest seats.
-- **Sold out:** "Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh."
+- **Sold out:** "Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." Under it, unless they are going or hold tickets: "Not here all day? Tickets come back when somebody does not pay or returns theirs. We can write to you then, in the order people asked.", with "Tell me if tickets come back".
+  Pressed: "We tell you if tickets come back. We write to {email} at most once a day, until you stop it or have a ticket.", with "Stop telling me". In a waiting room it stands there too while every place is taken.
+  Refused, a toast says why: "There are places right now. Choose yours on the page of the event.", or "You have tickets for this event already. We write only to people who have none."
 - **How many one person may have** stands under the sections: "Up to 10 tickets each time.", with a limit per person "Up to 4 tickets each time, and no more than 10 per person.", and "Up to 4 tickets per person." when both
   numbers are the same. All orders of the account count together, and what was refunded no longer does.
   - *Some are left:* nothing is held and what was picked stays. "You can take 1 more ticket for this event. Your places are still picked. Remove some, then press Hold tickets again."
@@ -413,7 +419,7 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 
 ### 2.5 My tickets (`/tickets`)
 
-**Question:** what do I have, and what is next? **Permission:** signed in, own data only. **Data:** `GET /v1/account/tickets`.
+**Question:** what do I have, and what is next? **Permission:** signed in, own data only. **Data:** `GET /v1/account/tickets`, `GET /v1/account/wishes` and `/wishes/events` (blocks 5 and 6).
 
 | Order | Block | Exact content | Shown when |
 |---|---|---|---|
@@ -421,10 +427,12 @@ It moves only when the line has moved, for about a second, and otherwise stands 
 | 2 | Next up | The soonest event not over, as the large printed ticket: poster, name, date, time, venue, store name, "{n} tickets". Button "Show code" opens its first valid ticket. Other tickets of that event follow as stubs | There is one |
 | 3 | Also coming | One group per event, soonest first: name, date, venue, store name, then the existing stubs | More than one event |
 | 4 | Money coming back | Event, store, amount, reason in words, status in words, date asked | A refund exists that is not `succeeded`, or succeeded in the last 30 days |
-| 5 | More from {store} | Up to 4 posters with name, date and "From ₹900". Existing `GET /v1/store/:slug`, for at most 3 stores the person has tickets from. Events they already have, and sold-out ones, are left out | Any left |
-| 6 | Been and gone | Folded. Groups as in block 3, newest first, in grey. Cancelled tickets keep their stamp | Any past event |
+| 5 | We tell you about | Sold out events they wait for, as cards, each with "Stop telling me" | Any that is not over |
+| 6 | Saved | What they saved, as cards, the next one first. The heart takes a card off, with "Undo" | Any that is not over, also without tickets |
+| 7 | More from {store} | Up to 4 posters with name, date and "From ₹900". Existing `GET /v1/store/:slug`, for at most 3 stores the person has tickets from. Events they already have, and sold-out ones, are left out | Any left |
+| 8 | Been and gone | Folded. Groups as in block 3, newest first, in grey. Cancelled tickets keep their stamp | Any past event |
 
-An event whose tickets are all cancelled goes to block 6, never to "Next up". The passkey offer stays under block 2.
+An event whose tickets are all cancelled goes to block 8, never to "Next up". The passkey offer stays under block 2.
 
 Refund words:
 
@@ -451,9 +459,10 @@ Refund words:
 | `/<store>/tickets/<id>` | Under the code, "Enter by {gate}" with how to find it, or the venue's name when any gate will do. Then the address, and "Open in Google Maps" to that gate, or to the venue |
 | `/<store>/tickets/<id>`, not theirs | "This ticket is not in your account". "It may be under another email address. You are signed in as {email}." Button "All your tickets" |
 | `/<store>/tickets/<id>`, the event is over (12 hours after its end, by the server's clock) | The ticket in grey with "Over", and no code. "This one is over. We hope it was a good one." |
-| Block 5 fails | The block is left out. Tickets matter more |
+| `/tickets/stop#<code>`, from a mail | "Stop these mails?" with "Stop them", for whoever holds the link, signed in or not. Then "No more of these" |
+| Block 5, 6 or 7 fails | The block is left out. Tickets matter more |
 
-**Phone order:** 1, 2, 3, 4, 5, 6 in one column. On a wide screen, 2 is on the left and 1 and 4 are beside it.
+**Phone order:** 1 to 8 in one column. On a wide screen, 2 is on the left and 1 and 4 are beside it.
 
 ## 3. Organizer flow
 
@@ -554,7 +563,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 2 | The house | Large `sold`, "of {capacity} sold", house line, "{held} being paid for", "{available} free", "{soldLastHour} in the last hour". "Updates live" or "Reconnecting" | any |
 | 2a | Opening | Only while `salesOpenAt` is ahead and sales are not closed. "2 Jan, 12 noon" large, "In 9 days", whether there is a waiting room, "Change" and "Open sales now" (`catalog.write`) | any |
 | 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
-| 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type | any |
+| 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type. Below them how many people wait for places, rounded down to fives, and never who: "At least 15 people wait for places." With fewer than five it says "Fewer than 5 people wait for places.", and only while everything is taken | any |
 | 3a | The listing check | Only with `catalog.write`, and until the event starts, also for a draft. Seven strokes, "4 of 7 done", "Nothing here stops you from selling. Each point brings more people." Then each point that is missing, with what is won by it and one button. The button opens the block below with the keyboard in its first field, and for a draft the form. The end asks "We guessed that it ends at 10:30 pm. Is that right?" with "Yes, that is right" and "It ends at another time", which asks for a time and says which day that is and, once it is on sale, that it can be said only once. The age also offers "All ages may come", and the address leads to the venue. "What is done" is folded. Beside it "How buyers see it": the event as one card in a row, on a phone | `catalog.write` |
 | 3b | Dates | Until the event is over. Of a series: its next six dates and its passes, each with its own sales and state, a link to its page, and "All {n} dates". "Add dates" opens the fields of step 1 (3.7) in place, for drafts like this one: "2 dates are not on sale yet.", "Put them on sale". Under it "Selling a season pass as well?", with the way to a form that is filled in from this event but for the price, with the places its dates leave over. When they leave none: "No places left for a season pass", and what to do about it. For an event with one date: "Does it take place again? Add more dates here." (`catalog.write`) | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
@@ -1143,6 +1152,10 @@ Every tenant query runs in `withTenant`. "Not yours" answers 404. Lists take `li
 | 4 | `GET /v1/orders/:id` | Principal, `order.read` | none |
 | 5 | `GET /v1/money` | Principal, `order.read` | none; newest 100 shows |
 | 6 | `GET /v1/account/tickets` | Session, own data | none; newest 200 tickets per store, 20 stores |
+| 7 | `GET /v1/account/wishes`, `GET /v1/account/wishes/events` | Session, own data | none; the ids of what is saved and waited for, and the cards of those that are not over |
+| 8 | `PUT`, `DELETE /v1/account/saved/:eventId` | Session, own data | none; 100 per person |
+| 9 | `PUT`, `DELETE /v1/account/waits/:eventId` | Session, own data | none; 20 per person |
+| 10 | `POST /v1/account/waits/stop` | public, with the `code` from a mail | none |
 
 ```ts
 // 1
@@ -1160,6 +1173,7 @@ interface ShowSales {
   now: Date; show: ShowRow; holdTtlSeconds: number; maxTicketsPerHold: number; maxTicketsPerPerson: number | null;
   sections: { id: string; name: string; kind: SectionKind; ticketType: string; priceMinor: number; currency: string;
               capacity: number; sold: number; held: number; available: number }[];
+  waiting: number; // how many people want to hear when places come back, rounded down to fives, never who
   money: Receipt | null; // null without order.read, and before the first paid sale
 }
 
@@ -1473,15 +1487,14 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 
 **In Phase 5.5** (`docs/decisions/phase-5.5.md`): early bird and price phases, performers and sponsors, door time and end, address with a map link, age limit, terms and contact, more of Explore, dates on Orders and Activity.
 
+**In Phase 6.5** (`docs/decisions/phase-6.5.md`), for buyers: add to calendar, share, save, "Tell me if tickets come back", and seats that are chosen before signing in.
+
 **P1, next**
 
 | Side | Feature |
 |---|---|
-| Buyer | Choose seats before signing in, and sign in at "Hold" |
-| Buyer | Save an event with a heart, and a reminder before it |
-| Buyer | "Tell me if places come back" on a sold-out event |
+| Buyer | A reminder before an event they have saved |
 | Buyer | Venue pages, and a filter by venue |
-| Buyer | Add to calendar, and share an event |
 | Buyer | An order page, with late payments and refunds in one place |
 | Both | The ready check: signed in, seats and way to pay prepared before sales open (`docs/product-proposal.md`) |
 | Organizer | Delete a draft, and copy an event to a new date |

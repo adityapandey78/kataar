@@ -1,11 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, min, ne, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, min, ne, not, type SQL, sql } from 'drizzle-orm';
 import { asBuyerPays, type EventDetails, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
-import { eventEnd, moment, openingAhead, publicStatus } from '@/common/db/event-times.js';
+import { isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
 import { capacityOf, events, eventSections, organization, organizerProfiles, placesOf, posterOf, profileFields, ticketTypes, venueGates, venues, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -114,7 +114,7 @@ export class StoreService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(ticketTypes, eq(ticketTypes.eventId, events.id))
-        .where(and(isPublished, which, sql`${eventEnd} > ${moment(now)}`))
+        .where(and(isPublished, which, not(isOver(now))))
         .groupBy(events.id, venues.id)
         .orderBy(asc(events.startsAt), asc(events.id))
         .limit(READ_EVENTS),
@@ -140,6 +140,7 @@ export class StoreService {
           poster: posterOf(events),
           startsAt: events.startsAt,
           endsAt: events.endsAt,
+          endIsGuess: events.endIsGuess,
           status: publicStatus(now),
           stopped: sql<boolean>`${events.stoppedBecause} is not null`,
           doorsAt: events.doorsAt,

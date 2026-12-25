@@ -1,18 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json, VenueList } from '@kataar/shared';
 import { GATE_URL } from '@e2e/addresses';
-import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, rewrite, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
-
-/** The first question to this address is refused, and the ones after it go through. Says how many there were. */
-async function refuseOnce(page: Page, url: string, status: number, json: object): Promise<() => number> {
-  let asked = 0;
-  await page.route(url, (route) => {
-    if (asked++ > 0) return route.fallback();
-    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' };
-    return route.fulfill({ status, headers, json });
-  });
-  return () => asked;
-}
+import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, refuseOnce, rewrite, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
 
 test('a buyer goes from browsing to a ticket with a changing QR code', async ({ page }) => {
   const show = await showOnSale();
@@ -371,7 +360,7 @@ test('a buyer waits in the queue, is called, buys, and has had their turn', asyn
   // Nothing may depend on the clock of the buyer's device, which is an hour ahead
   await page.clock.install({ time: Date.now() + 3_600_000 });
   const followed: string[] = [];
-  page.on('request', (request) => /\/(live|account\/tickets)$/.test(request.url()) && followed.push(request.url()));
+  page.on('request', (request) => /\/(live|account\/(tickets|wishes))$/.test(request.url()) && followed.push(request.url()));
   await joinRoom(page, show);
   expect(await queueOf(show)).toEqual({ joined: 1, waiting: 1, letIn: 0, choosing: 0 });
 
@@ -386,7 +375,7 @@ test('a buyer waits in the queue, is called, buys, and has had their turn', asyn
   await lookAway(page, false);
   await says(page, 'It is your turn');
   await expect(page).not.toHaveTitle(/^Your turn/);
-  await expect.poll(() => followed.map((url) => url.split('/').at(-1)).toSorted()).toEqual(['live', 'tickets']);
+  await expect.poll(() => followed.map((url) => url.split('/').at(-1)).toSorted()).toEqual(['live', 'tickets', 'wishes']);
   expect(await queueOf(show)).toEqual({ joined: 1, waiting: 0, letIn: 1, choosing: 1 });
 
   await page.reload();

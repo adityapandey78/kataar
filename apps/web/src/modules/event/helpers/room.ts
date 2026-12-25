@@ -50,6 +50,9 @@ export function roomStep({ asked, joined, turnOver, view, position, turn, pace }
 /** Whoever was called, and is not in. Also while nothing is free: a turn that is running goes on after a reload, and one that is over ends. */
 export const mayEnter = (step: RoomStep, called: number): boolean => step.name === 'called' || (step.name === 'sold_out' && step.number <= called);
 
+/** Whether they may be inside, as far as the page knows. A turn that runs goes on after a reload, and it takes a moment to hear of it. */
+export const mayBeInside = (step: RoomStep, called: number): boolean => step.name === 'asking' || step.name === 'drawing' || mayEnter(step, called);
+
 /** What it means when the gate does not let in someone who was called. */
 export function whenRefused(code: string | null): 'turn_over' | 'place_lost' | 'try_again' {
   switch (code) {

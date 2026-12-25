@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { type CSSProperties, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
 import { LeadEvent } from '@/common/components/lead-event';
+import { SaveOnPoster } from '@/common/components/save-event';
 import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
 import { LoadError } from '@/common/components/waiting';
@@ -119,8 +120,9 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
         {error && <LoadError onRetry={() => startLooking(() => router.refresh())}>{error}</LoadError>}
         {loading && <BlankResults byDate={filters.sort === NO_FILTERS.sort} />}
         {lead && (
-          <div className="mb-12 lg:mt-10 lg:mb-20">
+          <div className="relative mb-12 lg:mt-10 lg:mb-20">
             <LeadEvent slug={lead.store.slug} event={lead} now={results!.now} />
+            <SaveOnPoster event={lead} className="right-0" />
           </div>
         )}
         {top && <TopShelves filters={answered} shelves={top} />}

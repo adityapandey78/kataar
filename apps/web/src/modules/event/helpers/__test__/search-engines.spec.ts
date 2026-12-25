@@ -7,6 +7,7 @@ const event: Json<EventDetails> = {
   id: 'e1',
   seriesId: null,
   isPass: false,
+  endIsGuess: false,
   name: 'Raga at Dawn',
   poster: null,
   startsAt: '2027-01-10T14:00:00.000Z',

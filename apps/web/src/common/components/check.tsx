@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { CheckNeeded } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import '@/common/components/controls.css';
-import { checkLeft } from '@/modules/event/helpers/check';
-import { solveTurnstile } from '@/modules/event/services/turnstile';
+import { checkLeft } from '@/common/helpers/check';
+import { solveTurnstile } from '@/common/services/turnstile';
 
 export interface CheckProps {
   needed: CheckNeeded;

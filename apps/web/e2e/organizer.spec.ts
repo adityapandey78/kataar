@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
-import { buySeat, choose, chooseDay, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, pictureOf, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, chooseDay, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, pictureOf, popupOpened, showOnSale, signInFromHere, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
@@ -552,8 +552,7 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   const theirs = await (await browser.newContext()).newPage();
   const razorpay = await fakeRazorpay(theirs);
   await theirs.goto(show.path);
-  await theirs.getByRole('link', { name: 'Sign in to choose' }).click();
-  const buyer = await signInWithCode(theirs);
+  const buyer = await signInFromHere(theirs);
   await buySeat(theirs, 'B', 4);
 
   await openDashboard(page, show, '/orders');
@@ -619,8 +618,7 @@ test('sales are closed and reopened, and the words about an event on sale put be
   const show = await showOnSale();
   const theirs = await (await browser.newContext()).newPage();
   await theirs.goto(show.path);
-  await theirs.getByRole('link', { name: 'Sign in to choose' }).click();
-  await signInWithCode(theirs);
+  await signInFromHere(theirs);
   await expect(theirs.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
 
   await openDashboard(page, show, `/shows/${show.eventId}`);
@@ -925,8 +923,7 @@ test('an owner says where the money goes, and sees what is still to come', async
   const theirs = await (await browser.newContext()).newPage();
   await fakeRazorpay(theirs);
   await theirs.goto(show.path);
-  await theirs.getByRole('link', { name: 'Sign in to choose' }).click();
-  await signInWithCode(theirs);
+  await signInFromHere(theirs);
   await buySeat(theirs, 'B', 4);
 
   await openDashboard(page, show, '/money');

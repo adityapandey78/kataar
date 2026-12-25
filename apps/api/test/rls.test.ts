@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import type { Db, Tx } from '@/common/db/db.js';
 import * as schema from '@/common/db/schema/index.js';
-import { auditEvents, eventPeople, events, holds, idempotencyKeys, paymentRoutes, ticketTypes, venues } from '@/common/db/schema/index.js';
+import { auditEvents, eventPeople, events, holds, idempotencyKeys, paymentRoutes, savedEvents, ticketTypes, ticketWaits, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ownerQuery, seedOrganizations } from '@test/support.js';
 
@@ -139,6 +139,54 @@ describe('row-level security (tenant isolation)', () => {
     it('leaves nothing behind on the connection', async () => {
       await tenantDb.asBuyer(mine, (tx) => tx.select().from(holds));
       expect(await db.select().from(holds)).toEqual([]);
+    });
+  });
+
+  describe('what people keep for later', () => {
+    let [me, someoneElse] = ['', ''];
+    let eventId = '';
+    const saved = (userId: string) => ({ userId, eventId, savedAt: new Date() });
+    const wait = (userId: string) => ({ orgId: orgA, userId, eventId, askedAt: new Date() });
+
+    beforeAll(async () => {
+      [me, someoneElse] = [randomUUID(), randomUUID()];
+      for (const id of [me, someoneElse]) await ownerQuery('insert into "user" (id, name, email) values ($1, $2, $3)', [id, 'Buyer', `${id}@example.test`]);
+      eventId = (await insertShow(orgA, 'on_sale')).eventId!;
+      for (const id of [me, someoneElse]) {
+        await tenantDb.asBuyer(id, async (tx) => {
+          await tx.insert(savedEvents).values(saved(id));
+          await tx.insert(ticketWaits).values(wait(id));
+        });
+      }
+    });
+
+    it('is seen and changed by its person alone', async () => {
+      const seen = await tenantDb.asBuyer(me, async (tx) => [...(await tx.select().from(savedEvents)), ...(await tx.select().from(ticketWaits))]);
+      expect(seen.map(({ userId }) => userId)).toEqual([me, me]);
+      expect(await tenantDb.asBuyer(me, (tx) => tx.delete(savedEvents).where(sql`user_id = ${someoneElse}`).returning())).toEqual([]);
+      for (const attempt of [() => tenantDb.asBuyer(me, (tx) => tx.insert(savedEvents).values(saved(someoneElse))), () => tenantDb.asBuyer(me, (tx) => tx.insert(ticketWaits).values(wait(someoneElse)))]) {
+        await expect(attempt()).rejects.toMatchObject({ cause: { message: expect.stringMatching(/violates row-level security policy/) } });
+      }
+    });
+
+    it('is not seen by the organization whose event it is, nor by the public', async () => {
+      for (const table of [savedEvents, ticketWaits]) {
+        expect(await tenantDb.withTenant(orgA, (tx) => tx.select().from(table))).toEqual([]);
+        expect(await tenantDb.forReport(orgA, (tx) => tx.select().from(table))).toEqual([]);
+        expect(await tenantDb.asPublic((tx) => tx.select().from(table))).toEqual([]);
+        expect(await db.select().from(table)).toEqual([]);
+      }
+    });
+
+    it('is open to Kataar only where people asked it for something, and with one organization at most', async () => {
+      const seen = await tenantDb.asKataar(orgB, async (tx) => ({
+        waits: (await tx.select().from(ticketWaits).where(sql`event_id = ${eventId}`)).length,
+        saved: await tx.select().from(savedEvents),
+        others: (await tx.select({ orgId: auditEvents.orgId }).from(auditEvents)).filter(({ orgId }) => orgId !== orgB),
+      }));
+      expect(seen).toEqual({ waits: 2, saved: [], others: [] });
+      expect(await tenantDb.asKataar(null, (tx) => tx.select().from(auditEvents))).toEqual([]);
+      expect(await db.select().from(ticketWaits)).toEqual([]);
     });
   });
 

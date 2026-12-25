@@ -44,7 +44,7 @@ export const carriedTo = (selection: Selection, from: Sections, to: Sections): S
 
 export const elsewhereInWords = (day: string): Told => ({ title: `${day} is at another venue`, text: 'The places you picked are not there, so nothing is picked now. Choose others, or another date.', mark: 'pity' });
 
-/** What was picked for another date of the series, as far as it is free on this one. Null when all of it is. */
+/** What was picked for another date of the series, or before signing in, as far as it is free here and now. Null when all of it is. */
 export function fittedTo(selection: Selection, { isFree, left }: { isFree(index: number): boolean; left: Record<string, number> }): Selection | null {
   const seats = new Set([...selection.seats].filter(isFree));
   const quantities = Object.fromEntries(Object.entries(selection.quantities).map(([id, quantity]) => [id, Math.min(quantity, left[id] ?? 0)]));
@@ -58,13 +58,15 @@ export const fewerInWords = (before: number, after: number, day: string): Told =
   mark: 'pity',
 });
 
-/** Which seats the buyer has lost. Named, so that a second loss does not look like the first. */
+/** What the buyer has lost to others. Seats are named, so that a second loss does not look like the first. */
 export function takenInWords(before: Selection, after: Selection, seatMap: SeatMap | null): Told {
+  const [had, has] = [ticketCount(before), ticketCount(after)];
   const lost = [...before.seats].filter((index) => !after.seats.has(index)).toSorted((a, b) => a - b);
   const names = lost.flatMap((index) => (seatMap && findSeat(seatMap, index)) ?? []).map(seatName);
-  return { title: title(), text: `${stillPicked(ticketCount(after))} ${lost.length === 1 ? 'Choose another one.' : 'Choose others.'} Seats are kept for you only once you press Hold tickets.`, mark: 'pity' };
+  return { title: title(), text: `${stillPicked(has)} ${had - has === 1 ? 'Choose another one.' : 'Choose others.'} Seats are kept for you only once you press Hold tickets.`, mark: 'pity' };
 
   function title(): string {
+    if (had - has > lost.length) return `${formatCount(had - has)} of your ${formatCount(had)} places ${had - has === 1 ? 'is' : 'are'} taken`;
     if (names.length === 1) return `Seat ${names[0]} has been taken`;
     if (names.length === 2) return `Seats ${names.join(' and ')} are taken`;
     return `${formatCount(lost.length)} of your seats are taken`;

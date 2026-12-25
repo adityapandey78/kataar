@@ -5,7 +5,7 @@ import { linesInWords } from '@/common/helpers/seat-words';
 import type { EventScreenProps } from '@/modules/event/types';
 import { TurnTime } from '@/modules/event/components/turn-time';
 
-type Props = Pick<EventScreenProps, 'selection' | 'busy' | 'onHold' | 'room' | 'now'> & {
+type Props = Pick<EventScreenProps, 'selection' | 'signedOut' | 'busy' | 'onHold' | 'room' | 'now'> & {
   /** Leads to the seats. For someone who has chosen nothing yet and may be looking at another part of the page. */
   onLook?(): void;
 };
@@ -14,7 +14,7 @@ const CARD = 'rounded-xl bg-lifted p-4 shadow-[inset_0_1px_0_rgb(255_255_255/.18
 const BUTTON = 'mt-4 w-full lg:mt-0 lg:w-auto';
 
 /** What is chosen, what it costs, the time left in a turn, and the one button that matters. */
-export function SelectionBar({ selection, busy, onHold, room, now, onLook }: Props) {
+export function SelectionBar({ selection, signedOut, busy, onHold, room, now, onLook }: Props) {
   const { lines, count, totalMinor, currency } = selection;
   const turn = room?.step.name === 'inside' && <TurnTime until={room.step.until} now={now} />;
   if (count === 0 && onLook) {
@@ -43,6 +43,7 @@ export function SelectionBar({ selection, busy, onHold, room, now, onLook }: Pro
           {count === 0 ? 'Hold tickets' : `Hold ${plural(count, 'ticket')}`}
         </Button>
       </div>
+      {signedOut && count > 0 && <p className="mt-3 px-1 text-[0.9375rem] leading-snug text-mute lg:mt-2 lg:px-0">You sign in next. What you picked stays picked, but others can still take it.</p>}
     </div>
   );
 }

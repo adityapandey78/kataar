@@ -7,6 +7,7 @@ const event: EventDetails = {
   id: 'e',
   seriesId: null,
   isPass: false,
+  endIsGuess: false,
   name: 'Opening Night',
   poster: null,
   startsAt: '2030-01-15T14:30:00.000Z',
@@ -69,6 +70,12 @@ describe('selection', () => {
     expect(takenInWords(picked, seats(1, 2), seatMap)).toMatchObject({ title: 'Seat B2 has been taken', text: expect.stringMatching(/^Your other 2 places are still picked\. Choose another one\./) });
     expect(takenInWords(picked, seats(2), seatMap)).toMatchObject({ title: 'Seats A2 and B2 are taken', text: expect.stringMatching(/^Your other place is still picked\. Choose others\./) });
     expect(takenInWords(picked, seats(), seatMap)).toMatchObject({ title: '3 of your seats are taken', text: expect.stringMatching(/^Nothing is picked now\. Choose others\./) });
+  });
+
+  it('counts standing places that are gone as well, once somebody is back from signing in', () => {
+    const before = { seats: new Set([1, 6]), quantities: { floor: 3 } };
+    expect(takenInWords(before, { seats: new Set([1]), quantities: { floor: 1 } }, seatMap)).toMatchObject({ title: '3 of your 5 places are taken', text: expect.stringMatching(/^Your other 2 places are still picked\. Choose others\./) });
+    expect(takenInWords({ seats: new Set(), quantities: { floor: 2 } }, { seats: new Set(), quantities: { floor: 1 } }, seatMap)).toMatchObject({ title: '1 of your 2 places is taken', text: expect.stringMatching(/Choose another one\./) });
   });
 
   it('says that nobody keeps what was picked when it can no longer be held', () => {

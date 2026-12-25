@@ -22,6 +22,7 @@ const booking: EmailedBooking = {
     { section: 'Floor', gate: null, seat: null },
   ],
   ticketsUrl: 'https://kataar.test/rang/tickets',
+  calendarUrl: 'https://kataar.test/rang/events/e1/calendar.ics',
 };
 
 describe('bookingEmail', () => {
@@ -30,9 +31,15 @@ describe('bookingEmail', () => {
 
     expect({ to, subject }).toEqual({ to: 'asha@example.test', subject: 'Your tickets for Opening Night' });
     expect(text).toMatch(/15 January 2030.*8:00 pm/i);
-    for (const part of ['Rang Bhavan', 'Stalls, row A, seat 1', 'Stalls, row A, seat 2', '2 x Floor', "Paid: ₹6,210.32. That includes Kataar's booking fee of ₹212.32, with GST.", booking.ticketsUrl]) {
+    for (const part of ['Rang Bhavan', 'Stalls, row A, seat 1', 'Stalls, row A, seat 2', '2 x Floor', "Paid: ₹6,210.32. That includes Kataar's booking fee of ₹212.32, with GST.", booking.ticketsUrl, booking.calendarUrl]) {
       expect(text).toContain(part);
     }
+  });
+
+  it('puts no pass in a calendar: one entry from its first day to its last would block every day between', () => {
+    const { text } = bookingEmail('booking.confirmed', { ...booking, calendarUrl: null });
+    expect(text).not.toMatch(/calendar|null/i);
+    expect(text).toContain(`Your tickets: ${booking.ticketsUrl}\n\n`);
   });
 
   it('says when the doors open, and the last day of several', () => {

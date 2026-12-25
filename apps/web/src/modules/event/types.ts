@@ -74,6 +74,7 @@ export interface EventScreenProps {
   dates: DatesOfEvent | null;
   /** For certain. Until it is known, and when it cannot be found out, the page is as for someone signed in: holding seats asks then. */
   signedOut: boolean;
+  /** For joining a waiting room, or being ready when sales open. Whoever picks seats is asked when they hold them. */
   signInHref: string;
   /** When sales open; null once they have. */
   opensAt: string | null;

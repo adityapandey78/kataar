@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
-import { buySeat, choose, chooseDay, fakeRazorpay, openDashboard, openEventSignedIn, signInWithCode, showOnSale } from '@e2e/support';
+import { buySeat, choose, chooseDay, fakeRazorpay, openDashboard, openEventSignedIn, signInFromHere, showOnSale } from '@e2e/support';
 
 // What a listing still misses, and what Explore does for an event
 
@@ -92,9 +92,8 @@ test('an organizer reads how many of their buyers came from Explore', async ({ p
   await expect.poll(async () => (await page.request.get(explore)).text(), { timeout: 20_000 }).toContain(show.eventId);
   await page.goto(explore);
   await page.getByRole('link', { name: new RegExp(show.name) }).first().click();
-  await page.getByRole('link', { name: 'Sign in to choose' }).click();
-  await signInWithCode(page);
-  await page.waitForURL(({ pathname }) => pathname === show.path);
+  await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
+  await signInFromHere(page);
   await buySeat(page, 'B', 2);
 
   // Somebody else has the link from a friend

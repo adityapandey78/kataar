@@ -99,6 +99,8 @@ export interface ShowSales extends EventPeople {
   place: { venueId: string; city: string | null; address: string | null };
   /** Of the tickets sold, those whose buyers had been on Explore first. */
   fromExplore: number;
+  /** How many people want to hear when places come back, rounded down to `WAITING_STEP`: 0 is fewer than that. Never who. */
+  waiting: number;
   /** Null for someone who may not see orders, and before the first paid sale. */
   money: Receipt | null;
 }

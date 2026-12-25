@@ -66,6 +66,8 @@ export class BookingEmails {
         organizer: organization.name,
         slug: organization.slug,
         event: events.name,
+        eventId: events.id,
+        isPass: events.isPass,
         venue: venues.name,
         city: venues.city,
         address: venues.address,
@@ -88,7 +90,8 @@ export class BookingEmails {
       .innerJoin(venues, eq(venues.id, events.venueId))
       .where(eq(bookings.id, bookingId));
     if (!booking) return null;
-    const { slug, ...details } = booking;
+    const { slug, eventId, isPass, ...details } = booking;
+    const store = `${this.env.WEB_URL}/${slug}`;
     const booked = await tx
       .select({ section: venueSections.name, gate: venueGates.name, seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber } })
       .from(tickets)
@@ -97,6 +100,6 @@ export class BookingEmails {
       .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
       .where(eq(tickets.bookingId, bookingId))
       .orderBy(asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber));
-    return { ...details, tickets: booked, ticketsUrl: `${this.env.WEB_URL}/${slug}/tickets` };
+    return { ...details, tickets: booked, ticketsUrl: `${store}/tickets`, calendarUrl: isPass ? null : `${store}/events/${eventId}/calendar.ics` };
   }
 }
