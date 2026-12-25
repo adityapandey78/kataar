@@ -9,30 +9,50 @@ import { linesInWords } from '@/common/helpers/seat-words';
 import { secondsUntil } from '@/common/hooks/use-server-time';
 import { nextTicketsWords, opensInWords } from '@/modules/event/helpers/batches';
 import type { BuyerRoom, EventScreenProps } from '@/modules/event/types';
-import { BigDigits, BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
+import {
+  BigDigits,
+  BigWords,
+  Countdown,
+  Moment,
+  type MomentProps,
+} from '@/modules/event/components/moment';
 import { LAST_MINUTE } from '@/modules/event/components/turn-time';
 
-type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'going' | 'error'> & { room: BuyerRoom; soldOut: boolean };
+type Props = Pick<
+  EventScreenProps,
+  'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'going' | 'error'
+> & { room: BuyerRoom; soldOut: boolean };
 
 const TURN = plural(ADMISSION_MS / 60_000, 'minute');
-const RECONNECTING = 'The waiting room does not answer at the moment. This page keeps trying by itself. If you have joined, your place is kept.';
+const RECONNECTING =
+  'The waiting room does not answer at the moment. This page keeps trying by itself. If you have joined, your place is kept.';
 
 /** From joining to one's turn, one moment after the other. */
-export function WaitingRoom(props: Props) {
+export const WaitingRoom = (props: Props) => {
   const { event, room, error } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   const mayJoin = (room.step.name === 'outside' || room.step.name === 'over') && !error?.hasMost;
   const couldJoin = useRef(mayJoin);
   useEffect(() => {
     // The button went away with the press, and the keyboard with it. At any other step it stays where it is.
-    if (couldJoin.current && !mayJoin && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    if (couldJoin.current && !mayJoin && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true });
+    }
     couldJoin.current = mayJoin;
   }, [mayJoin]);
   const moment = momentOf(props);
-  return <Moment ref={heading} seed={event.id} error={error} {...moment} words={room.reconnecting ? RECONNECTING : moment.words} />;
-}
+  return (
+    <Moment
+      ref={heading}
+      seed={event.id}
+      error={error}
+      {...moment}
+      words={room.reconnecting ? RECONNECTING : moment.words}
+    />
+  );
+};
 
-function momentOf(props: Props): MomentProps {
+const momentOf = (props: Props): MomentProps => {
   const { event, opensAt, now, room, going, soldOut, error } = props;
   const { step } = room;
   if (error?.hasMost) {
@@ -53,10 +73,23 @@ function momentOf(props: Props): MomentProps {
   }
   switch (step.name) {
     case 'asking':
-      if (opensAt !== null) return beforeOpening(props, opensAt);
-      return { title: 'Waiting room', figure: <BigWords>One moment</BigWords>, under: 'Looking for your place', scene: 'line', words: '' };
+      if (opensAt !== null) {
+        return beforeOpening(props, opensAt);
+      }
+      return {
+        title: 'Waiting room',
+        figure: <BigWords>One moment</BigWords>,
+        under: 'Looking for your place',
+        scene: 'line',
+        words: '',
+      };
     case 'outside':
-      if (opensAt !== null) return { ...beforeOpening(props, opensAt), action: <Join {...props}>Join the waiting room</Join> };
+      if (opensAt !== null) {
+        return {
+          ...beforeOpening(props, opensAt),
+          action: <Join {...props}>Join the waiting room</Join>,
+        };
+      }
       if (step.soldOut) {
         return {
           title: 'Every ticket is taken right now',
@@ -80,11 +113,13 @@ function momentOf(props: Props): MomentProps {
     case 'lobby':
       return {
         title: 'You are in the draw',
-        figure: opensAt === null ? <BigWords>Any moment</BigWords> : <Countdown to={opensAt} now={now} />,
+        figure:
+          opensAt === null ? <BigWords>Any moment</BigWords> : <Countdown to={opensAt} now={now} />,
         under: opensAt === null ? 'Sales are about to open' : opensInWords(event, opensAt),
         scene: 'crowd',
         joined: true,
-        words: 'Then everyone here gets a random place in line, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw.',
+        words:
+          'Then everyone here gets a random place in line, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw.',
         news: 'You are in the draw. Your place in line is shown when sales open.',
       };
     case 'drawing':
@@ -100,7 +135,12 @@ function momentOf(props: Props): MomentProps {
     case 'line':
       return {
         title: `You are number ${formatCount(step.number)}`,
-        figure: step.ahead > 0 ? <BigDigits widest={formatCount(step.number)}>{formatCount(step.ahead)}</BigDigits> : <BigWords>You are next</BigWords>,
+        figure:
+          step.ahead > 0 ? (
+            <BigDigits widest={formatCount(step.number)}>{formatCount(step.ahead)}</BigDigits>
+          ) : (
+            <BigWords>You are next</BigWords>
+          ),
         under: (
           <>
             {step.ahead > 0 && <span>ahead of you</span>}
@@ -121,7 +161,8 @@ function momentOf(props: Props): MomentProps {
         scene: 'line',
         ahead: 0,
         joined: true,
-        words: 'If this takes a moment, everyone inside is still choosing. You are among the next to go in.',
+        words:
+          'If this takes a moment, everyone inside is still choosing. You are among the next to go in.',
         call: 'It is your turn. You are being let in.',
       };
     case 'inside': {
@@ -190,12 +231,13 @@ function momentOf(props: Props): MomentProps {
         news: 'Sold out for now. You keep your place in line.',
       };
   }
-}
+};
 
 /** All tickets of a batch can be taken while the event has more. */
-const moreLater = (event: Props['event']) => (event.nextTicketsAt ? ` ${opensInWords(event, event.nextTicketsAt)}, with a new draw.` : '');
+const moreLater = (event: Props['event']) =>
+  event.nextTicketsAt ? ` ${opensInWords(event, event.nextTicketsAt)}, with a new draw.` : '';
 
-function beforeOpening({ event, now, signedOut }: Props, opensAt: string): MomentProps {
+const beforeOpening = ({ event, now, signedOut }: Props, opensAt: string): MomentProps => {
   return {
     title: opensInWords(event, opensAt),
     icon: <Clock className="size-6" />,
@@ -204,9 +246,16 @@ function beforeOpening({ event, now, signedOut }: Props, opensAt: string): Momen
     scene: 'crowd',
     words: `${nextTicketsWords(event, opensAt, now)}Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing.${signedOut ? ' Sign in to join: it is one place for each account.' : ''}`,
   };
-}
+};
 
-function Join({ signedOut, signInHref, room, tone = 'rani', className = 'max-lg:w-full', children }: Props & { tone?: 'rani' | 'plain'; className?: string; children: string }) {
+const Join = ({
+  signedOut,
+  signInHref,
+  room,
+  tone = 'rani',
+  className = 'max-lg:w-full',
+  children,
+}: Props & { tone?: 'rani' | 'plain'; className?: string; children: string }) => {
   if (signedOut) {
     return (
       <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
@@ -219,11 +268,15 @@ function Join({ signedOut, signInHref, room, tone = 'rani', className = 'max-lg:
       {children}
     </Button>
   );
-}
+};
 
 /** Nobody plans by a guess of more than an hour, so it does not pretend to know better. */
-function waitWords(minutes: number | null): string {
-  if (minutes === null) return 'Working out the wait';
-  if (minutes > 60) return 'More than an hour';
+const waitWords = (minutes: number | null): string => {
+  if (minutes === null) {
+    return 'Working out the wait';
+  }
+  if (minutes > 60) {
+    return 'More than an hour';
+  }
   return minutes <= 1 ? 'About a minute' : `About ${plural(minutes, 'minute')}`;
-}
+};

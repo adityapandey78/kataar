@@ -23,7 +23,11 @@ describe('"What is it?"', () => {
   });
 
   it('offers every home of a word that has several', () => {
-    expect(found('open mic').slice(0, 3).toSorted()).toEqual(['comedy-open-mics', 'jams-and-karaoke', 'poetry-and-storytelling']);
+    expect(found('open mic').slice(0, 3).toSorted()).toEqual([
+      'comedy-open-mics',
+      'jams-and-karaoke',
+      'poetry-and-storytelling',
+    ]);
     expect(found('jatra')).toEqual(['folk-theatre', 'fairs-and-markets', SOMETHING_ELSE]);
   });
 
@@ -46,14 +50,36 @@ describe('"What is it?"', () => {
 
   it('leaves out Outdoors while an outing does not say what that page asks of it', () => {
     const said = { level: 'easy', weather: 'may_move' } as const;
-    const [trek, run] = [{ type: 'treks', category: 'outdoors' }, { type: 'runs-and-rides', category: 'sports' }] as const;
-    expect([standsIn({ ...trek, ...said }), standsIn({ ...run, ...said })]).toEqual([['Outdoors'], ['Sports', 'Outdoors']]);
-    expect([standsIn({ ...trek, ...said, weather: null }), standsIn({ ...run, ...said, level: null })]).toEqual([[], ['Sports']]);
-    expect(standsIn({ type: 'garba', category: 'festival', level: null, weather: null })).toEqual(['Festivals', 'Dance']);
+    const [trek, run] = [
+      { type: 'treks', category: 'outdoors' },
+      { type: 'runs-and-rides', category: 'sports' },
+    ] as const;
+    expect([standsIn({ ...trek, ...said }), standsIn({ ...run, ...said })]).toEqual([
+      ['Outdoors'],
+      ['Sports', 'Outdoors'],
+    ]);
+    expect([
+      standsIn({ ...trek, ...said, weather: null }),
+      standsIn({ ...run, ...said, level: null }),
+    ]).toEqual([[], ['Sports']]);
+    expect(standsIn({ type: 'garba', category: 'festival', level: null, weather: null })).toEqual([
+      'Festivals',
+      'Dance',
+    ]);
   });
 
   it('says where each will stand, and leaves a way when nothing fits', () => {
-    expect(typesFor('dandiya')[0]).toEqual({ value: 'garba', label: 'Garba and dandiya', note: 'In Festivals and Dance. The night itself.' });
-    expect(typesFor('zzz')).toEqual([{ value: SOMETHING_ELSE, label: 'Something else', note: 'Nothing fits "zzz". Try another word, or tell us what it is.' }]);
+    expect(typesFor('dandiya')[0]).toEqual({
+      value: 'garba',
+      label: 'Garba and dandiya',
+      note: 'In Festivals and Dance. The night itself.',
+    });
+    expect(typesFor('zzz')).toEqual([
+      {
+        value: SOMETHING_ELSE,
+        label: 'Something else',
+        note: 'Nothing fits "zzz". Try another word, or tell us what it is.',
+      },
+    ]);
   });
 });

@@ -9,7 +9,7 @@ interface Props {
 }
 
 /** What buyers read about an event, with how much room is left. */
-export function AboutField({ value, error, onChange, onBlur }: Props) {
+export const AboutField = ({ value, error, onChange, onBlur }: Props) => {
   return (
     <TextArea
       label="About, optional"
@@ -28,4 +28,4 @@ export function AboutField({ value, error, onChange, onBlur }: Props) {
       onBlur={onBlur}
     />
   );
-}
+};

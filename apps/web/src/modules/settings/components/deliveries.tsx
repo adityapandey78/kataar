@@ -18,22 +18,37 @@ import { useList } from '@/common/hooks/use-list';
 import { webhookPath } from '@/modules/settings/components/webhooks';
 import { sentAgain, testSent } from '@/modules/settings/helpers/says';
 import { deliveryWords, EVENT_NAMES, hostOf } from '@/modules/settings/helpers/webhook-words';
-import { deliveriesQuestion, type Delivery, sendAgain, sendTest, type Webhook } from '@/modules/settings/services/webhooks-api';
+import {
+  deliveriesQuestion,
+  type Delivery,
+  sendAgain,
+  sendTest,
+  type Webhook,
+} from '@/modules/settings/services/webhooks-api';
 
 /** Someone who just sent something is watching for the answer. */
 const WATCHING = { every: 3_000, for: 30_000 };
 
 /** Trying an address out, and everything that was sent to it. */
-export function Deliveries({ webhook: { id, url, enabled, lastDelivery } }: { webhook: Webhook }) {
+export const Deliveries = ({
+  webhook: { id, url, enabled, lastDelivery },
+}: {
+  webhook: Webhook;
+}) => {
   const failedOnly = useSearchParams().get('state') === 'failed';
   const testing = useAction();
   const [sentAt, setSentAt] = useState<number | null>(null);
-  const isOnItsWay = (page: { data: Delivery[] } | undefined) => page?.data.some(({ state }) => state === 'waiting') === true;
-  const list = useList(deliveriesQuestion(id, failedOnly ? 'failed' : null), { every: (page) => isOnItsWay(page) && (sentAt === null ? REFRESH_MS : WATCHING.every) });
+  const isOnItsWay = (page: { data: Delivery[] } | undefined) =>
+    page?.data.some(({ state }) => state === 'waiting') === true;
+  const list = useList(deliveriesQuestion(id, failedOnly ? 'failed' : null), {
+    every: (page) => isOnItsWay(page) && (sentAt === null ? REFRESH_MS : WATCHING.every),
+  });
   const { pages, error, reload } = list;
   const deliveries = pages.flatMap(({ data }) => data);
   useEffect(() => {
-    if (sentAt === null) return;
+    if (sentAt === null) {
+      return;
+    }
     const timer = setTimeout(() => setSentAt(null), WATCHING.for);
     return () => clearTimeout(timer);
   }, [sentAt]);
@@ -43,13 +58,20 @@ export function Deliveries({ webhook: { id, url, enabled, lastDelivery } }: { we
     setSentAt(Date.now());
     await reload();
   };
-  const nothingDelivered = lastDelivery === null && !deliveries.some(({ state }) => state === 'delivered');
+  const nothingDelivered =
+    lastDelivery === null && !deliveries.some(({ state }) => state === 'delivered');
   return (
     <>
       <Panel title="Try it">
         <p className="mb-4 text-mute">Sends a made-up booking, marked as a test.</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button size="small" tone={nothingDelivered ? 'plain' : 'quiet'} disabled={!enabled} busy={testing.busy} onClick={() => void testing.run(() => send(() => sendTest(id)), testSent(hostOf(url)))}>
+          <Button
+            size="small"
+            tone={nothingDelivered ? 'plain' : 'quiet'}
+            disabled={!enabled}
+            busy={testing.busy}
+            onClick={() => void testing.run(() => send(() => sendTest(id)), testSent(hostOf(url)))}
+          >
             Send a test
           </Button>
           {!enabled && <span className="text-mute">Turn it on first.</span>}
@@ -70,20 +92,32 @@ export function Deliveries({ webhook: { id, url, enabled, lastDelivery } }: { we
               <RowsBlank rows={5} />
             </Waiting>
           )}
-          {pages.length > 0 && deliveries.length === 0 && <Nothing failedOnly={failedOnly && lastDelivery !== null} />}
+          {pages.length > 0 && deliveries.length === 0 && (
+            <Nothing failedOnly={failedOnly && lastDelivery !== null} />
+          )}
           <LongList list={list} shown={deliveries.length} what="deliveries">
             <Rows>
               {deliveries.map((delivery) => (
-                <Line key={delivery.id} delivery={delivery} host={hostOf(url)} enabled={enabled} onAgain={() => send(() => sendAgain(id, delivery.id))} />
+                <Line
+                  key={delivery.id}
+                  delivery={delivery}
+                  host={hostOf(url)}
+                  enabled={enabled}
+                  onAgain={() => send(() => sendAgain(id, delivery.id))}
+                />
               ))}
             </Rows>
           </LongList>
-          {deliveries.length > 0 && <p className="mt-5 text-[0.9375rem] text-mute">Your software may get the same booking twice, so it should check the id.</p>}
+          {deliveries.length > 0 && (
+            <p className="mt-5 text-[0.9375rem] text-mute">
+              Your software may get the same booking twice, so it should check the id.
+            </p>
+          )}
         </div>
       </Panel>
     </>
   );
-}
+};
 
 const Nothing = ({ failedOnly }: { failedOnly: boolean }) =>
   failedOnly ? (
@@ -96,7 +130,17 @@ const Nothing = ({ failedOnly }: { failedOnly: boolean }) =>
     </Empty>
   );
 
-function Line({ delivery, host, enabled, onAgain }: { delivery: Delivery; host: string; enabled: boolean; onAgain(): Promise<void> }) {
+const Line = ({
+  delivery,
+  host,
+  enabled,
+  onAgain,
+}: {
+  delivery: Delivery;
+  host: string;
+  enabled: boolean;
+  onAgain(): Promise<void>;
+}) => {
   const { account } = useAccount();
   const { busy, error, run } = useAction();
   const { text, alert } = deliveryWords(delivery);
@@ -105,18 +149,28 @@ function Line({ delivery, host, enabled, onAgain }: { delivery: Delivery; host: 
     <Row
       title={
         <>
-          {EVENT_NAMES[delivery.event]} <span className="figures font-normal text-mute">{when}</span>
+          {EVENT_NAMES[delivery.event]}{' '}
+          <span className="figures font-normal text-mute">{when}</span>
         </>
       }
       detail={
         <>
           <span className={alert ? 'font-medium text-alert' : ''}>{text}</span>
-          {error && <span role="alert" className="block font-medium text-alert">{error}</span>}
+          {error && (
+            <span role="alert" className="block font-medium text-alert">
+              {error}
+            </span>
+          )}
         </>
       }
       action={
         delivery.state !== 'waiting' && (
-          <TextButton aria-label={`Send again: ${EVENT_NAMES[delivery.event]}, ${when}`} busy={busy} disabled={!enabled} onClick={() => void run(onAgain, sentAgain(host))}>
+          <TextButton
+            aria-label={`Send again: ${EVENT_NAMES[delivery.event]}, ${when}`}
+            busy={busy}
+            disabled={!enabled}
+            onClick={() => void run(onAgain, sentAgain(host))}
+          >
             <Mail />
             Send again
           </TextButton>
@@ -124,4 +178,4 @@ function Line({ delivery, host, enabled, onAgain }: { delivery: Delivery; host: 
       }
     />
   );
-}
+};

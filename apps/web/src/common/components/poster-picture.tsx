@@ -12,13 +12,21 @@ interface Props {
 }
 
 /** An organizer's own picture on the drawn sheet, never cut and never blown up. */
-export function PosterPicture({ picture: { width, height, sizes }, instead, onBand = false }: Props) {
+export const PosterPicture = ({
+  picture: { width, height, sizes },
+  instead,
+  onBand = false,
+}: Props) => {
   const [failed, setFailed] = useState(false);
   // On a page that our server drew it may have failed before this code was here to hear of it
   const look = useCallback((image: HTMLImageElement | null) => {
-    if (image?.complete && image.naturalWidth === 0) setFailed(true);
+    if (image?.complete && image.naturalWidth === 0) {
+      setFailed(true);
+    }
   }, []);
-  if (failed) return instead;
+  if (failed) {
+    return instead;
+  }
   return (
     // oxlint-disable-next-line nextjs/no-img-element -- it is in every size already, and does not go through our server
     <img
@@ -37,4 +45,4 @@ export function PosterPicture({ picture: { width, height, sizes }, instead, onBa
       className="poster-picture"
     />
   );
-}
+};

@@ -14,7 +14,11 @@ describe('holdTotal', () => {
   });
 
   it('handles free tickets', () => {
-    expect(holdTotal([{ priceMinor: 0, currency: 'INR', quantity: 4 }])).toEqual({ totalMinor: 0, bookingFeeMinor: 0, currency: 'INR' });
+    expect(holdTotal([{ priceMinor: 0, currency: 'INR', quantity: 4 }])).toEqual({
+      totalMinor: 0,
+      bookingFeeMinor: 0,
+      currency: 'INR',
+    });
   });
 
   it('rounds the booking fee on every ticket, so that the prices a buyer saw add up to what they pay', () => {
@@ -38,21 +42,35 @@ describe('holdTotal', () => {
   });
 
   it('refuses a total too large to represent exactly', () => {
-    expect(errorCode(() => holdTotal([{ priceMinor: Number.MAX_SAFE_INTEGER, currency: 'INR', quantity: 2 }]))).toBe(
-      'pricing.overflow',
-    );
+    expect(
+      errorCode(() =>
+        holdTotal([{ priceMinor: Number.MAX_SAFE_INTEGER, currency: 'INR', quantity: 2 }]),
+      ),
+    ).toBe('pricing.overflow');
   });
 
   it('refuses one that is too large only with the booking fee', () => {
-    expect(errorCode(() => holdTotal([{ priceMinor: Number.MAX_SAFE_INTEGER - 1, currency: 'INR', quantity: 1 }]))).toBe('pricing.overflow');
+    expect(
+      errorCode(() =>
+        holdTotal([{ priceMinor: Number.MAX_SAFE_INTEGER - 1, currency: 'INR', quantity: 1 }]),
+      ),
+    ).toBe('pricing.overflow');
   });
 
   it('is exact for any realistic basket', () => {
-    const line = fc.record({ priceMinor: fc.integer({ min: 0, max: 10_000_000 }), quantity: fc.integer({ min: 1, max: 50 }) });
+    const line = fc.record({
+      priceMinor: fc.integer({ min: 0, max: 10_000_000 }),
+      quantity: fc.integer({ min: 1, max: 50 }),
+    });
     fc.assert(
       fc.property(fc.array(line, { minLength: 1, maxLength: 20 }), (lines) => {
-        const expected = lines.reduce((sum, l) => sum + BigInt(l.priceMinor) * BigInt(l.quantity), 0n);
-        expect(BigInt(holdTotal(lines.map((l) => ({ ...l, currency: 'INR' }))).totalMinor)).toBe(expected);
+        const expected = lines.reduce(
+          (sum, l) => sum + BigInt(l.priceMinor) * BigInt(l.quantity),
+          0n,
+        );
+        expect(BigInt(holdTotal(lines.map((l) => ({ ...l, currency: 'INR' }))).totalMinor)).toBe(
+          expected,
+        );
       }),
     );
   });

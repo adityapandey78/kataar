@@ -140,7 +140,18 @@ export interface EventCancellation {
   /** Paid orders, one each. `refused`: the provider would not send it, so a person has to try again. */
   refunds: { total: number; refunded: number; underway: number; refused: number };
   /** Paid outside Kataar, so only the organizer can give the money back. The first hundred, and how many there are. */
-  outside: { count: number; totalMinor: number; currency: string | null; orders: { id: string; reference: string; createdAt: Date; tickets: number; totalMinor: number }[] };
+  outside: {
+    count: number;
+    totalMinor: number;
+    currency: string | null;
+    orders: {
+      id: string;
+      reference: string;
+      createdAt: Date;
+      tickets: number;
+      totalMinor: number;
+    }[];
+  };
 }
 
 /** How many refused refunds of an event are tried again. */
@@ -157,7 +168,13 @@ export interface OrderRow {
   /** The provider would not send the money back, so it is still owed. */
   refundRefused: boolean;
   createdAt: Date;
-  event: { id: string; name: string; startsAt: Date; timezone: string; /** Called off. */ cancelled: boolean };
+  event: {
+    id: string;
+    name: string;
+    startsAt: Date;
+    timezone: string;
+    /** Called off. */ cancelled: boolean;
+  };
   /** Null when nobody asked at the box office. A name can be empty, and there an address can be missing. */
   buyer: { name: string; email: string | null } | null;
   /** Sold by the organizer, and not in the store. `paidBy` is null when nobody said how. */
@@ -179,9 +196,22 @@ export interface OrderList {
 export interface OrderView extends OrderRow {
   venue: string;
   checkoutId: string | null;
-  lines: { id: string; section: string; seat: { row: string; number: number } | null; ticketType: string; priceMinor: number; cancelled: boolean }[];
+  lines: {
+    id: string;
+    section: string;
+    seat: { row: string; number: number } | null;
+    ticketType: string;
+    priceMinor: number;
+    cancelled: boolean;
+  }[];
   /** Null for free tickets and for those sold outside Kataar's payments. */
-  payment: { provider: PaymentProviderName; providerPaymentId: string | null; feeMinor: number; gstMinor: number; yoursMinor: number } | null;
+  payment: {
+    provider: PaymentProviderName;
+    providerPaymentId: string | null;
+    feeMinor: number;
+    gstMinor: number;
+    yoursMinor: number;
+  } | null;
   refunds: {
     id: string;
     reason: RefundReason;

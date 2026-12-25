@@ -9,8 +9,18 @@ import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { WhenFields } from '@/modules/shows/components/when-fields';
 import { isEmpty } from '@/modules/shows/helpers/event-form';
-import { timeErrors, type TimesForm, timesFrom, timesToSend } from '@/modules/shows/helpers/form-times';
-import { type Concerned, moveWords, whyNoMove, whyNotMoved } from '@/modules/shows/helpers/move-words';
+import {
+  timeErrors,
+  type TimesForm,
+  timesFrom,
+  timesToSend,
+} from '@/modules/shows/helpers/form-times';
+import {
+  type Concerned,
+  moveWords,
+  whyNoMove,
+  whyNotMoved,
+} from '@/modules/shows/helpers/move-words';
 import { dateMoved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 import type { NewDate, Setup } from '@/modules/shows/services/shows-api';
@@ -28,7 +38,16 @@ interface Props {
 }
 
 /** The date of an event that is on sale. Everybody with a ticket hears of a new one, so it asks first and says how many they are. */
-export function DatePanel({ name, times, timezone, now, hourCycle, keepsBatches, onAsk, onMove }: Props) {
+export const DatePanel = ({
+  name,
+  times,
+  timezone,
+  now,
+  hourCycle,
+  keepsBatches,
+  onAsk,
+  onMove,
+}: Props) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<TimesForm | null>(null);
   const [tried, setTried] = useState(false);
@@ -40,10 +59,22 @@ export function DatePanel({ name, times, timezone, now, hourCycle, keepsBatches,
 
   if (!form) {
     return (
-      <Panel title="Date" aside={<ChangeButton ref={opener} what={`the date of ${name}`} onClick={() => setForm(timesFrom(times, timezone))} />}>
+      <Panel
+        title="Date"
+        aside={
+          <ChangeButton
+            ref={opener}
+            what={`the date of ${name}`}
+            onClick={() => setForm(timesFrom(times, timezone))}
+          />
+        }
+      >
         <div className="border-t border-line pt-5">
           <p className="text-lg font-bold">{formatDayTime(times.startsAt, timezone)}</p>
-          <p className="mt-1 max-w-xl text-mute">Does it have to be on another day? Move it here. Tickets stay good, and everybody who has one is told by email.</p>
+          <p className="mt-1 max-w-xl text-mute">
+            Does it have to be on another day? Move it here. Tickets stay good, and everybody who
+            has one is told by email.
+          </p>
         </div>
       </Panel>
     );
@@ -57,7 +88,9 @@ export function DatePanel({ name, times, timezone, now, hourCycle, keepsBatches,
   const errors = timeErrors(form, timezone, now);
   const to = isEmpty(errors) ? newDateOf(form, timezone) : null;
   const why = to && question === null && whyNoMove(times.startsAt, to.startsAt, now);
-  if (why) errors.time = why;
+  if (why) {
+    errors.time = why;
+  }
   return (
     <Panel title="Date">
       <form
@@ -66,12 +99,30 @@ export function DatePanel({ name, times, timezone, now, hourCycle, keepsBatches,
         onSubmit={async (event) => {
           event.preventDefault();
           setTried(true);
-          if (!to || !isEmpty(errors)) return;
+          if (!to || !isEmpty(errors)) {
+            return;
+          }
           moving.clearError();
-          await asking.run(async () => setQuestion(moveWords(await onAsk(), formatDayTime(times.startsAt, timezone), formatDayTime(to.startsAt, timezone), keepsBatches)));
+          await asking.run(async () =>
+            setQuestion(
+              moveWords(
+                await onAsk(),
+                formatDayTime(times.startsAt, timezone),
+                formatDayTime(to.startsAt, timezone),
+                keepsBatches,
+              ),
+            ),
+          );
         }}
       >
-        <WhenFields inSeries form={form} errors={tried ? errors : {}} change={(part) => setForm({ ...form, ...part })} leaveField={() => {}} hourCycle={hourCycle} />
+        <WhenFields
+          inSeries
+          form={form}
+          errors={tried ? errors : {}}
+          change={(part) => setForm({ ...form, ...part })}
+          leaveField={() => {}}
+          hourCycle={hourCycle}
+        />
         {asking.error && <Notice tone="failed">{asking.error}</Notice>}
         <SaveOrCancel busy={asking.busy} disabled={tried && !isEmpty(errors)} onCancel={stop} />
       </form>
@@ -86,17 +137,25 @@ export function DatePanel({ name, times, timezone, now, hourCycle, keepsBatches,
         error={moving.error}
         onCancel={() => setQuestion(null)}
         onConfirm={async () => {
-          if (!to || !(await moving.run(() => onMove(to), dateMoved(name, formatDayTime(to.startsAt, timezone))))) return;
+          if (
+            !to ||
+            !(await moving.run(
+              () => onMove(to),
+              dateMoved(name, formatDayTime(to.startsAt, timezone)),
+            ))
+          ) {
+            return;
+          }
           setQuestion(null);
           stop();
         }}
       />
     </Panel>
   );
-}
+};
 
 /** An end that only we have guessed moves along, and stays a guess. Doors that were cleared are no longer said. */
-function newDateOf(form: TimesForm, timezone: string): NewDate {
+const newDateOf = (form: TimesForm, timezone: string): NewDate => {
   const { startsAt, endsAt, endIsGuess, doorsAt = null } = timesToSend(form, timezone);
   return { startsAt, doorsAt, ...(!endIsGuess && { endsAt }) };
-}
+};

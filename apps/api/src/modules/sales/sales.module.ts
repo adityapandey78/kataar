@@ -17,6 +17,15 @@ import { ShieldModule } from '@/modules/shield/shield.module.js';
 @Module({
   imports: [DiscoverModule, ShieldModule],
   controllers: [ShowsController, OrdersController, ReportsController],
-  providers: [ShowsService, FairnessService, RefundProgressService, OrdersService, MoneyService, ReportsService, OrdersFileService, TillService],
+  providers: [
+    ShowsService,
+    FairnessService,
+    RefundProgressService,
+    OrdersService,
+    MoneyService,
+    ReportsService,
+    OrdersFileService,
+    TillService,
+  ],
 })
 export class SalesModule {}

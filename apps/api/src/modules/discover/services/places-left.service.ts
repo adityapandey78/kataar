@@ -33,26 +33,54 @@ export class PlacesLeftService {
   ) {}
 
   async of(houses: House[]): Promise<Map<string, PlacesLeft>> {
-    if (houses.length === 0) return new Map();
-    const remembered = await this.unlessDown(() => this.valkey.mget(houses.map(({ id }) => keyOf(id))));
+    if (houses.length === 0) {
+      return new Map();
+    }
+    const remembered = await this.unlessDown(() =>
+      this.valkey.mget(houses.map(({ id }) => keyOf(id))),
+    );
     const left = new Map<string, PlacesLeft>();
     houses.forEach(({ id }, i) => {
       const word = PLACES_LEFT.find((known) => known === remembered?.[i]);
-      if (word) left.set(id, word);
+      if (word) {
+        left.set(id, word);
+      }
     });
 
     // One organization after another, so that one visitor never uses up the database connections
-    for (const [orgId, theirs] of Map.groupBy(houses.filter(({ id }) => !left.has(id)), (house) => house.orgId)) {
-      const words = await this.counting.of(theirs.map(({ id }) => id), (ids) => this.count(orgId, theirs.filter(({ id }) => ids.includes(id))));
-      for (const [id, word] of words) left.set(id, word);
+    for (const [orgId, theirs] of Map.groupBy(
+      houses.filter(({ id }) => !left.has(id)),
+      (house) => house.orgId,
+    )) {
+      const words = await this.counting.of(
+        theirs.map(({ id }) => id),
+        (ids) =>
+          this.count(
+            orgId,
+            theirs.filter(({ id }) => ids.includes(id)),
+          ),
+      );
+      for (const [id, word] of words) {
+        left.set(id, word);
+      }
     }
     return left;
   }
 
   private async count(orgId: string, houses: House[]): Promise<Map<string, PlacesLeft>> {
-    const taken = await this.tenantDb.withTenant(orgId, (tx) => takenPlaces(tx, houses.map(({ id }) => id), this.clock.now()));
-    const words = new Map(houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]));
-    for (const [id, word] of words) await this.unlessDown(() => this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS));
+    const taken = await this.tenantDb.withTenant(orgId, (tx) =>
+      takenPlaces(
+        tx,
+        houses.map(({ id }) => id),
+        this.clock.now(),
+      ),
+    );
+    const words = new Map(
+      houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]),
+    );
+    for (const [id, word] of words) {
+      await this.unlessDown(() => this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS));
+    }
     return words;
   }
 

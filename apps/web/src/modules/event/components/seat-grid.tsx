@@ -2,7 +2,15 @@
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- rows are flex boxes that skip painting off screen, which table elements cannot be */
 
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from '@/common/components/button';
 import { Cross, Seat } from '@/common/components/icons';
 import { play } from '@/common/helpers/sound';
@@ -21,7 +29,7 @@ interface Props {
   onToggle(index: number): void;
 }
 
-export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
+export const SeatGrid = ({ rows, section, name, full, onToggle }: Props) => {
   const { isFree, isSelected } = section;
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(() => rows[0]?.firstIndex ?? 0);
@@ -29,7 +37,9 @@ export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
 
   useEffect(() => {
     const box = scroller.current;
-    if (box) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+    if (box) {
+      box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+    }
   }, []);
 
   const focusSeat = (index: number, centre = false) => {
@@ -37,17 +47,25 @@ export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
     const seat = scroller.current?.querySelector<HTMLElement>(`[data-seat="${index}"]`);
     // Found by a button, it has to be marked for a finger and a mouse too, and not only for the keyboard
     seat?.focus({ preventScroll: true, focusVisible: centre || undefined });
-    seat?.scrollIntoView(centre ? { block: 'center', inline: 'center' } : { block: 'nearest', inline: 'nearest' });
+    seat?.scrollIntoView(
+      centre ? { block: 'center', inline: 'center' } : { block: 'nearest', inline: 'nearest' },
+    );
   };
 
   const toggle = (index: number) => {
-    if (isSelected(index) || (isFree(index) && !full)) return onToggle(index);
-    if (isFree(index)) play('limit');
+    if (isSelected(index) || (isFree(index) && !full)) {
+      return onToggle(index);
+    }
+    if (isFree(index)) {
+      play('limit');
+    }
   };
 
   const onClick = (event: MouseEvent<HTMLElement>) => {
     const seat = (event.target as HTMLElement).closest<HTMLElement>('[data-seat]');
-    if (!seat) return;
+    if (!seat) {
+      return;
+    }
     const index = Number(seat.dataset.seat);
     setActive(index);
     toggle(index);
@@ -60,16 +78,22 @@ export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
       return;
     }
     const next = move(rows, active, event.key);
-    if (next === null) return;
+    if (next === null) {
+      return;
+    }
     event.preventDefault();
     focusSeat(next);
   };
 
   const showFreeSeat = () => {
-    const seats = rows.flatMap((row) => Array.from({ length: row.seats }, (_, offset) => row.firstIndex + offset));
+    const seats = rows.flatMap((row) =>
+      Array.from({ length: row.seats }, (_, offset) => row.firstIndex + offset),
+    );
     const open = seats.filter((index) => isFree(index) && !isSelected(index));
     const next = open.find((index) => index > active) ?? open[0];
-    if (next !== undefined) focusSeat(next, true);
+    if (next !== undefined) {
+      focusSeat(next, true);
+    }
   };
 
   return (
@@ -81,7 +105,10 @@ export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
           Find a free seat
         </Button>
       </div>
-      <div ref={scroller} className="min-h-0 grow overflow-auto overscroll-contain bg-[#0d0b0f] [--pitch:2.75rem] pointer-fine:[--pitch:2.375rem]">
+      <div
+        ref={scroller}
+        className="min-h-0 grow overflow-auto overscroll-contain bg-[#0d0b0f] [--pitch:2.75rem] pointer-fine:[--pitch:2.375rem]"
+      >
         <div
           role="grid"
           tabIndex={-1}
@@ -97,48 +124,102 @@ export function SeatGrid({ rows, section, name, full, onToggle }: Props) {
             <Row
               key={row.firstIndex}
               row={row}
-              states={Array.from({ length: row.seats }, (_, offset) => stateOf(section, row.firstIndex + offset)).join('')}
-              activeOffset={active >= row.firstIndex && active < row.firstIndex + row.seats ? active - row.firstIndex : -1}
+              states={Array.from({ length: row.seats }, (_, offset) =>
+                stateOf(section, row.firstIndex + offset),
+              ).join('')}
+              activeOffset={
+                active >= row.firstIndex && active < row.firstIndex + row.seats
+                  ? active - row.firstIndex
+                  : -1
+              }
             />
           ))}
         </div>
       </div>
     </>
   );
-}
+};
 
 /** One letter per seat, so an unchanged row compares equal and is not rendered again when a live update lands. */
-function stateOf(section: Props['section'], index: number): 's' | 'f' | 't' {
-  if (section.isSelected(index)) return 's';
+const stateOf = (section: Props['section'], index: number): 's' | 'f' | 't' => {
+  if (section.isSelected(index)) {
+    return 's';
+  }
   return section.isFree(index) ? 'f' : 't';
-}
+};
 
-const Row = memo(function Row({ row, states, activeOffset }: { row: SeatMapRow; states: string; activeOffset: number }) {
+const SeatRow = ({
+  row,
+  states,
+  activeOffset,
+}: {
+  row: SeatMapRow;
+  states: string;
+  activeOffset: number;
+}) => {
   return (
     <div role="row" className="seat-row">
-      <span role="rowheader" className="sticky left-0 z-10 grid shrink-0 place-items-center bg-[#0d0b0f] text-[0.9375rem] font-bold text-ink" style={{ width: LABEL_WIDTH }}>
+      <span
+        role="rowheader"
+        className="sticky left-0 z-10 grid shrink-0 place-items-center bg-[#0d0b0f] text-[0.9375rem] font-bold text-ink"
+        style={{ width: LABEL_WIDTH }}
+      >
         <span className="sr-only">Row </span>
         {row.label}
       </span>
-      <span role="presentation" className="flex grow justify-center" style={{ paddingRight: LABEL_WIDTH }}>
+      <span
+        role="presentation"
+        className="flex grow justify-center"
+        style={{ paddingRight: LABEL_WIDTH }}
+      >
         {Array.from(states, (state, offset) => (
-          <Place key={offset} label={`Row ${row.label}, seat ${offset + 1}`} number={offset + 1} index={row.firstIndex + offset} state={state} active={offset === activeOffset} />
+          <Place
+            key={offset}
+            label={`Row ${row.label}, seat ${offset + 1}`}
+            number={offset + 1}
+            index={row.firstIndex + offset}
+            state={state}
+            active={offset === activeOffset}
+          />
         ))}
       </span>
     </div>
   );
-});
+};
 
-function Place({ label, number, index, state, active }: { label: string; number: number; index: number; state: string; active: boolean }) {
+const Row = memo(SeatRow);
+
+const Place = ({
+  label,
+  number,
+  index,
+  state,
+  active,
+}: {
+  label: string;
+  number: number;
+  index: number;
+  state: string;
+  active: boolean;
+}) => {
   return (
-    <span role="gridcell" className="seat" data-seat={index} data-state={state} tabIndex={active ? 0 : -1} aria-label={state === 't' ? `${label}, taken` : label} aria-selected={state === 's'} aria-disabled={state === 't' || undefined}>
+    <span
+      role="gridcell"
+      className="seat"
+      data-seat={index}
+      data-state={state}
+      tabIndex={active ? 0 : -1}
+      aria-label={state === 't' ? `${label}, taken` : label}
+      aria-selected={state === 's'}
+      aria-disabled={state === 't' || undefined}
+    >
       <i>{markOf(state, number)}</i>
     </span>
   );
-}
+};
 
 /** Yours, taken, or free with its number. */
-function markOf(state: string, number: ReactNode) {
+const markOf = (state: string, number: ReactNode) => {
   switch (state) {
     case 's':
       return <Seat />;
@@ -147,9 +228,9 @@ function markOf(state: string, number: ReactNode) {
     default:
       return number;
   }
-}
+};
 
-function Legend() {
+const Legend = () => {
   return (
     <ul className="flex gap-3 text-[0.9375rem] text-mute [--pitch:1.75rem] lg:gap-6">
       {(
@@ -168,4 +249,4 @@ function Legend() {
       ))}
     </ul>
   );
-}
+};

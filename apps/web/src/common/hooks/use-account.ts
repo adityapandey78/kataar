@@ -13,8 +13,10 @@ interface SignedInAccount {
 export const AccountContext = createContext<SignedInAccount | null>(null);
 
 /** The signed-in person and the organization they act for. Only inside `/dashboard`. */
-export function useAccount(): SignedInAccount & { can(permission: Permission): boolean } {
+export const useAccount = (): SignedInAccount & { can(permission: Permission): boolean } => {
   const signedIn = use(AccountContext);
-  if (!signedIn) throw new Error('useAccount needs the dashboard layout');
+  if (!signedIn) {
+    throw new Error('useAccount needs the dashboard layout');
+  }
   return { ...signedIn, can: (permission) => signedIn.active.permissions.includes(permission) };
-}
+};

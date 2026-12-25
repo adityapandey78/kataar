@@ -8,10 +8,16 @@ describe('a report that was not sent', () => {
   });
 
   it('says how long to wait after too many', () => {
-    expect(whyNotSent(new ApiError(429, 'rate_limited', 'Try again in an hour, or write to help@kataar.test.'))).toMatch(/help@kataar\.test/);
+    expect(
+      whyNotSent(
+        new ApiError(429, 'rate_limited', 'Try again in an hour, or write to help@kataar.test.'),
+      ),
+    ).toMatch(/help@kataar\.test/);
   });
 
   it('says that nothing typed is lost', () => {
-    expect(whyNotSent(new ApiError(500, 'internal', 'Internal server error'))).toMatch(/still here/);
+    expect(whyNotSent(new ApiError(500, 'internal', 'Internal server error'))).toMatch(
+      /still here/,
+    );
   });
 });

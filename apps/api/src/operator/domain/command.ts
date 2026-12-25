@@ -10,7 +10,10 @@ export type Command =
   | { name: 'off-explore' | 'stop'; eventId: string; reason: string }
   | { name: 'take-picture'; eventId: string; of: string }
   | { name: 'take-greeting'; eventId: string; greetingId: string }
-  | { name: 'on-explore' | 'open' | 'take-poster' | 'take-video' | 'pick' | 'unpick'; eventId: string }
+  | {
+      name: 'on-explore' | 'open' | 'take-poster' | 'take-video' | 'pick' | 'unpick';
+      eventId: string;
+    }
   | { name: 'move'; eventId: string; type: EventType }
   | { name: 'answer'; reportId: string; answer: ReportAnswer; text: string | null };
 
@@ -37,7 +40,7 @@ pnpm operator answer <report> <answer> ["<more>"]   ${REPORT_ANSWERS.join(' | ')
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Null when it is not a whole command: nothing is done by halves, or to the wrong event. */
-export function readCommand([name, about = '', ...rest]: string[]): Command | null {
+export const readCommand = ([name, about = '', ...rest]: string[]): Command | null => {
   const words = rest.join(' ').trim();
   const isEvent = UUID.test(about);
   const isReason = words.length > 0 && words.length <= MAX_RULING_REASON;
@@ -70,9 +73,11 @@ export function readCommand([name, about = '', ...rest]: string[]): Command | nu
     case 'answer': {
       const answer = REPORT_ANSWERS.find((one) => one === rest[0]);
       const text = rest.slice(1).join(' ').trim();
-      return isEvent && answer && text.length <= MAX_RULING_REASON ? { name, reportId: about, answer, text: text || null } : null;
+      return isEvent && answer && text.length <= MAX_RULING_REASON
+        ? { name, reportId: about, answer, text: text || null }
+        : null;
     }
     default:
       return null;
   }
-}
+};

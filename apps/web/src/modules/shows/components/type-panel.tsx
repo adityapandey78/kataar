@@ -7,7 +7,14 @@ import { labelOf } from '@/common/helpers/event-label';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { TypeFields } from '@/modules/shows/components/type-fields';
-import { isEmpty, kindOf, type KindBody, typeErrors, type TypeForm, typeOf } from '@/modules/shows/helpers/event-form';
+import {
+  isEmpty,
+  kindOf,
+  type KindBody,
+  typeErrors,
+  type TypeForm,
+  typeOf,
+} from '@/modules/shows/helpers/event-form';
 import { typeSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
@@ -22,7 +29,7 @@ interface Props {
 }
 
 /** What an event is, and so where buyers find it (`ExplorePanel`). No ticket depends on it, so it can be changed at any time. */
-export function TypePanel({ name, event, mayChange, asked, onSave }: Props) {
+export const TypePanel = ({ name, event, mayChange, asked, onSave }: Props) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<TypeForm | null>(null);
   const { busy, error, run, clearError } = useAction();
@@ -54,15 +61,24 @@ export function TypePanel({ name, event, mayChange, asked, onSave }: Props) {
         className="grid gap-4 border-t border-line pt-4"
         onSubmit={async (submitted) => {
           submitted.preventDefault();
-          if (!isEmpty(missing)) return;
-          if (await run(() => onSave(kindOf(form)), typeSaved(name))) stop();
+          if (!isEmpty(missing)) {
+            return;
+          }
+          if (await run(() => onSave(kindOf(form)), typeSaved(name))) {
+            stop();
+          }
         }}
       >
-        <TypeFields form={form} errors={{}} change={(part) => setForm({ ...form, ...part })} leaveField={() => {}} />
+        <TypeFields
+          form={form}
+          errors={{}}
+          change={(part) => setForm({ ...form, ...part })}
+          leaveField={() => {}}
+        />
         <p className="text-mute">Tickets and prices stay as they are.</p>
         {error && <Notice tone="failed">{error}</Notice>}
         <SaveOrCancel busy={busy} disabled={!isEmpty(missing)} onCancel={stop} />
       </form>
     </Panel>
   );
-}
+};

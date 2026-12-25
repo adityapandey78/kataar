@@ -1,10 +1,16 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from 'drizzle-kit';
 
-if (existsSync('../../.env')) process.loadEnvFile('../../.env');
+if (existsSync('../../.env')) {
+  process.loadEnvFile('../../.env');
+}
 
 const url = process.env.DATABASE_OWNER_URL;
-if (!url) throw new Error('DATABASE_OWNER_URL is required to run migrations (it connects as the schema owner).');
+if (!url) {
+  throw new Error(
+    'DATABASE_OWNER_URL is required to run migrations (it connects as the schema owner).',
+  );
+}
 
 // A change to a table waits for whoever reads it, and everyone who comes after waits behind the change. It gives up instead,
 // nothing is changed, and it can be run again: a deploy never holds up a sale.

@@ -12,7 +12,14 @@ import { ReturnsService } from '@/modules/checkout/services/returns.service.js';
 @Module({
   imports: [InventoryModule],
   controllers: [CheckoutController, WebhooksController],
-  providers: [CheckoutService, PaymentEventsService, RefundsService, EventRefundsService, ReturnsService, ReconciliationService],
+  providers: [
+    CheckoutService,
+    PaymentEventsService,
+    RefundsService,
+    EventRefundsService,
+    ReturnsService,
+    ReconciliationService,
+  ],
   exports: [CheckoutService, EventRefundsService, ReturnsService],
 })
 export class CheckoutModule {}

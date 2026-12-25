@@ -17,12 +17,18 @@ export class OrdersController {
   ) {}
 
   @Get('orders')
-  list(@CurrentPrincipal() principal: Principal, @Query() query: OrdersQueryDto): Promise<OrderList> {
+  list(
+    @CurrentPrincipal() principal: Principal,
+    @Query() query: OrdersQueryDto,
+  ): Promise<OrderList> {
     return this.orders.list(principal, query);
   }
 
   @Get('orders/:id')
-  get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string): Promise<OrderView> {
+  get(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<OrderView> {
     return this.orders.get(principal, id);
   }
 

@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { createHistogram, type RecordableHistogram } from 'node:perf_hooks';
-import { Inject, Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { roomKeys } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
@@ -28,7 +34,9 @@ export class HoldSpeed implements OnModuleInit, OnApplicationShutdown {
   }
 
   onApplicationShutdown(): void {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) {
+      clearInterval(this.timer);
+    }
   }
 
   async measure<Result>(eventId: string, hold: () => Promise<Result>): Promise<Result> {
@@ -49,7 +57,16 @@ export class HoldSpeed implements OnModuleInit, OnApplicationShutdown {
     try {
       await Promise.all(
         measured.map(([eventId, durations]) =>
-          this.valkey.call('HSETEX', roomKeys(eventId).holdSpeed, 'EX', KEPT_SECONDS, 'FIELDS', 1, this.processId, durations.percentile(99) / 1000),
+          this.valkey.call(
+            'HSETEX',
+            roomKeys(eventId).holdSpeed,
+            'EX',
+            KEPT_SECONDS,
+            'FIELDS',
+            1,
+            this.processId,
+            durations.percentile(99) / 1000,
+          ),
         ),
       );
     } catch (error) {

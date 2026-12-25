@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { eventPeople, events } from '@/common/db/schema/catalog.js';
 import { mediaFiles } from '@/common/db/schema/media.js';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
@@ -8,7 +19,9 @@ import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 export const eventGreetings = pgTable(
   'event_greetings',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: uuid('event_id').notNull(),
     /** The performer, on this event. What they are called stands there. */
@@ -31,11 +44,28 @@ export const eventGreetings = pgTable(
   (table) => [
     unique('event_greetings_token_unique').on(table.tokenHash),
     index('event_greetings_person_idx').on(table.eventId, table.personId),
-    index('event_greetings_file_idx').on(table.fileId).where(sql`${table.fileId} is not null`),
-    foreignKey({ name: 'event_greetings_event_same_org_fk', columns: [table.orgId, table.eventId], foreignColumns: [events.orgId, events.id] }).onDelete('cascade'),
-    foreignKey({ name: 'event_greetings_person_fk', columns: [table.eventId, table.personId], foreignColumns: [eventPeople.eventId, eventPeople.id] }).onDelete('cascade'),
-    foreignKey({ name: 'event_greetings_file_same_org_fk', columns: [table.orgId, table.fileId], foreignColumns: [mediaFiles.orgId, mediaFiles.id] }),
-    check('event_greetings_shown_with_file', sql`${table.shownAt} is null or ${table.fileId} is not null`),
+    index('event_greetings_file_idx')
+      .on(table.fileId)
+      .where(sql`${table.fileId} is not null`),
+    foreignKey({
+      name: 'event_greetings_event_same_org_fk',
+      columns: [table.orgId, table.eventId],
+      foreignColumns: [events.orgId, events.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'event_greetings_person_fk',
+      columns: [table.eventId, table.personId],
+      foreignColumns: [eventPeople.eventId, eventPeople.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'event_greetings_file_same_org_fk',
+      columns: [table.orgId, table.fileId],
+      foreignColumns: [mediaFiles.orgId, mediaFiles.id],
+    }),
+    check(
+      'event_greetings_shown_with_file',
+      sql`${table.shownAt} is null or ${table.fileId} is not null`,
+    ),
     tenantIsolation(table.orgId),
   ],
 );

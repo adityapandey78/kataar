@@ -17,7 +17,7 @@ interface Props extends Limits {
 }
 
 /** A list of the usual days. "Choose dates" turns it into a calendar, and a calendar without dates turns back. */
-export function DaysFilter({ label, icon, options, value, onChange, ...limits }: Props) {
+export const DaysFilter = ({ label, icon, options, value, onChange, ...limits }: Props) => {
   const place = useRef<HTMLDivElement>(null);
   const usual = options[0]?.value ?? '';
   const [open, setOpen] = useState(false);
@@ -27,14 +27,26 @@ export function DaysFilter({ label, icon, options, value, onChange, ...limits }:
 
   useEffect(() => {
     // The button that had the keyboard has just been replaced by this one
-    if (wasCalendar.current && !calendar) place.current?.querySelector('button')?.focus();
+    if (wasCalendar.current && !calendar) {
+      place.current?.querySelector('button')?.focus();
+    }
     wasCalendar.current = calendar;
   }, [calendar]);
 
   return (
     <div ref={place} className="min-w-0">
       {calendar ? (
-        <DateRangePicker look="pill" icon={icon} label="Dates" placeholder="Choose dates" {...limits} value={range} open={open} onOpen={setOpen} onChange={(days) => onChange(days ?? usual)} />
+        <DateRangePicker
+          look="pill"
+          icon={icon}
+          label="Dates"
+          placeholder="Choose dates"
+          {...limits}
+          value={range}
+          open={open}
+          onOpen={setOpen}
+          onChange={(days) => onChange(days ?? usual)}
+        />
       ) : (
         <Select
           look="pill"
@@ -47,4 +59,4 @@ export function DaysFilter({ label, icon, options, value, onChange, ...limits }:
       )}
     </div>
   );
-}
+};

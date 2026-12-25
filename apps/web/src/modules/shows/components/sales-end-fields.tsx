@@ -12,17 +12,30 @@ const WAYS: { end: SalesEnd; name: string }[] = [
 ];
 
 /** Until when buyers can buy online. */
-export function SalesEndFields({ form, errors, change, leaveField, hourCycle }: StepProps & { form: TimesForm; hourCycle: HourCycle }) {
+export const SalesEndFields = ({
+  form,
+  errors,
+  change,
+  leaveField,
+  hourCycle,
+}: StepProps & { form: TimesForm; hourCycle: HourCycle }) => {
   const id = useId();
   const chosen = salesEndOf(form);
   return (
     <fieldset className="min-w-0">
       <legend className="mb-3 text-[1.125rem] font-bold">When do online sales end?</legend>
-      <div className={`grid gap-2 ${form.shape === 'series' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+      <div
+        className={`grid gap-2 ${form.shape === 'series' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}
+      >
         {/* One moment cannot be the end of sales for twelve dates */}
         {WAYS.filter(({ end }) => end !== 'set' || form.shape !== 'series').map(({ end, name }) => (
           <label key={end} className="option-card">
-            <input type="radio" name={`${id}-end`} checked={chosen === end} onChange={() => change({ salesEnd: end })} />
+            <input
+              type="radio"
+              name={`${id}-end`}
+              checked={chosen === end}
+              onChange={() => change({ salesEnd: end })}
+            />
             <span className="font-semibold">{name}</span>
           </label>
         ))}
@@ -38,7 +51,9 @@ export function SalesEndFields({ form, errors, change, leaveField, hourCycle }: 
             onChange={(salesEndDate) => {
               change({ salesEndDate });
               // Another day can make a time that was chosen before too early or too late
-              if (form.salesEndTime) leaveField('salesEndTime');
+              if (form.salesEndTime) {
+                leaveField('salesEndTime');
+              }
             }}
           />
           <TimePicker
@@ -53,7 +68,9 @@ export function SalesEndFields({ form, errors, change, leaveField, hourCycle }: 
           />
         </div>
       )}
-      <p className="mt-2 text-[0.9375rem] text-mute">In the venue&apos;s local time. You can go on selling at the door.</p>
+      <p className="mt-2 text-[0.9375rem] text-mute">
+        In the venue&apos;s local time. You can go on selling at the door.
+      </p>
     </fieldset>
   );
-}
+};

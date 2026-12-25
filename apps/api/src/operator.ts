@@ -16,7 +16,9 @@ if (!command) {
     process.stdout.write(`${await app.get(OperatorService).run(command)}\n`);
   } catch (error) {
     const refusal = refusalOf(error);
-    if (refusal === null) throw error;
+    if (refusal === null) {
+      throw error;
+    }
     process.stdout.write(`${refusal}\n`);
     process.exitCode = 1;
   } finally {

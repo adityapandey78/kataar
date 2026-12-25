@@ -6,7 +6,10 @@ import { holdSeat, openEventSignedIn, showOnSale } from '@e2e/support';
 const slip = (page: Page) => page.locator('.toast');
 const stub = (page: Page) => page.locator('.toast-left');
 
-test('a message shows its time, waits while somebody reads it, and goes by itself', async ({ page, isMobile }) => {
+test('a message shows its time, waits while somebody reads it, and goes by itself', async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'a finger does not rest on anything');
   const show = await showOnSale();
   await openEventSignedIn(page, show);
@@ -22,7 +25,9 @@ test('a message shows its time, waits while somebody reads it, and goes by itsel
   await expect(stub(page)).toHaveCount(0);
 });
 
-test('what failed leaves its stub, which gives the words back until they are closed', async ({ page }) => {
+test('what failed leaves its stub, which gives the words back until they are closed', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await openEventSignedIn(page, show);
   await holdSeat(page, 'A', 2);
@@ -30,7 +35,9 @@ test('what failed leaves its stub, which gives the words back until they are clo
   await page.getByRole('button', { name: /^Pay / }).click();
   const words = 'The payment did not open. Nothing was charged.';
   await expect(slip(page)).toContainText(words);
-  await page.locator('.toast-clock').evaluate((line) => line.getAnimations().forEach((animation) => animation.finish()));
+  await page
+    .locator('.toast-clock')
+    .evaluate((line) => line.getAnimations().forEach((animation) => animation.finish()));
   await expect(slip(page)).toHaveCount(0);
   await stub(page).click();
   await expect(slip(page)).toContainText(words);

@@ -1,17 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { askAgainIn, isGone, type Known, mayBeInside, mayEnter, missesAfter, peopleAMinute, placeIn, roomStep, whenRefused } from '@/modules/event/helpers/room';
+import {
+  askAgainIn,
+  isGone,
+  type Known,
+  mayBeInside,
+  mayEnter,
+  missesAfter,
+  peopleAMinute,
+  placeIn,
+  roomStep,
+  whenRefused,
+} from '@/modules/event/helpers/room';
 
 const NOW = Date.parse('2027-01-02T06:30:00Z');
 const at = (seconds: number) => new Date(NOW + seconds * 1000).toISOString();
-const room = (change: Partial<NonNullable<Known['view']>> = {}): NonNullable<Known['view']> => ({ state: 'open', opensAt: at(-60), called: 100, commitment: '', draw: { seed: 's', size: 500 }, now: at(0), ...change });
-const known = (change: Partial<Known> = {}): Known => ({ asked: true, joined: true, turnOver: false, view: room(), position: 340, turn: null, pace: null, ...change });
+const room = (change: Partial<NonNullable<Known['view']>> = {}): NonNullable<Known['view']> => ({
+  state: 'open',
+  opensAt: at(-60),
+  called: 100,
+  commitment: '',
+  draw: { seed: 's', size: 500 },
+  now: at(0),
+  ...change,
+});
+const known = (change: Partial<Known> = {}): Known => ({
+  asked: true,
+  joined: true,
+  turnOver: false,
+  view: room(),
+  position: 340,
+  turn: null,
+  pace: null,
+  ...change,
+});
 const step = (change: Partial<Known>, now = NOW) => roomStep(known(change), now);
-const seen = (...samples: [seconds: number, called: number][]) => samples.map(([seconds, called]) => ({ at: NOW + seconds * 1000, called }));
+const seen = (...samples: [seconds: number, called: number][]) =>
+  samples.map(([seconds, called]) => ({ at: NOW + seconds * 1000, called }));
 const opensIn = (seconds: number) => room({ state: 'waiting', opensAt: at(seconds), draw: null });
 const enters = (change: Partial<Known>) => mayEnter(step(change), 100);
 /** Answers without a room, one after the other. */
-const after = (...statuses: (number | null)[]) => statuses.reduce<number>((misses, status) => missesAfter(status, misses), 0);
-const inSeconds = (view: Known['view'], chance: number, now = NOW) => askAgainIn(view, now, chance) / 1000;
+const after = (...statuses: (number | null)[]) =>
+  statuses.reduce<number>((misses, status) => missesAfter(status, misses), 0);
+const inSeconds = (view: Known['view'], chance: number, now = NOW) =>
+  askAgainIn(view, now, chance) / 1000;
 
 describe('a place that this device has kept', () => {
   it('is for one draw, and worth nothing in another', () => {
@@ -31,8 +62,13 @@ describe('where a buyer stands with a waiting room', () => {
   });
 
   it('is outside until they join, whatever the room does', () => {
-    for (const view of [null, room({ state: 'waiting' }), room()]) expect(step({ joined: false, view })).toEqual({ name: 'outside', soldOut: false });
-    expect(step({ joined: false, view: room({ state: 'sold_out' }) })).toEqual({ name: 'outside', soldOut: true });
+    for (const view of [null, room({ state: 'waiting' }), room()]) {
+      expect(step({ joined: false, view })).toEqual({ name: 'outside', soldOut: false });
+    }
+    expect(step({ joined: false, view: room({ state: 'sold_out' }) })).toEqual({
+      name: 'outside',
+      soldOut: true,
+    });
   });
 
   it('is the lobby before the opening, and the draw at the opening', () => {
@@ -62,7 +98,10 @@ describe('where a buyer stands with a waiting room', () => {
     const turn = { admission: 'a', expiresAt: at(600) };
     expect(step({ position: 100, turn })).toEqual({ name: 'inside', until: at(600) });
     // What the room says meanwhile is about the others
-    expect(step({ position: 100, turn, view: room({ state: 'sold_out' }) })).toEqual({ name: 'inside', until: at(600) });
+    expect(step({ position: 100, turn, view: room({ state: 'sold_out' }) })).toEqual({
+      name: 'inside',
+      until: at(600),
+    });
     expect(step({ position: 100, turn }, NOW + 600_000)).toEqual({ name: 'over' });
     expect(step({ joined: false, turnOver: true })).toEqual({ name: 'over' });
   });
@@ -87,8 +126,24 @@ describe('coming in', () => {
 
   it('may have happened already for whoever comes back: what they had picked is kept until the page knows', () => {
     const maybe = (change: Partial<Known>) => mayBeInside(step(change), 100);
-    expect([{ asked: false }, { view: null }, { position: null }, { position: 100 }, { position: 100, view: room({ state: 'sold_out' }) }].map(maybe)).toEqual([true, true, true, true, true]);
-    expect([{ position: 101 }, { position: 101, view: room({ state: 'sold_out' }) }, { joined: false }, { turnOver: true }, { view: opensIn(60) }].map(maybe)).toEqual([false, false, false, false, false]);
+    expect(
+      [
+        { asked: false },
+        { view: null },
+        { position: null },
+        { position: 100 },
+        { position: 100, view: room({ state: 'sold_out' }) },
+      ].map(maybe),
+    ).toEqual([true, true, true, true, true]);
+    expect(
+      [
+        { position: 101 },
+        { position: 101, view: room({ state: 'sold_out' }) },
+        { joined: false },
+        { turnOver: true },
+        { view: opensIn(60) },
+      ].map(maybe),
+    ).toEqual([false, false, false, false, false]);
   });
 
   it.each([
@@ -121,7 +176,14 @@ describe('how fast the line moves', () => {
   });
 
   it('is unknown after too short a look, and while nobody is called', () => {
-    for (const samples of [[], seen([0, 100]), seen([0, 100], [5, 200]), seen([0, 100], [60, 100])]) expect(peopleAMinute(samples)).toBeNull();
+    for (const samples of [
+      [],
+      seen([0, 100]),
+      seen([0, 100], [5, 200]),
+      seen([0, 100], [60, 100]),
+    ]) {
+      expect(peopleAMinute(samples)).toBeNull();
+    }
   });
 });
 
@@ -142,6 +204,13 @@ describe('when to ask the waiting room again', () => {
   });
 
   it('is not the same moment for everyone', () => {
-    for (const view of [null, room(), room({ state: 'sold_out' }), room({ state: 'waiting', opensAt: at(5) })]) expect(inSeconds(view, 1)).toBeGreaterThan(inSeconds(view, 0));
+    for (const view of [
+      null,
+      room(),
+      room({ state: 'sold_out' }),
+      room({ state: 'waiting', opensAt: at(5) }),
+    ]) {
+      expect(inSeconds(view, 1)).toBeGreaterThan(inSeconds(view, 0));
+    }
   });
 });

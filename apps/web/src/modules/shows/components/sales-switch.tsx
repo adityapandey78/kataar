@@ -14,7 +14,7 @@ interface Props {
 }
 
 /** Closes the sales of an event, at the door too, or opens them again. */
-export function SalesSwitch({ show, change, onChanged }: Props) {
+export const SalesSwitch = ({ show, change, onChanged }: Props) => {
   const { id, name, status } = show;
   switch (status) {
     case 'draft':
@@ -35,9 +35,17 @@ export function SalesSwitch({ show, change, onChanged }: Props) {
       );
     case 'closed':
       return (
-        <ConfirmButton key={status} icon={<People />} title={`Reopen sales for ${name}?`} body={`Tickets can be sold again at once, at the same prices. Online sales end ${salesEndWords(show, show.venue.timezone)}.`} keep="Not yet" onConfirm={() => change((dates) => reopenSales(id, dates)).then(onChanged)} says={salesReopened(name)}>
+        <ConfirmButton
+          key={status}
+          icon={<People />}
+          title={`Reopen sales for ${name}?`}
+          body={`Tickets can be sold again at once, at the same prices. Online sales end ${salesEndWords(show, show.venue.timezone)}.`}
+          keep="Not yet"
+          onConfirm={() => change((dates) => reopenSales(id, dates)).then(onChanged)}
+          says={salesReopened(name)}
+        >
           Reopen sales
         </ConfirmButton>
       );
   }
-}
+};

@@ -28,7 +28,10 @@ interface DoorRequest {
 export const doorQuestion = (storeSlug: string, eventId: string) => ({
   key: ['door', storeSlug, eventId],
   ask: async () => {
-    const [event, sales] = await Promise.all([orNull(getEvent(storeSlug, eventId)), salesQuestion(eventId).ask()]);
+    const [event, sales] = await Promise.all([
+      orNull(getEvent(storeSlug, eventId)),
+      salesQuestion(eventId).ask(),
+    ]);
     return event && sales && { event: atTheDoor(event), onSale: sales.show.status === 'on_sale' };
   },
 });
@@ -41,12 +44,19 @@ export const holdAtDoor = (eventId: string, places: DoorRequest, key: string) =>
  * Sells what is held, and answers how it was paid. After an answer that got lost it asks again: the API then sells nothing, and answers the
  * order as it was made the first time.
  */
-export async function sellAtDoor(holdId: string, sale: Sale): Promise<PaidBy> {
-  const { paidBy } = await api<{ paidBy: PaidBy | null }>('POST', `/v1/holds/${holdId}/confirm`, sale);
+export const sellAtDoor = async (holdId: string, sale: Sale): Promise<PaidBy> => {
+  const { paidBy } = await api<{ paidBy: PaidBy | null }>(
+    'POST',
+    `/v1/holds/${holdId}/confirm`,
+    sale,
+  );
   return paidBy ?? sale.paidBy;
-}
+};
 
 export const letGoAtDoor = (holdId: string) => api('DELETE', `/v1/holds/${holdId}`);
 
 /** Null: today. */
-export const tillQuestion = (day: string | null) => ({ key: ['till', day], ask: () => api<Till>('GET', `/v1/reports/till?${query({ day })}`) });
+export const tillQuestion = (day: string | null) => ({
+  key: ['till', day],
+  ask: () => api<Till>('GET', `/v1/reports/till?${query({ day })}`),
+});

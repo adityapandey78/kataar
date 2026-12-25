@@ -1,4 +1,17 @@
-import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Headers,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ADMISSION_HEADER, CHECK_HEADER, type SeriesDates, type StoreHome } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
@@ -36,7 +49,10 @@ export class StoreController {
   }
 
   @Get('series/:seriesId')
-  async series(@Param('store') slug: string, @Param('seriesId', UuidPipe) seriesId: string): Promise<SeriesDates> {
+  async series(
+    @Param('store') slug: string,
+    @Param('seriesId', UuidPipe) seriesId: string,
+  ): Promise<SeriesDates> {
     const { orgId } = await this.stores.find(slug);
     return this.stores.series(orgId, seriesId);
   }
@@ -44,7 +60,12 @@ export class StoreController {
   /** From anybody, without an account. The answer has nothing in it, so that nobody learns what others have sent. */
   @Post('events/:eventId/reports')
   @HttpCode(204)
-  async report(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string, @Body() body: ReportEventDto, @Req() request: FastifyRequest): Promise<void> {
+  async report(
+    @Param('store') slug: string,
+    @Param('eventId', UuidPipe) eventId: string,
+    @Body() body: ReportEventDto,
+    @Req() request: FastifyRequest,
+  ): Promise<void> {
     await this.reports.add(await this.stores.orgOfEvent(slug, eventId), eventId, body, request.ip);
   }
 }

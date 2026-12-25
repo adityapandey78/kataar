@@ -28,7 +28,12 @@ export class VideosService {
   /** Before somebody sends 200 MB that nobody could open. */
   async assertOn(): Promise<void> {
     this.storage.assertOn();
-    if (!(await this.areOn())) throw new UnavailableError('media.videos_off', 'Videos are switched off here. Pictures and everything else work.');
+    if (!(await this.areOn())) {
+      throw new UnavailableError(
+        'media.videos_off',
+        'Videos are switched off here. Pictures and everything else work.',
+      );
+    }
   }
 
   private async areOn(): Promise<boolean> {
@@ -37,14 +42,20 @@ export class VideosService {
       return (await this.valkey.exists(VIDEOS_ARE_ON)) > 0;
     } catch (error) {
       this.logger.warn(`Nobody can say whether videos are on: ${describeError(error)}`);
-      throw new UnavailableError('media.videos_unknown', 'We cannot take a video this minute. Nothing was changed. Try again in a moment.');
+      throw new UnavailableError(
+        'media.videos_unknown',
+        'We cannot take a video this minute. Nothing was changed. Try again in a moment.',
+      );
     }
   }
 
   async create(principal: Principal, input: NewVideoDto): Promise<NewVideo> {
     assertCan(principal, 'catalog.write');
     await this.assertOn();
-    return this.expect(await this.tenantDb.withTenant(principal.orgId, (tx) => this.place(tx, principal.orgId)), input);
+    return this.expect(
+      await this.tenantDb.withTenant(principal.orgId, (tx) => this.place(tx, principal.orgId)),
+      input,
+    );
   }
 
   async sent(principal: Principal, id: string): Promise<VideoFile> {
@@ -67,7 +78,13 @@ export class VideosService {
 
   /** What its sender is told about a place: the address to send the video to. */
   async expect(id: string, { type, bytes }: NewVideoDto): Promise<NewVideo> {
-    return { id, status: 'waiting', problem: null, video: null, upload: await this.files.upload('video', id, type, bytes) };
+    return {
+      id,
+      status: 'waiting',
+      problem: null,
+      video: null,
+      upload: await this.files.upload('video', id, type, bytes),
+    };
   }
 
   async arrived(tx: Tx, orgId: string, id: string): Promise<VideoFile> {

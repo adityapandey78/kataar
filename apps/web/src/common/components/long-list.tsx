@@ -21,7 +21,7 @@ interface Props {
 }
 
 /** A list that goes on. The one rule for all of them: the next page comes by itself twice, then somebody asks for it. */
-export function LongList({ list: { pages, next }, shown, what, children }: Props) {
+export const LongList = ({ list: { pages, next }, shown, what, children }: Props) => {
   const rows = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -32,26 +32,38 @@ export function LongList({ list: { pages, next }, shown, what, children }: Props
 
   const press = () => {
     known.current = new Set(rows.current?.querySelectorAll('li'));
-    if (!busy) load();
+    if (!busy) {
+      load();
+    }
   };
   useEffect(() => {
     const before = known.current;
     known.current = null;
     const { activeElement } = document;
     // They may have gone on elsewhere meanwhile. A button that is gone leaves the keyboard with nobody
-    if (!before || (activeElement !== document.body && activeElement !== button.current)) return;
+    if (!before || (activeElement !== document.body && activeElement !== button.current)) {
+      return;
+    }
     const first = [...(rows.current?.querySelectorAll('li') ?? [])].find((row) => !before.has(row));
-    if (!first) return;
+    if (!first) {
+      return;
+    }
     first.tabIndex = -1;
     first.focus();
   }, [opened]);
 
   // After an error it is up to the person: what does not work would be asked for again and again
   const byItself = exists && !busy && !error && opened <= BY_THEMSELVES;
-  const comesNear = useEffectEvent(() => (document.activeElement === button.current ? press() : load()));
+  const comesNear = useEffectEvent(() =>
+    document.activeElement === button.current ? press() : load(),
+  );
   useEffect(() => {
-    if (!byItself || !end.current) return;
-    const watch = new IntersectionObserver(([place]) => place?.isIntersecting && comesNear(), { rootMargin: AHEAD });
+    if (!byItself || !end.current) {
+      return;
+    }
+    const watch = new IntersectionObserver(([place]) => place?.isIntersecting && comesNear(), {
+      rootMargin: AHEAD,
+    });
     watch.observe(end.current);
     return () => watch.disconnect();
   }, [byItself]);
@@ -74,4 +86,4 @@ export function LongList({ list: { pages, next }, shown, what, children }: Props
       )}
     </>
   );
-}
+};

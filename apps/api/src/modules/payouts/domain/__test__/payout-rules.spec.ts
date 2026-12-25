@@ -30,21 +30,41 @@ describe('canReceive', () => {
 
 describe('payoutFor', () => {
   it('adds the events up and leaves out those with nothing to pay', () => {
-    expect(payoutFor([{ eventId: 'a', amountMinor: 50_000 }, { eventId: 'b', amountMinor: 0 }, { eventId: 'c', amountMinor: 25_000 }])).toEqual({
+    expect(
+      payoutFor([
+        { eventId: 'a', amountMinor: 50_000 },
+        { eventId: 'b', amountMinor: 0 },
+        { eventId: 'c', amountMinor: 25_000 },
+      ]),
+    ).toEqual({
       amountMinor: 75_000,
-      lines: [{ eventId: 'a', amountMinor: 50_000 }, { eventId: 'c', amountMinor: 25_000 }],
+      lines: [
+        { eventId: 'a', amountMinor: 50_000 },
+        { eventId: 'c', amountMinor: 25_000 },
+      ],
     });
   });
 
   it('takes back what was refunded after an earlier payout', () => {
-    expect(payoutFor([{ eventId: 'a', amountMinor: 50_000 }, { eventId: 'b', amountMinor: -20_000 }])?.amountMinor).toBe(30_000);
+    expect(
+      payoutFor([
+        { eventId: 'a', amountMinor: 50_000 },
+        { eventId: 'b', amountMinor: -20_000 },
+      ])?.amountMinor,
+    ).toBe(30_000);
   });
 
-  it.each([[[]], [[{ eventId: 'a', amountMinor: MIN_PAYOUT_MINOR - 1 }]], [[{ eventId: 'a', amountMinor: -500_000 }]]])('pays nothing for %j', (shares) => {
+  it.each([
+    [[]],
+    [[{ eventId: 'a', amountMinor: MIN_PAYOUT_MINOR - 1 }]],
+    [[{ eventId: 'a', amountMinor: -500_000 }]],
+  ])('pays nothing for %j', (shares) => {
     expect(payoutFor(shares)).toBeNull();
   });
 
   it('pays the smallest amount allowed', () => {
-    expect(payoutFor([{ eventId: 'a', amountMinor: MIN_PAYOUT_MINOR }])?.amountMinor).toBe(MIN_PAYOUT_MINOR);
+    expect(payoutFor([{ eventId: 'a', amountMinor: MIN_PAYOUT_MINOR }])?.amountMinor).toBe(
+      MIN_PAYOUT_MINOR,
+    );
   });
 });

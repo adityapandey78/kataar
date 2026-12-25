@@ -4,4 +4,5 @@ export const STROKES = 40;
 const ONE_EACH = 8;
 
 /** What a line looks like from inside: far away, a thousand people more hardly show. So it keeps moving visibly from the first to the last. */
-export const strokesFor = (ahead: number) => Math.min(STROKES, ahead <= ONE_EACH ? ahead : ONE_EACH + 2 * Math.log2(ahead / ONE_EACH));
+export const strokesFor = (ahead: number) =>
+  Math.min(STROKES, ahead <= ONE_EACH ? ahead : ONE_EACH + 2 * Math.log2(ahead / ONE_EACH));

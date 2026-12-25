@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { matching, matchingOrOwn } from '@/common/helpers/listbox';
 
-const cities = ['Agra', 'Mumbai', 'Mysuru', 'Navi Mumbai'].map((label) => ({ value: label, label }));
+const cities = ['Agra', 'Mumbai', 'Mysuru', 'Navi Mumbai'].map((label) => ({
+  value: label,
+  label,
+}));
 const labels = (options: { label: string }[]) => options.map(({ label }) => label);
 
 describe('a list of choices', () => {

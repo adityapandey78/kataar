@@ -1,5 +1,5 @@
 /** Adds another company's script to the page. */
-export function loadScript(src: string): Promise<void> {
+export const loadScript = (src: string): Promise<void> => {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
@@ -10,4 +10,4 @@ export function loadScript(src: string): Promise<void> {
     });
     document.head.append(script);
   });
-}
+};

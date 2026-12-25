@@ -5,7 +5,15 @@
 import { check, sleep } from 'k6';
 import http from 'k6/http';
 import { Counter } from 'k6/metrics';
-import { API, authHeaders, authOnly, createOrganizer, EARLY_PRICE_MINOR, eventOnSale, seatedVenue } from './lib/organizer.js';
+import {
+  API,
+  authHeaders,
+  authOnly,
+  createOrganizer,
+  EARLY_PRICE_MINOR,
+  eventOnSale,
+  seatedVenue,
+} from './lib/organizer.js';
 
 const BATCH = Number(__ENV.BATCH || 0);
 const SECTIONS = BATCH > 0 ? 2 : 1; // of 20 rows with 25 seats
@@ -28,34 +36,60 @@ export const options = {
   },
 };
 
-export function setup() {
+export const setup = () => {
   const apiKey = createOrganizer();
-  return { apiKey, ...eventOnSale(apiKey, seatedVenue('Contention Arena', SECTIONS, 20, 25), { batch: BATCH }) };
-}
+  return {
+    apiKey,
+    ...eventOnSale(apiKey, seatedVenue('Contention Arena', SECTIONS, 20, 25), { batch: BATCH }),
+  };
+};
 
-export default function (data) {
+export default (data) => {
   // Buyers arrive over 5 s instead of opening 1,000 connections in the same instant.
-  if (__ITER === 0) sleep(Math.random() * 5);
+  if (__ITER === 0) {
+    sleep(Math.random() * 5);
+  }
   const auth = authHeaders(data.apiKey);
   const seat = data.seatIds[Math.floor(Math.random() * data.seatIds.length)];
-  const hold = http.post(`${API}/v1/events/${data.eventId}/holds`, JSON.stringify({ seatIds: [seat] }), {
-    ...auth,
-    tags: { name: 'hold' },
-    responseCallback: http.expectedStatuses(201, 409),
-  });
-  if (hold.status === 409) return;
-  if (hold.status === 0) return networkErrors.add(1);
-  if (hold.status !== 201) return unexpectedAnswers.add(1);
+  const hold = http.post(
+    `${API}/v1/events/${data.eventId}/holds`,
+    JSON.stringify({ seatIds: [seat] }),
+    {
+      ...auth,
+      tags: { name: 'hold' },
+      responseCallback: http.expectedStatuses(201, 409),
+    },
+  );
+  if (hold.status === 409) {
+    return;
+  }
+  if (hold.status === 0) {
+    return networkErrors.add(1);
+  }
+  if (hold.status !== 201) {
+    return unexpectedAnswers.add(1);
+  }
 
-  const confirm = http.post(`${API}/v1/holds/${hold.json('id')}/confirm`, null, { ...authOnly(data.apiKey), tags: { name: 'confirm' } });
+  const confirm = http.post(`${API}/v1/holds/${hold.json('id')}/confirm`, null, {
+    ...authOnly(data.apiKey),
+    tags: { name: 'confirm' },
+  });
   if (confirm.status === 200) {
     bookingsConfirmed.add(1);
-    if (hold.json('totalMinor') === EARLY_PRICE_MINOR) soldEarly.add(1);
-  } else if (confirm.status === 0) networkErrors.add(1);
-  else unexpectedAnswers.add(1);
-}
+    if (hold.json('totalMinor') === EARLY_PRICE_MINOR) {
+      soldEarly.add(1);
+    }
+  } else if (confirm.status === 0) {
+    networkErrors.add(1);
+  } else {
+    unexpectedAnswers.add(1);
+  }
+};
 
-export function teardown(data) {
-  const availability = http.get(`${API}/v1/events/${data.eventId}/availability`, authHeaders(data.apiKey));
+export const teardown = (data) => {
+  const availability = http.get(
+    `${API}/v1/events/${data.eventId}/availability`,
+    authHeaders(data.apiKey),
+  );
   check(availability, { 'no seat left unsold': (res) => res.json('sections.0.available') === 0 });
-}
+};

@@ -3,7 +3,17 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ButtonLink } from '@/common/components/button';
 import { DropMenu } from '@/common/components/controls';
-import { Calendar, Leave, People, Plus, Poster, Receipt, Rupee, Settings, Swap } from '@/common/components/icons';
+import {
+  Calendar,
+  Leave,
+  People,
+  Plus,
+  Poster,
+  Receipt,
+  Rupee,
+  Settings,
+  Swap,
+} from '@/common/components/icons';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { Strokes } from '@/common/components/strokes';
 import { Tabs } from '@/common/components/tabs';
@@ -18,11 +28,13 @@ import { switched } from '@/modules/dashboard/helpers/says';
 
 const CREATE = '/dashboard/shows/new';
 
-const BAR = 'relative z-10 mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-4 px-5 lg:gap-x-10 lg:px-10';
-const NAME = 'display flex h-18 min-w-0 flex-1 items-center text-lg sm:text-xl lg:max-w-72 lg:flex-none lg:text-2xl';
+const BAR =
+  'relative z-10 mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-4 px-5 lg:gap-x-10 lg:px-10';
+const NAME =
+  'display flex h-18 min-w-0 flex-1 items-center text-lg sm:text-xl lg:max-w-72 lg:flex-none lg:text-2xl';
 const PLACES = 'places max-lg:order-last max-lg:w-full lg:grow lg:text-[1.0625rem]';
 
-export function TopBar() {
+export const TopBar = () => {
   const { active, can } = useAccount();
   const pathname = usePathname();
   const pages = [
@@ -32,21 +44,35 @@ export function TopBar() {
     { href: '/dashboard/money', name: 'Money', icon: Rupee, shown: can('order.read') },
     { href: '/dashboard/team', name: 'Team', icon: People, shown: can('team.manage') },
   ].filter(({ shown }) => shown);
-  const isOpen = (href: string) => (href === '/dashboard' ? pathname === href : pathname.startsWith(href));
+  const isOpen = (href: string) =>
+    href === '/dashboard' ? pathname === href : pathname.startsWith(href);
 
   return (
     <header className={BAR}>
-      <a href="#main" className="fixed top-2 left-2 z-50 -translate-y-20 rounded bg-ink px-4 py-3 font-bold text-canvas focus:translate-y-0">
+      <a
+        href="#main"
+        className="fixed top-2 left-2 z-50 -translate-y-20 rounded bg-ink px-4 py-3 font-bold text-canvas focus:translate-y-0"
+      >
         Skip to content
       </a>
       <Link href="/dashboard" className={NAME}>
-        <span data-cut="" className="truncate py-1">{active.name}</span>
+        <span data-cut="" className="truncate py-1">
+          {active.name}
+        </span>
       </Link>
       <div className={PLACES}>
-        <Tabs label="Dashboard" tabs={pages.map(({ href, name, icon }) => ({ href, name, icon, current: isOpen(href) }))} />
+        <Tabs
+          label="Dashboard"
+          tabs={pages.map(({ href, name, icon }) => ({ href, name, icon, current: isOpen(href) }))}
+        />
       </div>
       {can('catalog.write') && pathname !== CREATE && (
-        <ButtonLink href={CREATE} size="small" aria-label="Create event" className="!px-3.5 lg:-mr-5">
+        <ButtonLink
+          href={CREATE}
+          size="small"
+          aria-label="Create event"
+          className="!px-3.5 lg:-mr-5"
+        >
           <Plus className="size-4" />
           <span aria-hidden>Create</span>
           <span aria-hidden className="-ml-1.5 max-lg:hidden">
@@ -57,7 +83,7 @@ export function TopBar() {
       <AccountMenu />
     </header>
   );
-}
+};
 
 /** As tall as the bar, before it is known whose it is and which places they may go to. */
 export const BlankTopBar = () => (
@@ -78,69 +104,95 @@ export const BlankTopBar = () => (
   </header>
 );
 
-function AccountMenu() {
+const AccountMenu = () => {
   const { account, active } = useAccount();
   const { busy, pressed, error, run } = useAction();
   const others = account.organizations.filter(({ id }) => id !== active.id);
   // Full page loads: nothing of the previous person or organization may stay on screen.
-  const leaveTo = (path: string, action: () => Promise<unknown>, says: Says, button?: string) => void run(action, says, { button, leave: () => window.location.assign(path) });
+  const leaveTo = (path: string, action: () => Promise<unknown>, says: Says, button?: string) =>
+    void run(action, says, { button, leave: () => window.location.assign(path) });
 
   return (
-    <DropMenu title="Your account" face={initials(account.user.name || account.user.email)} aria-label={`Your account, ${account.user.email}`} data-name={account.user.email} className="btn w-11 !px-0" data-size="small" data-tone="quiet">
+    <DropMenu
+      title="Your account"
+      face={initials(account.user.name || account.user.email)}
+      aria-label={`Your account, ${account.user.email}`}
+      data-name={account.user.email}
+      className="btn w-11 !px-0"
+      data-size="small"
+      data-tone="quiet"
+    >
       {(close) => (
         <>
-        <p className="font-bold break-words">{account.user.name}</p>
-        <p className="break-words text-mute">{account.user.email}</p>
-        <p className="mt-1 text-mute">
-          {ROLES[active.role].name} at {active.name}
-        </p>
-        {error && (
-          <p role="alert" className="mt-2 font-medium text-alert">
-            {error}
+          <p className="font-bold break-words">{account.user.name}</p>
+          <p className="break-words text-mute">{account.user.email}</p>
+          <p className="mt-1 text-mute">
+            {ROLES[active.role].name} at {active.name}
           </p>
-        )}
-        <ul className="mt-4 border-t border-line pt-2">
-          {others.map(({ id, name }) => (
-            <li key={id}>
-              <TextButton busy={busy && pressed === id} disabled={busy} className="gap-3 text-left" onClick={() => leaveTo('/dashboard', () => switchOrganization(id), switched(name, active.name), id)}>
+          {error && (
+            <p role="alert" className="mt-2 font-medium text-alert">
+              {error}
+            </p>
+          )}
+          <ul className="mt-4 border-t border-line pt-2">
+            {others.map(({ id, name }) => (
+              <li key={id}>
+                <TextButton
+                  busy={busy && pressed === id}
+                  disabled={busy}
+                  className="gap-3 text-left"
+                  onClick={() =>
+                    leaveTo(
+                      '/dashboard',
+                      () => switchOrganization(id),
+                      switched(name, active.name),
+                      id,
+                    )
+                  }
+                >
+                  <Swap />
+                  Switch to {name}
+                </TextButton>
+              </li>
+            ))}
+            <li>
+              <ActionLink href="/dashboard/settings" className="gap-3" onClick={close}>
+                <Settings />
+                Settings
+              </ActionLink>
+            </li>
+            <li>
+              <ActionLink href="/welcome" className="gap-3">
+                <Plus />
+                Add an organization
+              </ActionLink>
+            </li>
+            <li>
+              <ActionLink href="/" className="gap-3">
                 <Swap />
-                Switch to {name}
+                Switch to buying
+              </ActionLink>
+            </li>
+            <li>
+              <SoundSwitch />
+            </li>
+            <li>
+              <TextButton
+                busy={busy && !pressed}
+                disabled={busy}
+                className="gap-3"
+                onClick={() => leaveTo('/', signOut, LOGGED_OUT)}
+              >
+                <Leave />
+                Log out
               </TextButton>
             </li>
-          ))}
-          <li>
-            <ActionLink href="/dashboard/settings" className="gap-3" onClick={close}>
-              <Settings />
-              Settings
-            </ActionLink>
-          </li>
-          <li>
-            <ActionLink href="/welcome" className="gap-3">
-              <Plus />
-              Add an organization
-            </ActionLink>
-          </li>
-          <li>
-            <ActionLink href="/" className="gap-3">
-              <Swap />
-              Switch to buying
-            </ActionLink>
-          </li>
-          <li>
-            <SoundSwitch />
-          </li>
-          <li>
-            <TextButton busy={busy && !pressed} disabled={busy} className="gap-3" onClick={() => leaveTo('/', signOut, LOGGED_OUT)}>
-              <Leave />
-              Log out
-            </TextButton>
-          </li>
-        </ul>
+          </ul>
         </>
       )}
     </DropMenu>
   );
-}
+};
 
 const initials = (name: string) =>
   name

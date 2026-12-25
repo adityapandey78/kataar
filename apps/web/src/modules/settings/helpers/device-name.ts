@@ -16,9 +16,10 @@ const SYSTEMS: [RegExp, string][] = [
 ];
 
 /** Enough of a browser's own description for someone to recognise their device. */
-export function deviceName(userAgent: string | null | undefined): string {
-  const nameIn = (names: [RegExp, string][]) => names.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1];
+export const deviceName = (userAgent: string | null | undefined): string => {
+  const nameIn = (names: [RegExp, string][]) =>
+    names.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1];
   const browser = nameIn(BROWSERS);
   const system = nameIn(SYSTEMS);
   return browser && system ? `${browser} on ${system}` : 'Unknown device';
-}
+};

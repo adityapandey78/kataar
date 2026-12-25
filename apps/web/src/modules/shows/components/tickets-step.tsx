@@ -12,7 +12,15 @@ import { OpeningFields } from '@/modules/shows/components/opening-fields';
 import { SalesEndFields } from '@/modules/shows/components/sales-end-fields';
 import { TicketBatches } from '@/modules/shows/components/ticket-batches';
 import { edited, under } from '@/modules/shows/helpers/batch-form';
-import { canSellFewer, type EventForm, pricesBack, type TicketRow, ticketRows, ticketTypes, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import {
+  canSellFewer,
+  type EventForm,
+  pricesBack,
+  type TicketRow,
+  ticketRows,
+  ticketTypes,
+  withMaxTickets,
+} from '@/modules/shows/helpers/event-form';
 import { firstDayOf } from '@/modules/shows/helpers/form-times';
 import { buyersPay } from '@/modules/shows/helpers/price';
 import { samePrice } from '@/modules/shows/helpers/says';
@@ -30,16 +38,33 @@ interface Props extends StepProps {
   hourCycle: HourCycle;
 }
 
-export function TicketsStep({ form, setForm, venue, errors, change, leaveField, hourCycle }: Props) {
+export const TicketsStep = ({
+  form,
+  setForm,
+  venue,
+  errors,
+  change,
+  leaveField,
+  hourCycle,
+}: Props) => {
   const id = useId();
   const offerUndo = useUndoOffer();
   const rows = ticketRows(form, venue);
-  const set = (row: TicketRow, part: Partial<Pick<TicketRow, 'name' | 'price'>>) => change({ tickets: { ...form.tickets, [row.section.id]: { name: row.name, price: row.price, ...part } } });
+  const set = (row: TicketRow, part: Partial<Pick<TicketRow, 'name' | 'price'>>) =>
+    change({
+      tickets: { ...form.tickets, [row.section.id]: { name: row.name, price: row.price, ...part } },
+    });
   // Sections with the same ticket name sell the same batches, which stand under the first of them
   const firsts = new Set(ticketTypes(form, venue).map(({ sections }) => sections[0]!.id));
   const priceForAll = (price: string) => {
-    change({ tickets: Object.fromEntries(rows.map(({ section, name }) => [section.id, { name, price }])) });
-    offerUndo(samePrice(price, rows.length, () => setForm((now) => ({ ...now, tickets: pricesBack(now.tickets, form.tickets, price) }))));
+    change({
+      tickets: Object.fromEntries(rows.map(({ section, name }) => [section.id, { name, price }])),
+    });
+    offerUndo(
+      samePrice(price, rows.length, () =>
+        setForm((now) => ({ ...now, tickets: pricesBack(now.tickets, form.tickets, price) })),
+      ),
+    );
   };
   return (
     <>
@@ -87,12 +112,18 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
                     most={row.most}
                     typed={form.places[row.section.id]}
                     error={errors[`places:${row.section.id}`]}
-                    onChange={(places) => change((now) => ({ places: { ...now.places, [row.section.id]: places } }))}
+                    onChange={(places) =>
+                      change((now) => ({ places: { ...now.places, [row.section.id]: places } }))
+                    }
                     onBlur={() => leaveField(`places:${row.section.id}`)}
                   />
                 )}
                 {index === 0 && rows.length > 1 && !form.free && (
-                  <TextButton className="mt-2" disabled={!row.price.trim()} onClick={() => priceForAll(row.price)}>
+                  <TextButton
+                    className="mt-2"
+                    disabled={!row.price.trim()}
+                    onClick={() => priceForAll(row.price)}
+                  >
                     Use this price for all
                   </TextButton>
                 )}
@@ -103,7 +134,12 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
                     rows={form.batches[row.section.id]}
                     errors={under(errors, `batch:${row.section.id}:`)}
                     leaveField={(field) => leaveField(`batch:${row.section.id}:${field}`)}
-                    onChange={(edit) => setForm((now) => ({ ...now, batches: edited(now.batches, row.section.id, edit) }))}
+                    onChange={(edit) =>
+                      setForm((now) => ({
+                        ...now,
+                        batches: edited(now.batches, row.section.id, edit),
+                      }))
+                    }
                     latest={firstDayOf(form)}
                     hourCycle={hourCycle}
                   />
@@ -112,14 +148,33 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
             </li>
           ))}
         </ul>
-        {!form.free && <p className="mt-4 text-mute">On top of your price, buyers pay a {BOOKING_FEE} booking fee with GST. What Kataar charges you comes out of your price.</p>}
+        {!form.free && (
+          <p className="mt-4 text-mute">
+            On top of your price, buyers pay a {BOOKING_FEE} booking fee with GST. What Kataar
+            charges you comes out of your price.
+          </p>
+        )}
       </div>
       <div className="grid items-start gap-6 sm:grid-cols-2">
-        <Amount label="Most tickets in one order" value={form.maxTickets} min={1} onChange={(maxTickets) => change(withMaxTickets(form, maxTickets))} />
+        <Amount
+          label="Most tickets in one order"
+          value={form.maxTickets}
+          min={1}
+          onChange={(maxTickets) => change(withMaxTickets(form, maxTickets))}
+        />
         <div className="sm:row-span-2">
-          <Amount label="Most tickets for one person" value={form.limitPerPerson ? form.maxPerPerson : null} min={form.maxTickets} onChange={(maxPerPerson) => change({ maxPerPerson })} />
+          <Amount
+            label="Most tickets for one person"
+            value={form.limitPerPerson ? form.maxPerPerson : null}
+            min={form.maxTickets}
+            onChange={(maxPerPerson) => change({ maxPerPerson })}
+          />
           <div className="mt-2">
-            <Switch on={form.limitPerPerson} describedBy={`${id}-person`} onChange={(limitPerPerson) => change({ limitPerPerson })}>
+            <Switch
+              on={form.limitPerPerson}
+              describedBy={`${id}-person`}
+              onChange={(limitPerPerson) => change({ limitPerPerson })}
+            >
               Limit per person
             </Switch>
           </div>
@@ -127,18 +182,51 @@ export function TicketsStep({ form, setForm, venue, errors, change, leaveField, 
             All orders of one account count together. Tickets sold at the box office do not count.
           </p>
         </div>
-        <Select label="Time to pay" value={String(form.holdSeconds)} options={payOptions(form.holdSeconds)} hint="Seats go back on sale after this." onChange={(value) => change({ holdSeconds: Number(value) })} />
+        <Select
+          label="Time to pay"
+          value={String(form.holdSeconds)}
+          options={payOptions(form.holdSeconds)}
+          hint="Seats go back on sale after this."
+          onChange={(value) => change({ holdSeconds: Number(value) })}
+        />
       </div>
       <div className="mt-3 grid gap-6 border-t border-line pt-7">
-        <OpeningFields form={form} errors={errors} change={change} leaveField={leaveField} latest={firstDayOf(form)} hourCycle={hourCycle} />
-        <SalesEndFields form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={hourCycle} />
+        <OpeningFields
+          form={form}
+          errors={errors}
+          change={change}
+          leaveField={leaveField}
+          latest={firstDayOf(form)}
+          hourCycle={hourCycle}
+        />
+        <SalesEndFields
+          form={form}
+          errors={errors}
+          change={change}
+          leaveField={leaveField}
+          hourCycle={hourCycle}
+        />
       </div>
     </>
   );
-}
+};
 
 /** A part of a section can be kept back: for the band's guests, or because the ground takes fewer tonight. */
-function FewerPlaces({ section, most, typed, error, onChange, onBlur }: { section: string; most: number; typed: string | undefined; error?: string; onChange(places: string): void; onBlur(): void }) {
+const FewerPlaces = ({
+  section,
+  most,
+  typed,
+  error,
+  onChange,
+  onBlur,
+}: {
+  section: string;
+  most: number;
+  typed: string | undefined;
+  error?: string;
+  onChange(places: string): void;
+  onBlur(): void;
+}) => {
   const [open, setOpen] = useState(typed !== undefined);
   const field = useRef<HTMLDivElement>(null);
   if (!open) {
@@ -157,22 +245,44 @@ function FewerPlaces({ section, most, typed, error, onChange, onBlur }: { sectio
   }
   return (
     <div ref={field} className="mt-4 max-w-xs">
-      <Field label="Places to sell" value={typed ?? ''} inputMode="numeric" autoComplete="off" className="figures" hint={`Empty: all ${formatCount(most)}.`} error={error} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />
+      <Field
+        label="Places to sell"
+        value={typed ?? ''}
+        inputMode="numeric"
+        autoComplete="off"
+        className="figures"
+        hint={`Empty: all ${formatCount(most)}.`}
+        error={error}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+      />
     </div>
   );
-}
+};
 
 /** A draft made through the API may have a time of its own, which must survive being opened here. */
-function payOptions(current: number) {
+const payOptions = (current: number) => {
   const seconds = PAY_MINUTES.map((minutes) => minutes * 60);
-  return (seconds.includes(current) ? seconds : [...seconds, current].toSorted((a, b) => a - b)).map((value) => ({
+  return (
+    seconds.includes(current) ? seconds : [...seconds, current].toSorted((a, b) => a - b)
+  ).map((value) => ({
     value: String(value),
     label: value % 60 === 0 ? plural(value / 60, 'minute') : plural(value, 'second'),
   }));
-}
+};
 
 /** `value` null: no limit, and nothing to count. */
-function Amount({ label, value, min, onChange }: { label: string; value: number | null; min: number; onChange(value: number): void }) {
+const Amount = ({
+  label,
+  value,
+  min,
+  onChange,
+}: {
+  label: string;
+  value: number | null;
+  min: number;
+  onChange(value: number): void;
+}) => {
   const count = value ?? min;
   return (
     <fieldset aria-label={label} disabled={value === null}>
@@ -180,14 +290,30 @@ function Amount({ label, value, min, onChange }: { label: string; value: number 
         {label}
       </p>
       <div className="grid max-w-56 grid-cols-[3rem_1fr_3rem] items-center">
-        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One fewer" data-name="" disabled={count <= min} onClick={() => onChange(count - 1)}>
+        <Button
+          tone="quiet"
+          size="small"
+          className="!px-0 !text-2xl"
+          aria-label="One fewer"
+          data-name=""
+          disabled={count <= min}
+          onClick={() => onChange(count - 1)}
+        >
           <span aria-hidden>&minus;</span>
         </Button>
         <output className="display figures text-center text-3xl">{value ?? 'No limit'}</output>
-        <Button tone="quiet" size="small" className="!px-0 !text-2xl" aria-label="One more" data-name="" disabled={count >= MAX_TICKETS_PER_HOLD} onClick={() => onChange(count + 1)}>
+        <Button
+          tone="quiet"
+          size="small"
+          className="!px-0 !text-2xl"
+          aria-label="One more"
+          data-name=""
+          disabled={count >= MAX_TICKETS_PER_HOLD}
+          onClick={() => onChange(count + 1)}
+        >
           <span aria-hidden>+</span>
         </Button>
       </div>
     </fieldset>
   );
-}
+};

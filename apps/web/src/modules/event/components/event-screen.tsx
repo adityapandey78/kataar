@@ -40,39 +40,78 @@ import { WaitingRoom } from '@/modules/event/components/waiting-room';
 import { opensInWords } from '@/modules/event/helpers/batches';
 import { atAGlance } from '@/modules/event/helpers/know';
 
-const scrolling = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+const scrolling = () =>
+  matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
 /** Brings a standing section's row into view, where its places are chosen. */
-function showInList(sectionId: string) {
+const showInList = (sectionId: string) => {
   const row = document.getElementById(`section-${sectionId}`);
   const folded = row?.closest('details');
-  if (folded) folded.open = true;
+  if (folded) {
+    folded.open = true;
+  }
   row?.scrollIntoView({ block: 'center', behavior: scrolling() });
-}
+};
 
 /** To the seats, with the keyboard as well. */
-function lookAtSeats() {
+const lookAtSeats = () => {
   const heading = document.getElementById('sections');
   heading?.scrollIntoView({ behavior: scrolling() });
   heading?.focus({ preventScroll: true });
-}
+};
 
 /** What the map answers when a free seat is tapped too early. */
-function whyNotYet({ event, opensAt, room, activeHold, error }: EventScreenProps): string | null {
-  if (opensAt !== null) return opensInWords(event, opensAt);
-  if (error?.hasMost) return 'You have the most for one person';
-  if (room !== null && room.step.name !== 'inside') return 'Choose when it is your turn';
+const whyNotYet = ({
+  event,
+  opensAt,
+  room,
+  activeHold,
+  error,
+}: EventScreenProps): string | null => {
+  if (opensAt !== null) {
+    return opensInWords(event, opensAt);
+  }
+  if (error?.hasMost) {
+    return 'You have the most for one person';
+  }
+  if (room !== null && room.step.name !== 'inside') {
+    return 'Choose when it is your turn';
+  }
   return activeHold !== null ? 'Pay for the tickets you are holding first' : null;
-}
+};
 
-export function EventScreen(props: EventScreenProps) {
-  const { storeSlug, storeName, event, dates, live, availability, map, mapError, openSection, activeHold, holdRefused, selection, busy, error, opensAt, room, going, email, onToggleSeat, onRetryMap, onReport } = props;
+export const EventScreen = (props: EventScreenProps) => {
+  const {
+    storeSlug,
+    storeName,
+    event,
+    dates,
+    live,
+    availability,
+    map,
+    mapError,
+    openSection,
+    activeHold,
+    holdRefused,
+    selection,
+    busy,
+    error,
+    opensAt,
+    room,
+    going,
+    email,
+    onToggleSeat,
+    onRetryMap,
+    onReport,
+  } = props;
   const closed = event.status === 'closed';
   const off = event.cancelled;
   // Nobody has been to one that was called off, or has to wait for us to settle something about it
   const over = off ? null : props.over;
   const stopped = event.stopped && !off && over === null;
-  const soldOut = event.sections.length > 0 && event.sections.every((section) => availability[section.id]?.left === 0);
+  const soldOut =
+    event.sections.length > 0 &&
+    event.sections.every((section) => availability[section.id]?.left === 0);
   const inside = room?.step.name === 'inside';
   const open = !closed && opensAt === null && (room === null || inside);
   const known = room === null || inside;
@@ -80,15 +119,22 @@ export function EventScreen(props: EventScreenProps) {
   const canChoose = open && !soldOut && activeHold === null && !hasMost;
   // Someone who saw the countdown sees it turn into the opening. Whoever comes later finds the usual page.
   const [sawCountdown, setSawCountdown] = useState(opensAt !== null);
-  if (opensAt !== null && !sawCountdown) setSawCountdown(true);
+  if (opensAt !== null && !sawCountdown) {
+    setSawCountdown(true);
+  }
   const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
   const waits = !closed && (room !== null || showsOpening);
   // Which places are free is not known outside, but the room says when none are
-  const nothingLeft = soldOut || room?.step.name === 'sold_out' || (room?.step.name === 'outside' && room.step.soldOut);
+  const nothingLeft =
+    soldOut ||
+    room?.step.name === 'sold_out' ||
+    (room?.step.name === 'outside' && room.step.soldOut);
   useEffect(() => {
     // The router looks for this place while the page still loads, does not find it, and stays at the top. Whoever is further down has moved
     // there before this code came, and may be pressing something
-    if (location.hash === '#sections' && window.scrollY === 0) document.getElementById('sections')?.scrollIntoView();
+    if (location.hash === '#sections' && window.scrollY === 0) {
+      document.getElementById('sections')?.scrollIntoView();
+    }
   }, []);
   // Said where someone is looking: at the top while they wait, at the seats once they choose
   const whileWaiting = open || closed ? null : error;
@@ -105,7 +151,10 @@ export function EventScreen(props: EventScreenProps) {
       text={
         <>
           <strong className="block text-lg font-bold">You already hold tickets here</strong>
-          <span className="text-mute">They stay held until {eventDate(activeHold.until, event.venue.timezone).time}. Pay for them first. If you do not, they go back on sale then, and you can choose again.</span>
+          <span className="text-mute">
+            They stay held until {eventDate(activeHold.until, event.venue.timezone).time}. Pay for
+            them first. If you do not, they go back on sale then, and you can choose again.
+          </span>
         </>
       }
     >
@@ -129,7 +178,9 @@ export function EventScreen(props: EventScreenProps) {
           date={<WhenLines event={event} timezone={event.venue.timezone} night />}
           venue={
             <>
-              <TextLink href={`/explore?${new URLSearchParams({ q: event.venue.name })}`}>{event.venue.name}</TextLink>
+              <TextLink href={`/explore?${new URLSearchParams({ q: event.venue.name })}`}>
+                {event.venue.name}
+              </TextLink>
               {event.venue.city && (
                 <>
                   <br />
@@ -163,11 +214,37 @@ export function EventScreen(props: EventScreenProps) {
               <Ticket />
               Show ticket
             </ButtonLink>
-            {!event.isPass && <AddToCalendar event={{ ...event, venue: event.venue.name, address: event.venue.address, city: event.venue.city }} path={`/${storeSlug}/events/${event.id}`} className="lg:col-span-2" />}
+            {!event.isPass && (
+              <AddToCalendar
+                event={{
+                  ...event,
+                  venue: event.venue.name,
+                  address: event.venue.address,
+                  city: event.venue.city,
+                }}
+                path={`/${storeSlug}/events/${event.id}`}
+                className="lg:col-span-2"
+              />
+            )}
           </Prompt>
         )}
-        {!closed && room !== null && <WaitingRoom {...props} room={room} soldOut={soldOut || event.nextTicketsAt !== null} error={whileWaiting} />}
-        {showsOpening && <Opening {...props} error={whileWaiting} soldOut={soldOut} choosing={selection.count > 0 || hasMost} onLook={lookAtSeats} />}
+        {!closed && room !== null && (
+          <WaitingRoom
+            {...props}
+            room={room}
+            soldOut={soldOut || event.nextTicketsAt !== null}
+            error={whileWaiting}
+          />
+        )}
+        {showsOpening && (
+          <Opening
+            {...props}
+            error={whileWaiting}
+            soldOut={soldOut}
+            choosing={selection.count > 0 || hasMost}
+            onLook={lookAtSeats}
+          />
+        )}
         {/* Nobody whose turn has come should have to get past it to the seats */}
         {room === null && about}
         {room === null && <EventVideos event={event} />}
@@ -175,18 +252,50 @@ export function EventScreen(props: EventScreenProps) {
         {off && <Cancelled {...props} />}
         {over && <Over {...props} had={over.had} />}
         {stopped && <Stopped {...props} />}
-        {closed && !stopped && !over && !off && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
-        {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." />}
-        {nothingLeft && !closed && over === null && opensAt === null && event.nextTicketsAt === null && !going && activeHold === null && <TellMe event={event} storeSlug={storeSlug} email={email} quiet={!known} />}
+        {closed && !stopped && !over && !off && (
+          <Verdict
+            title="Sales have closed"
+            body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish."
+          />
+        )}
+        {!waits && !closed && soldOut && (
+          <Verdict
+            title="Sold out"
+            body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh."
+          />
+        )}
+        {nothingLeft &&
+          !closed &&
+          over === null &&
+          opensAt === null &&
+          event.nextTicketsAt === null &&
+          !going &&
+          activeHold === null && (
+            <TellMe event={event} storeSlug={storeSlug} email={email} quiet={!known} />
+          )}
 
-        <section aria-labelledby="sections" hidden={over !== null || stopped || off} className="mt-12">
+        <section
+          aria-labelledby="sections"
+          hidden={over !== null || stopped || off}
+          className="mt-12"
+        >
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
-            <h2 id="sections" tabIndex={-1} className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl">
+            <h2
+              id="sections"
+              tabIndex={-1}
+              className="scroll-mt-6 text-2xl font-bold tracking-[-0.02em] outline-none lg:text-3xl"
+            >
               {headingFor(open && activeHold === null && !hasMost, closed || soldOut)}
             </h2>
             {!closed && known && <Connection live={live} />}
           </div>
-          {!closed && room !== null && !hasMost && <p className="mt-4 text-mute">{known ? 'Every place shown as free is free right now.' : 'Have a look around while you wait. Which places are free shows when it is your turn.'}</p>}
+          {!closed && room !== null && !hasMost && (
+            <p className="mt-4 text-mute">
+              {known
+                ? 'Every place shown as free is free right now.'
+                : 'Have a look around while you wait. Which places are free shows when it is your turn.'}
+            </p>
+          )}
           {!closed && props.batches.length > 0 && <BatchPrices lists={props.batches} />}
           {holdRefused && holding}
           {hasMost && open && (
@@ -230,11 +339,17 @@ export function EventScreen(props: EventScreenProps) {
           )}
         </section>
 
-        {error && !over && !stopped && !off && !(hasMost && open) && (open || closed) && openSection === null && (
-          <div className="mt-6">
-            <Notice tone="failed" {...error} />
-          </div>
-        )}
+        {error &&
+          !over &&
+          !stopped &&
+          !off &&
+          !(hasMost && open) &&
+          (open || closed) &&
+          openSection === null && (
+            <div className="mt-6">
+              <Notice tone="failed" {...error} />
+            </div>
+          )}
         {room !== null && about}
         {room !== null && <EventVideos event={event} />}
         <GoodToKnow event={event} />
@@ -253,35 +368,59 @@ export function EventScreen(props: EventScreenProps) {
       {canChoose && openSection && <SeatSheet {...props} openSection={openSection} />}
     </>
   );
-}
+};
 
-function headingFor(open: boolean, over: boolean): string {
-  if (over) return 'Tickets';
+const headingFor = (open: boolean, over: boolean): string => {
+  if (over) {
+    return 'Tickets';
+  }
   return open ? 'Choose your place' : 'Places and prices';
-}
+};
 
 const Over = ({ storeSlug, storeName, event, had }: EventScreenProps & { had: number }) =>
   had > 0 ? (
-    <Verdict title="This one is over" body={`You had ${plural(had, 'ticket')}. We hope it was a good one. Your order is under My tickets.`}>
+    <Verdict
+      title="This one is over"
+      body={`You had ${plural(had, 'ticket')}. We hope it was a good one. Your order is under My tickets.`}
+    >
       <ButtonLink href="/tickets">
         <Ticket />
         My tickets
       </ButtonLink>
     </Verdict>
   ) : (
-    <Verdict title="This one is over" body={`It was ${wasWhen(event, event.venue.timezone)}, at ${event.venue.name}.`}>
+    <Verdict
+      title="This one is over"
+      body={`It was ${wasWhen(event, event.venue.timezone)}, at ${event.venue.name}.`}
+    >
       <ButtonLink href={`/${storeSlug}`}>What {storeName} has on</ButtonLink>
     </Verdict>
   );
 
 /** Whoever had tickets is no longer known here as going, so the way to the money stands there for everybody. */
-function Cancelled({ storeSlug, storeName, event, dates }: EventScreenProps) {
-  const others = dates?.series?.dates.some(({ id, cancelled }) => id !== event.id && !cancelled) ?? false;
+const Cancelled = ({ storeSlug, storeName, event, dates }: EventScreenProps) => {
+  const others =
+    dates?.series?.dates.some(({ id, cancelled }) => id !== event.id && !cancelled) ?? false;
   const isFree = event.sections.every(({ priceMinor }) => priceMinor === 0);
-  const body = ['The organizer called it off.', !isFree && 'Everyone with a ticket gets all their money back.', others && 'The other dates go ahead.'];
+  const body = [
+    'The organizer called it off.',
+    !isFree && 'Everyone with a ticket gets all their money back.',
+    others && 'The other dates go ahead.',
+  ];
   return (
-    <Verdict title={event.seriesId !== null && !event.isPass ? `${formatDay(event.startsAt, event.venue.timezone)} is cancelled` : 'This event is cancelled'} body={body.filter(Boolean).join(' ')}>
-      {others ? <ButtonLink href={`/${storeSlug}/series/${event.seriesId}`}>See the other dates</ButtonLink> : <ButtonLink href={`/${storeSlug}`}>What {storeName} has on</ButtonLink>}
+    <Verdict
+      title={
+        event.seriesId !== null && !event.isPass
+          ? `${formatDay(event.startsAt, event.venue.timezone)} is cancelled`
+          : 'This event is cancelled'
+      }
+      body={body.filter(Boolean).join(' ')}
+    >
+      {others ? (
+        <ButtonLink href={`/${storeSlug}/series/${event.seriesId}`}>See the other dates</ButtonLink>
+      ) : (
+        <ButtonLink href={`/${storeSlug}`}>What {storeName} has on</ButtonLink>
+      )}
       {!isFree && (
         <p className="mt-6 text-mute">
           Had a ticket? <TextLink href="/tickets">See where your money is</TextLink>
@@ -289,10 +428,10 @@ function Cancelled({ storeSlug, storeName, event, dates }: EventScreenProps) {
       )}
     </Verdict>
   );
-}
+};
 
 /** Neither why nor who is to blame: while we are not sure, we accuse nobody. */
-function Stopped({ event, going, email }: EventScreenProps) {
+const Stopped = ({ event, going, email }: EventScreenProps) => {
   if (going) {
     const { length } = going.lines;
     return (
@@ -309,13 +448,26 @@ function Stopped({ event, going, email }: EventScreenProps) {
   }
   const { city } = event.venue;
   return (
-    <Verdict title="You cannot buy tickets here right now" body="Kataar has stopped the sales of this event while we check something with the organizer.">
-      <ButtonLink href={city ? `/explore?${new URLSearchParams({ city })}` : '/explore'}>See what&apos;s on{city && ` in ${city}`}</ButtonLink>
+    <Verdict
+      title="You cannot buy tickets here right now"
+      body="Kataar has stopped the sales of this event while we check something with the organizer."
+    >
+      <ButtonLink href={city ? `/explore?${new URLSearchParams({ city })}` : '/explore'}>
+        See what&apos;s on{city && ` in ${city}`}
+      </ButtonLink>
     </Verdict>
   );
-}
+};
 
-function Verdict({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
+const Verdict = ({
+  title,
+  body,
+  children,
+}: {
+  title: string;
+  body: string;
+  children?: React.ReactNode;
+}) => {
   return (
     <div className="mt-12">
       <h2 className="display text-5xl lg:text-6xl">{title}</h2>
@@ -323,4 +475,4 @@ function Verdict({ title, body, children }: { title: string; body: string; child
       {children && <div className="mt-6">{children}</div>}
     </div>
   );
-}
+};

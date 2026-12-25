@@ -16,7 +16,10 @@ export class EventInventoryController {
   ) {}
 
   @Get('availability')
-  availability(@CurrentPrincipal() principal: Principal, @Param('eventId', UuidPipe) eventId: string) {
+  availability(
+    @CurrentPrincipal() principal: Principal,
+    @Param('eventId', UuidPipe) eventId: string,
+  ) {
     return this.inventory.availability(principal.orgId, eventId);
   }
 
@@ -30,7 +33,11 @@ export class EventInventoryController {
   }
 
   @Post('holds')
-  placeHold(@CurrentPrincipal() principal: Principal, @Param('eventId', UuidPipe) eventId: string, @Body() body: PlaceHoldDto) {
+  placeHold(
+    @CurrentPrincipal() principal: Principal,
+    @Param('eventId', UuidPipe) eventId: string,
+    @Body() body: PlaceHoldDto,
+  ) {
     return this.holds.place(principal, eventId, body);
   }
 }

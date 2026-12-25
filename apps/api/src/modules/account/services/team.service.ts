@@ -21,19 +21,41 @@ export class TeamService {
     const { orgId } = principal;
     const [members, invitations] = await Promise.all([
       this.db
-        .select({ id: member.id, userId: member.userId, name: user.name, email: user.email, role: member.role, joinedAt: member.createdAt })
+        .select({
+          id: member.id,
+          userId: member.userId,
+          name: user.name,
+          email: user.email,
+          role: member.role,
+          joinedAt: member.createdAt,
+        })
         .from(member)
         .innerJoin(user, eq(user.id, member.userId))
         .where(eq(member.organizationId, orgId))
         .orderBy(asc(member.createdAt)),
       this.db
-        .select({ id: invitation.id, email: invitation.email, role: invitation.role, expiresAt: invitation.expiresAt })
+        .select({
+          id: invitation.id,
+          email: invitation.email,
+          role: invitation.role,
+          expiresAt: invitation.expiresAt,
+        })
         .from(invitation)
-        .where(and(eq(invitation.organizationId, orgId), eq(invitation.status, 'pending'), gt(invitation.expiresAt, this.clock.now())))
+        .where(
+          and(
+            eq(invitation.organizationId, orgId),
+            eq(invitation.status, 'pending'),
+            gt(invitation.expiresAt, this.clock.now()),
+          ),
+        )
         .orderBy(asc(invitation.createdAt)),
     ]);
-    return { members: members.flatMap(withKnownRole), invitations: invitations.flatMap(withKnownRole) };
+    return {
+      members: members.flatMap(withKnownRole),
+      invitations: invitations.flatMap(withKnownRole),
+    };
   }
 }
 
-const withKnownRole = <Row extends { role: string | null }>({ role, ...row }: Row) => (role !== null && isOrgRole(role) ? [{ ...row, role }] : []);
+const withKnownRole = <Row extends { role: string | null }>({ role, ...row }: Row) =>
+  role !== null && isOrgRole(role) ? [{ ...row, role }] : [];

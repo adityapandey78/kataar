@@ -1,7 +1,10 @@
 import { ApiError, messageOf } from '@/common/services/api';
 
 /** What to tell someone whose sign-in, invitation or account change was refused. `person`: whom it was about, when it was somebody else. */
-export function authMessage({ code, message }: { code?: string | null; message?: string }, person = 'This person'): string {
+export const authMessage = (
+  { code, message }: { code?: string | null; message?: string },
+  person = 'This person',
+): string => {
   switch (code) {
     case 'INVALID_OTP':
       return 'That code is not right. Check it and try again.';
@@ -59,7 +62,7 @@ export function authMessage({ code, message }: { code?: string | null; message?:
     default:
       return message ?? 'Something went wrong. Try again.';
   }
-}
+};
 
 /** No toast for these, because the place where it was typed or asked says it already. */
 const SLIPS: ReadonlySet<string | null> = new Set([
@@ -80,6 +83,8 @@ const SLIPS: ReadonlySet<string | null> = new Set([
   'MEMBER_NOT_FOUND',
   'INVITATION_NOT_FOUND',
 ]);
-export const isSlip = (error: unknown): boolean => error instanceof ApiError && SLIPS.has(error.code);
+export const isSlip = (error: unknown): boolean =>
+  error instanceof ApiError && SLIPS.has(error.code);
 
-export const explainAuth = (error: unknown, person?: string): string => (error instanceof ApiError ? authMessage(error, person) : messageOf(error));
+export const explainAuth = (error: unknown, person?: string): string =>
+  error instanceof ApiError ? authMessage(error, person) : messageOf(error);

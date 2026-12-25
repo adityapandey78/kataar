@@ -3,10 +3,14 @@ import type { SeatMapRow } from '@/common/types/event';
 const PAGE = 10;
 
 /** The seat a key press leads to, or null when the key is not ours. Rows are centred, so up and down keep the column seen on screen. */
-export function move(rows: SeatMapRow[], active: number, key: string): number | null {
-  const at = rows.findIndex((row) => active >= row.firstIndex && active < row.firstIndex + row.seats);
+export const move = (rows: SeatMapRow[], active: number, key: string): number | null => {
+  const at = rows.findIndex(
+    (row) => active >= row.firstIndex && active < row.firstIndex + row.seats,
+  );
   const row = rows[at];
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   const last = row.firstIndex + row.seats - 1;
 
   const toRow = (step: number) => {
@@ -35,4 +39,4 @@ export function move(rows: SeatMapRow[], active: number, key: string): number | 
     default:
       return null;
   }
-}
+};

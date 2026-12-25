@@ -16,9 +16,11 @@ type Sentence = (string | Named)[];
 const isPaidBy = (way: string): way is PaidBy => (PAID_BY as readonly string[]).includes(way);
 
 /** What is gone, or never had a name, is told apart by the end of its id. */
-const nameless = (kind: string, id: string): Named => ({ name: `${kind.replaceAll('_', ' ')} ${referenceOf(id)}` });
+const nameless = (kind: string, id: string): Named => ({
+  name: `${kind.replaceAll('_', ' ')} ${referenceOf(id)}`,
+});
 
-export function whoDid({ actor }: Entry): string {
+export const whoDid = ({ actor }: Entry): string => {
   switch (actor.type) {
     case 'user':
       return actor.name ?? nameless('person', actor.id ?? '').name;
@@ -27,15 +29,16 @@ export function whoDid({ actor }: Entry): string {
     case 'system':
       return 'Kataar';
   }
-}
+};
 
 /** What was done, to stand after the name of who did it. */
-export function whatWasDone(entry: Entry): Sentence {
+export const whatWasDone = (entry: Entry): Sentence => {
   const { action, actor, metadata } = entry;
   const said = (key: string): string => (typeof metadata[key] === 'string' ? metadata[key] : '');
   const counted = (key: string): number => (typeof metadata[key] === 'number' ? metadata[key] : 0);
   const word = (key: string): Named => ({ name: said(key) });
-  const role = (key: string) => (isOrgRole(said(key)) ? ROLES[said(key) as keyof typeof ROLES].name : said(key));
+  const role = (key: string) =>
+    isOrgRole(said(key)) ? ROLES[said(key) as keyof typeof ROLES].name : said(key);
   const money = (key = 'amountMinor') => formatMoney(counted(key), said('currency') || 'INR');
   const target = targetOf(entry);
   const way = said('paidBy');
@@ -62,9 +65,14 @@ export function whatWasDone(entry: Entry): Sentence {
     case 'event.description_changed':
       return ['changed the description of ', target];
     case 'event.poster_changed':
-      return [metadata.pictureId ? 'changed the poster of ' : 'took the picture off the poster of ', target];
+      return [
+        metadata.pictureId ? 'changed the poster of ' : 'took the picture off the poster of ',
+        target,
+      ];
     case 'event.people_changed':
-      return metadata.pictureId === null ? ['took a picture next to a name off ', target] : ['changed who is on stage or supports ', target];
+      return metadata.pictureId === null
+        ? ['took a picture next to a name off ', target]
+        : ['changed who is on stage or supports ', target];
     case 'event.video_changed':
       return [metadata.videoId ? 'changed the video of ' : 'took the video away from ', target];
     case 'greeting.asked':
@@ -72,7 +80,10 @@ export function whatWasDone(entry: Entry): Sentence {
     case 'greeting.arrived':
       return ['received a greeting from ', word('performer')];
     case 'greeting.changed':
-      return [metadata.shown ? 'showed buyers the greeting from ' : 'hid the greeting from ', word('performer')];
+      return [
+        metadata.shown ? 'showed buyers the greeting from ' : 'hid the greeting from ',
+        word('performer'),
+      ];
     case 'greeting.removed':
       return ['removed the greeting from ', word('performer'), ', or its link'];
     case 'event.type_changed':
@@ -94,13 +105,25 @@ export function whatWasDone(entry: Entry): Sentence {
     case 'organization.check_open':
       return [`could not finish checking the store. ${said('reason')}`];
     case 'event.end_said':
-      return metadata.endsAt === metadata.endsAtBefore ? ['said that ', target, ' ends when we guessed'] : ['said when ', target, ' ends'];
+      return metadata.endsAt === metadata.endsAtBefore
+        ? ['said that ', target, ' ends when we guessed']
+        : ['said when ', target, ' ends'];
     case 'event.date_changed':
-      return ['moved ', target, ` from ${momentOf(said('startsAtBefore'))} to ${momentOf(said('startsAt'))}`];
+      return [
+        'moved ',
+        target,
+        ` from ${momentOf(said('startsAtBefore'))} to ${momentOf(said('startsAt'))}`,
+      ];
     case 'event.pass_followed':
       return ['let ', target, ' reach one of its dates that was moved'];
     case 'event.rules_changed':
-      return ['changed the age, the languages or the terms of ', target, metadata.minAgeBefore === metadata.minAge ? '' : `. Before: ${ageInWords(counted('minAgeBefore') || null)}`];
+      return [
+        'changed the age, the languages or the terms of ',
+        target,
+        metadata.minAgeBefore === metadata.minAge
+          ? ''
+          : `. Before: ${ageInWords(counted('minAgeBefore') || null)}`,
+      ];
     case 'event.visit_changed':
       return ['changed what visitors of ', target, ' have to know'];
     case 'event.picked':
@@ -116,7 +139,9 @@ export function whatWasDone(entry: Entry): Sentence {
     case 'booking.refunded':
       return [`refunded ${money()} on order `, target];
     case 'booking.cancelled':
-      return counted('amountMinor') > 0 ? [`gave ${money()} back for a cancelled event, order `, target] : ['took back the tickets of a cancelled event, order ', target];
+      return counted('amountMinor') > 0
+        ? [`gave ${money()} back for a cancelled event, order `, target]
+        : ['took back the tickets of a cancelled event, order ', target];
     case 'booking.returned':
       return ['gave back order ', target, ', because the event was moved'];
     case 'refund.retried':
@@ -140,7 +165,10 @@ export function whatWasDone(entry: Entry): Sentence {
     case 'payout.created':
       return ['made a ', { name: `payout of ${money()}`, href: '/dashboard/money/payouts' }];
     case 'payout.failed':
-      return ['could not send a ', { name: `payout of ${money()}`, href: '/dashboard/money/payouts' }];
+      return [
+        'could not send a ',
+        { name: `payout of ${money()}`, href: '/dashboard/money/payouts' },
+      ];
     case 'payout_account.created':
       return [`set up payouts to the account ending ${said('accountLast4')}`];
     case 'payout_account.change_requested':
@@ -164,23 +192,37 @@ export function whatWasDone(entry: Entry): Sentence {
     case 'orders.downloaded':
       return [`downloaded the orders from ${dayOf(said('from'))} to ${dayOf(said('to'))}`];
     case 'booking.created':
-      return counted('totalMinor') > 0 ? [`sold ${money('totalMinor')}, order `, target] : ['gave out free tickets, order ', target];
+      return counted('totalMinor') > 0
+        ? [`sold ${money('totalMinor')}, order `, target]
+        : ['gave out free tickets, order ', target];
     case 'booking.taken_back':
-      return ['cancelled order ', target, counted('amountMinor') > 0 ? `. To give back by hand: ${money()}${isPaidBy(way) ? ` (${PAID_BY_NAMES[way]})` : ''}` : ''];
+      return [
+        'cancelled order ',
+        target,
+        counted('amountMinor') > 0
+          ? `. To give back by hand: ${money()}${isPaidBy(way) ? ` (${PAID_BY_NAMES[way]})` : ''}`
+          : '',
+      ];
     default:
       return [action];
   }
-}
+};
 
 /** Whoever reads it is in the office, and so is nearly every venue. */
 const momentOf = (iso: string) => (iso ? formatDayTime(iso, 'Asia/Kolkata') : '');
 const dayOf = (day: string) => (day ? formatDay(`${day}T00:00:00Z`, 'UTC') : '');
 
-function targetOf({ target }: Entry): Named {
-  if (!target) return { name: '' };
+const targetOf = ({ target }: Entry): Named => {
+  if (!target) {
+    return { name: '' };
+  }
   const { type, id, name, orderId } = target;
-  if (name === null) return nameless(type, id);
-  if (orderId) return { name, href: `/dashboard/orders/${orderId}` };
+  if (name === null) {
+    return nameless(type, id);
+  }
+  if (orderId) {
+    return { name, href: `/dashboard/orders/${orderId}` };
+  }
   switch (type) {
     case 'event':
       return { name, href: `/dashboard/shows/${id}` };
@@ -189,13 +231,15 @@ function targetOf({ target }: Entry): Named {
     default:
       return { name };
   }
-}
+};
 
 /** The heading of a day in someone's own timezone: "Today", "Yesterday", "Sat 10 Jan 2027". */
-export function dayHeading(iso: string, timezone: string | null, now: number): string {
+export const dayHeading = (iso: string, timezone: string | null, now: number): string => {
   const zone = timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const day = todayIn(zone, Date.parse(iso));
   const today = todayIn(zone, now);
-  if (day === today) return 'Today';
+  if (day === today) {
+    return 'Today';
+  }
   return day === addDays(today, -1) ? 'Yesterday' : `${dayOf(day)} ${day.slice(0, 4)}`;
-}
+};

@@ -10,8 +10,10 @@ interface Props {
   searchParams: Promise<{ next?: string | string[] }>;
 }
 
-export default async function Page({ params, searchParams }: Props) {
+const Page = async ({ params, searchParams }: Props) => {
   const { name, slug } = await fetchStore((await params).store);
   const { next } = await searchParams;
   return <SignInPage storeName={name} returnTo={pathWithin([`/${slug}`], single(next))} />;
-}
+};
+
+export default Page;

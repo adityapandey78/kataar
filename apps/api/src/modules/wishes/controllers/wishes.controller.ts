@@ -30,25 +30,38 @@ export class WishesController {
 
   @Put('saved/:eventId')
   @HttpCode(204)
-  save(@CurrentSession() { userId }: SignedIn, @Param('eventId', UuidPipe) eventId: string): Promise<void> {
+  save(
+    @CurrentSession() { userId }: SignedIn,
+    @Param('eventId', UuidPipe) eventId: string,
+  ): Promise<void> {
     return this.savedEvents.save(userId, eventId);
   }
 
   @Delete('saved/:eventId')
   @HttpCode(204)
-  takeOff(@CurrentSession() { userId }: SignedIn, @Param('eventId', UuidPipe) eventId: string): Promise<void> {
+  takeOff(
+    @CurrentSession() { userId }: SignedIn,
+    @Param('eventId', UuidPipe) eventId: string,
+  ): Promise<void> {
     return this.savedEvents.takeOff(userId, eventId);
   }
 
   @Put('waits/:eventId')
   @HttpCode(204)
-  wait(@CurrentSession() { userId }: SignedIn, @Param('eventId', UuidPipe) eventId: string, @Headers(CHECK_HEADER) check?: string): Promise<void> {
+  wait(
+    @CurrentSession() { userId }: SignedIn,
+    @Param('eventId', UuidPipe) eventId: string,
+    @Headers(CHECK_HEADER) check?: string,
+  ): Promise<void> {
     return this.ticketWaits.wait(userId, eventId, check);
   }
 
   @Delete('waits/:eventId')
   @HttpCode(204)
-  stop(@CurrentSession() { userId }: SignedIn, @Param('eventId', UuidPipe) eventId: string): Promise<void> {
+  stop(
+    @CurrentSession() { userId }: SignedIn,
+    @Param('eventId', UuidPipe) eventId: string,
+  ): Promise<void> {
     return this.ticketWaits.stop(userId, eventId);
   }
 }

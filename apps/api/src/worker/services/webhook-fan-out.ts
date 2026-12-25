@@ -20,46 +20,84 @@ export class WebhookFanOut {
   ) {}
 
   run(signal: AbortSignal): Promise<void> {
-    return followBookingEvents({ name: 'webhooks', brokers: this.env.KAFKA_BROKERS, logger: this.logger, signal, handle: (event) => this.handle(event) });
+    return followBookingEvents({
+      name: 'webhooks',
+      brokers: this.env.KAFKA_BROKERS,
+      logger: this.logger,
+      signal,
+      handle: (event) => this.handle(event),
+    });
   }
 
   private handle(event: DomainEvent): Promise<void> {
     return this.tenantDb.withTenant(event.orgId, async (tx) => {
       const message = await messageOf(tx, event);
-      if (!message) return;
+      if (!message) {
+        return;
+      }
       // Shares its lock, so nobody turns an address off halfway. One turned on after it happened does not get it.
       const endpoints = await tx
         .select({ id: webhookEndpoints.id })
         .from(webhookEndpoints)
-        .where(and(arrayContains(webhookEndpoints.events, [event.type]), lte(webhookEndpoints.enabledSince, message.createdAt)))
+        .where(
+          and(
+            arrayContains(webhookEndpoints.events, [event.type]),
+            lte(webhookEndpoints.enabledSince, message.createdAt),
+          ),
+        )
         .for('share');
       const body = JSON.stringify(message);
       for (const { id: endpointId } of endpoints) {
-        await queueDelivery(tx, { orgId: event.orgId, endpointId, eventId: event.id, type: event.type, body, createdAt: message.createdAt });
+        await queueDelivery(tx, {
+          orgId: event.orgId,
+          endpointId,
+          eventId: event.id,
+          type: event.type,
+          body,
+          createdAt: message.createdAt,
+        });
       }
     });
   }
 }
 
-function happenedAt(type: DomainEvent['type'], { createdAt, cancelledAt }: typeof bookings.$inferSelect): Date {
+const happenedAt = (
+  type: DomainEvent['type'],
+  { createdAt, cancelledAt }: typeof bookings.$inferSelect,
+): Date => {
   switch (type) {
     case 'booking.confirmed':
       return createdAt;
     case 'booking.cancelled':
       return cancelledAt ?? createdAt;
   }
-}
+};
 
 /** Ids and amounts, and nothing about the buyer: who may know that asks the API with a key. */
-async function messageOf(tx: Tx, { id, type, bookingId }: DomainEvent): Promise<WebhookMessage | null> {
+const messageOf = async (
+  tx: Tx,
+  { id, type, bookingId }: DomainEvent,
+): Promise<WebhookMessage | null> => {
   const [booking] = await tx.select().from(bookings).where(eq(bookings.id, bookingId));
-  if (!booking) return null;
-  const [sold] = await tx.select({ count: count() }).from(tickets).where(eq(tickets.bookingId, bookingId));
+  if (!booking) {
+    return null;
+  }
+  const [sold] = await tx
+    .select({ count: count() })
+    .from(tickets)
+    .where(eq(tickets.bookingId, bookingId));
   const { holdId, eventId, totalMinor, currency } = booking;
   return {
     id,
     type,
     createdAt: happenedAt(type, booking),
-    data: { bookingId, orderId: holdId, eventId, ticketCount: sold?.count ?? 0, totalMinor, currency },
+    data: {
+      bookingId,
+      orderId: holdId,
+      eventId,
+      ticketCount: sold?.count ?? 0,
+      totalMinor,
+      currency,
+    },
   };
-}
+};

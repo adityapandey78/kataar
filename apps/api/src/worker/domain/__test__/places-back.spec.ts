@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { keepWatch, lookAgainIn, mayHear, restedPlaces, type Watch } from '@/worker/domain/places-back.js';
+import {
+  keepWatch,
+  lookAgainIn,
+  mayHear,
+  restedPlaces,
+  type Watch,
+} from '@/worker/domain/places-back.js';
 
 const start = Date.parse('2030-01-15T10:00:00.000Z');
 const at = (seconds: number) => new Date(start + seconds * 1000);
 /** What is known after looking at these moments, and finding so many free. */
-const after = (...looks: [seconds: number, free: number][]) => looks.reduce<Watch | null>((watch, [seconds, free]) => keepWatch(watch, free, at(seconds)), null);
+const after = (...looks: [seconds: number, free: number][]) =>
+  looks.reduce<Watch | null>((watch, [seconds, free]) => keepWatch(watch, free, at(seconds)), null);
 
 describe('places that came back', () => {
   it('count once they have been free for half a minute', () => {

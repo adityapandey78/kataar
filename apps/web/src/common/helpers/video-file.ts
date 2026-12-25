@@ -1,4 +1,10 @@
-import { isTooLong, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, VIDEO_TYPES, type VideoProblem } from '@kataar/shared';
+import {
+  isTooLong,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_SECONDS,
+  VIDEO_TYPES,
+  type VideoProblem,
+} from '@kataar/shared';
 
 export const VIDEO_LIMITS = `MP4, MOV or WebM, at most ${MAX_VIDEO_SECONDS} seconds and ${MAX_VIDEO_BYTES / 1024 / 1024} MB`;
 const NOT_A_VIDEO = 'This file is not a video we can use. Send an MP4, MOV or WebM.';
@@ -8,11 +14,20 @@ const SMALLER = 'Save it in 1080p with 30 pictures a second, and choose it again
 const READ_FOR_MS = 5_000;
 
 /** What can be seen from here, before a phone sends 200 MB for nothing. What the file really is, only the worker finds out. */
-export function videoProblem(file: File, lengthOf = readLength): string | Promise<string | null> {
-  if (file.size === 0 || !(VIDEO_TYPES as readonly string[]).includes(file.type)) return NOT_A_VIDEO;
-  if (file.size > MAX_VIDEO_BYTES) return 'This file is larger than 200 MB. Save it smaller, 1080p is plenty, and choose it again.';
-  return lengthOf(file).then((seconds) => (seconds !== null && isTooLong(seconds) ? TOO_LONG : null));
-}
+export const videoProblem = (
+  file: File,
+  lengthOf = readLength,
+): string | Promise<string | null> => {
+  if (file.size === 0 || !(VIDEO_TYPES as readonly string[]).includes(file.type)) {
+    return NOT_A_VIDEO;
+  }
+  if (file.size > MAX_VIDEO_BYTES) {
+    return 'This file is larger than 200 MB. Save it smaller, 1080p is plenty, and choose it again.';
+  }
+  return lengthOf(file).then((seconds) =>
+    seconds !== null && isTooLong(seconds) ? TOO_LONG : null,
+  );
+};
 
 /** Null when this browser cannot tell, which says nothing against the file. */
 const readLength = (file: File) =>
@@ -31,7 +46,7 @@ const readLength = (file: File) =>
     video.src = address;
   });
 
-export function refusedVideo(problem: VideoProblem | null): string {
+export const refusedVideo = (problem: VideoProblem | null): string => {
   switch (problem) {
     case 'not_a_video':
       return NOT_A_VIDEO;
@@ -47,7 +62,8 @@ export function refusedVideo(problem: VideoProblem | null): string {
     case null:
       return 'We could not prepare this video, and that is our fault. Choose it again.';
   }
-}
+};
 
 /** 0:42 */
-export const clockOf = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+export const clockOf = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

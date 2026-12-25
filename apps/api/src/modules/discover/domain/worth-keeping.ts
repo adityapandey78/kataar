@@ -27,13 +27,31 @@ const LONG_NUMBER = /(?:\p{N}[^\p{L}\p{N}]*){6}/u;
 const MOST_LETTERS = 60;
 
 /** Whoever chose nothing sees everything, which is no search. */
-export const isSearch = ({ q, city, category, type, from, to, maxPriceMinor, language, setting, forChildren, level }: Asked): boolean =>
-  [q, city, category, type, from, to, maxPriceMinor, language, setting, forChildren, level].some((part) => part !== undefined);
+export const isSearch = ({
+  q,
+  city,
+  category,
+  type,
+  from,
+  to,
+  maxPriceMinor,
+  language,
+  setting,
+  forChildren,
+  level,
+}: Asked): boolean =>
+  [q, city, category, type, from, to, maxPriceMinor, language, setting, forChildren, level].some(
+    (part) => part !== undefined,
+  );
 
 /** People type all sorts of things into a search. What could tell who somebody is does not get into the table, and the search is still counted. */
-export function worthKeeping({ q = '', city = '', category, type }: Asked): SearchKept {
-  return { words: tellsWho(q) ? '' : short(tellingWords(q).join(' ')), city: tellsWho(city) ? '' : short(cityNamed(city)?.name ?? tellingWords(city).join(' ')), kind: type ?? category ?? '' };
-}
+export const worthKeeping = ({ q = '', city = '', category, type }: Asked): SearchKept => {
+  return {
+    words: tellsWho(q) ? '' : short(tellingWords(q).join(' ')),
+    city: tellsWho(city) ? '' : short(cityNamed(city)?.name ?? tellingWords(city).join(' ')),
+    kind: type ?? category ?? '',
+  };
+};
 
 /** By letters: two halves of different letters are the same to the database, which takes no row twice in one go. */
 const short = (text: string) => [...text].slice(0, MOST_LETTERS).join('');

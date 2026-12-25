@@ -3,7 +3,19 @@ import type { Toast } from '@/common/helpers/toast';
 import '@/common/components/messages.css';
 
 /** A toast that lies still, to be looked at. The living one is in `common/components/toasts.tsx`. */
-export const Slip = ({ tone, sign, words, way, close }: { tone: Toast['tone']; sign: ReactNode; words: string; way?: string; close: ReactNode }) => (
+export const Slip = ({
+  tone,
+  sign,
+  words,
+  way,
+  close,
+}: {
+  tone: Toast['tone'];
+  sign: ReactNode;
+  words: string;
+  way?: string;
+  close: ReactNode;
+}) => (
   <div className="toast" data-tone={tone}>
     <span className="toast-stub">{sign}</span>
     <div className="toast-rest">

@@ -13,7 +13,9 @@ describe('an answer that many ask for at once', () => {
     };
     const answers = [shared.of(['a'], ask), shared.of(['a', 'b'], ask), shared.of(['b'], ask)];
     resolve();
-    expect((await Promise.all(answers)).map((answer) => [answer.get('a'), answer.get('b')])).toEqual([
+    expect(
+      (await Promise.all(answers)).map((answer) => [answer.get('a'), answer.get('b')]),
+    ).toEqual([
       ['about a', undefined],
       ['about a', 'about b'],
       [undefined, 'about b'],
@@ -29,6 +31,8 @@ describe('an answer that many ask for at once', () => {
     const fails = () => Promise.reject(new Error('no'));
     const both = await Promise.allSettled([shared.of(['a'], fails), shared.of(['a'], fails)]);
     expect(both.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
-    expect(await shared.of(['a'], () => Promise.resolve(new Map([['a', 1]])))).toEqual(new Map([['a', 1]]));
+    expect(await shared.of(['a'], () => Promise.resolve(new Map([['a', 1]])))).toEqual(
+      new Map([['a', 1]]),
+    );
   });
 });

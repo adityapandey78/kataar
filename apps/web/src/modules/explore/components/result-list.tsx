@@ -10,7 +10,8 @@ import { byWeekend } from '@/modules/explore/helpers/weekends';
 import { resultsQuestion } from '@/modules/explore/services/explore-api';
 import type { Filters, Results } from '@/modules/explore/types';
 
-export const RESULT_GRID = 'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12';
+export const RESULT_GRID =
+  'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12';
 
 export const ROWS = 'grid gap-x-7 gap-y-8 lg:grid-cols-2';
 
@@ -24,25 +25,54 @@ interface Props {
 }
 
 /** One question's answer, by its days or in another order. Back from an event finds the pages that were opened. */
-export function ResultList({ view, filters, query, first, without }: Props) {
+export const ResultList = ({ view, filters, query, first, without }: Props) => {
   const list = useList(resultsQuestion(query, first.now), { first });
   const { pages } = list;
   return (
     <LongList list={list} shown={onceEach(pages).length} what="events">
-      <Laid view={view} filters={filters} pages={pages} isCut={new URLSearchParams(query).has('perDay')} now={first.now} without={without} />
+      <Laid
+        view={view}
+        filters={filters}
+        pages={pages}
+        isCut={new URLSearchParams(query).has('perDay')}
+        now={first.now}
+        without={without}
+      />
     </LongList>
   );
-}
+};
 
 /** Something may have gone on sale between two pages and pushed an event onto both. */
-const onceEach = (pages: Results[]) => [...new Map(pages.flatMap((page) => page.events).map((event) => [event.id, event])).values()];
+const onceEach = (pages: Results[]) => [
+  ...new Map(pages.flatMap((page) => page.events).map((event) => [event.id, event])).values(),
+];
 
-function Laid({ view, filters, pages, isCut, now, without }: Pick<Props, 'view' | 'filters' | 'without'> & { pages: Results[]; isCut: boolean; now: string }) {
+const Laid = ({
+  view,
+  filters,
+  pages,
+  isCut,
+  now,
+  without,
+}: Pick<Props, 'view' | 'filters' | 'without'> & {
+  pages: Results[];
+  isCut: boolean;
+  now: string;
+}) => {
   switch (view) {
     case 'days':
-      return <DayList filters={filters} groups={dayGroups(pages, isCut)} now={now} without={without} />;
+      return (
+        <DayList filters={filters} groups={dayGroups(pages, isCut)} now={now} without={without} />
+      );
     case 'weekends':
-      return <DayList filters={filters} groups={byWeekend(dayGroups(pages, isCut))} now={now} without={without} />;
+      return (
+        <DayList
+          filters={filters}
+          groups={byWeekend(dayGroups(pages, isCut))}
+          now={now}
+          without={without}
+        />
+      );
     case 'months':
       return <MonthList filters={filters} groups={dayGroups(pages, isCut)} now={now} />;
     case 'posters':
@@ -50,16 +80,33 @@ function Laid({ view, filters, pages, isCut, now, without }: Pick<Props, 'view' 
     case 'rows':
       return <Grid pages={pages} now={now} className={ROWS} shape="lying" />;
   }
-}
+};
 
-function Grid({ pages, now, className, shape }: { pages: Results[]; now: string; className: string; shape: 'standing' | 'lying' }) {
+const Grid = ({
+  pages,
+  now,
+  className,
+  shape,
+}: {
+  pages: Results[];
+  now: string;
+  className: string;
+  shape: 'standing' | 'lying';
+}) => {
   return (
     <ul className={className}>
       {onceEach(pages).map((event) => (
         <li key={event.id} className="min-w-0">
-          <ShowCard canSave shape={shape} slug={event.store.slug} event={event} now={now} storeName={event.store.name} />
+          <ShowCard
+            canSave
+            shape={shape}
+            slug={event.store.slug}
+            event={event}
+            now={now}
+            storeName={event.store.name}
+          />
         </li>
       ))}
     </ul>
   );
-}
+};

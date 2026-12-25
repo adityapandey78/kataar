@@ -3,6 +3,8 @@ import { PreferencesPage } from '@/modules/settings/pages/preferences-page';
 
 export const metadata: Metadata = { title: 'Preferences' };
 
-export default function Page() {
+const Page = () => {
   return <PreferencesPage />;
-}
+};
+
+export default Page;

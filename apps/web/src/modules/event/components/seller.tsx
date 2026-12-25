@@ -24,7 +24,10 @@ export const Seller = ({ store, seller }: Props) => (
         {seller.phone && (
           <>
             {', '}
-            <a href={`tel:${seller.phone.replaceAll(/[^+\d]/g, '')}`} className="underline underline-offset-4">
+            <a
+              href={`tel:${seller.phone.replaceAll(/[^+\d]/g, '')}`}
+              className="underline underline-offset-4"
+            >
               {seller.phone}
             </a>
           </>

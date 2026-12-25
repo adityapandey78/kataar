@@ -20,9 +20,28 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { VenuesService } from '@/modules/catalog/services/venues.service.js';
 
 @Module({
-  imports: [InventoryModule, CheckoutModule, RoomsModule, MediaModule, GreetingsModule, TrustModule],
+  imports: [
+    InventoryModule,
+    CheckoutModule,
+    RoomsModule,
+    MediaModule,
+    GreetingsModule,
+    TrustModule,
+  ],
   controllers: [VenuesController, EventsController],
-  providers: [VenuesService, SetupsService, PostersService, EventVideosService, PeopleService, EventsService, BatchesService, DetailsService, CancellationsService, MovesService, RulingsService],
+  providers: [
+    VenuesService,
+    SetupsService,
+    PostersService,
+    EventVideosService,
+    PeopleService,
+    EventsService,
+    BatchesService,
+    DetailsService,
+    CancellationsService,
+    MovesService,
+    RulingsService,
+  ],
   exports: [RulingsService],
 })
 export class CatalogModule {}

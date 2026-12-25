@@ -20,7 +20,7 @@ const DIGITS = 5;
 const GIVE_UP_MS = 15_000;
 
 /** Both numbers of a place in one field, pasted from Google Maps or taken from the phone at the place itself. */
-export function PointField({ label, of, value, hint, error, onChange }: Props) {
+export const PointField = ({ label, of, value, hint, error, onChange }: Props) => {
   const [looking, setLooking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const takeHere = () => {
@@ -28,11 +28,20 @@ export function PointField({ label, of, value, hint, error, onChange }: Props) {
     setProblem(null);
     navigator.geolocation.getCurrentPosition(
       ({ coords: { latitude, longitude } }) => {
-        onChange(pointInWords({ latitude: Number(latitude.toFixed(DIGITS)), longitude: Number(longitude.toFixed(DIGITS)) }));
+        onChange(
+          pointInWords({
+            latitude: Number(latitude.toFixed(DIGITS)),
+            longitude: Number(longitude.toFixed(DIGITS)),
+          }),
+        );
         setLooking(false);
       },
       ({ code, PERMISSION_DENIED }) => {
-        setProblem(code === PERMISSION_DENIED ? 'This device does not tell us where it is. Allow it for this page, or paste the two numbers.' : 'We could not find out where you are. Paste the two numbers instead.');
+        setProblem(
+          code === PERMISSION_DENIED
+            ? 'This device does not tell us where it is. Allow it for this page, or paste the two numbers.'
+            : 'We could not find out where you are. Paste the two numbers instead.',
+        );
         setLooking(false);
       },
       { enableHighAccuracy: true, timeout: GIVE_UP_MS },
@@ -58,4 +67,4 @@ export function PointField({ label, of, value, hint, error, onChange }: Props) {
       </TextButton>
     </div>
   );
-}
+};

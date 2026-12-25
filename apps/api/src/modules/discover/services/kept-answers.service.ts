@@ -27,10 +27,15 @@ export class KeptAnswersService {
     const key = JSON.stringify(question);
     const now = this.clock.now().getTime();
     const before = this.kept.get(key);
-    const entry = before && before.until > now ? before : { until: now + KEEP_MS, answer: this.asked(key, ask) };
+    const entry =
+      before && before.until > now
+        ? before
+        : { until: now + KEEP_MS, answer: this.asked(key, ask) };
     this.kept.delete(key);
     this.kept.set(key, entry);
-    if (this.kept.size > MOST_KEPT) this.kept.delete(this.kept.keys().next().value!);
+    if (this.kept.size > MOST_KEPT) {
+      this.kept.delete(this.kept.keys().next().value!);
+    }
     return entry.answer as Promise<T>;
   }
 

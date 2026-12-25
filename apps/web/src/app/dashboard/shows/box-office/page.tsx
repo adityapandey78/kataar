@@ -3,6 +3,8 @@ import { BoxOfficePage } from '@/modules/event/pages/box-office-page';
 
 export const metadata: Metadata = { title: 'Box office' };
 
-export default function Page() {
+const Page = () => {
   return <BoxOfficePage />;
-}
+};
+
+export default Page;

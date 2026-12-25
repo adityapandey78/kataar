@@ -1,5 +1,21 @@
-import { ArrayNotEmpty, ArrayUnique, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
-import { DELIVERY_STATES, type DeliveryState, MAX_WEBHOOK_URL, WEBHOOK_EVENTS, type WebhookEvent } from '@kataar/shared';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
+import {
+  DELIVERY_STATES,
+  type DeliveryState,
+  MAX_WEBHOOK_URL,
+  WEBHOOK_EVENTS,
+  type WebhookEvent,
+} from '@kataar/shared';
 import { PageDto } from '@/common/dto/page.dto.js';
 
 const given = (_: object, value: unknown) => value !== undefined;

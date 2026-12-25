@@ -26,43 +26,45 @@ const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-(?<series>[\da-f]{12})$/i;
 const sheetOf = (seed: string) => UUID.exec(seed)?.groups?.series ?? seed;
 
 /** FNV-1a: stable across server and browser. */
-function hash(text: string): number {
+const hash = (text: string): number => {
   let value = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  for (let i = 0; i < text.length; i++) {
+    value = Math.imul(value ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  }
   // FNV's low bits barely move between similar ids, and those are the bits a modulo reads
   value = Math.imul(value ^ (value >>> 15), 0x2c1b3c6d) >>> 0;
   return (value ^ (value >>> 13)) >>> 0;
-}
+};
 
-export function paletteFor(seed: string): Palette {
+export const paletteFor = (seed: string): Palette => {
   return PALETTES[hash(`${sheetOf(seed)}:ink`) % PALETTES.length]!;
-}
+};
 
-function luminance(hex: string): number {
+const luminance = (hex: string): number => {
   const channel = (at: number) => {
     const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
+};
 
 /** WCAG contrast ratio of two `#rrggbb` colours. */
-export function contrast(a: string, b: string): number {
+export const contrast = (a: string, b: string): number => {
   const [low = 0, high = 0] = [luminance(a), luminance(b)].toSorted((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
-}
+};
 
 /** The ink for a name set straight on the ground colour, which is light in some palettes and dark in others. */
-export function onGround({ ground, paper, dark }: Palette): string {
+export const onGround = ({ ground, paper, dark }: Palette): string => {
   return contrast(paper, ground) > contrast(dark, ground) ? paper : dark;
-}
+};
 
-export function pick(seed: string, count: number): number {
+export const pick = (seed: string, count: number): number => {
   return hash(`${sheetOf(seed)}:art`) % count;
-}
+};
 
 /** Mulberry32. */
-export function randomFrom(seed: string): () => number {
+export const randomFrom = (seed: string): (() => number) => {
   let state = hash(sheetOf(seed));
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -71,22 +73,31 @@ export function randomFrom(seed: string): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
+};
 
 /** Largest size, in % of the container's width, at which a name fits the box. Works from an average glyph width, so no measuring. */
-export function fitType(name: string, box: { width: number; height: number; max: number; glyph: number; leading: number }): number {
+export const fitType = (
+  name: string,
+  box: { width: number; height: number; max: number; glyph: number; leading: number },
+): number => {
   const words = name.split(/\s+/);
   for (let size = box.max; size > 5; size -= 0.5) {
     const perLine = Math.floor(box.width / (size * box.glyph));
-    if (words.some((word) => word.length > perLine)) continue;
+    if (words.some((word) => word.length > perLine)) {
+      continue;
+    }
     let lines = 1;
     let used = 0;
     for (const word of words) {
       const needed = used === 0 ? word.length : used + 1 + word.length;
-      if (needed > perLine) lines++;
+      if (needed > perLine) {
+        lines++;
+      }
       used = needed > perLine ? word.length : needed;
     }
-    if (lines * size * box.leading <= box.height) return size;
+    if (lines * size * box.leading <= box.height) {
+      return size;
+    }
   }
   return 5;
-}
+};

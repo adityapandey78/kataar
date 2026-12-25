@@ -7,14 +7,33 @@ import { rename } from '@/common/services/account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { saved } from '@/modules/settings/helpers/says';
 
-export function ProfilePage() {
+export const ProfilePage = () => {
   const { account, reload } = useAccount();
   return (
     <Panel title="You">
-      <SettingsForm button="Save" says={saved('your name')} onSave={(values) => rename(String(values.get('name')).trim()).then(reload)}>
-        <Field label="Name" name="name" required pattern=".*\S.*" maxLength={MAX_PERSON_NAME} defaultValue={account.user.name} autoComplete="name" hint="Your team sees this, and it is on the invitations you send." />
-        <Field label="Email" type="email" value={account.user.email} readOnly hint="You sign in with this address. It cannot be changed yet." />
+      <SettingsForm
+        button="Save"
+        says={saved('your name')}
+        onSave={(values) => rename(String(values.get('name')).trim()).then(reload)}
+      >
+        <Field
+          label="Name"
+          name="name"
+          required
+          pattern=".*\S.*"
+          maxLength={MAX_PERSON_NAME}
+          defaultValue={account.user.name}
+          autoComplete="name"
+          hint="Your team sees this, and it is on the invitations you send."
+        />
+        <Field
+          label="Email"
+          type="email"
+          value={account.user.email}
+          readOnly
+          hint="You sign in with this address. It cannot be changed yet."
+        />
       </SettingsForm>
     </Panel>
   );
-}
+};

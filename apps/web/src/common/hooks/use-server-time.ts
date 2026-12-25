@@ -5,17 +5,17 @@ import { useEffect, useRef, useState } from 'react';
 export const clockOffset = (serverNow: string) => Date.parse(serverNow) - Date.now();
 
 /** The server's time, updated every second. */
-export function useServerTime(offsetMs: number): number {
+export const useServerTime = (offsetMs: number): number => {
   const [deviceNow, setDeviceNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setDeviceNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, []);
   return deviceNow + offsetMs;
-}
+};
 
 /** The same for a page that is told `now` again and again, and is first drawn on the server. Stands still unless `running`. */
-export function useServerClock(serverNow: string, running: boolean): number {
+export const useServerClock = (serverNow: string, running: boolean): number => {
   const [now, setNow] = useState(() => Date.parse(serverNow));
   const offset = useRef(-Infinity);
   useEffect(() => {
@@ -23,13 +23,16 @@ export function useServerClock(serverNow: string, running: boolean): number {
     offset.current = Math.max(offset.current, clockOffset(serverNow));
   }, [serverNow]);
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      return;
+    }
     const tick = () => setNow(Date.now() + offset.current);
     tick();
     const timer = setInterval(tick, 1_000);
     return () => clearInterval(timer);
   }, [running]);
   return now;
-}
+};
 
-export const secondsUntil = (time: string, now: number) => Math.max(0, Math.ceil((Date.parse(time) - now) / 1000));
+export const secondsUntil = (time: string, now: number) =>
+  Math.max(0, Math.ceil((Date.parse(time) - now) / 1000));

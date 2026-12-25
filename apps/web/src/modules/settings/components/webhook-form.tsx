@@ -9,7 +9,10 @@ import { useAction } from '@/common/hooks/use-action';
 import { hostOf, readWebhook, type WebhookErrors } from '@/modules/settings/helpers/webhook-words';
 import type { WebhookValues } from '@/modules/settings/services/webhooks-api';
 
-const EVENT_CHOICES: Readonly<Record<WebhookEvent, string>> = { 'booking.confirmed': 'A booking is confirmed', 'booking.cancelled': 'A booking is cancelled' };
+const EVENT_CHOICES: Readonly<Record<WebhookEvent, string>> = {
+  'booking.confirmed': 'A booking is confirmed',
+  'booking.cancelled': 'A booking is cancelled',
+};
 
 interface Props {
   button: string;
@@ -25,20 +28,32 @@ interface Props {
 }
 
 /** Where to send, and about what. */
-export function WebhookForm({ button, says, values, hint, focus = false, onSave, children }: Props) {
+export const WebhookForm = ({
+  button,
+  says,
+  values,
+  hint,
+  focus = false,
+  onSave,
+  children,
+}: Props) => {
   const { busy, error, run } = useAction();
   const [errors, setErrors] = useState<WebhookErrors>({});
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const read = readWebhook(new FormData(event.currentTarget));
     setErrors(read.errors);
-    if (Object.keys(read.errors).length === 0) void run(() => onSave(read.values), says(hostOf(read.values.url)));
+    if (Object.keys(read.errors).length === 0) {
+      void run(() => onSave(read.values), says(hostOf(read.values.url)));
+    }
   };
   return (
     <form noValidate onSubmit={submit} className="mb-6 grid max-w-md gap-5">
       <Field
         ref={(field) => {
-          if (focus) field?.focus();
+          if (focus) {
+            field?.focus();
+          }
         }}
         label="Address"
         hint={hint}
@@ -55,7 +70,13 @@ export function WebhookForm({ button, says, values, hint, focus = false, onSave,
         <legend className="mb-1 font-semibold">Tell it about</legend>
         {WEBHOOK_EVENTS.map((event) => (
           <label key={event} className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" name="events" value={event} defaultChecked={values.events.includes(event)} className="size-5 accent-ink" />
+            <input
+              type="checkbox"
+              name="events"
+              value={event}
+              defaultChecked={values.events.includes(event)}
+              className="size-5 accent-ink"
+            />
             {EVENT_CHOICES[event]}
           </label>
         ))}
@@ -74,4 +95,4 @@ export function WebhookForm({ button, says, values, hint, focus = false, onSave,
       </div>
     </form>
   );
-}
+};

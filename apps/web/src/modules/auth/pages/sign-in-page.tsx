@@ -13,45 +13,67 @@ import { sendCode, signInWithCode, signInWithPasskey } from '@/modules/auth/serv
 const neverChanges = () => () => undefined;
 
 /** Explore is open to all; the tickets it could also lead to are not. A store's own pages already have their way back. */
-function lookAround(storeName: string | null, returnTo: string): string | null {
-  if (storeName !== null) return null;
+const lookAround = (storeName: string | null, returnTo: string): string | null => {
+  if (storeName !== null) {
+    return null;
+  }
   return returnTo.startsWith('/explore') ? returnTo : '/explore';
-}
+};
 
-export function SignInPage({ storeName, returnTo }: { storeName: string | null; returnTo: string }) {
+export const SignInPage = ({
+  storeName,
+  returnTo,
+}: {
+  storeName: string | null;
+  returnTo: string;
+}) => {
   const { viewer, refresh } = useViewer();
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const { busy, pressed, error, run, clearError } = useAction(explainAuth);
   const [resendIn, startResend] = useResendCountdown();
   // False while rendering on the server, which cannot know.
-  const passkeysSupported = useSyncExternalStore(neverChanges, () => 'PublicKeyCredential' in window, () => false);
+  const passkeysSupported = useSyncExternalStore(
+    neverChanges,
+    () => 'PublicKeyCredential' in window,
+    () => false,
+  );
 
   // Sent here because the API said that the session has ended, which this tab may not know yet. It would send them back at once
   const [askedAgain, setAskedAgain] = useState(viewer === null);
   useEffect(() => {
-    if (!askedAgain) void refresh().finally(() => setAskedAgain(true));
+    if (!askedAgain) {
+      void refresh().finally(() => setAskedAgain(true));
+    }
   }, [askedAgain, refresh]);
   // Leaves only once the session has loaded: the next page would otherwise see nobody signed in and send them back here.
   // That page is loaded anew, because what was answered before was for nobody, or for somebody else
   const signedIn = viewer !== null && askedAgain;
   useEffect(() => {
-    if (signedIn) window.location.replace(returnTo);
+    if (signedIn) {
+      window.location.replace(returnTo);
+    }
   }, [signedIn, returnTo]);
 
   const mailCode = async (address: string, says: Says, button?: string) => {
-    if (!(await run(() => sendCode(address), says, { button }))) return;
+    if (!(await run(() => sendCode(address), says, { button }))) {
+      return;
+    }
     setEmail(address);
     setStep('code');
     startResend();
   };
   /** `signIn` tells the email it signed in with. */
   const enter = (signIn: () => Promise<string>, button?: string) =>
-    void run(async () => {
-      const cameInAs = await signIn();
-      await refresh();
-      return cameInAs;
-    }, SIGNED_IN, { button });
+    void run(
+      async () => {
+        const cameInAs = await signIn();
+        await refresh();
+        return cameInAs;
+      },
+      SIGNED_IN,
+      { button },
+    );
 
   return (
     <SignInScreen
@@ -75,4 +97,4 @@ export function SignInPage({ storeName, returnTo }: { storeName: string | null; 
       onPasskey={() => enter(signInWithPasskey, 'passkey')}
     />
   );
-}
+};

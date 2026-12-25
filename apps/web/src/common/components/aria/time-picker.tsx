@@ -15,7 +15,7 @@ interface Props extends DropLabels {
 }
 
 /** A time of day: every quarter of an hour in a list, any other minute by typing it. */
-export function TimePicker({ value, hourCycle = 'h12', ...rest }: Props) {
+export const TimePicker = ({ value, hourCycle = 'h12', ...rest }: Props) => {
   return (
     <Choice
       {...rest}
@@ -28,4 +28,4 @@ export function TimePicker({ value, hourCycle = 'h12', ...rest }: Props) {
       find={(typed) => timeOptions(typed, hourCycle)}
     />
   );
-}
+};

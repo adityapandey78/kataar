@@ -1,6 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
-import { ADMISSION_MS, commitmentTo, positionOf, type RoomEvent, ROOMS_KEY, type RoomState, type RoomView, salesEndOf } from '@kataar/shared';
+import {
+  ADMISSION_MS,
+  commitmentTo,
+  positionOf,
+  type RoomEvent,
+  ROOMS_KEY,
+  type RoomState,
+  type RoomView,
+  salesEndOf,
+} from '@kataar/shared';
 import { capacity, FIRST_RATE, nextCall } from './calling.ts';
 import { gateKeys } from './keys.ts';
 import { ADMIT, CALL, DRAW, JOIN, UNDO_DRAW } from './scripts.ts';
@@ -59,7 +68,9 @@ export class Rooms {
   }
 
   async stop(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) {
+      clearInterval(this.timer);
+    }
     await this.ticking;
   }
 
@@ -69,22 +80,45 @@ export class Rooms {
    */
   view(eventId: string): RoomView | 'unread' | null {
     const room = this.rooms.get(eventId);
-    if (!room) return this.listed?.has(eventId) === false ? null : 'unread';
+    if (!room) {
+      return this.listed?.has(eventId) === false ? null : 'unread';
+    }
     const now = this.options.now();
     const { event, called, commitment, seed, size } = room;
     const state = stateOf(room, now);
     const draw = size === null || state === 'waiting' ? null : { seed, size };
-    return { state, opensAt: event.opensAt === null ? null : new Date(event.opensAt), called, commitment, draw, now: new Date(now) };
+    return {
+      state,
+      opensAt: event.opensAt === null ? null : new Date(event.opensAt),
+      called,
+      commitment,
+      draw,
+      now: new Date(now),
+    };
   }
 
   /** The buyer's number, and whether it is a new one. Null when there is no room to join, or not any more. */
-  async join(eventId: string, buyerId: string): Promise<{ number: number; isNew: boolean; until: number } | null> {
+  async join(
+    eventId: string,
+    buyerId: string,
+  ): Promise<{ number: number; isNew: boolean; until: number } | null> {
     const now = this.options.now();
     const room = await this.find(eventId);
-    if (!room || stateOf(room, now) === 'closed') return null;
+    if (!room || stateOf(room, now) === 'closed') {
+      return null;
+    }
     const until = salesEndOf(room.event);
     const keys = gateKeys(eventId);
-    const [number, isNew] = (await this.options.valkey.eval(JOIN, 3, keys.places, keys.last, keys.admitted, until + KEPT_MS, buyerId, now)) as [number, number];
+    const [number, isNew] = (await this.options.valkey.eval(
+      JOIN,
+      3,
+      keys.places,
+      keys.last,
+      keys.admitted,
+      until + KEPT_MS,
+      buyerId,
+      now,
+    )) as [number, number];
     return { number, isNew: isNew === 1, until };
   }
 
@@ -93,18 +127,45 @@ export class Rooms {
     const now = this.options.now();
     const room = await this.find(eventId);
     const state = room && stateOf(room, now);
-    if (!room || state === 'closed') return { refused: 'closed' };
+    if (!room || state === 'closed') {
+      return { refused: 'closed' };
+    }
     const { seed, size, called } = room;
-    if (state === 'waiting' || size === null || (await positionOf(number, { seed, size })) > called) return { refused: 'not_called' };
+    if (
+      state === 'waiting' ||
+      size === null ||
+      (await positionOf(number, { seed, size })) > called
+    ) {
+      return { refused: 'not_called' };
+    }
 
     const keys = gateKeys(eventId);
     const { opensAt, placesLeft } = room.event;
     const salesEndAt = salesEndOf(room.event);
     const until = now + ADMISSION_MS; // also when sales end before that: the API tells from it when the turn began
     // Whoever came later did not wait since the opening
-    const waited = opensAt === null || number > size ? '' : Math.max(0, Math.floor((now - opensAt) / 60_000));
+    const waited =
+      opensAt === null || number > size ? '' : Math.max(0, Math.floor((now - opensAt) / 60_000));
     const { admitted, inside, places, queue, waits } = keys;
-    const answer = String(await valkey.eval(ADMIT, 5, admitted, inside, places, queue, waits, salesEndAt + KEPT_MS, buyerId, number, now, until, capacity(placesLeft), waited, salesEndAt + WAITS_KEPT_MS));
+    const answer = String(
+      await valkey.eval(
+        ADMIT,
+        5,
+        admitted,
+        inside,
+        places,
+        queue,
+        waits,
+        salesEndAt + KEPT_MS,
+        buyerId,
+        number,
+        now,
+        until,
+        capacity(placesLeft),
+        waited,
+        salesEndAt + WAITS_KEPT_MS,
+      ),
+    );
     switch (answer) {
       case 'not_called':
       case 'used':
@@ -120,26 +181,53 @@ export class Rooms {
     const eventIds = await this.options.valkey.hkeys(ROOMS_KEY);
     const listed = new Set(eventIds);
     this.listed = listed;
-    for (const eventId of this.rooms.keys()) if (!listed.has(eventId)) this.rooms.delete(eventId);
+    for (const eventId of this.rooms.keys()) {
+      if (!listed.has(eventId)) {
+        this.rooms.delete(eventId);
+      }
+    }
     const results = await Promise.allSettled(eventIds.map((eventId) => this.advance(eventId)));
-    for (const result of results) if (result.status === 'rejected') this.options.onError(result.reason);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        this.options.onError(result.reason);
+      }
+    }
   }
 
   private async advance(eventId: string): Promise<void> {
     const { valkey, now } = this.options;
     const room = await this.read(eventId);
-    if (!room) return;
+    if (!room) {
+      return;
+    }
     const { event, size } = room;
     const keys = gateKeys(eventId);
     if (size === null && (event.opensAt === null || now() >= event.opensAt)) {
       await valkey.eval(DRAW, 2, keys.queue, keys.last, salesEndOf(event) + KEPT_MS);
     } else if (size !== null && stateOf(room, now()) === 'waiting') {
-      await valkey.eval(UNDO_DRAW, 8, keys.queue, keys.event, keys.admitted, keys.inside, keys.calls, keys.waits, keys.places, keys.last, now(), CLOCKS_APART_MS);
+      await valkey.eval(
+        UNDO_DRAW,
+        8,
+        keys.queue,
+        keys.event,
+        keys.admitted,
+        keys.inside,
+        keys.calls,
+        keys.waits,
+        keys.places,
+        keys.last,
+        now(),
+        CLOCKS_APART_MS,
+      );
     } else if (size !== null && stateOf(room, now()) === 'open') {
       // One process a second, whichever is first
-      if (!(await valkey.set(keys.caller, '1', 'PX', TICK_MS - 100, 'NX'))) return;
+      if (!(await valkey.set(keys.caller, '1', 'PX', TICK_MS - 100, 'NX'))) {
+        return;
+      }
       await this.call(eventId, event);
-    } else return;
+    } else {
+      return;
+    }
     await this.read(eventId);
   }
 
@@ -167,7 +255,19 @@ export class Rooms {
       rate: Number(queue.rate ?? FIRST_RATE),
       slowestHoldMs: isReporting === 0 ? null : Math.max(0, ...speeds.map(Number)),
     });
-    await valkey.eval(CALL, 2, keys.queue, keys.calls, salesEndOf(event) + KEPT_MS, called, called + next.call, next.rate, now - EXPECTED_MS, now, `${now}:${called}:${arrived}`);
+    await valkey.eval(
+      CALL,
+      2,
+      keys.queue,
+      keys.calls,
+      salesEndOf(event) + KEPT_MS,
+      called,
+      called + next.call,
+      next.rate,
+      now - EXPECTED_MS,
+      now,
+      `${now}:${called}:${arrived}`,
+    );
   }
 
   private async find(eventId: string): Promise<Room | null> {
@@ -177,12 +277,17 @@ export class Rooms {
   private async read(eventId: string): Promise<Room | null> {
     const { valkey } = this.options;
     const keys = gateKeys(eventId);
-    const [reported, queue] = await Promise.all([valkey.get(keys.event), valkey.hgetall(keys.queue)]);
+    const [reported, queue] = await Promise.all([
+      valkey.get(keys.event),
+      valkey.hgetall(keys.queue),
+    ]);
     // While no API reports, people keep their place and see what was last known
     const before = this.rooms.get(eventId);
     const event = reported ? (JSON.parse(reported) as RoomEvent) : before?.event;
     if (!event) {
-      if (await valkey.hexists(ROOMS_KEY, eventId)) throw new Error(`No API has reported the event of room ${eventId}`);
+      if (await valkey.hexists(ROOMS_KEY, eventId)) {
+        throw new Error(`No API has reported the event of room ${eventId}`);
+      }
       return null;
     }
     const seed = queue.seed ?? (await this.chooseSeed(eventId, event));
@@ -207,9 +312,13 @@ export class Rooms {
   }
 }
 
-function stateOf({ event, size }: Room, now: number): RoomState {
-  if (event.status === 'closed' || now >= salesEndOf(event)) return 'closed';
+const stateOf = ({ event, size }: Room, now: number): RoomState => {
+  if (event.status === 'closed' || now >= salesEndOf(event)) {
+    return 'closed';
+  }
   // Drawn or not: the organizer may have moved the opening in the very second of the draw
-  if (size === null || (event.opensAt !== null && now < event.opensAt)) return 'waiting';
+  if (size === null || (event.opensAt !== null && now < event.opensAt)) {
+    return 'waiting';
+  }
   return event.placesLeft > 0 ? 'open' : 'sold_out';
-}
+};

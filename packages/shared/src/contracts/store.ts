@@ -1,4 +1,9 @@
-import type { EventCategory, PlacesLeft, PublicEventStatus, SectionKind } from '../constants/event.ts';
+import type {
+  EventCategory,
+  PlacesLeft,
+  PublicEventStatus,
+  SectionKind,
+} from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
 import type { TicketBatch } from './catalog.ts';
@@ -131,7 +136,11 @@ export interface EventDetails extends EventSummary, EventPeople, Visit {
   minAge: number | null;
   languages: Language[];
   terms: string | null;
-  venue: EventSummary['venue'] & { address: string | null; coordinates: Coordinates | null; gates: (Gate & { id: string })[] };
+  venue: EventSummary['venue'] & {
+    address: string | null;
+    coordinates: Coordinates | null;
+    gates: (Gate & { id: string })[];
+  };
   /** Null until the organizer has told us. */
   seller: OrganizerProfile | null;
   maxTicketsPerHold: number;

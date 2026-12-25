@@ -13,12 +13,14 @@ export interface CheckProps {
 }
 
 /** The check for bots. It works unseen, and turns into a dialog only when it wants something of this person: over the seats, too. */
-export function Check({ needed, onSolved, onUnsolved }: CheckProps) {
+export const Check = ({ needed, onSolved, onUnsolved }: CheckProps) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [asks, setAsks] = useState(false);
   useEffect(() => {
-    if (asks) dialog.current?.showModal();
+    if (asks) {
+      dialog.current?.showModal();
+    }
   }, [asks]);
   useEffect(() => {
     const leaving = new AbortController();
@@ -59,4 +61,4 @@ export function Check({ needed, onSolved, onUnsolved }: CheckProps) {
       </div>
     </dialog>
   );
-}
+};

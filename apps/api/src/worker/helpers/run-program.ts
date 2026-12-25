@@ -29,13 +29,24 @@ interface Limits {
  * Runs a program with these arguments and gives what it says. Never through a shell, behind everything else that the machine does,
  * and without our settings, which hold secrets.
  */
-export async function runProgram(path: string, args: string[], { signal, memoryMb }: Limits): Promise<string> {
+export const runProgram = async (
+  path: string,
+  args: string[],
+  { signal, memoryMb }: Limits,
+): Promise<string> => {
   signal.throwIfAborted();
-  const running = start('nice', ['-n', '19', path, ...args], { signal, killSignal: 'SIGKILL', maxBuffer: MOST_OUTPUT, env: { PATH: process.env.PATH } });
+  const running = start('nice', ['-n', '19', path, ...args], {
+    signal,
+    killSignal: 'SIGKILL',
+    maxBuffer: MOST_OUTPUT,
+    env: { PATH: process.env.PATH },
+  });
   let isTooLarge = false;
   // ponytail: looks four times a second, so it can take more for a moment. A limit of the container's own (cgroups) is exact; set one per program when the worker has them.
   const watch = setInterval(async () => {
-    if ((await memoryOf(running.child.pid)) <= memoryMb) return;
+    if ((await memoryOf(running.child.pid)) <= memoryMb) {
+      return;
+    }
     isTooLarge = true;
     running.child.kill('SIGKILL');
   }, LOOK_EVERY_MS);
@@ -43,25 +54,42 @@ export async function runProgram(path: string, args: string[], { signal, memoryM
     return (await running).stdout;
   } catch (error) {
     signal.throwIfAborted();
-    if (isTooLarge) throw new ProgramFailed('stopped', `${path} needs more than ${memoryMb} MB`);
+    if (isTooLarge) {
+      throw new ProgramFailed('stopped', `${path} needs more than ${memoryMb} MB`);
+    }
     // `nice` says 126 and 127 when it cannot start the program, which is our mistake and not the file's
-    const { code, stderr, signal: endedBy } = error as { code?: number | string; stderr?: string; signal?: string | null };
-    if (code === 126 || code === 127 || code === 'ENOENT') throw error;
+    const {
+      code,
+      stderr,
+      signal: endedBy,
+    } = error as { code?: number | string; stderr?: string; signal?: string | null };
+    if (code === 126 || code === 127 || code === 'ENOENT') {
+      throw error;
+    }
     // Nor is a full disk
-    if (stderr?.includes('No space left on device')) throw error;
-    if (endedBy) throw new ProgramFailed('stopped', `${path} was ended by ${endedBy}`);
+    if (stderr?.includes('No space left on device')) {
+      throw error;
+    }
+    if (endedBy) {
+      throw new ProgramFailed('stopped', `${path} was ended by ${endedBy}`);
+    }
     throw new ProgramFailed('refused', `${path} ended with ${code}: ${stderr?.slice(0, 500)}`);
   } finally {
     clearInterval(watch);
   }
-}
+};
 
 /** What a process holds in memory, in MB. 0 once it is gone. */
-async function memoryOf(pid: number | undefined): Promise<number> {
+const memoryOf = async (pid: number | undefined): Promise<number> => {
   try {
-    if (process.platform === 'linux') return Number(/^VmRSS:\s+(\d+)/m.exec(await readFile(`/proc/${pid}/status`, 'utf8'))?.[1] ?? 0) / 1024;
+    if (process.platform === 'linux') {
+      return (
+        Number(/^VmRSS:\s+(\d+)/m.exec(await readFile(`/proc/${pid}/status`, 'utf8'))?.[1] ?? 0) /
+        1024
+      );
+    }
     return Number((await start('ps', ['-o', 'rss=', '-p', String(pid)])).stdout) / 1024;
   } catch {
     return 0;
   }
-}
+};

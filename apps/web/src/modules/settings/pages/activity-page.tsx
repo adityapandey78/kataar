@@ -15,18 +15,34 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { useList } from '@/common/hooks/use-list';
-import { type ActivityFilters, activityPath, KIND_OPTIONS, NO_FILTERS, readActivity } from '@/modules/settings/helpers/activity-filters';
-import { dayHeading, type Named, whatWasDone, whoDid } from '@/modules/settings/helpers/activity-words';
-import { activityQuestion, actorsQuestion, type Entry } from '@/modules/settings/services/activity-api';
+import {
+  type ActivityFilters,
+  activityPath,
+  KIND_OPTIONS,
+  NO_FILTERS,
+  readActivity,
+} from '@/modules/settings/helpers/activity-filters';
+import {
+  dayHeading,
+  type Named,
+  whatWasDone,
+  whoDid,
+} from '@/modules/settings/helpers/activity-words';
+import {
+  activityQuestion,
+  actorsQuestion,
+  type Entry,
+} from '@/modules/settings/services/activity-api';
 
 const EVERYONE = { value: '', label: 'Everyone' };
-const go = (filters: ActivityFilters) => window.history.replaceState(null, '', activityPath(filters));
+const go = (filters: ActivityFilters) =>
+  window.history.replaceState(null, '', activityPath(filters));
 
-export function ActivityPage() {
+export const ActivityPage = () => {
   return useAccount().can('audit.read') ? <Diary /> : <NoAccessHere to="the activity" />;
-}
+};
 
-function Diary() {
+const Diary = () => {
   const { account } = useAccount();
   const { timezone } = account.preferences;
   const [now] = useState(() => Date.now());
@@ -42,9 +58,31 @@ function Diary() {
     <section>
       <h2 className="sr-only">Activity</h2>
       <fieldset aria-label="Filters" className="mb-8 flex min-w-0 flex-wrap gap-2">
-        <Select look="pill" label="Person" searchable value={actor ?? ''} options={[EVERYONE, ...(actors ?? [])]} placeholder="One person" onChange={(value) => go({ ...filters, actor: value || null })} />
-        <Select look="pill" label="Kind" searchable={false} value={kind} options={KIND_OPTIONS} onChange={(value) => go({ ...filters, kind: value as ActivityFilters['kind'] })} />
-        <DaysPill look="pill" label="Dates" placeholder="Any day" max={todayIn(timeZone)} value={days} onChange={(chosen) => go({ ...filters, days: chosen })} />
+        <Select
+          look="pill"
+          label="Person"
+          searchable
+          value={actor ?? ''}
+          options={[EVERYONE, ...(actors ?? [])]}
+          placeholder="One person"
+          onChange={(value) => go({ ...filters, actor: value || null })}
+        />
+        <Select
+          look="pill"
+          label="Kind"
+          searchable={false}
+          value={kind}
+          options={KIND_OPTIONS}
+          onChange={(value) => go({ ...filters, kind: value as ActivityFilters['kind'] })}
+        />
+        <DaysPill
+          look="pill"
+          label="Dates"
+          placeholder="Any day"
+          max={todayIn(timeZone)}
+          value={days}
+          onChange={(chosen) => go({ ...filters, days: chosen })}
+        />
       </fieldset>
       {(error || pages.length === 0) && (
         <Waiting what="the activity" error={error} onRetry={reload} lead>
@@ -52,9 +90,16 @@ function Diary() {
         </Waiting>
       )}
       <LongList list={list} shown={entries.length} what="entries">
-        <div aria-busy={outdated || undefined} className={`grid gap-10 transition-opacity ${outdated ? 'opacity-40' : ''}`}>
+        <div
+          aria-busy={outdated || undefined}
+          className={`grid gap-10 transition-opacity ${outdated ? 'opacity-40' : ''}`}
+        >
           {pages.length > 0 && entries.length === 0 && (
-            <Empty line="gap" title="Nothing like that so far" action={<TextButton onClick={() => go(NO_FILTERS)}>Clear filters</TextButton>}>
+            <Empty
+              line="gap"
+              title="Nothing like that so far"
+              action={<TextButton onClick={() => go(NO_FILTERS)}>Clear filters</TextButton>}
+            >
               Try another person, another kind or other dates.
             </Empty>
           )}
@@ -63,29 +108,41 @@ function Diary() {
               <h3 className="mb-2 text-lg font-bold">{day}</h3>
               <ul className="divide-y divide-line border-y border-line">
                 {group.map((entry) => (
-                  <Line key={entry.id} entry={entry} time={formatWhen(entry.createdAt, account.preferences).split(', ')[1]!} />
+                  <Line
+                    key={entry.id}
+                    entry={entry}
+                    time={formatWhen(entry.createdAt, account.preferences).split(', ')[1]!}
+                  />
                 ))}
               </ul>
             </section>
           ))}
         </div>
       </LongList>
-      {pages.length > 0 && !next.exists && <p className="mt-8 text-[0.9375rem] text-mute">Entries cannot be changed or deleted, not even by an owner.</p>}
+      {pages.length > 0 && !next.exists && (
+        <p className="mt-8 text-[0.9375rem] text-mute">
+          Entries cannot be changed or deleted, not even by an owner.
+        </p>
+      )}
     </section>
   );
-}
+};
 
-function Line({ entry, time }: { entry: Entry; time: string }) {
+const Line = ({ entry, time }: { entry: Entry; time: string }) => {
   return (
     <li className="gap-x-6 py-3 sm:flex sm:items-baseline sm:justify-between">
       <p className="min-w-0 break-words">
-        <strong>{whoDid(entry)}</strong> {whatWasDone(entry).map((part, i) => (typeof part === 'string' ? part : <Name key={i} {...part} />))}
+        <strong>{whoDid(entry)}</strong>{' '}
+        {whatWasDone(entry).map((part, i) =>
+          typeof part === 'string' ? part : <Name key={i} {...part} />,
+        )}
       </p>
       <time dateTime={entry.createdAt} className="figures shrink-0 text-mute">
         {time}
       </time>
     </li>
   );
-}
+};
 
-const Name = ({ name, href }: Named) => (href ? <TextLink href={href}>{name}</TextLink> : <strong>{name}</strong>);
+const Name = ({ name, href }: Named) =>
+  href ? <TextLink href={href}>{name}</TextLink> : <strong>{name}</strong>;

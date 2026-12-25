@@ -13,6 +13,8 @@ const seat = (row: string, number: number) => ({ section: 'Lower Stand', seat: {
 describe('linesInWords', () => {
   it('says each section once, with its seats, or how many where nobody has a fixed seat', () => {
     const floor = { section: 'Floor', seat: null };
-    expect(linesInWords([seat('C', 12), seat('C', 13), floor, floor])).toBe('Lower Stand C12, C13 and Floor x 2');
+    expect(linesInWords([seat('C', 12), seat('C', 13), floor, floor])).toBe(
+      'Lower Stand C12, C13 and Floor x 2',
+    );
   });
 });

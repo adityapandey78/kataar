@@ -15,10 +15,35 @@ import type { MyTicket } from '@/common/services/my-tickets';
 import type { EventDetails } from '@/common/types/event';
 import { CheckoutLoading } from '@/modules/checkout/components/checkout-loading';
 import { CheckoutScreen } from '@/modules/checkout/components/checkout-screen';
-import { IDLE_POLL_MS, MISSES_TO_TELL, RETRY_MS, SETTLING_POLL_MS } from '@/modules/checkout/constants';
-import { checkoutState, isSettling, mayStillChange } from '@/modules/checkout/helpers/checkout-state';
-import { boughtSays, LEFT_WINDOW, LEFT_WORDS, letGoSays, paySays, type Problem, whyNoOrder, whyNotPaid } from '@/modules/checkout/helpers/says';
-import { claimHold, getCheckout, getHeldEvent, getHold, releaseHold, startCheckout } from '@/modules/checkout/services/checkout-api';
+import {
+  IDLE_POLL_MS,
+  MISSES_TO_TELL,
+  RETRY_MS,
+  SETTLING_POLL_MS,
+} from '@/modules/checkout/constants';
+import {
+  checkoutState,
+  isSettling,
+  mayStillChange,
+} from '@/modules/checkout/helpers/checkout-state';
+import {
+  boughtSays,
+  LEFT_WINDOW,
+  LEFT_WORDS,
+  letGoSays,
+  paySays,
+  type Problem,
+  whyNoOrder,
+  whyNotPaid,
+} from '@/modules/checkout/helpers/says';
+import {
+  claimHold,
+  getCheckout,
+  getHeldEvent,
+  getHold,
+  releaseHold,
+  startCheckout,
+} from '@/modules/checkout/services/checkout-api';
 import { payWithRazorpay } from '@/modules/checkout/services/razorpay';
 import type { Checkout, Hold, PaymentWindow } from '@/modules/checkout/types';
 
@@ -32,7 +57,15 @@ interface Order {
   clockOffsetMs: number;
 }
 
-export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: string; storeSlug: string; holdId: string }) {
+export const CheckoutPage = ({
+  storeName,
+  storeSlug,
+  holdId,
+}: {
+  storeName: string;
+  storeSlug: string;
+  holdId: string;
+}) => {
   const router = useRouter();
   const { viewer, error: unknown, refresh: askWho } = useSignedIn(storeSlug);
   const [order, setOrder] = useState<Order | null>(null);
@@ -54,7 +87,10 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       hold.checkoutId ? getCheckout(storeSlug, hold.checkoutId) : null,
     ]);
     // That may be why the money goes back
-    const event = checkout && checkout.refunds.length > 0 && !known.cancelled ? await getHeldEvent(storeSlug, hold.eventId) : known;
+    const event =
+      checkout && checkout.refunds.length > 0 && !known.cancelled
+        ? await getHeldEvent(storeSlug, hold.eventId)
+        : known;
     loadedEvent.current = event;
     setOrder({ hold, checkout, event, clockOffsetMs });
   }, [storeSlug, holdId]);
@@ -65,12 +101,16 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   const settling = isSettling(state, secondsLeft);
   const polling = email !== undefined && (state === null || mayStillChange(state));
   useEffect(() => {
-    if (!polling) return;
+    if (!polling) {
+      return;
+    }
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
     let misses = 0;
     const wait = () => {
-      if (misses > 0) return RETRY_MS * (1 + Math.random());
+      if (misses > 0) {
+        return RETRY_MS * (1 + Math.random());
+      }
       return settling ? SETTLING_POLL_MS : IDLE_POLL_MS;
     };
     const poll = async () => {
@@ -85,7 +125,9 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
         }
         misses++;
       }
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
       setUnreachable(misses >= MISSES_TO_TELL);
       timer = setTimeout(() => void poll(), wait());
     };
@@ -101,7 +143,10 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
   useEffect(forget, [forget, state]);
 
   const sawItOpen = useRef(false);
-  const count = order ? order.hold.seats.length + order.hold.generalAdmission.reduce((sum, { quantity }) => sum + quantity, 0) : 0;
+  const count = order
+    ? order.hold.seats.length +
+      order.hold.generalAdmission.reduce((sum, { quantity }) => sum + quantity, 0)
+    : 0;
   const eventName = order?.event.name ?? '';
   useEffect(() => {
     switch (state) {
@@ -115,7 +160,9 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       case 'confirmed':
         withdraw(BUYING);
         // Not for whoever opens the page of an order they have had for days
-        if (sawItOpen.current) announceDone(BUYING, boughtSays(eventName, count), undefined);
+        if (sawItOpen.current) {
+          announceDone(BUYING, boughtSays(eventName, count), undefined);
+        }
         sawItOpen.current = false;
         return;
       case 'expired':
@@ -126,7 +173,17 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
     }
   }, [state, eventName, count]);
 
-  if (!order || !state || !viewer) return <CheckoutLoading storeSlug={storeSlug} refused={problem} unknown={unknown} onAskWho={askWho} unreachable={unreachable} />;
+  if (!order || !state || !viewer) {
+    return (
+      <CheckoutLoading
+        storeSlug={storeSlug}
+        refused={problem}
+        unknown={unknown}
+        onAskWho={askWho}
+        unreachable={unreachable}
+      />
+    );
+  }
   const { hold, event } = order;
   const free = hold.totalMinor === 0;
 
@@ -165,20 +222,32 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
         email: viewer.email,
       });
       setPayment(outcome === 'paid' ? 'paid' : 'closed');
-      if (outcome === 'paid') return;
-      if (outcome !== 'closed') throw new NoAnswer(true);
+      if (outcome === 'paid') {
+        return;
+      }
+      if (outcome !== 'closed') {
+        throw new NoAnswer(true);
+      }
       setProblem(LEFT_WINDOW);
       toastFailed(LEFT_WORDS, { mark: 'alert', about: BUYING });
     });
 
   const release = () =>
-    void letGo.run(() => releaseHold(storeSlug, holdId), letGoSays(event.name, count, event.status === 'on_sale'), { leave: () => router.push(`/${storeSlug}/events/${event.id}`) });
+    void letGo.run(
+      () => releaseHold(storeSlug, holdId),
+      letGoSays(event.name, count, event.status === 'on_sale'),
+      { leave: () => router.push(`/${storeSlug}/events/${event.id}`) },
+    );
 
   // Until it is known which ticket is the new one, and if asking fails, all of this store's tickets are close enough
-  const isNew = (ticket: MyTicket) => (order.checkout?.bookingId ? ticket.bookingId === order.checkout.bookingId : ticket.event.id === event.id) && ticket.status === 'valid';
+  const isNew = (ticket: MyTicket) =>
+    (order.checkout?.bookingId
+      ? ticket.bookingId === order.checkout.bookingId
+      : ticket.event.id === event.id) && ticket.status === 'valid';
   const ticket = bought?.find(isNew);
 
-  const nameOf = (sectionId: string) => event.sections.find((section) => section.id === sectionId)?.name ?? '';
+  const nameOf = (sectionId: string) =>
+    event.sections.find((section) => section.id === sectionId)?.name ?? '';
   return (
     <CheckoutScreen
       storeSlug={storeSlug}
@@ -187,14 +256,18 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       inTurns={event.waitingRoom}
       lines={[
         ...hold.seats.map(({ section, row, number }) => ({ section, seat: { row, number } })),
-        ...hold.generalAdmission.flatMap(({ sectionId, quantity }) => standingLines(nameOf(sectionId), quantity)),
+        ...hold.generalAdmission.flatMap(({ sectionId, quantity }) =>
+          standingLines(nameOf(sectionId), quantity),
+        ),
       ]}
       totalMinor={hold.totalMinor + hold.bookingFeeMinor}
       bookingFeeMinor={hold.bookingFeeMinor}
       currency={hold.currency}
       secondsLeft={secondsLeft}
       state={state}
-      refund={order.checkout?.refunds.find(({ reason }) => reason === 'late_payment')?.status ?? 'pending'}
+      refund={
+        order.checkout?.refunds.find(({ reason }) => reason === 'late_payment')?.status ?? 'pending'
+      }
       started={hold.checkoutId !== null}
       problem={problem}
       unreachable={unreachable}
@@ -205,4 +278,4 @@ export function CheckoutPage({ storeName, storeSlug, holdId }: { storeName: stri
       onRelease={release}
     />
   );
-}
+};

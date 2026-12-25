@@ -8,15 +8,19 @@ interface Props {
   params: Promise<{ store: string }>;
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export const generateMetadata = async ({ params }: Props): Promise<Metadata> => {
   // The page answers for a store that is not there, and gives the tab its title
   const store = await fetchStore((await params).store).catch(() => null);
-  if (!store) return {};
+  if (!store) {
+    return {};
+  }
   const { name } = store;
   return { title: { default: name, template: `%s | ${name}` }, description: `Tickets for ${name}` };
-}
+};
 
-export default async function StoreLayout({ children, params }: Props) {
+const StoreLayout = async ({ children, params }: Props) => {
   const { name, slug } = await fetchStore((await params).store);
   return <Shell store={{ name, slug }}>{children}</Shell>;
-}
+};
+
+export default StoreLayout;

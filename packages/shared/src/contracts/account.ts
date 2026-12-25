@@ -20,7 +20,14 @@ export interface AccountView {
 }
 
 export interface TeamView {
-  members: { id: string; userId: string; name: string; email: string; role: OrgRole; joinedAt: Date }[];
+  members: {
+    id: string;
+    userId: string;
+    name: string;
+    email: string;
+    role: OrgRole;
+    joinedAt: Date;
+  }[];
   /** Sent, not yet accepted and not expired. */
   invitations: { id: string; email: string; role: OrgRole; expiresAt: Date }[];
 }

@@ -6,12 +6,23 @@ interface Props {
   params: Promise<{ store: string }>;
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export const generateMetadata = async ({ params }: Props): Promise<Metadata> => {
   const { name, slug } = await fetchStore((await params).store);
   const url = `/${slug}`;
-  return { alternates: { canonical: url }, openGraph: { title: name, description: `Tickets for ${name}`, url, siteName: 'Kataar', type: 'website' } };
-}
+  return {
+    alternates: { canonical: url },
+    openGraph: {
+      title: name,
+      description: `Tickets for ${name}`,
+      url,
+      siteName: 'Kataar',
+      type: 'website',
+    },
+  };
+};
 
-export default async function Page({ params }: Props) {
+const Page = async ({ params }: Props) => {
   return <StorePage store={await fetchStore((await params).store)} />;
-}
+};
+
+export default Page;

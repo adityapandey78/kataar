@@ -10,13 +10,15 @@ import { explainAuth } from '@/common/helpers/auth-message';
 import { resetLinkSent } from '@/modules/auth/helpers/says';
 import { requestPasswordReset } from '@/modules/auth/services/auth-api';
 
-export function ForgotPasswordPage() {
+export const ForgotPasswordPage = () => {
   const { busy, error, run } = useAction(explainAuth);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const email = String(new FormData(event.currentTarget).get('email')).trim();
-    void run(() => requestPasswordReset(email), resetLinkSent(email)).then((sent) => sent && setSentTo(email));
+    void run(() => requestPasswordReset(email), resetLinkSent(email)).then(
+      (sent) => sent && setSentTo(email),
+    );
   };
   const back = <TextLink href="/login">Back to log in</TextLink>;
 
@@ -24,7 +26,8 @@ export function ForgotPasswordPage() {
     return (
       <Entrance title="Check your email" progress={0.6} footer={back}>
         <p className="text-lg leading-snug">
-          If <strong className="break-words">{sentTo}</strong> has an account, a link to choose a new password is on its way. It works once, for an hour.
+          If <strong className="break-words">{sentTo}</strong> has an account, a link to choose a
+          new password is on its way. It works once, for an hour.
         </p>
       </Entrance>
     );
@@ -32,7 +35,16 @@ export function ForgotPasswordPage() {
   return (
     <Entrance title="Forgot it? It happens" error={error} footer={back}>
       <form onSubmit={submit} className="grid gap-5">
-        <Field label="Email" name="email" type="email" required autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} />
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          required
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
         <Button type="submit" tone="rani" busy={busy}>
           <Mail />
           Email me a link
@@ -40,4 +52,4 @@ export function ForgotPasswordPage() {
       </form>
     </Entrance>
   );
-}
+};

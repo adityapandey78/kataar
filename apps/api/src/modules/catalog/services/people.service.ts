@@ -32,7 +32,12 @@ export class PeopleService {
   ) {}
 
   /** At any time, also while it sells: a bill changes until the evening itself. */
-  change(principal: Principal, eventId: string, { version, ...lists }: PeopleDto, which: WhichDates): Promise<EventSetup> {
+  change(
+    principal: Principal,
+    eventId: string,
+    { version, ...lists }: PeopleDto,
+    which: WhichDates,
+  ): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const { event, others } = await this.setups.lock(tx, eventId, which);
@@ -44,26 +49,49 @@ export class PeopleService {
       const after = await onRecord(tx, ids);
       // Somebody may have bought because of a name, or followed a link, so what stood there stays on record
       for (const id of ids) {
-        await this.setups.record(tx, principal, 'event.people_changed', id, { performers: after(id, 'performer'), performersBefore: before(id, 'performer'), sponsors: after(id, 'sponsor'), sponsorsBefore: before(id, 'sponsor') });
+        await this.setups.record(tx, principal, 'event.people_changed', id, {
+          performers: after(id, 'performer'),
+          performersBefore: before(id, 'performer'),
+          sponsors: after(id, 'sponsor'),
+          sponsorsBefore: before(id, 'sponsor'),
+        });
       }
       return this.setups.find(tx, eventId);
     });
   }
 
   /** Gives all these events the same lists. The first is the one that was addressed: ids belong to its entries, and pictures that nobody speaks of are its pictures. A list left out stays as it is. */
-  async replace(tx: Tx, principal: Principal, eventIds: string[], { performers, sponsors }: Partial<PeopleDto>): Promise<void> {
+  async replace(
+    tx: Tx,
+    principal: Principal,
+    eventIds: string[],
+    { performers, sponsors }: Partial<PeopleDto>,
+  ): Promise<void> {
     if (performers) {
       await this.replaceKind(tx, principal, eventIds, 'performer', performers);
-      await tx.update(events).set({ performerNames: performers.map(({ name }) => name) }).where(inArray(events.id, eventIds));
+      await tx
+        .update(events)
+        .set({ performerNames: performers.map(({ name }) => name) })
+        .where(inArray(events.id, eventIds));
     }
-    if (sponsors) await this.replaceKind(tx, principal, eventIds, 'sponsor', sponsors);
+    if (sponsors) {
+      await this.replaceKind(tx, principal, eventIds, 'sponsor', sponsors);
+    }
   }
 
   /** For new dates, one statement for all of them. Everybody keeps the id, and the names in `events` were copied with the event. */
   async copy(tx: Tx, from: string, to: string[]): Promise<void> {
     // On its own and first: Kataar may be taking a picture down at this moment, and the next statement then sees that it is gone
-    const shown = tx.select({ id: eventPeople.pictureId }).from(eventPeople).where(and(eq(eventPeople.eventId, from), isNotNull(eventPeople.pictureId)));
-    await tx.select({ id: mediaFiles.id }).from(mediaFiles).where(inArray(mediaFiles.id, shown)).orderBy(asc(mediaFiles.id)).for('key share');
+    const shown = tx
+      .select({ id: eventPeople.pictureId })
+      .from(eventPeople)
+      .where(and(eq(eventPeople.eventId, from), isNotNull(eventPeople.pictureId)));
+    await tx
+      .select({ id: mediaFiles.id })
+      .from(mediaFiles)
+      .where(inArray(mediaFiles.id, shown))
+      .orderBy(asc(mediaFiles.id))
+      .for('key share');
     await tx.execute(sql`
       insert into event_people (org_id, event_id, id, kind, position, name, role, picture_id, picture_width, picture_height, link)
       select one.org_id, date.id, one.id, one.kind, one.position, one.name, one.role, one.picture_id, one.picture_width, one.picture_height, one.link
@@ -72,45 +100,105 @@ export class PeopleService {
   }
 
   /** Everybody on an event who has a picture, performers first, in the order of the bill. */
-  async withPicture(tx: Tx, eventId: string): Promise<{ id: string; name: string; pictureId: string }[]> {
+  async withPicture(
+    tx: Tx,
+    eventId: string,
+  ): Promise<{ id: string; name: string; pictureId: string }[]> {
     const { id, name, pictureId, kind, position } = eventPeople;
-    const rows = await tx.select({ id, name, pictureId }).from(eventPeople).where(and(eq(eventPeople.eventId, eventId), isNotNull(pictureId))).orderBy(asc(kind), asc(position));
-    return rows.flatMap((one) => (one.pictureId === null ? [] : [{ ...one, pictureId: one.pictureId }]));
+    const rows = await tx
+      .select({ id, name, pictureId })
+      .from(eventPeople)
+      .where(and(eq(eventPeople.eventId, eventId), isNotNull(pictureId)))
+      .orderBy(asc(kind), asc(position));
+    return rows.flatMap((one) =>
+      one.pictureId === null ? [] : [{ ...one, pictureId: one.pictureId }],
+    );
   }
 
   /** Nobody of this organization shows the picture any more. Answers on which events somebody did. */
   async withoutPicture(tx: Tx, pictureId: string): Promise<string[]> {
-    const rows = await tx.update(eventPeople).set(WITHOUT_PICTURE).where(eq(eventPeople.pictureId, pictureId)).returning({ eventId: eventPeople.eventId });
+    const rows = await tx
+      .update(eventPeople)
+      .set(WITHOUT_PICTURE)
+      .where(eq(eventPeople.pictureId, pictureId))
+      .returning({ eventId: eventPeople.eventId });
     return [...new Set(rows.map(({ eventId }) => eventId))];
   }
 
-  private async replaceKind(tx: Tx, principal: Principal, eventIds: string[], kind: Kind, sent: SponsorDto[]): Promise<void> {
+  private async replaceKind(
+    tx: Tx,
+    principal: Principal,
+    eventIds: string[],
+    kind: Kind,
+    sent: SponsorDto[],
+  ): Promise<void> {
     assertNamesDiffer(sent);
     const { orgId } = principal;
-    const saved = await tx.select().from(eventPeople).where(and(inArray(eventPeople.eventId, eventIds), eq(eventPeople.kind, kind)));
+    const saved = await tx
+      .select()
+      .from(eventPeople)
+      .where(and(inArray(eventPeople.eventId, eventIds), eq(eventPeople.kind, kind)));
     const savedOf = Map.groupBy(saved, ({ eventId }) => eventId);
     const ofFirst = savedOf.get(eventIds[0]!) ?? [];
-    const list = await this.withPictures(tx, withIds(sent, ofFirst, () => randomUUID()), ofFirst);
-    const rows = eventIds.flatMap((eventId) => withIds(list, savedOf.get(eventId) ?? [], ({ id }) => id).map((one, position) => ({ ...one, orgId, eventId, kind, position })));
+    const list = await this.withPictures(
+      tx,
+      withIds(sent, ofFirst, () => randomUUID()),
+      ofFirst,
+    );
+    const rows = eventIds.flatMap((eventId) =>
+      withIds(list, savedOf.get(eventId) ?? [], ({ id }) => id).map((one, position) => ({
+        ...one,
+        orgId,
+        eventId,
+        kind,
+        position,
+      })),
+    );
 
-    const nameNow = new Map(rows.map(({ eventId, id, name }) => [`${eventId} ${id}`, asRead(name)]));
+    const nameNow = new Map(
+      rows.map(({ eventId, id, name }) => [`${eventId} ${id}`, asRead(name)]),
+    );
     const isGone = ({ eventId, id }: Row) => !nameNow.has(`${eventId} ${id}`);
     // Another date gave this entry to somebody else, and now it is given back. Nobody sees that on the page of this date, so what they sent goes
     const nameBefore = new Map(ofFirst.map(({ id, name }) => [id, asRead(name)]));
-    const wasSomebodyElse = ({ eventId, id, name }: Row) => ![nameNow.get(`${eventId} ${id}`), nameBefore.get(id)].includes(asRead(name));
-    for (const [eventId, theirs] of Map.groupBy(saved.filter((one) => isGone(one) || wasSomebodyElse(one)), (one) => one.eventId)) {
+    const wasSomebodyElse = ({ eventId, id, name }: Row) =>
+      ![nameNow.get(`${eventId} ${id}`), nameBefore.get(id)].includes(asRead(name));
+    for (const [eventId, theirs] of Map.groupBy(
+      saved.filter((one) => isGone(one) || wasSomebodyElse(one)),
+      (one) => one.eventId,
+    )) {
       const idsOf = (those: Row[]) => those.map(({ id }) => id);
-      if (kind === 'performer') await this.greetings.leave(tx, principal, eventId, idsOf(theirs));
-      await tx.delete(eventPeople).where(and(eq(eventPeople.eventId, eventId), inArray(eventPeople.id, idsOf(theirs.filter(isGone)))));
+      if (kind === 'performer') {
+        await this.greetings.leave(tx, principal, eventId, idsOf(theirs));
+      }
+      await tx
+        .delete(eventPeople)
+        .where(
+          and(
+            eq(eventPeople.eventId, eventId),
+            inArray(eventPeople.id, idsOf(theirs.filter(isGone))),
+          ),
+        );
     }
     if (rows.length > 0) {
       const { position, name, role, link, pictureId, pictureWidth, pictureHeight } = eventPeople;
-      const set = Object.fromEntries(Object.entries({ position, name, role, link, pictureId, pictureWidth, pictureHeight }).map(([key, column]) => [key, sql`excluded.${sql.identifier(column.name)}`]));
+      const set = Object.fromEntries(
+        Object.entries({ position, name, role, link, pictureId, pictureWidth, pictureHeight }).map(
+          ([key, column]) => [key, sql`excluded.${sql.identifier(column.name)}`],
+        ),
+      );
       // Never deleted and written again: what refers to an entry would go with it
-      await tx.insert(eventPeople).values(rows).onConflictDoUpdate({ target: [eventPeople.eventId, eventPeople.id], set });
+      await tx
+        .insert(eventPeople)
+        .values(rows)
+        .onConflictDoUpdate({ target: [eventPeople.eventId, eventPeople.id], set });
     }
     const shown = new Set(rows.map((one) => one.pictureId));
-    for (const id of new Set(saved.flatMap((one) => one.pictureId ?? []))) if (!shown.has(id)) await this.pictures.letGo(tx, orgId, id);
+    for (const id of new Set(saved.flatMap((one) => one.pictureId ?? []))) {
+      if (!shown.has(id)) {
+        await this.pictures.letGo(tx, orgId, id);
+      }
+    }
   }
 
   /** Each picture is taken once, also one that stays: Kataar may be taking it down at this moment. */
@@ -119,7 +207,14 @@ export class PeopleService {
     const list = entries.map(({ id, name, role, link, pictureId }) => {
       // With the storage off a form sees no pictures. What it sends back is not a wish to take them away
       const isWish = pictureId !== undefined && (pictureId !== null || this.storage.isOn);
-      return { id, name, role: role ?? null, link: link ?? null, isWish, pictureId: isWish ? pictureId : (before.get(id) ?? null) };
+      return {
+        id,
+        name,
+        role: role ?? null,
+        link: link ?? null,
+        isWish,
+        pictureId: isWish ? pictureId : (before.get(id) ?? null),
+      };
     });
     const wishes = new Set(list.flatMap(({ isWish, pictureId }) => (isWish && pictureId) || []));
     const taken = new Map<string, { width: number; height: number }>();
@@ -128,19 +223,33 @@ export class PeopleService {
         taken.set(id, await this.pictures.take(tx, id));
       } catch (error) {
         // Whoever did not speak of it is not refused because it has just been taken down
-        if (wishes.has(id) || !(error instanceof NotFoundException)) throw error;
+        if (wishes.has(id) || !(error instanceof NotFoundException)) {
+          throw error;
+        }
       }
     }
     return list.map(({ isWish: _isWish, pictureId, ...one }) => {
       const size = pictureId === null ? undefined : taken.get(pictureId);
-      return { ...one, pictureId: size ? pictureId : null, pictureWidth: size?.width ?? null, pictureHeight: size?.height ?? null };
+      return {
+        ...one,
+        pictureId: size ? pictureId : null,
+        pictureWidth: size?.width ?? null,
+        pictureHeight: size?.height ?? null,
+      };
     });
   }
 }
 
 /** Who stands on these events at this moment, as Activity keeps it. */
-async function onRecord(tx: Tx, eventIds: string[]) {
+const onRecord = async (tx: Tx, eventIds: string[]) => {
   const { eventId, kind, name, link, pictureId, position } = eventPeople;
-  const rows = await tx.select({ eventId, kind, name, link, pictureId }).from(eventPeople).where(inArray(eventId, eventIds)).orderBy(asc(position));
-  return (id: string, which: Kind) => rows.filter((one) => one.eventId === id && one.kind === which).map((one) => ({ name: one.name, link: one.link, pictureId: one.pictureId }));
-}
+  const rows = await tx
+    .select({ eventId, kind, name, link, pictureId })
+    .from(eventPeople)
+    .where(inArray(eventId, eventIds))
+    .orderBy(asc(position));
+  return (id: string, which: Kind) =>
+    rows
+      .filter((one) => one.eventId === id && one.kind === which)
+      .map((one) => ({ name: one.name, link: one.link, pictureId: one.pictureId }));
+};

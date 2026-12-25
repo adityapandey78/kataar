@@ -8,8 +8,9 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 export const CLIENT_IP_HEADER = 'x-kataar-client-ip';
 
 /** Fastify has already parsed the body, so it is re-serialized for the Web Request the auth library expects. */
-export function toWebRequest(req: FastifyRequest, baseUrl: string): Request {
-  const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && req.body !== undefined && req.body !== null;
+export const toWebRequest = (req: FastifyRequest, baseUrl: string): Request => {
+  const hasBody =
+    req.method !== 'GET' && req.method !== 'HEAD' && req.body !== undefined && req.body !== null;
   const headers = fromNodeHeaders(req.headers);
   headers.set(CLIENT_IP_HEADER, req.ip);
   return new Request(new URL(req.url, baseUrl), {
@@ -17,14 +18,18 @@ export function toWebRequest(req: FastifyRequest, baseUrl: string): Request {
     headers,
     body: hasBody ? JSON.stringify(req.body) : undefined,
   });
-}
+};
 
-export async function sendWebResponse(reply: FastifyReply, response: Response): Promise<void> {
+export const sendWebResponse = async (reply: FastifyReply, response: Response): Promise<void> => {
   reply.status(response.status);
   response.headers.forEach((value, name) => {
-    if (name !== 'set-cookie') reply.header(name, value);
+    if (name !== 'set-cookie') {
+      reply.header(name, value);
+    }
   });
   const cookies = response.headers.getSetCookie();
-  if (cookies.length > 0) reply.header('set-cookie', cookies);
+  if (cookies.length > 0) {
+    reply.header('set-cookie', cookies);
+  }
   await reply.send(response.body ? Buffer.from(await response.arrayBuffer()) : null);
-}
+};

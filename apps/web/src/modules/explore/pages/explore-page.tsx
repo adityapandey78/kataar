@@ -1,6 +1,13 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { type CSSProperties, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import {
+  type CSSProperties,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { isListOfOutings } from '@kataar/shared';
 import { LeadEvent } from '@/common/components/lead-event';
 import { SaveOnPoster } from '@/common/components/save-event';
@@ -26,7 +33,13 @@ import { TitleChoice } from '@/modules/explore/components/title-choice';
 import { TypeWords } from '@/modules/explore/components/type-words';
 import { Yours } from '@/modules/explore/components/yours';
 import { exploreHref, readAddress } from '@/modules/explore/helpers/address';
-import { categoryOfPage, cleared, extras, knownCity, setFilters } from '@/modules/explore/helpers/filters';
+import {
+  categoryOfPage,
+  cleared,
+  extras,
+  knownCity,
+  setFilters,
+} from '@/modules/explore/helpers/filters';
 import { hasFilters, isSmall, viewOf } from '@/modules/explore/helpers/page';
 import { aboutList, countInWords, fewInWords } from '@/modules/explore/helpers/title';
 import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types';
@@ -44,7 +57,7 @@ interface Props {
 }
 
 /** The address is the state: every filter is a visit to another address, answered by the server. */
-export function ExplorePage({ filters: answered, query, results, shelves, error }: Props) {
+export const ExplorePage = ({ filters: answered, query, results, shelves, error }: Props) => {
   const router = useRouter();
   const { viewer } = useViewer();
   const [looking, startLooking] = useTransition();
@@ -52,7 +65,9 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
   const [filters, showFilters] = useOptimistic(answered);
   // An error counts nothing, and the title should not forget what can be chosen
   const [counts, setCounts] = useState(results?.counts ?? null);
-  if (results?.counts && results.counts !== counts) setCounts(results.counts);
+  if (results?.counts && results.counts !== counts) {
+    setCounts(results.counts);
+  }
 
   // Good enough until the server says what time it is
   const [opened] = useState(() => Date.now());
@@ -60,7 +75,9 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
   const loading = !results && !error;
   // Whoever clears the box is about to type something else, also where there is little to search
   const [searches, setSearches] = useState(false);
-  if (answered.q && !searches) setSearches(true);
+  if (answered.q && !searches) {
+    setSearches(true);
+  }
   const small = isSmall(answered, results?.counts ?? null) && !searches;
 
   useEffect(() => rememberExplore(exploreHref(answered)), [answered]);
@@ -69,7 +86,9 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
   const shown = useRef(query);
   useEffect(() => {
     // What was pressed may be gone with the list before, and the keyboard must not go with it
-    if (shown.current !== query && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+    if (shown.current !== query && document.activeElement === document.body) {
+      title.current?.focus({ preventScroll: true });
+    }
     shown.current = query;
   }, [query]);
 
@@ -82,8 +101,11 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
   const follow = (href: string) => {
     const { pathname, searchParams } = new URL(href, window.location.origin);
     const next = readAddress(pathname, Object.fromEntries(searchParams));
-    if (next) go(next);
-    else startLooking(() => router.push(href));
+    if (next) {
+      go(next);
+    } else {
+      startLooking(() => router.push(href));
+    }
   };
   const city = knownCity(filters.city, counts?.cities ?? []);
   const total = results?.counts?.total ?? null;
@@ -95,18 +117,40 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
   const about = aboutList(filters, now, byMonth);
   const category = categoryOfPage(filters);
   const lead = small ? leadOf(results!.events) : undefined;
-  const top = !small && shelves && (shelves.weekend || shelves.picked.length > 0 || shelves.fresh.length > 0) ? shelves : null;
+  const top =
+    !small && shelves && (shelves.weekend || shelves.picked.length > 0 || shelves.fresh.length > 0)
+      ? shelves
+      : null;
 
   return (
     <div className="mx-auto max-w-[84rem] px-5 pt-20 lg:px-10 lg:pt-28">
       {/* The page that brings the events replaces this one, and would close an open list and lose what was typed or pressed */}
       <div inert={loading} className="contents">
         {category && <CategoryDrawing key={category} category={category} waiting={loading} />}
-        <TitleChoice heading={title} filters={filters} city={city} counts={counts} now={now} byMonth={byMonth} onlyCity={small} arriving={loading} onChange={go} />
-        {about && <p className={`mt-4 max-w-2xl text-lg text-mute ${loading ? 'rise' : ''}`} style={{ '--i': 1 } as CSSProperties}>{about}</p>}
+        <TitleChoice
+          heading={title}
+          filters={filters}
+          city={city}
+          counts={counts}
+          now={now}
+          byMonth={byMonth}
+          onlyCity={small}
+          arriving={loading}
+          onChange={go}
+        />
+        {about && (
+          <p
+            className={`mt-4 max-w-2xl text-lg text-mute ${loading ? 'rise' : ''}`}
+            style={{ '--i': 1 } as CSSProperties}
+          >
+            {about}
+          </p>
+        )}
         {isListOfOutings(filters) && (
           <>
-            <p className="mt-1 max-w-2xl text-lg text-mute">Each card says how hard it is. Please believe it.</p>
+            <p className="mt-1 max-w-2xl text-lg text-mute">
+              Each card says how hard it is. Please believe it.
+            </p>
             <LevelButtons filters={filters} onChange={go} />
           </>
         )}
@@ -114,8 +158,20 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
         {!small && (
           <>
             <div className="explore-tools">
-              <SearchBox filters={filters} city={city} onSearch={(q) => go({ ...filters, q })} onFollow={follow} />
-              {hasFilters(filters, counts) && <FilterMenu filters={filters} counts={counts} total={looking ? null : total} onChange={go} />}
+              <SearchBox
+                filters={filters}
+                city={city}
+                onSearch={(q) => go({ ...filters, q })}
+                onFollow={follow}
+              />
+              {hasFilters(filters, counts) && (
+                <FilterMenu
+                  filters={filters}
+                  counts={counts}
+                  total={looking ? null : total}
+                  onChange={go}
+                />
+              )}
             </div>
             <CategoryRow filters={filters} counts={counts} onChange={go} />
           </>
@@ -125,7 +181,11 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
         <output className={small ? 'max-w-2xl text-lg text-mute' : 'figures font-bold'}>
           {loading && <Strokes w="16ch" />}
           {looking && 'Looking'}
-          {!looking && results?.counts && (small && city ? fewInWords(results.counts.total, city, (shelves?.elsewhere.length ?? 0) > 0) : countInWords(results.counts, answered))}
+          {!looking &&
+            results?.counts &&
+            (small && city
+              ? fewInWords(results.counts.total, city, (shelves?.elsewhere.length ?? 0) > 0)
+              : countInWords(results.counts, answered))}
         </output>
         <div inert={loading} className="contents">
           {chips.length > 0 && <SetChips set={chips} onChange={go} />}
@@ -138,7 +198,9 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
       </div>
       {viewer && setFilters(filters).length === 0 && !loading && <Yours />}
       <div className="explore-results" aria-busy={looking} data-looking={looking || undefined}>
-        {error && <LoadError onRetry={() => startLooking(() => router.refresh())}>{error}</LoadError>}
+        {error && (
+          <LoadError onRetry={() => startLooking(() => router.refresh())}>{error}</LoadError>
+        )}
         {loading && <BlankResults view={view} />}
         {lead && (
           <div className="relative mb-12 lg:mt-10 lg:mb-20">
@@ -148,12 +210,34 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
         )}
         {top && <TopShelves filters={answered} shelves={top} />}
         {results?.counts && results.events.length === 0 && (
-          <NothingFound filters={answered} city={knownCity(answered.city, results.counts.cities)} counts={results.counts} now={results.now} onChange={go} />
+          <NothingFound
+            filters={answered}
+            city={knownCity(answered.city, results.counts.cities)}
+            counts={results.counts}
+            now={results.now}
+            onChange={go}
+          />
         )}
         {results && results.events.length > (lead ? 1 : 0) && (
           <section aria-labelledby="events">
-            <h2 id="events" className={top ? 'mt-14 mb-5 text-2xl font-bold tracking-[-0.02em] lg:mt-24 lg:mb-7 lg:text-3xl' : 'sr-only'}>{results.days ? 'Everything, by date' : 'Events'}</h2>
-            <ResultList key={query} view={view} filters={answered} query={query} first={results} without={lead?.id} />
+            <h2
+              id="events"
+              className={
+                top
+                  ? 'mt-14 mb-5 text-2xl font-bold tracking-[-0.02em] lg:mt-24 lg:mb-7 lg:text-3xl'
+                  : 'sr-only'
+              }
+            >
+              {results.days ? 'Everything, by date' : 'Events'}
+            </h2>
+            <ResultList
+              key={query}
+              view={view}
+              filters={answered}
+              query={query}
+              first={results}
+              without={lead?.id}
+            />
           </section>
         )}
         {shelves && <Elsewhere shelves={shelves} />}
@@ -161,4 +245,4 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
       {!loading && <ListFoot />}
     </div>
   );
-}
+};

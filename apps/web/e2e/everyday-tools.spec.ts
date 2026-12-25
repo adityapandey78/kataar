@@ -1,34 +1,66 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json } from '@kataar/shared';
-import { holdSeat, openDashboard, openEventSignedIn, openSeats, refuseOnce, type Show, showNewTicket, showOnSale, signInFromHere, signInWithCode, takeSeats } from '@e2e/support';
+import {
+  holdSeat,
+  openDashboard,
+  openEventSignedIn,
+  openSeats,
+  refuseOnce,
+  type Show,
+  showNewTicket,
+  showOnSale,
+  signInFromHere,
+  signInWithCode,
+  takeSeats,
+} from '@e2e/support';
 import { floorOnly } from '@e2e/venues';
 
 // What a buyer needs besides buying: the calendar, a link for a friend, a list for later, and a word when places come back
 
-const calendarLinks = (page: Page) => ({ own: page.getByRole('link', { name: 'Add to calendar' }), google: page.getByRole('link', { name: 'Google Calendar (new tab)' }) });
+const calendarLinks = (page: Page) => ({
+  own: page.getByRole('link', { name: 'Add to calendar' }),
+  google: page.getByRole('link', { name: 'Google Calendar (new tab)' }),
+});
 
-const club = { sections: [{ name: 'Floor', kind: 'general_admission', priceMinor: 99_900, capacity: 2 }] };
+const club = {
+  sections: [{ name: 'Floor', kind: 'general_admission', priceMinor: 99_900, capacity: 2 }],
+};
 
 /** One free ticket for all dates of a series. Answers with its page. */
-async function passFor({ organizer, slug, eventId }: Show): Promise<string> {
-  const { venueId, ticketTypes } = (await (await organizer.get(`/v1/events/${eventId}`)).json()) as Json<EventSetup>;
+const passFor = async ({ organizer, slug, eventId }: Show): Promise<string> => {
+  const { venueId, ticketTypes } = (await (
+    await organizer.get(`/v1/events/${eventId}`)
+  ).json()) as Json<EventSetup>;
   const made = await organizer.post('/v1/events', {
-    data: { venueId, name: 'Every night', passFor: eventId, startsAt: '2030-01-15T14:30:00.000Z', endsAt: '2030-01-22T18:30:00.000Z', ticketTypes: ticketTypes.map(({ id: _id, ...type }) => type), sectionLimits: [{ sectionId: ticketTypes[0]!.sectionIds[0], places: 40 }] },
+    data: {
+      venueId,
+      name: 'Every night',
+      passFor: eventId,
+      startsAt: '2030-01-15T14:30:00.000Z',
+      endsAt: '2030-01-22T18:30:00.000Z',
+      ticketTypes: ticketTypes.map(({ id: _id, ...type }) => type),
+      sectionLimits: [{ sectionId: ticketTypes[0]!.sectionIds[0], places: 40 }],
+    },
   });
   expect(made.ok(), await made.text()).toBe(true);
   const { id } = (await made.json()) as { id: string };
   expect((await organizer.post(`/v1/events/${id}/publish`)).ok()).toBe(true);
   return `/${slug}/events/${id}`;
-}
+};
 
-async function getFreeTicket(page: Page, show: Show) {
+const getFreeTicket = async (page: Page, show: Show) => {
   await openEventSignedIn(page, show);
   await holdSeat(page, 'A', 1);
   await page.getByRole('button', { name: 'Get tickets' }).click();
-  await expect(page.getByRole('link', { name: 'Show ticket' })).toHaveAttribute('href', /\/tickets\/./);
-}
+  await expect(page.getByRole('link', { name: 'Show ticket' })).toHaveAttribute(
+    'href',
+    /\/tickets\/./,
+  );
+};
 
-test('somebody with a ticket puts the event in their own calendar, from its page and from the ticket', async ({ page }) => {
+test('somebody with a ticket puts the event in their own calendar, from its page and from the ticket', async ({
+  page,
+}) => {
   const show = await showOnSale({ free: true, city: 'Mumbai' });
   await page.goto(show.path);
   await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
@@ -41,25 +73,47 @@ test('somebody with a ticket puts the event in their own calendar, from its page
   await page.goto(show.path);
   await expect(page.getByText('You are going')).toBeVisible();
   await expect(calendarLinks(page).own).toHaveAttribute('href', `${show.path}/calendar.ics`);
-  await expect(calendarLinks(page).google).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\/.*dates=20300115T143000Z%2F20300115T143000Z/);
+  await expect(calendarLinks(page).google).toHaveAttribute(
+    'href',
+    /^https:\/\/calendar\.google\.com\/.*dates=20300115T143000Z%2F20300115T143000Z/,
+  );
 
   const file = await page.request.get(`${show.path}/calendar.ics`);
   expect(file.headers()['content-type']).toBe('text/calendar; charset=utf-8');
   const text = await file.text();
-  for (const line of [`UID:${show.eventId}@kataar`, 'DTSTART:20300115T143000Z', `SUMMARY:${show.name}`, 'LOCATION:Rang Bhavan\\, Mumbai']) expect(text).toContain(`\r\n${line}\r\n`);
-  expect((await page.request.get(`/${show.slug}/events/${crypto.randomUUID()}/calendar.ics`)).status()).toBe(404);
+  for (const line of [
+    `UID:${show.eventId}@kataar`,
+    'DTSTART:20300115T143000Z',
+    `SUMMARY:${show.name}`,
+    'LOCATION:Rang Bhavan\\, Mumbai',
+  ]) {
+    expect(text).toContain(`\r\n${line}\r\n`);
+  }
+  expect(
+    (await page.request.get(`/${show.slug}/events/${crypto.randomUUID()}/calendar.ics`)).status(),
+  ).toBe(404);
 });
 
-test('a calendar is told no end that only a form has filled in, and nothing of a pass for all dates', async ({ page }) => {
+test('a calendar is told no end that only a form has filled in, and nothing of a pass for all dates', async ({
+  page,
+}) => {
   const show = await showOnSale({ free: true, guessedEnd: '2030-01-15T17:30:00.000Z' });
   const text = await (await page.request.get(`${show.path}/calendar.ics`)).text();
   expect(text).toContain('\r\nDTSTART:20300115T143000Z\r\n');
   expect(text).not.toContain('DTEND');
   await getFreeTicket(page, show);
   await page.goto(show.path);
-  await expect(calendarLinks(page).google).toHaveAttribute('href', /dates=20300115T143000Z%2F20300115T143000Z/);
+  await expect(calendarLinks(page).google).toHaveAttribute(
+    'href',
+    /dates=20300115T143000Z%2F20300115T143000Z/,
+  );
 
-  const series = await showOnSale({ venue: floorOnly, floorPlaces: 60, free: true, moreDates: ['2030-01-22T14:30:00.000Z'] });
+  const series = await showOnSale({
+    venue: floorOnly,
+    floorPlaces: 60,
+    free: true,
+    moreDates: ['2030-01-22T14:30:00.000Z'],
+  });
   const pass = await passFor(series);
   expect((await page.request.get(`${pass}/calendar.ics`)).status()).toBe(404);
   await page.goto(pass);
@@ -74,12 +128,22 @@ test('a calendar is told no end that only a form has filled in, and nothing of a
   await expect(calendarLinks(page).own).toHaveCount(0);
 });
 
-test('on a phone an event is sent on with the phone\'s own sheet, and closing that is no failure', async ({ page, isMobile }) => {
+test("on a phone an event is sent on with the phone's own sheet, and closing that is no failure", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(!isMobile, 'with a mouse the link is copied');
-  const show = await showOnSale({ startsAt: '2030-01-15T14:30:00.000Z', moreDates: ['2030-01-22T14:30:00.000Z'] });
+  const show = await showOnSale({
+    startsAt: '2030-01-15T14:30:00.000Z',
+    moreDates: ['2030-01-22T14:30:00.000Z'],
+  });
   await page.addInitScript(() => {
     const shared: unknown[] = [];
-    let answers = [new DOMException('closed', 'AbortError'), undefined, new DOMException('no', 'NotAllowedError')];
+    let answers = [
+      new DOMException('closed', 'AbortError'),
+      undefined,
+      new DOMException('no', 'NotAllowedError'),
+    ];
     Object.assign(window, { shared });
     Object.defineProperty(navigator, 'share', {
       value: (data: unknown) => {
@@ -90,7 +154,12 @@ test('on a phone an event is sent on with the phone\'s own sheet, and closing th
       },
     });
   });
-  const shared = () => page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map(({ url }) => new URL(url).pathname));
+  const shared = () =>
+    page.evaluate(() =>
+      (window as unknown as { shared: { url: string }[] }).shared.map(
+        ({ url }) => new URL(url).pathname,
+      ),
+    );
   await page.goto(show.path);
   const share = page.getByRole('button', { name: `Share ${show.name}` });
   await share.click();
@@ -115,23 +184,40 @@ test('with a mouse the link of an event is copied', async ({ page, context, isMo
   await page.addInitScript(() => {
     const shared: unknown[] = [];
     Object.assign(window, { shared });
-    Object.defineProperty(navigator, 'share', { value: (data: unknown) => Promise.resolve(void shared.push(data)) });
+    Object.defineProperty(navigator, 'share', {
+      value: (data: unknown) => Promise.resolve(void shared.push(data)),
+    });
   });
   const show = await showOnSale();
   await page.goto(show.path);
   await page.getByRole('button', { name: `Copy link: ${show.name}` }).click();
-  await expect(page.getByRole('button', { name: `Copy link: ${show.name}` }).getByText('Copied', { exact: true })).toBeVisible();
-  expect(new URL(await page.evaluate(() => navigator.clipboard.readText())).pathname).toBe(show.path);
-  expect(await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([]);
+  await expect(
+    page
+      .getByRole('button', { name: `Copy link: ${show.name}` })
+      .getByText('Copied', { exact: true }),
+  ).toBeVisible();
+  expect(new URL(await page.evaluate(() => navigator.clipboard.readText())).pathname).toBe(
+    show.path,
+  );
+  expect(await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual(
+    [],
+  );
 });
 
-const saveButton = (page: Page, name: string) => page.getByRole('button', { name: `Save: ${name}`, exact: true });
-const savedButton = (page: Page, name: string) => page.getByRole('button', { name: `Saved: ${name}. Take it off your list`, exact: true });
+const saveButton = (page: Page, name: string) =>
+  page.getByRole('button', { name: `Save: ${name}`, exact: true });
+const savedButton = (page: Page, name: string) =>
+  page.getByRole('button', { name: `Saved: ${name}. Take it off your list`, exact: true });
 /** The buttons change at once. This comes when the API has said yes, so only after it may a test leave the page or end the session. */
 const said = (page: Page, words: string) => expect(page.getByText(words).first()).toBeAttached();
 
-test('pressing Save signed out asks to sign in, saves it then, and My tickets has it until it is taken off', async ({ page }) => {
-  const show = await showOnSale({ startsAt: '2030-01-15T14:30:00.000Z', moreDates: ['2030-01-22T14:30:00.000Z'] });
+test('pressing Save signed out asks to sign in, saves it then, and My tickets has it until it is taken off', async ({
+  page,
+}) => {
+  const show = await showOnSale({
+    startsAt: '2030-01-15T14:30:00.000Z',
+    moreDates: ['2030-01-22T14:30:00.000Z'],
+  });
   await page.goto(show.path);
   // The second date is the one they look at, and the one that is saved
   await page.getByRole('radio', { name: /^Tue 22 Jan/ }).check({ force: true });
@@ -151,7 +237,10 @@ test('pressing Save signed out asks to sign in, saves it then, and My tickets ha
   await page.goto('/tickets');
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
   const saved = page.getByRole('region', { name: 'Saved' });
-  await expect(saved.getByRole('link', { name: new RegExp(show.name) })).toHaveAttribute('href', second);
+  await expect(saved.getByRole('link', { name: new RegExp(show.name) })).toHaveAttribute(
+    'href',
+    second,
+  );
 
   await savedButton(page, show.name).click();
   await expect(saved).toHaveCount(0);
@@ -167,11 +256,17 @@ test('pressing Save signed out asks to sign in, saves it then, and My tickets ha
   await expect(saved).toHaveCount(0);
 });
 
-test('Explore saves an event from its card without opening it, and says so when it did not work', async ({ page }) => {
+test('Explore saves an event from its card without opening it, and says so when it did not work', async ({
+  page,
+}) => {
   const city = `Town ${crypto.randomUUID().slice(0, 8)}`;
   // Explore shows one card for events of the same name, and this test may run more than once
   const [walk, stage] = [`Lantern Walk ${city}`, `Second Stage ${city}`];
-  const show = await showOnSale({ city, name: walk, also: [{ name: stage, startsAt: '2030-02-15T14:30:00.000Z' }] });
+  const show = await showOnSale({
+    city,
+    name: walk,
+    also: [{ name: stage, startsAt: '2030-02-15T14:30:00.000Z' }],
+  });
   await openEventSignedIn(page, show);
   await page.goto(`/explore?${new URLSearchParams({ city })}`);
   const address = page.url();
@@ -192,10 +287,15 @@ test('Explore saves an event from its card without opening it, and says so when 
   await expect(savedButton(page, walk)).toBeVisible();
 });
 
-test('what was pressed signed out is forgotten by going back, so nothing is saved for whoever signs in next', async ({ page }) => {
+test('what was pressed signed out is forgotten by going back, so nothing is saved for whoever signs in next', async ({
+  page,
+}) => {
   const show = await showOnSale();
   const sent: string[] = [];
-  page.on('request', (request) => request.url().includes('/account/saved/') && sent.push(request.url()));
+  page.on(
+    'request',
+    (request) => request.url().includes('/account/saved/') && sent.push(request.url()),
+  );
   await page.goto(show.path);
   await saveButton(page, show.name).click();
   await expect(page.getByRole('textbox', { name: /email/i })).toBeVisible();
@@ -208,7 +308,9 @@ test('what was pressed signed out is forgotten by going back, so nothing is save
   expect(sent).toEqual([]);
 });
 
-test('taking a heart off when the session has ended takes it off after signing in, and does not save it again', async ({ page }) => {
+test('taking a heart off when the session has ended takes it off after signing in, and does not save it again', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await page.goto(show.path);
   const email = await signInFromHere(page);
@@ -222,7 +324,10 @@ test('taking a heart off when the session has ended takes it off after signing i
   await expect(saveButton(page, show.name)).toBeVisible();
 });
 
-test('hearts go when their owner signs out in another tab, and are not shown to the next person', async ({ page, context }) => {
+test('hearts go when their owner signs out in another tab, and are not shown to the next person', async ({
+  page,
+  context,
+}) => {
   const show = await showOnSale();
   await openEventSignedIn(page, show);
   await saveButton(page, show.name).click();
@@ -244,13 +349,19 @@ test('hearts go when their owner signs out in another tab, and are not shown to 
 test('whoever is refused is told why, and sees what was there before', async ({ page }) => {
   const show = await showOnSale({ venue: club });
   await openEventSignedIn(page, show);
-  await refuseOnce(page, '**/v1/account/saved/*', 409, { code: 'wish.too_many', message: 'You have saved 100 events already.' });
+  await refuseOnce(page, '**/v1/account/saved/*', 409, {
+    code: 'wish.too_many',
+    message: 'You have saved 100 events already.',
+  });
   await saveButton(page, show.name).click();
   await expect(page.getByText('You have saved 100 events already.').first()).toBeVisible();
   await expect(saveButton(page, show.name)).toBeVisible();
 
   await sellOut(show);
-  await refuseOnce(page, '**/v1/account/waits/*', 409, { code: 'wait.has_places', message: 'There are places right now.' });
+  await refuseOnce(page, '**/v1/account/waits/*', 409, {
+    code: 'wait.has_places',
+    message: 'There are places right now.',
+  });
   const tell = page.getByRole('button', { name: 'Tell me if tickets come back' });
   await tell.click();
   await expect(page.getByText('There are places right now.').first()).toBeVisible();
@@ -263,10 +374,15 @@ test('whoever is refused is told why, and sees what was there before', async ({ 
   await expect(savedButton(page, show.name)).toBeVisible();
 });
 
-test('taking a heart off with the keyboard leaves it at the top of the page, and nothing is wider than a small phone', async ({ page }) => {
+test('taking a heart off with the keyboard leaves it at the top of the page, and nothing is wider than a small phone', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 740 });
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-  const show = await showOnSale({ venue: club, name: 'An evening of old songs, new songs and everything between them' });
+  const show = await showOnSale({
+    venue: club,
+    name: 'An evening of old songs, new songs and everything between them',
+  });
   await openEventSignedIn(page, show);
   await saveButton(page, show.name).click();
   await expect(savedButton(page, show.name)).toBeVisible();
@@ -286,15 +402,22 @@ test('taking a heart off with the keyboard leaves it at the top of the page, and
 });
 
 /** The organizer holds every place, or so many. Returns how they give them back. */
-async function sellOut({ organizer, slug, eventId }: Show, quantity = 2) {
-  const { sections } = (await (await organizer.get(`/v1/store/${slug}/events/${eventId}`)).json()) as { sections: { id: string }[] };
-  const hold = await organizer.post(`/v1/events/${eventId}/holds`, { data: { generalAdmission: [{ sectionId: sections[0]!.id, quantity }] } });
+const sellOut = async ({ organizer, slug, eventId }: Show, quantity = 2) => {
+  const { sections } = (await (
+    await organizer.get(`/v1/store/${slug}/events/${eventId}`)
+  ).json()) as { sections: { id: string }[] };
+  const hold = await organizer.post(`/v1/events/${eventId}/holds`, {
+    data: { generalAdmission: [{ sectionId: sections[0]!.id, quantity }] },
+  });
   expect(hold.ok()).toBe(true);
   const { id } = (await hold.json()) as { id: string };
   return async () => expect((await organizer.delete(`/v1/holds/${id}`)).ok()).toBe(true);
-}
+};
 
-test('one press on a sold out event has us write when tickets come back, and it stops where it began and in My tickets', async ({ page, browser }) => {
+test('one press on a sold out event has us write when tickets come back, and it stops where it began and in My tickets', async ({
+  page,
+  browser,
+}) => {
   const show = await showOnSale({ venue: club });
   await page.goto(show.path);
   const tell = page.getByRole('button', { name: 'Tell me if tickets come back' });
@@ -328,7 +451,9 @@ test('one press on a sold out event has us write when tickets come back, and it 
   await expect(page.getByRole('heading', { name: 'Sold out' })).toHaveCount(0);
 });
 
-test('somebody who has tickets is told so when they press it signed out, and is not on the list', async ({ page }) => {
+test('somebody who has tickets is told so when they press it signed out, and is not on the list', async ({
+  page,
+}) => {
   const show = await showOnSale({ venue: club, free: true });
   await page.goto(show.path);
   const email = await signInFromHere(page);
@@ -351,15 +476,22 @@ test('somebody who has tickets is told so when they press it signed out, and is 
   await expect(page.getByRole('region', { name: 'We tell you about' })).toHaveCount(0);
 });
 
-test('in a sold out waiting room one press has us write, and before it nobody asks the API', async ({ page }) => {
+test('in a sold out waiting room one press has us write, and before it nobody asks the API', async ({
+  page,
+}) => {
   const show = await showOnSale({ venue: club, waitingRoom: true });
   await sellOut(show);
   const asked: string[] = [];
-  page.on('request', (request) => /\/account\/(wishes|waits)/.test(request.url()) && asked.push(request.method()));
+  page.on(
+    'request',
+    (request) => /\/account\/(wishes|waits)/.test(request.url()) && asked.push(request.method()),
+  );
   await page.goto(show.path);
   await signInFromHere(page);
   await page.getByRole('button', { name: /^Join the / }).click();
-  await expect(page.getByRole('heading', { name: 'Every ticket is taken right now' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Every ticket is taken right now' }),
+  ).toBeVisible();
   const tell = page.getByRole('button', { name: 'Tell me if tickets come back' });
   await expect(tell).toBeVisible();
   expect(asked).toEqual([]);
@@ -382,7 +514,9 @@ test('of several dates, only the sold out one offers to write', async ({ page })
   await expect(page.getByRole('button', { name: /tell/i })).toHaveCount(0);
 });
 
-test('the link in the mail stops it after a press, for whoever is not signed in', async ({ page }) => {
+test('the link in the mail stops it after a press, for whoever is not signed in', async ({
+  page,
+}) => {
   const code = crypto.randomUUID();
   const asked: string[] = [];
   page.on('request', (request) => asked.push(request.url()));
@@ -406,20 +540,25 @@ test('the link in the mail stops it after a press, for whoever is not signed in'
 });
 
 /** Seat A1 and a place on the floor. */
-async function pick(page: Page) {
-  await page.getByRole('group', { name: 'Tickets for Floor' }).getByRole('button', { name: 'One more' }).click();
+const pick = async (page: Page) => {
+  await page
+    .getByRole('group', { name: 'Tickets for Floor' })
+    .getByRole('button', { name: 'One more' })
+    .click();
   await openSeats(page);
   await page.getByRole('gridcell', { name: /^Row A, seat 1\b/ }).click();
-}
+};
 
 /** The same, for somebody who is signed out. */
-async function pickAndHold(page: Page) {
+const pickAndHold = async (page: Page) => {
   await pick(page);
   await expect(page.getByText('You sign in next.')).toBeVisible();
   await page.getByRole('button', { name: 'Hold 2 tickets' }).click();
-}
+};
 
-test('seats and standing places are picked before signing in, and are still picked afterwards', async ({ page }) => {
+test('seats and standing places are picked before signing in, and are still picked afterwards', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await page.goto(show.path);
   await pickAndHold(page);
@@ -436,7 +575,9 @@ test('seats and standing places are picked before signing in, and are still pick
   await page.waitForURL('**/checkout/**');
 });
 
-test('a turn in the waiting room that still runs keeps what was picked, when the session ended and they sign in again', async ({ page }) => {
+test('a turn in the waiting room that still runs keeps what was picked, when the session ended and they sign in again', async ({
+  page,
+}) => {
   const show = await showOnSale({ waitingRoom: true });
   await page.goto(show.path);
   const email = await signInFromHere(page);
@@ -454,7 +595,9 @@ test('a turn in the waiting room that still runs keeps what was picked, when the
   await page.waitForURL('**/checkout/**');
 });
 
-test('going back from signing in, what was picked on another date is there again once that date is looked at', async ({ page }) => {
+test('going back from signing in, what was picked on another date is there again once that date is looked at', async ({
+  page,
+}) => {
   const show = await showOnSale({ venue: club, moreDates: ['2030-01-22T14:30:00.000Z'] });
   const second = page.getByRole('radio', { name: /^Tue 22 Jan/ });
   const count = page.getByRole('button', { name: 'Hold 1 ticket' });
@@ -470,7 +613,9 @@ test('going back from signing in, what was picked on another date is there again
   await expect(count).toBeVisible();
 });
 
-test('a seat that somebody else took while they signed in is named, and the others are still picked', async ({ page }) => {
+test('a seat that somebody else took while they signed in is named, and the others are still picked', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await page.goto(show.path);
   await pickAndHold(page);
@@ -484,7 +629,9 @@ test('a seat that somebody else took while they signed in is named, and the othe
   await page.waitForURL('**/checkout/**');
 });
 
-test('somebody who holds tickets already is told at the seats, once signing in has shown it', async ({ page }) => {
+test('somebody who holds tickets already is told at the seats, once signing in has shown it', async ({
+  page,
+}) => {
   const show = await showOnSale();
   await openEventSignedIn(page, show);
   await holdSeat(page, 'B', 5);
@@ -496,6 +643,10 @@ test('somebody who holds tickets already is told at the seats, once signing in h
   await page.waitForURL(/\/sign-in\?/);
   await page.context().addCookies(cookies);
   await page.goto(`${show.path}#sections`);
-  await expect(page.getByRole('region', { name: 'Places and prices' }).getByText('You already hold tickets here')).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Places and prices' })
+      .getByText('You already hold tickets here'),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: /^Hold / })).toHaveCount(0);
 });

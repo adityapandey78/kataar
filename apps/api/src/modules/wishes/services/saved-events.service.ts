@@ -20,19 +20,41 @@ export class SavedEventsService {
 
   async save(userId: string, eventId: string): Promise<void> {
     const now = this.clock.now();
-    const [event] = await this.tenantDb.asPublic((tx) => tx.select({ isOver: isOver(now) }).from(events).where(eq(events.id, eventId)));
-    if (!event) throw new NotFoundException('Event not found');
-    if (event.isOver) throw new ConflictError('wish.over', 'This event is over, so there is nothing to save it for.');
+    const [event] = await this.tenantDb.asPublic((tx) =>
+      tx
+        .select({ isOver: isOver(now) })
+        .from(events)
+        .where(eq(events.id, eventId)),
+    );
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+    if (event.isOver) {
+      throw new ConflictError(
+        'wish.over',
+        'This event is over, so there is nothing to save it for.',
+      );
+    }
 
     const { saved } = await this.wishes.of(userId);
     const over = saved.length < MAX_SAVED_EVENTS ? [] : await this.wishes.over(saved);
     await this.tenantDb.asBuyer(userId, async (tx) => {
-      await roomForOne(tx, savedEvents, { userId, eventId, most: MAX_SAVED_EVENTS, over, full: `You have saved ${MAX_SAVED_EVENTS} events, which is the most. Take one off your list first.` });
+      await roomForOne(tx, savedEvents, {
+        userId,
+        eventId,
+        most: MAX_SAVED_EVENTS,
+        over,
+        full: `You have saved ${MAX_SAVED_EVENTS} events, which is the most. Take one off your list first.`,
+      });
       await tx.insert(savedEvents).values({ userId, eventId, savedAt: now }).onConflictDoNothing();
     });
   }
 
   async takeOff(userId: string, eventId: string): Promise<void> {
-    await this.tenantDb.asBuyer(userId, (tx) => tx.delete(savedEvents).where(and(eq(savedEvents.userId, userId), eq(savedEvents.eventId, eventId))));
+    await this.tenantDb.asBuyer(userId, (tx) =>
+      tx
+        .delete(savedEvents)
+        .where(and(eq(savedEvents.userId, userId), eq(savedEvents.eventId, eventId))),
+    );
   }
 }

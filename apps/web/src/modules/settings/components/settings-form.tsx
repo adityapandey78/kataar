@@ -16,12 +16,14 @@ interface Props {
 }
 
 /** A panel's fields with one button. */
-export function SettingsForm({ button, says, clear = false, onSave, children }: Props) {
+export const SettingsForm = ({ button, says, clear = false, onSave, children }: Props) => {
   const { busy, error, run } = useAction(explainAuth);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    void run(() => onSave(new FormData(form)), says).then((worked) => worked && clear && form.reset());
+    void run(() => onSave(new FormData(form)), says).then(
+      (worked) => worked && clear && form.reset(),
+    );
   };
   return (
     <form onSubmit={submit} className="grid max-w-md gap-4 pt-3 pb-5">
@@ -32,4 +34,4 @@ export function SettingsForm({ button, says, clear = false, onSave, children }: 
       </Button>
     </form>
   );
-}
+};

@@ -7,18 +7,29 @@ const CROSSING_MS = 900;
  * One slow light for every blank part of the page, whenever each of them came: all of them go by the page's own clock, and each takes its
  * turn by where it stands. Without it they still glow, only all at the same moment.
  */
-export function keepOneLight(): () => void {
+export const keepOneLight = (): (() => void) => {
   const onStart = ({ animationName, target }: AnimationEvent) => {
-    if (animationName === 'light' && target instanceof Element) target.getAnimations().forEach(inStep);
+    if (animationName === 'light' && target instanceof Element) {
+      target.getAnimations().forEach(inStep);
+    }
   };
   document.getAnimations().forEach(inStep);
   document.addEventListener('animationstart', onStart);
   return () => document.removeEventListener('animationstart', onStart);
-}
+};
 
-function inStep(animation: Animation) {
-  if (!(animation instanceof CSSAnimation) || animation.animationName !== 'light' || !(animation.effect instanceof KeyframeEffect)) return;
+const inStep = (animation: Animation) => {
+  if (
+    !(animation instanceof CSSAnimation) ||
+    animation.animationName !== 'light' ||
+    !(animation.effect instanceof KeyframeEffect)
+  ) {
+    return;
+  }
   const place = animation.effect.target?.getBoundingClientRect();
   // A tab that was opened in the background has no width yet, and a time that is no number would break the page
-  if (place && window.innerWidth) animation.startTime = ((place.left + place.top * 0.3) / window.innerWidth) * CROSSING_MS - 2 * PASS_MS;
-}
+  if (place && window.innerWidth) {
+    animation.startTime =
+      ((place.left + place.top * 0.3) / window.innerWidth) * CROSSING_MS - 2 * PASS_MS;
+  }
+};

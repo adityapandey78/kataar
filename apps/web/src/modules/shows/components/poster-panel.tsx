@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** What buyers see first of an event. It can be changed at any time, and no ticket depends on it. */
-export function PosterPanel({ event: { id, name, poster }, mayChange, asked, onSave }: Props) {
+export const PosterPanel = ({ event: { id, name, poster }, mayChange, asked, onSave }: Props) => {
   const [changing, setChanging] = useState(false);
   const [picture, setPicture] = useState(poster);
   const upload = usePictureUpload(setPicture);
@@ -32,8 +32,19 @@ export function PosterPanel({ event: { id, name, poster }, mayChange, asked, onS
 
   if (!changing) {
     return (
-      <Panel title="Poster" aside={mayChange && <ChangeButton ref={opener} what="the poster" onClick={open} />}>
-        {poster ? <p className="border-t border-line pt-4">Your own picture. It also stands on links to this event that people share.</p> : <NothingYet title="Drawn by us">{mayChange && 'With your own picture people see at once what they come for.'}</NothingYet>}
+      <Panel
+        title="Poster"
+        aside={mayChange && <ChangeButton ref={opener} what="the poster" onClick={open} />}
+      >
+        {poster ? (
+          <p className="border-t border-line pt-4">
+            Your own picture. It also stands on links to this event that people share.
+          </p>
+        ) : (
+          <NothingYet title="Drawn by us">
+            {mayChange && 'With your own picture people see at once what they come for.'}
+          </NothingYet>
+        )}
       </Panel>
     );
   }
@@ -50,13 +61,25 @@ export function PosterPanel({ event: { id, name, poster }, mayChange, asked, onS
         className="grid gap-4 border-t border-line pt-4"
         onSubmit={async (submitted) => {
           submitted.preventDefault();
-          if (await run(() => onSave(picture), posterSaved(name))) close();
+          if (await run(() => onSave(picture), posterSaved(name))) {
+            close();
+          }
         }}
       >
-        <PosterField seed={id} name={name} picture={picture} upload={upload} onTakeAway={() => setPicture(null)} />
+        <PosterField
+          seed={id}
+          name={name}
+          picture={picture}
+          upload={upload}
+          onTakeAway={() => setPicture(null)}
+        />
         {error && <Notice tone="failed">{error}</Notice>}
-        <SaveOrCancel busy={busy} disabled={upload.progress !== null || picture?.id === poster?.id} onCancel={close} />
+        <SaveOrCancel
+          busy={busy}
+          disabled={upload.progress !== null || picture?.id === poster?.id}
+          onCancel={close}
+        />
       </form>
     </Panel>
   );
-}
+};

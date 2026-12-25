@@ -33,7 +33,9 @@ export class WebhooksService {
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const endpoints = await tx.select().from(webhookEndpoints).orderBy(asc(webhookEndpoints.id));
       const views: WebhookView[] = [];
-      for (const endpoint of endpoints) views.push(await view(tx, endpoint)); // at most MAX_WEBHOOKS
+      for (const endpoint of endpoints) {
+        views.push(await view(tx, endpoint));
+      } // at most MAX_WEBHOOKS
       return views;
     });
   }
@@ -41,7 +43,10 @@ export class WebhooksService {
   get(principal: Principal, id: string): Promise<WebhookView> {
     assertCan(principal, 'webhook.manage');
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [endpoint] = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, id));
+      const [endpoint] = await tx
+        .select()
+        .from(webhookEndpoints)
+        .where(eq(webhookEndpoints.id, id));
       return view(tx, found(endpoint));
     });
   }
@@ -52,28 +57,71 @@ export class WebhooksService {
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       await oneAtATime(tx, principal.orgId);
       const { existing } = oneRow(await tx.select({ existing: count() }).from(webhookEndpoints));
-      if (existing >= MAX_WEBHOOKS) throw new ConflictError('webhook.too_many', `You can have at most ${MAX_WEBHOOKS} addresses. Remove one first.`);
+      if (existing >= MAX_WEBHOOKS) {
+        throw new ConflictError(
+          'webhook.too_many',
+          `You can have at most ${MAX_WEBHOOKS} addresses. Remove one first.`,
+        );
+      }
       const now = this.clock.now();
-      const endpoint = oneRow(await tx.insert(webhookEndpoints).values({ orgId: principal.orgId, url, events, enabledSince: now, createdAt: now }).returning());
+      const endpoint = oneRow(
+        await tx
+          .insert(webhookEndpoints)
+          .values({ orgId: principal.orgId, url, events, enabledSince: now, createdAt: now })
+          .returning(),
+      );
       await this.record(tx, principal, endpoint, 'webhook.created');
-      return { ...(await view(tx, endpoint)), secret: signingSecret(this.env.WEBHOOK_SIGNING_KEY, endpoint.id) };
+      return {
+        ...(await view(tx, endpoint)),
+        secret: signingSecret(this.env.WEBHOOK_SIGNING_KEY, endpoint.id),
+      };
     });
   }
 
-  update(principal: Principal, id: string, { url, events, enabled }: UpdateWebhookDto): Promise<WebhookView> {
+  update(
+    principal: Principal,
+    id: string,
+    { url, events, enabled }: UpdateWebhookDto,
+  ): Promise<WebhookView> {
     assertCan(principal, 'webhook.manage');
-    if (url !== undefined) assertReachable(url);
+    if (url !== undefined) {
+      assertReachable(url);
+    }
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [locked] = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, id)).for('update');
+      const [locked] = await tx
+        .select()
+        .from(webhookEndpoints)
+        .where(eq(webhookEndpoints.id, id))
+        .for('update');
       const before = found(locked);
       const wasEnabled = before.enabledSince !== null;
-      const after: Endpoint = { ...before, url: url ?? before.url, events: events ?? before.events };
-      if (enabled !== undefined && enabled !== wasEnabled) after.enabledSince = enabled ? this.clock.now() : null;
+      const after: Endpoint = {
+        ...before,
+        url: url ?? before.url,
+        events: events ?? before.events,
+      };
+      if (enabled !== undefined && enabled !== wasEnabled) {
+        after.enabledSince = enabled ? this.clock.now() : null;
+      }
       await tx.update(webhookEndpoints).set(after).where(eq(webhookEndpoints.id, id));
 
-      if (after.url !== before.url || after.events.toSorted().join() !== before.events.toSorted().join()) await this.record(tx, principal, after, 'webhook.updated');
-      if (after.enabledSince !== before.enabledSince) await this.record(tx, principal, after, after.enabledSince ? 'webhook.turned_on' : 'webhook.turned_off');
-      if (after.enabledSince === null) await stopSending(tx, id);
+      if (
+        after.url !== before.url ||
+        after.events.toSorted().join() !== before.events.toSorted().join()
+      ) {
+        await this.record(tx, principal, after, 'webhook.updated');
+      }
+      if (after.enabledSince !== before.enabledSince) {
+        await this.record(
+          tx,
+          principal,
+          after,
+          after.enabledSince ? 'webhook.turned_on' : 'webhook.turned_off',
+        );
+      }
+      if (after.enabledSince === null) {
+        await stopSending(tx, id);
+      }
       return view(tx, after);
     });
   }
@@ -81,39 +129,71 @@ export class WebhooksService {
   remove(principal: Principal, id: string): Promise<void> {
     assertCan(principal, 'webhook.manage');
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      const [removed] = await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.id, id)).returning();
+      const [removed] = await tx
+        .delete(webhookEndpoints)
+        .where(eq(webhookEndpoints.id, id))
+        .returning();
       await this.record(tx, principal, found(removed), 'webhook.removed');
     });
   }
 
-  private record(tx: Tx, principal: Principal, { id, url }: Endpoint, action: AuditAction): Promise<void> {
+  private record(
+    tx: Tx,
+    principal: Principal,
+    { id, url }: Endpoint,
+    action: AuditAction,
+  ): Promise<void> {
     // The host only: the rest of an address may hold a token
-    return this.audit.record(tx, principal.orgId, { actor: auditActorFor(principal), action, target: { type: 'webhook', id }, metadata: { host: new URL(url).host } });
+    return this.audit.record(tx, principal.orgId, {
+      actor: auditActorFor(principal),
+      action,
+      target: { type: 'webhook', id },
+      metadata: { host: new URL(url).host },
+    });
   }
 }
 
 /** An address that is off gets nothing, not even what was still waiting. */
-async function stopSending(tx: Tx, endpointId: string): Promise<void> {
-  await tx.update(webhookDeliveries).set({ state: 'failed' }).where(and(eq(webhookDeliveries.endpointId, endpointId), eq(webhookDeliveries.state, 'waiting')));
+const stopSending = async (tx: Tx, endpointId: string): Promise<void> => {
+  await tx
+    .update(webhookDeliveries)
+    .set({ state: 'failed' })
+    .where(
+      and(eq(webhookDeliveries.endpointId, endpointId), eq(webhookDeliveries.state, 'waiting')),
+    );
   await tx.delete(webhookQueue).where(eq(webhookQueue.endpointId, endpointId));
-}
+};
 
-async function view(tx: Tx, { id, url, events, enabledSince, createdAt }: Endpoint): Promise<WebhookView> {
+const view = async (
+  tx: Tx,
+  { id, url, events, enabledSince, createdAt }: Endpoint,
+): Promise<WebhookView> => {
   const [last] = await tx
     .select({ state: webhookDeliveries.state, triedAt: webhookDeliveries.triedAt })
     .from(webhookDeliveries)
     .where(and(eq(webhookDeliveries.endpointId, id), isNotNull(webhookDeliveries.triedAt)))
     .orderBy(desc(webhookDeliveries.id))
     .limit(1);
-  return { id, url, events, enabled: enabledSince !== null, createdAt, lastDelivery: last?.triedAt ? { state: last.state, triedAt: last.triedAt } : null };
-}
+  return {
+    id,
+    url,
+    events,
+    enabled: enabledSince !== null,
+    createdAt,
+    lastDelivery: last?.triedAt ? { state: last.state, triedAt: last.triedAt } : null,
+  };
+};
 
-function found(endpoint: Endpoint | undefined): Endpoint {
-  if (!endpoint) throw new NotFoundException('Webhook address not found');
+const found = (endpoint: Endpoint | undefined): Endpoint => {
+  if (!endpoint) {
+    throw new NotFoundException('Webhook address not found');
+  }
   return endpoint;
-}
+};
 
-function assertReachable(url: string): void {
+const assertReachable = (url: string): void => {
   const problem = addressProblem(url);
-  if (problem) throw new DomainError('webhook.address_refused', problem);
-}
+  if (problem) {
+    throw new DomainError('webhook.address_refused', problem);
+  }
+};

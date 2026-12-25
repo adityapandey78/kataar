@@ -9,27 +9,29 @@ export interface KeptPlace extends RoomPlace {
 
 const keyOf = (eventId: string) => `kataar:place:${eventId}`;
 
-export function keepPlace(eventId: string, email: string, place: KeptPlace): void {
+export const keepPlace = (eventId: string, email: string, place: KeptPlace): void => {
   try {
     localStorage.setItem(keyOf(eventId), JSON.stringify({ ...place, email }));
   } catch {
     // Storage may be switched off. Joining again gives the same place.
   }
-}
+};
 
-export function keptPlace(eventId: string, email: string): KeptPlace | null {
+export const keptPlace = (eventId: string, email: string): KeptPlace | null => {
   try {
-    const { email: owner, ...place } = JSON.parse(localStorage.getItem(keyOf(eventId)) ?? '{}') as KeptPlace & { email?: string };
+    const { email: owner, ...place } = JSON.parse(
+      localStorage.getItem(keyOf(eventId)) ?? '{}',
+    ) as KeptPlace & { email?: string };
     return owner === email ? place : null;
   } catch {
     return null;
   }
-}
+};
 
-export function forgetPlace(eventId: string): void {
+export const forgetPlace = (eventId: string): void => {
   try {
     localStorage.removeItem(keyOf(eventId));
   } catch {
     // Then there was none
   }
-}
+};

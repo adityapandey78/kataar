@@ -2,7 +2,16 @@
 export const MAIL_KINDS = {
   /** `SUPPORT_EMAIL`. */
   kataar: ['kataar.store_waiting', 'kataar.store_changed', 'kataar.report'],
-  owners: ['store.checking', 'store.approved', 'store.not_yet', 'event.taken_off', 'event.back_on', 'event.stopped', 'event.open_again', 'event.moved'],
+  owners: [
+    'store.checking',
+    'store.approved',
+    'store.not_yet',
+    'event.taken_off',
+    'event.back_on',
+    'event.stopped',
+    'event.open_again',
+    'event.moved',
+  ],
   /** One mail for each person. */
   holder: ['holder.stopped', 'holder.goes_ahead', 'holder.moved', 'holder.date_cancelled'],
   /** One mail for each person who wants to hear that places are back. */

@@ -12,13 +12,20 @@ export interface Period extends DayRange {
 /** The answer remembers what was asked, so old figures never stand under new dates. */
 export const reportQuestion = (asked: Period) => ({
   key: ['report', asked],
-  ask: async () => ({ asked, report: await api<Report>('GET', `/v1/reports/sales?${query({ ...asked })}`) }),
+  ask: async () => ({
+    asked,
+    report: await api<Report>('GET', `/v1/reports/sales?${query({ ...asked })}`),
+  }),
 });
 
 /** Whole before it is saved, so a file that breaks off is an error and not half a list. */
-export async function downloadOrders(asked: Period): Promise<void> {
-  const response = await fetch(`${apiUrl}/v1/reports/orders.csv?${query({ ...asked })}`, { credentials: 'include' });
-  if (!response.ok) throw refusal(response.status, await response.json().catch(() => null), false);
+export const downloadOrders = async (asked: Period): Promise<void> => {
+  const response = await fetch(`${apiUrl}/v1/reports/orders.csv?${query({ ...asked })}`, {
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    throw refusal(response.status, await response.json().catch(() => null), false);
+  }
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
@@ -26,4 +33,4 @@ export async function downloadOrders(asked: Period): Promise<void> {
   link.click();
   // Some browsers read it only after the click is over
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+};

@@ -35,11 +35,13 @@ const TOO_OLD_MS = 10_000;
 const FAILED_SECONDS = 15;
 const MORE_WORDS = 6;
 /** How long the words stay: six seconds for six words, two more for each six after them, and four more when there is something to press. */
-export function secondsFor({ tone, words, way }: Pick<Toast, 'tone' | 'words' | 'way'>): number {
-  if (tone === 'failed') return FAILED_SECONDS;
+export const secondsFor = ({ tone, words, way }: Pick<Toast, 'tone' | 'words' | 'way'>): number => {
+  if (tone === 'failed') {
+    return FAILED_SECONDS;
+  }
   const more = Math.ceil(words.trim().split(/\s+/).length / MORE_WORDS) - 1;
   return 6 + Math.min(more, 2) * 2 + (way ? 4 : 0);
-}
+};
 
 let toasts: readonly Toast[] = [];
 let last = 0;
@@ -47,28 +49,39 @@ const listeners = new Set<() => void>();
 
 const change = (next: readonly Toast[]) => {
   toasts = next;
-  for (const tell of listeners) tell();
+  for (const tell of listeners) {
+    tell();
+  }
 };
 
-export const toast = (words: string, options: Omit<Message, 'words'> = {}) => void put('done', { words, ...options });
+export const toast = (words: string, options: Omit<Message, 'words'> = {}) =>
+  void put('done', { words, ...options });
 /** Leaves its stub behind until it is closed. */
-export const toastFailed = (words: string, options: Omit<Message, 'words'> = {}) => void put('failed', { words, ...options });
+export const toastFailed = (words: string, options: Omit<Message, 'words'> = {}) =>
+  void put('failed', { words, ...options });
 
 /** The newest lies on top, because it answers the last press. A failed one under it comes back afterwards; one that said "done" has been seen. */
-function put(tone: Toast['tone'], message: Message, on = toasts.find(({ words }) => words === message.words)): Toast {
+const put = (
+  tone: Toast['tone'],
+  message: Message,
+  on = toasts.find(({ words }) => words === message.words),
+): Toast => {
   const slip = { ...message, tone, id: on?.id ?? ++last, turn: (on?.turn ?? 0) + 1 };
   const waiting = toasts.filter((one) => one.id !== slip.id && one.tone !== 'done');
   change([slip, ...waiting].slice(0, MOST));
   return slip;
-}
+};
 
 /** Not when it was written on meanwhile: Undo pressed while it was leaving counts. */
-export const dismiss = ({ id, turn }: Toast) => change(toasts.filter((one) => one.id !== id || one.turn !== turn));
+export const dismiss = ({ id, turn }: Toast) =>
+  change(toasts.filter((one) => one.id !== id || one.turn !== turn));
 
 /** Its time is over. */
-export const putAway = ({ id, turn }: Toast) => change(toasts.map((one) => (one.id === id && one.turn === turn ? { ...one, away: true } : one)));
+export const putAway = ({ id, turn }: Toast) =>
+  change(toasts.map((one) => (one.id === id && one.turn === turn ? { ...one, away: true } : one)));
 /** Every one that was put away comes back, with its full time. */
-export const bringBack = () => change(toasts.map((one) => (one.away ? { ...one, away: false, turn: one.turn + 1 } : one)));
+export const bringBack = () =>
+  change(toasts.map((one) => (one.away ? { ...one, away: false, turn: one.turn + 1 } : one)));
 
 /** What it said is no longer true. */
 export const withdraw = (about: object) => change(toasts.filter((one) => one.about !== about));
@@ -86,7 +99,12 @@ interface Undo {
 }
 
 /** Only where the API can really put it back, and where the page offers the same. The slip itself says how it goes, so a second press finds no button. */
-export const undo = ({ words = 'Undo', meanwhile, run, refused }: Undo): NonNullable<Toast['way']> => ({
+export const undo = ({
+  words = 'Undo',
+  meanwhile,
+  run,
+  refused,
+}: Undo): NonNullable<Toast['way']> => ({
   words,
   go: async (slip) => {
     const busy = put('busy', { words: meanwhile }, slip);
@@ -98,33 +116,41 @@ export const undo = ({ words = 'Undo', meanwhile, run, refused }: Undo): NonNull
 });
 
 /** Signing in and out load the page afresh, where nothing here survives. What was just said goes on there. */
-export function handOver(): void {
+export const handOver = (): void => {
   // One with something to press would come back without it, and still speak of it
   const said = toasts.find(({ tone, way }) => tone === 'done' && !way);
-  if (!said) return;
+  if (!said) {
+    return;
+  }
   try {
     const { words, spoken, mark, since = Date.now() } = said;
     sessionStorage.setItem(HANDED_OVER, JSON.stringify({ words, spoken, mark, since }));
   } catch {
     // Storage is switched off. The page itself shows what is true
   }
-}
+};
 
-export function takeHandedOver(): void {
+export const takeHandedOver = (): void => {
   try {
     const kept = sessionStorage.getItem(HANDED_OVER);
-    if (!kept) return;
+    if (!kept) {
+      return;
+    }
     sessionStorage.removeItem(HANDED_OVER);
-    const { words, ...rest } = JSON.parse(kept) as Pick<Toast, 'words' | 'spoken' | 'mark'> & { since: number };
-    if (Date.now() - rest.since < TOO_OLD_MS) toast(words, rest);
+    const { words, ...rest } = JSON.parse(kept) as Pick<Toast, 'words' | 'spoken' | 'mark'> & {
+      since: number;
+    };
+    if (Date.now() - rest.since < TOO_OLD_MS) {
+      toast(words, rest);
+    }
   } catch {
     // As above
   }
-}
+};
 
 /** For `useSyncExternalStore`. */
 export const allToasts = () => toasts;
-export function onToasts(tell: () => void): () => void {
+export const onToasts = (tell: () => void): (() => void) => {
   listeners.add(tell);
   return () => listeners.delete(tell);
-}
+};

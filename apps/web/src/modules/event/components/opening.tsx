@@ -4,7 +4,10 @@ import { nextTicketsWords, opensInWords } from '@/modules/event/helpers/batches'
 import type { EventScreenProps } from '@/modules/event/types';
 import { BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
 
-type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'error'> & {
+type Props = Pick<
+  EventScreenProps,
+  'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'error'
+> & {
   soldOut: boolean;
   /** Something is chosen, so the way to the seats is known. */
   choosing: boolean;
@@ -12,11 +15,20 @@ type Props = Pick<EventScreenProps, 'event' | 'opensAt' | 'now' | 'signedOut' | 
 };
 
 /** Before sales open, for an event without a waiting room. It stays in its place afterwards, so that the seats do not move just when people reach for them. */
-export function Opening({ event, error, ...rest }: Props) {
+export const Opening = ({ event, error, ...rest }: Props) => {
   return <Moment seed={event.id} error={error} {...momentOf({ event, ...rest })} />;
-}
+};
 
-function momentOf({ event, opensAt, now, signedOut, signInHref, soldOut, choosing, onLook }: Omit<Props, 'error'>): MomentProps {
+const momentOf = ({
+  event,
+  opensAt,
+  now,
+  signedOut,
+  signInHref,
+  soldOut,
+  choosing,
+  onLook,
+}: Omit<Props, 'error'>): MomentProps => {
   if (opensAt !== null) {
     return {
       title: opensInWords(event, opensAt),
@@ -51,9 +63,13 @@ function momentOf({ event, opensAt, now, signedOut, signInHref, soldOut, choosin
     words: 'A place is yours once you hold it. Then you have time to pay.',
     news: 'Sales are open. You can choose your place now.',
     action: (
-      <Button tone="rani" onClick={onLook} className={`max-lg:w-full ${choosing ? 'invisible' : ''}`}>
+      <Button
+        tone="rani"
+        onClick={onLook}
+        className={`max-lg:w-full ${choosing ? 'invisible' : ''}`}
+      >
         Choose your place
       </Button>
     ),
   };
-}
+};

@@ -2,7 +2,12 @@ import { MAX_SUGGESTED_TYPE } from '@kataar/shared';
 import { Choice } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import type { Errors, TypeForm } from '@/modules/shows/helpers/event-form';
-import { choiceLabel, SOMETHING_ELSE, type TypeChoice, typesFor } from '@/modules/shows/helpers/type-choice';
+import {
+  choiceLabel,
+  SOMETHING_ELSE,
+  type TypeChoice,
+  typesFor,
+} from '@/modules/shows/helpers/type-choice';
 
 interface Props {
   form: TypeForm;

@@ -29,11 +29,11 @@ const ACCOUNT_PAGE = '/dashboard/money/payouts/account';
 
 const COLUMNS = 'grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-2';
 
-export function PayoutsPage() {
+export const PayoutsPage = () => {
   return useAccount().can('payout.read') ? <Overview /> : <NoAccess to="payouts" />;
-}
+};
 
-function Overview() {
+const Overview = () => {
   const mayManage = useAccount().can('payout_account.manage');
   const { data, error, reload } = useAnswer(payoutsQuestion);
   return (
@@ -67,8 +67,20 @@ function Overview() {
               {data.elsewhere.length > 0 && <Elsewhere amounts={data.elsewhere} />}
             </div>
             <div className="grid min-w-0 gap-14">
-              <Panel title="Payouts" help={<Help about="a payout">One transfer from Kataar to your bank, made in the morning, for every event whose money is ready.</Help>}>
-                {data.payouts.length > 0 ? <PayoutRows payouts={data.payouts} /> : <NothingYet title="No payouts yet" />}
+              <Panel
+                title="Payouts"
+                help={
+                  <Help about="a payout">
+                    One transfer from Kataar to your bank, made in the morning, for every event
+                    whose money is ready.
+                  </Help>
+                }
+              >
+                {data.payouts.length > 0 ? (
+                  <PayoutRows payouts={data.payouts} />
+                ) : (
+                  <NothingYet title="No payouts yet" />
+                )}
               </Panel>
               {data.account && <BankAccount account={data.account} mayManage={mayManage} />}
             </div>
@@ -77,29 +89,53 @@ function Overview() {
       )}
     </Page>
   );
-}
+};
 
 /** What the page for the bank account says when it sends someone back here. */
-function Saved({ account, now }: { account: Account | null; now: string }) {
+const Saved = ({ account, now }: { account: Account | null; now: string }) => {
   const saved = useSearchParams().get('saved');
-  if (!account || !saved || !isCooling(account, now)) return null;
+  if (!account || !saved || !isCooling(account, now)) {
+    return null;
+  }
   const { title, text } = savedWords(account, saved === 'new');
   return (
     <Notice title={title} mark="money">
       {text}
     </Notice>
   );
-}
+};
 
-function NeedsYou({ view: { account, ...view }, mayManage }: { view: Payouts; mayManage: boolean }) {
+const NeedsYou = ({
+  view: { account, ...view },
+  mayManage,
+}: {
+  view: Payouts;
+  mayManage: boolean;
+}) => {
   const { active } = useAccount();
   const { amountMinor } = outlook({ account, ...view });
-  if (!account) return <Notice tone="careful" {...noAccountYet(amountMinor, active.name, mayManage)} action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Set up payouts</ButtonLink>} />;
-  if (account.status !== 'needs_attention') return null;
-  return <Notice tone="failed" {...accountRefused(amountMinor, active.name, mayManage)} action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Check details</ButtonLink>} />;
-}
+  if (!account) {
+    return (
+      <Notice
+        tone="careful"
+        {...noAccountYet(amountMinor, active.name, mayManage)}
+        action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Set up payouts</ButtonLink>}
+      />
+    );
+  }
+  if (account.status !== 'needs_attention') {
+    return null;
+  }
+  return (
+    <Notice
+      tone="failed"
+      {...accountRefused(amountMinor, active.name, mayManage)}
+      action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Check details</ButtonLink>}
+    />
+  );
+};
 
-function NotPaidYet({ view }: { view: Payouts }) {
+const NotPaidYet = ({ view }: { view: Payouts }) => {
   if (view.upcoming.length === 0 && view.payouts.length === 0) {
     return (
       <Empty line="none" title="Nothing to pay out yet">
@@ -119,10 +155,17 @@ function NotPaidYet({ view }: { view: Payouts }) {
           <ul className="divide-y divide-line border-y border-line">
             {view.upcoming.map(({ event, amountMinor: owed, payableAt, stopped }) => (
               <li key={event.id}>
-                <Link href={`/dashboard/shows/${event.id}`} className="row-link flex items-baseline justify-between gap-5 py-3.5">
+                <Link
+                  href={`/dashboard/shows/${event.id}`}
+                  className="row-link flex items-baseline justify-between gap-5 py-3.5"
+                >
                   <span className="min-w-0">
-                    <span className="block text-[1.0625rem] font-bold break-words">{event.name}</span>
-                    <span className="text-mute">{whenPaid(payableAt, mayLeave(stopped, owed), view.now)}</span>
+                    <span className="block text-[1.0625rem] font-bold break-words">
+                      {event.name}
+                    </span>
+                    <span className="text-mute">
+                      {whenPaid(payableAt, mayLeave(stopped, owed), view.now)}
+                    </span>
                   </span>
                   <span className="figures shrink-0 text-right font-bold">
                     {formatMoney(owed, PAYOUT_CURRENCY)}
@@ -133,21 +176,26 @@ function NotPaidYet({ view }: { view: Payouts }) {
             ))}
           </ul>
           <p className="mt-4 text-[0.9375rem] leading-snug text-mute">
-            Money for an event can leave {PAYOUT_DELAY_DAYS} days after it ends. Everything that is due goes in one transfer a day. Refunds given after that are taken from the next payout. Less than {formatMoney(MIN_PAYOUT_MINOR, PAYOUT_CURRENCY)}{' '}
-            waits for the next event.
+            Money for an event can leave {PAYOUT_DELAY_DAYS} days after it ends. Everything that is
+            due goes in one transfer a day. Refunds given after that are taken from the next payout.
+            Less than {formatMoney(MIN_PAYOUT_MINOR, PAYOUT_CURRENCY)} waits for the next event.
           </p>
         </Panel>
       )}
     </div>
   );
-}
+};
 
-function whenPaid(payableAt: string, may: boolean, now: string): string {
-  if (!may) return 'Waits until Kataar has settled something with this event';
-  return payableAt > now ? `Can leave from ${payoutDay(payableAt)}` : `Due since ${payoutDay(payableAt)}`;
-}
+const whenPaid = (payableAt: string, may: boolean, now: string): string => {
+  if (!may) {
+    return 'Waits until Kataar has settled something with this event';
+  }
+  return payableAt > now
+    ? `Can leave from ${payoutDay(payableAt)}`
+    : `Due since ${payoutDay(payableAt)}`;
+};
 
-function Elsewhere({ amounts }: { amounts: Payouts['elsewhere'] }) {
+const Elsewhere = ({ amounts }: { amounts: Payouts['elsewhere'] }) => {
   return (
     <Panel title="Not part of automatic payouts">
       <div className="border-t border-line pt-4">
@@ -156,29 +204,45 @@ function Elsewhere({ amounts }: { amounts: Payouts['elsewhere'] }) {
             {formatMoney(amountMinor, currency)}
           </p>
         ))}
-        <p className="mt-2 text-mute">This is yours, but it was taken through Stripe or in another currency. Automatic payouts cover only rupees taken through Razorpay.</p>
+        <p className="mt-2 text-mute">
+          This is yours, but it was taken through Stripe or in another currency. Automatic payouts
+          cover only rupees taken through Razorpay.
+        </p>
       </div>
     </Panel>
   );
-}
+};
 
 const ACCOUNT_STATE: Readonly<Record<Account['status'], string>> = {
-  checking: 'Razorpay is checking these details. We ask once a day, and cannot say how long it takes.',
+  checking:
+    'Razorpay is checking these details. We ask once a day, and cannot say how long it takes.',
   active: 'Ready for payouts',
   needs_attention: 'Needs correct details',
 };
 
-function BankAccount({ account: { holderName, accountLast4, status }, mayManage }: { account: Account; mayManage: boolean }) {
+const BankAccount = ({
+  account: { holderName, accountLast4, status },
+  mayManage,
+}: {
+  account: Account;
+  mayManage: boolean;
+}) => {
   return (
     <Panel title="Bank account">
       <Rows>
-        <Row title={`${holderName}, account ending ${accountLast4}`} detail={ACCOUNT_STATE[status]} action={mayManage && (
+        <Row
+          title={`${holderName}, account ending ${accountLast4}`}
+          detail={ACCOUNT_STATE[status]}
+          action={
+            mayManage && (
               <ActionLink href={ACCOUNT_PAGE}>
                 <Edit />
                 Change bank account
               </ActionLink>
-            )} />
+            )
+          }
+        />
       </Rows>
     </Panel>
   );
-}
+};

@@ -3,6 +3,8 @@ import { TeamPage } from '@/modules/team/pages/team-page';
 
 export const metadata: Metadata = { title: 'Team' };
 
-export default function Page() {
+const Page = () => {
   return <TeamPage />;
-}
+};
+
+export default Page;

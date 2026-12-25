@@ -1,4 +1,13 @@
-import { Controller, Get, Header, Logger, Param, Req, Res, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Logger,
+  Param,
+  Req,
+  Res,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { describeError } from '@/common/errors/describe-error.js';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
@@ -37,7 +46,11 @@ export class RealtimeController {
     @Param('eventId', UuidPipe) eventId: string,
     @Param('sectionId', UuidPipe) sectionId: string,
   ) {
-    return this.inventory.sectionSeatIds(await this.stores.orgOfEvent(slug, eventId), eventId, sectionId);
+    return this.inventory.sectionSeatIds(
+      await this.stores.orgOfEvent(slug, eventId),
+      eventId,
+      sectionId,
+    );
   }
 
   /** Server-sent events: one `snapshot`, then a `delta` whenever something changes. */
@@ -48,7 +61,9 @@ export class RealtimeController {
     @Req() request: FastifyRequest,
     @Res() reply: FastifyReply,
   ): Promise<void> {
-    if (this.live.viewerCount >= MAX_VIEWERS) throw new ServiceUnavailableException('Too many viewers here; try again');
+    if (this.live.viewerCount >= MAX_VIEWERS) {
+      throw new ServiceUnavailableException('Too many viewers here; try again');
+    }
     const orgId = await this.stores.orgOfEvent(slug, eventId);
     try {
       await this.live.prepare(orgId, eventId);
@@ -56,7 +71,9 @@ export class RealtimeController {
       this.logger.warn(describeError(error));
       throw new ServiceUnavailableException('Live availability is not ready; try again');
     }
-    if (request.raw.destroyed) return; // left while waiting
+    if (request.raw.destroyed) {
+      return;
+    } // left while waiting
 
     // From here the response is written directly. Headers set so far (CORS) are kept.
     reply.hijack();

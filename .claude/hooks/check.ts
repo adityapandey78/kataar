@@ -10,12 +10,14 @@ const event = JSON.parse(readFileSync(0, 'utf8')) as { stop_hook_active?: boolea
 const commands = commandsFor(process.argv[2]);
 for (const command of commands) {
   const { status, stdout, stderr } = spawnSync(command, { shell: true, encoding: 'utf8' });
-  if (status === 0) continue;
+  if (status === 0) {
+    continue;
+  }
   process.stderr.write(`${command} failed:\n${`${stdout}${stderr}`.slice(-4000)}`);
   process.exit(2);
 }
 
-function commandsFor(moment: string | undefined): string[] {
+const commandsFor = (moment: string | undefined): string[] => {
   switch (moment) {
     case 'edit':
       return ['node scripts/check-boundaries.ts'];
@@ -27,4 +29,4 @@ function commandsFor(moment: string | undefined): string[] {
     default:
       throw new Error('Usage: check.ts edit|stop');
   }
-}
+};

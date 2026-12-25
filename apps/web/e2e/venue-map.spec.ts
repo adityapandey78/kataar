@@ -7,20 +7,20 @@ const map = (page: Page) => page.getByRole('img', { name: /Map of the venue/ });
 const cursor = (page: Page) => map(page).evaluate((element) => getComputedStyle(element).cursor);
 
 /** Clicks a point of the map, given as shares of its width and height. */
-async function tapBetween(page: Page, x: number, y: number) {
+const tapBetween = async (page: Page, x: number, y: number) => {
   const box = (await map(page).boundingBox())!;
   await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-}
+};
 
 /** Waits until two pictures of the map in a row are the same. */
-async function standsStill(page: Page) {
+const standsStill = async (page: Page) => {
   let last: Buffer = Buffer.alloc(0);
   await expect(async () => {
     const before = last;
     last = await map(page).screenshot();
     expect(last.equals(before)).toBe(true);
   }).toPass({ intervals: [100] });
-}
+};
 
 test('a seat picked on the map can be held', async ({ page }) => {
   const show = await showOnSale({ venue: theatreWithMap });
@@ -36,7 +36,9 @@ test('a seat picked on the map can be held', async ({ page }) => {
   await tapBetween(page, 0.52, 0.82); // front rows, just right of the aisle: goes closer first when seats are small
   const hold = page.getByRole('button', { name: 'Hold 1 ticket' });
   await expect(async () => {
-    if (!(await hold.isVisible())) await tapBetween(page, 0.52, 0.5);
+    if (!(await hold.isVisible())) {
+      await tapBetween(page, 0.52, 0.5);
+    }
     await expect(hold).toBeVisible({ timeout: 1_000 });
   }).toPass();
   await expect(page.getByText(/^Stalls [AB]\d+$/)).toBeVisible();
@@ -67,7 +69,9 @@ test('a venue without positions sells from the list alone', async ({ page }) => 
   await expect(map(page)).toHaveCount(0);
 });
 
-test('a seat is picked with a finger before signing in, and stays picked after the finger lifts', async ({ page }, { project }) => {
+test('a seat is picked with a finger before signing in, and stays picked after the finger lifts', async ({
+  page,
+}, { project }) => {
   test.skip(project.name !== 'phone', 'needs a touch screen');
   const show = await showOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
@@ -82,7 +86,9 @@ test('a seat is picked with a finger before signing in, and stays picked after t
   await expect(page.getByText('Stalls A6', { exact: true })).toBeVisible();
 });
 
-test('two fingers zoom the map, one finger scrolls the page past it', async ({ page }, { project }) => {
+test('two fingers zoom the map, one finger scrolls the page past it', async ({ page }, {
+  project,
+}) => {
   test.skip(project.name !== 'phone', 'needs a touch screen');
   const show = await showOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
@@ -95,7 +101,12 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   };
   const swipeUp = async () => {
     const { x, y } = await centre();
-    await moveFingers(page, [[{ x, y }, { x, y: y - 150 }]]);
+    await moveFingers(page, [
+      [
+        { x, y },
+        { x, y: y - 150 },
+      ],
+    ]);
   };
   const scrolled = () => page.evaluate(() => window.scrollY);
 
@@ -106,8 +117,14 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   await map(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const { x, y } = await centre();
   await moveFingers(page, [
-    [{ x: x - 40, y }, { x: x - 100, y }],
-    [{ x: x + 40, y }, { x: x + 100, y }],
+    [
+      { x: x - 40, y },
+      { x: x - 100, y },
+    ],
+    [
+      { x: x + 40, y },
+      { x: x + 100, y },
+    ],
   ]);
   await expect(page.getByRole('button', { name: 'Whole venue' })).toBeVisible();
   expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1); // the map zoomed, not the page
@@ -120,7 +137,9 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
 });
 
 /** Opens a theatre's map and returns how it looks once it has settled. */
-async function openMap(page: Page): Promise<{ show: Show; looksAs(picture: Buffer): Promise<boolean>; picture: Buffer }> {
+const openMap = async (
+  page: Page,
+): Promise<{ show: Show; looksAs(picture: Buffer): Promise<boolean>; picture: Buffer }> => {
   const show = await showOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
   await map(page).locator('canvas').waitFor();
@@ -129,12 +148,14 @@ async function openMap(page: Page): Promise<{ show: Show; looksAs(picture: Buffe
   await standsStill(page);
   const picture = await map(page).screenshot();
   return { show, picture, looksAs: async (other) => (await map(page).screenshot()).equals(other) };
-}
+};
 
 test('the map comes back after the phone takes its graphics memory', async ({ page }) => {
   const { picture, looksAs } = await openMap(page);
   const canvas = map(page).locator('canvas');
-  const handle = await canvas.evaluateHandle((element: HTMLCanvasElement) => element.getContext('webgl2')!.getExtension('WEBGL_lose_context')!);
+  const handle = await canvas.evaluateHandle((element: HTMLCanvasElement) =>
+    element.getContext('webgl2')!.getExtension('WEBGL_lose_context')!,
+  );
   await handle.evaluate((context) => context.loseContext());
   await expect.poll(() => looksAs(picture)).toBe(false);
   await handle.evaluate((context) => context.restoreContext());
@@ -144,7 +165,11 @@ test('the map comes back after the phone takes its graphics memory', async ({ pa
 test('without WebGL the list still sells', async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function getContext(this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+    HTMLCanvasElement.prototype.getContext = function getContext(
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
       return kind.includes('webgl') ? null : Reflect.apply(original, this, [kind, ...rest]);
     } as typeof original;
   });
@@ -178,7 +203,8 @@ test('the mouse shows beforehand what a click on the map does', async ({ page },
   test.skip(project.name !== 'desktop', 'needs a mouse to point with');
   await openMap(page);
   const box = (await map(page).boundingBox())!;
-  const pointAt = (x: number, y: number) => page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+  const pointAt = (x: number, y: number) =>
+    page.mouse.move(box.x + box.width * x, box.y + box.height * y);
 
   await pointAt(0.52, 0.82); // a free seat
   await expect.poll(() => cursor(page)).toBe('pointer');
@@ -197,13 +223,17 @@ test('the mouse shows beforehand what a click on the map does', async ({ page },
   await page.mouse.up();
 });
 
-test('the page says when seats stop updating by themselves, not while it connects for the first time', async ({ page }) => {
+test('the page says when seats stop updating by themselves, not while it connects for the first time', async ({
+  page,
+}) => {
   const show = await showOnSale({ venue: theatreWithMap });
   const answered = Promise.withResolvers<void>();
   let asked = 0;
   await page.route('**/events/*/live', async (route) => {
     asked += 1;
-    if (asked > 1) return route.continue();
+    if (asked > 1) {
+      return route.continue();
+    }
     await answered.promise;
     return route.abort();
   });

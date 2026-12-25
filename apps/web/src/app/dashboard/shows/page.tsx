@@ -3,6 +3,8 @@ import { ShowsPage } from '@/modules/shows/pages/shows-page';
 
 export const metadata: Metadata = { title: 'Events' };
 
-export default function Page() {
+const Page = () => {
   return <ShowsPage />;
-}
+};
+
+export default Page;

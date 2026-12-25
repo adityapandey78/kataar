@@ -10,15 +10,35 @@ import { WhoSells } from '@/modules/settings/components/who-sells';
 import { left, saved } from '@/modules/settings/helpers/says';
 import { leaveOrganization, renameOrganization } from '@/modules/settings/services/settings-api';
 
-export function OrganizationPage() {
+export const OrganizationPage = () => {
   const { active, can, reload } = useAccount();
   return (
     <>
       <Panel title="Organization">
         {can('organization.update') ? (
-          <SettingsForm button="Save" says={saved("the organization's name")} onSave={(values) => renameOrganization(active.id, String(values.get('name')).trim()).then(reload)}>
-            <Field label="Name" name="name" required pattern=".*\S.*" maxLength={MAX_ORGANIZATION_NAME} defaultValue={active.name} autoComplete="off" hint="Buyers see this on your store and their tickets." />
-            <Field label="Store address" value={`/${active.slug}`} readOnly hint="This cannot change, because buyers already have links to it." />
+          <SettingsForm
+            button="Save"
+            says={saved("the organization's name")}
+            onSave={(values) =>
+              renameOrganization(active.id, String(values.get('name')).trim()).then(reload)
+            }
+          >
+            <Field
+              label="Name"
+              name="name"
+              required
+              pattern=".*\S.*"
+              maxLength={MAX_ORGANIZATION_NAME}
+              defaultValue={active.name}
+              autoComplete="off"
+              hint="Buyers see this on your store and their tickets."
+            />
+            <Field
+              label="Store address"
+              value={`/${active.slug}`}
+              readOnly
+              hint="This cannot change, because buyers already have links to it."
+            />
           </SettingsForm>
         ) : (
           <Rows>
@@ -52,4 +72,4 @@ export function OrganizationPage() {
       </Panel>
     </>
   );
-}
+};

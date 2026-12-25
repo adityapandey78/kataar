@@ -3,6 +3,8 @@ import { ReportPage } from '@/modules/money/pages/report-page';
 
 export const metadata: Metadata = { title: 'Sales report' };
 
-export default function Page() {
+const Page = () => {
   return <ReportPage />;
-}
+};
+
+export default Page;

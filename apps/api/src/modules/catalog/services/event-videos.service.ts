@@ -18,7 +18,12 @@ export class EventVideosService {
     private readonly videos: VideosService,
   ) {}
 
-  async change(principal: Principal, eventId: string, { videoId, words }: ChangeVideoDto, which: WhichDates): Promise<EventSetup> {
+  async change(
+    principal: Principal,
+    eventId: string,
+    { videoId, words }: ChangeVideoDto,
+    which: WhichDates,
+  ): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
     const { setup } = await this.setups.each(principal, eventId, which, async (tx, { id }) => {
       const videoBefore = await this.replace(tx, principal.orgId, id, videoId, words);
@@ -32,16 +37,34 @@ export class EventVideosService {
     if (videoId !== null) {
       await this.videos.take(tx, videoId);
       // Its performer sent it for one event. And a file with one use is gone everywhere when it is taken down
-      if ((await tx.$count(eventGreetings, eq(eventGreetings.fileId, videoId))) > 0) throw new DomainError('media.is_greeting', 'This video is the greeting of a performer, so an event cannot use it as its own.');
+      if ((await tx.$count(eventGreetings, eq(eventGreetings.fileId, videoId))) > 0) {
+        throw new DomainError(
+          'media.is_greeting',
+          'This video is the greeting of a performer, so an event cannot use it as its own.',
+        );
+      }
     }
     return { videoId, videoWords: videoId === null ? null : words };
   }
 
   /** Answers the video it had, from the table: with the storage off an event is read as if it had none. */
-  async replace(tx: Tx, orgId: string, eventId: string, videoId: string | null, words: string | null): Promise<string | null> {
-    const { before } = oneRow(await tx.select({ before: events.videoId }).from(events).where(eq(events.id, eventId)));
-    await tx.update(events).set(await this.columnsFor(tx, videoId, words)).where(eq(events.id, eventId));
-    if (before !== null && before !== videoId) await this.videos.letGo(tx, orgId, before);
+  async replace(
+    tx: Tx,
+    orgId: string,
+    eventId: string,
+    videoId: string | null,
+    words: string | null,
+  ): Promise<string | null> {
+    const { before } = oneRow(
+      await tx.select({ before: events.videoId }).from(events).where(eq(events.id, eventId)),
+    );
+    await tx
+      .update(events)
+      .set(await this.columnsFor(tx, videoId, words))
+      .where(eq(events.id, eventId));
+    if (before !== null && before !== videoId) {
+      await this.videos.letGo(tx, orgId, before);
+    }
     return before;
   }
 }

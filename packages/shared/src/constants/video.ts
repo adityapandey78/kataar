@@ -10,7 +10,14 @@ export const isTooLong = (seconds: number): boolean => seconds >= MAX_VIDEO_SECO
 export const MAX_VIDEO_WORDS = 2_000;
 
 /** Why a video was refused. `failed` is our fault, and the same file may work another time. `too_slow` would take as long again. */
-export const VIDEO_PROBLEMS = ['missing', 'not_a_video', 'too_long', 'too_large', 'too_slow', 'failed'] as const;
+export const VIDEO_PROBLEMS = [
+  'missing',
+  'not_a_video',
+  'too_long',
+  'too_large',
+  'too_slow',
+  'failed',
+] as const;
 export type VideoProblem = (typeof VIDEO_PROBLEMS)[number];
 
 /** How long the link is good that a performer gets. */

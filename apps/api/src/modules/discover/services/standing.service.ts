@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { cityNamed, type ExplorePlace, indiaDay, type ListingPart, TELLING_DESCRIPTION, weekendOf } from '@kataar/shared';
+import {
+  cityNamed,
+  type ExplorePlace,
+  indiaDay,
+  type ListingPart,
+  TELLING_DESCRIPTION,
+  weekendOf,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { capacityOf, events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -44,7 +51,9 @@ export class StandingService {
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
         .where(and(listed(now), eq(events.id, eventId)));
-      if (!event) return null;
+      if (!event) {
+        return null;
+      }
       const city = event.writtenCity && (cityNamed(event.writtenCity)?.name ?? event.writtenCity);
       const [there] = await tx
         .select({ events: countOfSeries })
@@ -53,7 +62,9 @@ export class StandingService {
         .where(and(listed(now), city ? inArray(cityKey, spellingsOf(city)) : undefined));
       return { event, city, eventsThere: there?.events ?? 0 };
     });
-    if (!found) return null;
+    if (!found) {
+      return null;
+    }
 
     const { event, city, eventsThere } = found;
     const { weekend, picked, fresh } = await this.shelves.for(city ?? undefined);
@@ -64,7 +75,10 @@ export class StandingService {
       top: placeOnShelves({
         event,
         isOfWeekend: isAhead && weekendOf(indiaDay(now)).includes(indiaDay(event.startsAt)),
-        isNew: isAhead && event.publishedAt !== null && event.publishedAt.getTime() > now.getTime() - NEW_MS,
+        isNew:
+          isAhead &&
+          event.publishedAt !== null &&
+          event.publishedAt.getTime() > now.getTime() - NEW_MS,
         hasPlaces: left.get(event.id) !== 'none',
         missing: missingIn(event),
         eventsThere,
@@ -74,7 +88,19 @@ export class StandingService {
   }
 }
 
-function missingIn({ posterId, aboutLength, address }: { posterId: string | null; aboutLength: number; address: string | null }): ListingPart[] {
-  const isThere: Record<ListingPart, boolean> = { poster: posterId !== null, about: aboutLength >= TELLING_DESCRIPTION, address: address !== null };
+const missingIn = ({
+  posterId,
+  aboutLength,
+  address,
+}: {
+  posterId: string | null;
+  aboutLength: number;
+  address: string | null;
+}): ListingPart[] => {
+  const isThere: Record<ListingPart, boolean> = {
+    poster: posterId !== null,
+    about: aboutLength >= TELLING_DESCRIPTION,
+    address: address !== null,
+  };
   return (Object.keys(isThere) as ListingPart[]).filter((part) => !isThere[part]);
-}
+};

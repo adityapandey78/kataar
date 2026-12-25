@@ -16,8 +16,19 @@ export const NoAccess = (props: Props) => (
 );
 
 /** The same under a title and tabs that stay, as in the settings. */
-export const NoAccessHere = ({ to, cannot = `see ${to}`, who = 'An owner or admin can change that.', as }: Props & { as?: 'h1' }) => (
-  <Empty as={as} size={as && 'part'} line="rope" title={`Your role cannot ${cannot}`} action={<ActionLink href="/dashboard">Back to today</ActionLink>}>
+export const NoAccessHere = ({
+  to,
+  cannot = `see ${to}`,
+  who = 'An owner or admin can change that.',
+  as,
+}: Props & { as?: 'h1' }) => (
+  <Empty
+    as={as}
+    size={as && 'part'}
+    line="rope"
+    title={`Your role cannot ${cannot}`}
+    action={<ActionLink href="/dashboard">Back to today</ActionLink>}
+  >
     {who}
   </Empty>
 );

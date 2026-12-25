@@ -6,11 +6,33 @@ describe('store addresses', () => {
     expect(storeSlugProblem(slug)).toBeNull();
   });
 
-  it.each(['', 'ab', 'Rang', 'rang bhavan', 'rang/bhavan', '../admin', '-rang', 'rang-', 'rang.in', 'रंग', 'a'.repeat(41), 'rang\n'])('refuses %j', (slug) => {
+  it.each([
+    '',
+    'ab',
+    'Rang',
+    'rang bhavan',
+    'rang/bhavan',
+    '../admin',
+    '-rang',
+    'rang-',
+    'rang.in',
+    'रंग',
+    'a'.repeat(41),
+    'rang\n',
+  ])('refuses %j', (slug) => {
     expect(storeSlugProblem(slug)).toBe('invalid');
   });
 
-  it.each(['dashboard', 'login', 'invitations', 'api', 'festivals', 'outdoors', 'series', 'weekend'])('keeps %s for Kataar', (slug) => {
+  it.each([
+    'dashboard',
+    'login',
+    'invitations',
+    'api',
+    'festivals',
+    'outdoors',
+    'series',
+    'weekend',
+  ])('keeps %s for Kataar', (slug) => {
     expect(storeSlugProblem(slug)).toBe('reserved');
   });
 

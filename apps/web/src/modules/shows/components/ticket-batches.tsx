@@ -20,17 +20,28 @@ interface Props {
 }
 
 /** For one ticket: at one price, or in batches that cost more one after the other. */
-export function TicketBatches({ ticket, rows, onChange, ...fields }: Props) {
+export const TicketBatches = ({ ticket, rows, onChange, ...fields }: Props) => {
   const id = useId();
   return (
     <div className="mt-3">
-      <Switch on={rows !== undefined} describedBy={`${id}-note`} onChange={(on) => onChange(() => (on ? firstRows() : null))}>
+      <Switch
+        on={rows !== undefined}
+        describedBy={`${id}-note`}
+        onChange={(on) => onChange(() => (on ? firstRows() : null))}
+      >
         Sell in batches
       </Switch>
       <p id={`${id}-note`} className="mt-1 max-w-xl text-[0.9375rem] leading-snug text-mute">
         A lower price for those who buy early. When a batch sells out or ends, the next one opens.
       </p>
-      {rows && <BatchFields {...fields} label={`Batches of ${ticket || 'this ticket'}`} rows={rows} onChange={(edit) => onChange((now) => edit(now ?? firstRows()))} />}
+      {rows && (
+        <BatchFields
+          {...fields}
+          label={`Batches of ${ticket || 'this ticket'}`}
+          rows={rows}
+          onChange={(edit) => onChange((now) => edit(now ?? firstRows()))}
+        />
+      )}
     </div>
   );
-}
+};

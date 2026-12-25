@@ -37,7 +37,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const header = req.headers['idempotency-key'];
     const rawKey = Array.isArray(header) ? header[0] : header;
     const exempt = this.reflector.get<boolean | undefined>(IDEMPOTENCY_EXEMPT, ctx.getHandler());
-    if (rawKey === undefined || exempt || !req.principal || !MUTATING_METHODS.has(req.method)) return next.handle();
+    if (rawKey === undefined || exempt || !req.principal || !MUTATING_METHODS.has(req.method)) {
+      return next.handle();
+    }
     if (rawKey.length === 0 || rawKey.length > MAX_KEY_LENGTH) {
       throw new BadRequestException(`Idempotency-Key must be 1 to ${MAX_KEY_LENGTH} characters`);
     }
@@ -54,9 +56,14 @@ export class IdempotencyInterceptor implements NestInterceptor {
         reply.status(claim.status).header('idempotent-replayed', 'true');
         return of(claim.body);
       case 'mismatch':
-        throw new UnprocessableEntityException('Idempotency-Key was already used with a different request');
+        throw new UnprocessableEntityException(
+          'Idempotency-Key was already used with a different request',
+        );
       case 'in_progress':
-        throw new ConflictError('idempotency.in_progress', 'A request with this Idempotency-Key is still in progress');
+        throw new ConflictError(
+          'idempotency.in_progress',
+          'A request with this Idempotency-Key is still in progress',
+        );
       case 'claimed':
         break;
     }
@@ -80,7 +87,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 }
 
 /** Buyers share their organizer's key space but not each other's keys, or one buyer could be sent another's response. */
-function scopedKey(principal: Principal, key: string): string {
+const scopedKey = (principal: Principal, key: string): string => {
   switch (principal.kind) {
     case 'buyer':
       return `buyer:${principal.userId}:${key}`;
@@ -88,4 +95,4 @@ function scopedKey(principal: Principal, key: string): string {
     case 'api_key':
       return key;
   }
-}
+};

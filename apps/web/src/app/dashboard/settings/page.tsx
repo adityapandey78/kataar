@@ -3,6 +3,8 @@ import { ProfilePage } from '@/modules/settings/pages/profile-page';
 
 export const metadata: Metadata = { title: 'Profile' };
 
-export default function Page() {
+const Page = () => {
   return <ProfilePage />;
-}
+};
+
+export default Page;

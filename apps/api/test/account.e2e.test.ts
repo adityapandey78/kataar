@@ -1,14 +1,28 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccountView, Json } from '@kataar/shared';
-import { Client, createOrganizer, createTestApp, inviteMember, PASSWORD, setPassword, signInWithCode, signUp, type TestApp, uniqueEmail, WEB_ORIGIN } from '@test/support.js';
+import {
+  Client,
+  createOrganizer,
+  createTestApp,
+  inviteMember,
+  PASSWORD,
+  setPassword,
+  signInWithCode,
+  signUp,
+  type TestApp,
+  uniqueEmail,
+  WEB_ORIGIN,
+} from '@test/support.js';
 
 const NEW_PASSWORD = 'another-long-password-42';
 
-const account = async (client: Client) => (await client.request('GET', '/v1/account')).json<Json<AccountView>>();
+const account = async (client: Client) =>
+  (await client.request('GET', '/v1/account')).json<Json<AccountView>>();
 const createOrg = (client: Client, slug: string, name = 'Rang Concerts', extra: object = {}) =>
   client.request('POST', '/v1/auth/organization/create', { body: { name, slug, ...extra } });
 const slugFor = (label: string) => `${label}-${uniqueEmail('x').slice(2, 10)}`;
-const savePreferences = (client: Client, body: object) => client.request('PUT', '/v1/account/preferences', { body });
+const savePreferences = (client: Client, body: object) =>
+  client.request('PUT', '/v1/account/preferences', { body });
 const tokenIn = (link: URL) => new URLSearchParams(link.hash.slice(1)).get('token') ?? '';
 
 describe('accounts (e2e)', () => {
@@ -22,12 +36,18 @@ describe('accounts (e2e)', () => {
 
   const signIn = async (email: string, password: string) => {
     const client = new Client(t.http);
-    const { statusCode } = await client.request('POST', '/v1/auth/sign-in/email', { body: { email, password } });
+    const { statusCode } = await client.request('POST', '/v1/auth/sign-in/email', {
+      body: { email, password },
+    });
     return { client, statusCode };
   };
 
-  const requestReset = (email: string) => new Client(t.http).request('POST', '/v1/auth/request-password-reset', { body: { email } });
-  const reset = (token: string) => new Client(t.http).request('POST', '/v1/auth/reset-password', { body: { token, newPassword: NEW_PASSWORD } });
+  const requestReset = (email: string) =>
+    new Client(t.http).request('POST', '/v1/auth/request-password-reset', { body: { email } });
+  const reset = (token: string) =>
+    new Client(t.http).request('POST', '/v1/auth/reset-password', {
+      body: { token, newPassword: NEW_PASSWORD },
+    });
 
   describe('who am I', () => {
     it('answers before there is an organization, and after', async () => {
@@ -63,7 +83,9 @@ describe('accounts (e2e)', () => {
       const member = await inviteMember(t, organizer, 'support');
       await createOrg(member, slugFor('own'));
       expect((await account(member)).active).toMatchObject({ role: 'owner' });
-      await member.request('POST', '/v1/auth/organization/set-active', { body: { organizationId: organizer.orgId } });
+      await member.request('POST', '/v1/auth/organization/set-active', {
+        body: { organizationId: organizer.orgId },
+      });
       const { organizations, active } = await account(member);
       expect(organizations).toHaveLength(2);
       expect(active).toMatchObject({ id: organizer.orgId, role: 'support' });
@@ -73,7 +95,9 @@ describe('accounts (e2e)', () => {
       const organizer = await createOrganizer(t);
       const email = uniqueEmail('gone');
       const member = await inviteMember(t, organizer, 'support', email);
-      await organizer.owner.request('POST', '/v1/auth/organization/remove-member', { body: { memberIdOrEmail: email } });
+      await organizer.owner.request('POST', '/v1/auth/organization/remove-member', {
+        body: { memberIdOrEmail: email },
+      });
       expect(await account(member)).toMatchObject({ organizations: [], active: null });
     });
   });
@@ -84,17 +108,25 @@ describe('accounts (e2e)', () => {
       const answer = await t.http.inject({
         method: 'OPTIONS',
         url: '/v1/account/preferences',
-        headers: { origin: WEB_ORIGIN, 'access-control-request-method': method, 'access-control-request-headers': 'content-type' },
+        headers: {
+          origin: WEB_ORIGIN,
+          'access-control-request-method': method,
+          'access-control-request-headers': 'content-type',
+        },
       });
       expect(answer.headers['access-control-allow-origin']).toBe(WEB_ORIGIN);
-      expect(String(answer.headers['access-control-allow-methods']).split(/,\s*/)).toContain(method);
+      expect(String(answer.headers['access-control-allow-methods']).split(/,\s*/)).toContain(
+        method,
+      );
     });
 
     it('keeps them for one person and nobody else, saved once or twice', async () => {
       const mine = await signUp(t, uniqueEmail('mine'), 'Mine');
       const other = await signUp(t, uniqueEmail('other'), 'Other');
       const preferences = { theme: 'dark', hourCycle: 'h23', timezone: 'Asia/Kolkata' };
-      expect((await savePreferences(mine, { ...preferences, theme: 'system' })).statusCode).toBe(200);
+      expect((await savePreferences(mine, { ...preferences, theme: 'system' })).statusCode).toBe(
+        200,
+      );
       expect((await savePreferences(mine, preferences)).json()).toEqual(preferences);
       expect((await account(mine)).preferences).toEqual(preferences);
       expect((await account(other)).preferences.theme).toBe('dark');
@@ -115,19 +147,25 @@ describe('accounts (e2e)', () => {
   describe('organizations', () => {
     it('refuses store addresses that would not work or belong to Kataar', async () => {
       const client = await signUp(t, uniqueEmail('slug'), 'Slug');
-      for (const slug of ['dashboard', 'Rang', 'rang/bhavan', 'a']) expect((await createOrg(client, slug)).statusCode).toBe(400);
+      for (const slug of ['dashboard', 'Rang', 'rang/bhavan', 'a']) {
+        expect((await createOrg(client, slug)).statusCode).toBe(400);
+      }
     });
 
     it('refuses blank and oversized names, and fields nothing uses', async () => {
       const client = await signUp(t, uniqueEmail('name'), 'Name');
       expect((await createOrg(client, slugFor('blank'), '   ')).statusCode).toBe(400);
       expect((await createOrg(client, slugFor('long'), 'x'.repeat(61))).statusCode).toBe(400);
-      expect((await createOrg(client, slugFor('logo'), 'Fine', { logo: 'https://example.test/x.png' })).statusCode).toBe(400);
+      expect(
+        (await createOrg(client, slugFor('logo'), 'Fine', { logo: 'https://example.test/x.png' }))
+          .statusCode,
+      ).toBe(400);
     });
 
     it('can be renamed, but keeps the address buyers already have', async () => {
       const { owner, slug } = await createOrganizer(t);
-      const update = (data: object) => owner.request('POST', '/v1/auth/organization/update', { body: { data } });
+      const update = (data: object) =>
+        owner.request('POST', '/v1/auth/organization/update', { body: { data } });
       expect((await update({ name: 'New Name' })).statusCode).toBe(200);
       expect((await update({ slug: slugFor('moved') })).statusCode).toBe(400);
       expect((await account(owner)).active).toMatchObject({ name: 'New Name', slug });
@@ -144,7 +182,11 @@ describe('accounts (e2e)', () => {
         ['POST', 'change-email'],
         ['GET', 'list-accounts'],
       ] as const) {
-        const { statusCode } = await owner.request(method, `/v1/auth/${path}`, method === 'POST' ? { body: { organizationId: orgId } } : {});
+        const { statusCode } = await owner.request(
+          method,
+          `/v1/auth/${path}`,
+          method === 'POST' ? { body: { organizationId: orgId } } : {},
+        );
         expect({ path, statusCode }).toEqual({ path, statusCode: 404 });
       }
     });
@@ -164,7 +206,9 @@ describe('accounts (e2e)', () => {
       expect((await signIn(email, PASSWORD)).statusCode).toBe(401);
       expect((await signIn(email, NEW_PASSWORD)).statusCode).toBe(200);
       expect((await reset(token)).statusCode).toBe(400);
-      expect(t.mail.sent.findLast((mail) => mail.to === email)?.subject).toBe('Your Kataar password was changed');
+      expect(t.mail.sent.findLast((mail) => mail.to === email)?.subject).toBe(
+        'Your Kataar password was changed',
+      );
     });
 
     it('answers the same for an address nobody uses, and sends nothing', async () => {
@@ -192,12 +236,20 @@ describe('accounts (e2e)', () => {
       const { owner } = await createOrganizer(t, 'flooder');
       const kinds = {
         reset: () => requestReset(email),
-        invitation: () => owner.request('POST', '/v1/auth/organization/invite-member', { body: { email, role: 'support', resend: true } }),
-        code: () => owner.request('POST', '/v1/auth/email-otp/send-verification-otp', { body: { email, type: 'sign-in' } }),
+        invitation: () =>
+          owner.request('POST', '/v1/auth/organization/invite-member', {
+            body: { email, role: 'support', resend: true },
+          }),
+        code: () =>
+          owner.request('POST', '/v1/auth/email-otp/send-verification-otp', {
+            body: { email, type: 'sign-in' },
+          }),
       };
       for (const [kind, ask] of Object.entries(kinds)) {
         const statuses: number[] = [];
-        for (let i = 0; i < 6; i++) statuses.push((await ask()).statusCode);
+        for (let i = 0; i < 6; i++) {
+          statuses.push((await ask()).statusCode);
+        }
         expect({ kind, statuses }).toEqual({ kind, statuses: [200, 200, 200, 200, 200, 429] });
       }
     });
@@ -225,12 +277,18 @@ describe('accounts (e2e)', () => {
       const { client: here } = await signIn(email, PASSWORD);
       const { client: elsewhere } = await signIn(email, PASSWORD);
       const change = (currentPassword: string) =>
-        here.request('POST', '/v1/auth/change-password', { body: { currentPassword, newPassword: NEW_PASSWORD, revokeOtherSessions: true } });
+        here.request('POST', '/v1/auth/change-password', {
+          body: { currentPassword, newPassword: NEW_PASSWORD, revokeOtherSessions: true },
+        });
 
       expect((await change('not-the-password-1')).statusCode).toBe(400);
-      expect(t.mail.sent.filter((mail) => mail.to === email && mail.subject.includes('changed'))).toHaveLength(1); // from setting it
+      expect(
+        t.mail.sent.filter((mail) => mail.to === email && mail.subject.includes('changed')),
+      ).toHaveLength(1); // from setting it
       expect((await change(PASSWORD)).statusCode).toBe(200);
-      expect(t.mail.sent.filter((mail) => mail.to === email && mail.subject.includes('changed'))).toHaveLength(2);
+      expect(
+        t.mail.sent.filter((mail) => mail.to === email && mail.subject.includes('changed')),
+      ).toHaveLength(2);
       expect((await elsewhere.request('GET', '/v1/account')).statusCode).toBe(401);
       expect((await here.request('GET', '/v1/account')).statusCode).toBe(200);
     });
@@ -240,16 +298,22 @@ describe('accounts (e2e)', () => {
   it('has no way to sign up without proving the address first', async () => {
     const email = uniqueEmail('squatted');
     const squatter = new Client(t.http);
-    const attempt = await squatter.request('POST', '/v1/auth/sign-up/email', { body: { email, password: PASSWORD, name: 'Squatter' } });
+    const attempt = await squatter.request('POST', '/v1/auth/sign-up/email', {
+      body: { email, password: PASSWORD, name: 'Squatter' },
+    });
     expect(attempt.statusCode).toBe(404);
-    expect((await squatter.request('POST', '/v1/auth/send-verification-email', { body: { email } })).statusCode).toBe(404);
+    expect(
+      (await squatter.request('POST', '/v1/auth/send-verification-email', { body: { email } }))
+        .statusCode,
+    ).toBe(404);
     await signUp(t, email, 'Rightful');
     expect((await signIn(email, PASSWORD)).statusCode).toBe(401);
   });
 
   it('changes a name within limits', async () => {
     const client = await signUp(t, uniqueEmail('rename'), 'Before');
-    const rename = (name: string) => client.request('POST', '/v1/auth/update-user', { body: { name } });
+    const rename = (name: string) =>
+      client.request('POST', '/v1/auth/update-user', { body: { name } });
     expect((await rename('After')).statusCode).toBe(200);
     expect((await rename('x'.repeat(81))).statusCode).toBe(400);
     expect((await account(client)).user.name).toBe('After');

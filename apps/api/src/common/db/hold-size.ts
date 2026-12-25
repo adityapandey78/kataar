@@ -7,4 +7,5 @@ export const ticketsInHold = sql<number>`(cardinality(${holds.seatIds}) + coales
 /** A hold that was sold, joined to its booking, and not given back. */
 export const stands = sql`${bookings.id} is not null and ${bookings.cancelledAt} is null`;
 /** A hold that ran out no longer takes a place, whether or not it has been cleaned up. */
-export const waiting = (now: Date) => sql`${holds.status} = 'active' and ${holds.expiresAt} > ${now.toISOString()}::timestamptz`;
+export const waiting = (now: Date) =>
+  sql`${holds.status} = 'active' and ${holds.expiresAt} > ${now.toISOString()}::timestamptz`;

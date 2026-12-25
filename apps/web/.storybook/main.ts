@@ -3,7 +3,20 @@ import type { StorybookConfig } from '@storybook/nextjs-vite';
 const config: StorybookConfig = {
   framework: '@storybook/nextjs-vite',
   stories: ['../src/**/*.stories.tsx'],
-  storySorts: [['Icons', 'Toasts', 'Sounds', 'Buttons', 'Fields', 'Chips', 'Notices', 'Empty places', 'Tickets', 'Posters']],
+  storySorts: [
+    [
+      'Icons',
+      'Toasts',
+      'Sounds',
+      'Buttons',
+      'Fields',
+      'Chips',
+      'Notices',
+      'Empty places',
+      'Tickets',
+      'Posters',
+    ],
+  ],
   staticDirs: [{ from: '../src/app/icon.svg', to: '/favicon.svg' }],
   // Nothing about this project leaves the machine, and nobody is told about updates
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
@@ -28,7 +41,8 @@ const config: StorybookConfig = {
     [aria-label^="Show new stories"], [data-testid="tree-change-status-button"] { display: none !important; }
   </style>`,
   // Dark from the first moment, before any style has arrived
-  previewHead: (head) => `${head}<link rel="icon" href="./favicon.svg"><style>html,.sb-wrapper{background:#0a090b!important}</style>`,
+  previewHead: (head) =>
+    `${head}<link rel="icon" href="./favicon.svg"><style>html,.sb-wrapper{background:#0a090b!important}</style>`,
 };
 
 export default config;

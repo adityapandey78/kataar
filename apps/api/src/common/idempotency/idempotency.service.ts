@@ -23,19 +23,29 @@ export class IdempotencyService {
       const match = and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.key, key));
       // ponytail: an expired key is deleted only when the same key comes back; add a sweeper job in apps/worker when
       // the table passes a few million rows.
-      await tx.delete(idempotencyKeys).where(and(match, lt(idempotencyKeys.createdAt, sql`now() - ${RETENTION}`)));
+      await tx
+        .delete(idempotencyKeys)
+        .where(and(match, lt(idempotencyKeys.createdAt, sql`now() - ${RETENTION}`)));
 
       const inserted = await tx
         .insert(idempotencyKeys)
         .values({ orgId, key, requestHash, state: 'in_progress' })
         .onConflictDoNothing()
         .returning({ key: idempotencyKeys.key });
-      if (inserted.length > 0) return { kind: 'claimed' };
+      if (inserted.length > 0) {
+        return { kind: 'claimed' };
+      }
 
       const [row] = await tx.select().from(idempotencyKeys).where(match).for('update');
-      if (!row) return { kind: 'in_progress' };
-      if (row.requestHash !== requestHash) return { kind: 'mismatch' };
-      if (row.state === 'completed') return { kind: 'replay', status: row.responseStatus ?? 200, body: row.responseBody };
+      if (!row) {
+        return { kind: 'in_progress' };
+      }
+      if (row.requestHash !== requestHash) {
+        return { kind: 'mismatch' };
+      }
+      if (row.state === 'completed') {
+        return { kind: 'replay', status: row.responseStatus ?? 200, body: row.responseBody };
+      }
 
       const takenOver = await tx
         .update(idempotencyKeys)
@@ -58,7 +68,9 @@ export class IdempotencyService {
   /** Forget the claim so the client can retry (used when the request failed unexpectedly). */
   release(orgId: string, key: string): Promise<void> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      await tx.delete(idempotencyKeys).where(and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.key, key)));
+      await tx
+        .delete(idempotencyKeys)
+        .where(and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.key, key)));
     });
   }
 }

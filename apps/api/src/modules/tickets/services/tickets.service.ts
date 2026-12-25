@@ -7,7 +7,17 @@ import { coordinatesOf } from '@/common/db/coordinates.js';
 import { paidFor } from '@/common/db/booking-payment.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
-import { bookings, checkouts, events, tickets, ticketTypes, venueGates, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import {
+  bookings,
+  checkouts,
+  events,
+  tickets,
+  ticketTypes,
+  venueGates,
+  venues,
+  venueSeats,
+  venueSections,
+} from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import { ENV, type Env } from '@/config/env.js';
@@ -40,15 +50,22 @@ export class TicketsService {
           id: tickets.id,
           bookingId: tickets.bookingId,
           // With its event, and not only once its order has been given back
-          status: sql<TicketView['status']>`case when ${tickets.cancelledAt} is null and not ${isCancelled} then 'valid' else 'cancelled' end`,
+          status: sql<
+            TicketView['status']
+          >`case when ${tickets.cancelledAt} is null and not ${isCancelled} then 'valid' else 'cancelled' end`,
           ticketType: ticketTypes.name,
           section: venueSections.name,
           seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
           event: eventOfTicket,
-          gate: { name: venueGates.name, coordinates: coordinatesOf(venueGates), note: venueGates.note },
+          gate: {
+            name: venueGates.name,
+            coordinates: coordinatesOf(venueGates),
+            note: venueGates.note,
+          },
           boughtFor: moves.boughtFor.mapWith(events.startsAt) as SQL<Date | null>,
           movedAt: moves.lastAt.mapWith(events.startsAt) as SQL<Date | null>,
-          paidMinor: sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(Number),
+          paidMinor:
+            sql<number>`coalesce(${checkouts.amountMinor}, ${bookings.totalMinor})`.mapWith(Number),
           currency: bookings.currency,
           paidOutside: sql<boolean>`${checkouts.id} is null and ${bookings.totalMinor} > 0`,
         })
@@ -62,13 +79,28 @@ export class TicketsService {
         .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
         .leftJoin(venueGates, eq(venueGates.id, venueSections.gateId))
         .where(eq(tickets.ownerId, ownerId))
-        .orderBy(desc(events.startsAt), asc(events.id), asc(venueSections.id), asc(venueSeats.rowLabel), asc(venueSeats.seatNumber), asc(tickets.id))
+        .orderBy(
+          desc(events.startsAt),
+          asc(events.id),
+          asc(venueSections.id),
+          asc(venueSeats.rowLabel),
+          asc(venueSeats.seatNumber),
+          asc(tickets.id),
+        )
         .limit(WALLET_SIZE);
       return {
-        tickets: rows.map(({ boughtFor, movedAt, paidMinor, currency, paidOutside, ...ticket }) => ({
-          ...ticket,
-          moved: boughtFor && movedAt && { from: boughtFor, returnBy: paidOutside ? null : returnBy(movedAt, ticket.event.startsAt), paidMinor, currency },
-        })),
+        tickets: rows.map(
+          ({ boughtFor, movedAt, paidMinor, currency, paidOutside, ...ticket }) => ({
+            ...ticket,
+            moved: boughtFor &&
+              movedAt && {
+                from: boughtFor,
+                returnBy: paidOutside ? null : returnBy(movedAt, ticket.event.startsAt),
+                paidMinor,
+                currency,
+              },
+          }),
+        ),
       };
     });
   }
@@ -77,14 +109,29 @@ export class TicketsService {
   codes(orgId: string, ownerId: string, ticketId: string): Promise<TicketCodes> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [ticket] = await tx
-        .select({ eventId: tickets.eventId, cancelledAt: sql<Date | null>`coalesce(${tickets.cancelledAt}, ${events.cancelledAt})` })
+        .select({
+          eventId: tickets.eventId,
+          cancelledAt: sql<Date | null>`coalesce(${tickets.cancelledAt}, ${events.cancelledAt})`,
+        })
         .from(tickets)
         .innerJoin(events, eq(events.id, tickets.eventId))
         .where(and(eq(tickets.id, ticketId), eq(tickets.ownerId, ownerId)));
-      if (!ticket) throw new NotFoundException('Ticket not found');
-      if (ticket.cancelledAt !== null) throw new ConflictError('ticket.cancelled', 'This ticket was cancelled');
+      if (!ticket) {
+        throw new NotFoundException('Ticket not found');
+      }
+      if (ticket.cancelledAt !== null) {
+        throw new ConflictError('ticket.cancelled', 'This ticket was cancelled');
+      }
       const now = this.clock.now();
-      return { now, codes: signTicketCodes(this.privateKey, { ticketId, eventId: ticket.eventId }, now, CODES_PER_REQUEST) };
+      return {
+        now,
+        codes: signTicketCodes(
+          this.privateKey,
+          { ticketId, eventId: ticket.eventId },
+          now,
+          CODES_PER_REQUEST,
+        ),
+      };
     });
   }
 }

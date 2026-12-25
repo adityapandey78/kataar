@@ -3,7 +3,13 @@ import { and, asc, eq, inArray, not } from 'drizzle-orm';
 import type { WishedEvents, Wishes } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { isCancelled, isOver, publicStatus } from '@/common/db/event-times.js';
-import { events, organization, savedEvents, ticketWaits, venues } from '@/common/db/schema/index.js';
+import {
+  events,
+  organization,
+  savedEvents,
+  ticketWaits,
+  venues,
+} from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
@@ -21,8 +27,14 @@ export class WishesService {
 
   of(userId: string): Promise<Wishes> {
     return this.tenantDb.asBuyer(userId, async (tx) => {
-      const saved = await tx.select({ id: savedEvents.eventId }).from(savedEvents).where(eq(savedEvents.userId, userId));
-      const waits = await tx.select({ id: ticketWaits.eventId }).from(ticketWaits).where(and(eq(ticketWaits.userId, userId), not(ticketWaits.stopped)));
+      const saved = await tx
+        .select({ id: savedEvents.eventId })
+        .from(savedEvents)
+        .where(eq(savedEvents.userId, userId));
+      const waits = await tx
+        .select({ id: ticketWaits.eventId })
+        .from(ticketWaits)
+        .where(and(eq(ticketWaits.userId, userId), not(ticketWaits.stopped)));
       return { saved: saved.map(({ id }) => id), waits: waits.map(({ id }) => id) };
     });
   }
@@ -42,14 +54,24 @@ export class WishesService {
     );
     const left = await this.placesLeft.of(found);
     return {
-      events: found.map((event) => ({ ...asCard(event, { left: left.get(event.id)!, series: null }, this.storage), saved: saved.includes(event.id), waits: waits.includes(event.id), cancelled: event.cancelled })),
+      events: found.map((event) => ({
+        ...asCard(event, { left: left.get(event.id)!, series: null }, this.storage),
+        saved: saved.includes(event.id),
+        waits: waits.includes(event.id),
+        cancelled: event.cancelled,
+      })),
       now,
     };
   }
 
   /** Which of them are over. */
   async over(ids: string[]): Promise<string[]> {
-    const coming = await this.tenantDb.asPublic((tx) => tx.select({ id: events.id }).from(events).where(and(inArray(events.id, ids), not(isOver(this.clock.now())))));
+    const coming = await this.tenantDb.asPublic((tx) =>
+      tx
+        .select({ id: events.id })
+        .from(events)
+        .where(and(inArray(events.id, ids), not(isOver(this.clock.now())))),
+    );
     const still = new Set(coming.map(({ id }) => id));
     return ids.filter((id) => !still.has(id));
   }

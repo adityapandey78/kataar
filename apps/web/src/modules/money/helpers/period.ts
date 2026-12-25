@@ -16,19 +16,28 @@ export interface ReportFilters {
 
 /** What the address asks for. Anything it may not ask for is left out. */
 export const readReport = (address: URLSearchParams): ReportFilters => ({
-  period: readRange(address.get('from'), address.get('to')) ?? PERIODS.find(({ value }) => value === address.get('period'))?.value ?? PERIODS[0].value,
+  period:
+    readRange(address.get('from'), address.get('to')) ??
+    PERIODS.find(({ value }) => value === address.get('period'))?.value ??
+    PERIODS[0].value,
   eventId: address.get('eventId') || null,
 });
 
-export function reportPath({ period, eventId }: ReportFilters): string {
+export const reportPath = ({ period, eventId }: ReportFilters): string => {
   const address = new URLSearchParams(typeof period === 'string' ? { period } : { ...period });
-  if (period === PERIODS[0].value) address.delete('period');
-  if (eventId) address.set('eventId', eventId);
+  if (period === PERIODS[0].value) {
+    address.delete('period');
+  }
+  if (eventId) {
+    address.set('eventId', eventId);
+  }
   return `/dashboard/money/report${address.size > 0 ? `?${address}` : ''}`;
-}
+};
 
-export function daysOf(period: PeriodName | DayRange, today: string): DayRange {
-  if (typeof period !== 'string') return period;
+export const daysOf = (period: PeriodName | DayRange, today: string): DayRange => {
+  if (typeof period !== 'string') {
+    return period;
+  }
   const first = `${today.slice(0, 7)}-01`;
   switch (period) {
     case 'last-7':
@@ -40,4 +49,4 @@ export function daysOf(period: PeriodName | DayRange, today: string): DayRange {
     case 'last-month':
       return { from: addMonths(first, -1), to: addDays(first, -1) };
   }
-}
+};

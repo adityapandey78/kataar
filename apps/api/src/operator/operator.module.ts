@@ -18,11 +18,30 @@ import { OperatorService } from '@/operator/services/operator.service.js';
 
 /** The engine for workflows stays off: a command that runs for a second must not take over the payments of an API that has just died. */
 @Global()
-@Module({ providers: [{ provide: WorkflowRuntime, useValue: { schedule: () => undefined } }], exports: [WorkflowRuntime] })
+@Module({
+  providers: [{ provide: WorkflowRuntime, useValue: { schedule: () => undefined } }],
+  exports: [WorkflowRuntime],
+})
 class NoWorkflowsModule {}
 
 @Module({
-  imports: [ConfigModule, ClockModule, DbModule, ValkeyModule, MailModule, StorageModule, AuditModule, IdempotencyModule, NoWorkflowsModule, AuthModule, PaymentsModule, CatalogModule, GreetingsModule, DiscoverModule, TrustModule],
+  imports: [
+    ConfigModule,
+    ClockModule,
+    DbModule,
+    ValkeyModule,
+    MailModule,
+    StorageModule,
+    AuditModule,
+    IdempotencyModule,
+    NoWorkflowsModule,
+    AuthModule,
+    PaymentsModule,
+    CatalogModule,
+    GreetingsModule,
+    DiscoverModule,
+    TrustModule,
+  ],
   providers: [OperatorService],
 })
 export class OperatorModule {}

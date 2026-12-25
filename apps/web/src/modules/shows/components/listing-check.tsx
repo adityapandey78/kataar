@@ -11,7 +11,16 @@ import { useAction } from '@/common/hooks/use-action';
 import type { ListedEvent } from '@/common/types/event';
 import { SaveOrCancel } from '@/modules/shows/components/in-place';
 import { endTimeOf } from '@/modules/shows/helpers/form-times';
-import { checkOf, doneWords, endAt, endProblem, type Listing, missingWords, pointName, totalWords } from '@/modules/shows/helpers/listing-check';
+import {
+  checkOf,
+  doneWords,
+  endAt,
+  endProblem,
+  type Listing,
+  missingWords,
+  pointName,
+  totalWords,
+} from '@/modules/shows/helpers/listing-check';
 import { isKeyboardLost, useInPlace } from '@/modules/shows/hooks/use-in-place';
 
 /** Where a point is put right: on another page, or by opening its form on this one. */
@@ -35,10 +44,30 @@ interface Props {
   says?: { end: Says; allAges: Says };
 }
 
-const BUTTONS: Readonly<Record<Exclude<ListingPoint, 'end'>, string>> = { type: 'Say what it is', poster: 'Add a poster', about: 'Write about it', address: 'Add the address', age: 'Say from which age', language: 'Choose the language', level: 'Say how hard it is', weather: 'Say what happens then' };
+const BUTTONS: Readonly<Record<Exclude<ListingPoint, 'end'>, string>> = {
+  type: 'Say what it is',
+  poster: 'Add a poster',
+  about: 'Write about it',
+  address: 'Add the address',
+  age: 'Say from which age',
+  language: 'Choose the language',
+  level: 'Say how hard it is',
+  weather: 'Say what happens then',
+};
 
 /** What a listing still misses. No gate, and no colour: nothing here stops anybody from selling. */
-export function ListingCheck({ listing, card, now, hourCycle, as: Title = 'h2', wayTo, isFinal = false, onEnd, onAllAges, says }: Props) {
+export const ListingCheck = ({
+  listing,
+  card,
+  now,
+  hourCycle,
+  as: Title = 'h2',
+  wayTo,
+  isFinal = false,
+  onEnd,
+  onAllAges,
+  says,
+}: Props) => {
   const id = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -46,33 +75,68 @@ export function ListingCheck({ listing, card, now, hourCycle, as: Title = 'h2', 
   const total = done.length + missing.length;
   /** What was asked for goes away with its answer, and the keyboard with it. */
   const goOn = () => {
-    if (isKeyboardLost() || list.current?.contains(document.activeElement)) title.current?.focus();
+    if (isKeyboardLost() || list.current?.contains(document.activeElement)) {
+      title.current?.focus();
+    }
   };
   return (
-    <section aria-labelledby={id} className="grid min-w-0 items-start gap-x-12 gap-y-9 xl:grid-cols-[minmax(0,1fr)_17rem]">
+    <section
+      aria-labelledby={id}
+      className="grid min-w-0 items-start gap-x-12 gap-y-9 xl:grid-cols-[minmax(0,1fr)_17rem]"
+    >
       <div className="min-w-0">
-        <svg aria-hidden viewBox={`0 0 ${total * 20 - 15} 20`} preserveAspectRatio="none" className="house-line h-10" style={{ width: `${total}rem` }}>
+        <svg
+          aria-hidden
+          viewBox={`0 0 ${total * 20 - 15} 20`}
+          preserveAspectRatio="none"
+          className="house-line h-10"
+          style={{ width: `${total}rem` }}
+        >
           {Array.from({ length: total }, (_, place) => (
-            <rect key={place} x={place * 20} width="5" height="20" data-state={place < done.length ? 'sold' : 'free'} />
+            <rect
+              key={place}
+              x={place * 20}
+              width="5"
+              height="20"
+              data-state={place < done.length ? 'sold' : 'free'}
+            />
           ))}
         </svg>
-        <Title id={id} ref={title} tabIndex={-1} className="mt-4 text-2xl font-bold tracking-[-0.02em] outline-none">
+        <Title
+          id={id}
+          ref={title}
+          tabIndex={-1}
+          className="mt-4 text-2xl font-bold tracking-[-0.02em] outline-none"
+        >
           {totalWords(done.length, total)}
         </Title>
-        <p className="mb-5 text-mute">{missing.length > 0 ? 'Nothing here stops you from selling. Each point brings more people.' : 'Nothing left that we could ask for.'}</p>
+        <p className="mb-5 text-mute">
+          {missing.length > 0
+            ? 'Nothing here stops you from selling. Each point brings more people.'
+            : 'Nothing left that we could ask for.'}
+        </p>
         {missing.length > 0 && (
           <ul ref={list} className="divide-y divide-line border-y border-line">
             {missing.map((point) => (
               <li key={point} className="py-4">
                 <p className="text-[1.0625rem] font-bold">{pointName(point)}</p>
                 {point === 'end' ? (
-                  <End listing={listing} hourCycle={hourCycle} says={says?.end} isFinal={isFinal} onEnd={onEnd} onDone={goOn} />
+                  <End
+                    listing={listing}
+                    hourCycle={hourCycle}
+                    says={says?.end}
+                    isFinal={isFinal}
+                    onEnd={onEnd}
+                    onDone={goOn}
+                  />
                 ) : (
                   <>
                     <p className="max-w-xl text-mute">{missingWords(point, listing)}</p>
                     <div className="flex flex-wrap items-center gap-x-7">
                       <Go {...wayTo(point)}>{BUTTONS[point]}</Go>
-                      {point === 'age' && <AllAges says={says?.allAges} onPress={onAllAges} onDone={goOn} />}
+                      {point === 'age' && (
+                        <AllAges says={says?.allAges} onPress={onAllAges} onDone={goOn} />
+                      )}
                     </div>
                   </>
                 )}
@@ -100,19 +164,29 @@ export function ListingCheck({ listing, card, now, hourCycle, as: Title = 'h2', 
       <Preview card={card} now={now} />
     </section>
   );
-}
+};
 
-function Go({ children, ...way }: Way & { children: ReactNode }) {
-  if ('press' in way) return <TextButton onClick={way.press}>{children}</TextButton>;
+const Go = ({ children, ...way }: Way & { children: ReactNode }) => {
+  if ('press' in way) {
+    return <TextButton onClick={way.press}>{children}</TextButton>;
+  }
   return (
     <ActionLink href={way.href} {...(way.newTab && { target: '_blank', rel: 'noreferrer' })}>
       {children}
       {way.newTab && <span className="sr-only"> (new tab)</span>}
     </ActionLink>
   );
-}
+};
 
-function AllAges({ says, onPress, onDone }: { says?: Says; onPress(): Promise<unknown>; onDone(): void }) {
+const AllAges = ({
+  says,
+  onPress,
+  onDone,
+}: {
+  says?: Says;
+  onPress(): Promise<unknown>;
+  onDone(): void;
+}) => {
   const { busy, error, run } = useAction();
   return (
     <>
@@ -122,10 +196,20 @@ function AllAges({ says, onPress, onDone }: { says?: Says; onPress(): Promise<un
       {error && <Notice tone="failed">{error}</Notice>}
     </>
   );
-}
+};
 
 /** The one point that is answered on the spot, because we have guessed it. */
-function End({ listing, hourCycle, says, isFinal, onEnd, onDone }: Pick<Props, 'listing' | 'hourCycle' | 'isFinal' | 'onEnd'> & { says?: Says; onDone(): void }) {
+const End = ({
+  listing,
+  hourCycle,
+  says,
+  isFinal,
+  onEnd,
+  onDone,
+}: Pick<Props, 'listing' | 'hourCycle' | 'isFinal' | 'onEnd'> & {
+  says?: Says;
+  onDone(): void;
+}) => {
   const { times, timezone, endsAt } = listing;
   // Null while nobody is saying another time
   const [time, setTime] = useState<string | null>(null);
@@ -133,7 +217,12 @@ function End({ listing, hourCycle, says, isFinal, onEnd, onDone }: Pick<Props, '
   const { form, opener } = useInPlace(time !== null);
   const send = async (said: string | null) => (await run(() => onEnd(said), says)) && onDone();
   const wrong = time === null ? null : endProblem(times, time, timezone);
-  const hint = [time && !wrong && `That is ${formatDayTime(endAt(times, time, timezone), timezone)}.`, isFinal && 'You can say it once, because buyers plan their way home by it.'].filter(Boolean).join(' ');
+  const hint = [
+    time && !wrong && `That is ${formatDayTime(endAt(times, time, timezone), timezone)}.`,
+    isFinal && 'You can say it once, because buyers plan their way home by it.',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <>
       <p className="max-w-xl text-mute">{missingWords('end', listing)}</p>
@@ -157,7 +246,14 @@ function End({ listing, hourCycle, says, isFinal, onEnd, onDone }: Pick<Props, '
             void send(time);
           }}
         >
-          <TimePicker label="Ends at" value={time} hourCycle={hourCycle} hint={hint || undefined} error={wrong} onChange={setTime} />
+          <TimePicker
+            label="Ends at"
+            value={time}
+            hourCycle={hourCycle}
+            hint={hint || undefined}
+            error={wrong}
+            onChange={setTime}
+          />
           <SaveOrCancel
             busy={busy}
             disabled={!time || wrong !== null}
@@ -171,7 +267,7 @@ function End({ listing, hourCycle, says, isFinal, onEnd, onDone }: Pick<Props, '
       {error && <Notice tone="failed">{error}</Notice>}
     </>
   );
-}
+};
 
 /** One card in a row of them, as on a phone. Nothing in it can be pressed, and whoever hears the page has heard all of it already. */
 const Preview = ({ card, now }: { card: ListedEvent; now: string }) => (

@@ -57,7 +57,9 @@ export class LiveAvailability implements BeforeApplicationShutdown {
 
   get viewerCount(): number {
     let count = 0;
-    for (const channel of this.channels.values()) count += channel.viewers.size;
+    for (const channel of this.channels.values()) {
+      count += channel.viewers.size;
+    }
     return count;
   }
 
@@ -67,7 +69,9 @@ export class LiveAvailability implements BeforeApplicationShutdown {
     for (let attempt = 0; channel.state === null && !this.stopping && attempt < 20; attempt++) {
       await (channel.current ?? this.tick(channel));
       // Another process is reading it from Postgres right now.
-      if (channel.state === null) await new Promise((resolve) => setTimeout(resolve, 100));
+      if (channel.state === null) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     }
     if (channel.state === null) {
       this.closeIfUnwatched(channel);
@@ -79,7 +83,15 @@ export class LiveAvailability implements BeforeApplicationShutdown {
   join(orgId: string, eventId: string, viewer: ViewerStream): () => void {
     const channel = this.channels.get(eventId) ?? this.open(orgId, eventId);
     const { state } = channel;
-    if (state) viewer.write(message('snapshot', { seats: Buffer.from(state.seats).toString('base64'), places: state.places, fullBatches: state.fullBatches }));
+    if (state) {
+      viewer.write(
+        message('snapshot', {
+          seats: Buffer.from(state.seats).toString('base64'),
+          places: state.places,
+          fullBatches: state.fullBatches,
+        }),
+      );
+    }
     channel.viewers.add(viewer);
     return () => {
       channel.viewers.delete(viewer);
@@ -93,7 +105,9 @@ export class LiveAvailability implements BeforeApplicationShutdown {
     this.channels.clear();
     for (const channel of channels) {
       clearInterval(channel.timer);
-      for (const viewer of channel.viewers) viewer.end();
+      for (const viewer of channel.viewers) {
+        viewer.end();
+      }
     }
     await Promise.all(channels.map((channel) => channel.current));
   }
@@ -105,9 +119,14 @@ export class LiveAvailability implements BeforeApplicationShutdown {
       viewers: new Set(),
       state: null,
       timer: setInterval(() => {
-        if (channel.current) return;
-        if (channel.viewers.size === 0) this.closeIfUnwatched(channel);
-        else void this.tick(channel);
+        if (channel.current) {
+          return;
+        }
+        if (channel.viewers.size === 0) {
+          this.closeIfUnwatched(channel);
+        } else {
+          void this.tick(channel);
+        }
       }, TICK_MS),
       ticks: 0,
       current: null,
@@ -117,7 +136,9 @@ export class LiveAvailability implements BeforeApplicationShutdown {
   }
 
   private closeIfUnwatched(channel: Channel): void {
-    if (channel.viewers.size > 0 || this.channels.get(channel.eventId) !== channel) return;
+    if (channel.viewers.size > 0 || this.channels.get(channel.eventId) !== channel) {
+      return;
+    }
     clearInterval(channel.timer);
     this.channels.delete(channel.eventId);
   }
@@ -125,7 +146,9 @@ export class LiveAvailability implements BeforeApplicationShutdown {
   /** Never rejects: viewers keep the last state through an outage, and the next tick tries again. */
   private tick(channel: Channel): Promise<void> {
     channel.current = this.refresh(channel)
-      .catch((error: unknown) => this.logger.warn(`Availability not refreshed: ${describeError(error)}`))
+      .catch((error: unknown) =>
+        this.logger.warn(`Availability not refreshed: ${describeError(error)}`),
+      )
       .finally(() => {
         channel.current = null;
       });
@@ -135,19 +158,32 @@ export class LiveAvailability implements BeforeApplicationShutdown {
   private async refresh(channel: Channel): Promise<void> {
     const { orgId, eventId } = channel;
     // Whoever gets the key does the rebuild for every process; it expires when the next one is due.
-    if (await this.valkey.set(`live:{${eventId}}:rebuild`, '1', 'PX', REBUILD_MS, 'NX')) await this.rebuild(orgId, eventId);
-    const [seats, left] = await Promise.all([this.liveSeats.read(eventId), this.inventory.whatIsLeft(orgId, eventId)]);
+    if (await this.valkey.set(`live:{${eventId}}:rebuild`, '1', 'PX', REBUILD_MS, 'NX')) {
+      await this.rebuild(orgId, eventId);
+    }
+    const [seats, left] = await Promise.all([
+      this.liveSeats.read(eventId),
+      this.inventory.whatIsLeft(orgId, eventId),
+    ]);
 
-    if (++channel.ticks % HEARTBEAT_TICKS === 0) await this.send(channel, Buffer.from(': still here\n\n'));
-    if (!seats) return;
+    if (++channel.ticks % HEARTBEAT_TICKS === 0) {
+      await this.send(channel, Buffer.from(': still here\n\n'));
+    }
+    if (!seats) {
+      return;
+    }
     const before = channel.state;
     channel.state = { seats, ...left };
     const delta = before && deltaBetween(before, channel.state);
-    if (delta) await this.send(channel, message('delta', delta));
+    if (delta) {
+      await this.send(channel, message('delta', delta));
+    }
   }
 
   private async rebuild(orgId: string, eventId: string): Promise<void> {
-    await this.liveSeats.rebuild(eventId, async () => packSeats(await this.inventory.freeSeats(orgId, eventId)));
+    await this.liveSeats.rebuild(eventId, async () =>
+      packSeats(await this.inventory.freeSeats(orgId, eventId)),
+    );
     await this.holds.reclaimAllExpiredHolds(orgId, eventId);
   }
 
@@ -155,11 +191,17 @@ export class LiveAvailability implements BeforeApplicationShutdown {
     let written = 0;
     // Someone joining meanwhile gets this change twice, in their snapshot and here, which is harmless.
     for (const viewer of channel.viewers) {
-      if (viewer.writableLength > MAX_BUFFERED_BYTES) viewer.destroy();
-      else viewer.write(chunk);
-      if (++written % WRITES_PER_TURN === 0) await new Promise((resolve) => setImmediate(resolve));
+      if (viewer.writableLength > MAX_BUFFERED_BYTES) {
+        viewer.destroy();
+      } else {
+        viewer.write(chunk);
+      }
+      if (++written % WRITES_PER_TURN === 0) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
     }
   }
 }
 
-const message = <Name extends keyof LiveMessages>(event: Name, data: LiveMessages[Name]) => Buffer.from(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+const message = <Name extends keyof LiveMessages>(event: Name, data: LiveMessages[Name]) =>
+  Buffer.from(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);

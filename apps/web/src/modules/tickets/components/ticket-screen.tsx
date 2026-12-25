@@ -20,12 +20,31 @@ import type { TicketScreenProps } from '@/modules/tickets/types';
 
 const COLUMNS = 'grid gap-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-24';
 
-export function TicketScreen({ storeSlug, ticket, order, now, onReturned, over, qr, changesIn, error }: TicketScreenProps) {
+export const TicketScreen = ({
+  storeSlug,
+  ticket,
+  order,
+  now,
+  onReturned,
+  over,
+  qr,
+  changesIn,
+  error,
+}: TicketScreenProps) => {
   const cancelled = ticket.status === 'cancelled';
   const used = cancelled || over;
   return (
     // Nothing may lie over the code while somebody holds it up
-    <div data-quiet={!used || undefined} className="ambient" style={{ '--glow': used ? '#3a3340' : paletteFor(ticket.event.id).ground, '--glow-x': '72%' } as CSSProperties}>
+    <div
+      data-quiet={!used || undefined}
+      className="ambient"
+      style={
+        {
+          '--glow': used ? '#3a3340' : paletteFor(ticket.event.id).ground,
+          '--glow-x': '72%',
+        } as CSSProperties
+      }
+    >
       <div className={`mx-auto max-w-[84rem] px-5 pt-19 lg:px-10 lg:pt-24 ${COLUMNS}`}>
         <div className="max-lg:order-last lg:pt-10">
           <Headline className="max-lg:sr-only">{ticket.event.name}</Headline>
@@ -45,7 +64,12 @@ export function TicketScreen({ storeSlug, ticket, order, now, onReturned, over, 
               <div className="mt-7 max-w-md empty:hidden">
                 <MovedNotice {...{ storeSlug, now, onReturned }} tickets={order} />
               </div>
-              {!ticket.event.isPass && <AddToCalendar event={ticket.event} path={`/${storeSlug}/events/${ticket.event.id}`} />}
+              {!ticket.event.isPass && (
+                <AddToCalendar
+                  event={ticket.event}
+                  path={`/${storeSlug}/events/${ticket.event.id}`}
+                />
+              )}
             </>
           )}
           <Link href={`/${storeSlug}/tickets`} className="btn mt-7 max-lg:w-full" data-size="small">
@@ -53,34 +77,50 @@ export function TicketScreen({ storeSlug, ticket, order, now, onReturned, over, 
           </Link>
         </div>
         <Tilt className="rise mx-auto w-full max-w-[25rem]">
-          <TicketObject event={ticket.event} stock={used ? 'void' : 'printed'} venueTerm={venueTerm(ticket.event)}>
+          <TicketObject
+            event={ticket.event}
+            stock={used ? 'void' : 'printed'}
+            venueTerm={venueTerm(ticket.event)}
+          >
             <Place ticket={ticket} />
-            {used ? <Stamp>{cancelled ? 'Cancelled' : 'Over'}</Stamp> : <Code qr={qr} changesIn={changesIn} error={error} />}
+            {used ? (
+              <Stamp>{cancelled ? 'Cancelled' : 'Over'}</Stamp>
+            ) : (
+              <Code qr={qr} changesIn={changesIn} error={error} />
+            )}
           </TicketObject>
         </Tilt>
       </div>
     </div>
   );
-}
+};
 
-function wordsFor(cancelled: boolean, over: boolean, isEventOff: boolean): string {
-  if (isEventOff) return 'The organizer has cancelled this event, so this ticket will not open the gate. If you paid for it, you get all your money back.';
-  if (cancelled) return 'This ticket was cancelled and will not open the gate.';
-  if (over) return 'This one is over. We hope it was a good one.';
+const wordsFor = (cancelled: boolean, over: boolean, isEventOff: boolean): string => {
+  if (isEventOff) {
+    return 'The organizer has cancelled this event, so this ticket will not open the gate. If you paid for it, you get all your money back.';
+  }
+  if (cancelled) {
+    return 'This ticket was cancelled and will not open the gate.';
+  }
+  if (over) {
+    return 'This one is over. We hope it was a good one.';
+  }
   return 'Open this page at the gate. The code changes every 30 seconds, so screenshots will not work.';
-}
+};
 
 /** To the buyer's own gate, where the organizer said which one it is. */
-function WayIn({ ticket: { gate, event } }: Pick<TicketScreenProps, 'ticket'>) {
+const WayIn = ({ ticket: { gate, event } }: Pick<TicketScreenProps, 'ticket'>) => {
   return (
     <div className="mt-7 max-w-md border-t border-line pt-4">
-      <p className="text-xl font-bold break-words">{gate ? `Enter by ${gate.name}` : event.venue}</p>
+      <p className="text-xl font-bold break-words">
+        {gate ? `Enter by ${gate.name}` : event.venue}
+      </p>
       {gate?.note && <p className="break-words">{gate.note}</p>}
       <p className="break-words text-mute">{addressLine(event)}</p>
       <MapsLink {...wayIn({ gate, event })} />
     </div>
   );
-}
+};
 
 /** Nothing on it could be taken for a code, not even from afar. */
 export const BlankTicketScreen = () => (
@@ -103,7 +143,7 @@ export const BlankTicketScreen = () => (
   </div>
 );
 
-function Place({ ticket }: Pick<TicketScreenProps, 'ticket'>) {
+const Place = ({ ticket }: Pick<TicketScreenProps, 'ticket'>) => {
   const { seat, section, ticketType, gate } = ticket;
   return (
     <div className="flex items-end justify-between gap-5">
@@ -115,12 +155,15 @@ function Place({ ticket }: Pick<TicketScreenProps, 'ticket'>) {
       {seat && <SeatNumbers {...seat} />}
     </div>
   );
-}
+};
 
-function Code({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesIn' | 'error'>) {
+const Code = ({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesIn' | 'error'>) => {
   if (error) {
     return (
-      <div role="alert" className="mt-4 grid aspect-square place-items-center rounded bg-white p-8 text-center text-lg leading-snug font-semibold text-black">
+      <div
+        role="alert"
+        className="mt-4 grid aspect-square place-items-center rounded bg-white p-8 text-center text-lg leading-snug font-semibold text-black"
+      >
         {error}
       </div>
     );
@@ -128,7 +171,11 @@ function Code({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesI
   return (
     <>
       <div className="relative mt-4 aspect-square rounded bg-white text-black">
-        {qr ? <EntryCode qr={qr} label="Entry code" className="size-full" /> : <Loading what="your code" box="code" />}
+        {qr ? (
+          <EntryCode qr={qr} label="Entry code" className="size-full" />
+        ) : (
+          <Loading what="your code" box="code" />
+        )}
       </div>
       {qr && (
         <div className="mt-4">
@@ -138,12 +185,12 @@ function Code({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesI
       )}
     </>
   );
-}
+};
 
-function Stamp({ children }: { children: string }) {
+const Stamp = ({ children }: { children: string }) => {
   return (
     <div className="grid h-64 place-items-center">
       <p className="stamp display px-5 pt-3 pb-4 text-5xl">{children}</p>
     </div>
   );
-}
+};

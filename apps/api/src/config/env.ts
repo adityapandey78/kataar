@@ -36,7 +36,10 @@ const envSchema = z
     /** Kataar's fee on each sale, in basis points (200 = 2%), charged to the organizer. */
     PLATFORM_FEE_BPS: z.coerce.number().int().min(0).max(MAX_PLATFORM_FEE_BPS).default(200),
     /** Schema holding the workflow engine's tables, created by `db:migrate`. */
-    DBOS_SCHEMA: z.string().regex(/^[a-z_][a-z0-9_]{0,62}$/).default('dbos'),
+    DBOS_SCHEMA: z
+      .string()
+      .regex(/^[a-z_][a-z0-9_]{0,62}$/)
+      .default('dbos'),
     // A payment provider is enabled when all of its credentials are set.
     RAZORPAY_API_URL: z.url().default('https://api.razorpay.com'),
     RAZORPAY_KEY_ID: secret,
@@ -63,18 +66,31 @@ const envSchema = z
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === 'production' && env.SUPPORT_EMAIL === LOCAL_SUPPORT_EMAIL) {
-      context.addIssue({ code: 'custom', message: 'an address that somebody reads is needed in production', path: ['SUPPORT_EMAIL'] });
+      context.addIssue({
+        code: 'custom',
+        message: 'an address that somebody reads is needed in production',
+        path: ['SUPPORT_EMAIL'],
+      });
     }
     const services = {
       Razorpay: [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET],
       Stripe: [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET],
       Turnstile: [env.TURNSTILE_SITE_KEY, env.TURNSTILE_SECRET_KEY],
-      'Picture storage': [env.MEDIA_STORAGE_URL, env.MEDIA_STORAGE_KEY_ID, env.MEDIA_STORAGE_SECRET, env.MEDIA_PUBLIC_URL],
+      'Picture storage': [
+        env.MEDIA_STORAGE_URL,
+        env.MEDIA_STORAGE_KEY_ID,
+        env.MEDIA_STORAGE_SECRET,
+        env.MEDIA_PUBLIC_URL,
+      ],
     };
     for (const [name, credentials] of Object.entries(services)) {
       const set = credentials.filter(Boolean).length;
       if (set > 0 && set < credentials.length) {
-        context.addIssue({ code: 'custom', message: `${name} needs all of its credentials, or none`, path: [name] });
+        context.addIssue({
+          code: 'custom',
+          message: `${name} needs all of its credentials, or none`,
+          path: [name],
+        });
       }
     }
   });
@@ -84,11 +100,11 @@ export type Env = z.infer<typeof envSchema>;
 /** Injection token for the validated environment. */
 export const ENV = Symbol('ENV');
 
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
   const parsed = envSchema.safeParse(source);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`Invalid environment: ${problems}`);
   }
   return parsed.data;
-}
+};

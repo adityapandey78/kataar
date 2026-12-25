@@ -22,7 +22,9 @@ export class FairnessService {
     // First of all, since the other two know nothing of organizations
     const byTickets = await this.tenantDb.forReport(orgId, async (tx) => {
       const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
-      if (!event) throw new NotFoundException('Event not found');
+      if (!event) {
+        throw new NotFoundException('Event not found');
+      }
       const buyers = tx
         .select({ tickets: sql<number>`sum(${ticketsInHold})::int`.as('tickets') })
         .from(holds)
@@ -30,7 +32,11 @@ export class FairnessService {
         .where(and(eq(holds.eventId, eventId), isNotNull(holds.buyerId), stands))
         .groupBy(holds.buyerId)
         .as('buyers');
-      return tx.select({ tickets: buyers.tickets, buyers: count() }).from(buyers).groupBy(buyers.tickets).orderBy(buyers.tickets);
+      return tx
+        .select({ tickets: buyers.tickets, buyers: count() })
+        .from(buyers)
+        .groupBy(buyers.tickets)
+        .orderBy(buyers.tickets);
     });
     const [check, waits] = await Promise.all([this.botCheck.figures(eventId), this.waits(eventId)]);
     return { byTickets, check, waits };
@@ -39,7 +45,11 @@ export class FairnessService {
   /** Counted by the gate. */
   private async waits(eventId: string): Promise<FairnessReport['waits']> {
     const people = Object.entries(await this.valkey.hgetall(roomKeys(eventId).waits));
-    if (people.length === 0) return null;
-    return people.map(([minutes, number]) => ({ minutes: Number(minutes), people: Number(number) })).toSorted((one, other) => one.minutes - other.minutes);
+    if (people.length === 0) {
+      return null;
+    }
+    return people
+      .map(([minutes, number]) => ({ minutes: Number(minutes), people: Number(number) }))
+      .toSorted((one, other) => one.minutes - other.minutes);
   }
 }

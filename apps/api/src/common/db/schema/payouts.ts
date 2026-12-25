@@ -1,5 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  check,
+  foreignKey,
+  index,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES } from '@kataar/shared';
 import { events } from '@/common/db/schema/catalog.js';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
@@ -28,7 +40,9 @@ export const payoutAccounts = pgTable(
 export const payouts = pgTable(
   'payouts',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId('restrict'),
     // The linked account. Its bank account is Razorpay's to know, and can change until the transfer is made.
     providerAccountId: text('provider_account_id').notNull(),
@@ -43,7 +57,9 @@ export const payouts = pgTable(
   },
   (table) => [
     unique('payouts_org_id_unique').on(table.orgId, table.id),
-    index('payouts_open_idx').on(table.orgId).where(sql`${table.status} in ('pending', 'sent')`),
+    index('payouts_open_idx')
+      .on(table.orgId)
+      .where(sql`${table.status} in ('pending', 'sent')`),
     check('payouts_amount_positive', sql`${table.amountMinor} > 0`),
     tenantIsolation(table.orgId),
   ],
@@ -62,7 +78,11 @@ export const payoutLines = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.payoutId, table.eventId] }),
-    foreignKey({ name: 'payout_lines_payout_same_org_fk', columns: [table.orgId, table.payoutId], foreignColumns: [payouts.orgId, payouts.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'payout_lines_payout_same_org_fk',
+      columns: [table.orgId, table.payoutId],
+      foreignColumns: [payouts.orgId, payouts.id],
+    }).onDelete('restrict'),
     index('payout_lines_org_idx').on(table.orgId),
     tenantIsolation(table.orgId),
   ],

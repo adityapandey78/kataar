@@ -6,7 +6,14 @@ test('a wrong field says so under itself, until it is right', async ({ page }) =
   const email = page.getByRole('textbox', { name: 'Email' });
   await email.fill('asdxcv');
   // Whether the browser would have drawn its own box over the page
-  await page.evaluate(() => document.addEventListener('invalid', (event) => setTimeout(() => (document.documentElement.dataset.box = String(!event.defaultPrevented))), true));
+  await page.evaluate(() =>
+    document.addEventListener(
+      'invalid',
+      (event) =>
+        setTimeout(() => (document.documentElement.dataset.box = String(!event.defaultPrevented))),
+      true,
+    ),
+  );
   const button = page.getByRole('button', { name: 'Send invitation' });
   await button.click();
   await expect(email).toBeFocused();
@@ -30,6 +37,10 @@ test('several wrong fields say so at once, and the first has the keyboard', asyn
   await canAnswer(button);
   await button.click();
   await expect(page.getByRole('textbox', { name: 'Your name' })).toBeFocused();
-  await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveAccessibleDescription('Fill this in first.');
-  await expect(page.getByRole('textbox', { name: 'Work email' })).toHaveAccessibleDescription('Type the email first.');
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveAccessibleDescription(
+    'Fill this in first.',
+  );
+  await expect(page.getByRole('textbox', { name: 'Work email' })).toHaveAccessibleDescription(
+    'Type the email first.',
+  );
 });

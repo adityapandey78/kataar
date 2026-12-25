@@ -2,11 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { applyDelta, isFreeAt } from '../seat-bits.ts';
 
 // Seats 0 to 9, all free but 3 and 9.
-const state = { seats: Uint8Array.of(0b1110_1111, 0b1000_0000), places: { floor: 20, balcony: 5 }, fullBatches: ['early'] };
+const state = {
+  seats: Uint8Array.of(0b1110_1111, 0b1000_0000),
+  places: { floor: 20, balcony: 5 },
+  fullBatches: ['early'],
+};
 
 describe('seat bits', () => {
   it('keeps seat 0 in the highest bit of the first byte, and reads past the end as taken', () => {
-    expect([0, 3, 8, 9, 99].map((index) => isFreeAt(state.seats, index))).toEqual([true, false, true, false, false]);
+    expect([0, 3, 8, 9, 99].map((index) => isFreeAt(state.seats, index))).toEqual([
+      true,
+      false,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it('applies a change without touching the state it came from', () => {

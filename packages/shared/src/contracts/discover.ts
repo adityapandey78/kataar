@@ -129,7 +129,14 @@ export interface Suggestions {
   /** Without a type it is the whole category. Known words are here also when nothing of the kind is on. */
   kinds: { category: EventCategory; type: EventType | null; events: number }[];
   cities: { name: string; events: number }[];
-  events: { id: string; name: string; poster: Picture | null; startsAt: Date; venue: { city: string | null; timezone: string }; store: { slug: string } }[];
+  events: {
+    id: string;
+    name: string;
+    poster: Picture | null;
+    startsAt: Date;
+    venue: { city: string | null; timezone: string };
+    store: { slug: string };
+  }[];
   stores: { name: string; slug: string; events: number }[];
   /** Who is on stage. They have no page of their own, so the name is what to search for. */
   performers: { name: string; events: number }[];

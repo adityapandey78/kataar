@@ -15,6 +15,8 @@ describe('a file somebody chose as a poster', () => {
   });
 
   it('has a sentence for each reason to refuse it, and each says what to do', () => {
-    for (const problem of PICTURE_PROBLEMS) expect(refusedWords(problem)).toMatch(/Send a|again\.$/);
+    for (const problem of PICTURE_PROBLEMS) {
+      expect(refusedWords(problem)).toMatch(/Send a|again\.$/);
+    }
   });
 });

@@ -5,27 +5,56 @@ import { can, isOrgRole } from '../access.ts';
 describe('roles', () => {
   it('gives owners everything, and admins all but the say over where the money goes', () => {
     expect(PERMISSIONS.filter((permission) => !can('owner', permission))).toEqual([]);
-    expect(PERMISSIONS.filter((permission) => !can('admin', permission))).toEqual(['payout_account.manage']);
+    expect(PERMISSIONS.filter((permission) => !can('admin', permission))).toEqual([
+      'payout_account.manage',
+    ]);
   });
 
   it('lets only owners and admins change who has access', () => {
-    for (const permission of ['team.manage', 'api_key.manage', 'webhook.manage', 'audit.read', 'organization.update'] as const) {
+    for (const permission of [
+      'team.manage',
+      'api_key.manage',
+      'webhook.manage',
+      'audit.read',
+      'organization.update',
+    ] as const) {
       expect(ORG_ROLES.filter((role) => can(role, permission))).toEqual(['owner', 'admin']);
     }
   });
 
   it('keeps money away from those who run events, and events away from those who handle money', () => {
-    expect(ORG_ROLES.filter((role) => can(role, 'order.refund'))).toEqual(['owner', 'admin', 'finance', 'support']);
-    expect(ORG_ROLES.filter((role) => can(role, 'catalog.write'))).toEqual(['owner', 'admin', 'event_manager']);
+    expect(ORG_ROLES.filter((role) => can(role, 'order.refund'))).toEqual([
+      'owner',
+      'admin',
+      'finance',
+      'support',
+    ]);
+    expect(ORG_ROLES.filter((role) => can(role, 'catalog.write'))).toEqual([
+      'owner',
+      'admin',
+      'event_manager',
+    ]);
   });
 
   it('shows orders to those who help buyers or count money, and lets only those who run events sell', () => {
-    expect(ORG_ROLES.filter((role) => can(role, 'order.read'))).toEqual(['owner', 'admin', 'event_manager', 'finance', 'support']);
-    expect(ORG_ROLES.filter((role) => can(role, 'sale.operate'))).toEqual(['owner', 'admin', 'event_manager']);
+    expect(ORG_ROLES.filter((role) => can(role, 'order.read'))).toEqual([
+      'owner',
+      'admin',
+      'event_manager',
+      'finance',
+      'support',
+    ]);
+    expect(ORG_ROLES.filter((role) => can(role, 'sale.operate'))).toEqual([
+      'owner',
+      'admin',
+      'event_manager',
+    ]);
   });
 
   it('knows its own roles only: not two at once, and not names every object has', () => {
     expect(isOrgRole('finance')).toBe(true);
-    for (const other of ['member', 'admin,finance', 'Owner', '', 'constructor']) expect(isOrgRole(other)).toBe(false);
+    for (const other of ['member', 'admin,finance', 'Owner', '', 'constructor']) {
+      expect(isOrgRole(other)).toBe(false);
+    }
   });
 });

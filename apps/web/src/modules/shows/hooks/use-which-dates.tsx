@@ -15,7 +15,13 @@ interface Asking {
  * nothing to ask. As long as the other dates have not come it is a way to count them, because a change must not go to one date unasked.
  * Whoever leaves the question has changed nothing (`Stopped`), and is back at the button they pressed.
  */
-export function useWhichDates(date: string, coming: number | (() => Promise<number>)): { question: ReactNode; ask<Answer>(change: (which: WhichDates) => Promise<Answer>): Promise<Answer> } {
+export const useWhichDates = (
+  date: string,
+  coming: number | (() => Promise<number>),
+): {
+  question: ReactNode;
+  ask<Answer>(change: (which: WhichDates) => Promise<Answer>): Promise<Answer>;
+} => {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [count, setCount] = useState(0);
   const pressed = useRef<Element | null>(null);
@@ -23,9 +29,13 @@ export function useWhichDates(date: string, coming: number | (() => Promise<numb
   const ask = async <Answer,>(change: (which: WhichDates) => Promise<Answer>): Promise<Answer> => {
     pressed.current = document.activeElement;
     const counted = typeof coming === 'number' ? coming : await coming();
-    if (counted < 2) return change(undefined);
+    if (counted < 2) {
+      return change(undefined);
+    }
     setCount(counted);
-    const answered = new Promise<WhichDates>((resolve, reject) => setAsking({ answer: resolve, stop: () => reject(new Stopped()) }));
+    const answered = new Promise<WhichDates>((resolve, reject) =>
+      setAsking({ answer: resolve, stop: () => reject(new Stopped()) }),
+    );
     return change(await answered);
   };
   const answer = (which: WhichDates) => {
@@ -37,7 +47,9 @@ export function useWhichDates(date: string, coming: number | (() => Promise<numb
     asking?.stop();
     // By then the button is no longer busy
     setTimeout(() => {
-      if (pressed.current instanceof HTMLElement) pressed.current.focus();
+      if (pressed.current instanceof HTMLElement) {
+        pressed.current.focus();
+      }
     });
   };
   const question = (
@@ -53,4 +65,4 @@ export function useWhichDates(date: string, coming: number | (() => Promise<numb
     />
   );
   return { question, ask };
-}
+};

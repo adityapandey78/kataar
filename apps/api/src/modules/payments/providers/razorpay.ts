@@ -1,7 +1,27 @@
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
-import { callRazorpay, type RazorpayCredentials, unixSeconds } from '@/modules/payments/providers/razorpay-api.js';
-import { type CapturedPaymentPage, type CreatePaymentRequest, InvalidWebhookError, LIST_PAGE_SIZE, type PaymentEvent, type PaymentProvider, PaymentProviderError, type ProviderPayment, type ProviderRefund, readResponse, type RefundRequest, signaturesMatch, singleHeader, type WebhookHeaders, webhookJson } from '@/modules/payments/providers/payment-provider.js';
+import {
+  callRazorpay,
+  type RazorpayCredentials,
+  unixSeconds,
+} from '@/modules/payments/providers/razorpay-api.js';
+import {
+  type CapturedPaymentPage,
+  type CreatePaymentRequest,
+  InvalidWebhookError,
+  LIST_PAGE_SIZE,
+  type PaymentEvent,
+  type PaymentProvider,
+  PaymentProviderError,
+  type ProviderPayment,
+  type ProviderRefund,
+  readResponse,
+  type RefundRequest,
+  signaturesMatch,
+  singleHeader,
+  type WebhookHeaders,
+  webhookJson,
+} from '@/modules/payments/providers/payment-provider.js';
 
 export interface RazorpayConfig extends RazorpayCredentials {
   webhookSecret: string;
@@ -10,13 +30,23 @@ export interface RazorpayConfig extends RazorpayCredentials {
 // Razorpay sends `notes` as an empty array when there are none.
 const notes = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).optional();
 const ourRefundRef = (refundNotes: z.infer<typeof notes>) =>
-  refundNotes && !Array.isArray(refundNotes) && typeof refundNotes.kataar_refund_id === 'string' ? refundNotes.kataar_refund_id : null;
+  refundNotes && !Array.isArray(refundNotes) && typeof refundNotes.kataar_refund_id === 'string'
+    ? refundNotes.kataar_refund_id
+    : null;
 
 const order = z.object({ id: z.string() });
 const refund = z.object({ id: z.string(), payment_id: z.string(), status: z.string(), notes });
 const refundList = z.object({ items: z.array(refund) });
 const paymentList = z.object({
-  items: z.array(z.object({ id: z.string(), order_id: z.string().nullish(), amount: z.number().int(), currency: z.string(), status: z.string() })),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      order_id: z.string().nullish(),
+      amount: z.number().int(),
+      currency: z.string(),
+      status: z.string(),
+    }),
+  ),
 });
 const webhook = z.object({
   event: z.string(),
@@ -55,15 +85,20 @@ export class RazorpayProvider implements PaymentProvider {
         notes: { kataar_checkout_id: request.checkoutId },
       }),
     );
-    return { providerOrderRef: created.id, clientParams: { keyId: this.config.keyId, orderId: created.id } };
+    return {
+      providerOrderRef: created.id,
+      clientParams: { keyId: this.config.keyId, orderId: created.id },
+    };
   }
 
   async refund(request: RefundRequest): Promise<ProviderRefund> {
     // No idempotency key for refunds either, so look for this refund before creating it: a retry finds the first.
     const paymentPath = `/v1/payments/${encodeURIComponent(request.providerPaymentId)}`;
-    const existing = readResponse('razorpay', refundList, await this.call('GET', `${paymentPath}/refunds?count=100`)).items.find(
-      (item) => ourRefundRef(item.notes) === request.refundRef,
-    );
+    const existing = readResponse(
+      'razorpay',
+      refundList,
+      await this.call('GET', `${paymentPath}/refunds?count=100`),
+    ).items.find((item) => ourRefundRef(item.notes) === request.refundRef);
     const result =
       existing ??
       readResponse(
@@ -81,20 +116,45 @@ export class RazorpayProvider implements PaymentProvider {
       case 'processed':
         return { providerRefundId: result.id, status: 'succeeded' };
       case 'failed':
-        throw new PaymentProviderError('razorpay', undefined, false, `Razorpay refund ${result.id} failed`);
+        throw new PaymentProviderError(
+          'razorpay',
+          undefined,
+          false,
+          `Razorpay refund ${result.id} failed`,
+        );
       default:
         return { providerRefundId: result.id, status: 'pending' };
     }
   }
 
-  async listCapturedPayments(from: Date, to: Date, cursor: string | null): Promise<CapturedPaymentPage> {
+  async listCapturedPayments(
+    from: Date,
+    to: Date,
+    cursor: string | null,
+  ): Promise<CapturedPaymentPage> {
     const skip = Number(cursor ?? 0);
-    const query = new URLSearchParams({ from: String(unixSeconds(from)), to: String(unixSeconds(to)), count: String(LIST_PAGE_SIZE), skip: String(skip) });
-    const page = readResponse('razorpay', paymentList, await this.call('GET', `/v1/payments?${query}`)).items;
+    const query = new URLSearchParams({
+      from: String(unixSeconds(from)),
+      to: String(unixSeconds(to)),
+      count: String(LIST_PAGE_SIZE),
+      skip: String(skip),
+    });
+    const page = readResponse(
+      'razorpay',
+      paymentList,
+      await this.call('GET', `/v1/payments?${query}`),
+    ).items;
     return {
       payments: page.flatMap((payment) =>
         payment.status === 'captured' && payment.order_id
-          ? [{ providerOrderRef: payment.order_id, providerPaymentId: payment.id, amountMinor: payment.amount, currency: payment.currency }]
+          ? [
+              {
+                providerOrderRef: payment.order_id,
+                providerPaymentId: payment.id,
+                amountMinor: payment.amount,
+                currency: payment.currency,
+              },
+            ]
           : [],
       ),
       nextCursor: page.length === LIST_PAGE_SIZE ? String(skip + LIST_PAGE_SIZE) : null,
@@ -104,17 +164,23 @@ export class RazorpayProvider implements PaymentProvider {
   parseWebhook(rawBody: Buffer, headers: WebhookHeaders, _now: Date): PaymentEvent | null {
     const signature = singleHeader(headers, 'x-razorpay-signature');
     const expected = createHmac('sha256', this.config.webhookSecret).update(rawBody).digest('hex');
-    if (!signature || !signaturesMatch(expected, signature)) throw new InvalidWebhookError('Razorpay signature does not match');
+    if (!signature || !signaturesMatch(expected, signature)) {
+      throw new InvalidWebhookError('Razorpay signature does not match');
+    }
 
     const parsed = webhook.safeParse(webhookJson(rawBody));
-    if (!parsed.success) throw new InvalidWebhookError('Razorpay webhook is not an event');
+    if (!parsed.success) {
+      throw new InvalidWebhookError('Razorpay webhook is not an event');
+    }
     const { event, payload } = parsed.data;
     const payment = payload.payment?.entity;
     const refundEntity = payload.refund?.entity;
 
     switch (event) {
       case 'payment.captured':
-        if (!payment?.amount || !payment.currency) throw new InvalidWebhookError('Captured payment without an amount');
+        if (!payment?.amount || !payment.currency) {
+          throw new InvalidWebhookError('Captured payment without an amount');
+        }
         return {
           kind: 'payment_captured',
           providerOrderRef: payment.order_id,
@@ -123,7 +189,9 @@ export class RazorpayProvider implements PaymentProvider {
           currency: payment.currency,
         };
       case 'payment.failed':
-        if (!payment) throw new InvalidWebhookError('Failed payment without a payment');
+        if (!payment) {
+          throw new InvalidWebhookError('Failed payment without a payment');
+        }
         return {
           kind: 'payment_failed',
           providerOrderRef: payment.order_id,
@@ -132,7 +200,9 @@ export class RazorpayProvider implements PaymentProvider {
         };
       case 'refund.processed':
       case 'refund.failed':
-        if (!refundEntity) throw new InvalidWebhookError('Refund event without a refund');
+        if (!refundEntity) {
+          throw new InvalidWebhookError('Refund event without a refund');
+        }
         return {
           kind: event === 'refund.processed' ? 'refund_succeeded' : 'refund_failed',
           providerPaymentId: refundEntity.payment_id,

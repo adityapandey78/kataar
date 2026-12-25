@@ -27,19 +27,65 @@ interface Props extends StepProps {
   isPass: boolean;
 }
 
-export function DetailsStep({ form, seed, upload, film, people, errors, change, leaveField, hourCycle, inSeries, isPass }: Props) {
+export const DetailsStep = ({
+  form,
+  seed,
+  upload,
+  film,
+  people,
+  errors,
+  change,
+  leaveField,
+  hourCycle,
+  inSeries,
+  isPass,
+}: Props) => {
   return (
     <>
-      <Field label="Event name" value={form.name} maxLength={MAX_EVENT_NAME} autoComplete="off" error={errors.name} onChange={(event) => change({ name: event.target.value })} onBlur={() => leaveField('name')} />
+      <Field
+        label="Event name"
+        value={form.name}
+        maxLength={MAX_EVENT_NAME}
+        autoComplete="off"
+        error={errors.name}
+        onChange={(event) => change({ name: event.target.value })}
+        onBlur={() => leaveField('name')}
+      />
       <TypeFields form={form} errors={errors} change={change} leaveField={leaveField} />
-      <WhenFields form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={hourCycle} inSeries={inSeries} />
-      <PosterField seed={seed} name={form.name.trim()} picture={form.poster} upload={upload} onTakeAway={() => change({ poster: null })} />
+      <WhenFields
+        form={form}
+        errors={errors}
+        change={change}
+        leaveField={leaveField}
+        hourCycle={hourCycle}
+        inSeries={inSeries}
+      />
+      <PosterField
+        seed={seed}
+        name={form.name.trim()}
+        picture={form.poster}
+        upload={upload}
+        onTakeAway={() => change({ poster: null })}
+      />
       <VideoField video={form.video} words={form.videoWords} upload={film} onChange={change} />
-      <AboutField value={form.about} error={errors.about} onChange={(about) => change({ about })} onBlur={() => leaveField('about')} />
-      <VisitFields event={eventKindOf(form)} form={form.visit} errors={errors} change={(part) => change({ visit: { ...form.visit, ...part } })} leaveField={leaveField} />
+      <AboutField
+        value={form.about}
+        error={errors.about}
+        onChange={(about) => change({ about })}
+        onBlur={() => leaveField('about')}
+      />
+      <VisitFields
+        event={eventKindOf(form)}
+        form={form.visit}
+        errors={errors}
+        change={(part) => change({ visit: { ...form.visit, ...part } })}
+        leaveField={leaveField}
+      />
       {people}
       <RulesFields form={form} errors={errors} change={change} leaveField={leaveField} />
-      {!isPass && <ExploreSwitch on={form.onExplore} onChange={(onExplore) => change({ onExplore })} />}
+      {!isPass && (
+        <ExploreSwitch on={form.onExplore} onChange={(onExplore) => change({ onExplore })} />
+      )}
     </>
   );
-}
+};

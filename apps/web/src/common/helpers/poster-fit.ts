@@ -9,4 +9,5 @@ type Size = Record<'width' | 'height', number>;
 export const isSmall = ({ width, height }: Size): boolean => Math.min(width, height) < SHARP_FROM;
 
 /** Whether a picture is the whole sheet. Any other lies on the sheet that we draw for the event, and nothing of it is cut off. */
-export const fillsSheet = (size: Size): boolean => !isSmall(size) && Math.abs(size.width / size.height / SHAPE - 1) <= NEARLY;
+export const fillsSheet = (size: Size): boolean =>
+  !isSmall(size) && Math.abs(size.width / size.height / SHAPE - 1) <= NEARLY;

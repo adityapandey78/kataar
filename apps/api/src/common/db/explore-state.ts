@@ -10,7 +10,8 @@ export const mayBeOnExplore: SQL = and(
   sql`${events.orgId} in (select ${organizerChecks.orgId} from ${organizerChecks} where ${organizerChecks.state} = 'approved')`,
 )!;
 
-const ofCheck = (column: SQL) => sql`(select ${column} from ${organizerChecks} where ${organizerChecks.orgId} = ${events.orgId})`;
+const ofCheck = (column: SQL) =>
+  sql`(select ${column} from ${organizerChecks} where ${organizerChecks.orgId} = ${events.orgId})`;
 
 /** The same in a word, and why, for its organizer. A pass is never there by itself, only on the pages of its dates. */
 export const exploreColumns = {

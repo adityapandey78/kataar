@@ -9,14 +9,24 @@ import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { saved } from '@/modules/settings/helpers/says';
 import { savePreferences } from '@/modules/settings/services/settings-api';
 
-const THEME_NAMES: Record<Theme, string> = { light: 'Light', dark: 'Dark', system: 'Same as this device' };
+const THEME_NAMES: Record<Theme, string> = {
+  light: 'Light',
+  dark: 'Dark',
+  system: 'Same as this device',
+};
 const CLOCK_NAMES: Record<HourCycle, string> = { h12: '7:30 pm', h23: '19:30' };
 
 const THEME_OPTIONS = THEMES.map((value) => ({ value, label: THEME_NAMES[value] }));
 const CLOCK_OPTIONS = HOUR_CYCLES.map((value) => ({ value, label: CLOCK_NAMES[value] }));
-const ZONE_OPTIONS = [{ value: '', label: 'Same as this device' }, ...Intl.supportedValuesOf('timeZone').map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') }))];
+const ZONE_OPTIONS = [
+  { value: '', label: 'Same as this device' },
+  ...Intl.supportedValuesOf('timeZone').map((zone) => ({
+    value: zone,
+    label: zone.replaceAll('_', ' '),
+  })),
+];
 
-export function PreferencesPage() {
+export const PreferencesPage = () => {
   const { account, reload } = useAccount();
   const [now] = useState(() => new Date().toISOString());
   const [chosen, setChosen] = useState(account.preferences);
@@ -25,8 +35,18 @@ export function PreferencesPage() {
   return (
     <Panel title="How it looks to you">
       <SettingsForm button="Save" says={saved('your preferences')} onSave={save}>
-        <Select label="Theme" value={theme} options={THEME_OPTIONS} onChange={(value) => setChosen({ theme: value as Theme, hourCycle, timezone })} />
-        <Select label="Clock" value={hourCycle} options={CLOCK_OPTIONS} onChange={(value) => setChosen({ theme, hourCycle: value as HourCycle, timezone })} />
+        <Select
+          label="Theme"
+          value={theme}
+          options={THEME_OPTIONS}
+          onChange={(value) => setChosen({ theme: value as Theme, hourCycle, timezone })}
+        />
+        <Select
+          label="Clock"
+          value={hourCycle}
+          options={CLOCK_OPTIONS}
+          onChange={(value) => setChosen({ theme, hourCycle: value as HourCycle, timezone })}
+        />
         <Select
           label="Timezone"
           value={timezone ?? ''}
@@ -37,4 +57,4 @@ export function PreferencesPage() {
       </SettingsForm>
     </Panel>
   );
-}
+};

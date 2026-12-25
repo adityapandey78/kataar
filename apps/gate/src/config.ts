@@ -9,8 +9,12 @@ const schema = z.object({
 });
 export type Config = z.infer<typeof schema>;
 
-export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
+export const loadConfig = (source: NodeJS.ProcessEnv = process.env): Config => {
   const parsed = schema.safeParse(source);
-  if (parsed.success) return parsed.data;
-  throw new Error(`Invalid environment: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
-}
+  if (parsed.success) {
+    return parsed.data;
+  }
+  throw new Error(
+    `Invalid environment: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
+  );
+};

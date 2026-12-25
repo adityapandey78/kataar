@@ -1,7 +1,13 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type ListingPoint, PAYOUT_CURRENCY, type RoomFigures, salesEndOf, WAITING_STEP } from '@kataar/shared';
+import {
+  type ListingPoint,
+  PAYOUT_CURRENCY,
+  type RoomFigures,
+  salesEndOf,
+  WAITING_STEP,
+} from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
 import { Copy, Edit, Open, People, Ticket, Trash } from '@/common/components/icons';
@@ -17,7 +23,13 @@ import { Strokes } from '@/common/components/strokes';
 import { ActionLink, BackLink, ConfirmButton } from '@/common/components/text-button';
 import { Loading, LoadError, Waiting } from '@/common/components/waiting';
 import { eventDays } from '@/common/helpers/event-days';
-import { formatCount, formatDateTime, formatDay, formatDayTime, plural } from '@/common/helpers/format';
+import {
+  formatCount,
+  formatDateTime,
+  formatDay,
+  formatDayTime,
+  plural,
+} from '@/common/helpers/format';
 import { firstSale } from '@/common/helpers/order-words';
 import { leavesFrom, payoutDay } from '@/common/helpers/payout-day';
 import { hasEnded, showState } from '@/common/helpers/show-state';
@@ -55,13 +67,39 @@ import { newsNotice } from '@/modules/shows/helpers/notices';
 import { draftDeleted, endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { addDates, changeBatches, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, createShow, datesQuestion, deleteShow, fairnessQuestion, fetchCancellation, fetchDates, moveShow, placeQuestion, publishShow, roomQuestion, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import {
+  addDates,
+  changeBatches,
+  changeDescription,
+  changeExplore,
+  changePeople,
+  changePoster,
+  changeRules,
+  changeOpening,
+  changeType,
+  changeVisit,
+  createShow,
+  datesQuestion,
+  deleteShow,
+  fairnessQuestion,
+  fetchCancellation,
+  fetchDates,
+  moveShow,
+  placeQuestion,
+  publishShow,
+  roomQuestion,
+  sayAllAges,
+  sayEnd,
+} from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
-const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
+const onSaleSince = (publishedAt: string, salesOpenAt: string | null) =>
+  salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt;
 
 const isSelling = (sales: Sales | null | undefined) => {
-  if (!sales) return false;
+  if (!sales) {
+    return false;
+  }
   const state = showState(sales.show, sales.now);
   return state !== 'draft' && !hasEnded(state);
 };
@@ -71,23 +109,40 @@ const ROOM_MS = 3_000;
 /** It adds up every sale of the event, and nobody acts on it within the minute. */
 const FAIRNESS_MS = 60_000;
 
-export function ShowPage({ eventId }: { eventId: string }) {
+export const ShowPage = ({ eventId }: { eventId: string }) => {
   const { account, active, can } = useAccount();
   const mayReadOrders = can('order.read');
   // The panels below begin their forms with it
-  const { data: sales, error, reload } = useAnswer(salesQuestion(eventId), { fresh: true, every: (known) => isSelling(known) && REFRESH_MS });
+  const {
+    data: sales,
+    error,
+    reload,
+  } = useAnswer(salesQuestion(eventId), {
+    fresh: true,
+    every: (known) => isSelling(known) && REFRESH_MS,
+  });
   const state = sales && showState(sales.show, sales.now);
   const selling = isSelling(sales);
   const whileSelling = { every: selling && REFRESH_MS };
-  const orders = useAnswer(mayReadOrders ? ordersQuestion({ eventId, limit: 10 }) : null, whileSelling);
+  const orders = useAnswer(
+    mayReadOrders ? ordersQuestion({ eventId, limit: 10 }) : null,
+    whileSelling,
+  );
   const onExplore = sales?.show.explore.state === 'shown' && selling;
   // The shelves are up to some seconds old, so what was just saved may not show in the first answer
   const place = useAnswer(onExplore ? placeQuestion(eventId) : null, whileSelling);
   const inSeries = Boolean(sales?.show.seriesId);
-  const dates = useAnswer(inSeries ? datesQuestion(eventId) : null, { ...whileSelling, keep: true });
+  const dates = useAnswer(inSeries ? datesQuestion(eventId) : null, {
+    ...whileSelling,
+    keep: true,
+  });
   const coming = sales && dates.data ? comingDates(sales.show, dates.data) : [];
-  const countComing = async () => (sales ? comingDates(sales.show, await fetchDates(eventId)).length : 0);
-  const which = useWhichDates(sales ? formatDay(sales.show.startsAt, sales.show.venue.timezone) : '', inSeries && !dates.data ? countComing : coming.length);
+  const countComing = async () =>
+    sales ? comingDates(sales.show, await fetchDates(eventId)).length : 0;
+  const which = useWhichDates(
+    sales ? formatDay(sales.show.startsAt, sales.show.venue.timezone) : '',
+    inSeries && !dates.data ? countComing : coming.length,
+  );
   const [asked, setAsked] = useState<Partial<Record<ListingPoint, number>>>({});
   const [news, setNews] = useState(() => newsOf(eventId));
   useEffect(() => forget, []);
@@ -101,7 +156,13 @@ export function ShowPage({ eventId }: { eventId: string }) {
       </Page>
     );
   }
-  if (!sales) return <Page showId={eventId}>{error ? <DidNotLoad {...{ eventId, error, reload }} /> : <Blank eventId={eventId} />}</Page>;
+  if (!sales) {
+    return (
+      <Page showId={eventId}>
+        {error ? <DidNotLoad {...{ eventId, error, reload }} /> : <Blank eventId={eventId} />}
+      </Page>
+    );
+  }
 
   const { show } = sales;
   const draft = state === 'draft';
@@ -110,13 +171,26 @@ export function ShowPage({ eventId }: { eventId: string }) {
   // Sales can go on until the end, so an event on sale may have begun days ago
   const hasBegun = Date.parse(show.startsAt) <= Date.parse(sales.now);
   // From then on buyers can ask for their money, so it takes who may give it back
-  const mayMove = selling && !hasBegun && !show.isPass && show.cancelledAt === null && show.stoppedBecause === null && can('catalog.write') && can('order.refund');
+  const mayMove =
+    selling &&
+    !hasBegun &&
+    !show.isPass &&
+    show.cancelledAt === null &&
+    show.stoppedBecause === null &&
+    can('catalog.write') &&
+    can('order.refund');
   const listing = listingOfSales(sales);
   /** A draft is changed in its form, and an event on sale in the panels below. */
   const wayTo = (point: ListingPoint): Way => {
-    if (point === 'address') return { href: `/dashboard/shows/venues/${sales.place.venueId}` };
-    if (draft) return { href: `/dashboard/shows/${show.id}/edit` };
-    return { press: () => setAsked((before) => ({ ...before, [point]: (before[point] ?? 0) + 1 })) };
+    if (point === 'address') {
+      return { href: `/dashboard/shows/venues/${sales.place.venueId}` };
+    }
+    if (draft) {
+      return { href: `/dashboard/shows/${show.id}/edit` };
+    }
+    return {
+      press: () => setAsked((before) => ({ ...before, [point]: (before[point] ?? 0) + 1 })),
+    };
   };
   const reloadAll = () => Promise.all([reload(), place.reload(), dates.reload()]);
   return (
@@ -135,7 +209,9 @@ export function ShowPage({ eventId }: { eventId: string }) {
       {show.stoppedBecause !== null && selling && (
         <div className="mb-8">
           <Notice tone="careful" title="Sales stopped by Kataar">
-            {show.stoppedBecause} Tickets sold stay as they are, and the money of this event is not paid out until this is settled. Answer our email and tell us what we should know. If everything is in order, sales open again on the same day.
+            {show.stoppedBecause} Tickets sold stay as they are, and the money of this event is not
+            paid out until this is settled. Answer our email and tell us what we should know. If
+            everything is in order, sales open again on the same day.
           </Notice>
         </div>
       )}
@@ -146,8 +222,19 @@ export function ShowPage({ eventId }: { eventId: string }) {
         heading={
           <Heading
             sales={sales}
-            live={selling && <LiveMark slug={active.slug} eventId={show.id} onRing={() => void Promise.all([reloadAll(), orders.reload()])} />}
-            action={!(state && hasEnded(state)) && show.stoppedBecause === null && can('catalog.write') && (
+            live={
+              selling && (
+                <LiveMark
+                  slug={active.slug}
+                  eventId={show.id}
+                  onRing={() => void Promise.all([reloadAll(), orders.reload()])}
+                />
+              )
+            }
+            action={
+              !(state && hasEnded(state)) &&
+              show.stoppedBecause === null &&
+              can('catalog.write') && (
                 <SalesSwitch
                   show={show}
                   change={which.ask}
@@ -156,17 +243,22 @@ export function ShowPage({ eventId }: { eventId: string }) {
                     return reloadAll();
                   }}
                 />
-              )}
+              )
+            }
           />
         }
-        instead={draft ? <Draft
+        instead={
+          draft ? (
+            <Draft
               sales={sales}
               drafts={dates.data ? comingDrafts(show, dates.data) : 1}
               onPublished={async () => {
                 await reloadAll();
                 setNews({ kind: 'on_sale' });
               }}
-            /> : undefined}
+            />
+          ) : undefined
+        }
       />
       <Said sales={sales} />
       <div className="mt-16 grid items-start gap-x-16 gap-y-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -180,16 +272,32 @@ export function ShowPage({ eventId }: { eventId: string }) {
               timezone={show.venue.timezone}
               now={Date.parse(sales.now)}
               hourCycle={account.preferences.hourCycle}
-              keepsBatches={sales.batches.some(({ opensAt, endsAt }) => [opensAt, endsAt].some((at) => at !== null && at > sales.now))}
+              keepsBatches={sales.batches.some(({ opensAt, endsAt }) =>
+                [opensAt, endsAt].some((at) => at !== null && at > sales.now),
+              )}
               onAsk={() => fetchCancellation(show.id)}
               onMove={(to) => moveShow(show.id, show, to).finally(reloadAll)}
             />
           )}
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
-            {(sales.waiting > 0 || (selling && show.available === 0)) && <p className="mt-4 text-mute">{sales.waiting > 0 ? `At least ${formatCount(sales.waiting)}` : `Fewer than ${WAITING_STEP}`} people wait for places.</p>}
+            {(sales.waiting > 0 || (selling && show.available === 0)) && (
+              <p className="mt-4 text-mute">
+                {sales.waiting > 0
+                  ? `At least ${formatCount(sales.waiting)}`
+                  : `Fewer than ${WAITING_STEP}`}{' '}
+                people wait for places.
+              </p>
+            )}
           </Panel>
-          <BatchesPanel sales={sales} mayChange={selling && mayChange} hourCycle={account.preferences.hourCycle} onSave={(ticketType, seen, batches) => changeBatches(show.id, ticketType, seen, batches).finally(reloadAll)} />
+          <BatchesPanel
+            sales={sales}
+            mayChange={selling && mayChange}
+            hourCycle={account.preferences.hourCycle}
+            onSave={(ticketType, seen, batches) =>
+              changeBatches(show.id, ticketType, seen, batches).finally(reloadAll)
+            }
+          />
           {state !== 'over' && dates.data !== undefined && (
             <DatesPanel
               show={show}
@@ -210,7 +318,18 @@ export function ShowPage({ eventId }: { eventId: string }) {
               hourCycle={account.preferences.hourCycle}
               wayTo={wayTo}
               isFinal={!draft}
-              onEnd={(time) => which.ask((dates) => sayEnd(show.id, show, time === null ? show.endsAt! : endAt(listing.times, time, listing.timezone), dates)).finally(reloadAll)}
+              onEnd={(time) =>
+                which
+                  .ask((dates) =>
+                    sayEnd(
+                      show.id,
+                      show,
+                      time === null ? show.endsAt! : endAt(listing.times, time, listing.timezone),
+                      dates,
+                    ),
+                  )
+                  .finally(reloadAll)
+              }
               onAllAges={() => which.ask((dates) => sayAllAges(show.id, dates)).finally(reloadAll)}
               says={{ end: endSaved(show.name), allAges: rulesSaved(show.name) }}
             />
@@ -225,32 +344,104 @@ export function ShowPage({ eventId }: { eventId: string }) {
               sold={show.sold}
               fromExplore={sales.fromExplore}
               mayChange={can('catalog.write')}
-              onSave={(on) => which.ask((dates) => changeExplore(show.id, on, dates)).then(reloadAll)}
+              onSave={(on) =>
+                which.ask((dates) => changeExplore(show.id, on, dates)).then(reloadAll)
+              }
             />
           )}
-          {!draft && <PosterPanel event={show} mayChange={mayChange} asked={asked.poster} onSave={(picture) => which.ask((dates) => changePoster(show.id, picture?.id ?? null, dates)).then(reloadAll)} />}
-          {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={mayChange} asked={asked.about} onSave={(words) => which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)} />}
-          {!draft && <PeoplePanel name={show.name} event={sales} mayChange={mayChange} onSave={(people, seen) => which.ask((dates) => changePeople(show.id, seen, people, dates)).finally(reloadAll)} />}
-          {can('catalog.write') && <ShowVideos show={show} performers={sales.performers} mayChange={mayChange} hasEnded={Boolean(state && hasEnded(state))} ask={which.ask} />}
-          {!draft && <TypePanel name={show.name} event={sales} mayChange={mayChange} asked={asked.type} onSave={(kind) => which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)} />}
-          {!draft && <VisitPanel name={show.name} event={sales} mayChange={mayChange} asked={(asked.level ?? 0) + (asked.weather ?? 0)} onSave={(visit) => which.ask((dates) => changeVisit(show.id, visit, dates)).then(reloadAll)} />}
-          {!draft && <RulesPanel name={show.name} event={sales} mayChange={mayChange} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)} />}
+          {!draft && (
+            <PosterPanel
+              event={show}
+              mayChange={mayChange}
+              asked={asked.poster}
+              onSave={(picture) =>
+                which
+                  .ask((dates) => changePoster(show.id, picture?.id ?? null, dates))
+                  .then(reloadAll)
+              }
+            />
+          )}
+          {!draft && (
+            <AboutPanel
+              name={show.name}
+              text={sales.description}
+              mayChange={mayChange}
+              asked={asked.about}
+              onSave={(words) =>
+                which.ask((dates) => changeDescription(show.id, words, dates)).then(reloadAll)
+              }
+            />
+          )}
+          {!draft && (
+            <PeoplePanel
+              name={show.name}
+              event={sales}
+              mayChange={mayChange}
+              onSave={(people, seen) =>
+                which.ask((dates) => changePeople(show.id, seen, people, dates)).finally(reloadAll)
+              }
+            />
+          )}
+          {can('catalog.write') && (
+            <ShowVideos
+              show={show}
+              performers={sales.performers}
+              mayChange={mayChange}
+              hasEnded={Boolean(state && hasEnded(state))}
+              ask={which.ask}
+            />
+          )}
+          {!draft && (
+            <TypePanel
+              name={show.name}
+              event={sales}
+              mayChange={mayChange}
+              asked={asked.type}
+              onSave={(kind) =>
+                which.ask((dates) => changeType(show.id, kind, dates)).then(reloadAll)
+              }
+            />
+          )}
+          {!draft && (
+            <VisitPanel
+              name={show.name}
+              event={sales}
+              mayChange={mayChange}
+              asked={(asked.level ?? 0) + (asked.weather ?? 0)}
+              onSave={(visit) =>
+                which.ask((dates) => changeVisit(show.id, visit, dates)).then(reloadAll)
+              }
+            />
+          )}
+          {!draft && (
+            <RulesPanel
+              name={show.name}
+              event={sales}
+              mayChange={mayChange}
+              asked={(asked.age ?? 0) + (asked.language ?? 0)}
+              onSave={(rules) =>
+                which.ask((dates) => changeRules(show.id, rules, dates)).then(reloadAll)
+              }
+            />
+          )}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
           {selling && <CancelEvent show={show} onChanged={reloadAll} />}
         </div>
         <div className="grid min-w-0 gap-12">
           {!draft && sales.money && <ReceiptPaper receipt={sales.money} title="This event" />}
           <p className="text-mute">
-            {timesWords(show, sales.doorsAt)} {limitWords(sales.maxTicketsPerHold, sales.maxTicketsPerPerson)} Seats are held for {plural(Math.round(sales.holdTtlSeconds / 60), 'minute')}.
+            {timesWords(show, sales.doorsAt)}{' '}
+            {limitWords(sales.maxTicketsPerHold, sales.maxTicketsPerPerson)} Seats are held for{' '}
+            {plural(Math.round(sales.holdTtlSeconds / 60), 'minute')}.
           </p>
           {!draft && <Fairness eventId={show.id} selling={selling} />}
         </div>
       </div>
     </Page>
   );
-}
+};
 
-function Blank({ eventId }: { eventId: string }) {
+const Blank = ({ eventId }: { eventId: string }) => {
   return (
     <Loading what="this event" lead>
       <ShowHeroBlank showId={eventId} />
@@ -261,9 +452,17 @@ function Blank({ eventId }: { eventId: string }) {
       </div>
     </Loading>
   );
-}
+};
 
-const DidNotLoad = ({ eventId, error, reload }: { eventId: string; error: string; reload(): unknown }) => (
+const DidNotLoad = ({
+  eventId,
+  error,
+  reload,
+}: {
+  eventId: string;
+  error: string;
+  reload(): unknown;
+}) => (
   <Stage poster={<StagePoster showId={eventId} />}>
     <div>
       <Waiting what="this event" error={error} onRetry={reload} />
@@ -275,24 +474,26 @@ const DidNotLoad = ({ eventId, error, reload }: { eventId: string; error: string
 );
 
 /** One sentence under the house, for the moments when its numbers alone do not say it. */
-function Said({ sales: { show, now, money } }: { sales: Sales }) {
+const Said = ({ sales: { show, now, money } }: { sales: Sales }) => {
   const { account, can } = useAccount();
-  const sentence = sentenceFor();
-  return sentence && <p className="mt-5 text-lg">{sentence}</p>;
 
-  function sentenceFor(): string | null {
+  const sentenceFor = (): string | null => {
     switch (showState(show, now)) {
       case 'sold_out':
         return `All ${formatCount(show.capacity)} places have an owner.`;
       case 'on_sale':
       case 'nearly_gone':
       case 'all_taken':
-        if (show.sold > 0 || !show.publishedAt) return null;
+        if (show.sold > 0 || !show.publishedAt) {
+          return null;
+        }
         return `On sale since ${formatWhen(onSaleSince(show.publishedAt, show.salesOpenAt), account.preferences)}, and no tickets sold yet. Share the link so people can find it.`;
       case 'over': {
         const leaves = leavesFrom(show);
         const paidOut = money?.currency === PAYOUT_CURRENCY && money.yoursMinor > 0;
-        return paidOut && can('payout.read') && leaves > now ? `The money can leave from ${payoutDay(leaves)}.` : null;
+        return paidOut && can('payout.read') && leaves > now
+          ? `The money can leave from ${payoutDay(leaves)}.`
+          : null;
       }
       case 'draft':
       case 'cancelled':
@@ -301,10 +502,20 @@ function Said({ sales: { show, now, money } }: { sales: Sales }) {
       case 'opens_later':
         return null;
     }
-  }
-}
+  };
+  const sentence = sentenceFor();
+  return sentence && <p className="mt-5 text-lg">{sentence}</p>;
+};
 
-function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: ReactNode; action: ReactNode }) {
+const Heading = ({
+  sales: { show, now },
+  live,
+  action,
+}: {
+  sales: Sales;
+  live: ReactNode;
+  action: ReactNode;
+}) => {
   const { active, can } = useAccount();
   const path = `/${active.slug}/events/${show.id}`;
   return (
@@ -343,10 +554,18 @@ function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: R
       </div>
     </div>
   );
-}
+};
 
 /** What stands between buyers and the seats: a time that has not come, a queue, or both. */
-function AtTheDoor({ sales: { show, now }, change, onChanged }: { sales: Sales; change: ReturnType<typeof useWhichDates>['ask']; onChanged(): Promise<unknown> }) {
+const AtTheDoor = ({
+  sales: { show, now },
+  change,
+  onChanged,
+}: {
+  sales: Sales;
+  change: ReturnType<typeof useWhichDates>['ask'];
+  onChanged(): Promise<unknown>;
+}) => {
   const { account, can } = useAccount();
   const { id, name, status, startsAt, salesOpenAt, waitingRoom, venue } = show;
   const clock = useServerClock(now, salesOpenAt !== null);
@@ -371,20 +590,36 @@ function AtTheDoor({ sales: { show, now }, change, onChanged }: { sales: Sales; 
       {hasRoom && <Room {...room} opensAt={salesOpenAt} now={clock} />}
     </>
   );
-}
+};
 
-function Fairness({ eventId, selling }: { eventId: string; selling: boolean }) {
-  const { data: report, error, reload } = useAnswer(fairnessQuestion(eventId), { every: selling && FAIRNESS_MS });
-  if (report) return <FairnessPanel report={report} />;
-  return error && (
-    <Panel title="Who got tickets">
-      <LoadError onRetry={reload}>{error}</LoadError>
-    </Panel>
+const Fairness = ({ eventId, selling }: { eventId: string; selling: boolean }) => {
+  const {
+    data: report,
+    error,
+    reload,
+  } = useAnswer(fairnessQuestion(eventId), { every: selling && FAIRNESS_MS });
+  if (report) {
+    return <FairnessPanel report={report} />;
+  }
+  return (
+    error && (
+      <Panel title="Who got tickets">
+        <LoadError onRetry={reload}>{error}</LoadError>
+      </Panel>
+    )
   );
-}
+};
 
-function Room({ data: figures, error, reload, opensAt, now }: ReturnType<typeof useAnswer<RoomFigures | null>> & { opensAt: string | null; now: number }) {
-  if (figures) return <RoomPanel figures={figures} opensAt={opensAt} now={now} />;
+const Room = ({
+  data: figures,
+  error,
+  reload,
+  opensAt,
+  now,
+}: ReturnType<typeof useAnswer<RoomFigures | null>> & { opensAt: string | null; now: number }) => {
+  if (figures) {
+    return <RoomPanel figures={figures} opensAt={opensAt} now={now} />;
+  }
   return (
     <Panel title="Waiting room">
       <Waiting what="the waiting room" error={error} onRetry={reload}>
@@ -394,10 +629,18 @@ function Room({ data: figures, error, reload, opensAt, now }: ReturnType<typeof 
       </Waiting>
     </Panel>
   );
-}
+};
 
 /** `drafts`: so many go on sale together. */
-function Draft({ sales: { show, now }, drafts, onPublished }: { sales: Sales; drafts: number; onPublished(): Promise<void> }) {
+const Draft = ({
+  sales: { show, now },
+  drafts,
+  onPublished,
+}: {
+  sales: Sales;
+  drafts: number;
+  onPublished(): Promise<void>;
+}) => {
   const { can } = useAccount();
   const router = useRouter();
   const { salesOpenAt } = show;
@@ -412,9 +655,16 @@ function Draft({ sales: { show, now }, drafts, onPublished }: { sales: Sales; dr
           <ConfirmButton
             raised
             icon={<People />}
-            {...putOnSale(show.name, opensAt && formatDateTime(opensAt, timezone), show.explore.state, drafts)}
+            {...putOnSale(
+              show.name,
+              opensAt && formatDateTime(opensAt, timezone),
+              show.explore.state,
+              drafts,
+            )}
             keep="Not yet"
-            onConfirm={() => publishShow(show.id, undefined, drafts > 1 ? 'coming' : undefined).then(onPublished)}
+            onConfirm={() =>
+              publishShow(show.id, undefined, drafts > 1 ? 'coming' : undefined).then(onPublished)
+            }
             says={onSale(show.name, opensAt && formatDayTime(opensAt, timezone))}
           >
             {drafts > 1 ? `Put ${formatCount(drafts)} dates on sale` : 'Put on sale'}
@@ -427,7 +677,11 @@ function Draft({ sales: { show, now }, drafts, onPublished }: { sales: Sales; dr
             icon={<Trash />}
             label={`Delete ${show.name}`}
             title={`Delete ${show.name}?`}
-            body={show.seriesId === null ? 'Buyers have never seen it. Its words and prices go with it, and so do greetings of its performers, which Undo does not bring back.' : 'Only this date goes. Buyers have never seen it, and the other dates stay as they are. This cannot be undone.'}
+            body={
+              show.seriesId === null
+                ? 'Buyers have never seen it. Its words and prices go with it, and so do greetings of its performers, which Undo does not bring back.'
+                : 'Only this date goes. Buyers have never seen it, and the other dates stay as they are. This cannot be undone.'
+            }
             keep="Keep it"
             danger
             onConfirm={() => deleteShow(show.id)}
@@ -440,19 +694,32 @@ function Draft({ sales: { show, now }, drafts, onPublished }: { sales: Sales; dr
       )}
     </section>
   );
-}
+};
 
 /** What has just happened to this event, for whoever did it. The toast reads it out. */
-function Outcome({ news, show: { id, name, salesOpenAt, venue }, opensLater }: { news: News; show: Sales['show']; opensLater: boolean }) {
+const Outcome = ({
+  news,
+  show: { id, name, salesOpenAt, venue },
+  opensLater,
+}: {
+  news: News;
+  show: Sales['show'];
+  opensLater: boolean;
+}) => {
   const { active } = useAccount();
-  const { way, ...told } = newsNotice(news, opensLater && salesOpenAt ? formatDayTime(salesOpenAt, venue.timezone) : null);
-  return <Notice {...told} action={way && wayOn(way)} />;
+  const { way, ...told } = newsNotice(
+    news,
+    opensLater && salesOpenAt ? formatDayTime(salesOpenAt, venue.timezone) : null,
+  );
 
-  function wayOn(on: NonNullable<typeof way>): ReactNode {
+  const wayOn = (on: NonNullable<typeof way>): ReactNode => {
     switch (on) {
       case 'Copy link':
         return (
-          <CopyButton value={`${window.location.origin}/${active.slug}/events/${id}`} label={`Copy link: ${name}`}>
+          <CopyButton
+            value={`${window.location.origin}/${active.slug}/events/${id}`}
+            label={`Copy link: ${name}`}
+          >
             {on}
           </CopyButton>
         );
@@ -460,13 +727,26 @@ function Outcome({ news, show: { id, name, salesOpenAt, venue }, opensLater }: {
       case 'Check the event':
         return <ActionLink href={`/dashboard/shows/${id}/edit`}>{on}</ActionLink>;
     }
-  }
-}
+  };
+  return <Notice {...told} action={way && wayOn(way)} />;
+};
 
-function TheOrders({ eventId, data, error, reload }: { eventId: string } & ReturnType<typeof useAnswer<Orders | null>>) {
+const TheOrders = ({
+  eventId,
+  data,
+  error,
+  reload,
+}: { eventId: string } & ReturnType<typeof useAnswer<Orders | null>>) => {
   const first = data && firstSale(data.orders);
   return (
-    <Panel title="Orders" aside={<ActionLink href={`/dashboard/orders?eventId=${eventId}`}>All orders for this event</ActionLink>}>
+    <Panel
+      title="Orders"
+      aside={
+        <ActionLink href={`/dashboard/orders?eventId=${eventId}`}>
+          All orders for this event
+        </ActionLink>
+      }
+    >
       {(error || !data) && (
         <Waiting what="the orders" error={error} onRetry={reload}>
           <OrderRowsBlank ofOneShow rows={3} />
@@ -477,4 +757,4 @@ function TheOrders({ eventId, data, error, reload }: { eventId: string } & Retur
       {data && data.orders.length > 0 && <OrderRows ofOneShow orders={data.orders} />}
     </Panel>
   );
-}
+};

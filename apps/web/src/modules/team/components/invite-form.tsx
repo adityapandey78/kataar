@@ -20,14 +20,16 @@ interface Props {
 /** Whoever is invited most. */
 const USUAL: OrgRole = 'event_manager';
 
-export function InviteForm({ choices, disabled, onInvite }: Props) {
+export const InviteForm = ({ choices, disabled, onInvite }: Props) => {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>(USUAL);
   const { busy, error, run } = useAction((failure) => explainTeam(failure, email));
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     void run(() => onInvite(email, role), invited(email)).then((sent) => {
-      if (!sent) return;
+      if (!sent) {
+        return;
+      }
       setEmail('');
       setRole(USUAL);
     });
@@ -35,8 +37,28 @@ export function InviteForm({ choices, disabled, onInvite }: Props) {
   return (
     <Panel title="Invite someone">
       <form onSubmit={submit} className="grid gap-4 pt-3 pb-5">
-        <Field label="Email" name="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value.trim())} autoComplete="off" inputMode="email" autoCapitalize="none" spellCheck={false} />
-        <Select label="Role" value={role} options={choices.map((value) => ({ value, label: ROLES[value].name, note: ROLES[value].summary }))} onChange={(value) => setRole(value as OrgRole)} />
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value.trim())}
+          autoComplete="off"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <Select
+          label="Role"
+          value={role}
+          options={choices.map((value) => ({
+            value,
+            label: ROLES[value].name,
+            note: ROLES[value].summary,
+          }))}
+          onChange={(value) => setRole(value as OrgRole)}
+        />
         {error && <Notice tone="failed">{error}</Notice>}
         <Button type="submit" busy={busy} disabled={disabled}>
           <Share />
@@ -45,4 +67,4 @@ export function InviteForm({ choices, disabled, onInvite }: Props) {
       </form>
     </Panel>
   );
-}
+};

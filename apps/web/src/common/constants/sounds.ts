@@ -2,7 +2,15 @@
  * A tone rings, noise brushes or crackles. In milliseconds and hertz; a part glides from one pitch to the other while it dies away.
  * `soft` is how long it takes to get loud: under 2 ms the ear hears an edge.
  */
-export type Part = [kind: 'noise' | 'tone', at: number, lasts: number, from: number, to: number, loud: number, soft?: number];
+export type Part = [
+  kind: 'noise' | 'tone',
+  at: number,
+  lasts: number,
+  from: number,
+  to: number,
+  loud: number,
+  soft?: number,
+];
 
 /** A key of a good keyboard in a quiet room: it goes down, and comes back up. */
 const key = (pitch: number, loud: number, at = 0): Part[] => [
@@ -16,7 +24,14 @@ const slide = (at: number, lasts: number): Part => ['noise', at, lasts, 900, 150
 
 /** Two hands tear the card slowly. One fibre after another gives way, never evenly, or it is a zip and not paper. Then the ticket comes free. */
 const tear = (at: number): Part[] => [
-  ...Array.from({ length: 24 }, (_, fibre): Part => ['noise', at + fibre * 15 + ((fibre * 11) % 9), 9 + ((fibre * 5) % 8), 1200 + ((fibre * 7) % 6) * 210, 1000, 0.34 + ((fibre * 5) % 4) * 0.13]),
+  ...Array.from({ length: 24 }, (_, fibre): Part => [
+    'noise',
+    at + fibre * 15 + ((fibre * 11) % 9),
+    9 + ((fibre * 5) % 8),
+    1200 + ((fibre * 7) % 6) * 210,
+    1000,
+    0.34 + ((fibre * 5) % 4) * 0.13,
+  ]),
   ['noise', at, 370, 900, 2100, 0.4, 130],
   ['noise', at + 365, 95, 900, 500, 0.5, 14],
 ];
@@ -44,4 +59,11 @@ export const SOUNDS = {
 export type Sound = keyof typeof SOUNDS;
 
 /** Felt and not heard, on phones that can. */
-export const BUZZES: Readonly<Partial<Record<Sound, number[]>>> = { seat: [10], limit: [20, 40, 20], hold: [30], print: [20, 60, 20], stamp: [40], bell: [200, 100, 200] };
+export const BUZZES: Readonly<Partial<Record<Sound, number[]>>> = {
+  seat: [10],
+  limit: [20, 40, 20],
+  hold: [30],
+  print: [20, 60, 20],
+  stamp: [40],
+  bell: [200, 100, 200],
+};

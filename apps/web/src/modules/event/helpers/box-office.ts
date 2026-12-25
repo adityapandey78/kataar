@@ -12,7 +12,13 @@ export interface Held extends DoorHold {
   lines: TicketLine[];
 }
 
-const ownPrice = <Priced extends { priceMinor: number; bookingFeeMinor: number }>(priced: Priced): Priced => ({ ...priced, priceMinor: priced.priceMinor - priced.bookingFeeMinor, bookingFeeMinor: 0 });
+const ownPrice = <Priced extends { priceMinor: number; bookingFeeMinor: number }>(
+  priced: Priced,
+): Priced => ({
+  ...priced,
+  priceMinor: priced.priceMinor - priced.bookingFeeMinor,
+  bookingFeeMinor: 0,
+});
 
 /**
  * Buyers read prices with Kataar's booking fee. Whoever pays at the door pays the organizer, and only the organizer's price. Nor does anybody wait there
@@ -26,26 +32,45 @@ export const atTheDoor = (event: EventDetails): EventDetails => ({
 });
 
 /** Digits typed one after another are one number, as long as so many can be sold at once. Otherwise the last one begins a new number. */
-export function typeDigit(before: string, digit: string, most: number): string {
+export const typeDigit = (before: string, digit: string, most: number): string => {
   const longer = before + digit;
-  if (Number(longer) <= most) return longer;
+  if (Number(longer) <= most) {
+    return longer;
+  }
   return Number(digit) <= most ? digit : before;
-}
+};
 
 /** With one kind of place nobody has to choose it, so a sale begins with one ticket. With several, a ticket that nobody asked for would be sold along. */
-export function firstPick({ sections, maxTicketsPerHold }: Pick<EventDetails, 'sections' | 'maxTicketsPerHold'>): Selection {
+export const firstPick = ({
+  sections,
+  maxTicketsPerHold,
+}: Pick<EventDetails, 'sections' | 'maxTicketsPerHold'>): Selection => {
   const [only, another] = sections;
-  return only && !another && only.kind === 'general_admission' ? setQuantity(EMPTY_SELECTION, only.id, 1, maxTicketsPerHold) : EMPTY_SELECTION;
-}
+  return only && !another && only.kind === 'general_admission'
+    ? setQuantity(EMPTY_SELECTION, only.id, 1, maxTicketsPerHold)
+    : EMPTY_SELECTION;
+};
 
 /** In cash, or for nothing. */
-export const takenInWords = ({ totalMinor, currency }: Pick<Held, 'totalMinor' | 'currency'>, paidBy: PaidBy): string =>
-  paidBy === 'free' || totalMinor === 0 ? 'Free' : `${formatPrice(totalMinor, currency)}, ${paidBy === 'upi' ? 'UPI' : PAID_BY_NAMES[paidBy].toLowerCase()}`;
+export const takenInWords = (
+  { totalMinor, currency }: Pick<Held, 'totalMinor' | 'currency'>,
+  paidBy: PaidBy,
+): string =>
+  paidBy === 'free' || totalMinor === 0
+    ? 'Free'
+    : `${formatPrice(totalMinor, currency)}, ${paidBy === 'upi' ? 'UPI' : PAID_BY_NAMES[paidBy].toLowerCase()}`;
 
 export const heldAtDoorSays = (count: number): Says => ({
-  done: { words: `${plural(count, 'ticket')} held`, spoken: `${plural(count, 'ticket')} held. Take the payment, then press Sell.`, mark: 'safe' },
+  done: {
+    words: `${plural(count, 'ticket')} held`,
+    spoken: `${plural(count, 'ticket')} held. Take the payment, then press Sell.`,
+    mark: 'safe',
+  },
   failed: { words: 'Nothing is held yet', mark: 'pity' },
-  unsure: { words: 'We could not tell if the tickets are held', reason: 'We could not tell whether they are held. Press again: they are not held twice.' },
+  unsure: {
+    words: 'We could not tell if the tickets are held',
+    reason: 'We could not tell whether they are held. Press again: they are not held twice.',
+  },
 });
 
 /** The answer is how it was paid, which the first try has decided. */
@@ -56,20 +81,34 @@ export const soldSays = (held: Held, buyerEmail: string | null): Says<PaidBy> =>
     sound: 'hold',
   }),
   failed: 'Not sold',
-  unsure: { words: 'We could not tell if it was sold', reason: 'It may be sold already. Press Ask again before you do anything else: nothing is sold twice.' },
+  unsure: {
+    words: 'We could not tell if it was sold',
+    reason:
+      'It may be sold already. Press Ask again before you do anything else: nothing is sold twice.',
+  },
 });
 
 /** Whether a sale may have happened after this try, if it may have before it. Only a refusal that is about the sale itself says that it has not. */
-export function mayBeSold(failure: unknown, before: boolean): boolean {
-  if (isUnanswered(failure)) return true;
-  return before && !(isRefusal(failure) && ![401, 403].includes(failure.status) && failure.code !== 'busy.retry');
-}
+export const mayBeSold = (failure: unknown, before: boolean): boolean => {
+  if (isUnanswered(failure)) {
+    return true;
+  }
+  return (
+    before &&
+    !(isRefusal(failure) && ![401, 403].includes(failure.status) && failure.code !== 'busy.retry')
+  );
+};
 
 export const letGoSays = (count: number): Says => ({
   done: { words: `${plural(count, 'ticket')} let go`, mark: 'farewell' },
   failed: 'Still held',
-  unsure: { words: 'We could not tell if they were let go', reason: 'We could not tell whether they were let go. If not, they go back on sale by themselves in a few minutes.' },
+  unsure: {
+    words: 'We could not tell if they were let go',
+    reason:
+      'We could not tell whether they were let go. If not, they go back on sale by themselves in a few minutes.',
+  },
 });
 
 /** What has to lie in the till, and in the bank. One line for each currency and way to pay. */
-export const inTill = ({ soldMinor, returnedMinor }: Till['ways'][number]): number => soldMinor - returnedMinor;
+export const inTill = ({ soldMinor, returnedMinor }: Till['ways'][number]): number =>
+  soldMinor - returnedMinor;

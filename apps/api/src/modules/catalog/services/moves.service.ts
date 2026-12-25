@@ -10,8 +10,21 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { queueMailToHolders } from '@/common/mail/queue-mail.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { assertStillToCome, assertTimesFit, assertUnchanged, type EventTimes } from '@/modules/catalog/domain/event-rules.js';
-import { assertCanMove, assertInTime, assertMoves, assertNotMovedTooOften, isSameDate, movedTo, reaching } from '@/modules/catalog/domain/move.js';
+import {
+  assertStillToCome,
+  assertTimesFit,
+  assertUnchanged,
+  type EventTimes,
+} from '@/modules/catalog/domain/event-rules.js';
+import {
+  assertCanMove,
+  assertInTime,
+  assertMoves,
+  assertNotMovedTooOften,
+  isSameDate,
+  movedTo,
+  reaching,
+} from '@/modules/catalog/domain/move.js';
 import type { ChangeDateDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
@@ -27,10 +40,19 @@ export class MovesService {
   ) {}
 
   /** Everybody with a ticket gets one mail for each move, and may give the ticket back. Sent again with the same date, it changes nothing. */
-  async move(principal: Principal, eventId: string, { startsAt, endsAt, doorsAt, version }: ChangeDateDto): Promise<EventSetup> {
+  async move(
+    principal: Principal,
+    eventId: string,
+    { startsAt, endsAt, doorsAt, version }: ChangeDateDto,
+  ): Promise<EventSetup> {
     // One call writes to every buyer and lets all of them have their money back, so a key that has leaked must not be able to make it
     if (principal.kind === 'api_key') {
-      throw new ForbiddenException({ statusCode: 403, code: 'event.move_needs_person', message: 'An API key cannot move an event to another date. Someone on the team has to sign in and do it.' });
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'event.move_needs_person',
+        message:
+          'An API key cannot move an event to another date. Someone on the team has to sign in and do it.',
+      });
     }
     // From then on every buyer can ask for their money, so it takes both, as cancelling does
     assertCan(principal, 'catalog.write');
@@ -43,8 +65,18 @@ export class MovesService {
       // Also waits for places that are being held or booked: those before it are of the old date, and those after it see the new one
       await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update');
       const now = this.clock.now();
-      const times = movedTo(event, { startsAt: new Date(startsAt), endsAt: endsAt === undefined ? undefined : new Date(endsAt), doorsAt: doorsAt ? new Date(doorsAt) : (doorsAt as null | undefined) }, now);
-      if (isSameDate(times, event)) return { setup: event, changed: [eventId] };
+      const times = movedTo(
+        event,
+        {
+          startsAt: new Date(startsAt),
+          endsAt: endsAt === undefined ? undefined : new Date(endsAt),
+          doorsAt: doorsAt ? new Date(doorsAt) : (doorsAt as null | undefined),
+        },
+        now,
+      );
+      if (isSameDate(times, event)) {
+        return { setup: event, changed: [eventId] };
+      }
 
       assertCanMove(event, now);
       assertUnchanged(event.version, version);
@@ -54,18 +86,58 @@ export class MovesService {
       assertInTime(event.startsAt, times.startsAt, now);
       assertTimesFit(times);
       await this.setups.checkBatches(tx, event, times);
-      assertNotMovedTooOften(await tx.select({ movedAt: eventMoves.movedAt }).from(eventMoves).where(eq(eventMoves.eventId, eventId)).orderBy(desc(eventMoves.id)).limit(MAX_MOVES_A_DAY), now);
+      assertNotMovedTooOften(
+        await tx
+          .select({ movedAt: eventMoves.movedAt })
+          .from(eventMoves)
+          .where(eq(eventMoves.eventId, eventId))
+          .orderBy(desc(eventMoves.id))
+          .limit(MAX_MOVES_A_DAY),
+        now,
+      );
 
-      await tx.update(events).set({ ...times, endIsGuess: event.endIsGuess && endsAt === undefined }).where(eq(events.id, eventId));
+      await tx
+        .update(events)
+        .set({ ...times, endIsGuess: event.endIsGuess && endsAt === undefined })
+        .where(eq(events.id, eventId));
       await this.setups.checkDates(tx, event.seriesId);
-      const { id: moveId } = oneRow(await tx.insert(eventMoves).values({ orgId, eventId, startsAtBefore: event.startsAt, endsAtBefore: endOf(event), movedAt: now }).returning({ id: eventMoves.id }));
-      await queueMailToHolders(tx, now, { kind: 'holder.moved', orgId, eventId, moveId, buyersOf: [eventId, ...passIds] });
-      await this.setups.record(tx, principal, 'event.date_changed', eventId, bothTimes(times, event));
+      const { id: moveId } = oneRow(
+        await tx
+          .insert(eventMoves)
+          .values({
+            orgId,
+            eventId,
+            startsAtBefore: event.startsAt,
+            endsAtBefore: endOf(event),
+            movedAt: now,
+          })
+          .returning({ id: eventMoves.id }),
+      );
+      await queueMailToHolders(tx, now, {
+        kind: 'holder.moved',
+        orgId,
+        eventId,
+        moveId,
+        buyersOf: [eventId, ...passIds],
+      });
+      await this.setups.record(
+        tx,
+        principal,
+        'event.date_changed',
+        eventId,
+        bothTimes(times, event),
+      );
       const followed = [];
-      for (const passId of passIds) if (await this.follow(tx, principal, passId, times)) followed.push(passId);
+      for (const passId of passIds) {
+        if (await this.follow(tx, principal, passId, times)) {
+          followed.push(passId);
+        }
+      }
       return { setup: await this.setups.find(tx, eventId), changed: [eventId, ...followed] };
     });
-    for (const id of changed) await this.rooms.refresh(orgId, id);
+    for (const id of changed) {
+      await this.rooms.refresh(orgId, id);
+    }
     return setup;
   }
 
@@ -73,13 +145,26 @@ export class MovesService {
    * A pass reaches from the first date to the last: until then it lets people in, and after that it is paid out. It has no move of its own,
    * since its buyers can still come on every date. They hear of the one that has moved. False when it reaches the date already.
    */
-  private async follow(tx: Tx, principal: Principal, passId: string, date: EventTimes): Promise<boolean> {
+  private async follow(
+    tx: Tx,
+    principal: Principal,
+    passId: string,
+    date: EventTimes,
+  ): Promise<boolean> {
     const pass = await this.setups.find(tx, passId);
     const times = reaching(pass, date);
-    if (isSameDate(times, pass)) return false;
+    if (isSameDate(times, pass)) {
+      return false;
+    }
     // From an earlier start on, its sales end sooner too
     await this.setups.checkBatches(tx, pass, times);
-    await tx.update(events).set({ ...times, endIsGuess: pass.endIsGuess && times.endsAt?.getTime() === pass.endsAt?.getTime() }).where(eq(events.id, passId));
+    await tx
+      .update(events)
+      .set({
+        ...times,
+        endIsGuess: pass.endIsGuess && times.endsAt?.getTime() === pass.endsAt?.getTime(),
+      })
+      .where(eq(events.id, passId));
     await this.setups.record(tx, principal, 'event.pass_followed', passId, bothTimes(times, pass));
     return true;
   }

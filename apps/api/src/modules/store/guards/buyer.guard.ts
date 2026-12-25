@@ -1,4 +1,12 @@
-import { type CanActivate, createParamDecorator, type ExecutionContext, Inject, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
+import {
+  type CanActivate,
+  createParamDecorator,
+  type ExecutionContext,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { AuthedRequest, Buyer } from '@/common/types/principal.js';
 import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
@@ -18,7 +26,9 @@ export class BuyerGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-    if (!session) throw new UnauthorizedException('Sign in to buy tickets');
+    if (!session) {
+      throw new UnauthorizedException('Sign in to buy tickets');
+    }
     const store = await this.stores.find((req.params as { store: string }).store);
     req.principal = { kind: 'buyer', userId: session.user.id, orgId: store.orgId };
     return true;
@@ -28,6 +38,8 @@ export class BuyerGuard implements CanActivate {
 /** The buyer resolved by BuyerGuard. Use only on routes guarded by it. */
 export const CurrentBuyer = createParamDecorator((_data: unknown, ctx: ExecutionContext): Buyer => {
   const principal = ctx.switchToHttp().getRequest<AuthedRequest>().principal;
-  if (principal?.kind !== 'buyer') throw new InternalServerErrorException('Route is missing BuyerGuard');
+  if (principal?.kind !== 'buyer') {
+    throw new InternalServerErrorException('Route is missing BuyerGuard');
+  }
   return principal;
 });

@@ -1,6 +1,13 @@
 import { daysOf, MAX_EVENT_DAYS, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { addDays } from '@/common/helpers/calendar';
-import { type DatesForm, datesErrors, datesOf, momentOf, NO_DATES, PASSED } from '@/modules/shows/helpers/series-form';
+import {
+  type DatesForm,
+  datesErrors,
+  datesOf,
+  momentOf,
+  NO_DATES,
+  PASSED,
+} from '@/modules/shows/helpers/series-form';
 import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import type { Setup } from '@/modules/shows/services/shows-api';
 
@@ -23,7 +30,16 @@ export interface TimesForm extends DatesForm {
   salesEndTime: string | null;
 }
 
-export const NO_TIMES: TimesForm = { ...NO_DATES, shape: 'one', lastDay: null, endTime: null, doorsTime: null, salesEnd: null, salesEndDate: null, salesEndTime: null };
+export const NO_TIMES: TimesForm = {
+  ...NO_DATES,
+  shape: 'one',
+  lastDay: null,
+  endTime: null,
+  doorsTime: null,
+  salesEnd: null,
+  salesEndDate: null,
+  salesEndTime: null,
+};
 
 /** Most evenings are over by then. */
 export const USUAL_HOURS = 3;
@@ -34,97 +50,152 @@ const DOORS_AHEAD_HOURS = 12;
 export const lastDayPossible = (first: string) => addDays(first, MAX_EVENT_DAYS - 2);
 
 /** The end of one date is filled in, because without one a buyer cannot plan the way home. Of several days nobody can guess it. */
-export function endTimeOf({ shape, time, endTime }: TimesForm): string | null {
-  if (endTime !== null || shape === 'days' || time === null) return endTime;
+export const endTimeOf = ({ shape, time, endTime }: TimesForm): string | null => {
+  if (endTime !== null || shape === 'days' || time === null) {
+    return endTime;
+  }
   const [hour = 0, minutes = ''] = time.split(':');
   return `${String((Number(hour) + USUAL_HOURS) % 24).padStart(2, '0')}:${minutes}`;
-}
+};
 
-export function salesEndOf({ salesEnd, shape }: TimesForm): SalesEnd {
+export const salesEndOf = ({ salesEnd, shape }: TimesForm): SalesEnd => {
   // One moment cannot be the end of sales for twelve dates
-  if (salesEnd !== null && !(shape === 'series' && salesEnd === 'set')) return salesEnd;
+  if (salesEnd !== null && !(shape === 'series' && salesEnd === 'set')) {
+    return salesEnd;
+  }
   return shape === 'days' ? 'end' : 'start';
-}
+};
 
-const chosenStart = ({ date, time }: TimesForm, timezone: string): number | null => (date && time ? momentAt(date, time, timezone) : null);
+const chosenStart = ({ date, time }: TimesForm, timezone: string): number | null =>
+  date && time ? momentAt(date, time, timezone) : null;
 
 /** Of the first date. Null until a date and a time are chosen. */
-export function startOf(form: TimesForm, timezone: string): number | null {
-  if (form.shape !== 'series') return chosenStart(form, timezone);
+export const startOf = (form: TimesForm, timezone: string): number | null => {
+  if (form.shape !== 'series') {
+    return chosenStart(form, timezone);
+  }
   const [first] = datesOf(form);
   return first === undefined ? null : momentOf(first, timezone);
-}
+};
 
 /** The day of the first date. */
-export const firstDayOf = (form: TimesForm): string | null => (form.shape === 'series' ? (datesOf(form)[0]?.slice(0, 10) ?? null) : form.date);
+export const firstDayOf = (form: TimesForm): string | null =>
+  form.shape === 'series' ? (datesOf(form)[0]?.slice(0, 10) ?? null) : form.date;
 
 /** Until six in the morning an end belongs to the night of the day before. One date that starts that early has no night before it. */
-export function endOf(form: TimesForm, timezone: string): number | null {
+export const endOf = (form: TimesForm, timezone: string): number | null => {
   const time = endTimeOf(form);
   const severalDays = form.shape === 'days';
   const day = severalDays ? form.lastDay : form.date;
-  if (!time || !day || !form.time) return null;
+  if (!time || !day || !form.time) {
+    return null;
+  }
   const isNight = time < NIGHT_ENDS && (severalDays || form.time >= NIGHT_ENDS);
   return momentAt(isNight ? addDays(day, 1) : day, time, timezone);
-}
+};
 
-function doorsOf({ date, time, doorsTime }: TimesForm, timezone: string): number | null {
-  if (!date || !time || !doorsTime) return null;
+const doorsOf = ({ date, time, doorsTime }: TimesForm, timezone: string): number | null => {
+  if (!date || !time || !doorsTime) {
+    return null;
+  }
   return momentAt(doorsTime > time ? addDays(date, -1) : date, doorsTime, timezone);
-}
+};
 
 /** Null when they end with the start, which the API takes for granted. */
-export function salesEndMoment(form: TimesForm, timezone: string): number | null {
+export const salesEndMoment = (form: TimesForm, timezone: string): number | null => {
   switch (salesEndOf(form)) {
     case 'start':
       return null;
     case 'end':
       return endOf(form, timezone);
     case 'set':
-      return form.salesEndDate && form.salesEndTime ? momentAt(form.salesEndDate, form.salesEndTime, timezone) : null;
+      return form.salesEndDate && form.salesEndTime
+        ? momentAt(form.salesEndDate, form.salesEndTime, timezone)
+        : null;
   }
-}
+};
 
-function startErrors(form: TimesForm, timezone: string, now: number): Record<string, string> {
-  if (form.shape === 'series') return datesErrors(form, timezone, now);
+const startErrors = (form: TimesForm, timezone: string, now: number): Record<string, string> => {
+  if (form.shape === 'series') {
+    return datesErrors(form, timezone, now);
+  }
   const errors: Record<string, string> = {};
   const start = chosenStart(form, timezone);
-  if (!form.date) errors.date = 'Choose a date.';
-  if (!form.time) errors.time = 'Choose a start time.';
-  else if (start !== null && start <= now) errors.time = PASSED;
+  if (!form.date) {
+    errors.date = 'Choose a date.';
+  }
+  if (!form.time) {
+    errors.time = 'Choose a start time.';
+  } else if (start !== null && start <= now) {
+    errors.time = PASSED;
+  }
   return errors;
-}
+};
 
-export function timeErrors(form: TimesForm, timezone: string, now: number): Record<string, string> {
+export const timeErrors = (
+  form: TimesForm,
+  timezone: string,
+  now: number,
+): Record<string, string> => {
   const errors = startErrors(form, timezone, now);
   const { shape, date, time, lastDay } = form;
-  const [start, end, doors] = [chosenStart(form, timezone), endOf(form, timezone), doorsOf(form, timezone)];
+  const [start, end, doors] = [
+    chosenStart(form, timezone),
+    endOf(form, timezone),
+    doorsOf(form, timezone),
+  ];
   if (shape === 'days') {
-    if (!lastDay) errors.lastDay = 'Choose the last day.';
-    else if (date && lastDay <= date) errors.lastDay = 'The last day has to come after the first.';
-    else if (date && lastDay > lastDayPossible(date)) errors.lastDay = 'An event lasts a year at most.';
-    if (!form.endTime) errors.endTime = 'Choose when it ends.';
+    if (!lastDay) {
+      errors.lastDay = 'Choose the last day.';
+    } else if (date && lastDay <= date) {
+      errors.lastDay = 'The last day has to come after the first.';
+    } else if (date && lastDay > lastDayPossible(date)) {
+      errors.lastDay = 'An event lasts a year at most.';
+    }
+    if (!form.endTime) {
+      errors.endTime = 'Choose when it ends.';
+    }
   } else if (start !== null && end !== null && end <= start) {
     errors.endTime = 'It ends before it starts. Check the time.';
   }
   if (start !== null && doors !== null && start - doors > DOORS_AHEAD_HOURS * 60 * 60 * 1000) {
-    errors.doorsTime = form.doorsTime! > time! ? 'Doors have to open before the start.' : `Doors can open ${DOORS_AHEAD_HOURS} hours before the start at most.`;
+    errors.doorsTime =
+      form.doorsTime! > time!
+        ? 'Doors have to open before the start.'
+        : `Doors can open ${DOORS_AHEAD_HOURS} hours before the start at most.`;
   }
   return errors;
-}
+};
 
-export function salesEndErrors(form: TimesForm, timezone: string, opening: number | null, now: number): Record<string, string> {
+export const salesEndErrors = (
+  form: TimesForm,
+  timezone: string,
+  opening: number | null,
+  now: number,
+): Record<string, string> => {
   const errors: Record<string, string> = {};
-  if (salesEndOf(form) !== 'set') return errors;
-  if (!form.salesEndDate) errors.salesEndDate = 'Choose the day sales end.';
-  if (!form.salesEndTime) errors.salesEndTime = 'Choose the time sales end.';
+  if (salesEndOf(form) !== 'set') {
+    return errors;
+  }
+  if (!form.salesEndDate) {
+    errors.salesEndDate = 'Choose the day sales end.';
+  }
+  if (!form.salesEndTime) {
+    errors.salesEndTime = 'Choose the time sales end.';
+  }
   const [salesEnd, end] = [salesEndMoment(form, timezone), endOf(form, timezone)];
-  if (salesEnd === null) return errors;
-  if (salesEnd <= now) errors.salesEndTime = PASSED;
-  else if (end !== null && salesEnd > end) errors.salesEndTime = 'Sales have to end by the time the event ends.';
-  else if (opening !== null && salesEnd <= opening) errors.salesEndTime = 'Sales have to end after they open.';
+  if (salesEnd === null) {
+    return errors;
+  }
+  if (salesEnd <= now) {
+    errors.salesEndTime = PASSED;
+  } else if (end !== null && salesEnd > end) {
+    errors.salesEndTime = 'Sales have to end by the time the event ends.';
+  } else if (opening !== null && salesEnd <= opening) {
+    errors.salesEndTime = 'Sales have to end after they open.';
+  }
   return errors;
-}
+};
 
 const iso = (moment: number) => new Date(moment).toISOString();
 
@@ -136,21 +207,41 @@ export interface DateTimes {
 }
 
 /** Another date with the same length, doors and end of sales. */
-export function dateLike({ startsAt, endsAt, doorsAt, salesEndAt }: Pick<Setup, 'startsAt'> & Partial<Pick<Setup, 'endsAt' | 'doorsAt' | 'salesEndAt'>>, start: number): DateTimes {
+export const dateLike = (
+  {
+    startsAt,
+    endsAt,
+    doorsAt,
+    salesEndAt,
+  }: Pick<Setup, 'startsAt'> & Partial<Pick<Setup, 'endsAt' | 'doorsAt' | 'salesEndAt'>>,
+  start: number,
+): DateTimes => {
   const later = (moment: string) => iso(start + Date.parse(moment) - Date.parse(startsAt));
-  return { startsAt: iso(start), ...(endsAt && { endsAt: later(endsAt) }), ...(doorsAt && { doorsAt: later(doorsAt) }), ...(salesEndAt && { salesEndAt: later(salesEndAt) }) };
-}
+  return {
+    startsAt: iso(start),
+    ...(endsAt && { endsAt: later(endsAt) }),
+    ...(doorsAt && { doorsAt: later(doorsAt) }),
+    ...(salesEndAt && { salesEndAt: later(salesEndAt) }),
+  };
+};
 
 /** As the API takes them. Only for a form without errors. */
-export function timesToSend(form: TimesForm, timezone: string) {
+export const timesToSend = (form: TimesForm, timezone: string) => {
   const one = oneToSend(form, timezone);
-  if (form.shape !== 'series') return one;
+  if (form.shape !== 'series') {
+    return one;
+  }
   // What the form says of the end and the doors is said of the first start time. The others last as long.
-  const [first, ...moreDates] = datesOf(form).map((date) => dateLike(one, momentOf(date, timezone)));
+  const [first, ...moreDates] = datesOf(form).map((date) =>
+    dateLike(one, momentOf(date, timezone)),
+  );
   return { ...one, ...first, moreDates };
-}
+};
 
-function oneToSend(form: TimesForm, timezone: string): DateTimes & { endsAt: string; endIsGuess: boolean } {
+const oneToSend = (
+  form: TimesForm,
+  timezone: string,
+): DateTimes & { endsAt: string; endIsGuess: boolean } => {
   const [doors, salesEnd] = [doorsOf(form, timezone), salesEndMoment(form, timezone)];
   return {
     startsAt: iso(chosenStart(form, timezone)!),
@@ -160,23 +251,49 @@ function oneToSend(form: TimesForm, timezone: string): DateTimes & { endsAt: str
     ...(doors !== null && { doorsAt: iso(doors) }),
     ...(salesEnd !== null && { salesEndAt: iso(salesEnd) }),
   };
-}
+};
 
 /** The other way round. */
-export function timesFrom({ startsAt, endsAt, endIsGuess, doorsAt, salesEndAt }: Pick<Setup, 'startsAt' | 'endsAt' | 'endIsGuess' | 'doorsAt' | 'salesEndAt'>, timezone: string): TimesForm {
+export const timesFrom = (
+  {
+    startsAt,
+    endsAt,
+    endIsGuess,
+    doorsAt,
+    salesEndAt,
+  }: Pick<Setup, 'startsAt' | 'endsAt' | 'endIsGuess' | 'doorsAt' | 'salesEndAt'>,
+  timezone: string,
+): TimesForm => {
   const { first, last } = daysOf({ startsAt, endsAt }, timezone);
   const shape: TimesShape = last > first ? 'days' : 'one';
   const start = wallClock(startsAt, timezone);
   const known = { ...NO_TIMES, ...start, shape, lastDay: shape === 'days' ? last : null };
   // Only our own guess moves with the start. One of an organizer's software may be another, and stands in the form as if it was typed
   const isOurGuess = endIsGuess && endsAt !== null && endOf(known, timezone) === Date.parse(endsAt);
-  const form = { ...known, endTime: isOurGuess ? null : endsAt && wallClock(endsAt, timezone).time, doorsTime: doorsAt && wallClock(doorsAt, timezone).time };
+  const form = {
+    ...known,
+    endTime: isOurGuess ? null : endsAt && wallClock(endsAt, timezone).time,
+    doorsTime: doorsAt && wallClock(doorsAt, timezone).time,
+  };
   const salesEnd = salesEndKind({ startsAt, endsAt, salesEndAt });
-  if (salesEnd === 'set') return { ...form, salesEnd, salesEndDate: wallClock(salesEndAt!, timezone).date, salesEndTime: wallClock(salesEndAt!, timezone).time };
+  if (salesEnd === 'set') {
+    return {
+      ...form,
+      salesEnd,
+      salesEndDate: wallClock(salesEndAt!, timezone).date,
+      salesEndTime: wallClock(salesEndAt!, timezone).time,
+    };
+  }
   return { ...form, salesEnd: salesEnd === salesEndOf(form) ? null : salesEnd };
-}
+};
 
-export function salesEndKind({ startsAt, endsAt, salesEndAt }: Pick<Setup, 'startsAt' | 'endsAt' | 'salesEndAt'>): SalesEnd {
-  if (salesEndAt === null || salesEndAt === startsAt) return 'start';
+export const salesEndKind = ({
+  startsAt,
+  endsAt,
+  salesEndAt,
+}: Pick<Setup, 'startsAt' | 'endsAt' | 'salesEndAt'>): SalesEnd => {
+  if (salesEndAt === null || salesEndAt === startsAt) {
+    return 'start';
+  }
   return salesEndAt === endsAt ? 'end' : 'set';
-}
+};

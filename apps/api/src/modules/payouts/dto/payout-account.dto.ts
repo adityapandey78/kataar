@@ -1,10 +1,20 @@
 import { Transform } from 'class-transformer';
 import { IsIn, IsString, Length, Matches } from 'class-validator';
-import { ACCOUNT_NUMBER_PATTERN, BUSINESS_TYPES, type BusinessType, IFSC_PATTERN, PAN_PATTERN } from '@kataar/shared';
+import {
+  ACCOUNT_NUMBER_PATTERN,
+  BUSINESS_TYPES,
+  type BusinessType,
+  IFSC_PATTERN,
+  PAN_PATTERN,
+} from '@kataar/shared';
 
-const Trimmed = () => Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value));
+const Trimmed = () =>
+  Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value));
 /** People copy these with spaces, and in small letters. */
-const Code = () => Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.replace(/\s/g, '').toUpperCase() : value));
+const Code = () =>
+  Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.replace(/\s/g, '').toUpperCase() : value,
+  );
 
 export class BankAccountDto {
   @Trimmed()

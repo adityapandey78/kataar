@@ -11,10 +11,15 @@ describe('what a file is', () => {
   ])('is %s by its first bytes', (type, bytes) => expect(pictureTypeOf(bytes)).toBe(type));
 
   it.each([
-    ['a drawing with programs in it', text('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')],
+    [
+      'a drawing with programs in it',
+      text('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'),
+    ],
     ['a sound in the same wrapping as WebP', text('RIFF\0\0\0\0WAVEfmt ')],
     ['a GIF', text('GIF89a')],
     ['the beginning of a PNG', new Uint8Array([0x89, 0x50])],
     ['nothing', new Uint8Array()],
-  ])('is no picture of ours when it is %s', (_what, bytes) => expect(pictureTypeOf(bytes)).toBeNull());
+  ])('is no picture of ours when it is %s', (_what, bytes) =>
+    expect(pictureTypeOf(bytes)).toBeNull(),
+  );
 });

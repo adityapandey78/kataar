@@ -14,7 +14,7 @@ import { Entrance } from '@/modules/auth/components/entrance';
 import { codeSent } from '@/modules/auth/helpers/says';
 import { sendCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
 
-export function LoginPage({ returnTo }: { returnTo: string }) {
+export const LoginPage = ({ returnTo }: { returnTo: string }) => {
   const { data: account } = useAnswer(accountQuestion);
   const { busy, pressed, error, run } = useAction(explainAuth);
   const [step, setStep] = useState<'password' | 'code'>('password');
@@ -25,19 +25,31 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
   const enter = () => window.location.assign(returnTo);
   const signedIn = Boolean(account);
   useEffect(() => {
-    if (signedIn) window.location.replace(returnTo);
+    if (signedIn) {
+      window.location.replace(returnTo);
+    }
   }, [signedIn, returnTo]);
 
-  if (step === 'code') return <CodeEntrance email={email} onSignedIn={enter} onChangeEmail={() => setStep('password')} />;
+  if (step === 'code') {
+    return (
+      <CodeEntrance email={email} onSignedIn={enter} onChangeEmail={() => setStep('password')} />
+    );
+  }
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get('password'));
-    void run(() => signInWithPassword(email, password).then(() => email), LOGGED_IN, { leave: enter });
+    void run(() => signInWithPassword(email, password).then(() => email), LOGGED_IN, {
+      leave: enter,
+    });
   };
   const mailCode = () => {
-    if (!emailField.current!.reportValidity()) return;
-    void run(() => sendCode(email), codeSent(email), { button: 'code' }).then((sent) => sent && setStep('code'));
+    if (!emailField.current!.reportValidity()) {
+      return;
+    }
+    void run(() => sendCode(email), codeSent(email), { button: 'code' }).then(
+      (sent) => sent && setStep('code'),
+    );
   };
   return (
     <Entrance
@@ -45,7 +57,8 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
       error={error}
       footer={
         <>
-          New to Kataar? <TextLink href={`/signup?next=${encodeURIComponent(returnTo)}`}>Open a store</TextLink>
+          New to Kataar?{' '}
+          <TextLink href={`/signup?next=${encodeURIComponent(returnTo)}`}>Open a store</TextLink>
         </>
       }
     >
@@ -64,7 +77,18 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
           autoCapitalize="none"
           spellCheck={false}
         />
-        <Field label="Password" name="password" type="password" required autoComplete="current-password" hint={<TextLink href="/forgot-password" className="inline-flex min-h-11 items-center">Forgot it, or never had one?</TextLink>} />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          required
+          autoComplete="current-password"
+          hint={
+            <TextLink href="/forgot-password" className="inline-flex min-h-11 items-center">
+              Forgot it, or never had one?
+            </TextLink>
+          }
+        />
         <Button type="submit" tone="rani" busy={busy && !pressed} disabled={busy}>
           Log in
         </Button>
@@ -74,11 +98,18 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
           <Mail />
           Email me a code
         </Button>
-        <Button size="small" busy={busy && pressed === 'passkey'} disabled={busy} onClick={() => void run(signInWithPasskey, LOGGED_IN, { button: 'passkey', leave: enter })}>
+        <Button
+          size="small"
+          busy={busy && pressed === 'passkey'}
+          disabled={busy}
+          onClick={() =>
+            void run(signInWithPasskey, LOGGED_IN, { button: 'passkey', leave: enter })
+          }
+        >
           <Key />
           Use a passkey
         </Button>
       </div>
     </Entrance>
   );
-}
+};

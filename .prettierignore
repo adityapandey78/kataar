@@ -1,0 +1,17 @@
+# Made by a tool, and made again by it
+pnpm-lock.yaml
+packages/sdk/openapi.json
+packages/sdk/src/generated.ts
+apps/api/drizzle/
+apps/web/next-env.d.ts
+**/__snapshots__/
+dist/
+.next/
+.turbo/
+storybook-static/
+
+# Prose. Prettier would pad every table to its longest cell
+*.md
+
+# Drawings made once
+docs/**/*.html

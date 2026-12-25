@@ -21,7 +21,11 @@ interface Props {
 }
 
 /** A video that nobody hears or loads before they press play, and that stops when it leaves the screen. */
-export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, words, name }: Props) {
+export const VideoPlayer = ({
+  video: { url, stillUrl, width, height, seconds },
+  words,
+  name,
+}: Props) => {
   const frame = useRef<HTMLFieldSetElement>(null);
   const film = useRef<HTMLVideoElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -36,10 +40,14 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
     const [box, it] = [frame.current!, film.current!];
     const pause = () => it.pause();
     const watcher = new IntersectionObserver((entries) => {
-      if (!entries.at(-1)?.isIntersecting) pause();
+      if (!entries.at(-1)?.isIntersecting) {
+        pause();
+      }
     });
     const onHide = () => {
-      if (document.visibilityState === 'hidden') pause();
+      if (document.visibilityState === 'hidden') {
+        pause();
+      }
     };
     const onFill = () => setFilling(document.fullscreenElement === box);
     watcher.observe(box);
@@ -53,16 +61,22 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
   }, []);
   // The button that was pressed is gone, and the one that stops it is what they may want next
   useEffect(() => {
-    if (runs && document.activeElement === document.body) toggle.current?.focus({ preventScroll: true });
+    if (runs && document.activeElement === document.body) {
+      toggle.current?.focus({ preventScroll: true });
+    }
   }, [runs]);
 
   const play = () => {
     const it = film.current!;
     setState('loading');
-    if (it.error) it.load();
+    if (it.error) {
+      it.load();
+    }
     it.play().catch(() => {
       // Stopped before it began, or not allowed by the browser. What did not load is said by `onError`
-      if (!it.error) setState('paused');
+      if (!it.error) {
+        setState('paused');
+      }
     });
   };
   const seek = (to: number) => {
@@ -70,16 +84,26 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
     setAt(to);
   };
   const fill = () => {
-    if (document.fullscreenElement) return void document.exitFullscreen();
+    if (document.fullscreenElement) {
+      return void document.exitFullscreen();
+    }
     // An iPhone fills its screen only with the video itself, and then with its own controls
     const it = film.current as HTMLVideoElement & { webkitEnterFullscreen?(): void };
-    if ('requestFullscreen' in HTMLElement.prototype) frame.current!.requestFullscreen().catch(() => undefined);
-    else it.webkitEnterFullscreen?.();
+    if ('requestFullscreen' in HTMLElement.prototype) {
+      frame.current!.requestFullscreen().catch(() => undefined);
+    } else {
+      it.webkitEnterFullscreen?.();
+    }
   };
 
   return (
     <div>
-      <fieldset ref={frame} aria-label={name} className="video" style={{ '--shape': width / height } as CSSProperties}>
+      <fieldset
+        ref={frame}
+        aria-label={name}
+        className="video"
+        style={{ '--shape': width / height } as CSSProperties}
+      >
         {/* oxlint-disable-next-line jsx-a11y/media-has-caption, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- what is said stands under it as text, and the button in the bar does the same as a press on the picture */}
         <video
           ref={film}
@@ -90,7 +114,9 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
           muted={muted}
           onClick={() => (runs ? film.current?.pause() : play())}
           onPlay={({ currentTarget }) => {
-            if (playing !== currentTarget) playing?.pause();
+            if (playing !== currentTarget) {
+              playing?.pause();
+            }
             playing = currentTarget;
           }}
           onPlaying={() => setState('playing')}
@@ -101,7 +127,12 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
           onError={() => setState('failed')}
         />
         {!started && (
-          <button type="button" className="video-start" aria-label={`Play, ${clockOf(seconds)}: ${name}`} onClick={play}>
+          <button
+            type="button"
+            className="video-start"
+            aria-label={`Play, ${clockOf(seconds)}: ${name}`}
+            onClick={play}
+          >
             {/* oxlint-disable-next-line nextjs/no-img-element -- made in the one size it needs */}
             <img src={stillUrl} width={width} height={height} alt="" loading="lazy" />
             <span className="btn" data-size="small">
@@ -112,7 +143,9 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
         )}
         {state === 'failed' && (
           <div role="alert" className="video-failed">
-            <p className="font-semibold">This video did not load. Check your connection, then try again.</p>
+            <p className="font-semibold">
+              This video did not load. Check your connection, then try again.
+            </p>
             <Button size="small" onClick={play}>
               Try again
             </Button>
@@ -120,7 +153,13 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
         )}
         {started && state !== 'failed' && (
           <div className="video-bar">
-            <button ref={toggle} type="button" aria-label={runs ? 'Pause' : 'Play'} aria-busy={state === 'loading' || undefined} onClick={() => (runs ? film.current?.pause() : play())}>
+            <button
+              ref={toggle}
+              type="button"
+              aria-label={runs ? 'Pause' : 'Play'}
+              aria-busy={state === 'loading' || undefined}
+              onClick={() => (runs ? film.current?.pause() : play())}
+            >
               {state === 'loading' && <span className="spinner" aria-hidden />}
               {runs ? <Pause /> : <Play />}
             </button>
@@ -128,10 +167,18 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
             <span className="figures px-1 text-[0.9375rem] font-semibold">
               {clockOf(at)} / {clockOf(seconds)}
             </span>
-            <button type="button" aria-label={muted ? 'Sound on' : 'Sound off'} onClick={() => setMuted(!muted)}>
+            <button
+              type="button"
+              aria-label={muted ? 'Sound on' : 'Sound off'}
+              onClick={() => setMuted(!muted)}
+            >
               {muted ? <SoundOff /> : <SoundOn />}
             </button>
-            <button type="button" aria-label={filling ? 'Leave full screen' : 'Full screen'} onClick={fill}>
+            <button
+              type="button"
+              aria-label={filling ? 'Leave full screen' : 'Full screen'}
+              onClick={fill}
+            >
               <Whole />
             </button>
           </div>
@@ -139,10 +186,12 @@ export function VideoPlayer({ video: { url, stillUrl, width, height, seconds }, 
       </fieldset>
       {words && (
         <details className="mt-2 max-w-[40rem]">
-          <summary className="inline-flex min-h-11 items-center font-bold underline underline-offset-3">What is said</summary>
+          <summary className="inline-flex min-h-11 items-center font-bold underline underline-offset-3">
+            What is said
+          </summary>
           <p className="break-words whitespace-pre-line">{words}</p>
         </details>
       )}
     </div>
   );
-}
+};

@@ -25,4 +25,5 @@ const NAMES: Readonly<Record<Language, string>> = {
 export const languageName = (language: Language): string => NAMES[language];
 
 /** "Hindi, English and Tamil" */
-export const languagesInWords = (languages: Language[]): string => new Intl.ListFormat('en-IN').format(languages.map(languageName));
+export const languagesInWords = (languages: Language[]): string =>
+  new Intl.ListFormat('en-IN').format(languages.map(languageName));

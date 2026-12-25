@@ -7,14 +7,22 @@ describe("the ids of an event's people", () => {
     { id: 'm', name: 'Meera' },
   ];
   /** A new id is the name in capitals, so that a test can tell it. */
-  const idsOf = (...entries: { id?: string; name: string }[]) => withIds(entries, saved, ({ name }) => name.toUpperCase()).map(({ id }) => id);
+  const idsOf = (...entries: { id?: string; name: string }[]) =>
+    withIds(entries, saved, ({ name }) => name.toUpperCase()).map(({ id }) => id);
 
   it('stay when they are sent back, in another order and under another name', () => {
-    expect(idsOf({ id: 'm', name: 'Meera Joshi' }, { id: 'a', name: 'Arjun Rao' })).toEqual(['m', 'a']);
+    expect(idsOf({ id: 'm', name: 'Meera Joshi' }, { id: 'a', name: 'Arjun Rao' })).toEqual([
+      'm',
+      'a',
+    ]);
   });
 
   it('stay for the same name when nobody sends them, however it is written', () => {
-    expect(idsOf({ name: 'MEERA' }, { name: 'Tara' }, { name: 'arjun rao' })).toEqual(['m', 'TARA', 'a']);
+    expect(idsOf({ name: 'MEERA' }, { name: 'Tara' }, { name: 'arjun rao' })).toEqual([
+      'm',
+      'TARA',
+      'a',
+    ]);
   });
 
   it('belong to whoever sends them, also when another entry has taken over the name', () => {
@@ -27,7 +35,9 @@ describe("the ids of an event's people", () => {
   });
 
   it('leave everything else of an entry alone', () => {
-    expect(withIds([{ name: 'Meera', role: 'Sitar' }], saved, () => 'new')).toEqual([{ id: 'm', name: 'Meera', role: 'Sitar' }]);
+    expect(withIds([{ name: 'Meera', role: 'Sitar' }], saved, () => 'new')).toEqual([
+      { id: 'm', name: 'Meera', role: 'Sitar' },
+    ]);
   });
 });
 
@@ -54,6 +64,8 @@ describe('asRead', () => {
 describe('assertNamesDiffer', () => {
   it('refuses one name twice, however it is written', () => {
     expect(() => assertNamesDiffer([{ name: 'Meera' }, { name: 'Arjun' }])).not.toThrow();
-    expect(() => assertNamesDiffer([{ name: 'Meera' }, { name: 'MEERA' }])).toThrow(expect.objectContaining({ code: 'event.name_twice', details: { name: 'MEERA' } }));
+    expect(() => assertNamesDiffer([{ name: 'Meera' }, { name: 'MEERA' }])).toThrow(
+      expect.objectContaining({ code: 'event.name_twice', details: { name: 'MEERA' } }),
+    );
   });
 });

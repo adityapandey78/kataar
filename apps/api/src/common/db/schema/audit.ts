@@ -6,7 +6,9 @@ import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 export const auditEvents = pgTable(
   'audit_events',
   {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     actorType: text('actor_type', { enum: AUDIT_ACTOR_TYPES }).notNull(),
     actorId: text('actor_id'),
@@ -16,5 +18,8 @@ export const auditEvents = pgTable(
     metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('audit_events_org_created_idx').on(table.orgId, table.createdAt.desc()), tenantIsolation(table.orgId)],
+  (table) => [
+    index('audit_events_org_created_idx').on(table.orgId, table.createdAt.desc()),
+    tenantIsolation(table.orgId),
+  ],
 );

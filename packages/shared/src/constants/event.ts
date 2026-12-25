@@ -11,7 +11,19 @@ export type StageShape = (typeof STAGE_SHAPES)[number];
 
 /** Where an event stands. One each, and it follows from its type (`event-types.ts`); `other` for what does not say. In the order people see them. */
 export const EVENT_CATEGORIES = [
-  'music', 'nightlife', 'comedy', 'theatre', 'dance', 'sports', 'outdoors', 'festival', 'workshop', 'food', 'talk', 'exhibition', 'other',
+  'music',
+  'nightlife',
+  'comedy',
+  'theatre',
+  'dance',
+  'sports',
+  'outdoors',
+  'festival',
+  'workshop',
+  'food',
+  'talk',
+  'exhibition',
+  'other',
 ] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 
@@ -37,4 +49,5 @@ export const BATCH_CHANGES = ['nothing', 'quantity_and_end', 'times', 'all'] as 
 export type BatchChange = (typeof BATCH_CHANGES)[number];
 
 /** Whether buyers could already have this batch online, so its name, price and opening stay. */
-export const hasOpenedOnline = (change: BatchChange): boolean => change === 'nothing' || change === 'quantity_and_end';
+export const hasOpenedOnline = (change: BatchChange): boolean =>
+  change === 'nothing' || change === 'quantity_and_end';

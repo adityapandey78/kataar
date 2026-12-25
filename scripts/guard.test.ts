@@ -24,7 +24,14 @@ test('nothing leaves for another repository, or past a pull request', () => {
 });
 
 test('the remote, the repository and its settings stay as they are', () => {
-  for (const command of ['git remote add company git@github.com:company/app.git', 'git remote set-url origin x', 'gh repo create x --public', 'gh repo edit --visibility public', 'gh gist create a.ts', 'git push']) {
+  for (const command of [
+    'git remote add company git@github.com:company/app.git',
+    'git remote set-url origin x',
+    'gh repo create x --public',
+    'gh repo edit --visibility public',
+    'gh gist create a.ts',
+    'git push',
+  ]) {
     assert.notEqual(run(command), command === 'git push' ? 'never' : null, command);
   }
   assert.equal(run('git remote -v'), null);

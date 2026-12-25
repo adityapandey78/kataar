@@ -8,7 +8,9 @@ import { organization } from '@/common/db/schema/auth.js';
 
 /** Events waiting to be published to Kafka, written in the transaction that made them true. Deleted once published. */
 export const outboxEvents = pgTable('outbox_events', {
-  id: uuid('id').primaryKey().default(sql`uuidv7()`),
+  id: uuid('id')
+    .primaryKey()
+    .default(sql`uuidv7()`),
   orgId: uuid('org_id')
     .notNull()
     .references(() => organization.id, { onDelete: 'cascade' }),

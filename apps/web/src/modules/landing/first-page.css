@@ -35,10 +35,10 @@
     color: var(--color-ink);
     transition: background-color 200ms ease;
   }
-  .first-choice[data-side="buyer"] {
+  .first-choice[data-side='buyer'] {
     background-color: #a80f47;
   }
-  .first-choice[data-side="organizer"] {
+  .first-choice[data-side='organizer'] {
     background-color: #2038c4;
   }
   .first-art {
@@ -77,12 +77,12 @@
       inset 0 1px 0 var(--edge),
       0 4px 0 var(--lip);
   }
-  .btn.first-go:disabled:not([aria-busy="true"]) {
+  .btn.first-go:disabled:not([aria-busy='true']) {
     --face: color-mix(in oklab, var(--color-ink) 55%, transparent);
     color: var(--color-canvas);
   }
   .btn.first-go::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
@@ -111,7 +111,7 @@
     transition: opacity 160ms ease;
   }
 
-  .first-choice:has(.first-go:focus-visible, .first-go:active, .first-go[aria-busy="true"]) {
+  .first-choice:has(.first-go:focus-visible, .first-go:active, .first-go[aria-busy='true']) {
     .first-ticket {
       transform: rotate(var(--lift));
     }

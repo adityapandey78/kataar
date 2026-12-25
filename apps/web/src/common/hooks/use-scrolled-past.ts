@@ -7,4 +7,9 @@ const onScroll = (tell: () => void) => {
 };
 
 /** Whether the page is scrolled further down than this. */
-export const useScrolledPast = (px: number): boolean => useSyncExternalStore(onScroll, () => window.scrollY >= px, () => false);
+export const useScrolledPast = (px: number): boolean =>
+  useSyncExternalStore(
+    onScroll,
+    () => window.scrollY >= px,
+    () => false,
+  );

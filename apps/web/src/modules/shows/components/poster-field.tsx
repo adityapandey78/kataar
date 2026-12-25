@@ -20,13 +20,25 @@ interface Props {
 }
 
 /** The poster as it is, and the way to an own one. */
-export function PosterField({ label = 'Poster, optional', hint = 'JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.', seed, name, picture, upload, onTakeAway }: Props) {
+export const PosterField = ({
+  label = 'Poster, optional',
+  hint = 'JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.',
+  seed,
+  name,
+  picture,
+  upload,
+  onTakeAway,
+}: Props) => {
   return (
     <FileField
       label={label}
       choose={picture ? 'Choose another picture' : 'Choose a picture'}
       types={PICTURE_TYPES}
-      hint={picture && isSmall(picture) ? `This picture is small, so buyers see it at its own size. From ${SHARP_FROM} pixels on the short side it can fill the poster.` : hint}
+      hint={
+        picture && isSmall(picture)
+          ? `This picture is small, so buyers see it at its own size. From ${SHARP_FROM} pixels on the short side it can fill the poster.`
+          : hint
+      }
       upload={upload}
       doing={{ sending: 'Sending your picture', checking: 'Checking your picture' }}
       aside={
@@ -46,4 +58,4 @@ export function PosterField({ label = 'Poster, optional', hint = 'JPEG, PNG or W
       <Poster seed={seed} name={name} picture={picture} className="aspect-[4/5] w-20 shrink-0" />
     </FileField>
   );
-}
+};

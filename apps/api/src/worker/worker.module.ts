@@ -1,4 +1,11 @@
-import { Inject, Injectable, Logger, Module, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  Module,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { Admin } from '@platformatic/kafka';
 import { ValkeyModule } from '@/common/cache/valkey.module.js';
 import { ClockModule } from '@/common/clock/clock.js';
@@ -42,7 +49,13 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
   onApplicationBootstrap(): void {
     const { signal } = this.stopping;
     // Pictures, videos and our own mails do not wait for Kafka
-    this.running = Promise.all([this.followSales(signal), this.pictures.run(signal), this.videos.run(signal), this.mails.run(signal), this.placesBack.run(signal)]);
+    this.running = Promise.all([
+      this.followSales(signal),
+      this.pictures.run(signal),
+      this.videos.run(signal),
+      this.mails.run(signal),
+      this.placesBack.run(signal),
+    ]);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -52,24 +65,48 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
 
   private async followSales(signal: AbortSignal): Promise<void> {
     await retryUntilDone(signal, this.logger, () => this.createTopic());
-    await Promise.all([this.relay, this.emails, this.webhookFanOut, this.webhookSender].map((part) => part.run(signal)));
+    await Promise.all(
+      [this.relay, this.emails, this.webhookFanOut, this.webhookSender].map((part) =>
+        part.run(signal),
+      ),
+    );
   }
 
   // ponytail: one replica, for the single local broker; production creates the topic with its infrastructure (Phase 8).
   private async createTopic(): Promise<void> {
-    const admin = new Admin({ clientId: 'kataar-worker', bootstrapBrokers: this.env.KAFKA_BROKERS });
+    const admin = new Admin({
+      clientId: 'kataar-worker',
+      bootstrapBrokers: this.env.KAFKA_BROKERS,
+    });
     try {
       if (!(await admin.listTopics()).includes(BOOKING_EVENTS_TOPIC)) {
         await admin.createTopics({ topics: [BOOKING_EVENTS_TOPIC], partitions: 6, replicas: 1 });
       }
     } catch (error) {
       // Another worker starting at the same moment may have created it first.
-      if (!(await admin.listTopics()).includes(BOOKING_EVENTS_TOPIC)) throw error;
+      if (!(await admin.listTopics()).includes(BOOKING_EVENTS_TOPIC)) {
+        throw error;
+      }
     } finally {
       await admin.close();
     }
   }
 }
 
-@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule, StorageModule, ValkeyModule], providers: [OutboxRelay, BookingEmails, FileQueue, MailSender, PictureChecker, PlacesBack, VideoChecker, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
+@Module({
+  imports: [ConfigModule, ClockModule, DbModule, MailModule, StorageModule, ValkeyModule],
+  providers: [
+    OutboxRelay,
+    BookingEmails,
+    FileQueue,
+    MailSender,
+    PictureChecker,
+    PlacesBack,
+    VideoChecker,
+    WebhookFanOut,
+    WebhookSender,
+    WebhookTransport,
+    WorkerRuntime,
+  ],
+})
 export class WorkerModule {}

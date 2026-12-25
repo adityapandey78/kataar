@@ -18,9 +18,24 @@ interface Room {
 }
 
 /** Refuses one more than somebody can keep. Before the insert, and in the same transaction. */
-export async function roomForOne(tx: Tx, list: List, { userId, eventId, most, over, full }: Room): Promise<void> {
+export const roomForOne = async (
+  tx: Tx,
+  list: List,
+  { userId, eventId, most, over, full }: Room,
+): Promise<void> => {
   await oneAtATime(tx, userId);
-  if (over.length > 0) await tx.delete(list).where(and(eq(list.userId, userId), inArray(list.eventId, over)));
-  const others = await tx.$count(list, and(eq(list.userId, userId), ne(list.eventId, eventId), list === ticketWaits ? not(ticketWaits.stopped) : undefined));
-  if (others >= most) throw new ConflictError('wish.too_many', full);
-}
+  if (over.length > 0) {
+    await tx.delete(list).where(and(eq(list.userId, userId), inArray(list.eventId, over)));
+  }
+  const others = await tx.$count(
+    list,
+    and(
+      eq(list.userId, userId),
+      ne(list.eventId, eventId),
+      list === ticketWaits ? not(ticketWaits.stopped) : undefined,
+    ),
+  );
+  if (others >= most) {
+    throw new ConflictError('wish.too_many', full);
+  }
+};

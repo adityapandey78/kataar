@@ -10,13 +10,20 @@ const ALONE = {
   videos: ['test/videos.e2e.test.ts', 'test/greetings.e2e.test.ts', 'test/make-video.test.ts'],
 };
 /** Starting a container takes seconds, and minutes on a machine that is busy with something else. */
-const withContainers = { globalSetup: ['./test/global-setup.ts'], testTimeout: 60_000, hookTimeout: 600_000 };
+const withContainers = {
+  globalSetup: ['./test/global-setup.ts'],
+  testTimeout: 60_000,
+  hookTimeout: 600_000,
+};
 
 export default defineConfig({
   // SWC (not esbuild) so Nest's decorator metadata is emitted in tests too.
   plugins: [swc.vite()],
   resolve: {
-    alias: { '@/': fileURLToPath(new URL('src/', import.meta.url)), '@test/': fileURLToPath(new URL('test/', import.meta.url)) },
+    alias: {
+      '@/': fileURLToPath(new URL('src/', import.meta.url)),
+      '@test/': fileURLToPath(new URL('test/', import.meta.url)),
+    },
   },
   test: {
     projects: [
@@ -35,7 +42,10 @@ export default defineConfig({
           ...withContainers,
         },
       },
-      ...Object.entries(ALONE).map(([name, include]) => ({ extends: true as const, test: { name, include, fileParallelism: false, ...withContainers } })),
+      ...Object.entries(ALONE).map(([name, include]) => ({
+        extends: true as const,
+        test: { name, include, fileParallelism: false, ...withContainers },
+      })),
     ],
   },
 });

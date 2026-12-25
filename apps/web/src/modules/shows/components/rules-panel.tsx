@@ -7,7 +7,13 @@ import { languagesInWords } from '@/common/helpers/languages';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { RulesFields } from '@/modules/shows/components/rules-fields';
-import { isEmpty, type Rules, rulesErrors, type RulesForm, rulesOf } from '@/modules/shows/helpers/event-form';
+import {
+  isEmpty,
+  type Rules,
+  rulesErrors,
+  type RulesForm,
+  rulesOf,
+} from '@/modules/shows/helpers/event-form';
 import { rulesSaved } from '@/modules/shows/helpers/says';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
@@ -22,7 +28,7 @@ interface Props {
 }
 
 /** Who may come, in which language, and the house rules. All three can be put right while it sells. */
-export function RulesPanel({ name, event, mayChange, asked, onSave }: Props) {
+export const RulesPanel = ({ name, event, mayChange, asked, onSave }: Props) => {
   // Null while nobody is changing it
   const [form, setForm] = useState<RulesForm | null>(null);
   const { busy, error, run, clearError } = useAction();
@@ -31,11 +37,26 @@ export function RulesPanel({ name, event, mayChange, asked, onSave }: Props) {
 
   if (form === null) {
     return (
-      <Panel title="Good to know" aside={mayChange && <ChangeButton ref={opener} what="the age, the languages and the terms" onClick={open} />}>
+      <Panel
+        title="Good to know"
+        aside={
+          mayChange && (
+            <ChangeButton ref={opener} what="the age, the languages and the terms" onClick={open} />
+          )
+        }
+      >
         <div className="border-t border-line pt-4">
           <p className="text-lg font-bold">{ageInWords(event.minAge)}</p>
-          {event.minAge === null && !event.allAges && <p className="text-mute">You have not said so. Buyers read it because no age is given.</p>}
-          <p className="text-mute">{event.languages.length > 0 ? `In ${languagesInWords(event.languages)}` : 'No language given'}</p>
+          {event.minAge === null && !event.allAges && (
+            <p className="text-mute">
+              You have not said so. Buyers read it because no age is given.
+            </p>
+          )}
+          <p className="text-mute">
+            {event.languages.length > 0
+              ? `In ${languagesInWords(event.languages)}`
+              : 'No language given'}
+          </p>
           {event.terms && <p className="mt-3 break-words whitespace-pre-line">{event.terms}</p>}
         </div>
       </Panel>
@@ -54,14 +75,18 @@ export function RulesPanel({ name, event, mayChange, asked, onSave }: Props) {
         className="grid gap-4 border-t border-line pt-4"
         onSubmit={async (submitted) => {
           submitted.preventDefault();
-          if (await run(() => onSave(form), rulesSaved(name))) stop();
+          if (await run(() => onSave(form), rulesSaved(name))) {
+            stop();
+          }
         }}
       >
         <RulesFields form={form} errors={wrong} change={(part) => setForm({ ...form, ...part })} />
-        <p className="text-mute">Whoever has a ticket already is not told. Write to them about anything that matters.</p>
+        <p className="text-mute">
+          Whoever has a ticket already is not told. Write to them about anything that matters.
+        </p>
         {error && <Notice tone="failed">{error}</Notice>}
         <SaveOrCancel busy={busy} disabled={!isEmpty(wrong)} onCancel={stop} />
       </form>
     </Panel>
   );
-}
+};

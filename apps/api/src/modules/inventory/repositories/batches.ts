@@ -6,7 +6,11 @@ import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Batch } from '@/modules/inventory/domain/batches.js';
 
 /** The batches of each ticket type of the event, in the order they sell. None for a type that has one price. */
-export async function batchesByType(tx: Tx, eventId: string, now: Date): Promise<Map<string, Batch[]>> {
+export const batchesByType = async (
+  tx: Tx,
+  eventId: string,
+  now: Date,
+): Promise<Map<string, Batch[]>> => {
   const rows = await tx
     .select({
       ticketTypeId: ticketTypes.id,
@@ -25,12 +29,18 @@ export async function batchesByType(tx: Tx, eventId: string, now: Date): Promise
       },
     })
     .from(ticketTypes)
-    .leftJoin(ticketBatches, and(eq(ticketBatches.eventId, ticketTypes.eventId), eq(ticketBatches.ticketTypeId, ticketTypes.id)))
+    .leftJoin(
+      ticketBatches,
+      and(
+        eq(ticketBatches.eventId, ticketTypes.eventId),
+        eq(ticketBatches.ticketTypeId, ticketTypes.id),
+      ),
+    )
     .where(eq(ticketTypes.eventId, eventId))
     .orderBy(asc(ticketTypes.id), asc(ticketBatches.position));
   const types = Map.groupBy(rows, ({ ticketTypeId }) => ticketTypeId);
   return new Map([...types].map(([id, own]) => [id, own.flatMap(({ batch }) => batch ?? [])]));
-}
+};
 
 export interface BatchLine {
   batchId: string;
@@ -41,7 +51,11 @@ export interface BatchLine {
 }
 
 /** Writes down what a hold costs and which places of a batch it has, one line for each ticket type with batches. */
-export async function keepPrices(tx: Tx, hold: { id: string; expiresAt: Date }, lines: BatchLine[]): Promise<void> {
+export const keepPrices = async (
+  tx: Tx,
+  hold: { id: string; expiresAt: Date },
+  lines: BatchLine[],
+): Promise<void> => {
   const each = (values: (string | number | null)[]) => sql.param(values);
   const { rowCount } = await tx.execute(sql`
     insert into hold_batches (org_id, event_id, hold_id, ticket_type_id, batch_id, bucket_id, held_until, quantity, price_minor)
@@ -51,7 +65,13 @@ export async function keepPrices(tx: Tx, hold: { id: string; expiresAt: Date }, 
     join ticket_batches batch on batch.id = line.batch_id
     for key share of batch`);
   // The organizer took a batch away in the moment it opened
-  if (rowCount !== lines.length) throw pricesChanged();
-}
+  if (rowCount !== lines.length) {
+    throw pricesChanged();
+  }
+};
 
-export const pricesChanged = () => new ConflictError('busy.retry', 'The prices of this event have just changed. Nothing is held yet. Try again.');
+export const pricesChanged = () =>
+  new ConflictError(
+    'busy.retry',
+    'The prices of this event have just changed. Nothing is held yet. Try again.',
+  );
