@@ -11,6 +11,8 @@ sharp.unblock({ operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsFo
 sharp.concurrency(1);
 
 const SHARE = { width: 1_200, height: 630 };
+/** Behind a picture that does not fill the sheet lies the picture itself, out of focus. Blurred this many times smaller and enlarged it looks the same, and takes a hundredth of the time. */
+const BACKDROP = { smaller: 10, blur: 4, brightness: 0.55 };
 const TOO_LONG_SECONDS = 30;
 
 export interface DrawnFile {
@@ -44,8 +46,10 @@ export async function drawPicture(bytes: Uint8Array): Promise<Drawn> {
   const files: DrawnFile[] = [];
   for (const size of sizes) files.push({ name: size.file, type: 'image/webp', body: await drawn().resize({ width: size.width }).webp({ quality: 82 }).toBuffer() });
   const whole = await drawn().resize({ ...SHARE, fit: 'inside', withoutEnlargement: true }).png().toBuffer();
-  const sheet = drawn().resize({ ...SHARE, fit: 'cover' }).blur(40).modulate({ brightness: 0.55 }).flatten({ background: '#000' });
-  files.push({ name: SHARE_FILE, type: 'image/jpeg', body: await sheet.composite([{ input: whole }]).jpeg({ quality: 82 }).toBuffer() });
+  const { smaller, blur, brightness } = BACKDROP;
+  const backdrop = await drawn().resize({ width: SHARE.width / smaller, height: SHARE.height / smaller, fit: 'cover' }).blur(blur).modulate({ brightness }).flatten({ background: '#000' }).png().toBuffer();
+  const sheet = sharp(backdrop).resize(SHARE).composite([{ input: whole }]);
+  files.push({ name: SHARE_FILE, type: 'image/jpeg', body: await sheet.jpeg({ quality: 82 }).toBuffer() });
   return { problem: null, width, height, files };
 }
 
