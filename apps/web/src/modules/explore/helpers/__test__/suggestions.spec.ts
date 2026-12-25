@@ -13,7 +13,7 @@ describe('what stands under the search box', () => {
       city: 'Pune',
       kinds: [{ category: 'festival', type: 'garba', events: 1 }],
       cities: [{ name: 'Pune', events: 25 }],
-      events: [{ id: 'e1', name: 'Garba Night', startsAt: '2027-01-10T14:00:00.000Z', venue: { city: 'Pune', timezone: 'Asia/Kolkata' }, store: { slug: 'thali' } }],
+      events: [{ id: 'e1', name: 'Garba Night', poster: null, startsAt: '2027-01-10T14:00:00.000Z', venue: { city: 'Pune', timezone: 'Asia/Kolkata' }, store: { slug: 'thali' } }],
       stores: [{ name: 'Garba Group', slug: 'garba-group', events: 2 }],
     });
     expect(found.map(({ title, options }) => [title, ...options.map(({ href, label, note }) => [href, label, note])])).toEqual([

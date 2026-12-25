@@ -2,7 +2,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { type Json, MAX_EVENT_DESCRIPTION, MAX_SUGGESTED_TYPE, type VenueList } from '@kataar/shared';
 import { eventFor, type EventResponse, placedTheatre, publishedEvent, smallTheatre, type VenueResponse } from '@test/fixtures.js';
-import { createOrganizer, createTestApp, inviteMember, type Organizer, type TestApp } from '@test/support.js';
+import { createOrganizer, createTestApp, inviteMember, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
 describe('catalog: venues and events (e2e)', () => {
   let t: TestApp;
@@ -166,6 +166,29 @@ describe('catalog: venues and events (e2e)', () => {
   });
 
   describe('events', () => {
+    it('takes no pictures without a storage, and everything else works', async () => {
+      const picture = await organizer.api('POST', '/v1/pictures', { type: 'image/png', bytes: 1 });
+      expect([picture.statusCode, picture.json()]).toEqual([503, expect.objectContaining({ code: 'media.off' })]);
+      const event = await organizer.api('POST', '/v1/events', eventFor(await createVenue()));
+      expect([event.statusCode, event.json()]).toEqual([201, expect.objectContaining({ poster: null })]);
+    });
+
+    it('keeps the poster of a draft that is saved while the storage is off, and takes it off when somebody says so', async () => {
+      const venue = await createVenue();
+      const { id } = (await organizer.api('POST', '/v1/events', eventFor(venue))).json<EventResponse>();
+      const [file] = await ownerQuery<{ id: string }>("insert into media_files (org_id, status, width, height, created_at) values ($1, 'ready', 800, 1000, now()) returning id", [organizer.orgId]);
+      await ownerQuery('update events set poster_id = $1, poster_width = 800, poster_height = 1000 where id = $2', [file!.id, id]);
+      const poster = async () => (await ownerQuery<{ poster_id: string | null }>('select poster_id from events where id = $1', [id]))[0]?.poster_id;
+
+      // The form saw no poster, and says what it saw
+      expect((await organizer.api('PUT', `/v1/events/${id}`, eventFor(venue, { posterId: null }))).statusCode).toBe(200);
+      expect(await poster()).toBe(file!.id);
+      expect((await organizer.api('PUT', `/v1/events/${id}/poster`, { pictureId: null })).statusCode).toBe(200);
+      expect(await poster()).toBeNull();
+      // And the worker deletes it once there is a storage again
+      expect(await ownerQuery('select 1 from media_queue where file_id = $1', [file!.id])).toHaveLength(1);
+    });
+
     it('creates a draft event that prices every section', async () => {
       const venue = await createVenue();
       const res = await organizer.api('POST', '/v1/events', eventFor(venue));

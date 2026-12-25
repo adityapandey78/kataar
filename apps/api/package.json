@@ -32,6 +32,7 @@
     "@opentelemetry/instrumentation": "0.302.0",
     "@opentelemetry/sdk-node": "0.302.0",
     "@platformatic/kafka": "2.19.0",
+    "aws4fetch": "1.0.20",
     "axios": "1.22.0",
     "better-auth": "1.7.30",
     "class-transformer": "0.5.1",
@@ -43,6 +44,7 @@
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {

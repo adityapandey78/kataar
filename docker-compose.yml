@@ -57,6 +57,22 @@ services:
       timeout: 10s
       retries: 20
 
+  # S3-compatible picture storage. "mini" runs everything in one process, and makes the two buckets itself.
+  storage:
+    image: chrislusf/seaweedfs:4.58
+    command: ["mini", "-dir=/data", "-bucket=uploads,media", "-s3.config=/etc/seaweedfs/s3.json", "-admin.ui=false"]
+    ports:
+      # Not for the network this laptop is in: its keys are in this repository
+      - "127.0.0.1:8343:8333"
+    volumes:
+      - storagedata:/data
+      - ./infra/storage/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   # Grafana, Tempo (traces), Loki (logs), Prometheus/Mimir (metrics) and an OTel collector in one container.
   # It needs a minute or two to boot, so `stack:up` does not wait for it.
   otel-lgtm:
@@ -74,3 +90,4 @@ services:
 
 volumes:
   pgdata:
+  storagedata:

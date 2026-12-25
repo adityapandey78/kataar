@@ -5,6 +5,7 @@ import type { FakePaymentProviders } from '../../api/test/fakes/payment-provider
 import { Person } from './client.ts';
 import { indiaStores } from './india.ts';
 import { openGates, tellBuyers } from './know.ts';
+import { hangPosters } from './pictures.ts';
 import { type DemoShow, HARBOUR_SHOWS, inDays, SHOWS, SLOW_HANDS_SHOWS, THIRD_BELL_SHOWS } from './shows.ts';
 
 type Database = ReturnType<typeof openLocalDatabase>;
@@ -119,6 +120,7 @@ export async function seed(db: Database, fake: FakePaymentProviders, pay: Pay, k
     if (!(await hasPassword(db, owner))) await owner.setPassword();
   }
   await tellBuyers(db, STORES.map(({ store }) => store.slug));
+  for (const { owner, store, shows } of STORES) await hangPosters(db, owner, store.slug, shows.map(({ name }) => name), 2);
 }
 
 /** Hundreds of events all over India. It takes some minutes, so the demo does not wait for it. */
@@ -135,6 +137,7 @@ export async function fillIndia(db: Database, pay: Pay): Promise<void> {
     if (!(await hasPassword(db, owner))) await owner.setPassword();
   }
   await tellBuyers(db, indiaStores().map(({ slug }) => slug));
+  for (const { person, slug, shows } of indiaStores()) await hangPosters(db, new Person(person, `organizer@${slug}.test`), slug, shows.map(({ name }) => name), 6);
   await db.query('analyze');
 }
 

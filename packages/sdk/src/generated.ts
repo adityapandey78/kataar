@@ -21,6 +21,8 @@ export interface Booking {
 export interface ChangedEvent {
   venueId: string;
   name: string;
+  /** A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays. */
+  posterId?: string | null;
   description?: string;
   /** Decides the category, and where buyers find the event. */
   type?: EventType;
@@ -134,6 +136,8 @@ export interface Event {
   id: string;
   venueId: string;
   name: string;
+  /** Null: we draw one. */
+  poster: Picture | null;
   description: string | null;
   category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   type: EventType | null;
@@ -174,6 +178,8 @@ export interface EventRow {
   available: number;
   id: string;
   name: string;
+  /** Null: we draw one. */
+  poster: Picture | null;
   startsAt: string;
   endsAt: string | null;
   status: 'draft' | 'on_sale' | 'closed';
@@ -217,6 +223,8 @@ export interface Hold {
 export interface NewEvent {
   venueId: string;
   name: string;
+  /** A picture that is `ready`. Null: we draw a poster. Left out of a change: it stays. */
+  posterId?: string | null;
   description?: string;
   /** Decides the category, and where buyers find the event. */
   type?: EventType;
@@ -263,6 +271,12 @@ export interface NewHold {
     sectionId: string;
     quantity: number;
   }[];
+}
+
+export interface NewPicture {
+  type: 'image/jpeg' | 'image/png' | 'image/webp';
+  /** The size of the file, exactly. */
+  bytes: number;
 }
 
 export interface NewVenue {
@@ -441,6 +455,43 @@ export interface Payouts {
     /** In the currency's smallest unit, such as paise. */
     amountMinor: number;
   }[];
+}
+
+export interface Picture {
+  id: string;
+  width: number;
+  height: number;
+  /** WebP, the smallest first, and none wider than the picture you sent. */
+  sizes: {
+    width: number;
+    url: string;
+  }[];
+  /** JPEG of 1200 by 630, for the preview of a shared link. */
+  shareUrl: string;
+}
+
+export interface PictureFile {
+  id: string;
+  status: 'waiting' | 'checking' | 'ready' | 'refused';
+  /** Why it was refused. After `failed` the same file may work. */
+  problem: 'missing' | 'not_a_picture' | 'too_many_pixels' | 'failed' | null;
+  /** Once it is `ready`. */
+  picture: Picture | null;
+}
+
+export interface PictureToSend {
+  id: string;
+  status: 'waiting' | 'checking' | 'ready' | 'refused';
+  /** Why it was refused. After `failed` the same file may work. */
+  problem: 'missing' | 'not_a_picture' | 'too_many_pixels' | 'failed' | null;
+  /** Once it is `ready`. */
+  picture: Picture | null;
+  /** Good for this one file, until `expiresAt`. */
+  upload: {
+    url: string;
+    headers: Record<string, string>;
+    expiresAt: string;
+  };
 }
 
 export interface Problem {
@@ -647,6 +698,31 @@ class Venues {
   }
 }
 
+class Pictures {
+  readonly #client: Client;
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  /**
+   * Get an address to send a picture to.
+   * Then send the file itself to `upload.url` with PUT and the headers of `upload`, say that it is sent, and read it until it is `ready`. A picture that no event shows is deleted after a day.
+   */
+  create(body: NewPicture, options?: RequestOptions): Promise<PictureToSend> {
+    return this.#client.request('POST', `/v1/pictures`, { body, ...options });
+  }
+
+  /** Say that the file is sent, so that we check it. */
+  sent(id: string, options?: RequestOptions): Promise<PictureFile> {
+    return this.#client.request('POST', `/v1/pictures/${part(id)}/sent`, { ...options });
+  }
+
+  /** Read whether a picture is ready. */
+  get(id: string, options?: RequestOptions): Promise<PictureFile> {
+    return this.#client.request('GET', `/v1/pictures/${part(id)}`, { ...options });
+  }
+}
+
 class Events {
   readonly #client: Client;
   constructor(client: Client) {
@@ -732,6 +808,17 @@ class Events {
     description: string | null;
   }, options?: RequestOptions): Promise<Event> {
     return this.#client.request('PUT', `/v1/events/${part(id)}/description`, { body, ...options });
+  }
+
+  /**
+   * Change the poster, also while on sale.
+   * With a picture that is `ready`. Buyers see it within a minute, and the one before is deleted an hour later unless another event shows it.
+   */
+  changePoster(id: string, body: {
+    /** Null: we draw a poster again. */
+    pictureId: string | null;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/poster`, { body, ...options });
   }
 
   /**
@@ -1034,6 +1121,7 @@ class Reports {
 /** Your organization's side of Kataar. */
 export class Kataar {
   readonly venues: Venues;
+  readonly pictures: Pictures;
   readonly events: Events;
   readonly holds: Holds;
   readonly checkouts: Checkouts;
@@ -1045,6 +1133,7 @@ export class Kataar {
   constructor(options: KataarOptions) {
     const client = new Client(options);
     this.venues = new Venues(client);
+    this.pictures = new Pictures(client);
     this.events = new Events(client);
     this.holds = new Holds(client);
     this.checkouts = new Checkouts(client);

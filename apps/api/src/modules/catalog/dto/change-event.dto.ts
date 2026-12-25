@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf } from 'class-validator';
 import { EVENT_TYPES, type EventType, type Language, LANGUAGES, MAX_AGE, MAX_EVENT_DESCRIPTION, MAX_LANGUAGES, MAX_SUGGESTED_TYPE, MAX_TERMS, MIN_AGE } from '@kataar/shared';
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
@@ -19,6 +19,13 @@ export class ChangeDescriptionDto {
   @IsString()
   @Length(1, MAX_EVENT_DESCRIPTION)
   description!: string | null;
+}
+
+export class ChangePosterDto {
+  /** Null: the drawn poster again. */
+  @ValidateIf((body: ChangePosterDto) => body.pictureId !== null)
+  @IsUUID('all')
+  pictureId!: string | null;
 }
 
 export class ChangeTypeDto {

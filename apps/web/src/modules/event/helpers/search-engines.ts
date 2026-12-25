@@ -32,6 +32,7 @@ export function eventData(event: Details, store: { name: string; slug: string })
     name: event.name,
     description: event.description ?? undefined,
     url,
+    image: event.poster ? [event.poster.sizes.at(-1)?.url, event.poster.shareUrl] : undefined,
     startDate: at(event.startsAt),
     endDate: at(event.endsAt),
     doorTime: at(event.doorsAt),

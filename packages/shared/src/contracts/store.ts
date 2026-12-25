@@ -1,12 +1,15 @@
 import type { EventCategory, PlacesLeft, PublicEventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { Picture } from './media.ts';
 import type { OrganizerProfile } from './organizer-profile.ts';
 import type { Coordinates, Gate } from './place.ts';
 
 export interface EventSummary {
   id: string;
   name: string;
+  /** Null: we draw one. */
+  poster: Picture | null;
   startsAt: Date;
   /** Null: it does not say. */
   endsAt: Date | null;

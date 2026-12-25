@@ -26,6 +26,8 @@ export const closeSales = (eventId: string) => api('POST', `${pathOf(eventId)}/c
 export const reopenSales = (eventId: string) => api('POST', `${pathOf(eventId)}/reopen`);
 /** Also for an event on sale. Empty words take it away. */
 export const changeDescription = (eventId: string, words: string) => api('PUT', `${pathOf(eventId)}/description`, { description: words.trim() || null });
+/** Also for an event on sale. Without a picture we draw one. */
+export const changePoster = (eventId: string, pictureId: string | null) => api('PUT', `${pathOf(eventId)}/poster`, { pictureId });
 /** Until sales have opened. Without a time: now. */
 export function changeOpening(eventId: string, opening: { salesOpenAt: string | null; waitingRoom: boolean }): Promise<unknown> {
   const changed = api('PUT', `${pathOf(eventId)}/opening`, opening);

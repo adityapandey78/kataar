@@ -37,6 +37,8 @@ export function testEnv(): Env {
     RAZORPAY_API_URL: 'http://127.0.0.1:1',
     STRIPE_API_URL: 'http://127.0.0.1:1',
     TURNSTILE_API_URL: 'http://127.0.0.1:1',
+    MEDIA_UPLOADS_BUCKET: 'uploads',
+    MEDIA_PUBLIC_BUCKET: 'media',
   };
 }
 

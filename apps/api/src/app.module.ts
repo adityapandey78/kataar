@@ -7,6 +7,7 @@ import { DbModule } from '@/common/db/db.module.js';
 import { DomainErrorFilter } from '@/common/errors/domain-error.filter.js';
 import { IdempotencyModule } from '@/common/idempotency/idempotency.module.js';
 import { MailModule } from '@/common/mail/mail.module.js';
+import { StorageModule } from '@/common/storage/storage.module.js';
 import { WorkflowsModule } from '@/common/workflows/workflows.module.js';
 import { ConfigModule } from '@/config/config.module.js';
 import { AccountModule } from '@/modules/account/account.module.js';
@@ -17,6 +18,7 @@ import { CheckoutModule } from '@/modules/checkout/checkout.module.js';
 import { DiscoverModule } from '@/modules/discover/discover.module.js';
 import { HealthModule } from '@/modules/health/health.module.js';
 import { PaymentsModule } from '@/modules/payments/payments.module.js';
+import { MediaModule } from '@/modules/media/media.module.js';
 import { PayoutsModule } from '@/modules/payouts/payouts.module.js';
 import { RealtimeModule } from '@/modules/realtime/realtime.module.js';
 import { RoomsModule } from '@/modules/rooms/rooms.module.js';
@@ -33,12 +35,14 @@ import { OpenApiController } from '@/openapi/openapi.controller.js';
     DbModule,
     ValkeyModule,
     MailModule,
+    StorageModule,
     AuditModule,
     AuthModule,
     AccountModule,
     AuditLogModule,
     IdempotencyModule,
     HealthModule,
+    MediaModule,
     CatalogModule,
     PaymentsModule,
     CheckoutModule,

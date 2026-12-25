@@ -1,10 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, count, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull } from 'drizzle-orm';
 import { type AuditAction, MAX_WEBHOOKS, type NewWebhook, type WebhookView } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
+import { oneAtATime } from '@/common/db/one-at-a-time.js';
 import { webhookDeliveries, webhookEndpoints, webhookQueue } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
@@ -49,8 +50,7 @@ export class WebhooksService {
     assertCan(principal, 'webhook.manage');
     assertReachable(url);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
-      // One at a time for each organization, or several at once would all find room
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${principal.orgId}, 0))`);
+      await oneAtATime(tx, principal.orgId);
       const { existing } = oneRow(await tx.select({ existing: count() }).from(webhookEndpoints));
       if (existing >= MAX_WEBHOOKS) throw new ConflictError('webhook.too_many', `You can have at most ${MAX_WEBHOOKS} addresses. Remove one first.`);
       const now = this.clock.now();

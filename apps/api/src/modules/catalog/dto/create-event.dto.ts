@@ -54,6 +54,11 @@ export class CreateEventDto {
   @Length(1, MAX_EVENT_DESCRIPTION)
   description?: string;
 
+  /** A picture that was sent and is `ready`. Null: a drawn one. Left out of a change: as it is, because older software does not know of it. */
+  @IsOptional()
+  @IsUUID('all')
+  posterId?: string | null;
+
   /** Decides the category. */
   @IsOptional()
   @IsIn(EVENT_TYPES)

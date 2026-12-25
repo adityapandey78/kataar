@@ -4,11 +4,13 @@ import { ClockModule } from '@/common/clock/clock.js';
 import { DbModule } from '@/common/db/db.module.js';
 import { BOOKING_EVENTS_TOPIC } from '@/common/events/domain-events.js';
 import { MailModule } from '@/common/mail/mail.module.js';
+import { StorageModule } from '@/common/storage/storage.module.js';
 import { ConfigModule } from '@/config/config.module.js';
 import { ENV, type Env } from '@/config/env.js';
 import { retryUntilDone } from '@/worker/helpers/until-stopped.js';
 import { BookingEmails } from '@/worker/services/booking-emails.js';
 import { OutboxRelay } from '@/worker/services/outbox-relay.js';
+import { PictureChecker } from '@/worker/services/picture-checker.js';
 import { WebhookFanOut } from '@/worker/services/webhook-fan-out.js';
 import { WebhookSender } from '@/worker/services/webhook-sender.js';
 import { WebhookTransport } from '@/worker/services/webhook-transport.js';
@@ -26,10 +28,13 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
     private readonly emails: BookingEmails,
     private readonly webhookFanOut: WebhookFanOut,
     private readonly webhookSender: WebhookSender,
+    private readonly pictures: PictureChecker,
   ) {}
 
   onApplicationBootstrap(): void {
-    this.running = this.run(this.stopping.signal);
+    const { signal } = this.stopping;
+    // Pictures do not wait for Kafka
+    this.running = Promise.all([this.followSales(signal), this.pictures.run(signal)]);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -37,7 +42,7 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
     await this.running;
   }
 
-  private async run(signal: AbortSignal): Promise<void> {
+  private async followSales(signal: AbortSignal): Promise<void> {
     await retryUntilDone(signal, this.logger, () => this.createTopic());
     await Promise.all([this.relay, this.emails, this.webhookFanOut, this.webhookSender].map((part) => part.run(signal)));
   }
@@ -58,5 +63,5 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
   }
 }
 
-@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule], providers: [OutboxRelay, BookingEmails, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
+@Module({ imports: [ConfigModule, ClockModule, DbModule, MailModule, StorageModule], providers: [OutboxRelay, BookingEmails, PictureChecker, WebhookFanOut, WebhookSender, WebhookTransport, WorkerRuntime] })
 export class WorkerModule {}

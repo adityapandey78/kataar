@@ -10,10 +10,10 @@ main.ts, worker.ts     the two entry points
 app.module.ts          puts the modules together
 config/                the environment, validated once at start
 common/                shared by every module; knows none of them
-  audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ validation/ webhooks/ workflows/
+  audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ storage/ validation/ webhooks/ workflows/
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
-modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, payments, payouts, realtime, rooms, sales, shield, store, tickets, webhooks
+modules/<area>/        account, audit, auth, catalog, checkout, discover, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, webhooks
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
   services/            use cases and their transactions
@@ -21,7 +21,7 @@ modules/<area>/        account, audit, auth, catalog, checkout, discover, health
   domain/              business rules as plain functions: no framework, database or network
   dto/ guards/ decorators/ helpers/ providers/
 openapi/               the public API described in types the compiler checks against the controllers
-worker/                outbox relay, emails and webhooks to organizers, the second process
+worker/                outbox relay, emails, webhooks to organizers and the check of pictures, the second process
 ```
 
 A module has only the folders it needs. Tests of one file sit in a `__test__` folder beside it; tests that need a real
@@ -97,8 +97,9 @@ flowchart LR
   rooms --> store & inventory & shield & auth
   store --> checkout & inventory & tickets & auth & discover
   checkout --> inventory & ledger & payments & auth
-  catalog --> rooms & inventory & auth
+  catalog --> rooms & inventory & media & auth
   inventory --> tickets & shield & auth
+  media --> auth
   audit --> auth
   account --> auth & tickets
   sales --> shield & auth
@@ -137,6 +138,7 @@ flowchart LR
 - A module changes only its own tables, and may read others' in its queries. `sales` and `discover` only read: how shows, orders and
   money look to an organizer, and what every store has on sale. Only `discover` reads across organizations, through
   `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own.
+- One exception: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
 - The diagram above, and every path these documents name, must match the code.
 
 The rules are in `scripts/boundaries.ts` and `scripts/docs.ts`, with tests beside them. `CLAUDE.md` and `.claude` tell coding

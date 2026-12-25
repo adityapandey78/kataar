@@ -1,3 +1,4 @@
+import type { Picture } from '@kataar/shared';
 import type { Icon } from '@/common/components/icons';
 
 /** A page that somebody may want who is still typing. */
@@ -7,7 +8,7 @@ export interface Suggestion {
   note?: string;
   /** What stands before it: a drawing, or the poster of this event. */
   Icon?: Icon;
-  poster?: string;
+  poster?: { seed: string; picture: Picture | null };
 }
 
 export interface SuggestionGroup {

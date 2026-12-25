@@ -4,6 +4,7 @@ import type { EventCategory, EventStatus, SectionKind } from '../constants/event
 import type { EventType } from '../constants/event-types.ts';
 import type { OrderStatus } from '../constants/order.ts';
 import type { PaymentProviderName } from '../constants/payments.ts';
+import type { Picture } from './media.ts';
 
 // What the organizer app shows about shows, orders and money. Amounts are in the currency's smallest unit.
 
@@ -18,6 +19,8 @@ export interface Places {
 export interface ShowRow extends Places {
   id: string;
   name: string;
+  /** Null: we draw one. */
+  poster: Picture | null;
   startsAt: Date;
   /** Null: it does not say. */
   endsAt: Date | null;

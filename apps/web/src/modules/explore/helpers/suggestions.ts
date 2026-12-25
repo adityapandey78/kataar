@@ -31,11 +31,11 @@ export function suggestionGroups(typed: string, answer: SuggestionsAnswer, filte
     { title: 'Cities', options: cities.map(({ name, events: count }) => ({ href: exploreHref({ ...NO_FILTERS, city: name }), label: name, note: howMany(count), Icon: Pin })) },
     {
       title: 'Events',
-      options: events.map(({ id, name, startsAt, venue, store }) => ({
+      options: events.map(({ id, name, poster, startsAt, venue, store }) => ({
         href: `/${store.slug}/events/${id}`,
         label: name,
         note: [formatDay(startsAt, venue.timezone), venue.city].filter(Boolean).join(', '),
-        poster: id,
+        poster: { seed: id, picture: poster },
       })),
     },
     { title: 'Organizers', options: stores.map(({ name, slug, events: count }) => ({ href: `/${slug}`, label: name, note: howMany(count), Icon: People })) },

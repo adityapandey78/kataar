@@ -50,7 +50,7 @@ function Edit({ eventId }: { eventId: string }) {
   if (setup.status !== 'draft') {
     return (
       <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
-        Its date, venue and prices can no longer be changed, because it has been put on sale. You can still change the description, and the opening until sales open.
+        Its date, venue and prices can no longer be changed, because it has been put on sale. You can still change the poster and the description, and the opening until sales open.
       </Refused>
     );
   }

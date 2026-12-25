@@ -44,12 +44,21 @@ const envSchema = z
     TURNSTILE_API_URL: z.url().default('https://challenges.cloudflare.com/turnstile/v0'),
     TURNSTILE_SITE_KEY: secret,
     TURNSTILE_SECRET_KEY: secret,
+    // Pictures (Cloudflare R2, or any storage that speaks S3) are on when the two addresses and both keys are set. Neither address ends in a slash.
+    MEDIA_STORAGE_URL: z.url().regex(/[^/]$/).optional(),
+    MEDIA_STORAGE_KEY_ID: secret,
+    MEDIA_STORAGE_SECRET: secret,
+    MEDIA_UPLOADS_BUCKET: z.string().min(1).default('uploads'),
+    MEDIA_PUBLIC_BUCKET: z.string().min(1).default('media'),
+    /** The public bucket as browsers reach it: a domain of its own, so that no cookie of ours goes there. */
+    MEDIA_PUBLIC_URL: z.url().regex(/[^/]$/).optional(),
   })
   .superRefine((env, context) => {
     const services = {
       Razorpay: [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET],
       Stripe: [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET],
       Turnstile: [env.TURNSTILE_SITE_KEY, env.TURNSTILE_SECRET_KEY],
+      'Picture storage': [env.MEDIA_STORAGE_URL, env.MEDIA_STORAGE_KEY_ID, env.MEDIA_STORAGE_SECRET, env.MEDIA_PUBLIC_URL],
     };
     for (const [name, credentials] of Object.entries(services)) {
       const set = credentials.filter(Boolean).length;

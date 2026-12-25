@@ -109,7 +109,22 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Refused:** everything but JPEG, PNG and WebP, judged by its first bytes. More than 10 MB or 40 million pixels. SVG can carry programs.
 - **Served from a domain of its own,** without cookies. 500 files for each organization.
 - **Dependencies:** `aws4fetch` for the signature, and `sharp`, which Next.js already brings. Cloudflare R2 in production and SeaweedFS on a laptop speak the same protocol, so there is one way through the code.
-- **A deleted picture** leaves its events by itself, and the drawn poster is back.
+- **When a picture does not come,** the drawn poster is back, with the name on it.
+
+**As built (R1.6, 2026-12-25)**
+- **Three requests for one picture.** `POST /v1/pictures` with its type and size answers an address that takes this one file for ten minutes. The browser sends it there. `POST /v1/pictures/:id/sent` puts it before the worker, and `GET /v1/pictures/:id` says when it is `ready`, or why it was `refused`.
+  An event takes a picture that is ready: `posterId` in a draft, `PUT /v1/events/:id/poster` at any time, also while it sells. All of it is in the public API and the SDK.
+- **The signature covers type and size,** so the storage itself refuses another file. The worker trusts neither: it stops reading at 10 MB, takes nothing that says it is packed (`Content-Encoding`, which a sender can add and `fetch` would unpack), looks at the first bytes, lets `sharp` open nothing but these three kinds, and gives up after 30 seconds. What it stores is drawn anew, upright, and without the place where the photo was taken.
+- **Sizes** of 320, 640 and 1,280 pixels as WebP, never larger than the picture, and one JPEG of 1200 by 630 for shared links, because WhatsApp and others do not cut a poster well. The picture lies whole on it, over a blurred copy of itself.
+- **The files have fixed names under the picture's id** and are never written twice, so a browser may keep them for a year. Whoever stands in front of the storage asks again after an hour (`s-maxage`), so that a deleted one is gone there too. A new poster is a new id.
+- **`media_queue` is what the worker works from,** a row for each file that needs something done, with a time and a number of tries. It has no row security, like the outbox, because the worker works for all organizers. It holds ids and nothing else. Several workers share it (`for update skip locked`), and a worker that dies loses its row after five minutes.
+  It is one queue for everybody, the oldest first. So an organizer has ten pictures in it at most, and the next one is refused with `media.still_checking`.
+- **Deleted by itself:** a file nobody used within a day, and a poster an hour after it was taken off its event, because pages that are open still show it. An event that takes a picture and the worker that deletes it lock the same row, so neither can miss the other.
+- **On the page** (`docs/listing/ux.md` 4): a picture of nearly 4 to 5 is the poster. Any other lies whole on the sheet that we draw for the event, and nothing is printed on it. One with less than 600 pixels on its short side is shown at its own size, and the form says so.
+- **Without `MEDIA_*` settings** there are no pictures: the routes answer 503 `media.off`, the store sends `poster: null`, and everything else works. An event keeps the poster it has: a form that saw none and says so when it saves does not take it off. The same happens to buyers when the storage is down, because the drawn sheet stands under every picture.
+- **No cover picture yet.** The plan had one beside the poster, and no page of ours has a place for it.
+- **Limits:** a file that is replaced quickly in the storage's address within the ten minutes is checked as it is at that moment. We do not look at what is on a picture. Until R1.8 whoever takes one down for Kataar does it in the database: first the three `poster_` columns of its events to null, then its row in `media_queue` with `due_at = now()`. Never its row in `media_files`: the queue goes with it, and the files stay.
+- **Proven by:** `apps/api/test/pictures.e2e.test.ts` (a renamed text file, a packed file, somebody else's picture, the eleventh at once, deleting while an event takes it, selling while the storage is gone), the unit tests of `apps/api/src/worker` and `apps/api/src/common/storage`, and a browser test that sends one, refuses one and finds it in the preview of the link.
 
 ### D6. Explore stays on today's tables, with answers kept for 15 seconds
 - **Decision:** the same question reaches the database once in 15 seconds for each API process, however many ask. That carries us to about 10,000 events on sale.
@@ -251,7 +266,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **The sitemap** has these lists, the stores with something on sale and every event on sale. It is made per request from `GET /v1/discover/overview`. When the API does not answer it fails too, because an empty one would say that everything is gone. The answer may be kept for five minutes by whatever stands in front of the API.
 - **An event tells search engines** its name, times on the clock of the venue, place, organizer and lowest and highest price (schema.org, JSON-LD). It does not say whether tickets are left, because they keep it for days. A link sent to a friend shows the name, "Sat 10 Jan, 7:30 pm", the place and "From ₹900".
 - **`WEB_URL` is now read by the website as well,** for whole addresses in all of these. A deployment without it tells everybody `localhost`.
-- **Limits:** a sitemap holds 50,000 addresses, and with more than 45,000 events on sale there have to be several. A list for a weekend or for free events is not in it, only the lists that are always there. A festival without events is not kept between its seasons (Release 2). No picture in a preview until R1.6. At 45,000 events the overview is about 3 MB, and one address may ask for it 20 times a second: before that it needs a limit of its own or a CDN in front (phase 8).
+- **Limits:** a sitemap holds 50,000 addresses, and with more than 45,000 events on sale there have to be several. A list for a weekend or for free events is not in it, only the lists that are always there. A festival without events is not kept between its seasons (Release 2). At 45,000 events the overview is about 3 MB, and one address may ask for it 20 times a second: before that it needs a limit of its own or a CDN in front (phase 8).
 - **Alternative:** the query alone, as before. Search engines treat it as one page with many faces, and nobody sends `?city=Pune&category=comedy` to a friend.
 
 ### D18. Suggestions while typing
@@ -287,7 +302,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.4 Addresses for city, category and period, sitemap, event data (D17), suggestions while typing (D18) | new, part of 10 | Built (2026-12-25) |
 | | The row of categories (D19) | asked for by the owner | Built (2026-12-25) |
 | | R1.5 What a buyer has to know: age, languages, terms, gates, who sells (D8) | 8 | Built (2026-12-25) |
-| | R1.6 Pictures | 9, 10 | |
+| | R1.6 Pictures: the poster (D5) | 9, 10 | Built (2026-12-25) |
 | | R1.7 The city page, "How we order events" | new | |
 | | R1.8 Kataar's yes, reports, off Explore, stop a payout | new | |
 | | R1.9 The listing check | new | |

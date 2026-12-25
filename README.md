@@ -25,6 +25,7 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 | Valkey 9 | localhost:6400 |
 | Kafka 4 | localhost:9192 (only the worker connects) |
 | Mailpit (all outgoing mail) | http://localhost:8030 |
+| SeaweedFS (pictures) | http://localhost:8343 |
 | Grafana (traces, logs, metrics) | http://localhost:3300 |
 
 ## Where the code is
@@ -132,6 +133,10 @@ a double-entry ledger; decisions and reasons are in [docs/decisions](docs/decisi
 
 The check for robots is off until `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set. `pnpm demo` and the browser tests run it against a
 local stand-in for Cloudflare.
+
+Pictures are off until the `MEDIA_*` settings of `.env.example` are in `.env`, and then every poster is a drawn one. In production the storage is
+Cloudflare R2, or anything else that speaks S3, with two buckets. `uploads` is private, lets `WEB_URL` send files with `PUT` (a CORS rule), and deletes what is older than two
+days (a lifecycle rule). `media` is public, on a domain of its own without cookies, which is `MEDIA_PUBLIC_URL`.
 
 Mutating requests accept an `Idempotency-Key` header: a retry with the same key and body returns the stored response
 instead of running twice.

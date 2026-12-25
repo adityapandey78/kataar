@@ -760,11 +760,93 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await expect(page.getByText('On sale', { exact: true })).toBeVisible();
 });
 
+/** A picture as a camera would send it, drawn by the browser itself. */
+async function pictureOf(page: Page, width: number, height: number) {
+  const data = await page.evaluate(
+    ([w, h]) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const paint = canvas.getContext('2d')!;
+      paint.fillStyle = '#0a7';
+      paint.fillRect(0, 0, w!, h!);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    },
+    [width, height],
+  );
+  return { name: 'poster.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
+}
+
+/** Of the picture that somebody sees now, whether it has come and stands whole. */
+const shownPicture = (page: Page) => page.locator('.poster-picture').filter({ visible: true }).first();
+const hasCome = (page: Page) => expect.poll(() => shownPicture(page).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+
+test('an organizer puts an own picture on the poster of an event on sale, and buyers and shared links have it', async ({ page, browser }) => {
+  const show = await showOnSale();
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  await expect(page.getByRole('heading', { name: 'Drawn by us' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change the poster' }).click();
+  const field = page.getByLabel('Poster, optional');
+  await expect(field).toBeFocused();
+  const save = page.getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled();
+
+  await field.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Bring chairs') });
+  await expect(page.getByText('This file is not a picture we can use. Send a JPEG, PNG or WebP.')).toBeVisible();
+  // One that only says it is a picture is found out when it is opened
+  await field.setInputFiles({ name: 'poster.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('Bring chairs') });
+  await expect(page.getByText('Checking your picture')).toBeVisible();
+  await expect(page.getByText('This file is not a picture we can use. Send a JPEG, PNG or WebP.')).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  // The connection is gone on the way
+  await page.route('**/uploads/**', (route) => route.abort(), { times: 1 });
+  await field.setInputFiles(await pictureOf(page, 300, 400));
+  await expect(page.getByText(/connection/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await field.setInputFiles(await pictureOf(page, 300, 400));
+  await expect(page.getByText(/^This picture is small, so buyers see it at its own size/)).toBeVisible();
+  await field.setInputFiles(await pictureOf(page, 1600, 900));
+  await expect(page.getByText(/^JPEG, PNG or WebP, up to 10 MB/)).toBeVisible();
+  await save.click();
+  await expect(page.getByText(`Poster saved: ${show.name}`)).toBeVisible();
+  await expect(page.getByText(/^Your own picture\./)).toBeVisible();
+
+  const buyer = await browser.newPage();
+  // A page of an event is kept for a while
+  await expect(async () => {
+    await buyer.goto(show.path);
+    await expect(buyer.locator('meta[property="og:image"]')).toHaveAttribute('content', /share\.jpg$/, { timeout: 500 });
+  }).toPass();
+  await hasCome(buyer);
+  // Whole, whatever its shape
+  await expect(shownPicture(buyer)).toHaveCSS('object-fit', 'contain');
+  // When it does not come, the poster we draw is there, with the name on it
+  const sheet = buyer.locator('.poster').filter({ visible: true }).first();
+  await expect(sheet).not.toContainText(show.name);
+  await buyer.route('**/media/**', (route) => route.abort());
+  await buyer.goto(`/${show.slug}`);
+  await expect(buyer.locator('.poster-picture').filter({ visible: true })).toHaveCount(0);
+  await expect(sheet).toContainText(show.name);
+  await buyer.close();
+
+  await page.getByRole('button', { name: 'Change the poster' }).click();
+  await page.getByRole('button', { name: 'Take the picture away' }).click();
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Drawn by us' })).toBeVisible();
+});
+
 test('an organizer sells a festival of two days on one ticket', async ({ page, browser }) => {
   const show = await showOnSale();
   await openDashboard(page, show, '/shows/new');
   const goOn = page.getByRole('button', { name: 'Continue' });
   await page.getByRole('textbox', { name: 'Event name' }).fill('Two Rivers');
+  // It is sent while the rest is filled in, and is still on its way when that is done
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route('**/uploads/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByLabel('Poster, optional').setInputFiles(await pictureOf(page, 800, 1000));
   await choose(page, 'What is it?', 'Music festival', 'music fest');
   await choose(page, 'Start time', '12:00 pm');
   // Of one date the end is filled in, of several nobody can guess it
@@ -786,13 +868,18 @@ test('an organizer sells a festival of two days on one ticket', async ({ page, b
   const times = [/^\w+ 15 \w+ \d{4}, 12 noon$/, /^to \w+ 17 \w+ \d{4}, 1:00 am$/, 'Doors open 11:00 am'];
   for (const line of times) await expect(page.getByText(line)).toBeVisible();
   await expect(page.getByText('They end when it ends')).toBeVisible();
+  await expect(page.getByText(/^Your poster is still on its way\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save as draft' })).toBeDisabled();
+  letGo();
   await page.getByRole('button', { name: 'Save as draft' }).click();
   const days = page.getByText(/^\w+ 15 to \w+ 16 \w+, Rang Bhavan$/);
   await expect(days).toBeVisible();
+  await hasCome(page);
   await expect(page.getByText(/Online sales end when it ends\./)).toBeVisible();
 
   await page.getByRole('link', { name: 'Change', exact: false }).first().click();
   await expect(page.getByRole('radio', { name: 'Several days, one ticket' })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Take the picture away' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Last day/ })).toContainText(/\b16\b/);
   await expect(listNamed(page, 'Ends at')).toContainText('1:00 am');
   for (let step = 0; step < 3; step++) await goOn.click();

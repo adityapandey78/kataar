@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import type { Picture } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { People } from '@/common/components/icons';
@@ -28,6 +29,7 @@ import { type News, tell } from '@/modules/shows/helpers/news';
 import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
+import { usePictureUpload } from '@/modules/shows/hooks/use-picture-upload';
 import { changeShow, createShow, createVenue, publishShow, type Setup, type Venue } from '@/modules/shows/services/shows-api';
 
 export const HEADINGS: Readonly<Record<Step, string>> = { details: 'Your event', venue: 'Where is it?', tickets: 'What does it cost?', review: 'Ready?' };
@@ -40,6 +42,7 @@ interface FrameProps {
   /** What the poster is drawn from, and what it says. */
   seed: string;
   name?: string;
+  picture?: Picture | null;
   /** Under the poster. */
   caption?: ReactNode;
   bar: ReactNode;
@@ -49,7 +52,7 @@ interface FrameProps {
 }
 
 /** The page around every step: the way out, how far along it is, and the poster that comes of it. */
-export const WizardPage = ({ title, seed, name, caption, bar, heading, headingRef, children }: FrameProps) => (
+export const WizardPage = ({ title, seed, name, picture, caption, bar, heading, headingRef, children }: FrameProps) => (
   <Page showId={seed}>
     <div className="grid gap-x-20 lg:grid-cols-[minmax(0,42rem)_minmax(0,20rem)] lg:justify-between">
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only keeps the keyboard where it is */}
@@ -66,7 +69,7 @@ export const WizardPage = ({ title, seed, name, caption, bar, heading, headingRe
       </div>
       <aside aria-label="Its poster" className="max-lg:hidden">
         <div className="sticky top-10">
-          <Poster seed={seed} name={name} className="aspect-[4/5] w-full" />
+          <Poster seed={seed} name={name} picture={picture} className="aspect-[4/5] w-full" />
           {caption}
         </div>
       </aside>
@@ -112,7 +115,9 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
 
   const venueDirty = JSON.stringify(venueForm) !== JSON.stringify(EMPTY_VENUE);
   const eventDirty = JSON.stringify(form) !== JSON.stringify(initial);
-  const guard = useLeaveGuard(eventDirty || venueDirty);
+  const change = (part: Partial<EventForm>) => setForm((current) => ({ ...current, ...part }));
+  const upload = usePictureUpload((poster) => change({ poster }));
+  const guard = useLeaveGuard(eventDirty || venueDirty || upload.progress !== null);
 
   // The address may ask for a step that cannot be shown yet. Left alone, it would jump there once it can.
   useEffect(() => {
@@ -126,7 +131,6 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
     heading.current?.focus({ preventScroll: true });
   }, [step]);
 
-  const change = (part: Partial<EventForm>) => setForm((current) => ({ ...current, ...part }));
   const leaveField = (field: string) => setLeft((fields) => (fields.has(field) ? fields : new Set(fields).add(field)));
   const errors = only(errorsIn(step, form, venue, now), (field) => left.has(step) || left.has(field));
   const errorsOfVenue = only(venueErrors(venueForm), (field) => left.has('new-venue') || left.has(`venue:${field}`));
@@ -226,16 +230,18 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
   const posterSeed = draft?.id ?? seed;
   const opening = venue && openingOf(form, venue.timezone);
   const isNew = draft === null;
+  const drawnLater = isNew && form.poster === null;
   return (
     <>
       <WizardPage
         title={title}
         seed={posterSeed}
         name={name || NO_NAME}
+        picture={form.poster}
         caption={
           <>
             <p className="mt-5 min-h-6 font-bold">{typeLabel(form.type)}</p>
-            {isNew && <ArtworkNote />}
+            {drawnLater && <ArtworkNote />}
           </>
         }
         bar={<StepsBar step={step} last={last} onStep={goTo} />}
@@ -243,7 +249,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
-          {step === 'details' && <DetailsStep form={form} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'details' && <DetailsStep form={form} seed={posterSeed} upload={upload} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
           {step === 'venue' && (
             <VenueStep
               venues={venues}
@@ -283,7 +289,7 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
             />
           )}
           {step === 'tickets' && venue && <TicketsStep form={form} setForm={setForm} venue={venue} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
-          {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} note={isNew && <ArtworkNote />} onChange={goTo} />}
+          {step === 'review' && venue && <ReviewStep form={form} venue={venue} seed={posterSeed} note={drawnLater && <ArtworkNote />} onChange={goTo} />}
         </div>
         {refusal && (
           <div className="mt-8">
@@ -302,6 +308,11 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
             </Notice>
           </div>
         )}
+        {step === 'review' && (upload.progress ?? upload.error) && (
+          <output className="mt-8 block text-lg">
+            {upload.progress ? 'Your poster is still on its way. You can save as soon as it is here.' : 'Your poster did not arrive. Choose it again under Details, or go on without it.'}
+          </output>
+        )}
         <div className="step-buttons flex-wrap">
           {at > 0 && (
             <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
@@ -310,10 +321,10 @@ export function EventWizard({ title, initial, draft, venues: loaded, venuesError
           )}
           {step === 'review' ? (
             <>
-              <Button tone="quiet" className="ml-auto" busy={saving.busy && !asking} onClick={() => void save(false)}>
+              <Button tone="quiet" className="ml-auto" busy={saving.busy && !asking} disabled={upload.progress !== null} onClick={() => void save(false)}>
                 {isNew ? 'Save as draft' : 'Save changes'}
               </Button>
-              <Button className="max-sm:grow" disabled={saving.busy} onClick={() => setAsking(true)}>
+              <Button className="max-sm:grow" disabled={saving.busy || upload.progress !== null} onClick={() => setAsking(true)}>
                 <People />
                 Put on sale
               </Button>

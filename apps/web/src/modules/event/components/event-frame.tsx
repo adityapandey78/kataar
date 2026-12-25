@@ -1,7 +1,9 @@
 'use client';
+import type { Picture } from '@kataar/shared';
 import { type CSSProperties, memo, type ReactNode } from 'react';
 import { Calendar, type Icon, Pin } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
+import { PosterPicture } from '@/common/components/poster-picture';
 import { BackLink } from '@/common/components/text-button';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { backToExplore, useLastExplore } from '@/common/hooks/use-last-explore';
@@ -13,20 +15,28 @@ interface FrameProps {
   eventId: string;
   /** Unknown while the event loads. Its poster is not: the id is enough to print it. */
   name?: string;
+  picture?: Picture | null;
   /** Leaves more of a phone's first screen to what is below the poster. */
   low?: boolean;
   children: ReactNode;
 }
 
 /** The event's own light and poster, around everything its page says. */
-export function EventFrame({ eventId, name, low = false, children }: FrameProps) {
+export function EventFrame({ eventId, name, picture, low = false, children }: FrameProps) {
   const exploreHref = useLastExplore();
+  const onBand = low ? null : picture;
+  const tall = onBand ? 'h-[31rem]' : 'h-[23rem]';
   return (
     <div className="ambient" style={{ '--glow': paletteFor(eventId).ground, '--glow-x': '78%' } as CSSProperties}>
       <div className="relative lg:hidden">
         {/* Gone where the words begin: a pale shape behind them would make them hard to read */}
-        <StillPoster seed={eventId} className={`${low ? 'h-[13rem]' : 'h-[23rem]'} !rounded-none [mask-image:linear-gradient(#000_calc(100%-9rem),transparent_calc(100%-3.5rem))]`} />
+        <StillPoster seed={eventId} className={`${low ? 'h-[13rem]' : tall} !rounded-none [mask-image:linear-gradient(#000_calc(100%-9rem),transparent_calc(100%-3.5rem))]`} />
         <div aria-hidden className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-canvas/90 to-transparent" />
+        {onBand && (
+          <div className="absolute inset-x-5 top-18 bottom-28">
+            <PosterPicture picture={onBand} onBand />
+          </div>
+        )}
       </div>
       <div className="mx-auto grid max-w-[84rem] px-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-20 lg:px-10 lg:pt-32">
         <div className="relative -mt-24 min-w-0 lg:mt-0">
@@ -38,7 +48,7 @@ export function EventFrame({ eventId, name, low = false, children }: FrameProps)
           {children}
         </div>
         <div className="max-lg:hidden">
-          <StillPoster seed={eventId} name={name} className="sticky top-10 aspect-[4/5] rotate-[1.5deg]" />
+          <StillPoster seed={eventId} name={name} picture={picture} className="sticky top-10 aspect-[4/5] rotate-[1.5deg]" />
         </div>
       </div>
     </div>

@@ -17,9 +17,11 @@ const form: EventForm = {
   venueId: 'v',
   tickets: { a: { name: 'Floor', price: '1,800' }, b: { name: 'Sides', price: '900.50' }, c: { name: 'sides ', price: '900.5' } },
 };
+const PICTURE = { id: 'p', width: 800, height: 1000, sizes: [], shareUrl: '' };
 /** The draft the API keeps of what it was sent. */
 const savedAs = (body: EventBody): Setup => ({
   ...body,
+  poster: body.posterId === null ? null : { ...PICTURE, id: body.posterId },
   type: body.type ?? null,
   suggestedType: body.suggestedType ?? null,
   category: 'other',
@@ -203,6 +205,7 @@ describe('what the API is sent', () => {
       languages: [],
       startsAt: '2027-01-10T14:00:00.000Z',
       endsAt: '2027-01-10T17:00:00.000Z',
+      posterId: null,
       holdTtlSeconds: 480,
       maxTicketsPerHold: 10,
       maxTicketsPerPerson: 10,
@@ -234,8 +237,8 @@ describe('what the API is sent', () => {
     ['Asia/Dubai', '2027-01-01T08:00:00.000Z'],
   ])('comes back as the same form, and is sent unchanged again, for a venue in %s', (timezone, salesOpenAt) => {
     const there = { ...venue, timezone };
-    const body = toBody({ ...form, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true, maxPerPerson: 20 }, there);
-    expect(body).toMatchObject({ salesOpenAt, waitingRoom: true, maxTicketsPerPerson: 20 });
+    const body = toBody({ ...form, poster: PICTURE, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true, maxPerPerson: 20 }, there);
+    expect(body).toMatchObject({ posterId: 'p', salesOpenAt, waitingRoom: true, maxTicketsPerPerson: 20 });
     expect(toBody(fromSetup(savedAs(body), there), there)).toEqual(body);
   });
 });
