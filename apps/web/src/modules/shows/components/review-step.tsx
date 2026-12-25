@@ -41,6 +41,7 @@ export function ReviewStep({ form, venue, seed, note, onChange }: Props) {
           <WhenLines event={timesToSend(form, venue.timezone)} timezone={venue.timezone} night />
         </p>
         <p className="text-lg">{[ageInWords(wholeNumber(form.minAge, MAX_AGE)), form.languages.length > 0 && `In ${languagesInWords(form.languages)}`].filter(Boolean).join('. ')}</p>
+        <p className="text-lg">{form.onExplore ? 'On Explore' : 'Not on Explore, only for people with your link'}</p>
         {form.about.trim() && <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">{form.about.trim()}</p>}
         {form.terms.trim() && (
           <p className="mt-4 max-w-xl leading-relaxed break-words whitespace-pre-line text-mute">

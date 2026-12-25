@@ -140,6 +140,13 @@ export const events = pgTable(
     /** Of online sales. Null: when it starts (`salesEndOf`). */
     salesEndAt: timestamp('sales_end_at', { withTimezone: true }),
     waitingRoom: boolean('waiting_room').notNull().default(false),
+    /** Its organizer wants it there. Whether it is there: `mayBeOnExplore`. */
+    onExplore: boolean('on_explore').notNull().default(true),
+    /** Why Kataar took it off Explore. Null: we did not. */
+    takenOffBecause: text('taken_off_because'),
+    /** Why Kataar stopped its sales, and what they were before. Meanwhile it is closed like any other, so nothing that sells has to know. */
+    stoppedBecause: text('stopped_because'),
+    statusBeforeStop: eventStatus('status_before_stop'),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -170,6 +177,7 @@ export const events = pgTable(
     check('events_hold_ttl_range', sql`${table.holdTtlSeconds} between 60 and 3600`),
     check('events_max_tickets_range', sql`${table.maxTicketsPerHold} between 1 and 50`),
     check('events_person_limit_range', sql`${table.maxTicketsPerPerson} between ${table.maxTicketsPerHold} and 50`),
+    check('events_stopped_is_closed', sql`num_nulls(${table.stoppedBecause}, ${table.statusBeforeStop}) in (0, 2) and (${table.stoppedBecause} is null or ${table.status} = 'closed')`),
     tenantIsolation(table.orgId),
     publicReads(sql`${table.status} <> 'draft'`),
   ],

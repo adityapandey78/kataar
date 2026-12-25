@@ -116,6 +116,16 @@ export function assertPublished(status: EventStatus): void {
   if (status === 'draft') throw new ConflictError('event.not_published', 'This event is still a draft, so it has no sales yet');
 }
 
+/** Only Kataar opens again what it has stopped. */
+export function assertNotStopped(stoppedBecause: string | null): void {
+  if (stoppedBecause !== null) throw new ConflictError('event.stopped', 'Kataar has stopped the sales of this event. Answer the email you got about it, and we open them again once it is settled.');
+}
+
+/** `name` is one of the same organizer. Otherwise whoever is stopped sells a copy of the event a minute later. */
+export function assertNoneStopped(name: string | null): void {
+  if (name !== null) throw new ConflictError('event.other_stopped', `Kataar has stopped the sales of ${name}. Until that is settled, nothing else can go on sale. Answer the email you got about it.`);
+}
+
 /** Someone may have bought at the date and prices of an event that has been on sale. */
 export function assertCanChange(status: EventStatus): void {
   if (status !== 'draft') throw new ConflictError('event.not_draft', 'This event is no longer a draft, so this cannot be changed.');

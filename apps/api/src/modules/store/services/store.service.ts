@@ -96,6 +96,7 @@ export class StoreService {
           startsAt: events.startsAt,
           endsAt: events.endsAt,
           status: publicStatus(now),
+          stopped: sql<boolean>`${events.stoppedBecause} is not null`,
           doorsAt: events.doorsAt,
           description: events.description,
           minAge: events.minAge,

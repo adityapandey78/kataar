@@ -14,15 +14,21 @@ import type { Team } from '@/common/services/team';
 interface Props {
   refused: Order[];
   drafts: Show[];
+  /** What is ahead. Some of it Kataar may have stopped, or taken off Explore. */
+  upcoming: Show[];
   now: string;
   invitations: Team['invitations'];
 }
 
 /** Everything that waits for a person, each with the one thing that settles it. Nothing at all when nothing waits. */
-export function NeedsYou({ refused, drafts, invitations, now }: Props) {
+export function NeedsYou({ refused, drafts, upcoming, invitations, now }: Props) {
   const { account } = useAccount();
   const until = useCallback((iso: string) => formatWhen(iso, account.preferences), [account.preferences]);
-  const count = refused.length + drafts.length + invitations.length;
+  const stopped = upcoming.filter(({ stoppedBecause }) => stoppedBecause !== null);
+  const takenOff = upcoming.filter(({ stoppedBecause, explore }) => stoppedBecause === null && explore.state === 'taken_off');
+  // One answer for all their events
+  const notYet = upcoming.find(({ explore }) => explore.state === 'not_yet');
+  const count = refused.length + stopped.length + takenOff.length + (notYet ? 1 : 0) + drafts.length + invitations.length;
   if (count === 0) return null;
   return (
     <Panel title="Needs you" icon={<Alert className="size-6 text-alert" />} aside={<span className="font-bold text-alert">{count}</span>}>
@@ -39,16 +45,19 @@ export function NeedsYou({ refused, drafts, invitations, now }: Props) {
             }
           />
         ))}
+        {stopped.map(({ id, name, stoppedBecause }) => (
+          <Row key={id} title={`Sales of ${name} are stopped by Kataar`} detail={stoppedBecause} action={<OpenEvent id={id} name={name} />} />
+        ))}
+        {takenOff.map(({ id, name, explore }) => (
+          <Row key={id} title={`${name} is off Explore`} detail={explore.reason} action={<OpenEvent id={id} name={name} />} />
+        ))}
+        {notYet && <Row title="Your store is not on Explore yet" detail={`${notYet.explore.reason ?? ''} Answer our email once that is done.`.trim()} action={<ActionLink href="/dashboard/settings">Open settings</ActionLink>} />}
         {drafts.map(({ id, name, venue, ...times }) => (
           <Row
             key={id}
             title={`${name} is a draft`}
             detail={`${eventDays(times, venue.timezone, now)}, ${venue.name}. Nobody can buy it yet.`}
-            action={
-              <ActionLink href={`/dashboard/shows/${id}`} aria-label={`Open ${name}`}>
-                Open event
-              </ActionLink>
-            }
+            action={<OpenEvent id={id} name={name} />}
           />
         ))}
         {invitations.map(({ id, email, role, expiresAt }) => (
@@ -58,3 +67,9 @@ export function NeedsYou({ refused, drafts, invitations, now }: Props) {
     </Panel>
   );
 }
+
+const OpenEvent = ({ id, name }: { id: string; name: string }) => (
+  <ActionLink href={`/dashboard/shows/${id}`} aria-label={`Open ${name}`}>
+    Open event
+  </ActionLink>
+);

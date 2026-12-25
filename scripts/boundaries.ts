@@ -7,7 +7,7 @@ export type Sources = Record<string, string>;
 
 interface Place {
   app: string;
-  /** `common`, `config`, `modules`, `worker`, `app` (the storefront's routes) or a file at the root of `src`. */
+  /** `common`, `config`, `modules`, `worker`, `operator`, `app` (the storefront's routes) or a file at the root of `src`. */
   area: string;
   module: string | null;
   isDomain: boolean;
@@ -27,6 +27,7 @@ const MAY_IMPORT: Record<string, string[]> = {
   modules: ['modules', 'common', 'config'],
   worker: ['worker', 'common', 'config'],
   openapi: ['openapi', 'modules', 'common', 'config'],
+  operator: ['operator', 'modules', 'common', 'config'],
 };
 /** These also run in plain Node (`pnpm demo`, the browser tests' API, the SDK), which does not know `@/`. */
 const RUN_BY_NODE = /^(packages\/|apps\/(gate\/|web\/(demo\/|e2e\/(venues|addresses)\.ts$)|api\/test\/(browser-stack|containers|fakes\/(payment-providers|turnstile))\.ts$))/;

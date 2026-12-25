@@ -11,6 +11,7 @@ const event: Json<EventDetails> = {
   endsAt: '2027-01-10T17:00:00.000Z',
   doorsAt: null,
   status: 'on_sale',
+  stopped: false,
   category: 'music',
   type: 'indian-classical',
   salesOpenAt: null,

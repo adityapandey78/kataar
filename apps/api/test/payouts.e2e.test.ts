@@ -1,13 +1,15 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Client as Database } from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import type { Json, PayoutsView } from '@kataar/shared';
+import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { PayoutsService } from '@/modules/payouts/services/payouts.service.js';
-import { CheckoutDriver, entriesFor, eventually, ledgerFor, openTestStore, type ProviderName, type TestStore } from '@test/checkout-driver.js';
+import { type Checkout, CheckoutDriver, entriesFor, eventually, ledgerFor, openTestStore, type ProviderName, type TestStore } from '@test/checkout-driver.js';
 import { type PublishedEvent, publishedEvent, smallTheatre } from '@test/fixtures.js';
 import { createOrganizer, inviteMember, type Organizer, ownerQuery, signInWithCode } from '@test/support.js';
 
 const DAY = 24 * 3600;
 const BANK = { holderName: 'Indie Nights', accountNumber: '5010 0012 345678', ifsc: 'hdfc0001234' };
-const DETAILS = { ...BANK, legalName: 'Indie Nights LLP', businessType: 'llp', pan: 'abcde1234f' };
+const DETAILS = { ...BANK, legalName: 'Indie Nights LLP', businessType: 'llp', pan: 'ktrpn5678q' };
 /** Two seats at 2,500 rupees, less the 2% fee and its GST. */
 const SHARE = 2 * 244_100;
 
@@ -126,6 +128,96 @@ describe('payouts (e2e)', () => {
     expect((await view()).upcoming).toEqual([]);
   });
 
+  it('keeps the money of an event that Kataar has stopped, and pays the others, until it is settled', async () => {
+    await setUp();
+    const stopped = await sell(1);
+    const other = await sell(1);
+    const rulings = store.t.app.get(RulingsService);
+    await rulings.stop(stopped.eventId, 'We are asking the venue.');
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    await settled('sent');
+    expect(await view()).toMatchObject({ upcoming: [{ event: { id: stopped.eventId }, amountMinor: SHARE, stopped: true }], payouts: [{ events: [{ id: other.eventId }] }] });
+
+    await rulings.lift(stopped.eventId);
+    store.t.clock.advance(DAY);
+    await runPayouts();
+    expect(await eventually(() => sentTo().length, (count) => count === 2)).toBe(2);
+    expect((await view()).upcoming).toEqual([]);
+  });
+
+  it('gives whoever was paying when an event was stopped their tickets, keeps their money here, and tells them', async () => {
+    await setUp();
+    const { event, venue } = await publishedEvent(organizer.api, smallTheatre, { startsAt: inDays(1) });
+    const eventId = event.id;
+    const buyer = await signInWithCode(store.t);
+    const address = `/v1/store/${organizer.slug}`;
+    const hold = (await buyer.request('POST', `${address}/events/${eventId}/holds`, { body: { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 2 }] } })).json<{ id: string }>();
+    const checkout = (await buyer.request('POST', `${address}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } })).json<Checkout>();
+    await store.t.app.get(RulingsService).stop(eventId, 'We are asking the venue.');
+    await driver.deliver(driver.buyerPays(checkout));
+    await driver.settled(checkout.id, (current) => current.status === 'completed');
+    expect((await view()).upcoming).toMatchObject([{ event: { id: eventId }, stopped: true }]);
+    expect(await ownerQuery("select kind from mail_queue where event_id = $1 and kind like 'holder.%'", [eventId])).toEqual([{ kind: 'holder.stopped' }]);
+  });
+
+  it('lets nobody begin to pay for an event that is stopped, and lets a stop wait for a booking that is being written', async () => {
+    const { event, venue } = await publishedEvent(organizer.api, smallTheatre, { startsAt: inDays(1) });
+    const buyer = await signInWithCode(store.t);
+    const address = `/v1/store/${organizer.slug}`;
+    const hold = (await buyer.request('POST', `${address}/events/${event.id}/holds`, { body: { generalAdmission: [{ sectionId: venue.sections[1]!.id, quantity: 2 }] } })).json<{ id: string }>();
+    const booking = new Database({ connectionString: inject('ownerDatabaseUrl') });
+    await booking.connect();
+    try {
+      await booking.query('begin');
+      await booking.query('select 1 from events where id = $1 for key share', [event.id]);
+      const stopping = store.t.app.get(RulingsService).stop(event.id, 'We are asking the venue.');
+      await vi.waitFor(async () => {
+        const { rows } = await booking.query('select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))');
+        expect(rows).not.toHaveLength(0);
+      }, 5_000);
+      await booking.query('commit');
+      await stopping;
+    } finally {
+      await booking.end();
+    }
+    expect((await buyer.request('POST', `${address}/holds/${hold.id}/checkout`, { body: { provider: 'razorpay' } })).json()).toMatchObject({ statusCode: 409, code: 'hold.event_stopped' });
+    expect(await ownerQuery('select 1 from checkouts where hold_id = $1', [hold.id])).toEqual([]);
+  });
+
+  it('holds back a payout already written down when one of its events is stopped', async () => {
+    await setUp();
+    const { eventId } = await sell(1);
+    store.t.clock.advance(3 * DAY);
+    const id = await writtenDown(SHARE);
+    await ownerQuery('insert into payout_lines (org_id, payout_id, event_id, amount_minor) values ($1, $2, $3, $4)', [organizer.orgId, id, eventId, SHARE]);
+    const rulings = store.t.app.get(RulingsService);
+    await rulings.stop(eventId, 'We are asking the venue.');
+    await runPayouts();
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect([sentTo(), await statuses()]).toEqual([[], ['pending']]);
+
+    await rulings.lift(eventId);
+    await settled('sent');
+    expect(sentTo()).toHaveLength(1);
+  });
+
+  it('takes the refunds of a stopped event from the next payout, and does not hold that one back', async () => {
+    await setUp();
+    const stopped = await sell(1);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    await settled('sent');
+    await sell(1);
+    await sell(1);
+    await store.t.app.get(RulingsService).stop(stopped.eventId, 'We are asking the venue.');
+    await driver.refund(stopped.checkoutId);
+    store.t.clock.advance(3 * DAY);
+    await runPayouts();
+    expect(await eventually(() => sentTo().length, (count) => count === 2)).toBe(2);
+    expect(sentTo()[1]).toMatchObject({ amount: SHARE });
+  });
+
   it('owes the money again when Razorpay refuses, and pays it the next day', async () => {
     await setUp();
     await sell(1);
@@ -237,17 +329,17 @@ describe('payouts (e2e)', () => {
 
   it('gives Razorpay the details and keeps none of them', async () => {
     expect((await setUp()).statusCode).toBe(204);
-    expect(accountAtRazorpay().details).toMatchObject({ legal_info: { pan: 'ABCDE1234F' }, settlement_accounts: [{ bank_account: { account_number: '50100012345678', code: 'HDFC0001234' } }] });
+    expect(accountAtRazorpay().details).toMatchObject({ legal_info: { pan: 'KTRPN5678Q' }, settlement_accounts: [{ bank_account: { account_number: '50100012345678', code: 'HDFC0001234' } }] });
 
     const tables = await ownerQuery<{ name: string }>("select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
     for (const { name } of tables) {
-      const [{ found }] = (await ownerQuery<{ found: string }>(`select count(*) as found from "${name}" as row where row::text ~ 'ABCDE1234F|50100012345678'`)) as [{ found: string }];
+      const [{ found }] = (await ownerQuery<{ found: string }>(`select count(*) as found from "${name}" as row where row::text ~ 'KTRPN5678Q|50100012345678'`)) as [{ found: string }];
       expect([name, Number(found)]).toEqual([name, 0]);
     }
   });
 
   it('says what is wrong with the details, and changes nothing', async () => {
-    for (const wrong of [{ pan: 'ABCDE' }, { ifsc: 'HDFC1001234' }, { accountNumber: '12' }, { businessType: 'circus' }, { legalName: '  ' }]) {
+    for (const wrong of [{ pan: 'KTRPN' }, { ifsc: 'HDFC1001234' }, { accountNumber: '12' }, { businessType: 'circus' }, { legalName: '  ' }]) {
       expect((await setUp({ ...DETAILS, ...wrong })).statusCode).toBe(400);
     }
     store.fake.failNext(400);

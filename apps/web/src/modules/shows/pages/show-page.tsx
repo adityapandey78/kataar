@@ -28,6 +28,7 @@ import { useServerClock } from '@/common/hooks/use-server-time';
 import { orNull } from '@/common/services/api';
 import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/services/sales';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
+import { ExplorePanel } from '@/modules/shows/components/explore-panel';
 import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
 import { LiveMark } from '@/modules/shows/components/live-mark';
 import { OpeningPanel } from '@/modules/shows/components/opening-panel';
@@ -43,7 +44,7 @@ import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
 import { onSale } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
-import { changeDescription, changePoster, changeRules, changeOpening, changeType, fetchFairness, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
+import { changeDescription, changeExplore, changePoster, changeRules, changeOpening, changeType, fetchFairness, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
@@ -95,6 +96,13 @@ export function ShowPage({ eventId }: { eventId: string }) {
           <Outcome news={news} show={show} opensLater={state === 'opens_later'} />
         </div>
       )}
+      {show.stoppedBecause !== null && state !== 'over' && (
+        <div className="mb-8">
+          <Notice tone="careful" title="Sales stopped by Kataar">
+            {show.stoppedBecause} Tickets sold stay as they are, and the money of this event is not paid out until this is settled. Answer our email and tell us what we should know. If everything is in order, sales open again on the same day.
+          </Notice>
+        </div>
+      )}
       <ShowHero
         show={show}
         selling={selling}
@@ -102,7 +110,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
           <Heading
             sales={sales}
             live={selling && <LiveMark slug={active.slug} eventId={show.id} onRing={refresh} />}
-            action={state !== 'over' && can('catalog.write') && (
+            action={state !== 'over' && show.stoppedBecause === null && can('catalog.write') && (
                 <SalesSwitch
                   show={show}
                   onChanged={() => {
@@ -131,6 +139,9 @@ export function ShowPage({ eventId }: { eventId: string }) {
           {!draft && <PosterPanel event={show} mayChange={can('catalog.write')} onSave={(picture) => changePoster(show.id, picture?.id ?? null).then(reload)} />}
           {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} onSave={(words) => changeDescription(show.id, words).then(reload)} />}
           {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(kind) => changeType(show.id, kind).then(reload)} />}
+          {selling && state !== 'closed' && state !== 'started' && (
+            <ExplorePanel name={show.name} event={sales} explore={show.explore} mayChange={can('catalog.write')} onSave={(on) => changeExplore(show.id, on).then(reload)} />
+          )}
           {!draft && <RulesPanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(rules) => changeRules(show.id, rules).then(reload)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
         </div>
@@ -295,7 +306,7 @@ function Draft({ sales: { show, now }, onPublished }: { sales: Sales; onPublishe
           <ConfirmButton
             raised
             icon={<People />}
-            {...putOnSale(show.name, opensAt && formatDateTime(opensAt, timezone))}
+            {...putOnSale(show.name, opensAt && formatDateTime(opensAt, timezone), show.explore.state)}
             keep="Not yet"
             onConfirm={() => publishShow(show.id).then(onPublished)}
             says={onSale(show.name, opensAt && formatDayTime(opensAt, timezone))}

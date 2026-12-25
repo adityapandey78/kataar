@@ -85,6 +85,12 @@ export class PicturesService {
     await tx.insert(mediaQueue).values({ fileId: id, orgId, ...due }).onConflictDoUpdate({ target: mediaQueue.fileId, set: due });
   }
 
+  /** For a picture that may not be shown at all. From now on no event can take it, and its files go like those of any other that nobody uses. */
+  async takeDown(tx: Tx, orgId: string, id: string): Promise<void> {
+    await this.letGo(tx, orgId, id);
+    await tx.update(mediaFiles).set({ status: 'removed', problem: null }).where(eq(mediaFiles.id, id));
+  }
+
   private async find(tx: Tx, id: string): Promise<PictureFile> {
     const [file] = await tx.select().from(mediaFiles).where(eq(mediaFiles.id, id));
     if (!file || file.status === 'removed') throw new NotFoundException('Picture not found');

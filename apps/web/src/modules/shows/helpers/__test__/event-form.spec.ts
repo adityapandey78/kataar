@@ -35,6 +35,9 @@ const savedAs = (body: EventBody): Setup => ({
   maxTicketsPerPerson: body.maxTicketsPerPerson ?? null,
   id: 'e',
   status: 'draft',
+  onExplore: body.onExplore ?? true,
+  explore: { state: 'shown', reason: null },
+  stoppedBecause: null,
   publishedAt: null,
   createdAt: '',
   version: 'v1',
@@ -210,6 +213,7 @@ describe('what the API is sent', () => {
       maxTicketsPerHold: 10,
       maxTicketsPerPerson: 10,
       waitingRoom: false,
+      onExplore: true,
       ticketTypes: [
         { name: 'Floor', priceMinor: 180_000, currency: 'INR', sectionIds: ['a'] },
         { name: 'Sides', priceMinor: 90_050, currency: 'INR', sectionIds: ['b', 'c'] },
@@ -237,8 +241,8 @@ describe('what the API is sent', () => {
     ['Asia/Dubai', '2027-01-01T08:00:00.000Z'],
   ])('comes back as the same form, and is sent unchanged again, for a venue in %s', (timezone, salesOpenAt) => {
     const there = { ...venue, timezone };
-    const body = toBody({ ...form, poster: PICTURE, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true, maxPerPerson: 20 }, there);
-    expect(body).toMatchObject({ posterId: 'p', salesOpenAt, waitingRoom: true, maxTicketsPerPerson: 20 });
+    const body = toBody({ ...form, poster: PICTURE, about: 'Two halves', opensLater: true, opensDate: '2027-01-01', opensTime: '12:00', waitingRoom: true, maxPerPerson: 20, onExplore: false }, there);
+    expect(body).toMatchObject({ posterId: 'p', salesOpenAt, waitingRoom: true, maxTicketsPerPerson: 20, onExplore: false });
     expect(toBody(fromSetup(savedAs(body), there), there)).toEqual(body);
   });
 });

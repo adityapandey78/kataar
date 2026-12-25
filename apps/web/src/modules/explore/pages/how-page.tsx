@@ -47,6 +47,13 @@ export function HowPage() {
           </Points>
         </Part>
 
+        <Part title="Who is on Explore">
+          <p>
+            Anyone can sell tickets on Kataar with their own link. Explore shows an organizer only after a person at Kataar has looked at the store: the name, a phone number that somebody answers, and a venue or an earlier event. That is a check and not a guarantee. If something looks wrong, tell us
+            with &quot;Report this event&quot; at the foot of its page.
+          </p>
+        </Part>
+
         <Part title="If you run events">
           <Points>
             <li>Three things get you onto shelves: a poster, a description of at least {TELLING_DESCRIPTION} characters, and the address.</li>

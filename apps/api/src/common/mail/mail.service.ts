@@ -6,6 +6,8 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Who gets an answer to it. Left out: nobody reads one. */
+  replyTo?: string;
 }
 
 /**

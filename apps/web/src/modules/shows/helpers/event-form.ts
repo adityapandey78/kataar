@@ -49,13 +49,15 @@ export interface EventForm extends TimesForm, RulesForm {
   opensDate: string | null;
   opensTime: string | null;
   waitingRoom: boolean;
+  /** Strangers may find it there. */
+  onExplore: boolean;
 }
 
 export const aboutProblem = (words: string): string | null => (words.trim().length > MAX_EVENT_DESCRIPTION ? `Use at most ${formatCount(MAX_EVENT_DESCRIPTION)} characters.` : null);
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -218,6 +220,7 @@ export interface EventBody {
   salesOpenAt?: string;
   salesEndAt?: string;
   waitingRoom: boolean;
+  onExplore: boolean;
   ticketTypes: { name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
 }
 
@@ -251,6 +254,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     ...(form.limitPerPerson && { maxTicketsPerPerson: form.maxPerPerson }),
     ...(opening !== null && { salesOpenAt: new Date(opening).toISOString() }),
     waitingRoom: form.waitingRoom,
+    onExplore: form.onExplore,
     ticketTypes: ticketTypes(form, venue).map(({ name, priceMinor, sections }) => ({ name, priceMinor, currency: CURRENCY, sectionIds: sections.map(({ id }) => id) })),
   };
 }
@@ -278,5 +282,6 @@ export function fromSetup(setup: Setup, venue: Venue | null): EventForm {
     opensDate: opening?.date ?? null,
     opensTime: opening?.time ?? null,
     waitingRoom: setup.waitingRoom,
+    onExplore: setup.onExplore,
   };
 }

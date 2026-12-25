@@ -90,6 +90,14 @@ export const typeSaved = (name: string): Says => ({
   unsure: unsureIfSaved(`what ${name} is`),
 });
 
+export const exploreSaved = (name: string, on: boolean): Says => ({
+  done: on
+    ? { words: `Saved: ${name} may be on Explore`, spoken: `Saved. Explore shows ${name} within a minute, once your store is checked.` }
+    : { words: `Off Explore: ${name}`, spoken: `${name} is off Explore within a minute. Your link and all tickets keep working.` },
+  failed: { words: `Not changed: ${name} on Explore`, spoken: `Whether Explore shows ${name} was not changed.` },
+  unsure: unsureIfWorked(name),
+});
+
 export const rulesSaved = (name: string): Says => ({
   done: { words: `Saved: what buyers of ${name} have to know`, spoken: `Saved. Buyers of ${name} read it within a minute.` },
   failed: { words: `Not saved: what buyers of ${name} have to know`, spoken: `What buyers of ${name} have to know was not saved.` },

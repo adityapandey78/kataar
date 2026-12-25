@@ -1,6 +1,7 @@
 import type { Told } from '@/common/components/notice';
 import type { PlacedSection } from '@/common/helpers/seat-geometry';
 import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types/event';
+import type { Report } from '@/modules/event/helpers/report';
 
 // The contract between how the event page looks (components) and what it does (pages/event-page.tsx, which owns data,
 // session and network). A component keeps only visual state, such as an open sheet.
@@ -79,6 +80,8 @@ export interface EventScreenProps {
   room: BuyerRoom | null;
   /** 12 hours after its end. `had`: how many tickets they had for it. */
   over: { had: number } | null;
+  /** Who is signed in, for whoever is told that we write to them. */
+  email: string | null;
   /** Tickets they already have for it, while it is not over. */
   going: { lines: TicketLine[]; href: string } | null;
   /** Whether live updates are arriving right now; null while the first ones are on their way. */
@@ -104,4 +107,5 @@ export interface EventScreenProps {
   onToggleSeat(index: number): void;
   onQuantity(sectionId: string, quantity: number): void;
   onHold(): void;
+  onReport(report: Report): Promise<unknown>;
 }

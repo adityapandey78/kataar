@@ -54,6 +54,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 |---|---|
 | `pnpm dev` | Stack up, migrate, then API, worker, gate and storefront in watch mode |
 | `pnpm demo` | `pnpm dev` plus filled stores, more than 500 events all over India, a test payment window, and buyers who keep buying. http://localhost:3100 logs you in as a buyer or an organizer. The first start takes a minute or two longer. Stop `pnpm dev` first |
+| `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, whose sales are stopped, and the answers to reports. Without words it lists its commands. Needs `pnpm build` |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
 | `pnpm lint` | oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |
@@ -90,6 +91,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `GET /v1/venues`, `POST /v1/venues`, `GET /v1/venues/:id`, `PUT /v1/venues/:id/map` | session or API key (`catalog.write` to create or change) | Venues: reserved sections (rows of seats) and general admission sections, with an optional `stage` and a `placement` per section for the map. Only the map can be changed later, also while events there are on sale |
 | `POST /v1/events`, `GET/PUT /v1/events/:id`, `POST /v1/events/:id/publish` | session or API key (`catalog.write` to create, change or publish) | Events at a venue with ticket types; `PUT` replaces a draft; publishing stocks the seats and puts the event on sale. Send the `version` you saw with a change or on publishing, and it is refused (409 `event.changed`) if someone changed the event since |
 | `PUT /v1/events/:id/description`, `PUT /v1/events/:id/type` | session or API key (`catalog.write`) | What buyers read about an event, and what it is (a `type`, or a `suggestedType` of your own when none fits). At any time, also while it is on sale |
+| `PUT /v1/events/:id/explore` | session or API key (`catalog.write`) | Whether Explore may show an event. Whether it does: `explore` in the event |
 | `PUT /v1/events/:id/opening` | session or API key (`catalog.write`) | Moves the opening of sales, or opens them now, and switches the waiting room, as long as sales have not opened |
 | `GET /v1/events/:id/room` | session or API key | The waiting room in numbers: who joined, who waits, who was let in, who is choosing |
 | `GET /v1/events/:id/fairness` | session or API key | How fair the sale was: tickets for each buyer, the check for robots, waiting times. Counts, no names |
@@ -101,6 +103,7 @@ which cannot bypass those policies, and runs tenant queries through `TenantDb.wi
 | `POST /v1/checkouts/:id/refund` | session or API key (`order.refund`) | Refund a sold booking in full: seats go back on sale now, the money goes back through the provider (202) |
 | `GET /v1/store/:store`, `GET /v1/store/:store/events/:id` | public | An organizer's store (by slug): upcoming events, and one event with sections and prices |
 | `POST /v1/store/:store/events/:id/holds`, `GET/DELETE /v1/store/:store/holds/:id` | signed-in buyer | Hold tickets (one live hold per event), read or release your own hold. For an event with a waiting room, with the gate's admission in `x-kataar-admission`. Where the check for robots is on, it answers `shield.check_required` first, and takes the solved one in `x-kataar-check` |
+| `POST /v1/store/:store/events/:id/reports` | public | Tells Kataar that something is wrong with an event. Five an hour from one address |
 | `POST /v1/store/:store/events/:id/room-pass` | signed-in buyer | What the gate wants to see before it lets a buyer join the event's waiting room. Asks for the same check |
 | `GET /v1/store/:store/events/:id/live` | public | Seat availability as server-sent events: a snapshot, then changes twice a second |
 | `GET /v1/store/:store/events/:id/seatmap`, `GET /v1/store/:store/events/:id/sections/:id/seats` | public | The seat map, and one section's seat ids |
@@ -137,6 +140,9 @@ local stand-in for Cloudflare.
 Pictures are off until the `MEDIA_*` settings of `.env.example` are in `.env`, and then every poster is a drawn one. In production the storage is
 Cloudflare R2, or anything else that speaks S3, with two buckets. `uploads` is private, lets `WEB_URL` send files with `PUT` (a CORS rule), and deletes what is older than two
 days (a lifecycle rule). `media` is public, on a domain of its own without cookies, which is `MEDIA_PUBLIC_URL`.
+
+Explore shows an organizer's events only after somebody at Kataar has said yes once: `pnpm operator approve <store>`, for each organizer who is there already as well. They have to have filled in
+"Who sells" in their settings. `SUPPORT_EMAIL` is where organizers to check, reports and answers arrive. In production there has to be one, and somebody who reads it.
 
 Mutating requests accept an `Idempotency-Key` header: a retry with the same key and body returns the stored response
 instead of running twice.

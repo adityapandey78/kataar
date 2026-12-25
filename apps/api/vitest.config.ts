@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
-const WORKER_TEST = 'test/worker.test.ts';
+/** Each alone with its stores: a worker takes the messages and mails of every organization, also of other files' tests. */
+const WITH_WORKER = { worker: 'test/worker.test.ts', trust: 'test/trust.e2e.test.ts' };
 /** Starting a container takes seconds, and minutes on a machine that is busy with something else. */
 const withContainers = { globalSetup: ['./test/global-setup.ts'], testTimeout: 60_000, hookTimeout: 600_000 };
 
@@ -25,15 +26,11 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['test/**/*.test.ts'],
-          exclude: [WORKER_TEST],
+          exclude: Object.values(WITH_WORKER),
           ...withContainers,
         },
       },
-      {
-        extends: true,
-        // Alone with its stores: a worker takes the messages of every organization, also of other files' tests.
-        test: { name: 'worker', include: [WORKER_TEST], ...withContainers },
-      },
+      ...Object.entries(WITH_WORKER).map(([name, file]) => ({ extends: true as const, test: { name, include: [file], ...withContainers } })),
     ],
   },
 });

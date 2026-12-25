@@ -22,8 +22,8 @@ async function logOut(page: Page) {
 
 /** Follows the link in the password mail that was just asked for. */
 async function choosePassword(page: Page, email: string, password: string) {
-  await expect.poll(() => lastMailTo(email)).toContain('/reset-password');
-  await page.goto(linkIn(await lastMailTo(email)));
+  await expect.poll(() => lastMailTo(email, 'new Kataar password')).toContain('/reset-password');
+  await page.goto(linkIn(await lastMailTo(email, 'new Kataar password')));
   await fillWhenReady(page.getByLabel('New password'), password);
   await page.getByRole('button', { name: 'Save it' }).click();
   await page.getByRole('link', { name: 'Log in' }).click();
@@ -66,8 +66,8 @@ async function inviteAndJoin(page: Page, browser: Browser, role: string, name: s
   await expect(page.getByRole('heading', { name: 'Invited' })).toBeVisible();
 
   const theirs = await (await browser.newContext()).newPage();
-  await expect.poll(() => lastMailTo(email)).toContain('/invitations/');
-  await theirs.goto(linkIn(await lastMailTo(email)));
+  await expect.poll(() => lastMailTo(email, 'on Kataar')).toContain('/invitations/');
+  await theirs.goto(linkIn(await lastMailTo(email, 'on Kataar')));
   await theirs.getByRole('link', { name: 'Create an account' }).click();
   await signUp(theirs, email, name);
   await expect(theirs.getByText(role, { exact: true })).toBeVisible();
@@ -358,7 +358,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText(`Saved: what ${name} again is`);
   await expect(page.getByText('Kite flying', { exact: true })).toBeVisible();
-  await expect(page.getByText('On Explore, but under no category.', { exact: true })).toBeVisible();
+  await expect(page.getByText('In the full list, but under no category.', { exact: true })).toBeVisible();
 
   // For the next event there is a venue to choose, also after starting to add another
   await page.goto('/dashboard/shows/new');
@@ -967,7 +967,7 @@ test('an owner says where the money goes, and sees what is still to come', async
   await expect(page.getByText(/^No payout leaves before/)).toBeVisible();
   await expect(page.locator('.toast')).toContainText('Bank details sent to Razorpay');
   await expect(page.getByText('Indie Nights, account ending 3456')).toBeVisible();
-  await expect.poll(() => lastMailTo(show.email)).toContain('ending in 3456');
+  await expect.poll(() => lastMailTo(show.email, 'New bank account')).toContain('ending in 3456');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('payouts.png'), fullPage: true });
 

@@ -93,6 +93,12 @@ export async function tellBuyers(db: Database, slugs: string[]): Promise<void> {
      on conflict do nothing`,
     [slugs],
   );
+  // Kataar has said yes to them, or Explore would be empty. Your own stores still wait: `pnpm operator list`
+  await db.query(
+    `insert into organizer_checks (org_id, state, asked_at, decided_at) select id, 'approved', now(), now() from organization where slug = any($1)
+     on conflict (org_id) do update set state = 'approved', decided_at = now() where organizer_checks.state = 'waiting'`,
+    [slugs],
+  );
 }
 
 const GROUND = { latitude: 18.94252, longitude: 72.82341 };

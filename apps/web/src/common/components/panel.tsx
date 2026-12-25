@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Strokes } from '@/common/components/strokes';
 
 /** Part of an organizer's page: a title, then rows straight on the ground, as the store sets its shelves. */
 export function Panel({ title, icon, help, aside, children }: { title: string; icon?: ReactNode; /** A `Help`, for a title that needs a sentence. */ help?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  const id = useId();
   return (
-    <section className="min-w-0">
+    <section aria-labelledby={id} className="min-w-0">
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <div className="flex items-center">
           {icon && <span className="mr-3">{icon}</span>}
-          <h2 className="text-2xl font-bold tracking-[-0.02em]">{title}</h2>
+          <h2 id={id} className="text-2xl font-bold tracking-[-0.02em]">
+            {title}
+          </h2>
           {help}
         </div>
         {aside && <div className="figures text-mute">{aside}</div>}

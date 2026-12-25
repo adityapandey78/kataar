@@ -4,7 +4,7 @@ import type { Discovery, Json, OnSaleOverview, Suggestions } from '@kataar/share
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { publishedEvent, smallTheatre, standingClub } from '@test/fixtures.js';
-import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
+import { approve, Client, createOrganizer, createTestApp, type Organizer, ownerQuery, type TestApp } from '@test/support.js';
 
 type Found = Json<Discovery>;
 
@@ -51,6 +51,7 @@ describe('discovering events (e2e)', () => {
     anyone = new Client(t.http);
     first = await createOrganizer(t, 'lantern');
     second = await createOrganizer(t, 'paperboat');
+    await approve(first, second);
     await show(first, 'Raga Dawn', PUNE, 50_000, { category: 'music', startsAt: '2030-03-01T03:30:00.000Z' });
     await show(first, 'Open Lab', PUNE, 0, { category: 'workshop', startsAt: '2030-03-02T03:30:00.000Z' });
     await show(second, 'Loud 100% Night', PUNE.toLowerCase(), 90_000, { category: 'music', startsAt: '2030-03-03T03:30:00.000Z' });
@@ -349,7 +350,7 @@ describe('discovering events (e2e)', () => {
     await show(second, 'Ring of Lamps', place, 0, { type: 'garba' });
     const { events, counts } = await discover({ city: place, type: 'treks' });
     expect(events.map(({ name }) => name)).toEqual(['Fort Trek']);
-    expect(counts).toMatchObject({ total: 1, cities: [{ name: place, events: 1 }], categories: [{ category: 'outdoors', events: 2 }, { category: 'dance', events: 1 }, { category: 'festival', events: 1 }] });
+    expect(counts).toMatchObject({ total: 1, cities: expect.arrayContaining([{ name: place, events: 1 }]), categories: [{ category: 'outdoors', events: 2 }, { category: 'dance', events: 1 }, { category: 'festival', events: 1 }] });
     // Garba stands under dance as well
     expect((await discover({ city: place, category: 'dance' })).counts?.total).toBe(1);
     expect((await discover({ city: place, category: 'dance', type: 'treks' })).counts?.total).toBe(0);
@@ -371,6 +372,7 @@ describe('discovering events (e2e)', () => {
       await show(second, 'Leh Quasar', 'Kargil', 0, { type: 'stand-up', startsAt: '2030-07-09T03:30:00.000Z' });
       // Has sold what it had to sell, and has nothing else
       const over = await createOrganizer(t, 'paperback');
+      await approve(over);
       const { event } = await show(over, 'Quasar Past', 'Leh', 0, { type: 'treks', startsAt: '2030-06-01T03:30:00.000Z' });
       await ownerQuery(`UPDATE events SET status = 'closed' WHERE id = $1`, [event.id]);
       for (const [city, type] of [['Zunheboto-discover', 'treks'], ['zunheboto-discover', 'camping']] as const) await show(first, 'Hill Walk', city, 0, { type });

@@ -53,6 +53,8 @@ export interface ChangedEvent {
   salesEndAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
+  /** Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it. */
+  onExplore?: boolean;
   ticketTypes: {
     name: string;
     /** In the currency's smallest unit, such as paise. */
@@ -156,6 +158,14 @@ export interface Event {
   salesOpenAt: string | null;
   salesEndAt: string | null;
   waitingRoom: boolean;
+  onExplore: boolean;
+  /** `waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason. */
+  explore: {
+    state: 'shown' | 'waiting' | 'not_yet' | 'off' | 'taken_off';
+    reason: string | null;
+  };
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
   publishedAt: string | null;
   createdAt: string;
   /** Differs after every change. */
@@ -187,6 +197,13 @@ export interface EventRow {
   salesOpenAt: string | null;
   salesEndAt: string | null;
   waitingRoom: boolean;
+  /** Why Kataar has stopped its sales. Null: we have not. */
+  stoppedBecause: string | null;
+  /** `waiting`: we have not checked your store yet. `not_yet` and `taken_off` come with our reason. */
+  explore: {
+    state: 'shown' | 'waiting' | 'not_yet' | 'off' | 'taken_off';
+    reason: string | null;
+  };
   venue: {
     name: string;
     /** IANA, such as Asia/Kolkata. */
@@ -255,6 +272,8 @@ export interface NewEvent {
   salesEndAt?: string;
   /** Buyers queue for their turn instead of all choosing seats at once. */
   waitingRoom?: boolean;
+  /** Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it. */
+  onExplore?: boolean;
   ticketTypes: {
     name: string;
     /** In the currency's smallest unit, such as paise. */
@@ -431,6 +450,8 @@ export interface Payouts {
     /** In the currency's smallest unit, such as paise. */
     amountMinor: number;
     payableAt: string;
+    /** It waits until Kataar has settled a matter with the event. */
+    stopped: boolean;
   }[];
   payouts: {
     id: string;
@@ -819,6 +840,16 @@ class Events {
     pictureId: string | null;
   }, options?: RequestOptions): Promise<Event> {
     return this.#client.request('PUT', `/v1/events/${part(id)}/poster`, { body, ...options });
+  }
+
+  /**
+   * Show an event on Explore or not, also while on sale.
+   * Its page and its link stay as they are.
+   */
+  changeExplore(id: string, body: {
+    onExplore: boolean;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/explore`, { body, ...options });
   }
 
   /**

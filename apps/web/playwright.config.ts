@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_URL, FAKE_PORT, GATE_URL, MAILPIT_PORT, WEB_URL } from '@e2e/addresses';
+import { API_URL, FAKE_PORT, GATE_URL, MAILPIT_PORT, OPERATOR_PORT, WEB_URL } from '@e2e/addresses';
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,7 +21,7 @@ export default defineConfig({
       command: 'node test/browser-stack.ts',
       cwd: '../api',
       url: `${API_URL}/readyz`,
-      env: { API_URL, GATE_URL, WEB_URL, FAKE_PORT, MAILPIT_PORT },
+      env: { API_URL, GATE_URL, WEB_URL, FAKE_PORT, MAILPIT_PORT, OPERATOR_PORT },
       timeout: 120_000,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 20_000 },
     },

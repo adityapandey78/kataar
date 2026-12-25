@@ -8,28 +8,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Json, NewWebhook, WebhookDeliveries, WebhookMessage } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { BOOKING_EVENTS_TOPIC } from '@/common/events/domain-events.js';
-import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
+import { MailService } from '@/common/mail/mail.service.js';
 import { signedHeaders } from '@/common/webhooks/signature.js';
 import { ENV } from '@/config/env.js';
 import { WebhookTransport } from '@/worker/services/webhook-transport.js';
 import { WorkerModule } from '@/worker/worker.module.js';
 import { type Checkout, CheckoutDriver, eventually, fakeProviderEnv, HOLD_TTL_SECONDS } from '@test/checkout-driver.js';
 import { FakePaymentProviders } from '@test/fakes/payment-providers.js';
-import { CapturedMail, createOrganizer, createTestApp, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
-
-/** Fails the first sends to an address, as a mail server does during an outage or for an unknown mailbox. */
-class FlakyMail extends CapturedMail {
-  readonly failures = new Map<string, Error[]>();
-  attempts = 0;
-
-  override send(message: MailMessage): Promise<void> {
-    this.attempts++;
-    const failure = this.failures.get(message.to)?.shift();
-    return failure ? Promise.reject(failure) : super.send(message);
-  }
-
-  to = (email: string) => this.sent.filter((message) => message.to === email).map((message) => message.subject);
-}
+import { createOrganizer, createTestApp, FlakyMail, type Organizer, ownerQuery, signInWithCode, type TestApp, testEnv, uniqueEmail } from '@test/support.js';
 
 /** An organizer's software: answers each address with the statuses given to it, then with 200. */
 class Receiver {

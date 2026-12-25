@@ -28,6 +28,11 @@ export class ChangePosterDto {
   pictureId!: string | null;
 }
 
+export class ChangeExploreDto {
+  @IsBoolean()
+  onExplore!: boolean;
+}
+
 export class ChangeTypeDto {
   /** One of the two has to be there. */
   @ValidateIf((body: ChangeTypeDto) => !body.suggestedType)

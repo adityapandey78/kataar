@@ -11,4 +11,5 @@ export const auth = createAuth({
   storage: { get: () => Promise.resolve(null), getAndDelete: () => Promise.resolve(null), increment: () => Promise.resolve(1), set: unused, delete: unused },
   sendMail: unused,
   audit: unused,
+  renamed: unused,
 });

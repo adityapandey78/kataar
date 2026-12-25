@@ -9,7 +9,6 @@ import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place'
 import { TypeFields } from '@/modules/shows/components/type-fields';
 import { isEmpty, kindOf, type KindBody, typeErrors, type TypeForm, typeOf } from '@/modules/shows/helpers/event-form';
 import { typeSaved } from '@/modules/shows/helpers/says';
-import { placesOf } from '@/modules/shows/helpers/type-choice';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
 interface Props {
@@ -20,7 +19,7 @@ interface Props {
   onSave(kind: KindBody): Promise<unknown>;
 }
 
-/** What an event is, and so where buyers find it. No ticket depends on it, so it can be changed at any time. */
+/** What an event is, and so where buyers find it (`ExplorePanel`). No ticket depends on it, so it can be changed at any time. */
 export function TypePanel({ name, event, mayChange, onSave }: Props) {
   // Null while nobody is changing it
   const [form, setForm] = useState<TypeForm | null>(null);
@@ -35,7 +34,6 @@ export function TypePanel({ name, event, mayChange, onSave }: Props) {
       >
         <div className="border-t border-line pt-4">
           <p className="text-lg font-bold">{event.suggestedType ?? labelOf(event)}</p>
-          <p className="text-mute">{event.category === 'other' ? 'On Explore, but under no category.' : `Buyers find it under ${placesOf(event)}.`}</p>
         </div>
       </Panel>
     );

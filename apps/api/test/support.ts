@@ -31,6 +31,7 @@ export function testEnv(): Env {
     GATE_SECRET: 'test-only-gate-secret-0123456789abcdef',
     SMTP_URL: 'smtp://localhost:1',
     MAIL_FROM: 'Kataar <test@kataar.local>',
+    SUPPORT_EMAIL: 'help@kataar.test',
     RATE_LIMIT_PER_MINUTE: 0,
     PLATFORM_FEE_BPS: 200,
     DBOS_SCHEMA: 'dbos',
@@ -57,6 +58,20 @@ export class CapturedMail {
     if (!link) throw new Error(`No link mailed to ${email}`);
     return new URL(link);
   }
+}
+
+/** Fails the first sends to an address, as a mail server does during an outage or for an unknown mailbox. */
+export class FlakyMail extends CapturedMail {
+  readonly failures = new Map<string, Error[]>();
+  attempts = 0;
+
+  override send(message: MailMessage): Promise<void> {
+    this.attempts++;
+    const failure = this.failures.get(message.to)?.shift();
+    return failure ? Promise.reject(failure) : super.send(message);
+  }
+
+  to = (email: string) => this.sent.filter((message) => message.to === email).map((message) => message.subject);
 }
 
 /** Real time plus an offset the test can move forward, e.g. past a hold's expiry. */
@@ -237,6 +252,15 @@ export async function createOrganizer(t: TestApp, label = 'organizer'): Promise<
   const api: Organizer['api'] = (method, url, body, headers = {}) =>
     t.http.inject({ method, url, payload: body, headers: { authorization: `Bearer ${apiKey}`, ...headers } });
   return { owner, orgId, slug, apiKey, api };
+}
+
+/** Kataar has said yes to them, so Explore shows what they sell. */
+export async function approve(...organizers: Pick<Organizer, 'orgId'>[]): Promise<void> {
+  await ownerQuery(
+    `insert into organizer_checks (org_id, state, asked_at, decided_at) select unnest($1::uuid[]), 'approved', now(), now()
+     on conflict (org_id) do update set state = 'approved', reason = null, decided_at = now()`,
+    [organizers.map(({ orgId }) => orgId)],
+  );
 }
 
 /** Invites a new user to the organizer's org and returns them signed in, acting in that org. */

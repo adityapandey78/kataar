@@ -43,3 +43,14 @@ describe('loadEnv: payments', () => {
     expect(() => loadEnv({ ...required, DBOS_SCHEMA: 'dbos; drop table x' })).toThrow(/DBOS_SCHEMA/);
   });
 });
+
+describe('loadEnv: the address people write to', () => {
+  // What production asks for besides
+  const production = { ...required, NODE_ENV: 'production' };
+
+  it('has one that is caught on this machine, and does not take it for real', () => {
+    expect(loadEnv(required).SUPPORT_EMAIL).toBe('help@kataar.test');
+    expect(() => loadEnv(production)).toThrow(/an address that somebody reads/);
+    expect(() => loadEnv({ ...production, SUPPORT_EMAIL: 'help@kataar.example' })).not.toThrow(/an address that somebody reads/);
+  });
+});
