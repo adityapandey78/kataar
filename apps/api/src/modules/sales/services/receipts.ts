@@ -14,6 +14,8 @@ export const notThroughKataar: SQL = and(
   gt(bookings.totalMinor, 0),
   sql`not exists (select 1 from ${checkouts} where ${paidFor})`,
 )!;
+/** An order that the organizer sold and not the store. Of one that the organizer paid for through Kataar, the checkout stays on its hold. */
+export const atBoxOffice = sql`(${bookings.id} is not null and ${holds.checkoutId} is null and (${holds.buyerId} is null or ${bookings.paidBy} is not null))`;
 export const soldOutside: SQL = and(isNull(bookings.cancelledAt), notThroughKataar)!;
 
 /** Every ledger line that belongs to an order, with whose it is. */

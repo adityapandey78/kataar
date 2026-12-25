@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { peopleFrom } from '@/modules/shows/helpers/people-form';
-import { changeOpening, changePeople, publishShow, putMapBack, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import { changeOpening, changePeople, moveShow, publishShow, putMapBack, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Refuses the change, and shows the event as `status` to whoever looks. */
 const refusing = (code: string, status = 'on_sale') =>
@@ -71,6 +71,30 @@ describe('an answer given with one press, on a page that may be an hour old', ()
     const sent = eventNow({ startsAt: '2030-01-02T11:30:00.000Z' });
     await expect(sayEnd('e1', event, event.endsAt)).rejects.toMatchObject({ code: 'event.changed' });
     expect(sent()).toEqual([]);
+  });
+
+  describe('about another date', () => {
+    const to = { startsAt: '2030-01-09T12:30:00.000Z', doorsAt: null };
+
+    it('moves the event that was looked at', async () => {
+      const sent = eventNow({ version: 'v7' });
+      await moveShow('e1', event, to);
+      expect(sent()).toEqual([{ ...to, version: 'v7' }]);
+    });
+
+    it('moves nothing that a colleague has moved meanwhile, or that ends at another time by now', async () => {
+      for (const change of [{ startsAt: '2030-01-16T12:30:00.000Z' }, { endsAt: '2030-01-02T17:30:00.000Z' }]) {
+        const sent = eventNow(change);
+        await expect(moveShow('e1', event, to)).rejects.toMatchObject({ code: 'event.changed' });
+        expect(sent()).toEqual([]);
+      }
+    });
+
+    it('asks again when the first try has moved it and only its answer was lost', async () => {
+      const sent = eventNow({ ...to, endsAt: '2030-01-09T15:30:00.000Z', version: 'v8' });
+      await moveShow('e1', event, to);
+      expect(sent()).toEqual([{ ...to, version: 'v8' }]);
+    });
   });
 
   it('keeps the languages and terms that somebody has written meanwhile', async () => {

@@ -12,11 +12,12 @@ const orders = (count: number) => plural(count, 'order');
 /** What somebody is asked before it is done. It says whom it reaches and what it does not do. */
 export function askToCancel(show: Pick<Show, 'name' | 'startsAt' | 'seriesId' | 'isPass' | 'venue'>, { people: count, passHolders, refunds, outside }: Cancellation): { title: string; body: string } {
   const isDate = isOneDate(show);
-  const told = `${people(count)} ${count === 1 ? 'gets' : 'get'} an email now${refunds.total > 0 ? ' and all their money back' : ''}.`;
+  const money = outside.count > 0 ? '. Whoever paid through Kataar gets all of it back' : ' and all their money back';
+  const told = `${people(count)} ${count === 1 ? 'gets' : 'get'} an email now${refunds.total > 0 ? money : ''}.`;
   const body = [
-    count > 0 ? told : 'Nobody has a ticket with an account yet.',
+    count > 0 ? told : 'Nobody whom we can write to has a ticket.',
     outside.count > 0 && `${formatMoney(outside.totalMinor, outside.currency ?? 'INR')} of ${orders(outside.count)} was not paid through Kataar, so you give that back yourself.`,
-    passHolders > 0 && `${people(passHolders)} with a pass for all dates ${passHolders === 1 ? 'keeps it and gets' : 'keep it and get'} nothing back for this date. We do not write to them, so tell them yourself.`,
+    passHolders > 0 && `${people(passHolders)} with a pass for all dates ${passHolders === 1 ? 'keeps it and gets' : 'keep it and get'} nothing back for this date. We tell them by email too.`,
     isDate && 'The other dates stay as they are.',
     'This cannot be undone.',
   ];

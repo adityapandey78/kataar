@@ -38,10 +38,10 @@ export function HomePage() {
       </Frame>
     );
   }
-  return <Home email={me.viewer?.email ?? null} mine={data.mine} offset={data.offset} />;
+  return <Home email={me.viewer?.email ?? null} mine={data.mine} offset={data.offset} reload={reload} />;
 }
 
-function Home({ email, mine: { holds, tickets, refunds }, offset }: { email: string | null; mine: MyTickets; offset: number }) {
+function Home({ email, mine: { holds, tickets, refunds }, offset, reload }: { email: string | null; mine: MyTickets; offset: number; reload(): Promise<unknown> }) {
   const now = useServerTime(offset);
   const { coming, gone } = sortShows(tickets, now);
   const [next, ...later] = coming;
@@ -60,7 +60,7 @@ function Home({ email, mine: { holds, tickets, refunds }, offset }: { email: str
             ))}
           </div>
         )}
-        {next && <NextUp show={next} soon={howSoon(next.event.startsAt, now, next.event.timezone)} />}
+        {next && <NextUp show={next} soon={howSoon(next.event.startsAt, now, next.event.timezone)} now={now} onReturned={reload} />}
         {!next && holds.length === 0 && <Nothing before={gone.length > 0} />}
         <PasskeyOffer />
         {later.length > 0 && (
@@ -68,7 +68,7 @@ function Home({ email, mine: { holds, tickets, refunds }, offset }: { email: str
             <h2 className="mb-7 text-2xl font-bold tracking-[-0.02em] lg:text-3xl">Also coming</h2>
             <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
               {later.map(({ store, event, tickets: theirTickets }) => (
-                <EventTickets key={event.id} as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} />
+                <EventTickets key={event.id} as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} onReturned={reload} />
               ))}
             </div>
           </section>
@@ -86,7 +86,7 @@ function Home({ email, mine: { holds, tickets, refunds }, offset }: { email: str
             </summary>
             <div className="grid gap-x-10 gap-y-12 py-6 lg:grid-cols-2">
               {gone.map(({ store, event, tickets: theirTickets }) => (
-                <EventTickets key={event.id} gone as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} />
+                <EventTickets key={event.id} gone as="h3" storeSlug={store.slug} storeName={store.name} tickets={theirTickets} now={now} onReturned={reload} />
               ))}
             </div>
           </details>

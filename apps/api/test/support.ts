@@ -63,12 +63,19 @@ export class CapturedMail {
 /** Fails the first sends to an address, as a mail server does during an outage or for an unknown mailbox. */
 export class FlakyMail extends CapturedMail {
   readonly failures = new Map<string, Error[]>();
+  /** The first send to an address does not come back before this does. */
+  readonly stuck = new Map<string, Promise<void>>();
   attempts = 0;
 
-  override send(message: MailMessage): Promise<void> {
+  override async send(message: MailMessage): Promise<void> {
     this.attempts++;
-    const failure = this.failures.get(message.to)?.shift();
-    return failure ? Promise.reject(failure) : super.send(message);
+    const { to } = message;
+    const answer = this.stuck.get(to);
+    this.stuck.delete(to);
+    await answer;
+    const failure = this.failures.get(to)?.shift();
+    if (failure) throw failure;
+    await super.send(message);
   }
 
   to = (email: string) => this.sent.filter((message) => message.to === email).map((message) => message.subject);

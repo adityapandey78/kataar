@@ -1,8 +1,10 @@
+import { salesEndOf } from '@kataar/shared';
 import { formatMoney, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { type Message, toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
 import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/event-form';
+import type { Setup } from '@/modules/shows/services/shows-api';
 
 // What a toast says after each operation on events, venues and maps, and what the page says when no answer came
 
@@ -37,6 +39,27 @@ export function changesSaved(name: string): Says {
     unsure: { words, spoken: `${words}. Look again before you repeat it.`, reason: 'We could not tell whether it was saved. Look at the event again before you repeat it.' },
   };
 }
+
+/** Making it anew is refused once it would have begun, or its sales would have ended. The dates of a series are made from each other, so one of them cannot come back alone. */
+const canComeBack = (before: Setup): boolean => before.seriesId === null && [before.startsAt, salesEndOf(before)].every((moment) => Date.parse(moment) > Date.now());
+
+/** `putBack` makes it once more. */
+export const draftDeleted = (name: string, putBack: (before: Setup) => Promise<Pick<Setup, 'id'>>): Says<Setup | null> => ({
+  done: (before) => ({
+    words: `Deleted: ${name}`,
+    spoken: `The draft of ${name} is deleted. Buyers never saw it.`,
+    mark: 'farewell',
+    ...(before && canComeBack(before) && {
+      way: undo({
+        meanwhile: 'Putting it back',
+        run: () => putBack(before).then(({ id }) => ({ words: `It is back: ${name}`, way: { words: 'Open it', go: `/dashboard/shows/${id}` } })),
+        refused: (error) => ({ words: isUnanswered(error) ? 'We could not tell whether it was undone. Look under Drafts.' : `Not undone. ${messageOf(error)}` }),
+      }),
+    }),
+  }),
+  failed: `Not deleted: ${name}`,
+  unsure: unsureIfWorked(name),
+});
 
 /** `opens` is when sales open by themselves, unless buyers can buy at once. */
 export const onSale = (name: string, opens: string | null): Says => ({
@@ -121,6 +144,13 @@ export const endSaved = (name: string): Says => ({
   done: { words: `Saved: when ${name} ends`, spoken: `Saved. Buyers read when ${name} ends within a minute.` },
   failed: { words: `Not saved: when ${name} ends`, spoken: `When ${name} ends was not saved.` },
   unsure: unsureIfSaved(`when ${name} ends`),
+});
+
+export const dateMoved = (name: string, to: string): Says => ({
+  done: { words: `Moved: ${name}`, spoken: `${name} is now on ${to}. Buyers we can write to get an email.` },
+  failed: { words: `Not moved: ${name}`, spoken: `${name} was not moved, and nobody was told anything.` },
+  // The same date a second time changes nothing and writes to nobody
+  unsure: unsureIfWorked(name),
 });
 
 export const rulesSaved = (name: string): Says => ({

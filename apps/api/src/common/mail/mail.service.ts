@@ -25,6 +25,16 @@ export class MailService {
   }
 
   async send(message: MailMessage): Promise<void> {
-    await this.transport.sendMail({ from: this.env.MAIL_FROM, ...message });
+    try {
+      await this.transport.sendMail({ from: this.env.MAIL_FROM, ...message });
+    } catch (error) {
+      throw withoutAddress(error);
+    }
   }
+}
+
+/** A mail server that turns somebody away names them, and every error ends in a log. Its number is enough to know why. */
+function withoutAddress(error: unknown): unknown {
+  const { command, responseCode } = error as { command?: string; responseCode?: number };
+  return responseCode === undefined ? error : Object.assign(new Error(`The mail server answered ${responseCode} to ${command}`), { command, responseCode });
 }

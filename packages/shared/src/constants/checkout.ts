@@ -20,6 +20,8 @@ export const REFUND_REASONS = [
   'duplicate_payment',
   // The organizer refunded a sold booking.
   'organizer_request',
+  // The buyer gave a sold booking back, because its event was given another date.
+  'buyer_request',
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 

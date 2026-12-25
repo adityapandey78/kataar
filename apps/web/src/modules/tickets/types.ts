@@ -7,6 +7,10 @@ export type TicketCodes = shared.Json<shared.TicketCodes>;
 export interface TicketScreenProps {
   storeSlug: string;
   ticket: Ticket;
+  /** All tickets of the same order, this one too. */
+  order: Ticket[];
+  now: number;
+  onReturned(): Promise<unknown>;
   /** The event is over, so there is no gate any more to show a code at. */
   over: boolean;
   /** The QR code as an SVG path `d` on a `size` x `size` grid of dark modules; null while it loads. */

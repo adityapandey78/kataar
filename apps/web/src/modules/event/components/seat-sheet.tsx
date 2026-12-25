@@ -11,7 +11,9 @@ import type { EventScreenProps, OpenSection } from '@/modules/event/types';
 import { SeatGrid } from '@/modules/event/components/seat-grid';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
 
-export function SeatSheet(props: EventScreenProps & { openSection: OpenSection }) {
+type Props = Pick<EventScreenProps, 'event' | 'signedOut' | 'mapError' | 'onRetryMap' | 'availability' | 'selection' | 'quantities' | 'busy' | 'error' | 'live' | 'room' | 'now' | 'onOpenSection' | 'onToggleSeat' | 'onHold'> & { openSection: OpenSection };
+
+export function SeatSheet(props: Props) {
   const { event, mapError, onRetryMap, openSection, availability, selection, busy, error, live, onOpenSection, onToggleSeat } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const section = event.sections.find((candidate) => candidate.id === openSection.id);

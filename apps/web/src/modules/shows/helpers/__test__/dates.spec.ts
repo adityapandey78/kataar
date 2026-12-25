@@ -46,7 +46,7 @@ describe('the card in the preview', () => {
 describe('the question before dates go on sale', () => {
   it('says how many, and that buyers can choose any of them', () => {
     expect(putOnSale('Fort Trek', null, 'shown', 12)).toMatchObject({ title: 'Put 12 dates on sale?', confirmLabel: 'Put 12 dates on sale' });
-    expect(putOnSale('Fort Trek', '2 Jan, 10:00 am', 'shown', 12).body).toContain('Buyers can choose any of them at once, and buy from 2 Jan, 10:00 am. Dates, venue and prices can no longer be changed.');
+    expect(putOnSale('Fort Trek', '2 Jan, 10:00 am', 'shown', 12).body).toContain('Buyers can choose any of them at once, and buy from 2 Jan, 10:00 am. Venue and prices can no longer be changed, and everybody with a ticket hears of a new date.');
     expect(putOnSale('Fort Trek', null, 'shown')).toMatchObject({ title: 'Put Fort Trek on sale?', confirmLabel: 'Put on sale' });
   });
 });

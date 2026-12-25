@@ -1,8 +1,8 @@
 import {
   type AddedDates, type CheckFigures, MAX_SERIES_DATES, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventCancellation, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
-  MAP_EDGE, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
-  type OrderView, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
-  REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type VenueDetails, type VenueList,
+  MAP_EDGE, MAX_BUYER_NAME, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
+  type OrderView, PAID_BY, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
+  REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type TillView, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS, type Performer, type Sponsor,
   GREETING_STATES, type Greeting, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MAX_VIDEO_WORDS, type NewGreeting, type NewVideo, type ShownVideo, type Video, VIDEO_PROBLEMS, VIDEO_TYPES, type VideoFile,
 } from '@kataar/shared';
@@ -15,12 +15,13 @@ import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/chang
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import type { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
+import { ConfirmHoldDto } from '@/modules/inventory/dto/confirm-hold.dto.js';
 import { type GeneralAdmissionLineDto, PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
 import { NewPictureDto } from '@/modules/media/dto/new-picture.dto.js';
 import { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
 import { OrdersQueryDto, ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
-import { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
+import { ReportQueryDto, TillQueryDto } from '@/modules/sales/dto/report-query.dto.js';
 import { about, anything, atLeast, between, byKey, day, decimal, decimalBetween, id, list, long, moment, money, name, object, oneOf, optional, orNull, type Schema, short, text, time, whole, yesNo } from '@/openapi/schema.js';
 import { visit, visitFields } from '@/openapi/visit.js';
 
@@ -55,6 +56,8 @@ export const reportQuery = {
   dto: ReportQueryDto,
   schema: object<ReportQueryDto>({ from: about(day, 'A day in India, included.'), to: about(day, 'A day in India, included. At most a year after `from`.'), eventId: optional(id) }),
 };
+
+export const tillQuery = { dto: TillQueryDto, schema: object<TillQueryDto>({ day: optional(about(day, 'In India. Left out: today.')), eventId: optional(id) }) };
 
 const onMap = decimalBetween(-MAP_EDGE, MAP_EDGE);
 const size = decimalBetween(1, MAP_EDGE);
@@ -206,6 +209,18 @@ export const newOpening = {
 export const newHold = {
   dto: PlaceHoldDto,
   schema: name('NewHold', object<PlaceHoldDto>({ seatIds: optional(list(id, { maxItems: 50 })), generalAdmission: optional(standing), fromExplore: optional(about(yesNo, 'Only for buyers, and only counted: they had been on Explore.')) })),
+};
+const paidBy = oneOf(PAID_BY);
+export const soldAtTheDoor = {
+  dto: ConfirmHoldDto,
+  schema: name(
+    'BoxOfficeSale',
+    object<ConfirmHoldDto>({
+      paidBy: optional(orNull(about(paidBy, 'How you took the money. `free` makes the order cost nothing.'))),
+      buyerName: optional(orNull(long(0, MAX_BUYER_NAME))),
+      buyerEmail: optional(orNull(about(long(3, 254), 'Kataar sends the ticket there, and tells them when the event is moved or cancelled.'))),
+    }),
+  ),
 };
 export const newCheckout = { dto: StartCheckoutDto, schema: object<StartCheckoutDto>({ provider }) };
 
@@ -482,7 +497,7 @@ export const hold: Schema<Hold> = name(
 type Booking = Answer<HoldsController, 'confirm'>;
 export const booking: Schema<Booking> = name(
   'Booking',
-  object<Booking>({ id, holdId: id, eventId: id, totalMinor: money, currency, createdAt: time, seatIds: list(id), generalAdmission: list(object<Booking['generalAdmission'][number]>({ sectionId: id, quantity: whole })) }),
+  object<Booking>({ id, holdId: id, eventId: id, totalMinor: money, currency, paidBy: about(orNull(paidBy), 'Null: you did not say.'), createdAt: time, seatIds: list(id), generalAdmission: list(object<Booking['generalAdmission'][number]>({ sectionId: id, quantity: whole })) }),
 );
 
 export const checkout = name(
@@ -510,7 +525,8 @@ const orderFields: { [K in keyof OrderRow]: Schema<OrderRow[K]> } = {
   refundRefused: about(yesNo, 'The payment provider would not send the money back, so it is still owed.'),
   createdAt: time,
   event: object<OrderRow['event']>({ id, name: text, startsAt: time, timezone, cancelled: yesNo }),
-  buyer: about(orNull(object<NonNullable<OrderRow['buyer']>>({ name: text, email: text })), 'Null when you placed it yourself.'),
+  buyer: about(orNull(object<NonNullable<OrderRow['buyer']>>({ name: text, email: orNull(text) })), 'Null when nobody asked at the box office.'),
+  boxOffice: about(orNull(object<NonNullable<OrderRow['boxOffice']>>({ paidBy: orNull(paidBy) })), 'Set when you sold it yourself, and not the store.'),
   tickets: whole,
   totalMinor: money,
   bookingFeeMinor: bookingFee,
@@ -538,6 +554,22 @@ export const balance = object<MoneyView>({
   totals: list(object<MoneyView['totals'][number]>({ ...receiptFields, owedToBuyersMinor: money, outsideMinor: money })),
   shows: list(object<MoneyView['shows'][number]>({ ...receiptFields, event: show })),
 });
+export const till = name(
+  'Till',
+  object<TillView>({
+    day,
+    ways: list(
+      object<TillView['ways'][number]>({
+        paidBy: about(orNull(paidBy), 'Null: nobody said.'),
+        currency,
+        orders: about(whole, 'Sold that day, whatever has become of them.'),
+        tickets: whole,
+        soldMinor: money,
+        returnedMinor: about(money, 'Given back that day, also for older orders.'),
+      }),
+    ),
+  }),
+);
 export const salesReport = name(
   'SalesReport',
   object<SalesReport>({

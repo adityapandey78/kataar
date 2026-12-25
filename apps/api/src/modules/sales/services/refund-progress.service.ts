@@ -3,12 +3,14 @@ import { and, asc, eq, exists, gt, gte, isNotNull, isNull, ne, or, type SQL, sql
 import { type EventCancellation, passGoingFirst } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
+import { reference } from '@/common/db/reference.js';
 import { bookings, checkouts, events, holds } from '@/common/db/schema/index.js';
 import { besideIn } from '@/common/db/series-beside.js';
+import { someone } from '@/common/db/someone.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { reference, refusedRefund } from '@/modules/sales/services/orders.service.js';
+import { refusedRefund } from '@/modules/sales/services/orders.service.js';
 import { notThroughKataar } from '@/modules/sales/services/receipts.js';
 
 /** For somebody with a list of names at the box office. More are in the orders of the event. */
@@ -37,10 +39,10 @@ export class RefundProgressService {
   }
 }
 
-/** With an account: whoever bought at the box office has none, and we have no address to write to. */
+/** Those we can write to. Whoever left no address at the box office is not among them. */
 async function buyersOf(tx: Tx, which: SQL | undefined): Promise<number> {
   const [found] = await tx
-    .select({ people: sql<number>`count(distinct ${holds.buyerId})::int` })
+    .select({ people: sql<number>`count(distinct ${someone})::int` })
     .from(bookings)
     .innerJoin(holds, eq(holds.id, bookings.holdId))
     .innerJoin(events, eq(events.id, bookings.eventId))

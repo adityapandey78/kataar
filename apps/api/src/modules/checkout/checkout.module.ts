@@ -7,11 +7,12 @@ import { EventRefundsService } from '@/modules/checkout/services/event-refunds.s
 import { PaymentEventsService } from '@/modules/checkout/services/payment-events.service.js';
 import { ReconciliationService } from '@/modules/checkout/services/reconciliation.service.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import { ReturnsService } from '@/modules/checkout/services/returns.service.js';
 
 @Module({
   imports: [InventoryModule],
   controllers: [CheckoutController, WebhooksController],
-  providers: [CheckoutService, PaymentEventsService, RefundsService, EventRefundsService, ReconciliationService],
-  exports: [CheckoutService, EventRefundsService],
+  providers: [CheckoutService, PaymentEventsService, RefundsService, EventRefundsService, ReturnsService, ReconciliationService],
+  exports: [CheckoutService, EventRefundsService, ReturnsService],
 })
 export class CheckoutModule {}

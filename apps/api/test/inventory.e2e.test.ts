@@ -186,8 +186,8 @@ describe('inventory: availability, holds, confirm, release (e2e)', () => {
         seatIds: seats.toSorted(),
         generalAdmission: [{ sectionId: floor(event), quantity: 1 }],
       });
+      expect((await organizer.api('POST', `/v1/holds/${hold.id}/confirm`)).json()).toEqual(res.json());
       expect(await availability(event.event.id)).toEqual({ [stalls(event)]: 8, [floor(event)]: 299 });
-      expect((await organizer.api('POST', `/v1/holds/${hold.id}/confirm`)).json()).toMatchObject({ code: 'hold.not_active' });
     });
 
     it('lets a sold seat point only at a booking that exists', async () => {

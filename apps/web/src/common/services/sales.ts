@@ -38,4 +38,7 @@ export const fetchOrders = (filters: OrderQuery = {}) => api<Orders>('GET', `/v1
 
 export const fetchOrder = (orderId: string) => api<OrderDetails>('GET', `/v1/orders/${encodeURIComponent(orderId)}`);
 
+/** Of tickets whose money never came through Kataar. Asked twice, it is cancelled once. */
+export const cancelOrder = (orderId: string) => api('POST', `/v1/orders/${encodeURIComponent(orderId)}/cancel`);
+
 export const fetchMoney = () => api<Money>('GET', '/v1/money');

@@ -356,6 +356,18 @@ describe('greetings of performers (e2e)', () => {
     expect(await list(draft.id)).toEqual([]);
   });
 
+  it('goes with a draft that is deleted, and so do its link and its file', async () => {
+    startChecker();
+    const draft = await newEvent();
+    const [sent, asked] = [await greeted(draft.id), await askFor(draft.id, 'Ravi')];
+    const [{ file_id: fileId } = { file_id: '' }] = await ownerQuery<{ file_id: string }>('select file_id from event_greetings where id = $1', [sent.id]);
+    expect((await organizer.api('DELETE', `/v1/events/${draft.id}`)).statusCode).toBe(204);
+    for (const { token } of [sent, asked]) expect((await open(token)).statusCode).toBe(404);
+    expect(await ownerQuery('select status from media_files where id = $1', [fileId])).toEqual([{ status: 'removed' }]);
+    expect(await inQueue(fileId)).toBe(true);
+    expect(await ownerQuery("select 1 from audit_events where action = 'greeting.removed' and target_id = any($1)", [[sent.id, asked.id]])).toHaveLength(2);
+  });
+
   it('is never left over when its performer leaves at the moment it is asked for', async () => {
     const event = await newEvent();
     const [asha, ravi] = [await onStage(event.id), await onStage(event.id, 'Ravi')];

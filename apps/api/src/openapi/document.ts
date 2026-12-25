@@ -48,7 +48,7 @@ function operation(route: Route) {
       summary: route.summary,
       ...(route.description && { description: route.description }),
       parameters: [...inPath, ...query, ...(changes ? [{ $ref: '#/components/parameters/IdempotencyKey' }] : [])],
-      ...(route.body && { requestBody: { required: true, content: { 'application/json': { schema: route.body.schema.json } } } }),
+      ...(route.body && { requestBody: { required: !route.bodyIsOptional, content: { 'application/json': { schema: route.body.schema.json } } } }),
       responses: { [status]: answer, ...(route.alsoStatus && { [route.alsoStatus]: answer }), default: { $ref: '#/components/responses/Problem' } },
     },
   };

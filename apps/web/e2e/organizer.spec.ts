@@ -398,7 +398,7 @@ test('a venue and a draft are saved once, however slowly the next page comes', a
   await page.getByRole('button', { name: 'Continue' }).click();
   await pressTwice('Save as draft', 'Saved as a draft: Slow Evening', /\/shows\/[\da-f-]{36}/);
   await page.goto('/dashboard/shows?when=draft');
-  await expect(page.getByRole('link', { name: /Slow Evening/ })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^Slow Evening/ })).toHaveCount(1);
 });
 
 test('an organizer adds a venue with uneven rows and draws its map', async ({ page }, { project }) => {
@@ -544,7 +544,7 @@ test('Back asks before it throws away an event, and one that could not go on sal
   await expect(page.getByText(/^No answer came from Kataar/)).toBeVisible();
   await expect(page.locator('.toast')).toContainText('We could not tell if it worked: Lost Answer');
   await page.goto('/dashboard/shows?when=draft');
-  await expect(page.getByRole('link', { name: /Lost Answer/ })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^Lost Answer/ })).toHaveCount(1);
 });
 
 test('a sale shows up backstage, and a refund undoes it', async ({ page, browser }) => {

@@ -18,6 +18,11 @@ export const MAX_SUGGESTED_TYPE = 40;
 export const MAX_EVENT_DAYS = 366;
 /** Of the dates of a series that are still to come. More than a year of Saturdays, or two weeks of a play every afternoon and evening. */
 export const MAX_SERIES_DATES = 60;
+
+/** An event that is on sale moves to an earlier time only when its buyers have so long to hear of it. A later one can still be told tonight. */
+export const MOVE_NOTICE_HOURS = 24;
+/** Each move writes to every buyer. */
+export const MAX_MOVES_A_DAY = 3;
 /** Who is on stage, and who pays for it. */
 export const MAX_PERFORMERS = 30;
 export const MAX_SPONSORS = 12;

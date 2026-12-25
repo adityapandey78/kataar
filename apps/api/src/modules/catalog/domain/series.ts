@@ -13,7 +13,7 @@ export function assertDatesFit(starts: Date[]): void {
   if (starts.length > MAX_SERIES_DATES) {
     throw new DomainError('series.too_many_dates', `That would be ${starts.length} coming dates. A series holds ${MAX_SERIES_DATES}. Take some out, and add more later.`);
   }
-  if (new Set(starts.map(Number)).size < starts.length) throw new DomainError('series.same_start', 'Two dates of this series start at the same time. Take one out.');
+  if (new Set(starts.map(Number)).size < starts.length) throw new DomainError('series.same_start', 'Two dates of this series would start at the same time. Take one out, or choose another time for it.');
 }
 
 export function assertFitInOneGo(seats: number, dates: number): void {
@@ -60,6 +60,13 @@ export function assertPassGoesFirst(beside: { id: string; isPass: boolean }[]): 
 
 /** The one that ends last: a pass is over with its last date, also when nobody said when it ends. */
 export const lastOf = <T extends Pick<EventTimes, 'startsAt' | 'endsAt'>>(all: [T, ...T[]]): T => all.reduce((last, one) => (endOf(one) > endOf(last) ? one : last));
+
+/** `others` are what else its series has and is not cancelled, drafts too. */
+export function assertPassKeepsDates(event: { isPass: boolean }, others: { isPass: boolean }[]): void {
+  if (!event.isPass && others.length > 0 && others.every(({ isPass }) => isPass)) {
+    throw new ConflictError('series.pass_needs_a_date', 'This is the last date of a series that has a pass, and a pass without dates is a ticket for nothing. Delete the pass first, or cancel it if it has been on sale.');
+  }
+}
 
 const sinceMidnight = (at: Date) => at.getTime() % DAY_MS;
 /** At the same time of day, whichever day it is. */

@@ -13,13 +13,14 @@ import { Loading } from '@/common/components/waiting';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { venueTerm } from '@/common/helpers/visit-words';
 import { OnTheDay } from '@/modules/tickets/components/on-the-day';
+import { MovedNotice } from '@/modules/tickets/components/moved-notice';
 import { BlankPlace } from '@/modules/tickets/components/tickets-blank';
 import { wayIn } from '@/modules/tickets/helpers/way-in';
 import type { TicketScreenProps } from '@/modules/tickets/types';
 
 const COLUMNS = 'grid gap-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-24';
 
-export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: TicketScreenProps) {
+export function TicketScreen({ storeSlug, ticket, order, now, onReturned, over, qr, changesIn, error }: TicketScreenProps) {
   const cancelled = ticket.status === 'cancelled';
   const used = cancelled || over;
   return (
@@ -41,6 +42,9 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
             <>
               <WayIn ticket={ticket} />
               <OnTheDay event={ticket.event} />
+              <div className="mt-7 max-w-md empty:hidden">
+                <MovedNotice {...{ storeSlug, now, onReturned }} tickets={order} />
+              </div>
               {!ticket.event.isPass && <AddToCalendar event={ticket.event} path={`/${storeSlug}/events/${ticket.event.id}`} />}
             </>
           )}

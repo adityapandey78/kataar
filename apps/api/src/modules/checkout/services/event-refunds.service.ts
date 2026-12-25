@@ -3,7 +3,6 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
-import { AuditService } from '@/common/audit/audit.service.js';
 import type { AuditActor } from '@/common/audit/audit.types.js';
 import { paidFor } from '@/common/db/booking-payment.js';
 import type { Tx } from '@/common/db/db.js';
@@ -13,8 +12,7 @@ import { describeError } from '@/common/errors/describe-error.js';
 import type { Principal } from '@/common/types/principal.js';
 import { QUICK_RETRIES, RETRY_ROUND_MS, untilDone } from '@/common/workflows/until-done.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
-import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { type PaidOrder, type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
 
 /**
  * How many orders are given back in a second, and so how many refunds a provider is asked for. 1,000 orders take about two minutes.
@@ -30,12 +28,6 @@ interface CancelledEvent {
   actor: AuditActor;
 }
 
-interface Order {
-  bookingId: string;
-  /** Null: free, or paid for at the box office. */
-  checkoutId: string | null;
-}
-
 /**
  * Gives every order of a cancelled event back, as a durable workflow: one step for each order, so that it carries on where it was after a
  * crash, and one order that cannot be written holds up no other. The money goes the way of a single refund (`RefundsService`).
@@ -49,8 +41,6 @@ export class EventRefundsService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly refunds: RefundsService,
-    private readonly bookings: BookingsService,
-    private readonly audit: AuditService,
   ) {
     this.workflow = DBOS.registerWorkflow((event: CancelledEvent, isOnePass: boolean) => this.refundAll(event, isOnePass), { name: 'refund_event' });
     this.retries = DBOS.registerWorkflow((event: CancelledEvent) => this.retryAll(event), { name: 'retry_refused' });
@@ -90,7 +80,7 @@ export class EventRefundsService {
     let after: string | null = null;
     let hasFailed = false;
     for (;;) {
-      const orders: Order[] = await untilDone('next_orders', () => this.standing(event, after));
+      const orders: PaidOrder[] = await untilDone('next_orders', () => this.standing(event, after));
       for (const order of orders) {
         try {
           const refund = await DBOS.runStep(() => this.takeBack(event, order), { name: 'take_back', ...QUICK_RETRIES });
@@ -135,7 +125,7 @@ export class EventRefundsService {
     }
   }
 
-  private standing({ orgId, eventId }: CancelledEvent, after: string | null): Promise<Order[]> {
+  private standing({ orgId, eventId }: CancelledEvent, after: string | null): Promise<PaidOrder[]> {
     return this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({ bookingId: bookings.id, checkoutId: checkouts.id })
@@ -147,13 +137,8 @@ export class EventRefundsService {
     );
   }
 
-  /** Takes the tickets of one order back, once. Answers the refund that has to be sent, if there is one. */
-  private takeBack({ orgId, actor }: CancelledEvent, { bookingId, checkoutId }: Order): Promise<RefundOrder | null> {
-    return this.tenantDb.withTenant(orgId, async (tx) => {
-      if (checkoutId !== null) return this.refunds.giveBack(tx, orgId, checkoutId, { actor, action: 'booking.cancelled' });
-      if (await this.bookings.cancelBooking(tx, bookingId)) await this.audit.record(tx, orgId, { actor, action: 'booking.cancelled', target: { type: 'booking', id: bookingId } });
-      return null;
-    });
+  private takeBack({ orgId, actor }: CancelledEvent, order: PaidOrder): Promise<RefundOrder | null> {
+    return this.tenantDb.withTenant(orgId, (tx) => this.refunds.takeBack(tx, orgId, order, { actor, action: 'booking.cancelled' }));
   }
 }
 

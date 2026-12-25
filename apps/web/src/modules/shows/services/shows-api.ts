@@ -1,5 +1,5 @@
 import type { AddedDates, EventCancellation, EventPeople, EventSetup, ExploreAnswer, FairnessReport, Json, RoomFigures, ShowDates, VenueDetails, VenueList, Visit } from '@kataar/shared';
-import { api, ApiError } from '@/common/services/api';
+import { api, ApiError, orNull } from '@/common/services/api';
 import { type EventBody, type KindBody, rulesBody, rulesOf, type RulesForm } from '@/modules/shows/helpers/event-form';
 import type { DateTimes } from '@/modules/shows/helpers/form-times';
 import { peopleBody, type PeopleForm, peopleFrom, samePeople } from '@/modules/shows/helpers/people-form';
@@ -29,11 +29,18 @@ export const publishShow = (eventId: string, version?: string, which?: WhichDate
 export const createShow = (body: EventBody) => api<Setup>('POST', '/v1/events', body);
 /** Drafts only. What is left out goes back to its default, so the body is always whole. */
 export const changeShow = ({ id, version }: Pick<Setup, 'id' | 'version'>, body: EventBody, which?: WhichDates) => api<Setup>('PUT', partOf(id, '', which), { ...body, version });
+/** Drafts only. Answers what it was. One that is gone already is deleted, as it was asked: the first answer may have been lost. */
+export async function deleteShow(eventId: string): Promise<Setup | null> {
+  const before = await orNull(fetchSetup(eventId));
+  if (before) await orNull(api('DELETE', pathOf(eventId)));
+  return before;
+}
 /** Holds that were placed before can still be paid for. */
 export const closeSales = (eventId: string, which?: WhichDates) => api('POST', partOf(eventId, '/close', which));
 export const reopenSales = (eventId: string, which?: WhichDates) => api('POST', partOf(eventId, '/reopen', which));
 /** For good. Asked for twice, it is done once. */
 export const cancelShow = (eventId: string) => api('POST', `${pathOf(eventId)}/cancel`);
+/** Whom it concerns when an event is cancelled or moved, and how far its refunds are. */
 export const fetchCancellation = (eventId: string) => api<Cancellation>('GET', `${pathOf(eventId)}/cancellation`);
 /** All that the payment company has refused. Asked for twice, each is sent once. */
 export const retryRefunds = (eventId: string) => api('POST', `${pathOf(eventId)}/refunds/retry`);
@@ -66,6 +73,14 @@ export async function sayEnd(eventId: string, seen: Pick<Setup, 'startsAt' | 'en
   const now = await fetchSetup(eventId);
   if (now.startsAt !== seen.startsAt || now.endsAt !== seen.endsAt) throw changedMeanwhile();
   await api('PUT', partOf(eventId, '/end', which), { endsAt });
+}
+export type NewDate = Pick<Setup, 'startsAt' | 'doorsAt'> & { endsAt?: string };
+/** Of an event on sale. Everybody with a ticket is written to once, also when this is sent twice. */
+export async function moveShow(eventId: string, seen: Pick<Setup, 'startsAt' | 'endsAt'>, to: NewDate): Promise<void> {
+  const { startsAt, endsAt, version } = await fetchSetup(eventId);
+  // It may have been moved by a first try whose answer was lost, and then the same again is right
+  if (startsAt !== to.startsAt && (startsAt !== seen.startsAt || endsAt !== seen.endsAt)) throw changedMeanwhile();
+  await api('PUT', `${pathOf(eventId)}/date`, { ...to, version });
 }
 /** With the languages and terms as they are by now, because they are saved together. */
 export async function sayAllAges(eventId: string, which?: WhichDates): Promise<void> {

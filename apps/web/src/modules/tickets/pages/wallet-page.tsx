@@ -8,7 +8,7 @@ import { useWallet } from '@/modules/tickets/hooks/use-wallet';
 export function WalletPage({ storeSlug }: { storeSlug: string }) {
   const { tickets, error, reload } = useWallet(storeSlug);
   const [now] = useState(() => Date.now()); // only for how dates are written, so this device's clock will do
-  if (tickets) return <TicketsScreen storeSlug={storeSlug} tickets={tickets} now={now} />;
+  if (tickets) return <TicketsScreen storeSlug={storeSlug} tickets={tickets} now={now} onReturned={reload} />;
   return (
     <TicketsFrame>
       <Waiting what="your tickets" error={error} onRetry={reload} lead>

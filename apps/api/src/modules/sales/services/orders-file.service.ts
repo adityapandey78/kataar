@@ -14,7 +14,7 @@ import { type FoundOrder, orderRows, placedAt } from '@/modules/sales/services/o
 import { receiptsByCheckout } from '@/modules/sales/services/receipts.js';
 
 const PAGE = 1_000;
-const COLUMNS = ['Order', 'Sold at (India)', 'Status', 'Event', 'Event starts', 'Buyer', 'Email', 'Tickets', 'Currency', 'Total', 'Refunded', 'Fee', 'GST on fee', 'Yours', 'Payment company', 'Payment id'];
+const COLUMNS = ['Order', 'Sold at (India)', 'Status', 'Event', 'Event starts', 'Buyer', 'Email', 'Tickets', 'Currency', 'Total', 'Refunded', 'Fee', 'GST on fee', 'Yours', 'Payment company', 'Payment id', 'Paid at the box office'];
 const NO_MONEY = { refundedMinor: 0, feeMinor: 0, gstMinor: 0, yoursMinor: 0 };
 
 /** Orders as a file for a spreadsheet, with the buyers' names and addresses, so every download is written down. */
@@ -73,5 +73,6 @@ function lineOf(order: FoundOrder, { refundedMinor, feeMinor, gstMinor, yoursMin
     ...[order.totalMinor, refundedMinor, feeMinor, gstMinor, yoursMinor].map((minor) => inMajorUnits(minor, currency)),
     provider ?? '',
     providerPaymentId ?? '',
+    order.boxOffice?.paidBy ?? '',
   ]);
 }

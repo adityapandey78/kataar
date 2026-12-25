@@ -1,6 +1,7 @@
 # Phase 6.5 decisions: everyday tools
 
-Started 2026-12-25. What people need besides buying and selling. The buyers' half is built.
+Built 2026-12-25, after Phase 5.5 and before Phase 8. What people need besides buying and selling: first what a buyer misses (B1 to B13), then what an organizer does on an ordinary day (O1 to O10).
+Cancelling an event is the third everyday tool of organizers. It was built with series, and is D24 in `phase-5.5.md`.
 
 ## Buyers
 
@@ -187,4 +188,102 @@ In this order:
 4. **Worker,** and every old one is stopped before a new one starts. It needs the website: mails about orders link to `calendar.ics`, and "Tickets are back" to `/tickets/stop`. An old worker beside a new one does not know the mail `waiter.places_back`. It
    would take it out of the queue without sending it, and that person counts as told.
 
+When the organizers' half (migration 0039) goes out as well, the old workers are stopped before step 2, for the reason in O2.
+
 **Going back** is the same way round: the worker first, then the website, then the API. What still waits in `mail_queue` as `waiter.places_back` is then lost, as above.
+
+## Organizers
+
+| Tool | What it does | Where |
+|---|---|---|
+| Change the date | Moves an event that is on sale, tells every buyer once, and lets them give their tickets back | The event's page, "Date" |
+| Delete a draft | Takes away what was never on sale, also the first date of a series | The page of a draft |
+| Make a copy | Opens the form with everything but the day, performers and sponsors too | The event's page, and the list of events |
+| Box office | Sells for cash, UPI or card, or gives tickets away. Prints them, cancels them, and counts the till | Events, "Box office" |
+
+### O1. Changing the date of an event that is on sale
+- **Decision:** `PUT /v1/events/:id/date` takes a new start, and if wanted a new end and new doors. What is left out goes along by as much, and so does the end of sales. The opening of sales stays, because it was announced as a time of its own.
+  - **Who:** `catalog.write` and `order.refund` together, as for cancelling. From that moment every buyer can ask for money. So an event manager cannot do it alone (assumption, the owner may see it differently). An API key cannot, whatever its permissions (`event.move_needs_person`), as for cancelling (D24 in `phase-5.5.md`): one call writes to every buyer and opens a way for all of them to have their money back, and a key that has leaked must not be able to make it.
+  - **What cannot be moved:** a draft (it is changed like any draft), an event that has started, is cancelled or was stopped by Kataar, and a pass, which has no date of its own. A date of a series cannot be moved onto another date's start (`series.same_start`). Another venue is refused, because the body has no field for it.
+  - **An earlier start needs 24 hours' notice** (`event.moved_too_soon`). Whoever hears too late misses it, and the right to give the ticket back ends with the new start. A later start needs none, because an evening with rain begins two hours later.
+  - **Three moves in 24 hours** and no more (`event.moved_too_often`, which says when it is possible again), because each one writes to everybody. The same move sent again does not count.
+  - **What follows by itself:** the store, Explore, tickets with their entry codes, a payout that waits for the end, and the waiting room, whose rules are sent to the gate again. So do the hearts of buyers, whoever waits for places (their mail names the day that counts), and the calendar file. All of them read the event when they are asked.
+- **Every move is a row in `event_moves`:** the old start, and when it was moved. The ticket, the letter and the right to give back all come from it. So does the payout, from the old end, which the row keeps too. The other way was one column with the last old date. Then a second move would hide the first from somebody who bought between them.
+- **The money waits for the latest end that was ever said,** and then for the usual two days. Otherwise somebody could sell a festival of next month, move it to this week, be paid, and never hold it. So a move to an earlier day brings no payout forward, and neither does a festival that is made shorter.
+- **A pass follows its dates.** When a date moves beyond the first or the last day of a pass, the pass grows to it in the same transaction (`event.pass_followed`): until its end it shows a code and stands under what is coming, and after it the pass is paid out. It never gets shorter, since its money must not leave sooner either. Its buyers have no right to give the pass back for that. They can still come on every date, and hear of the one that moved. A move is refused when the pass cannot follow, because its sales would open after its first date or it would last more than a year (`series.pass_cannot_follow`).
+- **Passes are locked before dates, everywhere:** an order of a pass locks the pass, and then a date through the row of its mail. If a move, a cancellation or a stop took the date first, the two could wait for each other until the database ends one of them. While an order of the pass is being written, a move and the cancellation of a date wait for two seconds at most, and then answer `busy.retry`. Otherwise every buyer after them would wait as well.
+- **Nobody falls in between.** The move locks the event. A booking that is being written is waited for, and its buyer is told. Whoever held places before the move and pays after it is told too, since they chose the old date.
+- **Twice is once.** The same date sent again changes nothing. With an old `version` it is refused (`event.changed`).
+- **Limits:** a page that was opened before a move can still hold places after it. That buyer has read the old date, gets no mail about the move, and has no right to give the ticket back. The ticket and the mail about the order name the new date. A calendar entry that a buyer has saved does not move by itself. The letter says so and leads to the file, which takes the place of the old entry (B1). Whatever reminds buyers of an event has to read its date when it is due, not when it was asked for.
+
+### O2. Every buyer is told once for each change
+- **Decision:** one mail for each person and move, however many orders they have. It waits in `mail_queue`, written in the transaction of the move, and the worker sends it with the retries of every other mail. It names the old and the new date, what the ticket is still worth, and the way to the money.
+  - It is written when it goes out. After two moves in a row both mails name the day that counts now. Whoever has no ticket left by then gets none, and neither does anybody when the event is back at its old time. When Kataar has stopped the event since, the letter still names the new date. But it calls no ticket good, and asks them not to travel before they hear from us.
+- **Whoever has a pass for all dates hears of a date that is moved, and of one that is cancelled** (`holder.moved`, `holder.date_cancelled`). Their pass stays good for the others and nothing is paid back for one date, so both letters send them to the organizer. This closes what D24 in `phase-5.5.md` had left open.
+  - Somebody with a pass and a ticket for that date reads one letter: on a move the one about the ticket, which also speaks of the pass, and on a cancellation the one about their money.
+  - Whoever was still paying for a pass while one of its dates changed is told once they have it. The change waits for an order of the pass that is being written, for the moment that takes. So nobody falls between the two.
+- **Limit:** a worker that dies between the mail server's yes and taking the row out sends that one mail again after 15 minutes. No mail queue can rule that out. The other order would lose mails.
+- **Rolling out: every old worker is stopped before the new API starts,** and the new ones start last, after the website (section 7 above). What is to be sent waits meanwhile. A worker of the version before knows neither these mails nor addresses from the box office. It would take such a row for one that has nothing to tell, and delete it.
+- **Nobody moves an event, deletes the draft of a series or sells at the box office before the last old API process is gone.** An old one writes no mail for the holders of a pass when it cancels a date, nor for a buyer whose order it finishes after a move. It does not know `paidBy`, so a sale that was free counts as paid. And it locks the first date of a series, which locks nothing once that one is deleted. "Website after API" keeps people from it, since the buttons come with the website. It does not keep API keys from it: whoever sells with a key has to be told.
+
+### O3. A moved ticket can be given back with one press
+- **Decision:** for 7 days after the move, or until the event starts if that is sooner, a buyer gives the whole order back for all that they paid, booking fee included (`POST /v1/store/:store/bookings/:id/return`). The money goes the way of every refund, with the reason `buyer_request`, Kataar gives both of its fees back, and the places are on sale again at once. A free order has no money to send, and its places come back too.
+- **Alternatives:** asking the organizer, which is what we had, leaves a buyer without a right on the day it matters. Until the old start was the first idea. But an event that is moved from tomorrow to next month would leave them one day, and one that is moved to an earlier day would let them return a ticket after it was used. So the new start is the limit.
+- **Not what was paid to the organizer.** Somebody with an account can also pay at the box office. Kataar never had that money, so giving it back here would take the ticket and send nothing. It is refused (`return.paid_outside`), My tickets does not offer it, and the letter says whom to ask.
+- **Afterwards** they ask the organizer, whose address is in the letter.
+- **Limit:** the order is given back first, and its refund starts right after. If the server dies between the two, the money stays until the daily reconciliation at 3:30 in the morning finds a refund that nobody has started.
+- **Whole orders only,** like every refund here.
+
+### O4. A draft can be deleted, also the first date of a series
+- **Decision:** `DELETE /v1/events/:id`, for `catalog.write`. Only what was never on sale: anything else is refused (`event.was_on_sale`), and is closed or cancelled instead. Its prices, performers and sponsors go with it, a video and pictures that nothing else uses are let go, performers take their greetings and links along (D9 in `phase-5.5.md`), and its name stays in the activity (`event.deleted`).
+- **A series keeps the id of its first date,** also when that date is gone. So `events.series_id` has no foreign key any more. It is a name that dates share, and the drawn poster of all of them starts from it. What protects it is row security, and that it is only ever written from an event read under it. The other way, giving all dates the id of the next one, would have changed the poster of dates that are on sale, and every address of the series.
+- **The lock** of a series took its first row. Now it takes all rows of the series, in the order of their ids. That also holds for changes that were there before, such as cancelling two dates at once. A pass needs at least one date that is not cancelled (`series.pass_needs_a_date`).
+- **Undo** saves the same draft again from what was on the screen, with its video. Greetings do not come back, and the question before says so. It has a new id. It is offered only while the API would take it: for a single draft, since a date of a series would have to find its way back into it, and as long as both its start and the end of its sales are still to come.
+- **While a new version rolls out,** a server of the version before still locks the first row only. Two people who change the same series in those minutes can miss each other's limit of 60 dates.
+
+### O5. A copy is made in the form
+- **Decision:** `/dashboard/shows/new?from=<id>` opens the form filled in, without a day, and saves it with `POST /v1/events` like any new event. Words, type, poster, video, performers and sponsors with their pictures, rules, prices, fewer places than the venue has, times of day and switches come along. Sales, checks, stops and Kataar's decisions do not, because the form never had them.
+- **Why no route of its own:** nobody wants a copy that is already saved with the wrong day. It would also be a second place that has to know every field of an event.
+- **Of a date of a series** the copy is an event of its own. A pass cannot be copied. An event with prices in another currency than INR is refused, as in the form for drafts.
+
+### O6. The box office holds first, then takes the money
+- **Decision:** choose, "Hold", take the money, "Sell". The first press makes the places safe, with the holds that buyers get online. Nobody takes money for a seat that somebody online has just bought.
+  - With the keyboard alone a ticket is Enter, Enter. A number before it sells as many, and the arrow keys choose how it was paid. The way that was paid last stays chosen. Afterwards the keyboard is where the next sale begins.
+  - A key that is held down holds tickets, and never sells them. The money comes between the two, so the sale takes a press of its own.
+  - One ticket is chosen beforehand only when the event has one single section, and that is standing. Otherwise somebody would sell a place that nobody had asked for.
+- **It sells on after the start,** when online sales have ended (phase 4, D24), and before the opening. Closing sales closes it too.
+- **No fee, nothing in the ledger, no limit per person:** Kataar never sees this money. Buyers read prices with the booking fee everywhere else. The box office shows the organizer's price, which is what has to be in the till.
+- **A lost answer never sells twice.** A hold has an `Idempotency-Key` for each try. If the answer to "Sell" is lost, the tickets may be sold, and only the API knows. So the way of payment, the name and the address can no longer be changed, nothing can be let go, and the one button left is "Ask again". The API answers a repeated sale with the order as it was made, and the page shows the way of payment from there. So page and till never disagree.
+- **Limits:**
+  - After a reload the page has forgotten a hold that was not sold. Those places come back by themselves when its time runs out. After one in the moment of a lost answer, the sale is under Orders.
+  - The page needs a connection. Selling without one belongs to Phase 6 with the scanner.
+  - **Mails to typed addresses have no daily cap.** Hold, sell as free and cancel are 3 requests, 2 mails to any address, and the place is free again. At 1,200 requests a minute one key sends about 800 mails a minute. The sender chooses the event's name (160 characters), the venue and its address, and a web address fits into them. A cap has to count mails (sale, cancellation, each move) and not sales. It is a question for the owner.
+  - An address that the mail server turns away for now is tried four times, and the confirmations of every store wait for about 3.5 seconds meanwhile.
+  - Names and addresses that were typed at the box office stay in `bookings`, and nothing deletes them yet. The mails do not say what to do for whoever never bought anything.
+
+### O7. How it was paid, and the till
+- **Decision:** `bookings.paid_by` is cash, UPI, card or free. It is empty for programs that do not say. The first answer counts: a sale that is sent again changes nothing about it. "Free" makes the order cost nothing, so that no report counts money that nobody took.
+- **The till** (`GET /v1/reports/till`, for `order.read`) adds up one day in India by way to pay and currency. Money that is given back counts on the day it was given, not on the day of the sale: that is when it leaves the drawer. What an organizer owes for a cancelled event is not in it, since nobody stood at the till for that. What was given back before the event was cancelled stays in it. It is read over the connections for reports, so that it never keeps a sale waiting. With 200,000 bookings of one organization it takes 30 ms without an index of its own.
+- **Not built:** an opening balance, one till for each person, and closing a till. The first organizer with two tills will say what is missing.
+
+### O8. A buyer at the door has no account
+- **Decision:** a name and an address can be left, and neither has to be (`bookings.buyer_name`, `bookings.buyer_email`). The address gets the ticket, and later a new date, a stop and a cancellation, once for each address and change. No account is made for it, because nobody has shown that it is theirs. So these mails have no link to My tickets, and they send people to the organizer for their money.
+- **Whoever leaves no address hears nothing from us.** The question before an event is moved or cancelled counts only those we can write to, and the first one says so, whenever somebody has bought at the box office.
+- **Nobody types over an account.** When an organizer confirms what a buyer holds in the store, the typed name and address are left out.
+- **Limits:** whoever has an account and also left an address gets a mail for each. A wrong address gets somebody else's ticket number. Nothing caps the mails (O6).
+
+### O9. Taking back what was not paid through Kataar
+- **Decision:** `POST /v1/orders/:id/cancel` frees the places and stops the tickets. For a sale at the box office it takes `sale.operate`: whoever may sell may correct a mistake while the person still stands there. A free ticket in a buyer's own account takes `order.refund`.
+- **What was paid through Kataar** has to go back through it, and is refused here (`order.paid_through_kataar`). Otherwise tickets could be taken without the money going back.
+- **The money** is given back by hand, and the question before it says how much.
+- **In the activity** it is `booking.taken_back`, with the amount and the way it was paid: nothing else says who has to answer for that money. `booking.cancelled` stands for an order that went back because its event was cancelled (D24 in `phase-5.5.md`).
+
+### O10. Paper carries a number and no code
+- **Decision:** a printed ticket and the mail name the event, the place and the order number, and no entry code. Our codes change every 30 seconds, so that a photo of one is worth nothing. A code that stands still on paper would open the door for every copy of it. There is no scanner yet, so today the number is looked up under Orders.
+- **Limit:** the number, 8 characters, is all that paper and mail carry. Whoever reads it on somebody's ticket can say it at the door first. That stays so until there is a scanner.
+- **To decide in Phase 6,** together with the scanner: a code on paper that works once, or a list at the door.
+
+### Not checked, and open
+- No real printer, neither a roll nor a sheet. A test looks at the page as a browser prints it: the tickets are on it and nothing else.
+- No real mail server and no real payment company, as in every phase so far.
+- **For the owner:** a daily cap on mails to typed addresses (O6); whether an event manager may move a date without `order.refund`; whether 7 days are right.

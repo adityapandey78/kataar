@@ -279,7 +279,22 @@ describe('worker: outbox to Kafka to email', () => {
     expect(mail.to(email)).toEqual([]);
   });
 
-  it('publishes box office sales but writes to nobody', async () => {
+  it('sends a ticket from the box office to the address that was left there, and says where the money is when it is cancelled', async () => {
+    const at = uniqueEmail('door');
+    const hold = await driver.heldSeats(await driver.theatre());
+    await organizer.api('POST', `/v1/holds/${hold.id}/confirm`, { paidBy: 'cash', buyerEmail: at });
+    const { reference } = (await organizer.api('GET', `/v1/orders/${hold.id}`)).json<{ reference: string }>();
+    expect((await organizer.api('POST', `/v1/orders/${hold.id}/cancel`)).statusCode).toBe(204);
+    await eventually(() => mail.to(at).length === 2);
+    await drained();
+    expect(mail.to(at)).toEqual(['Your tickets for Opening Night', 'Your order for Opening Night is cancelled']);
+    const [ticket, cancelled] = mail.sent.filter(({ to }) => to === at).map(({ text }) => text);
+    expect(ticket).toContain(`Your order number: ${reference}`);
+    expect(ticket).toContain('Stalls, row A, seat 1');
+    expect(cancelled).toContain('You paid');
+  });
+
+  it('publishes box office sales without an address but writes to nobody', async () => {
     const attemptsBefore = mail.attempts;
     const hold = await driver.heldSeats(await driver.theatre());
     const booking = (await organizer.api('POST', `/v1/holds/${hold.id}/confirm`)).json<{ id: string }>();

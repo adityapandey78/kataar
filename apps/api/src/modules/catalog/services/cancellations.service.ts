@@ -3,9 +3,11 @@ import { eq, sql } from 'drizzle-orm';
 import type { EventSetup } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { waitBriefly } from '@/common/db/lock-wait.js';
 import { events } from '@/common/db/schema/index.js';
-import { besideIn } from '@/common/db/series-beside.js';
+import { besideIn, passesFor } from '@/common/db/series-beside.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { queueMailToHolders } from '@/common/mail/queue-mail.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { assertNotOver, assertPublished } from '@/modules/catalog/domain/event-rules.js';
@@ -36,8 +38,8 @@ export class CancellationsService {
     assertCan(principal, 'order.refund');
     const { orgId } = principal;
     const setup = await this.tenantDb.withTenant(orgId, async (tx) => {
-      // The series too: of two people who cancel its last two dates, the second has to see what the first did. No buyer waits for this, and
-      // it waits for no buyer: a booking that is being written right now is found by the refunds, which do wait for it
+      // The series too: of two people who cancel its last two dates, the second has to see what the first did. It does not wait for the
+      // buyers of this event: a booking that is being written right now is found by the refunds, which do wait for it
       const { event } = await this.setups.lock(tx, eventId);
       if (event.cancelledAt === null) {
         const now = this.clock.now();
@@ -49,6 +51,11 @@ export class CancellationsService {
         const statusBeforeStop = sql`case when ${events.statusBeforeStop} is not null then 'closed'::event_status end`;
         await tx.update(events).set({ status: 'closed', cancelledAt: now, statusBeforeStop }).where(eq(events.id, eventId));
         await this.setups.record(tx, principal, 'event.cancelled', eventId);
+        if (!event.isPass) {
+          // It does wait for orders of a pass for all dates, since nobody else tells their buyers. Whoever has a ticket for this date hears of it with their money
+          await waitBriefly(tx);
+          await queueMailToHolders(tx, now, { kind: 'holder.date_cancelled', orgId, eventId, buyersOf: await passesFor(tx, event) });
+        }
       }
       return this.setups.find(tx, eventId);
     });

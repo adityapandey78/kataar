@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { announceDone } from '@/common/helpers/operation';
 import { allToasts, forgetToasts, type Message, type Toast } from '@/common/helpers/toast';
 import { ApiError, NoAnswer } from '@/common/services/api';
-import { mapTakenAway, onSale, samePrice, sectionRemoved } from '@/modules/shows/helpers/says';
+import type { Setup } from '@/modules/shows/services/shows-api';
+import { draftDeleted, mapTakenAway, onSale, samePrice, sectionRemoved } from '@/modules/shows/helpers/says';
 
 const press = ({ way }: Message | Toast) => (way!.go as (slip: Toast) => void)(allToasts()[0]!);
 const said = () => allToasts().map(({ tone, words }) => ({ tone, words }));
@@ -56,5 +57,32 @@ it('says of an event on sale whether buyers can buy yet', () => {
   expect(onSale('Midnight Qawwali', 'Fri 2 Jan, 12 noon').done).toMatchObject({
     words: 'Buyers can see it: Midnight Qawwali',
     spoken: 'Buyers can see Midnight Qawwali. Sales open by themselves on Fri 2 Jan, 12 noon.',
+  });
+});
+
+describe('a draft that was deleted', () => {
+  const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const draft = { id: 'e', seriesId: null, startsAt: inHours(24), salesEndAt: inHours(20) } as Setup;
+  const say = (before: Setup | null, putBack = vi.fn<(before: Setup) => Promise<{ id: string }>>(() => Promise.resolve({ id: 'new' }))) => {
+    announceDone({}, draftDeleted('Monsoon', putBack), before);
+    return putBack;
+  };
+
+  it('can be made again as it was, and leads there', async () => {
+    const putBack = say(draft);
+    press(allToasts()[0]!);
+    await vi.waitFor(() => expect(allToasts()).toMatchObject([{ tone: 'done', words: 'It is back: Monsoon', way: { go: '/dashboard/shows/new' } }]));
+    expect(putBack).toHaveBeenCalledExactlyOnceWith(draft);
+  });
+
+  it.each([
+    ['one date of a series', { ...draft, seriesId: 's' }],
+    ['one whose time has passed', { ...draft, startsAt: inHours(-1), salesEndAt: null }],
+    ['one that is still to come, but was sold only until an hour ago', { ...draft, salesEndAt: inHours(-1) }],
+    ['one that was gone already', null],
+  ])('offers nothing it cannot do: %s', (_, before) => {
+    say(before);
+    expect(allToasts()).toMatchObject([{ words: 'Deleted: Monsoon' }]);
+    expect(allToasts()[0]!.way).toBeUndefined();
   });
 });

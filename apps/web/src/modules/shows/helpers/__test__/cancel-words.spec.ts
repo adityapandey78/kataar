@@ -23,14 +23,16 @@ describe('the question before an event is cancelled', () => {
   it('promises no money that nobody has paid', () => {
     const free = { total: 0, refunded: 0, underway: 0, refused: 0 };
     expect(askToCancel(show, about({ refunds: free })).body).toBe('42 people get an email now. This cannot be undone.');
-    expect(askToCancel(show, about({ people: 0, refunds: free })).body).toBe('Nobody has a ticket with an account yet. This cannot be undone.');
+    expect(askToCancel(show, about({ people: 0, refunds: free })).body).toBe('Nobody whom we can write to has a ticket. This cannot be undone.');
   });
 
   it('says what it leaves to the organizer: box office sales and passes', () => {
     const { body } = askToCancel(date, about({ passHolders: 3, outside: { count: 2, totalMinor: 180_000, currency: 'INR', orders: [] } }));
+    // Whoever left an address at the box office gets the email, and no money from us
+    expect(body).toContain('42 people get an email now. Whoever paid through Kataar gets all of it back.');
     expect(body).toContain('₹1,800 of 2 orders was not paid through Kataar, so you give that back yourself.');
-    expect(body).toContain('3 people with a pass for all dates keep it and get nothing back for this date. We do not write to them, so tell them yourself.');
-    expect(askToCancel(date, about({ passHolders: 1 })).body).toContain('1 person with a pass for all dates keeps it and gets nothing back for this date. We do not write to them, so tell them yourself.');
+    expect(body).toContain('3 people with a pass for all dates keep it and get nothing back for this date. We tell them by email too.');
+    expect(askToCancel(date, about({ passHolders: 1 })).body).toContain('1 person with a pass for all dates keeps it and gets nothing back for this date. We tell them by email too.');
   });
 
   it('treats the pass of a series as an event of its own', () => {

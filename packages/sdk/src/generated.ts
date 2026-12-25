@@ -10,12 +10,20 @@ export interface Booking {
   totalMinor: number;
   /** ISO 4217, such as INR. */
   currency: string;
+  /** Null: you did not say. */
+  paidBy: 'cash' | 'upi' | 'card' | 'free' | null;
   createdAt: string;
   seatIds: string[];
   generalAdmission: {
     sectionId: string;
     quantity: number;
   }[];
+}
+
+export interface BoxOfficeSale {
+  paidBy?: 'cash' | 'upi' | 'card' | 'free' | null;
+  buyerName?: string | null;
+  buyerEmail?: string | null;
 }
 
 export interface ChangedEvent {
@@ -181,7 +189,7 @@ export interface Checkout {
   expiresAt: string;
   refunds: {
     id: string;
-    reason: 'late_payment' | 'duplicate_payment' | 'organizer_request';
+    reason: 'late_payment' | 'duplicate_payment' | 'organizer_request' | 'buyer_request';
     status: 'pending' | 'succeeded' | 'failed';
     /** In the currency's smallest unit, such as paise. */
     amountMinor: number;
@@ -559,10 +567,14 @@ export interface Order {
     timezone: string;
     cancelled: boolean;
   };
-  /** Null when you placed it yourself. */
+  /** Null when nobody asked at the box office. */
   buyer: {
     name: string;
-    email: string;
+    email: string | null;
+  } | null;
+  /** Set when you sold it yourself, and not the store. */
+  boxOffice: {
+    paidBy: 'cash' | 'upi' | 'card' | 'free' | null;
   } | null;
   tickets: number;
   /** In the currency's smallest unit, such as paise. */
@@ -598,7 +610,7 @@ export interface Order {
   } | null;
   refunds: {
     id: string;
-    reason: 'late_payment' | 'duplicate_payment' | 'organizer_request';
+    reason: 'late_payment' | 'duplicate_payment' | 'organizer_request' | 'buyer_request';
     status: 'pending' | 'succeeded' | 'failed';
     /** In the currency's smallest unit, such as paise. */
     amountMinor: number;
@@ -626,10 +638,14 @@ export interface OrderRow {
     timezone: string;
     cancelled: boolean;
   };
-  /** Null when you placed it yourself. */
+  /** Null when nobody asked at the box office. */
   buyer: {
     name: string;
-    email: string;
+    email: string | null;
+  } | null;
+  /** Set when you sold it yourself, and not the store. */
+  boxOffice: {
+    paidBy: 'cash' | 'upi' | 'card' | 'free' | null;
   } | null;
   tickets: number;
   /** In the currency's smallest unit, such as paise. */
@@ -814,6 +830,23 @@ export interface ShownVideo {
   stillUrl: string;
   /** What is said in it. Null: nobody wrote it down. */
   words: string | null;
+}
+
+export interface Till {
+  day: string;
+  ways: {
+    /** Null: nobody said. */
+    paidBy: 'cash' | 'upi' | 'card' | 'free' | null;
+    /** ISO 4217, such as INR. */
+    currency: string;
+    /** Sold that day, whatever has become of them. */
+    orders: number;
+    tickets: number;
+    /** In the currency's smallest unit, such as paise. */
+    soldMinor: number;
+    /** Given back that day, also for older orders. */
+    returnedMinor: number;
+  }[];
 }
 
 export interface Venue {
@@ -1076,6 +1109,14 @@ class Events {
     dates?: 'coming';
   } = {}, options?: RequestOptions): Promise<Event> {
     return this.#client.request('PUT', `/v1/events/${part(id)}`, { body, query, ...options });
+  }
+
+  /**
+   * Delete a draft.
+   * For good, and only what was never on sale. Of a series, this date alone.
+   */
+  delete(id: string, options?: RequestOptions): Promise<void> {
+    return this.#client.request('DELETE', `/v1/events/${part(id)}`, { ...options });
   }
 
   /**
@@ -1597,10 +1638,10 @@ class Holds {
 
   /**
    * Sell a hold outside of Kataar.
-   * For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead.
+   * For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead. Sent again, it sells nothing twice and answers the order as it was made.
    */
-  confirm(id: string, options?: RequestOptions): Promise<Booking> {
-    return this.#client.request('POST', `/v1/holds/${part(id)}/confirm`, { ...options });
+  confirm(id: string, body?: BoxOfficeSale, options?: RequestOptions): Promise<Booking> {
+    return this.#client.request('POST', `/v1/holds/${part(id)}/confirm`, { body, ...options });
   }
 
   /** Give a hold back. */
@@ -1673,6 +1714,14 @@ class Orders {
     nextCursor: string | null;
   }> {
     return this.#client.request('GET', `/v1/orders`, { query, ...options });
+  }
+
+  /**
+   * Cancel an order that was not paid through Kataar.
+   * A sale at the box office, or free tickets. Its places are on sale again, and you give the money back yourself. An order paid through Kataar is refunded instead.
+   */
+  cancel(id: string, options?: RequestOptions): Promise<void> {
+    return this.#client.request('POST', `/v1/orders/${part(id)}/cancel`, { ...options });
   }
 
   /** Read one order with its buyer and tickets. */
@@ -1753,6 +1802,15 @@ class Reports {
     eventId?: string;
   }, options?: RequestOptions): Promise<SalesReport> {
     return this.#client.request('GET', `/v1/reports/sales`, { query, ...options });
+  }
+
+  /** What was sold at the box office on one day, by the way it was paid. */
+  till(query: {
+    /** In India. Left out: today. */
+    day?: string;
+    eventId?: string;
+  } = {}, options?: RequestOptions): Promise<Till> {
+    return this.#client.request('GET', `/v1/reports/till`, { query, ...options });
   }
 
   /** Every order of a period as CSV. */

@@ -13,15 +13,18 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertNotCancelled } from '@/modules/catalog/domain/event-rules.js';
-import { assertIsDate } from '@/modules/catalog/domain/series.js';
+import { assertDatesFit, assertIsDate } from '@/modules/catalog/domain/series.js';
 
 export type EventAction = Extract<AuditAction, `event.${string}`>;
 /** 'coming': also for every other date of its series that is still to come. A pass is no date, and what is cancelled does not come. */
 export type WhichDates = 'coming' | undefined;
 
-/** Whoever changes a series waits here for the one before. In a statement of its own, so that the next one also sees the dates which that one added. */
+/**
+ * Whoever changes a series waits here for the one before. In a statement of its own, so that the next one also sees the dates which that one
+ * added. All of its rows, in the order of their ids: the first date, which it is named after, may have been deleted as a draft.
+ */
 export async function lockSeries(tx: Tx, seriesId: string): Promise<void> {
-  await tx.select({ id: events.id }).from(events).where(eq(events.id, seriesId)).for('no key update');
+  await tx.select({ id: events.id }).from(events).where(eq(events.seriesId, seriesId)).orderBy(events.id).for('no key update');
 }
 
 /** Events as their organizers set them up: read, locked and changed, one or all dates of a series together. */
@@ -51,7 +54,7 @@ export class SetupsService {
 
   /**
    * Locks an event, so that of two people changing or publishing it one waits and then sees what the other did. Not its key: buyers go on
-   * holding tickets. Of a series the first date is locked before the others: what its dates may be together is checked against all of them.
+   * holding tickets. Of a series all rows are locked before that: what its dates may be together is checked against all of them.
    */
   async lock(tx: Tx, eventId: string, which?: WhichDates): Promise<{ event: EventSetup; others: EventSetup[] }> {
     const [found] = await tx.select({ seriesId: events.seriesId, isPass: events.isPass }).from(events).where(eq(events.id, eventId));
@@ -61,8 +64,17 @@ export class SetupsService {
     if (which === 'coming') assertIsDate(found);
     const others = which === undefined || seriesId === null ? undefined : and(eq(events.seriesId, seriesId), eq(events.isPass, false), isNull(events.cancelledAt), gt(events.startsAt, this.clock.now()));
     const locked = await tx.select({ id: events.id }).from(events).where(or(eq(events.id, eventId), others)).orderBy(events.id).for('no key update');
+    // Deleted by whoever we waited for
+    if (!locked.some(({ id }) => id === eventId)) throw new NotFoundException('Event not found');
     const setups = await this.findAll(tx, locked.map(({ id }) => id));
     return { event: setups.find(({ id }) => id === eventId)!, others: setups.filter(({ id }) => id !== eventId) };
+  }
+
+  /** Of all dates of a series together. Asked once everything is written, and with the series locked. */
+  async checkDates(tx: Tx, seriesId: string | null): Promise<void> {
+    if (seriesId === null) return;
+    const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), isNull(events.cancelledAt), gt(events.startsAt, this.clock.now())));
+    assertDatesFit(coming.map(({ startsAt }) => startsAt));
   }
 
   record(tx: Tx, principal: Principal, action: EventAction, id: string, metadata?: Record<string, unknown>): Promise<void> {

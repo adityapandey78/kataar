@@ -505,6 +505,10 @@ describe('an event that its organizer cancels (e2e)', () => {
 
       expect((await cancel(two.event.id)).body.cancelledAt).not.toBeNull();
       expect((await refunded(two.event.id)).refunds).toMatchObject({ total: 1, refunded: 1 });
+      // Whoever may come on every date hears of it, and once
+      await cancel(two.event.id);
+      const { user } = (await withPass!.buyer.request('GET', '/v1/auth/get-session')).json<{ user: { id: string } }>();
+      expect(await ownerQuery("select user_id from mail_queue where event_id = $1 and kind = 'holder.date_cancelled'", [two.event.id])).toEqual([{ user_id: user.id }]);
       expect(refundsAtProvider(onTwo!)).toEqual([[PAID]]);
       expect([refundsAtProvider(onThree!), refundsAtProvider(withPass!)]).toEqual([[[]], [[]]]);
       expect(await Promise.all([one.event.id, three.event.id, pass.id].map(standing))).toEqual([1, 1, 1]);

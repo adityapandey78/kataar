@@ -25,7 +25,7 @@ interface Operation {
   summary: string;
   description?: string;
   parameters: Parameter[];
-  requestBody?: { content: Record<string, { schema: Schema }> };
+  requestBody?: { required: boolean; content: Record<string, { schema: Schema }> };
   responses: Record<string, { content?: Record<string, { schema: Schema }> }>;
 }
 interface Document {
@@ -75,7 +75,7 @@ function methodOf(path: string, verb: string, { operationId, summary, descriptio
   const inQuery = parameters.filter((parameter) => parameter.in === 'query');
   const body = requestBody?.content['application/json']?.schema;
   const takes = inPath.map(({ name }) => `${name}: string`);
-  if (body) takes.push(`body: ${typeOf(body, '  ')}`);
+  if (body) takes.push(`body${requestBody?.required ? '' : '?'}: ${typeOf(body, '  ')}`);
   if (inQuery.length > 0) {
     const query: Schema = {
       properties: Object.fromEntries(inQuery.map(({ name, schema, description: about }) => [name, { ...schema, ...(about && { description: about }) }])),

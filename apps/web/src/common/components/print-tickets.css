@@ -1,0 +1,47 @@
+/* Tickets on paper, from any printer: narrow rolls and whole sheets. On the screen there is nothing of them. */
+.paper-tickets {
+  display: none;
+}
+
+@media print {
+  html,
+  body:has(> .paper-tickets) {
+    background: none;
+  }
+  body:has(> .paper-tickets) > :not(.paper-tickets) {
+    display: none !important;
+  }
+  .paper-tickets {
+    display: block;
+    max-width: 90mm;
+    color: var(--color-canvas);
+    font-size: 11pt;
+    line-height: 1.35;
+  }
+  .paper-ticket {
+    break-inside: avoid;
+    padding-block: 5mm;
+    border-bottom: 0.4mm dashed;
+  }
+  .paper-ticket h2 {
+    font-size: 17pt;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-block: 1.5mm;
+  }
+  .paper-ticket .paper-place {
+    margin-block: 3mm;
+    font-size: 14pt;
+    font-weight: 800;
+  }
+  .paper-ticket p:has(> span) {
+    display: flex;
+    justify-content: space-between;
+  }
+  .paper-ticket .paper-number {
+    margin-top: 2mm;
+    font-size: 20pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+}

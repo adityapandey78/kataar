@@ -3,10 +3,11 @@ import { Code } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { placeOf, sectionOf, stockStyle } from '@/common/components/ticket';
 import { eventDays } from '@/common/helpers/event-days';
+import { MovedNotice } from '@/modules/tickets/components/moved-notice';
 import type { Ticket } from '@/modules/tickets/types';
 
 /** All of a person's tickets for one show. `storeName` where shows of several stores stand together. */
-export function EventTickets({ storeSlug, storeName, tickets, now, gone = false, as: Heading = 'h2' }: { storeSlug: string; storeName?: string; tickets: Ticket[]; now: number; gone?: boolean; as?: 'h2' | 'h3' }) {
+export function EventTickets({ storeSlug, storeName, tickets, now, gone = false, as: Heading = 'h2', onReturned }: { storeSlug: string; storeName?: string; tickets: Ticket[]; now: number; gone?: boolean; as?: 'h2' | 'h3'; onReturned(): Promise<unknown> }) {
   const { event } = tickets[0]!;
   return (
     <section>
@@ -17,6 +18,11 @@ export function EventTickets({ storeSlug, storeName, tickets, now, gone = false,
         {event.venue}
         {storeName && `, sold by ${storeName}`}
       </p>
+      {!gone && (
+        <div className="mb-5 empty:hidden">
+          <MovedNotice {...{ storeSlug, tickets, now, onReturned }} />
+        </div>
+      )}
       <Stubs storeSlug={storeSlug} tickets={tickets} gone={gone} />
     </section>
   );

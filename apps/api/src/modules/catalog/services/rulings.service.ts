@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, isNotNull, or } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, or } from 'drizzle-orm';
 import { type AuditAction, cityNamed, endOf, type EventType } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -158,15 +158,16 @@ export class RulingsService {
     const { orgId, seriesId } = found;
     return this.tenantDb.withTenant(orgId, async (tx) => {
       if (seriesId !== null) await lockSeries(tx, seriesId);
-      // Also waits for the bookings that are being written, so that a stop finds everybody who has tickets
-      const theirs = await tx.select().from(events).where(seriesId === null ? eq(events.id, eventId) : eq(events.seriesId, seriesId)).orderBy(events.id).for('update');
+      // Also waits for the bookings that are being written, so that a stop finds everybody who has tickets. Passes first (`passesFor`)
+      const theirs = await tx.select().from(events).where(seriesId === null ? eq(events.id, eventId) : eq(events.seriesId, seriesId)).orderBy(desc(events.isPass), events.id).for('update');
       const isNamedOff = theirs.some(({ id, cancelledAt }) => id === eventId && cancelledAt !== null);
       const news: { kind: OwnersMailKind; orgId: string; eventId: string }[] = [];
       for (const event of theirs) {
         const kind = await decide(tx, event);
         if (kind && event.cancelledAt === null) news.push({ kind, orgId: event.orgId, eventId: event.id });
       }
-      const told = isNamedOff ? news[0] : news.find((one) => one.eventId === eventId);
+      // The last is a date, unless only passes are left
+      const told = isNamedOff ? news.at(-1) : news.find((one) => one.eventId === eventId);
       if (told) await queueMail(tx, this.clock.now(), told);
       return theirs;
     });

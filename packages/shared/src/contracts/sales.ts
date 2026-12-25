@@ -1,4 +1,5 @@
 import type { Language } from '../constants/languages.ts';
+import type { PaidBy } from '../constants/box-office.ts';
 import type { RefundReason, RefundStatus } from '../constants/checkout.ts';
 import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
@@ -112,7 +113,7 @@ export interface ShowSales extends EventPeople, Visit {
 export interface EventCancellation {
   /** Null: it is not cancelled. */
   cancelledAt: Date | null;
-  /** Everybody with an account who has tickets that still stand. */
+  /** Everybody who has tickets that still stand and whom we can write to: with an account, or with an address left at the box office. */
   people: number;
   /** Those with a pass for the whole series, when this is one date of it. Cancelling the date refunds none of them. */
   passHolders: number;
@@ -139,8 +140,10 @@ export interface OrderRow {
   refundRefused: boolean;
   createdAt: Date;
   event: { id: string; name: string; startsAt: Date; timezone: string; /** Called off. */ cancelled: boolean };
-  /** Null when the organizer placed it (box office, API). */
-  buyer: { name: string; email: string } | null;
+  /** Null when nobody asked at the box office. A name can be empty, and there an address can be missing. */
+  buyer: { name: string; email: string | null } | null;
+  /** Sold by the organizer, and not in the store. `paidBy` is null when nobody said how. */
+  boxOffice: { paidBy: PaidBy | null } | null;
   tickets: number;
   /** The tickets, at the organizer's prices. */
   totalMinor: number;
@@ -181,4 +184,20 @@ export interface MoneyView {
     outsideMinor: number;
   })[];
   shows: (Receipt & { event: { id: string; name: string; startsAt: Date; timezone: string } })[];
+}
+
+/** What was sold at the box office on a day in India, for whoever counts the till. */
+export interface TillView {
+  day: string;
+  /** One for each way to pay and currency. */
+  ways: {
+    paidBy: PaidBy | null;
+    currency: string;
+    /** Sold that day, whatever has become of them. */
+    orders: number;
+    tickets: number;
+    soldMinor: number;
+    /** Given back that day, also for older orders. What a cancelled event owes its buyers is not in it. */
+    returnedMinor: number;
+  }[];
 }

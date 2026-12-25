@@ -1,9 +1,10 @@
 'use client';
+import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { type ListingPoint, PAYOUT_CURRENCY, type RoomFigures, salesEndOf, WAITING_STEP } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
-import { Edit, Open, People } from '@/common/components/icons';
+import { Copy, Edit, Open, People, Ticket, Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Missing } from '@/common/components/missing';
 import { NoOrdersYet, OrderRows, OrderRowsBlank } from '@/common/components/order-rows';
@@ -30,6 +31,7 @@ import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/servi
 import { DatesPanel } from '@/modules/shows/components/dates-panel';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { CancelEvent, RefundsUnderway } from '@/modules/shows/components/cancel-event';
+import { DatePanel } from '@/modules/shows/components/date-panel';
 import { ExplorePanel } from '@/modules/shows/components/explore-panel';
 import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
 import { ListingCheck, type Way } from '@/modules/shows/components/listing-check';
@@ -46,15 +48,15 @@ import { ShowVideos } from '@/modules/shows/pages/show-videos';
 import { VisitPanel } from '@/modules/shows/components/visit-panel';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
-import { limitWords } from '@/modules/shows/helpers/event-form';
+import { limitWords, sameAgain } from '@/modules/shows/helpers/event-form';
 import { cardOfSales } from '@/modules/shows/helpers/listing-card';
 import { endAt, listingOfSales } from '@/modules/shows/helpers/listing-check';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
-import { endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
+import { draftDeleted, endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, fetchDates, fetchFairness, fetchPlace, fetchRoom, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, createShow, deleteShow, fetchCancellation, fetchDates, fetchFairness, fetchPlace, fetchRoom, moveShow, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
@@ -110,6 +112,8 @@ export function ShowPage({ eventId }: { eventId: string }) {
   const mayChange = can('catalog.write') && state !== 'cancelled';
   // Sales can go on until the end, so an event on sale may have begun days ago
   const hasBegun = Date.parse(show.startsAt) <= Date.parse(sales.now);
+  // From then on buyers can ask for their money, so it takes who may give it back
+  const mayMove = selling && !hasBegun && !show.isPass && show.cancelledAt === null && show.stoppedBecause === null && can('catalog.write') && can('order.refund');
   const listing = listingOfSales(sales);
   /** A draft is changed in its form, and an event on sale in the panels below. */
   const wayTo = (point: ListingPoint): Way => {
@@ -172,6 +176,17 @@ export function ShowPage({ eventId }: { eventId: string }) {
         <div className="grid min-w-0 gap-14">
           {state === 'cancelled' && <RefundsUnderway eventId={show.id} />}
           {selling && <AtTheDoor sales={sales} change={which.ask} onChanged={reloadAll} />}
+          {mayMove && (
+            <DatePanel
+              name={show.name}
+              times={{ ...show, doorsAt: sales.doorsAt, endIsGuess: sales.endIsGuess }}
+              timezone={show.venue.timezone}
+              now={Date.parse(sales.now)}
+              hourCycle={account.preferences.hourCycle}
+              onAsk={() => fetchCancellation(show.id)}
+              onMove={(to) => moveShow(show.id, show, to).finally(reloadAll)}
+            />
+          )}
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
             {(sales.waiting > 0 || (selling && show.available === 0)) && <p className="mt-4 text-mute">{sales.waiting > 0 ? `At least ${formatCount(sales.waiting)}` : `Fewer than ${WAITING_STEP}`} people wait for places.</p>}
@@ -291,7 +306,7 @@ function Said({ sales: { show, now, money } }: { sales: Sales }) {
 }
 
 function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: ReactNode; action: ReactNode }) {
-  const { active } = useAccount();
+  const { active, can } = useAccount();
   const path = `/${active.slug}/events/${show.id}`;
   return (
     <div>
@@ -312,6 +327,18 @@ function Heading({ sales: { show, now }, live, action }: { sales: Sales; live: R
               Copy link
             </CopyButton>
           </>
+        )}
+        {can('sale.operate') && show.status === 'on_sale' && (
+          <ActionLink href={`/dashboard/shows/${show.id}/box-office`}>
+            <Ticket />
+            Sell at the door
+          </ActionLink>
+        )}
+        {can('catalog.write') && !show.isPass && (
+          <ActionLink href={`/dashboard/shows/new?from=${show.id}`}>
+            <Copy />
+            Make a copy
+          </ActionLink>
         )}
         {action}
       </div>
@@ -375,6 +402,7 @@ function Room({ data: figures, error, reload, opensAt, now }: ReturnType<typeof 
 /** `drafts`: so many go on sale together. */
 function Draft({ sales: { show, now }, drafts, onPublished }: { sales: Sales; drafts: number; onPublished(): Promise<void> }) {
   const { can } = useAccount();
+  const router = useRouter();
   const { salesOpenAt } = show;
   const { timezone } = show.venue;
   const opensAt = salesOpenAt && Date.parse(now) < Date.parse(salesOpenAt) ? salesOpenAt : null;
@@ -398,6 +426,19 @@ function Draft({ sales: { show, now }, drafts, onPublished }: { sales: Sales; dr
             <Edit />
             Change
           </ActionLink>
+          <ConfirmButton
+            icon={<Trash />}
+            label={`Delete ${show.name}`}
+            title={`Delete ${show.name}?`}
+            body={show.seriesId === null ? 'Buyers have never seen it. Its words and prices go with it, and so do greetings of its performers, which Undo does not bring back.' : 'Only this date goes. Buyers have never seen it, and the other dates stay as they are. This cannot be undone.'}
+            keep="Keep it"
+            danger
+            onConfirm={() => deleteShow(show.id)}
+            leave={() => router.replace('/dashboard/shows?when=draft')}
+            says={draftDeleted(show.name, (before) => createShow(sameAgain(before)))}
+          >
+            Delete
+          </ConfirmButton>
         </div>
       )}
     </section>

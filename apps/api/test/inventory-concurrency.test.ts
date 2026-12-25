@@ -94,8 +94,9 @@ describe('inventory under concurrent buyers', () => {
 
     const responses = await Promise.all(Array.from({ length: 20 }, () => organizer.api('POST', `/v1/holds/${holdId}/confirm`)));
 
-    expect(responses.filter((res) => res.statusCode === 200)).toHaveLength(1);
-    expect(responses.filter((res) => res.statusCode === 409)).toHaveLength(19);
+    expect(responses.map((res) => res.statusCode)).toEqual(Array.from({ length: 20 }, () => 200));
+    // All of them hear of the one booking that there is
+    expect(new Set(responses.map((res) => res.json<{ id: string }>().id)).size).toBe(1);
     expect(await available(event.id)).toBe(8);
   });
 });

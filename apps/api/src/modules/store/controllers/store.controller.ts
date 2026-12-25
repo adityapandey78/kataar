@@ -5,6 +5,7 @@ import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Buyer } from '@/common/types/principal.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import { CheckoutService } from '@/modules/checkout/services/checkout.service.js';
+import { ReturnsService } from '@/modules/checkout/services/returns.service.js';
 import { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
@@ -56,6 +57,7 @@ export class BuyerController {
     private readonly holds: HoldsService,
     private readonly bookings: BookingsService,
     private readonly checkout: CheckoutService,
+    private readonly returns: ReturnsService,
     private readonly tickets: TicketsService,
   ) {}
 
@@ -103,6 +105,13 @@ export class BuyerController {
   @Get('checkouts/:id')
   getCheckout(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string) {
     return this.checkout.get(buyer.orgId, id, buyer.userId);
+  }
+
+  /** After the event was moved to another date: all tickets of one order, for all of its money. */
+  @Post('bookings/:id/return')
+  @HttpCode(204)
+  giveBack(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string): Promise<void> {
+    return this.returns.giveBack(buyer, id);
   }
 
   @Get('tickets')

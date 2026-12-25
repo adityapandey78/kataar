@@ -1,6 +1,7 @@
 import { ADMISSION_HEADER, CHECK_HEADER, type HoldView, type Json, type RoomPass } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventDetails, SeatMap, SeriesDates } from '@/common/types/event';
+import { findSeat } from '@/modules/event/helpers/selection';
 import type { Report } from '@/modules/event/helpers/report';
 
 const eventPath = (storeSlug: string, eventId: string) => `/v1/store/${storeSlug}/events/${eventId}`;
@@ -25,6 +26,14 @@ export const reportEvent = (storeSlug: string, eventId: string, report: Report) 
 export const getSeatMap = (storeSlug: string, eventId: string) => api<SeatMap>('GET', `${eventPath(storeSlug, eventId)}/seatmap`);
 
 export const getSectionSeats = (storeSlug: string, eventId: string, sectionId: string) => api<SectionSeats>('GET', `${eventPath(storeSlug, eventId)}/sections/${sectionId}/seats`);
+
+/** The ids of seats by their index on the map. */
+export async function seatIdsAt(storeSlug: string, eventId: string, seatMap: SeatMap | null, indexes: Iterable<number>): Promise<string[]> {
+  const wanted = [...indexes];
+  const sectionIds = new Set(wanted.flatMap((index) => (seatMap && findSeat(seatMap, index))?.sectionId ?? []));
+  const sections = await Promise.all([...sectionIds].map((id) => getSectionSeats(storeSlug, eventId, id)));
+  return wanted.flatMap((index) => sections.map(({ firstIndex, seatIds }) => seatIds[index - firstIndex]).filter((id) => id !== undefined));
+}
 
 const checked = (check: string | undefined): Record<string, string> => (check ? { [CHECK_HEADER]: check } : {});
 

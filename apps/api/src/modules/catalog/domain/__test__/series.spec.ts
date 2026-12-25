@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongWith as alongIn, assertDatesFit, assertFitInOneGo, assertPassFits, assertPassGoesFirst, lastOf, MOST_SEATS_AT_ONCE } from '@/modules/catalog/domain/series.js';
+import { alongWith as alongIn, assertDatesFit, assertFitInOneGo, assertPassFits, assertPassGoesFirst, assertPassKeepsDates, lastOf, MOST_SEATS_AT_ONCE } from '@/modules/catalog/domain/series.js';
 import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
@@ -20,6 +20,13 @@ describe('the dates of a series', () => {
     expect(() => assertDatesFit(saturdays(60))).not.toThrow();
     expect(errorCode(() => assertDatesFit(saturdays(61)))).toBe('series.too_many_dates');
     expect(errorCode(() => assertDatesFit([...saturdays(2), saturdays(1)[0]!]))).toBe('series.same_start');
+  });
+
+  it('are not all deleted while there is a pass for them', () => {
+    const [date, pass] = [{ isPass: false }, { isPass: true }];
+    for (const others of [[pass], [pass, pass]]) expect(errorCode(() => assertPassKeepsDates(date, others))).toBe('series.pass_needs_a_date');
+    for (const others of [[], [date], [pass, date]]) expect(() => assertPassKeepsDates(date, others)).not.toThrow();
+    expect(() => assertPassKeepsDates(pass, [])).not.toThrow();
   });
 
   it('go on sale together as long as they are not too many places, and one alone always', () => {

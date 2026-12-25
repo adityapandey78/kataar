@@ -33,6 +33,13 @@ describe('the activity in words', () => {
     [entry('event.cancelled', { target: target('event', 'Monsoon') }), 'cancelled Monsoon'],
     [entry('booking.cancelled', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { amountMinor: 250_000, currency: 'INR' } }), 'gave ₹2,500 back for a cancelled event, order 1A2B3C4D'],
     [entry('booking.cancelled', { target: target('booking', '1A2B3C4D', 'h1') }), 'took back the tickets of a cancelled event, order 1A2B3C4D'],
+    [entry('event.date_changed', { target: target('event', 'Monsoon'), metadata: { startsAt: '2027-02-05T14:30:00.000Z', startsAtBefore: '2027-01-29T14:30:00.000Z' } }), 'moved Monsoon from Fri 29 Jan, 8:00 pm to Fri 5 Feb, 8:00 pm'],
+    [entry('event.deleted', { target: target('event', null), metadata: { name: 'Monsoon' } }), 'deleted the draft of Monsoon'],
+    [entry('event.pass_followed', { target: target('event', 'All four nights'), metadata: { endsAt: '2027-02-05T14:30:00.000Z' } }), 'let All four nights reach one of its dates that was moved'],
+    [entry('booking.taken_back', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { amountMinor: 250_000, currency: 'INR', paidBy: 'upi' } }), 'cancelled order 1A2B3C4D. To give back by hand: ₹2,500 (UPI)'],
+    [entry('booking.taken_back', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { amountMinor: 250_000, currency: 'INR', paidBy: null } }), 'cancelled order 1A2B3C4D. To give back by hand: ₹2,500'],
+    [entry('booking.taken_back', { target: target('booking', '1A2B3C4D', 'h1'), metadata: { amountMinor: 0, currency: 'INR', paidBy: 'free' } }), 'cancelled order 1A2B3C4D'],
+    [entry('booking.returned', { target: target('booking', '1A2B3C4D', 'h1') }), 'gave back order 1A2B3C4D, because the event was moved'],
     [entry('something.new'), 'something.new'],
   ])('%#: %s', (of, said) => {
     expect(text(of)).toBe(said);

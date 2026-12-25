@@ -2,7 +2,7 @@ import { EventsController } from '@/modules/catalog/controllers/events.controlle
 import { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
 import { CheckoutController } from '@/modules/checkout/controllers/checkout.controller.js';
 import { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
-import { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
+import { HoldsController, SoldHoldsController } from '@/modules/inventory/controllers/holds.controller.js';
 import { GreetingsController } from '@/modules/greetings/controllers/greetings.controller.js';
 import { PicturesController } from '@/modules/media/controllers/pictures.controller.js';
 import { VideosController } from '@/modules/media/controllers/videos.controller.js';
@@ -29,6 +29,8 @@ interface About<T> {
   queryIds?: string[];
   query?: Omit<Described, 'schema'> & { schema: { json: Record<string, unknown> } };
   body?: Omit<Described, 'schema'> & { schema: { json: Record<string, unknown> } };
+  /** The request may come without a body at all. */
+  bodyIsOptional?: true;
   /** Statuses besides the usual one, with the same answer. */
   alsoStatus?: number;
   answer: Schema<T>;
@@ -92,6 +94,12 @@ export const ROUTES: Route[] = [
   route(EventsController, 'get', { name: 'events.get', summary: 'Read one event as it is set up', answer: s.event }),
   route(EventsController, 'change', { name: 'events.change', summary: 'Replace a draft', description: 'What is left out is taken back, except what `PUT /v1/events/{id}/visit` takes: that stays as it is, and null takes it back.', query: s.whichDates, body: s.changedEvent, answer: s.event }),
   route(ShowsController, 'dates', { name: 'events.dates', summary: 'List all dates of an event and how each sells', description: 'Drafts and passes too. An event with one date is the only one on its list.', answer: s.eventDates }),
+  route(EventsController, 'remove', {
+    name: 'events.delete',
+    summary: 'Delete a draft',
+    description: 'For good, and only what was never on sale. Of a series, this date alone.',
+    answer: nothing,
+  }),
   route(EventsController, 'addDates', {
     name: 'events.addDates',
     summary: 'Put the same event on more dates',
@@ -222,8 +230,10 @@ export const ROUTES: Route[] = [
   route(HoldsController, 'confirm', {
     name: 'holds.confirm',
     summary: 'Sell a hold outside of Kataar',
-    description: 'For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead.',
+    description: 'For the box office and free tickets: you took the money yourself. To have Kataar take it, start a checkout instead. Sent again, it sells nothing twice and answers the order as it was made.',
    
+    body: s.soldAtTheDoor,
+    bodyIsOptional: true,
     answer: s.booking,
   }),
   route(HoldsController, 'release', { name: 'holds.release', summary: 'Give a hold back', answer: nothing }),
@@ -247,11 +257,18 @@ export const ROUTES: Route[] = [
   route(CheckoutController, 'retryRefund', { name: 'refunds.retry', summary: 'Try a refused refund again', answer: s.checkout }),
 
   route(OrdersController, 'list', { name: 'orders.list', summary: 'List orders, newest first', query: s.ordersQuery, answer: s.orders }),
+  route(SoldHoldsController, 'cancel', {
+    name: 'orders.cancel',
+    summary: 'Cancel an order that was not paid through Kataar',
+    description: 'A sale at the box office, or free tickets. Its places are on sale again, and you give the money back yourself. An order paid through Kataar is refunded instead.',
+    answer: nothing,
+  }),
   route(OrdersController, 'get', { name: 'orders.get', summary: 'Read one order with its buyer and tickets', answer: s.order }),
 
   route(OrdersController, 'view', { name: 'money.earned', summary: 'What you earned, in all and per event', answer: s.balance }),
   route(PayoutsController, 'view', { name: 'money.payouts', summary: 'What was paid to your bank, and what comes next', answer: s.payouts }),
   route(ReportsController, 'sales', { name: 'reports.sales', summary: 'Sales by day and by event', query: s.reportQuery, answer: s.salesReport }),
+  route(ReportsController, 'till', { name: 'reports.till', summary: 'What was sold at the box office on one day, by the way it was paid', query: s.tillQuery, answer: s.till }),
   route(ReportsController, 'orders', { name: 'reports.ordersFile', summary: 'Every order of a period as CSV', query: s.reportQuery, answer: csv }),
 ];
 

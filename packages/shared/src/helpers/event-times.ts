@@ -1,4 +1,5 @@
 import { NIGHT_ENDS_HOUR } from '../constants/event.ts';
+import { RETURN_DAYS } from '../constants/order.ts';
 
 // Every question about when an event is over, or still on sale, starts from one of the first two.
 
@@ -9,6 +10,9 @@ export const endOf = <T>({ startsAt, endsAt }: { startsAt: T; endsAt?: T | null 
 export const salesEndOf = <T>({ startsAt, salesEndAt }: { startsAt: T; salesEndAt?: T | null }): T => salesEndAt ?? startsAt;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Until when somebody who began to buy before an event was moved can give the tickets back. Not longer than until it begins: then it takes place. */
+export const returnBy = (movedAt: Date, startsAt: Date): Date => new Date(Math.min(movedAt.getTime() + RETURN_DAYS * DAY_MS, startsAt.getTime()));
 
 /** The date at the venue, and that of the day before while its night still lasts. By the clock on the wall: a night can be an hour longer or shorter. */
 function nightOf(moment: Date | string, timeZone: string): string {

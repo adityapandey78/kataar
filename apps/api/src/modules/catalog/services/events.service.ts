@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, inArray, isNotNull, isNull, ne, not, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, not, sql } from 'drizzle-orm';
 import type { AddedDates, EventSetup, PublicEventStatus } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
@@ -9,8 +9,8 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { agesOf, assertCanChange, assertGuessFits, assertNoneStopped, assertNotOpened, assertNotStopped, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, type EventTimes, limited, nextStatusOnPublish, type SectionLimit, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
-import { alongWith, assertDatesFit, assertFitInOneGo, assertHasDates, assertIsDate, assertPassFits, isSameTime, type SharedSection } from '@/modules/catalog/domain/series.js';
+import { agesOf, assertCanChange, assertGuessFits, assertNeverOnSale, assertNoneStopped, assertNotOpened, assertNotStopped, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, type EventTimes, limited, nextStatusOnPublish, type SectionLimit, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { alongWith, assertFitInOneGo, assertHasDates, assertIsDate, assertPassFits, assertPassKeepsDates, isSameTime, type SharedSection } from '@/modules/catalog/domain/series.js';
 import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { saidIn } from '@/modules/catalog/dto/visit.dto.js';
@@ -90,9 +90,29 @@ export class EventsService {
       await priceSections(tx, orgId, eventId, input.ticketTypes, limits);
       await copyPrices(tx, eventId, along);
       await this.people.replace(tx, principal, [eventId, ...along], input);
-      await this.checkSeries(tx, event.seriesId);
+      await this.setups.checkDates(tx, event.seriesId);
       if (input.moreDates?.length) await this.add(tx, principal, eventId, input.moreDates);
       return this.setups.find(tx, eventId);
+    });
+  }
+
+  /** A draft that nobody could buy, for good. Of a series, this date alone: the others go on, and so does the address of the series. */
+  remove(principal: Principal, eventId: string): Promise<void> {
+    assertCan(principal, 'catalog.write');
+    const { orgId } = principal;
+    return this.tenantDb.withTenant(orgId, async (tx) => {
+      const { event } = await this.setups.lock(tx, eventId);
+      const { seriesId } = event;
+      assertNeverOnSale(event);
+      if (seriesId !== null) assertPassKeepsDates(event, await tx.select({ isPass: events.isPass }).from(events).where(and(eq(events.seriesId, seriesId), ne(events.id, eventId), isNull(events.cancelledAt))));
+      // Pictures and a video that nothing else shows are let go, and performers take their greetings along
+      await this.posters.replace(tx, orgId, eventId, null);
+      await this.videos.replace(tx, orgId, eventId, null, null);
+      await this.people.replace(tx, principal, [eventId], { performers: [], sponsors: [] });
+      // Its prices go with it
+      await tx.delete(events).where(eq(events.id, eventId));
+      // The name, because from now on there is nothing left to look it up in
+      await this.setups.record(tx, principal, 'event.deleted', eventId, { name: event.name, startsAt: event.startsAt });
     });
   }
 
@@ -205,19 +225,12 @@ export class EventsService {
       .insert(events)
       .values(times.map((one) => ({ ...same, ...fresh, ...one, id: idIn(seriesId), endIsGuess: event.endIsGuess && one.endsAt !== null })))
       .returning({ id: events.id, startsAt: events.startsAt });
-    await this.checkSeries(tx, seriesId);
+    await this.setups.checkDates(tx, seriesId);
     const ids = added.map(({ id }) => id);
     await copyPrices(tx, eventId, ids);
     await this.people.copy(tx, eventId, ids);
     for (const id of ids) await this.setups.record(tx, principal, 'event.created', id);
     return { seriesId, added };
-  }
-
-  /** Asked once everything is written, and with the series locked. */
-  private async checkSeries(tx: Tx, seriesId: string | null): Promise<void> {
-    if (seriesId === null) return;
-    const coming = await tx.select({ startsAt: events.startsAt }).from(events).where(and(eq(events.seriesId, seriesId), eq(events.isPass, false), isNull(events.cancelledAt), gt(events.startsAt, this.clock.now())));
-    assertDatesFit(coming.map(({ startsAt }) => startsAt));
   }
 
   /** The sections that both a pass and a date sell, of all that is published and not over or cancelled. */

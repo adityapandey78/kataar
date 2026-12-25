@@ -12,6 +12,7 @@ const ticket = (show: string, startsAt: string, status: 'valid' | 'cancelled' = 
   seat: null,
   gate: null,
   event: { id: show, name: show, startsAt, endsAt, endIsGuess: false, doorsAt: null, category: 'music' as const, type: null, isPass: false, cancelled: false, bring: [], openingHours: null, venue: 'Rang Bhavan', city: null, address: null, coordinates: null, timezone: 'Asia/Kolkata' },
+  moved: null,
   store: { name: 'Rang Bhavan', slug: 'rang-bhavan' },
 });
 

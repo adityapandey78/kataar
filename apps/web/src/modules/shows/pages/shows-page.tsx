@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { SHOW_LISTS, SHOW_OVER_AFTER_HOURS, type ShowListName } from '@kataar/shared';
 import { CreateEvent } from '@/common/components/create-event';
 import { Empty } from '@/common/components/empty';
-import { Pin } from '@/common/components/icons';
+import { Copy, Pin, Ticket } from '@/common/components/icons';
 import { MoreButton } from '@/common/components/more-button';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
@@ -24,15 +24,24 @@ const LISTS: Readonly<Record<ShowListName, { name: string; empty: { title: strin
 };
 
 export function ShowsPage() {
+  const { can } = useAccount();
   const asked = useSearchParams().get('when');
   const when = SHOW_LISTS.find((list) => list === asked) ?? 'upcoming';
   return (
     <Page>
       <PageTitle>Events</PageTitle>
-      <ActionLink href="/dashboard/shows/venues" className="mb-4">
-        <Pin />
-        Venues
-      </ActionLink>
+      <div className="mb-4 flex flex-wrap gap-x-6">
+        <ActionLink href="/dashboard/shows/venues">
+          <Pin />
+          Venues
+        </ActionLink>
+        {can('order.read') && (
+          <ActionLink href="/dashboard/shows/box-office">
+            <Ticket />
+            Box office
+          </ActionLink>
+        )}
+      </div>
       <Tabs label="Which events" tabs={SHOW_LISTS.map((list) => ({ name: LISTS[list].name, href: list === 'upcoming' ? '/dashboard/shows' : `/dashboard/shows?when=${list}`, current: list === when }))} />
       <ShowList key={when} when={when} />
     </Page>
@@ -61,7 +70,16 @@ function ShowList({ when }: { when: ShowListName }) {
       {first && (
         <Rows>
           {shows.map((show) => (
-            <ShowRow key={show.id} show={show} now={first.now} />
+            <ShowRow
+              key={show.id}
+              show={show}
+              now={first.now}
+              action={can('catalog.write') && !show.isPass && (
+                <ActionLink href={`/dashboard/shows/new?from=${show.id}`} aria-label={`Make a copy of ${show.name}`} title="Make a copy" className="size-11 shrink-0 justify-center">
+                  <Copy />
+                </ActionLink>
+              )}
+            />
           ))}
         </Rows>
       )}

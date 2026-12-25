@@ -110,7 +110,11 @@ export const events = pgTable(
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     orgId: tenantOrgId(),
-    /** The first date of the series this one belongs to. All of them share the last twelve digits of their id, which their drawn poster is made of. */
+    /**
+     * The same for all dates of a series: the id of the date it was made from. No foreign key, because that one can be deleted as a draft,
+     * and the address of the series, which buyers have, must go on leading to the others. All of them share the last twelve digits of
+     * their id, which their drawn poster is made of.
+     */
     seriesId: uuid('series_id'),
     /** A ticket for all dates of its series. It is no date of it, and no card of its own. */
     isPass: boolean('is_pass').notNull().default(false),
@@ -196,11 +200,6 @@ export const events = pgTable(
       foreignColumns: [venues.orgId, venues.id],
     }),
     foreignKey({
-      name: 'events_series_same_org_fk',
-      columns: [table.orgId, table.seriesId],
-      foreignColumns: [table.orgId, table.id],
-    }),
-    foreignKey({
       name: 'events_poster_same_org_fk',
       columns: [table.orgId, table.posterId],
       foreignColumns: [mediaFiles.orgId, mediaFiles.id],
@@ -228,6 +227,33 @@ export const events = pgTable(
     check('events_cancelled_is_closed', sql`${table.cancelledAt} is null or ${table.status} = 'closed'`),
     tenantIsolation(table.orgId),
     publicReads(sql`${table.status} <> 'draft'`),
+  ],
+);
+
+/**
+ * Each time a published event was given another start. Kept, because whoever began to buy before that is told, and may give the tickets
+ * back for a while, and because its money waits for the latest end it ever had. "Before" goes by the ids, which the database hands out in
+ * order (`uuidv7`): the clocks of two servers may differ.
+ */
+export const eventMoves = pgTable(
+  'event_moves',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    eventId: uuid('event_id').notNull(),
+    startsAtBefore: timestamp('starts_at_before', { withTimezone: true }).notNull(),
+    /** When it would have been over (`endOf`). */
+    endsAtBefore: timestamp('ends_at_before', { withTimezone: true }).notNull(),
+    movedAt: timestamp('moved_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'event_moves_event_same_org_fk',
+      columns: [table.orgId, table.eventId],
+      foreignColumns: [events.orgId, events.id],
+    }).onDelete('cascade'),
+    index('event_moves_event_idx').on(table.eventId, table.id),
+    tenantIsolation(table.orgId),
   ],
 );
 

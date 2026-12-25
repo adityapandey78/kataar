@@ -213,8 +213,8 @@ test('an organizer types a weekly event once, takes a date out, and puts all of 
   await expect(panel.getByRole('link', { name: /0 of 60 sold/ })).toHaveCount(4);
 
   await page.goto('/dashboard/shows');
-  await expect(page.getByRole('link', { name: /Monsoon Trek/ })).toHaveCount(1);
-  await expect(page.getByRole('link', { name: /Monsoon Trek/ })).toContainText('and 3 more dates');
+  await expect(page.getByRole('link', { name: /^Monsoon Trek/ })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^Monsoon Trek/ })).toContainText('and 3 more dates');
 
   const theirs = await browser.newPage();
   await theirs.goto(`/${show.slug}`);
