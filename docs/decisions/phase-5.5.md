@@ -411,7 +411,8 @@ keyboard to the first new entry, and the foot of the page can be reached.
   There is no index. A search looks at every event on sale once in any case, and D6's table replaces that. Its text has to hold the names on stage as well.
 - **Rolling out:** migration 0033 adds a table and a column with a default, and has nothing written by hand. The API before it goes on working; a new date that it adds while the new one starts has no performers. The API goes out before the website, as with D16, because the website reads the two lists from every event.
   **Every worker is replaced before the API,** and is never taken back alone: an old one looks only at posters before it deletes a file, and would delete the pictures next to names. Whoever goes back takes the website back first, then the API, then the worker.
-- **Limits:** the organizer's page changes one date. All coming dates at once are for the API until the page asks "this date or all" for every panel. Whoever has a ticket is not told that the bill changed, and the form says so.
+- **On one date or on all:** the organizer's page asks after every change, as it does for everything else about a series (D23). What was read is compared for the date that is open. The other dates take its lists as they are.
+- **Limits:** whoever has a ticket is not told that the bill changed, and the form says so.
 - **Alternatives:** one text field for the bill (nobody can be found, given a picture or send a video), and a table of artists for all organizers (it needs one identity for each, and invites people to pose as somebody).
 - **Proven by:** `apps/api/test/people.e2e.test.ts` (ids, a series, another tenant's picture, names that leak nowhere, a picture that is taken down at the same moment), `pictures.e2e.test.ts` (one picture next to two names) and `apps/web/e2e/people.spec.ts` (with the keyboard alone, at 360 px, and two people at one bill).
 
