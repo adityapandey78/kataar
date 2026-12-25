@@ -82,6 +82,12 @@ export function classify({ type, category, suggestedType }: Kind) {
   return { type, category: own, suggestedType: null };
 }
 
+/** Who may come, and whether that is all of them because somebody said so. */
+export function agesOf({ minAge, allAges }: { minAge?: number | null; allAges?: boolean }) {
+  if (allAges && minAge) throw new DomainError('event.age_and_all_ages', 'Send the youngest age, or that all ages may come, but not both');
+  return { minAge: minAge ?? null, allAges: allAges ?? false };
+}
+
 export function validateEventSettings(input: Partial<EventSettings>): EventSettings {
   const settings: EventSettings = {
     holdTtlSeconds: input.holdTtlSeconds ?? DEFAULT_SETTINGS.holdTtlSeconds,
@@ -147,7 +153,10 @@ export interface EventTimes {
   salesEndAt: Date | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** No evening is guessed to be longer. */
+const LONGEST_GUESS_HOURS = 6;
 
 /** In this order: sales open, doors, start, end. Sales end at any time after they open, up to the end. */
 export function assertTimesFit(event: EventTimes): void {
@@ -158,6 +167,19 @@ export function assertTimesFit(event: EventTimes): void {
   if (salesOpenAt && salesOpenAt >= startsAt) throw new DomainError('event.sales_open_after_start', 'Sales would open after the event starts. Choose an earlier time.');
   if (salesEndAt && salesEndAt > endOf(event)) throw new DomainError('event.sales_end_after_event', 'Sales would go on after the event. Choose an earlier time for their end.');
   if (salesOpenAt && salesEndAt && salesEndAt <= salesOpenAt) throw new DomainError('event.sales_end_before_opening', 'Sales would end before they open.');
+}
+
+/** A guess can still move once tickets are sold, and the money leaves two days after the end. So nobody calls the end of a festival a guess, sells, and brings its payout forward. */
+export function assertGuessFits({ startsAt, endsAt }: Pick<EventTimes, 'startsAt' | 'endsAt'>): void {
+  if (endsAt && endsAt.getTime() - startsAt.getTime() > LONGEST_GUESS_HOURS * HOUR_MS) {
+    throw new DomainError('event.guess_too_long', `An end that is only a guess is ${LONGEST_GUESS_HOURS} hours after the start at most. Leave endIsGuess out: you have said when it ends.`);
+  }
+}
+
+/** Buyers plan their way home by the end. It moves once: when somebody puts right what a form has guessed, or says it for the first time. */
+export function assertEndIsOpen({ endsAt, endIsGuess, startsAt }: Pick<EventTimes, 'endsAt' | 'startsAt'> & { endIsGuess: boolean }, now: Date): void {
+  if (startsAt <= now) throw new ConflictError('event.has_started', 'The event has started, so its end stays as it is.');
+  if (endsAt && !endIsGuess) throw new ConflictError('event.end_is_said', 'Buyers have been told when this event ends, so that stays as it is.');
 }
 
 /** Until sales open nobody has bought, so their time can still move. */

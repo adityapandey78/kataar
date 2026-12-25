@@ -15,6 +15,14 @@ interface Props<Value extends string> {
   onChange(chosen: Value[]): void;
 }
 
+/** One thing that is so or not. */
+export const Chip = ({ on, disabled, onChange, children }: { on: boolean; disabled?: boolean; onChange(): void; children: ReactNode }) => (
+  <label className="chip">
+    <input type="checkbox" className="sr-only" checked={on} disabled={disabled} onChange={onChange} />
+    {children}
+  </label>
+);
+
 /** Any number out of a few, all of them in sight. */
 export function CheckChips<Value extends string>({ legend, hint, options, chosen, most = options.length, name, note, onChange }: Props<Value>) {
   const id = useId();
@@ -26,11 +34,10 @@ export function CheckChips<Value extends string>({ legend, hint, options, chosen
           const on = chosen.includes(option);
           const more = note?.(option);
           return (
-            <label key={option} className="chip">
-              <input type="checkbox" className="sr-only" checked={on} disabled={!on && chosen.length >= most} onChange={() => onChange(on ? chosen.filter((other) => other !== option) : [...chosen, option])} />
+            <Chip key={option} on={on} disabled={!on && chosen.length >= most} onChange={() => onChange(on ? chosen.filter((other) => other !== option) : [...chosen, option])}>
               {name(option)}
               {more && <span className="font-normal text-mute">{more}</span>}
-            </label>
+            </Chip>
           );
         })}
       </div>

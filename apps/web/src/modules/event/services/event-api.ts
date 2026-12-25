@@ -12,6 +12,8 @@ interface SectionSeats {
 interface HoldRequest {
   seatIds: string[];
   generalAdmission: { sectionId: string; quantity: number }[];
+  /** They had been on Explore before. Only counted. */
+  fromExplore?: boolean;
 }
 
 export const getEvent = (storeSlug: string, eventId: string) => api<EventDetails>('GET', eventPath(storeSlug, eventId));

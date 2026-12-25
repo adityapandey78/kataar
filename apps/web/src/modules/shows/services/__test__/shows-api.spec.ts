@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { changeOpening, publishShow, putMapBack } from '@/modules/shows/services/shows-api';
+import { changeOpening, publishShow, putMapBack, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Refuses the change, and shows the event as `status` to whoever looks. */
 const refusing = (code: string, status = 'on_sale') =>
@@ -49,5 +49,38 @@ describe('putting a map back', () => {
     const asked = venueWith({ x: 0, y: 0, rotation: 0 });
     await expect(putMapBack('v1', map)).rejects.toMatchObject({ code: 'map.drawn_meanwhile' });
     expect(asked()).toEqual(['GET']);
+  });
+});
+
+describe('an answer given with one press, on a page that may be an hour old', () => {
+  const event = { startsAt: '2030-01-02T12:30:00.000Z', endsAt: '2030-01-02T15:30:00.000Z', minAge: null, allAges: false, languages: ['hi'], terms: 'No re-entry' };
+  const eventNow = (change: object = {}) => {
+    const asked = vi.fn<typeof fetch>(async () => Response.json({ ...event, ...change }));
+    vi.stubGlobal('fetch', asked);
+    return () => asked.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(String(init?.body)) as object);
+  };
+
+  it('says the end of the event that was looked at', async () => {
+    const sent = eventNow();
+    await sayEnd('e1', event, event.endsAt);
+    expect(sent()).toEqual([{ endsAt: event.endsAt }]);
+  });
+
+  it('confirms no end of an event that has been moved meanwhile', async () => {
+    const sent = eventNow({ startsAt: '2030-01-02T11:30:00.000Z' });
+    await expect(sayEnd('e1', event, event.endsAt)).rejects.toMatchObject({ code: 'event.changed' });
+    expect(sent()).toEqual([]);
+  });
+
+  it('keeps the languages and terms that somebody has written meanwhile', async () => {
+    const sent = eventNow();
+    await sayAllAges('e1');
+    expect(sent()).toEqual([{ minAge: null, allAges: true, languages: ['hi'], terms: 'No re-entry' }]);
+  });
+
+  it('takes back no age that somebody has given meanwhile', async () => {
+    const sent = eventNow({ minAge: 18 });
+    await expect(sayAllAges('e1')).rejects.toMatchObject({ code: 'event.changed' });
+    expect(sent()).toEqual([]);
   });
 });

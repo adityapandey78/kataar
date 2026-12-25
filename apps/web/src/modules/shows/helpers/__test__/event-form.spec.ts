@@ -6,7 +6,7 @@ import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup } from '@/modules/shows/services/shows-api';
 
 const section = (id: string, name: string, capacity: number) => ({ id, name, kind: 'general_admission' as const, capacity });
-const venue = { id: 'v', name: 'Hall', city: 'Pune', timezone: 'Asia/Kolkata', capacity: 350, hasMap: false, sections: [section('a', 'Floor', 200), section('b', 'Left', 100), section('c', 'Right', 50)] };
+const venue = { id: 'v', name: 'Hall', city: 'Pune', address: null, timezone: 'Asia/Kolkata', capacity: 350, hasMap: false, sections: [section('a', 'Floor', 200), section('b', 'Left', 100), section('c', 'Right', 50)] };
 const now = Date.parse('2026-12-23T10:00:00Z');
 const form: EventForm = {
   ...EMPTY_EVENT,
@@ -27,6 +27,7 @@ const savedAs = (body: EventBody): Setup => ({
   category: 'other',
   description: body.description ?? null,
   minAge: body.minAge ?? null,
+  allAges: body.allAges,
   terms: body.terms ?? null,
   endsAt: body.endsAt ?? null,
   doorsAt: body.doorsAt ?? null,
@@ -53,6 +54,12 @@ describe('what a buyer has to know', () => {
     const body = toBody({ ...said, languages: [...said.languages] }, venue);
     expect(body).toMatchObject({ minAge: 18, languages: ['hi', 'en'], terms: 'No re-entry.' });
     expect(fromSetup(savedAs(body), venue)).toMatchObject({ minAge: '18', languages: ['hi', 'en'], terms: 'No re-entry.' });
+  });
+
+  it('is an age, all ages, or something nobody has said yet', () => {
+    const body = toBody({ ...form, allAges: true }, venue);
+    expect([body.allAges, fromSetup(savedAs(body), venue).allAges]).toEqual([true, true]);
+    expect(toBody(form, venue)).toMatchObject({ allAges: false });
   });
 
   it('may be left out', () => {
@@ -202,6 +209,8 @@ describe('the steps', () => {
 describe('what the API is sent', () => {
   it('is trimmed, in paise, and without an empty description', () => {
     expect(toBody(form, venue)).toEqual({
+      allAges: false,
+      endIsGuess: true,
       venueId: 'v',
       name: 'Trial',
       type: 'stand-up',

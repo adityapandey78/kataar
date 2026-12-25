@@ -312,6 +312,7 @@ async function openShow(owner: Person, show: DemoShow, pay: Pay, sales: string[]
     description,
     startsAt,
     endsAt,
+    endIsGuess: draft,
     doorsAt: doorsHours && fromStart(-doorsHours),
     salesEndAt: days > 1 ? endsAt : undefined,
     waitingRoom: queue,

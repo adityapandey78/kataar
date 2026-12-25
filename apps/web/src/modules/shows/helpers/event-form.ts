@@ -20,8 +20,10 @@ export const zoneOf = (venue: Venue | null) => venue?.timezone ?? HOME_ZONE;
 
 /** What somebody has to know before they buy. */
 export interface RulesForm {
-  /** As typed. Empty: all ages. */
+  /** As typed. Empty: nobody has said. */
   minAge: string;
+  /** Somebody has said that everybody may come. Never together with an age. */
+  allAges: boolean;
   languages: Language[];
   terms: string;
 }
@@ -57,7 +59,7 @@ export const aboutProblem = (words: string): string | null => (words.trim().leng
 
 export type TypeForm = Pick<EventForm, 'type' | 'ownType'>;
 
-export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
+export const EMPTY_EVENT: EventForm = { ...NO_TIMES, minAge: '', allAges: false, languages: [], terms: '', name: '', type: '', ownType: '', poster: null, about: '', venueId: null, free: false, tickets: {}, maxTickets: 10, limitPerPerson: true, maxPerPerson: 10, holdSeconds: 480, opensLater: false, opensDate: null, opensTime: null, waitingRoom: false, onExplore: true };
 
 /** What is wrong, by field. */
 export type Errors = Record<string, string>;
@@ -209,10 +211,12 @@ export interface EventBody {
   type?: EventType;
   suggestedType?: string;
   minAge?: number;
+  allAges: boolean;
   languages: Language[];
   terms?: string;
   startsAt: string;
   endsAt?: string;
+  endIsGuess: boolean;
   doorsAt?: string;
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
@@ -231,14 +235,15 @@ export const kindOf = ({ type, ownType }: TypeForm): KindBody => (type && type !
 export const typeOf = ({ type, suggestedType }: Pick<Setup, 'type' | 'suggestedType'>): TypeForm => ({ type: type ?? (suggestedType ? SOMETHING_ELSE : ''), ownType: suggestedType ?? '' });
 
 /** What the API is sent for an event that is on sale. Only for a form without errors. */
-export const rulesBody = ({ minAge, languages, terms }: RulesForm) => ({ minAge: wholeNumber(minAge, MAX_AGE), languages, terms: terms.trim() || null });
-export const rulesOf = ({ minAge, languages, terms }: Pick<Setup, 'minAge' | 'languages' | 'terms'>): RulesForm => ({ minAge: minAge === null ? '' : String(minAge), languages, terms: terms ?? '' });
+export const rulesBody = ({ minAge, allAges, languages, terms }: RulesForm) => ({ minAge: wholeNumber(minAge, MAX_AGE), allAges, languages, terms: terms.trim() || null });
+export type Rules = Pick<Setup, 'minAge' | 'allAges' | 'languages' | 'terms'>;
+export const rulesOf = ({ minAge, allAges, languages, terms }: Rules): RulesForm => ({ minAge: minAge === null ? '' : String(minAge), allAges, languages, terms: terms ?? '' });
 
 /** What the API is sent. Only for a form without errors. */
 export function toBody(form: EventForm, venue: Venue): EventBody {
   const description = form.about.trim();
   const opening = openingOf(form, venue.timezone);
-  const { minAge, languages, terms } = rulesBody(form);
+  const { minAge, allAges, languages, terms } = rulesBody(form);
   return {
     venueId: venue.id,
     name: form.name.trim(),
@@ -246,6 +251,7 @@ export function toBody(form: EventForm, venue: Venue): EventBody {
     ...(description && { description }),
     ...kindOf(form),
     ...(minAge !== null && { minAge }),
+    allAges,
     languages,
     ...(terms !== null && { terms }),
     ...timesToSend(form, venue.timezone),

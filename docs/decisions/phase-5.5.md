@@ -230,7 +230,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **"Several days" is not stored.** An event has as many days as lie between its start and its end, and a night belongs to the day it began until 6 in the morning. Pages and emails work it out from there (`daysOf`).
 - **What runs already stands after today's events** on Explore, or after those of the first day asked for, and under My tickets too. Otherwise an exhibition would be on top for six weeks.
 - **The form** fills in an end three hours after the start. Sales end at the start for one date and at the end for several days, and both can be changed.
-- **Once it is on sale, the times stay,** as the date does: people bought at them, and an earlier end would pay the organizer sooner. An end is at most a year after the start, because the money waits for it.
+- **Once it is on sale, the times stay,** as the date does: people bought at them, and an earlier end would pay the organizer sooner. An end is at most a year after the start, because the money waits for it. The one exception is an end that was only a guess (D22).
 - **Proven by** a festival of three days that sells on its second day and is paid two days after its last (`payouts.e2e.test.ts`), the same in Explore, the store, the gate and the entry codes, and in the browser a festival of two days from the form to its page, and a page left open until its event was over.
 - **Found on the way:** a buyer whose earlier hold had run out was told that they still held tickets, when in truth sales had ended. The end of sales is now looked at first.
 - **Limits:** an event on sale from before this step gets no end any more. Opening hours come with the questions for exhibitions (R2.4).
@@ -341,6 +341,24 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Limits:** the worker sends one mail after the other, about 20 a second, so 5,000 ticket holders wait some minutes. "It does not take place" is not among the four, because it needs refunds for a whole event: R2.3. Nobody is on call at night until the owner names somebody (question 6).
 - **Alternative:** checking every event before it is listed. It holds up everybody for the sake of a few, and a flash sale cannot wait for office hours.
 
+### D22. The listing check, and two counts that say whether listing is worth it
+- **Decision (2026-12-25):** an event's page and the step "Review" show how much of its listing is there ("4 of 7 done"), and for each point that is missing one line on what is won by it and one button that puts it right. **Nothing in it stops a sale.** No colour, no percent, no "Good" or "Excellent": seven strokes of the queue.
+- **Seven points, in this order:** type, poster, about (from 100 characters), address, end, youngest age, language. An outing is not asked for a language, so it has six. The rule is one function, `listingCheck` in `packages/shared/src/helpers/listing-check.ts`, for the form, the event's page and Kataar's own figures.
+- **Some answers were never given, only filled in.** So two of them now say whether somebody has said them:
+  - `events.end_is_guess`: the form fills in three hours after the start. The check asks "We guessed that it ends at 10:30 pm. Is that right?", and one press answers. A guess lies at most six hours after the start (`event.guess_too_long`), because it can still move and the payout waits for the end: nobody sells a festival of three days with a "guessed" end and then has it end on the first evening.
+  - `events.all_ages`: nothing typed and "All ages may come" were the same. Buyers read "All ages" in both cases, as before (D8); only the organizer is asked.
+- **An end can be said once while the event is on sale** (`PUT /v1/events/:id/end`), when it was a guess or when there was none, until the event begins. After that it is refused (`event.end_is_said`), because buyers plan their way home by it. Saying that a guess was right moves nothing, so that works later too. Online sales that were to go on until the end move with it.
+- **Where it stands on Explore** (`GET /v1/events/:id/explore`) is read off the shelves as people see them (D20), and is not worked out a second time. So it can never say something else than the page. When an event is not on a shelf it could be on, it says why: too few events in the city, sold out, no poster, two of their own there already, or full.
+- **Where an order began** is one yes or no on the hold: this browser tab had been on Explore. No source, no referrer, no identifier, and nothing about who. The buyer's browser says it, so it is a figure and never a reason to pay anybody. The organizer reads "14 of 40 tickets sold began on Explore."
+- **Searches that found nothing** are counted by day (`search_days`, `empty_searches`): the words without the small ones, the city and the kind, how often. Not who, not when in the day. Words with an @ or with six digits are not kept, only counted, because people type addresses and phone numbers into any box. After 90 days the words are deleted, and a log line about a failure never holds them.
+  Counted in memory and written every ten seconds, so a search costs the database nothing more. At most 200 different ones at once and 2,000 a day: strangers choose the words, and must not fill a table. On a full day, words that are there already go on counting.
+- **`pnpm operator numbers`** prints both for the last four weeks, with how many events on Explore have everything the check asks for, and what organizers call an event that fits none of our types. A page comes when somebody wants to look at it every day.
+- **Rolling out:** migration 0031 only adds columns with a default and two tables. The API before it goes on working: what it creates counts as "end was said" and "age was not". It refuses fields that it does not know, so every API process is replaced before the website goes out, and whoever goes back takes the website back first. A buyer who has not been on Explore sends nothing new, so most of them could buy even then.
+- **Limits:** whoever opens an event in a new tab, or comes back the next day by its link, counts as not from Explore. Whoever was on Explore and later opens somebody's link in the same tab counts as from it. What a process counted in its last ten seconds is lost if it is killed. Robots that search are counted too.
+  The figures read one organization after the other, which takes about a minute at 10,000 of them.
+- **Alternatives:** asking for everything before an event may be listed (a listing with a gap sells more than none), and a service for web statistics (the browser would talk to somebody else, and a law asks for consent).
+- **Proven by:** `packages/shared/src/helpers/__test__/listing-check.spec.ts`, `apps/api/test/listing-check.e2e.test.ts` and `apps/web/e2e/listing-check.spec.ts`, where an organizer fills every gap without leaving the page.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:
@@ -356,8 +374,8 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | | R1.6 Pictures: the poster (D5) | 9, 10 | Built (2026-12-25) |
 | | R1.7 The city page, "How we order events" (D20) | new | Built (2026-12-25) |
 | | R1.8 Kataar's yes, reports, off Explore, stop a payout (D21) | new | Built (2026-12-25) |
-| | R1.9 The listing check | new | |
-| | R1.10 Two counts: where an order began, searches that found nothing | new | |
+| | R1.9 The listing check (D22) | new | Built (2026-12-25) |
+| | R1.10 Two counts: where an order began, searches that found nothing (D22) | new | Built (2026-12-25) |
 | **2. Every weekend** | R2.1 Series · R2.2 fewer places than the venue · R2.3 cancel one date · R2.4 questions for outings and exhibitions · R2.5 performers and sponsors · R2.6 Outdoors and Festivals · R2.7 picked by Kataar | 11, new | |
 | **3. The rest** | What was paid (1), fewer requests (3), batches (5, 6, 7), long lists (12) | 1, 3, 5, 6, 7, 12 | |
 | **4. Videos** | From the organizer, and by a performer's link | 13, 14 | |

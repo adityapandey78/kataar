@@ -13,8 +13,8 @@ import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { assertCanChange, assertNoneStopped, assertNotOpened, assertNotStopped, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
-import type { ChangeEventDto, ChangeOpeningDto, ChangeRulesDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { agesOf, assertCanChange, assertEndIsOpen, assertGuessFits, assertNoneStopped, assertNotOpened, assertNotStopped, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, nextStatusOnPublish, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import type { ChangeEndDto, ChangeEventDto, ChangeOpeningDto, ChangeRulesDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
@@ -137,6 +137,24 @@ export class EventsService {
     return changed;
   }
 
+  changeEnd(principal: Principal, eventId: string, input: ChangeEndDto): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+    const endsAt = new Date(input.endsAt);
+
+    return this.tenantDb.withTenant(principal.orgId, async (tx) => {
+      const event = await this.lock(tx, eventId);
+      const isSame = event.endsAt?.getTime() === endsAt.getTime();
+      if (isSame && !event.endIsGuess) return event;
+      if (!isSame) assertEndIsOpen(event, this.clock.now());
+      // Sales that were to go on until the end still do
+      const salesEndAt = event.salesEndAt && event.salesEndAt.getTime() === event.endsAt?.getTime() ? endsAt : event.salesEndAt;
+      assertTimesFit({ ...event, endsAt, salesEndAt });
+      await tx.update(events).set({ endsAt, salesEndAt, endIsGuess: false }).where(eq(events.id, eventId));
+      await this.recordChange(tx, principal, 'event.end_said', eventId, { endsAt, endsAtBefore: event.endsAt, salesEndAt, salesEndAtBefore: event.salesEndAt });
+      return this.find(tx, eventId);
+    });
+  }
+
   /** At any time: nobody bought a ticket because of the list it stood in. */
   changeExplore(principal: Principal, eventId: string, onExplore: boolean): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
@@ -174,14 +192,18 @@ export class EventsService {
     });
   }
 
-  changeRules(principal: Principal, eventId: string, { minAge, languages, terms }: ChangeRulesDto): Promise<EventSetup> {
+  changeRules(principal: Principal, eventId: string, { languages, terms, ...age }: ChangeRulesDto): Promise<EventSetup> {
     assertCan(principal, 'catalog.write');
+    const said = agesOf(age);
 
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const before = await this.lock(tx, eventId);
-      await tx.update(events).set({ minAge, languages, terms }).where(eq(events.id, eventId));
+      const { minAge } = said;
+      // Software that does not know of it leaves it out, and that is no wish to take back what somebody has said
+      const allAges = age.allAges === undefined && minAge === null ? before.allAges : said.allAges;
+      await tx.update(events).set({ minAge, allAges, languages, terms }).where(eq(events.id, eventId));
       // Somebody may have bought under the old ones, so what they were stays on record
-      await this.recordChange(tx, principal, 'event.rules_changed', eventId, { minAge, minAgeBefore: before.minAge, languagesBefore: before.languages, termsBefore: before.terms });
+      await this.recordChange(tx, principal, 'event.rules_changed', eventId, { minAge, minAgeBefore: before.minAge, allAges, allAgesBefore: before.allAges, languagesBefore: before.languages, termsBefore: before.terms });
       return this.find(tx, eventId);
     });
   }
@@ -211,11 +233,12 @@ export class EventsService {
     return { posterId: picture?.id ?? null, posterWidth: picture?.width ?? null, posterHeight: picture?.height ?? null };
   }
 
-  private checked({ venueId, name, description, minAge, languages, terms, type, category, suggestedType, startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, onExplore = true, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
+  private checked({ venueId, name, description, minAge, allAges, languages, terms, type, category, suggestedType, startsAt, endsAt, endIsGuess = false, doorsAt, salesOpenAt, salesEndAt, waitingRoom = false, onExplore = true, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }: CreateEventDto) {
     const times = { startsAt: new Date(startsAt), endsAt: said(endsAt), doorsAt: said(doorsAt), salesOpenAt: said(salesOpenAt), salesEndAt: said(salesEndAt) };
     assertStillToCome(times, this.clock.now());
     assertTimesFit(times);
-    return { venueId, name, description: description ?? null, minAge: minAge ?? null, languages: languages ?? [], terms: terms ?? null, ...classify({ type, category, suggestedType }), ...times, waitingRoom, onExplore, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
+    if (endIsGuess) assertGuessFits(times);
+    return { venueId, name, description: description ?? null, ...agesOf({ minAge, allAges }), languages: languages ?? [], terms: terms ?? null, ...classify({ type, category, suggestedType }), ...times, endIsGuess: endIsGuess && times.endsAt !== null, waitingRoom, onExplore, ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }) };
   }
 
   private recordChange(tx: Tx, principal: Principal, action: EventAction, id: string, metadata?: Record<string, unknown>) {
@@ -240,10 +263,12 @@ export class EventsService {
         type: events.type,
         suggestedType: events.suggestedType,
         minAge: events.minAge,
+        allAges: events.allAges,
         languages: events.languages,
         terms: events.terms,
         startsAt: events.startsAt,
         endsAt: events.endsAt,
+        endIsGuess: events.endIsGuess,
         doorsAt: events.doorsAt,
         status: events.status,
         holdTtlSeconds: events.holdTtlSeconds,

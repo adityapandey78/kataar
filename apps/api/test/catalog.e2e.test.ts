@@ -61,6 +61,7 @@ describe('catalog: venues and events (e2e)', () => {
         id: newer.id,
         name: 'New House',
         city: 'Pune',
+        address: null,
         timezone: 'Asia/Kolkata',
         capacity: 310,
         hasMap: false,

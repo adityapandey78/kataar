@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ExploreState } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { Rows } from '@/common/components/panel';
 import { BlankPoster, Poster } from '@/common/components/poster';
@@ -6,6 +7,7 @@ import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCount, formatMoney } from '@/common/helpers/format';
+import { showState } from '@/common/helpers/show-state';
 import type { Show } from '@/common/services/sales';
 
 const LINE = 'grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 py-5 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem] lg:gap-x-7';
@@ -36,12 +38,30 @@ export function ShowRow({ show, now }: { show: Show; now: string }) {
         </span>
         <span className="figures flex flex-col items-end gap-1 text-right max-lg:-mt-1 max-lg:self-start">
           <ShowLabel show={show} now={now} />
+          <OnExplore show={show} now={now} />
           {sales && sales.grossMinor > 0 && <span className="text-mute">{formatMoney(sales.grossMinor, sales.currency)}</span>}
         </span>
       </Link>
     </li>
   );
 }
+
+/** Where strangers stand with an event that is still to come. What needs its organizer is in amber. */
+function OnExplore({ show, now }: { show: Show; now: string }) {
+  switch (showState(show, now)) {
+    case 'draft':
+    case 'over':
+    case 'started':
+    case 'closed':
+      return null;
+    default: {
+      const { state } = show.explore;
+      return <span className={state === 'taken_off' || state === 'not_yet' ? 'font-semibold text-alert' : 'text-mute'}>{EXPLORE_WORDS[state]}</span>;
+    }
+  }
+}
+
+const EXPLORE_WORDS: Readonly<Record<ExploreState, string>> = { shown: 'On Explore', off: 'By link only', waiting: 'Being checked', not_yet: 'Answer our email', taken_off: 'Off Explore' };
 
 const NAMES = ['8em', '5.5em', '7em', '4.5em'];
 

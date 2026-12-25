@@ -54,7 +54,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 |---|---|
 | `pnpm dev` | Stack up, migrate, then API, worker, gate and storefront in watch mode |
 | `pnpm demo` | `pnpm dev` plus filled stores, more than 500 events all over India, a test payment window, and buyers who keep buying. http://localhost:3100 logs you in as a buyer or an organizer. The first start takes a minute or two longer. Stop `pnpm dev` first |
-| `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, whose sales are stopped, and the answers to reports. Without words it lists its commands. Needs `pnpm build` |
+| `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, whose sales are stopped, and the answers to reports. `pnpm operator numbers` says how many tickets began on Explore, and what people looked for and did not find. Without words it lists its commands. Needs `pnpm build` |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
 | `pnpm lint` | oxlint, the [import rules](docs/architecture.md#import-rules), and whether the documents match the code |

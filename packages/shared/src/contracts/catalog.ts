@@ -12,6 +12,8 @@ export interface VenueList {
     id: string;
     name: string;
     city: string | null;
+    /** Null: nobody said. */
+    address: string | null;
     timezone: string;
     capacity: number;
     hasMap: boolean;
@@ -60,6 +62,8 @@ export interface EventSetup {
   suggestedType: string | null;
   /** Null: all ages. */
   minAge: number | null;
+  /** Somebody has said that everybody may come. Without that and without an age, nobody said anything. */
+  allAges: boolean;
   /** Empty: nobody said, or there are no words in it. */
   languages: Language[];
   /** House rules in the organizer's own words. */
@@ -67,6 +71,8 @@ export interface EventSetup {
   startsAt: Date;
   /** Null: it does not say. Everywhere it counts, the start stands in (`endOf`). */
   endsAt: Date | null;
+  /** A form filled the end in, and nobody has said yet that it is right. */
+  endIsGuess: boolean;
   /** When people may come in. */
   doorsAt: Date | null;
   status: EventStatus;

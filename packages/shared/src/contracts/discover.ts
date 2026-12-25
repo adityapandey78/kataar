@@ -1,6 +1,7 @@
 import type { EventCategory } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { ListingPoint } from '../helpers/listing-check.ts';
 import type { Picture } from './media.ts';
 import type { ListedEvent } from './store.ts';
 
@@ -53,6 +54,44 @@ export interface Shelves {
   /** Of other cities, for one that has only a few. */
   elsewhere: DiscoveredEvent[];
   now: Date;
+}
+
+/** The shelves that an event can reach by itself. */
+export type ShelfName = 'weekend' | 'fresh';
+
+/** What a shelf asks of an event where there is enough to choose from. */
+export type ListingPart = Extract<ListingPoint, 'poster' | 'about' | 'address'>;
+
+/** Why an event is not on a shelf that it fits. */
+export type ShelfMiss =
+  /** Its city has too few for any shelf. */
+  | { why: 'few_events'; events: number }
+  | { why: 'sold_out' }
+  | { why: 'missing'; parts: ListingPart[] }
+  /** One organizer has two places at most, and these have them. */
+  | { why: 'yours'; events: { id: string; name: string }[] }
+  /** So many that start earlier. */
+  | { why: 'full'; events: number }
+  /** Too few would stand on it, so it is not there. */
+  | { why: 'short' };
+
+export interface ShelfPlace {
+  shelf: ShelfName;
+  /** Null: it stands there. */
+  miss: ShelfMiss | null;
+}
+
+/** Where people find an event on Explore, for its organizer. */
+export interface ExplorePlace {
+  /** By our name for it. Null: its venue names none. */
+  city: string | null;
+  /** At the top of the city's page. Null: it fits no shelf at the moment. */
+  top: ShelfPlace | null;
+}
+
+export interface ExploreAnswer {
+  /** Null while Explore does not show it. */
+  place: ExplorePlace | null;
 }
 
 /** Events on sale of one kind in one place, which is written as its organizers write it. */

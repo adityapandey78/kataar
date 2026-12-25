@@ -121,13 +121,17 @@ export const events = pgTable(
     type: text('type').$type<EventType>(),
     /** What its organizer calls it when no type fits. Never shown to buyers. */
     suggestedType: text('suggested_type'),
-    /** Null: all ages. */
+    /** Null: all ages, or nobody said (`allAges`). */
     minAge: integer('min_age'),
+    /** Its organizer has said that everybody may come. An age that was said later counts more. */
+    allAges: boolean('all_ages').notNull().default(false),
     languages: text('languages').array().$type<Language[]>().notNull().default(sql`'{}'`),
     terms: text('terms'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     /** Days later for several days on one ticket. Null: nobody said (`endOf`). */
     endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** A form filled the end in, and nobody has said yet that it is right. */
+    endIsGuess: boolean('end_is_guess').notNull().default(false),
     /** When people may come in. */
     doorsAt: timestamp('doors_at', { withTimezone: true }),
     status: eventStatus('status').notNull().default('draft'),

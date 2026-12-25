@@ -39,9 +39,9 @@ describe('"What is it?"', () => {
   });
 
   it('names both places of a type that has two', () => {
-    expect(placesOf({ type: 'garba', category: 'festival' })).toBe('Festivals and Dance');
-    expect(placesOf({ type: 'treks', category: 'outdoors' })).toBe('Outdoors');
-    expect(placesOf({ type: null, category: 'music' })).toBe('Music');
+    expect(placesOf({ type: 'garba', category: 'festival' })).toEqual(['Festivals', 'Dance']);
+    expect(placesOf({ type: 'treks', category: 'outdoors' })).toEqual(['Outdoors']);
+    expect(placesOf({ type: null, category: 'music' })).toEqual(['Music']);
   });
 
   it('says where each will stand, and leaves a way when nothing fits', () => {

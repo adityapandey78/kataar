@@ -110,7 +110,7 @@ export class VenuesService {
   list(orgId: string): Promise<VenueList> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const found = await tx
-        .select({ id: venues.id, name: venues.name, city: venues.city, timezone: venues.timezone, capacity: venues.capacity })
+        .select({ id: venues.id, name: venues.name, city: venues.city, address: venues.address, timezone: venues.timezone, capacity: venues.capacity })
         .from(venues)
         .orderBy(desc(venues.id))
         .limit(LISTED_VENUES);

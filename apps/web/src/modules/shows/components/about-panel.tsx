@@ -13,22 +13,25 @@ interface Props {
   name: string;
   text: string | null;
   mayChange: boolean;
+  /** Grows when something else on the page asks for the form. */
+  asked?: number;
   onSave(words: string): Promise<unknown>;
 }
 
 /** What buyers read about an event, which can be put better at any time. */
-export function AboutPanel({ name, text, mayChange, onSave }: Props) {
+export function AboutPanel({ name, text, mayChange, asked, onSave }: Props) {
   // Null while nobody is writing
   const [words, setWords] = useState<string | null>(null);
   const { busy, error, run, clearError } = useAction();
   const writing = words !== null;
-  const { form, opener } = useInPlace(writing);
+  const open = () => setWords(text ?? '');
+  const { form, opener } = useInPlace(writing, { asked, open });
 
   if (!writing) {
     return (
       <Panel
         title="About"
-        aside={mayChange && <ChangeButton ref={opener} what="what buyers read about this event" onClick={() => setWords(text ?? '')} />}
+        aside={mayChange && <ChangeButton ref={opener} what="what buyers read about this event" onClick={open} />}
       >
         {text ? <p className="border-t border-line pt-4 break-words whitespace-pre-line">{text}</p> : <NothingYet title="No description yet">{mayChange && 'A few lines help people decide.'}</NothingYet>}
       </Panel>

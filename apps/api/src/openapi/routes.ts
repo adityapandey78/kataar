@@ -95,6 +95,13 @@ export const ROUTES: Route[] = [
     body: s.newOpening,
     answer: s.event,
   }),
+  route(EventsController, 'changeEnd', {
+    name: 'events.changeEnd',
+    summary: 'Say when an event ends, also while on sale',
+    description: 'Once: for an event that does not say it, or whose end was only a guess (`endIsGuess`). Send the same end to say that it is right.',
+    body: s.newEnd,
+    answer: s.event,
+  }),
   route(EventsController, 'changeType', {
     name: 'events.changeType',
     summary: 'Change what an event is, also while on sale',
@@ -125,6 +132,7 @@ export const ROUTES: Route[] = [
     answer: s.event,
   }),
   route(ShowsController, 'sales', { name: 'events.sales', summary: 'How one event sells, section by section', answer: s.eventSales }),
+  route(ShowsController, 'explore', { name: 'events.onExplore', summary: 'Where people find an event on Explore', answer: s.explorePlace }),
   route(EventRoomController, 'figures', { name: 'events.queue', summary: 'The waiting room of an event, in numbers', answer: s.room }),
   route(ShowsController, 'report', { name: 'events.fairness', summary: 'How fair a sale was: tickets for each buyer, the check for bots, and waiting times', answer: s.fairness }),
   route(EventInventoryController, 'availability', { name: 'events.availability', summary: 'Places left in each section', answer: s.availability }),

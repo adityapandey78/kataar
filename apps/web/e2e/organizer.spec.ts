@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
-import { buySeat, choose, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
+import { buySeat, choose, chooseDay, fakeRazorpay, fillWhenReady, holdBack, holdSeat, lastMailTo, linkIn, listNamed, moveFingers, openDashboard, openEventSignedIn, pickSeat, popupOpened, showOnSale, signInWithCode, signUp, typeMailedCode, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 const PASSWORD = 'browser-test-password';
@@ -270,13 +270,6 @@ test('the dashboard lists events on sale, and is closed to strangers', async ({ 
   await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
 });
 
-async function chooseDay(page: Page, label: string, day: number, { nextMonth = false } = {}): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
-  await popupOpened(page);
-  if (nextMonth) await page.getByRole('button', { name: 'Next month' }).click();
-  await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
-}
-
 /** The first step of "Create event": what it is, and an evening of next month. */
 async function describeEvent(page: Page, name: string, day: number): Promise<void> {
   await page.getByRole('textbox', { name: 'Event name' }).fill(name);
@@ -351,14 +344,14 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await expect(page.locator('.toast')).toContainText(`On sale: ${name} again`);
 
   // What it is can be changed while it sells, also to a word of one's own
-  await expect(page.getByText('Buyers find it under Festivals and Dance.')).toBeVisible();
+  await expect(page.getByText('Buyers find it under Festivals, Dance and Hampi.')).toBeVisible();
   await page.getByRole('button', { name: 'Change what this event is' }).click();
   await choose(page, 'What is it?', 'Something else', 'zzz');
   await page.getByRole('textbox', { name: 'What would you call it?' }).fill('Kite flying');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText(`Saved: what ${name} again is`);
-  await expect(page.getByText('Kite flying', { exact: true })).toBeVisible();
-  await expect(page.getByText('In the full list, but under no category.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What it is' })).toContainText('Kite flying');
+  await expect(page.getByText('In the full list and under Hampi, but under no category.', { exact: true })).toBeVisible();
 
   // For the next event there is a venue to choose, also after starting to add another
   await page.goto('/dashboard/shows/new');
@@ -753,7 +746,7 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await page.getByRole('button', { name: 'Change when sales open' }).click();
   await choose(page, 'Opening time', '1:00 pm');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(/^Opens 10 \w+, 1:00 pm$/)).toBeVisible();
+  await expect(page.getByText(/^Opens 10 \w+, 1:00 pm$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Open sales now' }).click();
   await page.getByRole('alertdialog', { name: 'Open sales now?' }).getByRole('button', { name: 'Open sales' }).click();
   await expect(opening).toBeHidden();

@@ -32,6 +32,8 @@ export interface ChangedEvent {
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** Left out: all ages. */
   minAge?: number;
+  /** Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking. */
+  allAges?: boolean;
   /** What is spoken or sung. */
   languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   /** House rules in your own words. Buyers see them before they pay. */
@@ -40,6 +42,8 @@ export interface ChangedEvent {
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
   endsAt?: string;
+  /** Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start. */
+  endIsGuess?: boolean;
   /** When people may come in, at most a day before the start. */
   doorsAt?: string;
   /** How long a buyer has to pay. */
@@ -146,10 +150,14 @@ export interface Event {
   suggestedType: string | null;
   /** Null: all ages. */
   minAge: number | null;
+  /** Somebody has said so. */
+  allAges: boolean;
   languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   terms: string | null;
   startsAt: string;
   endsAt: string | null;
+  /** The end was filled in, and nobody has said yet that it is right. */
+  endIsGuess: boolean;
   doorsAt: string | null;
   status: 'draft' | 'on_sale' | 'closed';
   holdTtlSeconds: number;
@@ -251,6 +259,8 @@ export interface NewEvent {
   category?: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
   /** Left out: all ages. */
   minAge?: number;
+  /** Somebody has said that everybody may come. Buyers read the same without it, and your own page goes on asking. */
+  allAges?: boolean;
   /** What is spoken or sung. */
   languages?: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
   /** House rules in your own words. Buyers see them before they pay. */
@@ -259,6 +269,8 @@ export interface NewEvent {
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
   endsAt?: string;
+  /** Your software filled `endsAt` in, and nobody has looked at it yet. Your own page then asks whether it is right. For an end within six hours of the start. */
+  endIsGuess?: boolean;
   /** When people may come in, at most a day before the start. */
   doorsAt?: string;
   /** How long a buyer has to pay. */
@@ -290,6 +302,8 @@ export interface NewHold {
     sectionId: string;
     quantity: number;
   }[];
+  /** Only for buyers, and only counted: they had been on Explore. */
+  fromExplore?: boolean;
 }
 
 export interface NewPicture {
@@ -676,6 +690,7 @@ class Venues {
       id: string;
       name: string;
       city: string | null;
+      address: string | null;
       /** IANA, such as Asia/Kolkata. */
       timezone: string;
       capacity: number;
@@ -813,6 +828,16 @@ class Events {
   }
 
   /**
+   * Say when an event ends, also while on sale.
+   * Once: for an event that does not say it, or whose end was only a guess (`endIsGuess`). Send the same end to say that it is right.
+   */
+  changeEnd(id: string, body: {
+    endsAt: string;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/end`, { body, ...options });
+  }
+
+  /**
    * Change what an event is, also while on sale.
    * Send `type`, or `suggestedType` when none fits. The category follows from it.
    */
@@ -852,6 +877,42 @@ class Events {
     return this.#client.request('PUT', `/v1/events/${part(id)}/explore`, { body, ...options });
   }
 
+  /** Where people find an event on Explore. */
+  onExplore(id: string, options?: RequestOptions): Promise<{
+    /** Null while Explore does not show it. `explore` of the event says why. */
+    place: {
+      city: string | null;
+      /** At the top of the city's page. Null: it fits no shelf at the moment. */
+      top: {
+        shelf: 'weekend' | 'fresh';
+        miss: {
+          why: 'few_events';
+          /** On sale in this city. */
+          events: number;
+        } | {
+          why: 'sold_out';
+        } | {
+          why: 'missing';
+          parts: ('poster' | 'about' | 'address')[];
+        } | {
+          why: 'yours';
+          events: {
+            id: string;
+            name: string;
+          }[];
+        } | {
+          why: 'full';
+          /** Others that start earlier. */
+          events: number;
+        } | {
+          why: 'short';
+        } | null;
+      } | null;
+    } | null;
+  }> {
+    return this.#client.request('GET', `/v1/events/${part(id)}/explore`, { ...options });
+  }
+
   /**
    * Change the youngest age, the languages and the terms, also while on sale.
    * People who already have tickets are not told, so tell them when it matters to them.
@@ -859,6 +920,8 @@ class Events {
   changeRules(id: string, body: {
     /** Null: all ages. */
     minAge: number | null;
+    /** Somebody has said that everybody may come. Left out, with no age: as it was. */
+    allAges?: boolean;
     languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
     terms: string | null;
   }, options?: RequestOptions): Promise<Event> {
@@ -870,11 +933,13 @@ class Events {
     now: string;
     show: EventRow;
     doorsAt: string | null;
+    endIsGuess: boolean;
     description: string | null;
     category: 'music' | 'nightlife' | 'comedy' | 'theatre' | 'dance' | 'sports' | 'outdoors' | 'festival' | 'workshop' | 'food' | 'talk' | 'exhibition' | 'other';
     type: EventType | null;
     suggestedType: string | null;
     minAge: number | null;
+    allAges: boolean;
     languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
     terms: string | null;
     holdTtlSeconds: number;
@@ -894,6 +959,13 @@ class Events {
       /** ISO 4217, such as INR. */
       currency: string;
     }[];
+    place: {
+      venueId: string;
+      city: string | null;
+      address: string | null;
+    };
+    /** Of the tickets sold, those whose buyers had been on Explore first. */
+    fromExplore: number;
     money: Receipt | null;
   }> {
     return this.#client.request('GET', `/v1/events/${part(id)}/sales`, { ...options });

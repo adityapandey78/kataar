@@ -18,6 +18,7 @@ afterAll(() => app?.close());
 
 it('answers a command, and takes over no payment that an API left unfinished', async () => {
   expect(await app.get(OperatorService).run({ name: 'list' })).toMatch(/^Waiting for a check: \d+/);
+  expect(await app.get(OperatorService).run({ name: 'numbers' })).toMatch(/^The last four weeks\nTickets got online: \d+/);
   expect(DBOS.isInitialized()).toBe(false);
 });
 

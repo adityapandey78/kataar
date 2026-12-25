@@ -19,10 +19,10 @@ export function choiceLabel(type: TypeChoice): string | null {
   }
 }
 
-/** Where buyers find it: "Festivals and Dance". */
-export function placesOf({ type, category }: { type: EventType | null; category: EventCategory }): string {
+/** Where buyers find it: Festivals, and Dance. */
+export function placesOf({ type, category }: { type: EventType | null; category: EventCategory }): string[] {
   const second = type && SECOND_CATEGORY[type];
-  return [category, ...(second ? [second] : [])].map((place) => categoryOf(place).many).join(' and ');
+  return [category, ...(second ? [second] : [])].map((place) => categoryOf(place).many);
 }
 
 /** What buyers will read on it. A word of the organizer's own is only for us. */
@@ -31,7 +31,7 @@ export const typeLabel = (type: TypeChoice): string => type && (type === SOMETHI
 const CHOICES = EVENT_TYPES.map((type) => {
   const { tells } = TYPE_WORDS[type];
   const category = categoryOfType(type);
-  const places = placesOf({ type, category });
+  const places = placesOf({ type, category }).join(' and ');
   return {
     option: { value: type, label: TYPE_NAMES[type].many, note: tells ? `In ${places}. ${tells}` : `In ${places}` },
     phrases: phrasesOf(type),

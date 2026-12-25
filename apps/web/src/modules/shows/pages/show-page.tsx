@@ -1,6 +1,6 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { PAYOUT_CURRENCY, type RoomFigures, salesEndOf } from '@kataar/shared';
+import { type ListingPoint, PAYOUT_CURRENCY, type RoomFigures, salesEndOf } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
 import { Edit, Open, People } from '@/common/components/icons';
@@ -16,7 +16,7 @@ import { Strokes } from '@/common/components/strokes';
 import { ActionLink, BackLink, ConfirmButton } from '@/common/components/text-button';
 import { Loading, LoadError, Waiting } from '@/common/components/waiting';
 import { eventDays } from '@/common/helpers/event-days';
-import { formatCount, formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
+import { formatCount, formatDateTime, formatDay, formatDayTime, plural } from '@/common/helpers/format';
 import { firstSale } from '@/common/helpers/order-words';
 import { leavesFrom, payoutDay } from '@/common/helpers/payout-day';
 import { showState } from '@/common/helpers/show-state';
@@ -30,6 +30,7 @@ import { fetchOrders, fetchSales, type Orders, type Sales } from '@/common/servi
 import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { ExplorePanel } from '@/modules/shows/components/explore-panel';
 import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
+import { ListingCheck, type Way } from '@/modules/shows/components/listing-check';
 import { LiveMark } from '@/modules/shows/components/live-mark';
 import { OpeningPanel } from '@/modules/shows/components/opening-panel';
 import { PosterPanel } from '@/modules/shows/components/poster-panel';
@@ -40,11 +41,13 @@ import { SectionLines } from '@/modules/shows/components/section-sales';
 import { TypePanel } from '@/modules/shows/components/type-panel';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { limitWords } from '@/modules/shows/helpers/event-form';
+import { cardOfSales } from '@/modules/shows/helpers/listing-card';
+import { endAt, listingOfSales } from '@/modules/shows/helpers/listing-check';
 import { forget, type News, newsOf } from '@/modules/shows/helpers/news';
 import { newsNotice } from '@/modules/shows/helpers/notices';
-import { onSale } from '@/modules/shows/helpers/says';
+import { endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
-import { changeDescription, changeExplore, changePoster, changeRules, changeOpening, changeType, fetchFairness, fetchRoom, publishShow } from '@/modules/shows/services/shows-api';
+import { changeDescription, changeExplore, changePoster, changeRules, changeOpening, changeType, fetchFairness, fetchPlace, fetchRoom, publishShow, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
@@ -55,19 +58,25 @@ const ROOM_MS = 3_000;
 const FAIRNESS_MS = 60_000;
 
 export function ShowPage({ eventId }: { eventId: string }) {
-  const { active, can } = useAccount();
+  const { account, active, can } = useAccount();
   const mayReadOrders = can('order.read');
   const { data: sales, error, reload } = useLoaded(useCallback(() => orNull(fetchSales(eventId)), [eventId]));
   const orders = useLoaded(useCallback(() => (mayReadOrders ? fetchOrders({ eventId, limit: 10 }) : Promise.resolve(null)), [mayReadOrders, eventId]));
   const { reload: reloadOrders } = orders;
   const state = sales && showState(sales.show, sales.now);
   const selling = Boolean(state && state !== 'draft' && state !== 'over');
+  const onExplore = sales?.show.explore.state === 'shown' && selling;
+  const place = useLoaded(useCallback(() => (onExplore ? fetchPlace(eventId) : Promise.resolve(null)), [onExplore, eventId]));
+  const { reload: reloadPlace } = place;
+  const [asked, setAsked] = useState<Partial<Record<ListingPoint, number>>>({});
   const [news, setNews] = useState(() => newsOf(eventId));
   useEffect(() => forget, []);
   const refresh = useCallback(() => {
     void reload();
     void reloadOrders();
-  }, [reload, reloadOrders]);
+    // The shelves are up to some seconds old, so what was just saved may not show in the first answer
+    void reloadPlace();
+  }, [reload, reloadOrders, reloadPlace]);
   useRefresh(refresh, { running: selling });
 
   if (sales === null) {
@@ -83,6 +92,16 @@ export function ShowPage({ eventId }: { eventId: string }) {
 
   const { show } = sales;
   const draft = state === 'draft';
+  // Sales can go on until the end, so an event on sale may have begun days ago
+  const hasBegun = Date.parse(show.startsAt) <= Date.parse(sales.now);
+  const listing = listingOfSales(sales);
+  /** A draft is changed in its form, and an event on sale in the panels below. */
+  const wayTo = (point: ListingPoint): Way => {
+    if (point === 'address') return { href: `/dashboard/shows/venues/${sales.place.venueId}` };
+    if (draft) return { href: `/dashboard/shows/${show.id}/edit` };
+    return { press: () => setAsked((before) => ({ ...before, [point]: (before[point] ?? 0) + 1 })) };
+  };
+  const reloadAll = () => Promise.all([reload(), reloadPlace()]);
   return (
     <Page showId={show.id}>
       {error && (
@@ -136,13 +155,36 @@ export function ShowPage({ eventId }: { eventId: string }) {
           <Panel title="By section">
             <SectionLines sections={sales.sections} />
           </Panel>
-          {!draft && <PosterPanel event={show} mayChange={can('catalog.write')} onSave={(picture) => changePoster(show.id, picture?.id ?? null).then(reload)} />}
-          {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} onSave={(words) => changeDescription(show.id, words).then(reload)} />}
-          {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(kind) => changeType(show.id, kind).then(reload)} />}
-          {selling && state !== 'closed' && state !== 'started' && (
-            <ExplorePanel name={show.name} event={sales} explore={show.explore} mayChange={can('catalog.write')} onSave={(on) => changeExplore(show.id, on).then(reload)} />
+          {can('catalog.write') && !hasBegun && (
+            <ListingCheck
+              listing={listing}
+              card={cardOfSales(sales)}
+              now={sales.now}
+              hourCycle={account.preferences.hourCycle}
+              wayTo={wayTo}
+              isFinal={!draft}
+              onEnd={(time) => sayEnd(show.id, show, time === null ? show.endsAt! : endAt(listing.times, time, listing.timezone)).finally(reloadAll)}
+              onAllAges={() => sayAllAges(show.id).finally(reloadAll)}
+              says={{ end: endSaved(show.name), allAges: rulesSaved(show.name) }}
+            />
           )}
-          {!draft && <RulesPanel name={show.name} event={sales} mayChange={can('catalog.write')} onSave={(rules) => changeRules(show.id, rules).then(reload)} />}
+          {selling && state !== 'closed' && state !== 'started' && (
+            <ExplorePanel
+              name={show.name}
+              event={sales}
+              explore={show.explore}
+              place={place.data ?? null}
+              starts={hasBegun ? null : formatDay(show.startsAt, show.venue.timezone)}
+              sold={show.sold}
+              fromExplore={sales.fromExplore}
+              mayChange={can('catalog.write')}
+              onSave={(on) => changeExplore(show.id, on).then(reloadAll)}
+            />
+          )}
+          {!draft && <PosterPanel event={show} mayChange={can('catalog.write')} asked={asked.poster} onSave={(picture) => changePoster(show.id, picture?.id ?? null).then(reloadAll)} />}
+          {!draft && <AboutPanel name={show.name} text={sales.description} mayChange={can('catalog.write')} asked={asked.about} onSave={(words) => changeDescription(show.id, words).then(reloadAll)} />}
+          {!draft && <TypePanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={asked.type} onSave={(kind) => changeType(show.id, kind).then(reloadAll)} />}
+          {!draft && <RulesPanel name={show.name} event={sales} mayChange={can('catalog.write')} asked={(asked.age ?? 0) + (asked.language ?? 0)} onSave={(rules) => changeRules(show.id, rules).then(reloadAll)} />}
           {!draft && mayReadOrders && <TheOrders eventId={show.id} {...orders} />}
         </div>
         <div className="grid min-w-0 gap-12">

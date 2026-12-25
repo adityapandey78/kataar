@@ -104,7 +104,7 @@ flowchart LR
   media --> auth
   audit --> auth
   account --> auth & tickets
-  sales --> shield & auth
+  sales --> discover & shield & auth
   payouts --> auth & payments & ledger
   webhooks --> auth
 ```
@@ -138,9 +138,9 @@ flowchart LR
 - Everything is imported from the source root (`@/common/db/db.js`), never with `./` or `../`, except in files plain Node
   runs. The build turns `@/` into plain
   relative imports, so nothing extra runs in production.
-- A module changes only its own tables, and may read others' in its queries. `sales` and `discover` only read: how shows, orders and
-  money look to an organizer, and what every store has on sale. Only `discover` reads across organizations, through
-  `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own.
+- A module changes only its own tables, and may read others' in its queries. `sales` only reads: how shows, orders and
+  money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. Only `discover` reads across organizations, through
+  `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
 - Two exceptions. The first: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
 - The other: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
 - **Kataar's own decisions have no route.** Whoever may decide about every organizer works on the server, with `pnpm operator`. So there is no account whose password would open all of them.

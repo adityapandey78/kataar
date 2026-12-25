@@ -67,6 +67,8 @@ interface ShowSettings {
   salesOpenAt?: string;
   waitingRoom?: boolean;
   startsAt?: string;
+  /** When we think it ends. Nobody has said so. */
+  guessedEnd?: string;
   /** Kataar has not looked at this organizer yet. */
   unchecked?: boolean;
   /** More of their events at the same place, on sale too. */
@@ -74,7 +76,7 @@ interface ShowSettings {
 }
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', unchecked = false, also = [] }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', guessedEnd, unchecked = false, also = [] }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `${unchecked ? 'unchecked' : 'show'}-${randomUUID().slice(0, 8)}`;
@@ -95,6 +97,7 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
     type,
     salesOpenAt,
     waitingRoom,
+    ...(guessedEnd && { endsAt: guessedEnd, endIsGuess: true }),
     ticketTypes: [...Map.groupBy(sections.entries(), ([, { priceMinor }]) => priceMinor)].map(([priceMinor, group]) => ({
       name: group.length > 1 ? `Tier ${priceMinor}` : group[0]![1].name,
       priceMinor: free ? 0 : priceMinor,
@@ -260,6 +263,14 @@ export async function choose(page: Page, list: string, option: string, word?: st
   const popup = await popupOpened(page);
   if (word) await page.getByRole('searchbox', { name: `Search: ${list}` }).fill(word);
   await popup.getByRole('option', { name: new RegExp(`^${option}`) }).click();
+}
+
+/** Picks a day from our own calendar, which opens at this month. */
+export async function chooseDay(page: Page, label: string, day: number, { nextMonth = false } = {}): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  await popupOpened(page);
+  if (nextMonth) await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
 }
 
 /** Somebody else takes these seats of the Stalls, counted from A1 on. The organizer can hold seats at once only one time. */

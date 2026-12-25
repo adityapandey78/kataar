@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorCode } from '@test/unit/domain-error.js';
-import { assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, classify, type EventTimes, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
+import { assertGuessFits, assertNotOpened, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, classify, type EventTimes, nextStatusOnPublish, type TicketTypeSpec, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 
 const tt = (name: string, sectionIds: string[], priceMinor = 150_000, currency = 'INR'): TicketTypeSpec => ({
   name,
@@ -186,5 +186,20 @@ describe('assertStillToCome', () => {
 
   it('rejects one that nobody could buy any more', () => {
     expect(errorCode(() => assertStillToCome({ startsAt: later, salesEndAt: now }, now))).toBe('event.sales_end_in_past');
+  });
+});
+
+describe('an end that software has guessed', () => {
+  const startsAt = new Date('2027-01-08T12:30:00Z');
+  const guessed = (hours: number | null) => () => assertGuessFits({ startsAt, endsAt: hours === null ? null : new Date(startsAt.getTime() + hours * 3_600_000) });
+
+  it('is a few hours after the start: the guess can still move, and the payout waits for the end', () => {
+    expect(guessed(6)).not.toThrow();
+    expect(errorCode(guessed(52))).toBe('event.guess_too_long');
+    expect(errorCode(guessed(6.01))).toBe('event.guess_too_long');
+  });
+
+  it('is nothing without an end', () => {
+    expect(guessed(null)).not.toThrow();
   });
 });
