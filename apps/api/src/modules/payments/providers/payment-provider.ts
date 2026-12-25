@@ -1,7 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import axios, { type AxiosRequestConfig } from 'axios';
 import type { z } from 'zod';
-import type { PaymentProviderName } from '@kataar/shared';
+import { type PaymentProviderName, REFUND_STATUS } from '@kataar/shared';
+import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
 
 /** One interface over Razorpay and Stripe: create a payment, refund it, and read their webhooks. */
 
@@ -27,20 +28,25 @@ export interface RefundRequest {
 
 export interface ProviderRefund {
   providerRefundId: string;
-  status: 'succeeded' | 'pending';
+  status: typeof REFUND_STATUS.SUCCEEDED | typeof REFUND_STATUS.PENDING;
 }
 
 export type PaymentEvent =
   | {
-      kind: 'payment_captured';
+      kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED;
       providerOrderRef: string;
       providerPaymentId: string;
       amountMinor: number;
       currency: string;
     }
-  | { kind: 'payment_failed'; providerOrderRef: string; providerPaymentId: string; reason: string }
   | {
-      kind: 'refund_succeeded' | 'refund_failed';
+      kind: typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED;
+      providerOrderRef: string;
+      providerPaymentId: string;
+      reason: string;
+    }
+  | {
+      kind: typeof PAYMENT_EVENT_KIND.REFUND_SUCCEEDED | typeof PAYMENT_EVENT_KIND.REFUND_FAILED;
       providerPaymentId: string;
       providerRefundId: string;
       /** The `refundRef` it was asked for under, or null for a refund made outside Kataar (the provider's dashboard). */
@@ -48,7 +54,10 @@ export type PaymentEvent =
     };
 
 /** A payment the provider captured, as reconciliation sees it. */
-export type CapturedPayment = Omit<Extract<PaymentEvent, { kind: 'payment_captured' }>, 'kind'>;
+export type CapturedPayment = Omit<
+  Extract<PaymentEvent, { kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED }>,
+  'kind'
+>;
 
 export interface CapturedPaymentPage {
   payments: CapturedPayment[];

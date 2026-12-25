@@ -1,5 +1,7 @@
 import { Notice } from '@/common/components/notice';
 import { ConfirmButton } from '@/common/components/text-button';
+import { NOTICE_TONE } from '@/common/constants/looks';
+import { SIGN } from '@/common/constants/moods';
 import { formatDayTime, formatMoney, plural } from '@/common/helpers/format';
 import { type MovedOrder, movedOrders } from '@/modules/tickets/helpers/moved';
 import { givenBack } from '@/modules/tickets/helpers/says';
@@ -26,8 +28,8 @@ export const MovedNotice = ({ storeSlug, tickets, now, onReturned }: Props) => {
   const wasOn = from === event.startsAt ? '' : `It was on ${formatDayTime(from, event.timezone)}. `;
   return (
     <Notice
-      tone="careful"
-      mark="note"
+      tone={NOTICE_TONE.CAREFUL}
+      mark={SIGN.NOTE}
       title="This event was moved"
       action={
         open.length > 0 && (

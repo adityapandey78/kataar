@@ -7,11 +7,11 @@ import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fas
 import { Client as Database, Pool } from 'pg';
 import { expect, inject, vi } from 'vitest';
 import type { OrgRole } from '@kataar/shared';
+import { AppModule } from '@/app.module.js';
+import { configureApp } from '@/app.setup.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
 import { ENV, type Env } from '@/config/env.js';
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
 
 export const WEB_ORIGIN = 'http://localhost:3100';
 export const PASSWORD = 'correct-horse-battery-staple';

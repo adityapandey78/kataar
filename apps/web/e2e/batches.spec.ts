@@ -280,7 +280,7 @@ test('a price that is typed for a batch while its turn comes is not said to be s
   await expect(price).toHaveValue('3000');
   const why = page
     .getByRole('alert')
-    .getByText(/Regular has opened or ended meanwhile\./)
+    .getByText(/Early bird and Regular have opened or ended meanwhile\./)
     .first();
   for (const typed of ['3000', '']) {
     await price.fill(typed);

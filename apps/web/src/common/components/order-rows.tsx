@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { ORDER_STATUS } from '@kataar/shared';
 import { Alert, Info, Return, Ticket } from '@/common/components/icons';
 import { NothingYet } from '@/common/components/panel';
 import { BlankPoster, Poster } from '@/common/components/poster';
@@ -136,12 +137,12 @@ const Status = ({ order: { status, refundRefused } }: { order: Order }) => {
     return <Alert className={look} />;
   }
   switch (status) {
-    case 'sold':
+    case ORDER_STATUS.SOLD:
       return <Ticket className={look} />;
-    case 'refunding':
+    case ORDER_STATUS.REFUNDING:
       return <Return className={look} />;
-    case 'refunded':
-    case 'cancelled':
+    case ORDER_STATUS.REFUNDED:
+    case ORDER_STATUS.CANCELLED:
       return <Info className={look} />;
   }
 };
@@ -150,5 +151,5 @@ const statusLook = ({ status, refundRefused }: Order): string => {
   if (refundRefused) {
     return 'font-bold text-alert';
   }
-  return status === 'sold' ? 'font-semibold' : 'text-mute';
+  return status === ORDER_STATUS.SOLD ? 'font-semibold' : 'text-mute';
 };

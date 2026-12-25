@@ -1,6 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
-import type { AvailabilityState, EventAvailability, SeatMap } from '@kataar/shared';
+import {
+  type AvailabilityState,
+  type EventAvailability,
+  type SeatMap,
+  SECTION_KIND,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
 import {
@@ -15,8 +20,8 @@ import {
   venues,
 } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { openTickets } from '@/modules/inventory/domain/batches.js';
+import { planBuckets } from '@/modules/inventory/domain/ga-buckets.js';
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { openingAt } from '@/modules/inventory/domain/stretches.js';
 import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
@@ -47,7 +52,12 @@ export class InventoryService {
       })
       .from(eventSections)
       .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
-      .where(and(eq(eventSections.eventId, eventId), eq(venueSections.kind, 'general_admission')));
+      .where(
+        and(
+          eq(eventSections.eventId, eventId),
+          eq(venueSections.kind, SECTION_KIND.GENERAL_ADMISSION),
+        ),
+      );
     const buckets = gaSections.flatMap((section) =>
       planBuckets(section.capacity).map((capacity, bucketNumber) => ({
         orgId,
@@ -131,8 +141,8 @@ export class InventoryService {
       const standingCounts = await gaCounts(tx, eventId);
 
       const sections = [
-        ...reservedCounts.map((section) => ({ ...section, kind: 'reserved' as const })),
-        ...standingCounts.map((section) => ({ ...section, kind: 'general_admission' as const })),
+        ...reservedCounts.map((section) => ({ ...section, kind: SECTION_KIND.RESERVED })),
+        ...standingCounts.map((section) => ({ ...section, kind: SECTION_KIND.GENERAL_ADMISSION })),
       ].toSorted((a, b) => a.sectionId.localeCompare(b.sectionId));
       return { eventId, sections };
     });

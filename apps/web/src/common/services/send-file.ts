@@ -1,3 +1,5 @@
+import { FILE_ERROR, MEDIA_ERROR } from '@kataar/shared';
+import { UPLOAD_STEP } from '@/common/constants/progress';
 import { ApiError, NoAnswer } from '@/common/services/api';
 
 /** As the API answers when a file is expected. */
@@ -6,7 +8,9 @@ interface Expected {
   upload: { url: string; headers: Record<string, string> };
 }
 
-export type Progress = { step: 'sending'; /** 0 to 1. */ share: number } | { step: 'checking' };
+export type Progress =
+  | { step: typeof UPLOAD_STEP.SENDING; /** 0 to 1. */ share: number }
+  | { step: typeof UPLOAD_STEP.CHECKING };
 
 interface Way<Answer, Result> {
   /** Asks for the address to send it to. */
@@ -31,11 +35,11 @@ export const sendFile = async <Answer, Result>(
   signal: AbortSignal,
   onProgress: (progress: Progress) => void,
 ): Promise<Result> => {
-  onProgress({ step: 'sending', share: 0 });
+  onProgress({ step: UPLOAD_STEP.SENDING, share: 0 });
   const { id, upload } = await way.expect();
   signal.throwIfAborted();
-  await put(file, upload, way, signal, (share) => onProgress({ step: 'sending', share }));
-  onProgress({ step: 'checking' });
+  await put(file, upload, way, signal, (share) => onProgress({ step: UPLOAD_STEP.SENDING, share }));
+  onProgress({ step: UPLOAD_STEP.CHECKING });
   let answer: Answer | null = null;
   for (const until = Date.now() + way.lookForMs; ;) {
     // The file is there, whatever becomes of an answer. So it is not sent again, only said again that it is there
@@ -43,7 +47,7 @@ export const sendFile = async <Answer, Result>(
     answer = await (before === null ? way.sent(id) : way.look(id)).catch((error: unknown) => {
       if (
         error instanceof NoAnswer ||
-        (error instanceof ApiError && error.code === 'media.still_checking')
+        (error instanceof ApiError && error.code === MEDIA_ERROR.STILL_CHECKING)
       ) {
         return before;
       }
@@ -55,7 +59,7 @@ export const sendFile = async <Answer, Result>(
       return result;
     }
     if (Date.now() >= until) {
-      throw new ApiError(504, 'file.slow', way.words.slow);
+      throw new ApiError(504, FILE_ERROR.SLOW, way.words.slow);
     }
     await new Promise((resolve) => setTimeout(resolve, way.lookEveryMs));
     signal.throwIfAborted();
@@ -81,7 +85,7 @@ const put = (
     request.onload = () =>
       request.status < 300
         ? resolve()
-        : reject(new ApiError(request.status, 'file.not_sent', words.lost));
+        : reject(new ApiError(request.status, FILE_ERROR.NOT_SENT, words.lost));
     request.onerror = request.ontimeout = () => reject(new NoAnswer(false));
     request.onabort = () => reject(signal.reason as Error);
     signal.addEventListener('abort', () => request.abort(), { once: true });

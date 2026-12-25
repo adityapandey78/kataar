@@ -2,11 +2,13 @@ import { and, eq, inArray, isNotNull, isNull, not, or, type SQL, sql } from 'dri
 import {
   alsoShownIn,
   type AskedSetting,
+  EVENT_CATEGORY,
   type EventCategory,
   MADE_FOR_CHILDREN,
   OUTING_LEVELS,
   type OutingLevel,
   SECOND_CATEGORY,
+  SETTING,
   USUALLY_INDOORS,
 } from '@kataar/shared';
 import { events } from '@/common/db/schema/index.js';
@@ -25,11 +27,11 @@ export const secondCategory = sql<EventCategory | null>`case ${events.type} ${sq
 
 /** `settingOf`: what its organizer said, or else what is usual. */
 export const isHeld = (setting: AskedSetting): SQL | undefined => {
-  const said = inArray(events.setting, [setting, 'both']);
+  const said = inArray(events.setting, [setting, SETTING.BOTH]);
   const usual =
-    setting === 'outdoors'
-      ? standsIn('outdoors')
-      : and(inArray(events.category, [...USUALLY_INDOORS]), not(standsIn('outdoors')));
+    setting === SETTING.OUTDOORS
+      ? standsIn(EVENT_CATEGORY.OUTDOORS)
+      : and(inArray(events.category, [...USUALLY_INDOORS]), not(standsIn(EVENT_CATEGORY.OUTDOORS)));
   return or(said, and(isNull(events.setting), usual));
 };
 
@@ -38,7 +40,7 @@ export const isForChildren = sql<boolean>`coalesce(${events.forChildren}, ${inAr
 
 /** A word that was chosen before the type was changed is not read. */
 export const isOfLevel = (level: OutingLevel): SQL | undefined =>
-  and(eq(events.level, level), standsIn('outdoors'));
+  and(eq(events.level, level), standsIn(EVENT_CATEGORY.OUTDOORS));
 
 /** Whoever goes along has to know whether they can, and what happens when it rains. Without both an outing is on Explore, and not under Outdoors. */
 export const tellsEnough = sql<boolean>`coalesce(${and(inArray(events.level, [...OUTING_LEVELS]), isNotNull(events.weather))}, false)`;

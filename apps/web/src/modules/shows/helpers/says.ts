@@ -1,10 +1,13 @@
 import { salesEndOf } from '@kataar/shared';
+import { MOOD, SIGN } from '@/common/constants/moods';
+import { SOUND } from '@/common/constants/sounds';
 import { formatMoney, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { type Message, toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
-import type { Setup } from '@/modules/shows/services/shows-api';
+import type { PersonWord } from '@/modules/shows/constants/form';
 import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
+import type { Setup } from '@/modules/shows/services/shows-api';
 
 // What a toast says after each operation on events, venues and maps, and what the page says when no answer came
 
@@ -72,7 +75,7 @@ export const draftDeleted = (
   done: (before) => ({
     words: `Deleted: ${name}`,
     spoken: `The draft of ${name} is deleted. Buyers never saw it.`,
-    mark: 'farewell',
+    mark: MOOD.FAREWELL,
     ...(before &&
       canComeBack(before) && {
         way: undo({
@@ -101,14 +104,14 @@ export const onSale = (name: string, opens: string | null): Says => ({
       ? {
           words: `On sale: ${name}`,
           spoken: `${name} is on sale. Buyers can see it and buy now.`,
-          mark: 'joy',
-          sound: 'stamp',
+          mark: MOOD.JOY,
+          sound: SOUND.STAMP,
         }
       : {
           words: `Buyers can see it: ${name}`,
           spoken: `Buyers can see ${name}. Sales open by themselves on ${opens}.`,
-          mark: 'joy',
-          sound: 'stamp',
+          mark: MOOD.JOY,
+          sound: SOUND.STAMP,
         },
   failed: `Not on sale yet: ${name}`,
   unsure: unsureIfWorked(name),
@@ -124,7 +127,7 @@ export const openingChanged = (name: string, opens: string): Says => ({
 });
 
 export const salesOpened = (name: string): Says => ({
-  done: { words: `Sales are open: ${name}`, mark: 'joy', sound: 'stamp' },
+  done: { words: `Sales are open: ${name}`, mark: MOOD.JOY, sound: SOUND.STAMP },
   failed: `Sales are not open yet: ${name}`,
   unsure: unsureIfWorked(name),
 });
@@ -133,9 +136,9 @@ export const salesClosed = (name: string): Says => ({
   done: {
     words: `Sales closed: ${name}`,
     spoken: `Sales for ${name} are closed. Buyers who are paying can still finish.`,
-    mark: 'sales',
+    mark: SIGN.SALES,
   },
-  failed: { words: `Sales are still open: ${name}`, mark: 'alert' },
+  failed: { words: `Sales are still open: ${name}`, mark: SIGN.ALERT },
   unsure: unsureIfWorked(name),
 });
 
@@ -149,9 +152,9 @@ export const eventCancelled = (name: string): Says => ({
   done: {
     words: `Cancelled: ${name}`,
     spoken: `${name} is cancelled. The refunds are on their way.`,
-    mark: 'farewell',
+    mark: MOOD.FAREWELL,
   },
-  failed: { words: `Not cancelled: ${name}`, mark: 'alert' },
+  failed: { words: `Not cancelled: ${name}`, mark: SIGN.ALERT },
   unsure: unsureIfWorked(name),
 });
 
@@ -160,9 +163,9 @@ export const refundsTriedAgain = (refunds: string): Says => ({
   done: {
     words: `On their way again: ${refunds}`,
     spoken: `The payment company is asked again: ${refunds}. The page shows how far they are.`,
-    mark: 'refund',
+    mark: SIGN.REFUND,
   },
-  failed: { words: `Not tried again: ${refunds}`, mark: 'alert' },
+  failed: { words: `Not tried again: ${refunds}`, mark: SIGN.ALERT },
   unsure: unsureIfWorked(refunds),
 });
 
@@ -322,7 +325,7 @@ export const mapTakenAway = (
     words: 'Map taken away. Buyers choose from a list.',
     spoken:
       'The map is taken away. Buyers choose from a list of sections. "Put it back" is at the top of the page.',
-    mark: 'farewell',
+    mark: MOOD.FAREWELL,
     way: undo({
       // The editor has an "Undo" of its own, for the drawing
       words: 'Put it back',
@@ -357,7 +360,7 @@ const removed = (called: string, putBack: () => void): Message => {
   return {
     words,
     spoken: `${words}. ${WHERE_UNDO_IS}`,
-    mark: 'farewell',
+    mark: MOOD.FAREWELL,
     way: backAtOnce(putBack, {
       words: 'It is back',
       spoken: `${called.charAt(0).toUpperCase()}${called.slice(1)} is back`,
@@ -368,7 +371,7 @@ const removed = (called: string, putBack: () => void): Message => {
 export const sectionRemoved = (typedName: string, number: number, putBack: () => void) =>
   removed(typedName.trim() || `section ${number}`, putBack);
 export const personRemoved = (
-  what: 'performer' | 'sponsor',
+  what: PersonWord,
   typedName: string,
   number: number,
   putBack: () => void,
@@ -389,7 +392,7 @@ export const dateTakenOut = (date: string, putBack: () => void): Message => {
   return {
     words,
     spoken: `${words}. ${WHERE_UNDO_IS}`,
-    mark: 'farewell',
+    mark: MOOD.FAREWELL,
     way: backAtOnce(putBack, { words: `${date} is back` }),
   };
 };

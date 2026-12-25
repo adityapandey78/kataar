@@ -1,7 +1,7 @@
-import type { AuditLog, Json } from '@kataar/shared';
+import { type AuditLog, HTTP_METHOD, type Json } from '@kataar/shared';
+import { momentsOf } from '@/common/helpers/wall-clock';
 import { api } from '@/common/services/api';
 import { query } from '@/common/services/sales';
-import { momentsOf } from '@/common/helpers/wall-clock';
 import { teamQuestion } from '@/common/services/team';
 import {
   ACTOR_SYSTEM,
@@ -17,7 +17,7 @@ export const activityQuestion = ({ actor, kind, days }: ActivityFilters, timeZon
   key: ['activity', actor, kind, days, timeZone],
   ask: (cursor: string | null) =>
     api<Activity>(
-      'GET',
+      HTTP_METHOD.GET,
       `/v1/audit-events?${query({ actor, kind: kind === EVERYTHING ? null : kind, ...(days && momentsOf(days, timeZone)), cursor })}`,
     ),
 });

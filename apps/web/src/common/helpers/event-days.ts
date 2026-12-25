@@ -1,4 +1,4 @@
-import { daysOf, NIGHT_ENDS_HOUR } from '@kataar/shared';
+import { daysOf, HOUR_CYCLE, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { addDays } from '@/common/helpers/calendar';
 import { eventDate, formatDay, plural } from '@/common/helpers/format';
 import { isOver } from '@/common/helpers/show-state';
@@ -137,9 +137,11 @@ export const whenLines = (
 export const nightOf = (startsAt: string, timeZone: string): string | null => {
   const { first } = daysOf({ startsAt }, timeZone);
   const hour = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(
-      new Date(startsAt),
-    ),
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      hourCycle: HOUR_CYCLE.TWENTY_FOUR_HOURS,
+    }).format(new Date(startsAt)),
   );
   return hour < MORNING_HOUR
     ? `The night from ${inWords(addDays(first, -1), { year: false })} to ${inWords(first, { year: false })}`

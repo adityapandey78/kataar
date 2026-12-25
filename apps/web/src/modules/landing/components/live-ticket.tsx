@@ -6,10 +6,11 @@ import { Button } from '@/common/components/button';
 import { Queue } from '@/common/components/queue';
 import { EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
+import { TICKET_STOCK } from '@/common/constants/looks';
 import { qrPath } from '@/common/helpers/qr';
 import { useEvery } from '@/common/hooks/use-every';
-import { useVisible } from '@/modules/landing/hooks/use-visible';
 import { useShow } from '@/modules/landing/components/show';
+import { useVisible } from '@/modules/landing/hooks/use-visible';
 
 export const LiveTicket = () => {
   const [seconds, setSeconds] = useState(0);
@@ -86,7 +87,7 @@ const Pass = ({ code, left }: { code: number; left: number | null }) => {
   );
   return (
     <TicketObject
-      stock="printed"
+      stock={TICKET_STOCK.PRINTED}
       event={{
         id: seed,
         name,

@@ -1,5 +1,5 @@
 import { parseAbsolute } from '@internationalized/date';
-import { batchNow, type EventDetails, isBatchOpen, type Json } from '@kataar/shared';
+import { batchNow, EVENT_STATUS, type EventDetails, isBatchOpen, type Json } from '@kataar/shared';
 import { WEB_URL } from '@/common/constants/web-url';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatFrom } from '@/common/helpers/format';
@@ -15,7 +15,7 @@ export const eventInOneLine = (event: Details): string => {
     eventDays(event, timezone, event.now),
     city ? `${name}, ${city}` : name,
     event.cancelled && 'Cancelled',
-    event.status === 'on_sale' && cheapest && formatFrom(cheapest),
+    event.status === EVENT_STATUS.ON_SALE && cheapest && formatFrom(cheapest),
   ];
   return parts.filter(Boolean).join('. ');
 };
@@ -121,7 +121,7 @@ export const eventData = (event: Details, store: { name: string; slug: string })
     ),
     organizer: { '@type': 'Organization', name: store.name, url: `${WEB_URL}/${store.slug}` },
     subjectOf: videosOf(event),
-    offers: event.status === 'on_sale' ? offers() : undefined,
+    offers: event.status === EVENT_STATUS.ON_SALE ? offers() : undefined,
   };
   // An organizer's words could otherwise end the script and begin one of their own
   return JSON.stringify(data).replaceAll('<', '\\u003c');

@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { PERMISSION } from '@kataar/shared';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
@@ -18,7 +19,7 @@ import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { createVenue, venuesQuestion } from '@/modules/shows/services/shows-api';
 
 export const NewVenuePage = () => {
-  return useAccount().can('catalog.write') ? <Create /> : <NoAccess cannot="add venues" />;
+  return useAccount().can(PERMISSION.CATALOG_WRITE) ? <Create /> : <NoAccess cannot="add venues" />;
 };
 
 const Create = () => {

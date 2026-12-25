@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { Beneath } from '@/common/components/field';
 import { Cross } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import { UPLOAD_STEP } from '@/common/constants/progress';
 import type { FileUpload } from '@/common/hooks/use-file-upload';
 import type { Progress } from '@/common/services/send-file';
 
@@ -34,7 +35,7 @@ export const FileField = ({
 }: Props) => {
   const id = useId();
   const [over, setOver] = useState(false);
-  const share = progress?.step === 'sending' ? progress.share : 1;
+  const share = progress?.step === UPLOAD_STEP.SENDING ? progress.share : 1;
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1.5 block font-semibold">
@@ -51,7 +52,7 @@ export const FileField = ({
             <>
               <p className="figures font-bold">
                 <output>{doing[progress.step]}</output>
-                {progress.step === 'sending' && (
+                {progress.step === UPLOAD_STEP.SENDING && (
                   <span aria-hidden>{` ${Math.round(share * 100)}%`}</span>
                 )}
               </p>

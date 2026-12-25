@@ -5,9 +5,10 @@ import {
   type Level,
   levelOf,
   type Visit,
+  VISIT_KIND,
   visitKindOf,
 } from '@kataar/shared';
-import { LEVEL_WORDS, WEATHER_WORDS } from '@/common/constants/visit';
+import { LEVEL_WORDS, OPEN_TERM, WEATHER_WORDS } from '@/common/constants/visit';
 import { ageInWords } from '@/common/helpers/age';
 import { eventDate, formatCount, formatDay, plural } from '@/common/helpers/format';
 
@@ -27,11 +28,11 @@ export const levelTerm = (event: EventKind): string =>
 /** What the organizer has said, as buyers read it. What nobody said, and what makes no sense for this type, is left out. */
 export const visitFacts = (event: EventKind & Visit): VisitFact[] => {
   switch (visitKindOf(event)) {
-    case 'watch':
+    case VISIT_KIND.WATCH:
       return [];
-    case 'drop_in':
-      return said([{ term: 'Open', words: event.openingHours }]);
-    case 'take_part': {
+    case VISIT_KIND.DROP_IN:
+      return said([{ term: OPEN_TERM, words: event.openingHours }]);
+    case VISIT_KIND.TAKE_PART: {
       const level = levelOf(event);
       return said([
         {
@@ -99,14 +100,14 @@ export const outingTimes = (event: EventKind & Times & Passable, timeZone: strin
 /** Until when a ticket for an exhibition is good for one visit. Null: it is for one day, or a pass, or nothing that people drop in to. */
 export const goodUntil = (event: EventKind & Times & Passable, timeZone: string): string | null => {
   const { first, last } = daysOf(event, timeZone);
-  return visitKindOf(event) === 'drop_in' && first !== last && !event.isPass
+  return visitKindOf(event) === VISIT_KIND.DROP_IN && first !== last && !event.isPass
     ? formatDay(`${last}T00:00:00Z`, 'UTC')
     : null;
 };
 
 /** The venue of an outing or a class is where people meet. */
 export const venueTerm = (event: EventKind): string =>
-  visitKindOf(event) === 'take_part' ? 'Meet at' : 'Venue';
+  visitKindOf(event) === VISIT_KIND.TAKE_PART ? 'Meet at' : 'Venue';
 
 /** What somebody asks first who wants to go along. Empty for anything that says no level, because the card has no room for more. */
 export const outingLine = ({

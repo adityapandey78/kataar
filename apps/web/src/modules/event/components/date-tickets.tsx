@@ -1,8 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { PLACES_LEFT } from '@kataar/shared';
 import { TextButton } from '@/common/components/text-button';
 import { eventDate, formatFrom, plural } from '@/common/helpers/format';
 import type { EventDetails, SeriesDates } from '@/common/types/event';
+import { DAY_NOTE } from '@/modules/event/constants/dates';
 import {
   dateOn,
   daysToChoose,
@@ -139,7 +141,7 @@ export const DateTickets = ({
             <span className="text-[0.9375rem] text-mute">One ticket for all dates</span>
           </span>
           <span className="figures shrink-0 font-bold">
-            {pass.left === 'none' ? 'Sold out' : formatFrom(pass.cheapest)}
+            {pass.left === PLACES_LEFT.NONE ? 'Sold out' : formatFrom(pass.cheapest)}
           </span>
         </Link>
       ))}
@@ -165,11 +167,11 @@ const DateTicket = ({
   onChoose,
 }: TicketProps) => {
   const { weekday, day, month } = eventDate(times[0]!.startsAt, timezone);
-  const isOff = says === 'Cancelled';
+  const isOff = says === DAY_NOTE.CANCELLED;
   return (
     <label
       className="date-ticket"
-      data-gone={says === 'Sold out' || says === 'Closed' || isOff || undefined}
+      data-gone={says === DAY_NOTE.SOLD_OUT || says === DAY_NOTE.CLOSED || isOff || undefined}
       data-going={isGoing || undefined}
     >
       {/* It can be looked at with its own link, and not chosen */}

@@ -2,6 +2,7 @@
 import { Button } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
+import { EMPTY_SIZE } from '@/common/constants/looks';
 
 /** One page broke. The bar around it still works. */
 const DashboardErrorPage = () => {
@@ -9,7 +10,7 @@ const DashboardErrorPage = () => {
     <Page>
       <Empty
         as="h1"
-        size="part"
+        size={EMPTY_SIZE.PART}
         title="This page did not load"
         action={<Button onClick={() => window.location.reload()}>Try again</Button>}
       >

@@ -2,12 +2,12 @@ import type { Metadata, Viewport } from 'next';
 import { Anek_Latin, Rozha_One } from 'next/font/google';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
-import '@/app/globals.css';
-import { Going } from '@/common/components/going';
 import { Everywhere } from '@/common/components/everywhere';
+import { Going } from '@/common/components/going';
 import { Memory } from '@/common/components/memory';
 import { WEB_URL } from '@/common/constants/web-url';
 import { BEFORE_THE_CODE } from '@/common/helpers/early-press';
+import '@/app/globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(WEB_URL),

@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ticket } from '@/common/components/icons';
-import { placeOf, sectionOf } from '@/common/components/ticket';
 import { TextButton } from '@/common/components/text-button';
+import { placeOf, sectionOf } from '@/common/components/ticket';
 import { eventDate, formatPrice } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';

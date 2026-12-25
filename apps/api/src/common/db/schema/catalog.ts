@@ -19,11 +19,14 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   EVENT_CATEGORIES,
+  EVENT_CATEGORY,
+  EVENT_STATUS,
   EVENT_STATUSES,
   type EventType,
   type Language,
   type Level,
   MAX_AGE,
+  MEDIA_FILE_STATUS,
   MIN_AGE,
   type Placement,
   SECTION_KINDS,
@@ -31,6 +34,7 @@ import {
   type Stage,
   type WeatherPlan,
 } from '@kataar/shared';
+import { PERSON_KINDS } from '@/common/constants/people.js';
 import { mediaFiles } from '@/common/db/schema/media.js';
 import { publicReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
@@ -189,7 +193,7 @@ export const events = pgTable(
     videoWords: text('video_words'),
     description: text('description'),
     /** Follows from the type when there is one, and is stored so that lists can ask for it. */
-    category: eventCategory('category').notNull().default('other'),
+    category: eventCategory('category').notNull().default(EVENT_CATEGORY.OTHER),
     /** Text and not an enum, so that a new type needs no migration. Null: it never said, or none of ours fits. */
     type: text('type').$type<EventType>(),
     /** What its organizer calls it when no type fits. Never shown to buyers. */
@@ -225,7 +229,7 @@ export const events = pgTable(
     endIsGuess: boolean('end_is_guess').notNull().default(false),
     /** When people may come in. */
     doorsAt: timestamp('doors_at', { withTimezone: true }),
-    status: eventStatus('status').notNull().default('draft'),
+    status: eventStatus('status').notNull().default(EVENT_STATUS.DRAFT),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
     maxTicketsPerHold: integer('max_tickets_per_hold').notNull(),
     /** For all orders of one buyer together. Null: no limit. */
@@ -399,7 +403,10 @@ export const videoFile = {
 /** The same as `posterOf` for its video: asked of events with that beside them (`isItsVideo`). */
 export const videoOf = ({ videoWords }: typeof events) => ({ ...videoFile, words: videoWords });
 /** How that is beside them. Only what is ready: a video that Kataar took down is gone for everybody at once, whoever still names it. */
-export const isItsVideo = and(eq(mediaFiles.id, events.videoId), eq(mediaFiles.status, 'ready'));
+export const isItsVideo = and(
+  eq(mediaFiles.id, events.videoId),
+  eq(mediaFiles.status, MEDIA_FILE_STATUS.READY),
+);
 
 export const ticketTypes = pgTable(
   'ticket_types',
@@ -495,7 +502,7 @@ export const eventSections = pgTable(
 /** How many places an event sells in one section. Asked of its sections with those of the venue. */
 export const placesOf =
   sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);
-export const personKind = pgEnum('person_kind', ['performer', 'sponsor']);
+export const personKind = pgEnum('person_kind', PERSON_KINDS);
 
 /** Who is on stage, and who pays for it. Not open to buyers' lists: names of a draft are nobody's business, and Explore has `events.performer_names`. */
 export const eventPeople = pgTable(

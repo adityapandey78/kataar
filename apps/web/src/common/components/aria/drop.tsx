@@ -8,12 +8,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider';
 import { Button, type ButtonProps } from 'react-aria-components/Button';
 import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
 import { I18nProvider } from 'react-aria-components/I18nProvider';
 import { Popover } from 'react-aria-components/Popover';
+import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider';
 import { Beneath } from '@/common/components/field';
+import { DROP_LOOK, type DropLook } from '@/common/constants/looks';
 import { placeUnder } from '@/common/helpers/drop-place';
 import { answerPress } from '@/common/helpers/early-press';
 import '@/common/components/controls.css';
@@ -30,7 +31,7 @@ export interface DropLabels {
   error?: string | null;
   disabled?: boolean;
   /** `pill` is a compact button for a row of filters. */
-  look?: 'field' | 'pill';
+  look?: DropLook;
   /** Says what a `pill` is about. A field has its label over it. */
   icon?: ReactNode;
 }
@@ -152,7 +153,7 @@ interface ControlProps extends Pick<DropLabels, 'look' | 'icon' | 'error' | 'hin
 export const DropButton = ({
   id,
   button,
-  look = 'field',
+  look = DROP_LOOK.FIELD,
   icon,
   error,
   hint,
@@ -169,7 +170,7 @@ export const DropButton = ({
       aria-describedby={hint || error ? `${id}-note` : undefined}
       data-set={set || undefined}
       data-wrong={error ? true : undefined}
-      className={look === 'pill' ? 'pill' : 'field drop-button'}
+      className={look === DROP_LOOK.PILL ? 'pill' : 'field drop-button'}
     >
       {icon}
       <span id={`${id}-shown`} className={`truncate ${shown === null ? 'text-mute' : ''}`}>
@@ -180,7 +181,7 @@ export const DropButton = ({
 };
 
 export const labelClass = ({ hideLabel, look }: Pick<DropLabels, 'hideLabel' | 'look'>) =>
-  hideLabel || look === 'pill' ? 'sr-only' : 'mb-1.5 block font-semibold';
+  hideLabel || look === DROP_LOOK.PILL ? 'sr-only' : 'mb-1.5 block font-semibold';
 
 export const DropNote = ({
   id,

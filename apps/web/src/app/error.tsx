@@ -1,6 +1,7 @@
 'use client';
 import { Button } from '@/common/components/button';
 import { SoundSwitch } from '@/common/components/sound-switch';
+import { BUTTON_TONE } from '@/common/constants/looks';
 
 const ErrorPage = () => {
   return (
@@ -10,7 +11,7 @@ const ErrorPage = () => {
         Something went wrong on our side. Tickets you have bought are safe. If you are holding
         tickets, their clock keeps running, so try again now.
       </p>
-      <Button tone="rani" onClick={() => window.location.reload()}>
+      <Button tone={BUTTON_TONE.PRIMARY} onClick={() => window.location.reload()}>
         Try again
       </Button>
       <div className="mt-16">

@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
+import { WISH_LIST, type WishList } from '@/common/constants/progress';
 import { forgetAfter, keepForAfter, takeAfter } from '@/common/helpers/after-sign-in';
 import { announceDone, announceFailed, Stopped } from '@/common/helpers/operation';
 import { signInPath } from '@/common/helpers/sign-in-path';
@@ -9,11 +10,11 @@ import { useAction } from '@/common/hooks/use-action';
 import { useCheck } from '@/common/hooks/use-check';
 import { ApiError } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
-import { fetchWishes, setWish, type Wishes, type WishList } from '@/common/services/wishes';
+import { fetchWishes, setWish, type Wishes } from '@/common/services/wishes';
 
 // One copy for all cards of a page, and for one person. Signing out loads the page afresh, and with it this is gone. In another tab it does not.
 
-const NONE: Wishes = { saved: [], waits: [] };
+const NONE: Wishes = { [WISH_LIST.SAVED]: [], [WISH_LIST.WAITS]: [] };
 const AFTER = 'wish';
 const CARRIED_ON = {};
 let wishes = NONE;

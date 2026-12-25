@@ -5,9 +5,9 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Poster } from '@/common/components/poster';
 import { keepEventName } from '@/common/helpers/named-event';
 import { useEvery } from '@/common/hooks/use-every';
-import { useVisible } from '@/modules/landing/hooks/use-visible';
 import { FIRST_SHOW, useShow } from '@/modules/landing/components/show';
 import { OpenStore, organizationOf, useVisitor } from '@/modules/landing/components/visitor';
+import { useVisible } from '@/modules/landing/hooks/use-visible';
 
 const EXAMPLES = [
   FIRST_SHOW,

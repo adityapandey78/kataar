@@ -2,13 +2,14 @@ import { useId } from 'react';
 import type { HourCycle } from '@kataar/shared';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { todayIn } from '@/common/helpers/calendar';
-import { type SalesEnd, salesEndOf, type TimesForm } from '@/modules/shows/helpers/form-times';
+import { SALES_END, type SalesEnd, TIMES_SHAPE } from '@/modules/shows/constants/form';
+import { salesEndOf, type TimesForm } from '@/modules/shows/helpers/form-times';
 import type { StepProps } from '@/modules/shows/types';
 
 const WAYS: { end: SalesEnd; name: string }[] = [
-  { end: 'start', name: 'When it starts' },
-  { end: 'end', name: 'When it ends' },
-  { end: 'set', name: 'At a set time' },
+  { end: SALES_END.AT_START, name: 'When it starts' },
+  { end: SALES_END.AT_END, name: 'When it ends' },
+  { end: SALES_END.AT_SET_TIME, name: 'At a set time' },
 ];
 
 /** Until when buyers can buy online. */
@@ -25,10 +26,12 @@ export const SalesEndFields = ({
     <fieldset className="min-w-0">
       <legend className="mb-3 text-[1.125rem] font-bold">When do online sales end?</legend>
       <div
-        className={`grid gap-2 ${form.shape === 'series' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}
+        className={`grid gap-2 ${form.shape === TIMES_SHAPE.SERIES ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}
       >
         {/* One moment cannot be the end of sales for twelve dates */}
-        {WAYS.filter(({ end }) => end !== 'set' || form.shape !== 'series').map(({ end, name }) => (
+        {WAYS.filter(
+          ({ end }) => end !== SALES_END.AT_SET_TIME || form.shape !== TIMES_SHAPE.SERIES,
+        ).map(({ end, name }) => (
           <label key={end} className="option-card">
             <input
               type="radio"
@@ -40,13 +43,13 @@ export const SalesEndFields = ({
           </label>
         ))}
       </div>
-      {chosen === 'set' && (
+      {chosen === SALES_END.AT_SET_TIME && (
         <div className="mt-5 grid items-start gap-5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <DatePicker
             label="Last day of sales"
             value={form.salesEndDate}
             min={todayIn()}
-            max={(form.shape === 'days' ? form.lastDay : form.date) ?? undefined}
+            max={(form.shape === TIMES_SHAPE.SEVERAL_DAYS ? form.lastDay : form.date) ?? undefined}
             error={errors.salesEndDate}
             onChange={(salesEndDate) => {
               change({ salesEndDate });

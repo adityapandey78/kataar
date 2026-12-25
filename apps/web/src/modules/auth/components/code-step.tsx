@@ -1,8 +1,9 @@
 'use client';
-
 import { useState } from 'react';
 import { SIGN_IN_CODE_LENGTH } from '@kataar/shared';
 import { Button } from '@/common/components/button';
+import { BUTTON_NAME } from '@/common/constants/buttons';
+import { BUTTON_SIZE, BUTTON_TONE } from '@/common/constants/looks';
 import { formatCountdown } from '@/common/helpers/format';
 import type { CodeStepProps } from '@/modules/auth/types';
 
@@ -63,7 +64,7 @@ export const CodeStep = ({
       </div>
       <Button
         type="submit"
-        tone="rani"
+        tone={BUTTON_TONE.PRIMARY}
         busy={busy && !pressed}
         disabled={busy || code.length < SIGN_IN_CODE_LENGTH}
         className="mt-5 w-full"
@@ -71,13 +72,13 @@ export const CodeStep = ({
         Sign in
       </Button>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <Button size="small" onClick={onChangeEmail}>
+        <Button size={BUTTON_SIZE.SMALL} onClick={onChangeEmail}>
           Change email
         </Button>
         <Button
-          size="small"
+          size={BUTTON_SIZE.SMALL}
           onClick={onResend}
-          busy={busy && pressed === 'resend'}
+          busy={busy && pressed === BUTTON_NAME.RESEND}
           disabled={resendIn > 0 || busy}
         >
           <span className="figures">

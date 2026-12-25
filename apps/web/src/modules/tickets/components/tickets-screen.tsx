@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { ActionLink } from '@/common/components/text-button';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { EventTickets } from '@/modules/tickets/components/event-tickets';
 import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
@@ -29,7 +30,7 @@ export const TicketsScreen = ({ storeSlug, tickets, now, outdated, onReturned }:
         <NoTickets
           title="No tickets from this store yet"
           action={
-            <ButtonLink href={`/${storeSlug}`} tone="rani">
+            <ButtonLink href={`/${storeSlug}`} tone={BUTTON_TONE.PRIMARY}>
               See what this store has on
             </ButtonLink>
           }

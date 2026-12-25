@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { fromNodeHeaders } from 'better-auth/node';
+import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import type { AuthedRequest, Buyer } from '@/common/types/principal.js';
 import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
 import { StoreService } from '@/modules/store/services/store.service.js';
@@ -30,7 +31,7 @@ export class BuyerGuard implements CanActivate {
       throw new UnauthorizedException('Sign in to buy tickets');
     }
     const store = await this.stores.find((req.params as { store: string }).store);
-    req.principal = { kind: 'buyer', userId: session.user.id, orgId: store.orgId };
+    req.principal = { kind: PRINCIPAL_KIND.BUYER, userId: session.user.id, orgId: store.orgId };
     return true;
   }
 }
@@ -38,7 +39,7 @@ export class BuyerGuard implements CanActivate {
 /** The buyer resolved by BuyerGuard. Use only on routes guarded by it. */
 export const CurrentBuyer = createParamDecorator((_data: unknown, ctx: ExecutionContext): Buyer => {
   const principal = ctx.switchToHttp().getRequest<AuthedRequest>().principal;
-  if (principal?.kind !== 'buyer') {
+  if (principal?.kind !== PRINCIPAL_KIND.BUYER) {
     throw new InternalServerErrorException('Route is missing BuyerGuard');
   }
   return principal;

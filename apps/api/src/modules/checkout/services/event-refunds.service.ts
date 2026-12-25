@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
+import { AUDIT_ACTION, AUDIT_ACTOR_TYPE, PERMISSION, REFUND_STATUS } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import type { AuditActor } from '@/common/audit/audit.types.js';
 import { paidFor } from '@/common/db/booking-payment.js';
@@ -66,7 +67,7 @@ export class EventRefundsService {
 
   /** Sends every refund of this event that the provider refused once more, in the background, and answers how many. Of two that ask at once, each is sent by one. */
   async retryRefused(principal: Principal, eventId: string): Promise<number> {
-    assertCan(principal, 'order.refund');
+    assertCan(principal, PERMISSION.ORDER_REFUND);
     const { orgId } = principal;
     const refused = await this.tenantDb.withTenant(orgId, async (tx) => {
       const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
@@ -94,7 +95,7 @@ export class EventRefundsService {
         .from(events)
         .where(gt(events.cancelledAt, since)),
     );
-    return found.map((event) => ({ ...event, actor: { type: 'system' } }));
+    return found.map((event) => ({ ...event, actor: { type: AUDIT_ACTOR_TYPE.SYSTEM } }));
   }
 
   private async refundAll(event: CancelledEvent, isOnePass: boolean): Promise<void> {
@@ -196,7 +197,7 @@ export class EventRefundsService {
     order: PaidOrder,
   ): Promise<RefundOrder | null> {
     return this.tenantDb.withTenant(orgId, (tx) =>
-      this.refunds.takeBack(tx, orgId, order, { actor, action: 'booking.cancelled' }),
+      this.refunds.takeBack(tx, orgId, order, { actor, action: AUDIT_ACTION.BOOKING_CANCELLED }),
     );
   }
 }
@@ -210,7 +211,7 @@ const refusedOf = (tx: Tx, eventId: string, after: string | null = null) =>
     .where(
       and(
         eq(holds.eventId, eventId),
-        eq(refunds.status, 'failed'),
+        eq(refunds.status, REFUND_STATUS.FAILED),
         after === null ? undefined : gt(refunds.id, after),
       ),
     )

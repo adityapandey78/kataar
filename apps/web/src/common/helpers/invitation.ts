@@ -1,9 +1,10 @@
+import { PLACES_LEFT } from '@kataar/shared';
 import { formatDateTime, formatDayTime, formatPrice } from '@/common/helpers/format';
 import type { ListedEvent } from '@/common/types/event';
 
 /** The event that a page is about: the first that somebody can still go to. */
 export const leadOf = <T extends Pick<ListedEvent, 'left'>>(events: T[]): T | undefined =>
-  events.find(({ left }) => left !== 'none') ?? events[0];
+  events.find(({ left }) => left !== PLACES_LEFT.NONE) ?? events[0];
 
 /** The words on the button of the event that a page is about. */
 export const invitation = ({
@@ -13,7 +14,7 @@ export const invitation = ({
   nextTicketsAt,
   venue,
 }: ListedEvent): string => {
-  if (left === 'none') {
+  if (left === PLACES_LEFT.NONE) {
     return 'Sold out, see the event';
   }
   if (salesOpenAt) {

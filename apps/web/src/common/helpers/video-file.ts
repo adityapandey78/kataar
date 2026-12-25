@@ -2,6 +2,7 @@ import {
   isTooLong,
   MAX_VIDEO_BYTES,
   MAX_VIDEO_SECONDS,
+  VIDEO_PROBLEM,
   VIDEO_TYPES,
   type VideoProblem,
 } from '@kataar/shared';
@@ -48,17 +49,17 @@ const readLength = (file: File) =>
 
 export const refusedVideo = (problem: VideoProblem | null): string => {
   switch (problem) {
-    case 'not_a_video':
+    case VIDEO_PROBLEM.NOT_A_VIDEO:
       return NOT_A_VIDEO;
-    case 'too_long':
+    case VIDEO_PROBLEM.TOO_LONG:
       return TOO_LONG;
-    case 'too_large':
+    case VIDEO_PROBLEM.TOO_LARGE:
       return `There is more in this video than we can open. ${SMALLER}`;
-    case 'too_slow':
+    case VIDEO_PROBLEM.TOO_SLOW:
       return `Preparing this video takes longer than we can give it. ${SMALLER}`;
-    case 'missing':
+    case VIDEO_PROBLEM.MISSING:
       return 'The video did not arrive. Choose it again.';
-    case 'failed':
+    case VIDEO_PROBLEM.FAILED:
     case null:
       return 'We could not prepare this video, and that is our fault. Choose it again.';
   }

@@ -12,8 +12,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { describeError } from '@/common/errors/describe-error.js';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { StoreService } from '@/modules/store/services/store.service.js';
 import { LiveAvailability } from '@/modules/realtime/services/live-availability.service.js';
+import { StoreService } from '@/modules/store/services/store.service.js';
 
 /** Open seat maps one process serves; more are turned away to another instance instead of slowing everyone down. */
 const MAX_VIEWERS = 20_000;

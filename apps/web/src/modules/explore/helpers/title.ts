@@ -1,13 +1,20 @@
-import { type DiscoverSort, isListOfOutings, TYPE_NAMES } from '@kataar/shared';
+import {
+  DISCOVER_SORT,
+  type DiscoverSort,
+  EVENT_CATEGORY,
+  isListOfOutings,
+  TYPE_NAMES,
+} from '@kataar/shared';
 import { type DayRange, dayInWords, todayIn } from '@/common/helpers/calendar';
 import { formatCount } from '@/common/helpers/format';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
+import { TITLE_PART, type TitlePartName } from '@/modules/explore/constants/page';
 import { daysOf, whenName } from '@/modules/explore/helpers/filters';
 import { monthInWords, monthOf } from '@/modules/explore/helpers/months';
 import type { Counts, Filters } from '@/modules/explore/types';
 
 export interface TitlePart {
-  part: 'what' | 'where' | 'when';
+  part: TitlePartName;
   /** What joins it to the part before. It is no part of the word that can be pressed. */
   before: string;
   words: string;
@@ -27,33 +34,33 @@ export const titleParts = (
   byMonth = false,
 ): TitlePart[] => {
   const what = type ? TYPE_NAMES[type].many : category && CATEGORY_TEXTS[category].title;
-  const month = category === 'festival' ? monthOf(when) : null;
+  const month = category === EVENT_CATEGORY.FESTIVAL ? monthOf(when) : null;
   const day = month ? `in ${monthInWords(month, todayIn('Asia/Kolkata', now))}` : whenName(when);
   const where: TitlePart = city
     ? {
-        part: 'where',
+        part: TITLE_PART.WHERE,
         before: isListOfOutings({ category, type }) ? ' near ' : ' in ',
         words: city,
         set: true,
       }
     : {
-        part: 'where',
+        part: TITLE_PART.WHERE,
         before: ' ',
         words: asked ? 'somewhere' : 'across India',
         set: asked !== null,
       };
   if (!what && day) {
     return [
-      { part: 'when', before: '', words: day, set: true },
+      { part: TITLE_PART.WHEN, before: '', words: day, set: true },
       where,
-      { part: 'what', before: ', ', words: 'all events', set: false },
+      { part: TITLE_PART.WHAT, before: ', ', words: 'all events', set: false },
     ];
   }
   return [
-    { part: 'what', before: '', words: what ?? "What's on", set: true },
+    { part: TITLE_PART.WHAT, before: '', words: what ?? "What's on", set: true },
     where,
     {
-      part: 'when',
+      part: TITLE_PART.WHEN,
       before: ', ',
       words: day
         ? day.replace(/^[TN]/, (letter) => letter.toLowerCase())
@@ -98,9 +105,9 @@ const daysInWords = ({ from, to }: DayRange) =>
   from === to ? dayInWords(from) : `${dayInWords(from)} to ${dayInWords(to)}`;
 
 const ORDER: Readonly<Record<DiscoverSort, string>> = {
-  soonest: 'soonest first',
-  price: 'lowest price first',
-  new: 'newest first',
+  [DISCOVER_SORT.SOONEST]: 'soonest first',
+  [DISCOVER_SORT.PRICE]: 'lowest price first',
+  [DISCOVER_SORT.NEW]: 'newest first',
 };
 
 /** Above a handful, where the rest of the page is about other cities. */

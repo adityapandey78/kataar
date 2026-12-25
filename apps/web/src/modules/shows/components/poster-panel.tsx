@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Picture } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel } from '@/common/components/panel';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { PosterField } from '@/modules/shows/components/poster-field';
@@ -73,7 +74,7 @@ export const PosterPanel = ({ event: { id, name, poster }, mayChange, asked, onS
           upload={upload}
           onTakeAway={() => setPicture(null)}
         />
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel
           busy={busy}
           disabled={upload.progress !== null || picture?.id === poster?.id}

@@ -4,6 +4,8 @@ import {
   EVENTS_FOR_TOOLS,
   type ListingPart,
   MOST_OF_ORGANIZER,
+  SHELF_MISS,
+  SHELF_NAME,
   type ShelfMiss,
   type ShelfName,
   type ShelfPlace,
@@ -57,26 +59,27 @@ export const placeOnShelves = ({
   const whyNot = (): ShelfMiss => {
     const there = shelves[shelf!];
     if (eventsThere < EVENTS_FOR_TOOLS) {
-      return { why: 'few_events', events: eventsThere };
+      return { why: SHELF_MISS.FEW_EVENTS, events: eventsThere };
     }
     if (!hasPlaces) {
-      return { why: 'sold_out' };
+      return { why: SHELF_MISS.SOLD_OUT };
     }
-    const lacks: ShelfMiss | null = missing.length > 0 ? { why: 'missing', parts: missing } : null;
+    const lacks: ShelfMiss | null =
+      missing.length > 0 ? { why: SHELF_MISS.MISSING, parts: missing } : null;
     // Where there is little to choose from, what is not complete may stand there too, behind the others
     if (lacks && eventsThere >= EVENTS_FOR_CHOICE) {
       return lacks;
     }
     const yours = there.filter(({ store }) => store.slug === event.store.slug);
     if (yours.length >= MOST_OF_ORGANIZER) {
-      return { why: 'yours', events: yours.map(({ id, name }) => ({ id, name })) };
+      return { why: SHELF_MISS.YOURS, events: yours.map(({ id, name }) => ({ id, name })) };
     }
     if (there.length < EVENTS_FOR_SHELF) {
-      return { why: 'short' };
+      return { why: SHELF_MISS.SHORT };
     }
     return (
       lacks ?? {
-        why: 'full',
+        why: SHELF_MISS.FULL,
         events: there.filter(({ startsAt }) => startsAt <= event.startsAt).length,
       }
     );
@@ -88,9 +91,9 @@ export const placeOnShelves = ({
 const shelfFor = ({
   isOfWeekend,
   isNew,
-}: Pick<Seen, 'isOfWeekend' | 'isNew'>): Exclude<ShelfName, 'picked'> | null => {
+}: Pick<Seen, 'isOfWeekend' | 'isNew'>): Exclude<ShelfName, typeof SHELF_NAME.PICKED> | null => {
   if (isOfWeekend) {
-    return 'weekend';
+    return SHELF_NAME.WEEKEND;
   }
-  return isNew ? 'fresh' : null;
+  return isNew ? SHELF_NAME.FRESH : null;
 };

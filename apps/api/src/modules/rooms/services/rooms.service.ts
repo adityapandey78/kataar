@@ -9,6 +9,8 @@ import {
 import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import {
+  EVENT_STATUS,
+  NOTE_PURPOSE,
   noteKey,
   type RoomEvent,
   type RoomFigures,
@@ -96,7 +98,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     }
     return {
       pass: await signNote(await this.key, {
-        purpose: 'pass',
+        purpose: NOTE_PURPOSE.PASS,
         eventId,
         buyerId: userId,
         number: null,
@@ -224,7 +226,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
         .from(events)
         .where(and(eq(events.id, eventId), eq(events.waitingRoom, true))),
     );
-    return found && found.status !== 'draft' ? { ...found, status: found.status } : null;
+    return found && found.status !== EVENT_STATUS.DRAFT ? { ...found, status: found.status } : null;
   }
 
   /** Null when this organization has no such event, or it has no waiting room. */
@@ -235,7 +237,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     }
     const now = this.clock.now().getTime();
     // Counting takes a look at every seat, which an event that sells nothing any more does not need
-    const sellsNothing = found.status === 'closed' || salesEndOf(found).getTime() <= now;
+    const sellsNothing = found.status === EVENT_STATUS.CLOSED || salesEndOf(found).getTime() <= now;
     // Expired holds first: with nobody inside there is no one else whose request would take them back
     if (!sellsNothing) {
       await this.holds.reclaimAllExpiredHolds(orgId, eventId);
@@ -269,7 +271,7 @@ const noRoom = () => new NotFoundException('This event has no waiting room');
 
 /** The report before the opening is due when it opens, so that from then on the gate has one that is new. */
 const untilNextReport = ({ status, opensAt }: RoomEvent, now: number): number => {
-  if (status === 'closed') {
+  if (status === EVENT_STATUS.CLOSED) {
     return IDLE_REPORT_MS;
   }
   return Math.min(IDLE_REPORT_MS, Math.max(REPORT_MS, (opensAt ?? now) - now));

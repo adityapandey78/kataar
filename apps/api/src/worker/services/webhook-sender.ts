@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, inArray, lte, notInArray } from 'drizzle-orm';
+import { DELIVERY_STATE } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { webhookDeliveries, webhookEndpoints, webhookQueue } from '@/common/db/schema/index.js';
@@ -106,7 +107,12 @@ export class WebhookSender {
         })
         .from(webhookDeliveries)
         .innerJoin(webhookEndpoints, eq(webhookEndpoints.id, webhookDeliveries.endpointId))
-        .where(and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.state, 'waiting'))),
+        .where(
+          and(
+            eq(webhookDeliveries.id, deliveryId),
+            eq(webhookDeliveries.state, DELIVERY_STATE.WAITING),
+          ),
+        ),
     );
     if (!message) {
       return;
@@ -130,7 +136,10 @@ export class WebhookSender {
       // Turned off meanwhile: still say so when it arrived, and otherwise leave it given up
       const ours = arrived
         ? eq(webhookDeliveries.id, deliveryId)
-        : and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.state, 'waiting'));
+        : and(
+            eq(webhookDeliveries.id, deliveryId),
+            eq(webhookDeliveries.state, DELIVERY_STATE.WAITING),
+          );
       if (again) {
         await tx.update(webhookDeliveries).set(result).where(ours);
         await tx
@@ -141,7 +150,7 @@ export class WebhookSender {
       }
       await tx
         .update(webhookDeliveries)
-        .set({ ...result, state: arrived ? 'delivered' : 'failed' })
+        .set({ ...result, state: arrived ? DELIVERY_STATE.DELIVERED : DELIVERY_STATE.FAILED })
         .where(ours);
       await tx.delete(webhookQueue).where(eq(webhookQueue.deliveryId, deliveryId));
     });

@@ -1,4 +1,4 @@
-import { visitKindOf } from '@kataar/shared';
+import { VISIT_KIND, visitKindOf } from '@kataar/shared';
 import { goodUntil, outingTimes } from '@/common/helpers/visit-words';
 import type { Ticket } from '@/modules/tickets/types';
 
@@ -8,10 +8,10 @@ export const OnTheDay = ({ event }: Pick<Ticket, 'event'>) => {
   const until = goodUntil(event, event.timezone);
   const facts = [
     ...outingTimes(event, event.timezone),
-    ...(kind === 'take_part' && event.bring.length > 0
+    ...(kind === VISIT_KIND.TAKE_PART && event.bring.length > 0
       ? [{ term: 'Bring', words: event.bring.join(', ') }]
       : []),
-    ...(kind === 'drop_in' && event.openingHours
+    ...(kind === VISIT_KIND.DROP_IN && event.openingHours
       ? [{ term: 'Open', words: event.openingHours }]
       : []),
   ];

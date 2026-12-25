@@ -1,4 +1,5 @@
-import type { RefundStatus } from '@kataar/shared';
+import { REFUND_STATUS, type RefundStatus } from '@kataar/shared';
+import { REFUND_CHANGE, type RefundChange } from '@/modules/checkout/constants/checkout.js';
 
 /** One time a refund was sent to the provider. Asking again after a refusal is the next attempt at the same refund. */
 export interface RefundAttempt {
@@ -35,16 +36,21 @@ interface RefundState {
  */
 export const refundChange = (
   refund: RefundState,
-  report: { outcome: 'succeeded' | 'failed'; attempt: number },
-): 'paid' | 'refused' | 'returned' | null => {
+  report: {
+    outcome: typeof REFUND_STATUS.SUCCEEDED | typeof REFUND_STATUS.FAILED;
+    attempt: number;
+  },
+): RefundChange | null => {
   const ofPaidAttempt = report.attempt === refund.paidAttempt;
   switch (report.outcome) {
-    case 'succeeded':
-      return refund.status === 'succeeded' || ofPaidAttempt ? null : 'paid';
-    case 'failed':
-      if (refund.status === 'succeeded') {
-        return ofPaidAttempt ? 'returned' : null;
+    case REFUND_STATUS.SUCCEEDED:
+      return refund.status === REFUND_STATUS.SUCCEEDED || ofPaidAttempt ? null : REFUND_CHANGE.PAID;
+    case REFUND_STATUS.FAILED:
+      if (refund.status === REFUND_STATUS.SUCCEEDED) {
+        return ofPaidAttempt ? REFUND_CHANGE.RETURNED : null;
       }
-      return refund.status === 'pending' && refund.attempt === report.attempt ? 'refused' : null;
+      return refund.status === REFUND_STATUS.PENDING && refund.attempt === report.attempt
+        ? REFUND_CHANGE.REFUSED
+        : null;
   }
 };

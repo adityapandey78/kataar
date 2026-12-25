@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { DISCOVER_SORT } from '@kataar/shared';
 import { ShowCard } from '@/common/components/show-card';
+import { CARD_SHAPE } from '@/common/constants/looks';
 import { dayParts, rangeInWords } from '@/common/helpers/calendar';
 import { formatCount } from '@/common/helpers/format';
 import { exploreHref } from '@/modules/explore/helpers/address';
-import { whenOnDay } from '@/modules/explore/helpers/days';
-import type { FoundEvent } from '@/modules/explore/helpers/days';
+import { type FoundEvent, whenOnDay } from '@/modules/explore/helpers/days';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { PICKED_ABOUT } from '@/modules/explore/helpers/title';
-import type { Filters, ShelvesAnswer } from '@/modules/explore/types';
+import { type Filters, NAMED_DAY, type ShelvesAnswer } from '@/modules/explore/types';
 
 /** What somebody who strolls sees first: a few events for this weekend, and a few that nobody has seen yet. */
 export const TopShelves = ({
@@ -25,7 +26,7 @@ export const TopShelves = ({
           title="This weekend"
           more={rangeInWords({ from: weekend.days[0]!.day, to: weekend.days.at(-1)!.day })}
           all={{
-            href: exploreHref({ ...filters, when: 'weekend' }),
+            href: exploreHref({ ...filters, when: NAMED_DAY.WEEKEND }),
             words: `See all ${formatCount(weekend.events)}`,
           }}
         >
@@ -41,7 +42,7 @@ export const TopShelves = ({
                       <ShowCard
                         canSave
                         as="h4"
-                        shape={place === 0 ? 'standing' : 'beside'}
+                        shape={place === 0 ? CARD_SHAPE.STANDING : CARD_SHAPE.BESIDE}
                         slug={event.store.slug}
                         event={event}
                         now={now}
@@ -68,7 +69,10 @@ export const TopShelves = ({
         <Shelf
           title="New this week"
           more="Went on sale in the last 7 days"
-          all={{ href: exploreHref({ ...filters, sort: 'new' }), words: 'See the newest' }}
+          all={{
+            href: exploreHref({ ...filters, sort: DISCOVER_SORT.NEW }),
+            words: 'See the newest',
+          }}
         >
           <Row events={fresh} now={now} />
         </Shelf>

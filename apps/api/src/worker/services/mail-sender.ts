@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, not, or, type SQL, sql } from 'drizzle-orm';
 import { returnBy } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { MAIL_KIND } from '@/common/constants/mails.js';
 import { paidFor } from '@/common/db/booking-payment.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
@@ -31,6 +32,7 @@ import { describeError } from '@/common/errors/describe-error.js';
 import { type MailMessage, MailService } from '@/common/mail/mail.service.js';
 import { plain } from '@/common/mail/plain.js';
 import { ENV, type Env } from '@/config/env.js';
+import { MAIL_RECIPIENT, MAIL_REFUSAL } from '@/worker/constants/worker.js';
 import { retryDelayMs } from '@/worker/domain/retry.js';
 import { type Told, trustMail } from '@/worker/domain/trust-mail.js';
 import { refusalOf } from '@/worker/helpers/mail-refusal.js';
@@ -101,7 +103,7 @@ export class MailSender {
         await this.mail.send(message);
       }
     } catch (error) {
-      if (refusalOf(error) !== 'for_good' && tries < MAX_TRIES) {
+      if (refusalOf(error) !== MAIL_REFUSAL.FOR_GOOD && tries < MAX_TRIES) {
         this.logger.warn(`Mail ${queued.id} is sent again later: ${describeError(error)}`);
         await this.db
           .update(mailQueue)
@@ -127,7 +129,7 @@ export class MailSender {
       return to ? { to, ...(replyTo && { replyTo }), ...letter } : null;
     };
     // Who waits for places is not for the organization to see, whose transaction the others are
-    return queued.kind === 'waiter.places_back'
+    return queued.kind === MAIL_KIND.WAITER_PLACES_BACK
       ? this.tenantDb.asKataar(queued.orgId, write)
       : this.tenantDb.withTenant(queued.orgId, write);
   }
@@ -191,7 +193,7 @@ export class MailSender {
     const move =
       event && theirs && moveId !== null ? await this.moveFor(tx, moveId, event, theirs) : null;
     const waiter =
-      about && kind === 'waiter.places_back'
+      about && kind === MAIL_KIND.WAITER_PLACES_BACK
         ? await this.placesFor(tx, about, queued.tries === 1)
         : null;
     // Strangers and organizers chose these words, and beside them stand links and commands of ours
@@ -302,12 +304,12 @@ const addresses = async (
 ): Promise<[to: string | null, replyTo: string | null]> => {
   const [whom] = kind.split('.');
   switch (whom) {
-    case 'kataar':
+    case MAIL_RECIPIENT.KATAAR:
       return [us, report?.email ?? null];
-    case 'report':
+    case MAIL_RECIPIENT.REPORTER:
       return [report?.email ?? null, us];
-    case 'holder':
-    case 'waiter': {
+    case MAIL_RECIPIENT.TICKET_HOLDER:
+    case MAIL_RECIPIENT.WAITING_BUYER: {
       const [person] =
         userId === null
           ? []

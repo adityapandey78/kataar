@@ -13,6 +13,7 @@ import {
   Searched,
   valueOf,
 } from '@/common/components/aria/select';
+import { OPTIONS_LAYOUT } from '@/common/constants/looks';
 import type { DayRange, Limits } from '@/common/helpers/calendar';
 import { answerPress } from '@/common/helpers/early-press';
 import type { Option } from '@/common/helpers/listbox';
@@ -195,7 +196,7 @@ const Options = ({
       {...TELL_ALWAYS}
       aria-label={label}
       items={options.map((option) => ({ ...option, id: keyOf(option.value) }))}
-      layout={tiles ? 'grid' : 'stack'}
+      layout={tiles ? OPTIONS_LAYOUT.TILES : OPTIONS_LAYOUT.LIST}
       selectionMode="single"
       disallowEmptySelection
       selectedKeys={[keyOf(value)]}

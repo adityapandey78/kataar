@@ -5,6 +5,7 @@ import {
   MAX_STAGE_LABEL,
   type Placement,
   type Stage,
+  STAGE_SHAPE,
   STAGE_SHAPES,
   type StageShape,
 } from '@kataar/shared';
@@ -29,8 +30,8 @@ import {
 } from '@/modules/shows/helpers/venue-map';
 
 const SHAPES: Readonly<Record<StageShape, string>> = {
-  rectangle: 'Rectangle',
-  ellipse: 'Oval or circle',
+  [STAGE_SHAPE.RECTANGLE]: 'Rectangle',
+  [STAGE_SHAPE.ELLIPSE]: 'Oval or circle',
 };
 
 interface Props {

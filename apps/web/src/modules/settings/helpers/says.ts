@@ -1,3 +1,4 @@
+import { MOOD, SIGN } from '@/common/constants/moods';
 import { TRY_AGAIN } from '@/common/helpers/account-says';
 import type { Says } from '@/common/helpers/operation';
 
@@ -11,7 +12,7 @@ export const saved = (what: string): Says => ({
 });
 
 export const left = (organization: string): Says => ({
-  done: { words: `You left ${organization}`, mark: 'farewell' },
+  done: { words: `You left ${organization}`, mark: MOOD.FAREWELL },
   failed: `You are still in ${organization}`,
 });
 
@@ -40,12 +41,12 @@ export const passkeyRemoved = (name: string): Says => ({
   failed: naming('Passkey not removed', name),
 });
 export const deviceLoggedOut = (device: string): Says => ({
-  done: { words: `Logged out: ${device}`, spoken: `${device} is logged out.`, mark: 'safe' },
-  failed: { words: `Still logged in: ${device}`, mark: 'alert' },
+  done: { words: `Logged out: ${device}`, spoken: `${device} is logged out.`, mark: MOOD.SAFE },
+  failed: { words: `Still logged in: ${device}`, mark: SIGN.ALERT },
 });
 export const OTHERS_LOGGED_OUT: Says = {
-  done: { words: 'You are logged out everywhere but here.', mark: 'safe' },
-  failed: { words: 'Your other devices are still logged in', mark: 'alert' },
+  done: { words: 'You are logged out everywhere but here.', mark: MOOD.SAFE },
+  failed: { words: 'Your other devices are still logged in', mark: SIGN.ALERT },
 };
 
 export const keyMade = (name: string): Says => ({
@@ -64,9 +65,9 @@ export const keyRevoked = (name: string): Says => ({
   done: {
     words: naming('Key revoked', name),
     spoken: `The key ${name && `${name} `}is revoked. It stops working within a few seconds.`,
-    mark: 'safe',
+    mark: MOOD.SAFE,
   },
-  failed: { words: naming('This key still works', name), mark: 'alert' },
+  failed: { words: naming('This key still works', name), mark: SIGN.ALERT },
 });
 
 export const addressAdded = (host: string): Says => ({
@@ -93,7 +94,7 @@ export const turnedOff = (host: string): Says => ({
   done: {
     words: `Turned off: ${host}`,
     spoken: `${host} is off. Bookings made now are not sent, and not sent later either.`,
-    mark: 'sales',
+    mark: SIGN.SALES,
   },
   failed: `Still on: ${host}`,
 });

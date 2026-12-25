@@ -1,12 +1,12 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { errorCode } from '@test/unit/domain-error.js';
 import {
   allocateAcrossBuckets,
   MAX_BUCKETS,
   planBuckets,
   TARGET_BUCKET_SIZE,
 } from '@/modules/inventory/domain/ga-buckets.js';
+import { errorCode } from '@test/unit/domain-error.js';
 
 describe('planBuckets', () => {
   it('uses one bucket for a small section', () => {

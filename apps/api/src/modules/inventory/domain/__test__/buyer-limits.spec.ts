@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { errorCode } from '@test/unit/domain-error.js';
 import {
   assertBuyerMayHold,
   assertWithinPersonLimit,
   type BuyerRecord,
 } from '@/modules/inventory/domain/buyer-limits.js';
+import { errorCode } from '@test/unit/domain-error.js';
 
 const newcomer: BuyerRecord = { tickets: 0, boughtInTurn: false, unpaid: 0 };
 const mayHold = (

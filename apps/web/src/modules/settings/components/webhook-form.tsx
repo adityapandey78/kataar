@@ -1,17 +1,18 @@
 'use client';
 import { type ReactNode, type SubmitEvent, useState } from 'react';
-import { MAX_WEBHOOK_URL, WEBHOOK_EVENTS, type WebhookEvent } from '@kataar/shared';
+import { MAX_WEBHOOK_URL, WEBHOOK_EVENT, WEBHOOK_EVENTS, type WebhookEvent } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { Notice } from '@/common/components/notice';
+import { BUTTON_SIZE, NOTICE_TONE } from '@/common/constants/looks';
 import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
 import { hostOf, readWebhook, type WebhookErrors } from '@/modules/settings/helpers/webhook-words';
 import type { WebhookValues } from '@/modules/settings/services/webhooks-api';
 
 const EVENT_CHOICES: Readonly<Record<WebhookEvent, string>> = {
-  'booking.confirmed': 'A booking is confirmed',
-  'booking.cancelled': 'A booking is cancelled',
+  [WEBHOOK_EVENT.BOOKING_CONFIRMED]: 'A booking is confirmed',
+  [WEBHOOK_EVENT.BOOKING_CANCELLED]: 'A booking is cancelled',
 };
 
 interface Props {
@@ -86,9 +87,9 @@ export const WebhookForm = ({
           </p>
         )}
       </fieldset>
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
       <div className="flex items-center gap-6">
-        <Button type="submit" size="small" busy={busy}>
+        <Button type="submit" size={BUTTON_SIZE.SMALL} busy={busy}>
           {button}
         </Button>
         {children}

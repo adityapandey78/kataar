@@ -7,6 +7,7 @@ import { Field } from '@/common/components/field';
 import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { BOOKING_FEE } from '@/common/constants/booking-fee';
+import { BUTTON_SIZE, BUTTON_TONE } from '@/common/constants/looks';
 import { formatCount, plural } from '@/common/helpers/format';
 import { OpeningFields } from '@/modules/shows/components/opening-fields';
 import { SalesEndFields } from '@/modules/shows/components/sales-end-fields';
@@ -291,8 +292,8 @@ const Amount = ({
       </p>
       <div className="grid max-w-56 grid-cols-[3rem_1fr_3rem] items-center">
         <Button
-          tone="quiet"
-          size="small"
+          tone={BUTTON_TONE.QUIET}
+          size={BUTTON_SIZE.SMALL}
           className="!px-0 !text-2xl"
           aria-label="One fewer"
           data-name=""
@@ -303,8 +304,8 @@ const Amount = ({
         </Button>
         <output className="display figures text-center text-3xl">{value ?? 'No limit'}</output>
         <Button
-          tone="quiet"
-          size="small"
+          tone={BUTTON_TONE.QUIET}
+          size={BUTTON_SIZE.SMALL}
           className="!px-0 !text-2xl"
           aria-label="One more"
           data-name=""

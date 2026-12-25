@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Sales, Show } from '@/common/services/sales';
-import { cardOfSales } from '@/modules/shows/helpers/listing-card';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
 import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
+import { cardOfSales } from '@/modules/shows/helpers/listing-card';
 
 const date = (id: string, startsAt: string, more: Partial<Show> = {}) =>
   ({ id, startsAt, status: 'on_sale', isPass: false, ...more }) as Show;

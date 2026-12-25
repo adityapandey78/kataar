@@ -1,6 +1,7 @@
 import { usePathname } from 'next/navigation';
 import { ButtonLink } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import type { Problem } from '@/modules/checkout/helpers/says';
 
@@ -17,7 +18,7 @@ export const ProblemNotice = ({
   const here = usePathname();
   return (
     <Notice
-      tone="failed"
+      tone={NOTICE_TONE.FAILED}
       {...told}
       action={signIn ? <ButtonLink href={signInPath(storeSlug, here)}>Sign in</ButtonLink> : action}
     />

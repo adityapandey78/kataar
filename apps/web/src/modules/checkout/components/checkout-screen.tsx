@@ -6,6 +6,7 @@ import { Back, Ticket, Trash } from '@/common/components/icons';
 import { Loader } from '@/common/components/loader';
 import { Queue } from '@/common/components/queue';
 import { placeOf, TicketObject } from '@/common/components/ticket';
+import { BUTTON_TONE, TICKET_STOCK } from '@/common/constants/looks';
 import { formatCountdown, formatMoney, plural } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { linesInWords } from '@/common/helpers/seat-words';
@@ -14,24 +15,31 @@ import { backToExplore } from '@/common/hooks/use-last-explore';
 import type { TicketLine } from '@/common/types/event';
 import { CheckoutFrame, DIM } from '@/modules/checkout/components/checkout-frame';
 import { ProblemNotice } from '@/modules/checkout/components/problem-notice';
-import { LONG_CONFIRMATION_MS, URGENT } from '@/modules/checkout/constants';
+import { CHECKOUT_STATE } from '@/modules/checkout/constants/checkout';
+import { LONG_CONFIRMATION_MS, URGENT } from '@/modules/checkout/constants/timing';
 import { refundWords } from '@/modules/checkout/helpers/refund-words';
 import { OFFLINE } from '@/modules/checkout/helpers/says';
 import type { CheckoutScreenProps } from '@/modules/checkout/types';
 
 export const CheckoutScreen = (props: CheckoutScreenProps) => {
   const { event, lines, state } = props;
-  const confirmed = state === 'confirmed';
-  const hurry = (state === 'ready' || state === 'paying') && props.secondsLeft <= URGENT;
+  const confirmed = state === CHECKOUT_STATE.CONFIRMED;
+  const hurry =
+    (state === CHECKOUT_STATE.READY || state === CHECKOUT_STATE.PAYING) &&
+    props.secondsLeft <= URGENT;
   return (
     <CheckoutFrame
       glow={glow(confirmed, hurry, event.id)}
-      hideTicket={state === 'expired' || state === 'refunding' || state === 'cancelled'}
+      hideTicket={
+        state === CHECKOUT_STATE.EXPIRED ||
+        state === CHECKOUT_STATE.REFUNDING ||
+        state === CHECKOUT_STATE.CANCELLED
+      }
       ticket={
         <TicketObject
           key={confirmed ? 'printed' : 'held'}
           event={{ ...event, venue: event.venue.name, timezone: event.venue.timezone }}
-          stock={confirmed ? 'printed' : 'blank'}
+          stock={confirmed ? TICKET_STOCK.PRINTED : TICKET_STOCK.UNPAID}
           className={confirmed ? 'print' : ''}
         >
           <Lines lines={lines} />
@@ -73,19 +81,23 @@ const Lines = ({ lines }: { lines: TicketLine[] }) => {
 const Status = (props: CheckoutScreenProps) => {
   const { storeSlug, event, state, lines } = props;
   switch (state) {
-    case 'ready':
-    case 'paying':
+    case CHECKOUT_STATE.READY:
+    case CHECKOUT_STATE.PAYING:
       return <Pay {...props} />;
-    case 'confirming':
+    case CHECKOUT_STATE.CONFIRMING:
       return <Confirming eventId={event.id} />;
-    case 'confirmed':
+    case CHECKOUT_STATE.CONFIRMED:
       return (
         <Outcome
           title={lines.length === 1 ? 'You are in' : `All ${lines.length} are yours`}
           body={`${plural(lines.length, 'ticket')} for ${event.name}. The entry code is in My tickets, ready for the gate.`}
         >
           <div className="flex flex-wrap gap-3.5">
-            <ButtonLink href={props.ticketHref} tone="rani" className="max-sm:w-full">
+            <ButtonLink
+              href={props.ticketHref}
+              tone={BUTTON_TONE.PRIMARY}
+              className="max-sm:w-full"
+            >
               <Ticket />
               Show ticket
             </ButtonLink>
@@ -96,24 +108,24 @@ const Status = (props: CheckoutScreenProps) => {
           </div>
         </Outcome>
       );
-    case 'expired':
+    case CHECKOUT_STATE.EXPIRED:
       return (
         <Outcome
           title="Time ran out"
           body="Your tickets went back on sale. They may still be there if you are quick. If a payment went through after time ran out, you get all of it back."
         >
-          <ButtonLink href={`/${storeSlug}/events/${event.id}`} tone="rani">
+          <ButtonLink href={`/${storeSlug}/events/${event.id}`} tone={BUTTON_TONE.PRIMARY}>
             Choose again
           </ButtonLink>
         </Outcome>
       );
-    case 'refunding':
+    case CHECKOUT_STATE.REFUNDING:
       return (
         <Outcome {...refundWords(props.refund, props.storeName, event.cancelled)}>
           <ButtonLink href="/tickets">My tickets</ButtonLink>
         </Outcome>
       );
-    case 'cancelled':
+    case CHECKOUT_STATE.CANCELLED:
       return (
         <Outcome
           {...(event.cancelled
@@ -167,7 +179,7 @@ const Pay = ({
 }: CheckoutScreenProps) => {
   const [asking, setAsking] = useState(false);
   const urgent = secondsLeft <= URGENT;
-  const paying = state === 'paying';
+  const paying = state === CHECKOUT_STATE.PAYING;
   const free = totalMinor === 0;
   const said = problem ?? (unreachable ? OFFLINE : null);
   return (
@@ -218,7 +230,7 @@ const Pay = ({
           </p>
         )}
         <Button
-          tone="rani"
+          tone={BUTTON_TONE.PRIMARY}
           busy={paying}
           onClick={onPay}
           className="mt-4 w-full lg:mt-7 lg:min-h-16 lg:text-xl"

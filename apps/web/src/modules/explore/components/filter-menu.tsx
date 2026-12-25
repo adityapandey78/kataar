@@ -12,6 +12,7 @@ import { Filter } from '@/common/components/icons';
 import { SETTING_NAMES } from '@/common/constants/visit';
 import { plural } from '@/common/helpers/format';
 import { languageName } from '@/common/helpers/languages';
+import { AUDIENCE } from '@/modules/explore/constants/page';
 import { extras, PRICE_NAMES, SORT_NAMES } from '@/modules/explore/helpers/filters';
 import {
   asksForChildren,
@@ -69,10 +70,10 @@ export const FilterMenu = ({ filters, counts, total, onChange }: Props) => {
           {asksForChildren(counts, filters.forChildren) && (
             <RadioChips
               legend="Children"
-              value={filters.forChildren ? 'made' : 'any'}
-              options={['any', 'made'] as const}
-              name={(who) => (who === 'made' ? 'For children' : 'For anybody')}
-              onChange={(who) => onChange({ ...filters, forChildren: who === 'made' })}
+              value={filters.forChildren ? AUDIENCE.CHILDREN : AUDIENCE.ANYBODY}
+              options={[AUDIENCE.ANYBODY, AUDIENCE.CHILDREN] as const}
+              name={(who) => (who === AUDIENCE.CHILDREN ? 'For children' : 'For anybody')}
+              onChange={(who) => onChange({ ...filters, forChildren: who === AUDIENCE.CHILDREN })}
             />
           )}
           {settings.length > 0 && (

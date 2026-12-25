@@ -1,12 +1,12 @@
-import type { HoldStatus } from '../constants/hold.ts';
+import type { BatchOverReason, HoldStatus } from '../constants/hold.ts';
 
 /** What `hold.price_changed` says: nothing is held, because it would cost more than the buyer has seen. */
 export interface PriceChange {
   /** To a buyer all that they would pay, booking fee and GST included. To an organizer at their own prices. */
   totalMinor: number;
   currency: string;
-  /** The batches these tickets could not be from, of the ticket types that were asked for. `too_few`: there are some, and not enough for all of these. `left`: how many one order can still have. */
-  over: { id: string; name: string; because: 'ended' | 'sold_out' | 'too_few'; left: number }[];
+  /** The batches these tickets could not be from, of the ticket types that were asked for. `left`: how many one order can still have. */
+  over: { id: string; name: string; because: BatchOverReason; left: number }[];
 }
 
 export interface HoldView {

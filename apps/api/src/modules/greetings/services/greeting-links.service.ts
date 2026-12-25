@@ -1,8 +1,17 @@
-import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { normalizeIP } from '@better-auth/core/utils/ip';
+import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import type { GreetingInvitation, NewVideo, VideoFile } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
+  GREETING_ERROR,
+  type GreetingInvitation,
+  MEDIA_FILE_STATUS,
+  type NewVideo,
+  type VideoFile,
+} from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -102,21 +111,21 @@ export class GreetingLinksService {
     return this.behind(token, async (tx, { greeting, performer, event }) => {
       if (greeting.fileId !== fileId) {
         throw new ConflictError(
-          'greeting.other_file',
+          GREETING_ERROR.OTHER_FILE,
           'Another video was sent through this link after this one.',
         );
       }
       const before = await this.videos.find(tx, fileId);
-      if (before.status !== 'waiting') {
+      if (before.status !== MEDIA_FILE_STATUS.WAITING) {
         return withoutVideo(before);
       }
       // Its link may have run out while the file was on its way
       assertTakesGreetings(event, this.clock.now());
       const file = await this.videos.arrived(tx, greeting.orgId, fileId);
       await this.audit.record(tx, greeting.orgId, {
-        actor: { type: 'system' },
-        action: 'greeting.arrived',
-        target: { type: 'greeting', id: greeting.id },
+        actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
+        action: AUDIT_ACTION.GREETING_ARRIVED,
+        target: { type: AUDIT_TARGET_TYPE.GREETING, id: greeting.id },
         metadata: { performer },
       });
       return withoutVideo(file);
@@ -182,7 +191,7 @@ const eventOf = async (tx: Tx, { eventId, personId }: Row) => {
 const assertNotUsed = (file: VideoFile | null): void => {
   if (usesLinkUp(file)) {
     throw new ConflictError(
-      'greeting.link_used',
+      GREETING_ERROR.LINK_USED,
       'This link was good for one video, and that has come. Ask the organizer for a new one to send another.',
     );
   }

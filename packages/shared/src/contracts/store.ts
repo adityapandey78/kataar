@@ -1,13 +1,13 @@
+import type { EventType } from '../constants/event-types.ts';
 import type {
   EventCategory,
   PlacesLeft,
   PublicEventStatus,
   SectionKind,
 } from '../constants/event.ts';
-import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
-import type { TicketBatch } from './catalog.ts';
 import type { OutingLevel } from '../constants/visit.ts';
+import type { TicketBatch } from './catalog.ts';
 import type { Picture } from './media.ts';
 import type { OrganizerProfile } from './organizer-profile.ts';
 import type { EventPeople } from './people.ts';

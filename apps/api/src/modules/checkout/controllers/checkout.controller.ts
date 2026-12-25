@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import type { RetriedRefunds } from '@kataar/shared';
+import { PERMISSION, type RetriedRefunds } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -60,7 +60,7 @@ export class CheckoutController {
 
   @Get('checkouts/:id')
   get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     return this.checkout.get(principal.orgId, id);
   }
 }

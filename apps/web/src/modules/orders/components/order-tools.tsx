@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { DateRangePicker, Select } from '@/common/components/controls';
 import { SearchField } from '@/common/components/field';
 import { Tabs } from '@/common/components/tabs';
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import { todayIn } from '@/common/helpers/calendar';
 import { formatDay } from '@/common/helpers/format';
 import type { ShowName } from '@/common/services/sales';
@@ -55,7 +56,9 @@ export const OrderTools = ({ filters, shows, timeZone, onChange }: Props) => {
             defaultValue={filters.q ?? ''}
             maxLength={254}
             onChange={(event) => search(event.target.value)}
-            onKeyDown={(event) => event.key === 'Enter' && search(event.currentTarget.value, 0)}
+            onKeyDown={(event) =>
+              event.key === KEYBOARD_KEY.ENTER && search(event.currentTarget.value, 0)
+            }
             onClear={() => {
               if (box.current) {
                 box.current.value = '';

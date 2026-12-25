@@ -1,12 +1,14 @@
-import type {
-  Json,
-  MoneyView,
-  OrderList,
-  OrderView,
-  ShowList,
-  ShowListName,
-  ShowNames,
-  ShowSales,
+import {
+  GROUP_EVENTS_BY,
+  HTTP_METHOD,
+  type Json,
+  type MoneyView,
+  type OrderList,
+  type OrderView,
+  type ShowList,
+  type ShowListName,
+  type ShowNames,
+  type ShowSales,
 } from '@kataar/shared';
 import { api, orNull } from '@/common/services/api';
 
@@ -30,10 +32,10 @@ export const query = (values: Record<string, string | number | null | undefined>
 interface ShowQuery {
   limit?: number;
   /** One row for all dates of a series. */
-  group?: 'series';
+  group?: typeof GROUP_EVENTS_BY.SERIES;
 }
 const fetchShows = (when: ShowListName, page: ShowQuery & { cursor?: string | null } = {}) =>
-  api<Shows>('GET', `/v1/events?${query({ when, ...page })}`);
+  api<Shows>(HTTP_METHOD.GET, `/v1/events?${query({ when, ...page })}`);
 export const showsQuestion = (when: ShowListName, page: ShowQuery = {}) => ({
   key: ['shows', when, page],
   ask: () => fetchShows(when, page),
@@ -46,12 +48,12 @@ export const allShowsQuestion = (when: ShowListName, page: Pick<ShowQuery, 'grou
 /** Every show that can have orders: what is coming, then what is over. */
 export const showNamesQuestion = {
   key: ['shows', 'names'],
-  ask: () => api<Json<ShowNames>>('GET', '/v1/events/names').then(({ shows }) => shows),
+  ask: () => api<Json<ShowNames>>(HTTP_METHOD.GET, '/v1/events/names').then(({ shows }) => shows),
 };
 
 export const salesQuestion = (eventId: string) => ({
   key: ['sales', eventId],
-  ask: () => orNull(api<Sales>('GET', `/v1/events/${encodeURIComponent(eventId)}/sales`)),
+  ask: () => orNull(api<Sales>(HTTP_METHOD.GET, `/v1/events/${encodeURIComponent(eventId)}/sales`)),
 });
 
 interface OrderQuery {
@@ -66,7 +68,7 @@ interface OrderQuery {
   limit?: number;
 }
 export const fetchOrders = (filters: OrderQuery) =>
-  api<Orders>('GET', `/v1/orders?${query({ ...filters })}`);
+  api<Orders>(HTTP_METHOD.GET, `/v1/orders?${query({ ...filters })}`);
 /** The newest of them. */
 export const ordersQuestion = (filters: OrderQuery) => ({
   key: ['orders', filters],
@@ -74,7 +76,7 @@ export const ordersQuestion = (filters: OrderQuery) => ({
 });
 
 export const fetchOrder = (orderId: string) =>
-  api<OrderDetails>('GET', `/v1/orders/${encodeURIComponent(orderId)}`);
+  api<OrderDetails>(HTTP_METHOD.GET, `/v1/orders/${encodeURIComponent(orderId)}`);
 export const orderQuestion = (orderId: string) => ({
   key: ['order', orderId],
   ask: () => orNull(fetchOrder(orderId)),
@@ -82,6 +84,9 @@ export const orderQuestion = (orderId: string) => ({
 
 /** Of tickets whose money never came through Kataar. Asked twice, it is cancelled once. */
 export const cancelOrder = (orderId: string) =>
-  api('POST', `/v1/orders/${encodeURIComponent(orderId)}/cancel`);
+  api(HTTP_METHOD.POST, `/v1/orders/${encodeURIComponent(orderId)}/cancel`);
 
-export const moneyQuestion = { key: ['money'], ask: () => api<Money>('GET', '/v1/money') };
+export const moneyQuestion = {
+  key: ['money'],
+  ask: () => api<Money>(HTTP_METHOD.GET, '/v1/money'),
+};

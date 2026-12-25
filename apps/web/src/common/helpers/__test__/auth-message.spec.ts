@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '@/common/services/api';
 import { authMessage, explainAuth, isSlip } from '@/common/helpers/auth-message';
+import { ApiError } from '@/common/services/api';
 
 describe('sign-in messages', () => {
   it('explains refusals in our words', () => {

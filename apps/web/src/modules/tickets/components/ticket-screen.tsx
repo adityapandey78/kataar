@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { addressLine, TICKET_CODE_SECONDS } from '@kataar/shared';
+import { addressLine, TICKET_CODE_SECONDS, TICKET_STATUS } from '@kataar/shared';
 import { AddToCalendar } from '@/common/components/add-to-calendar';
 import { BlankHeadline, Headline } from '@/common/components/headline';
 import { MapsLink } from '@/common/components/maps-link';
@@ -10,10 +10,11 @@ import { TextLink } from '@/common/components/text-link';
 import { BlankTicket, EntryCode, SeatNumbers, TicketObject } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
 import { Loading } from '@/common/components/waiting';
+import { LOADER_BOX, TICKET_STOCK } from '@/common/constants/looks';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { venueTerm } from '@/common/helpers/visit-words';
-import { OnTheDay } from '@/modules/tickets/components/on-the-day';
 import { MovedNotice } from '@/modules/tickets/components/moved-notice';
+import { OnTheDay } from '@/modules/tickets/components/on-the-day';
 import { BlankPlace } from '@/modules/tickets/components/tickets-blank';
 import { wayIn } from '@/modules/tickets/helpers/way-in';
 import type { TicketScreenProps } from '@/modules/tickets/types';
@@ -31,7 +32,7 @@ export const TicketScreen = ({
   changesIn,
   error,
 }: TicketScreenProps) => {
-  const cancelled = ticket.status === 'cancelled';
+  const cancelled = ticket.status === TICKET_STATUS.CANCELLED;
   const used = cancelled || over;
   return (
     // Nothing may lie over the code while somebody holds it up
@@ -79,7 +80,7 @@ export const TicketScreen = ({
         <Tilt className="rise mx-auto w-full max-w-[25rem]">
           <TicketObject
             event={ticket.event}
-            stock={used ? 'void' : 'printed'}
+            stock={used ? TICKET_STOCK.CANCELLED : TICKET_STOCK.PRINTED}
             venueTerm={venueTerm(ticket.event)}
           >
             <Place ticket={ticket} />
@@ -174,7 +175,7 @@ const Code = ({ qr, changesIn, error }: Pick<TicketScreenProps, 'qr' | 'changesI
         {qr ? (
           <EntryCode qr={qr} label="Entry code" className="size-full" />
         ) : (
-          <Loading what="your code" box="code" />
+          <Loading what="your code" box={LOADER_BOX.CODE} />
         )}
       </div>
       {qr && (

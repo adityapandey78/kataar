@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Logger } from '@nestjs/common';
+import { ENVIRONMENT } from '@/common/constants/environment.js';
 import type { Env } from '@/config/env.js';
 import { runProgram } from '@/worker/helpers/run-program.js';
 
@@ -19,7 +20,7 @@ export const toolPaths = ({
   FFMPEG_PATH,
   FFPROBE_PATH,
 }: Pick<Env, 'NODE_ENV' | 'FFMPEG_PATH' | 'FFPROBE_PATH'>): VideoTools => {
-  const isDevelopment = NODE_ENV !== 'production';
+  const isDevelopment = NODE_ENV !== ENVIRONMENT.PRODUCTION;
   // This one has its program inside the package, so the lockfile covers it
   const packagedProbe = isDevelopment ? pathIn('@ffprobe-installer/ffprobe') : null;
   return {

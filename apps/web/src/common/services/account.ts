@@ -1,4 +1,4 @@
-import type { AccountView, Json } from '@kataar/shared';
+import { type AccountView, HTTP_METHOD, type Json } from '@kataar/shared';
 import { forgetPerson } from '@/common/helpers/this-device';
 import type { Question } from '@/common/hooks/use-answer';
 import { api, ApiError, authPost } from '@/common/services/api';
@@ -11,7 +11,7 @@ export const WHO = 'account';
 
 const fetchAccount = async (): Promise<Account | null> => {
   try {
-    return await api<Account>('GET', '/v1/account');
+    return await api<Account>(HTTP_METHOD.GET, '/v1/account');
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       return null;

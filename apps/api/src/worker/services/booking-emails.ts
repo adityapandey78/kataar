@@ -21,9 +21,10 @@ import {
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import type { DomainEvent } from '@/common/events/domain-events.js';
-import { plain } from '@/common/mail/plain.js';
 import { MailService } from '@/common/mail/mail.service.js';
+import { plain } from '@/common/mail/plain.js';
 import { ENV, type Env } from '@/config/env.js';
+import { MAIL_REFUSAL } from '@/worker/constants/worker.js';
 import { bookingEmail, type EmailedBooking } from '@/worker/domain/booking-email.js';
 import { followBookingEvents } from '@/worker/helpers/follow-booking-events.js';
 import { refusalOf } from '@/worker/helpers/mail-refusal.js';
@@ -59,7 +60,7 @@ export class BookingEmails {
       await this.handle(event);
     } catch (error) {
       const refusal = refusalOf(error);
-      if (refusal === null || (refusal === 'for_now' && tries < MAX_ADDRESS_TRIES)) {
+      if (refusal === null || (refusal === MAIL_REFUSAL.FOR_NOW && tries < MAX_ADDRESS_TRIES)) {
         throw error;
       }
       this.logger.error(`Email for event ${event.id} was refused: ${describeError(error)}`);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ENVIRONMENT, ENVIRONMENTS } from '@/common/constants/environment.js';
 import { MAX_PLATFORM_FEE_BPS } from '@/common/constants/ledger.js';
 
 const secret = z.string().min(1).optional();
@@ -8,7 +9,7 @@ const LOCAL_SUPPORT_EMAIL = 'help@kataar.test';
 
 const envSchema = z
   .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    NODE_ENV: z.enum(ENVIRONMENTS).default(ENVIRONMENT.DEVELOPMENT),
     PORT: z.coerce.number().int().positive().default(4100),
     API_URL: z.url(),
     WEB_URL: z.url(),
@@ -65,7 +66,7 @@ const envSchema = z
     FFPROBE_PATH: z.string().min(1).optional(),
   })
   .superRefine((env, context) => {
-    if (env.NODE_ENV === 'production' && env.SUPPORT_EMAIL === LOCAL_SUPPORT_EMAIL) {
+    if (env.NODE_ENV === ENVIRONMENT.PRODUCTION && env.SUPPORT_EMAIL === LOCAL_SUPPORT_EMAIL) {
       context.addIssue({
         code: 'custom',
         message: 'an address that somebody reads is needed in production',

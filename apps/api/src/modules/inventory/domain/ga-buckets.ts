@@ -1,3 +1,4 @@
+import { INVENTORY_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 
 /**
@@ -12,7 +13,7 @@ export const BATCH_BUCKET_SIZE = 100;
 export const planBuckets = (capacity: number, size = TARGET_BUCKET_SIZE): number[] => {
   if (!Number.isInteger(capacity) || capacity < 1) {
     throw new DomainError(
-      'inventory.invalid_capacity',
+      INVENTORY_ERROR.INVALID_CAPACITY,
       'Capacity must be a whole number of 1 or more',
     );
   }

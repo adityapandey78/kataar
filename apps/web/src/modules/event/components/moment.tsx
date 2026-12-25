@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { Digits } from '@/common/components/digits';
 import { Notice, type Told } from '@/common/components/notice';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatCountdown } from '@/common/helpers/format';
 import { fitType } from '@/common/helpers/poster-seed';
 import { secondsUntil } from '@/common/hooks/use-server-time';
@@ -67,7 +68,7 @@ export const Moment = ({
       <p className="mt-3 min-h-[4.35em] max-w-[38rem] leading-snug text-mute lg:text-lg">{words}</p>
       {error && (
         <div className="mt-4">
-          <Notice tone="failed" {...error} />
+          <Notice tone={NOTICE_TONE.FAILED} {...error} />
         </div>
       )}
       {action && <div className="z-20 mt-4 max-lg:sticky max-lg:bottom-4">{action}</div>}

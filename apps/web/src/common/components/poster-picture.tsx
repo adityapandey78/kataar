@@ -1,6 +1,6 @@
 'use client';
-import type { Picture } from '@kataar/shared';
 import { type ReactNode, useCallback, useState } from 'react';
+import type { Picture } from '@kataar/shared';
 import { fillsSheet } from '@/common/helpers/poster-fit';
 
 interface Props {

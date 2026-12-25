@@ -1,5 +1,6 @@
 'use client';
 import { useCallback } from 'react';
+import { EXPLORE_STATE } from '@kataar/shared';
 import { Alert } from '@/common/components/icons';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
@@ -31,10 +32,11 @@ export const NeedsYou = ({ refused, drafts, upcoming: ahead, invitations, now }:
   const upcoming = ahead.filter(({ cancelledAt }) => cancelledAt === null);
   const stopped = upcoming.filter(({ stoppedBecause }) => stoppedBecause !== null);
   const takenOff = upcoming.filter(
-    ({ stoppedBecause, explore }) => stoppedBecause === null && explore.state === 'taken_off',
+    ({ stoppedBecause, explore }) =>
+      stoppedBecause === null && explore.state === EXPLORE_STATE.TAKEN_OFF,
   );
   // One answer for all their events
-  const notYet = upcoming.find(({ explore }) => explore.state === 'not_yet');
+  const notYet = upcoming.find(({ explore }) => explore.state === EXPLORE_STATE.NOT_YET);
   const count =
     refused.length +
     stopped.length +

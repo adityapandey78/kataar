@@ -1,6 +1,7 @@
-import { addressLine } from '@kataar/shared';
+import { addressLine, WEBHOOK_EVENT } from '@kataar/shared';
 import type { DomainEvent } from '@/common/events/domain-events.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
+import { PAID_TO, type PaidTo } from '@/worker/constants/worker.js';
 import { dayAndMonth, formatMoney, whenLines } from '@/worker/domain/words.js';
 
 export interface EmailedBooking {
@@ -23,7 +24,7 @@ export interface EmailedBooking {
   isGivenBack: boolean;
   currency: string;
   /** Null: the tickets were free. */
-  paidTo: 'kataar' | 'organizer' | null;
+  paidTo: PaidTo | null;
   tickets: { section: string; gate: string | null; seat: { row: string; number: number } | null }[];
   ticketsUrl: string;
   /** Opens the calendar of a phone or a computer. Null for a pass, which is for several days. */
@@ -34,10 +35,10 @@ export interface EmailedBooking {
 
 export const bookingEmail = (type: DomainEvent['type'], booking: EmailedBooking): MailMessage => {
   const paid = formatMoney(booking.paidMinor, booking.currency);
-  const what = `${booking.event}\n${whenLines(booking).join('\n')}\n${[booking.venue, addressLine(booking)].filter(Boolean).join(', ')}\n\n${ticketLines(booking.tickets, type === 'booking.confirmed').join('\n')}`;
+  const what = `${booking.event}\n${whenLines(booking).join('\n')}\n${[booking.venue, addressLine(booking)].filter(Boolean).join(', ')}\n\n${ticketLines(booking.tickets, type === WEBHOOK_EVENT.BOOKING_CONFIRMED).join('\n')}`;
   const from = `${booking.organizer}, through Kataar`;
   switch (type) {
-    case 'booking.confirmed':
+    case WEBHOOK_EVENT.BOOKING_CONFIRMED:
       return {
         to: booking.to,
         subject: `Your tickets for ${booking.event}`,
@@ -59,7 +60,7 @@ export const bookingEmail = (type: DomainEvent['type'], booking: EmailedBooking)
           from,
         ].join('\n\n'),
       };
-    case 'booking.cancelled':
+    case WEBHOOK_EVENT.BOOKING_CANCELLED:
       if (booking.isEventOff) {
         return {
           to: booking.to,
@@ -73,7 +74,7 @@ export const bookingEmail = (type: DomainEvent['type'], booking: EmailedBooking)
           ].join('\n\n'),
         };
       }
-      if (booking.paidTo !== 'kataar') {
+      if (booking.paidTo !== PAID_TO.KATAAR) {
         return {
           to: booking.to,
           subject: `Your order for ${booking.event} is cancelled`,
@@ -99,9 +100,9 @@ export const bookingEmail = (type: DomainEvent['type'], booking: EmailedBooking)
 
 const moneyBack = ({ paidTo, organizer }: EmailedBooking, paid: string): string => {
   switch (paidTo) {
-    case 'kataar':
+    case PAID_TO.KATAAR:
       return `You get all your money back: ${paid} is on its way to where you paid from. Banks usually take 5 to 7 working days.\nYou do not need to do anything.`;
-    case 'organizer':
+    case PAID_TO.ORGANIZER:
       return `You paid ${organizer} directly, so please ask them for your ${paid} back.`;
     case null:
       return 'Your tickets were free, so there is no money to send back.';

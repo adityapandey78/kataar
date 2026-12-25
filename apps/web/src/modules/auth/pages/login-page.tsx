@@ -4,6 +4,8 @@ import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { Key, Mail } from '@/common/components/icons';
 import { TextLink } from '@/common/components/text-link';
+import { BUTTON_NAME } from '@/common/constants/buttons';
+import { BUTTON_SIZE, BUTTON_TONE } from '@/common/constants/looks';
 import { LOGGED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
@@ -11,13 +13,16 @@ import { useAnswer } from '@/common/hooks/use-answer';
 import { accountQuestion, signInWithPassword } from '@/common/services/account';
 import { CodeEntrance } from '@/modules/auth/components/code-entrance';
 import { Entrance } from '@/modules/auth/components/entrance';
+import { LOGIN_STEP } from '@/modules/auth/constants/steps';
 import { codeSent } from '@/modules/auth/helpers/says';
 import { sendCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
 
 export const LoginPage = ({ returnTo }: { returnTo: string }) => {
   const { data: account } = useAnswer(accountQuestion);
   const { busy, pressed, error, run } = useAction(explainAuth);
-  const [step, setStep] = useState<'password' | 'code'>('password');
+  const [step, setStep] = useState<typeof LOGIN_STEP.PASSWORD | typeof LOGIN_STEP.CODE>(
+    LOGIN_STEP.PASSWORD,
+  );
   const [email, setEmail] = useState('');
   const emailField = useRef<HTMLInputElement>(null);
 
@@ -30,9 +35,13 @@ export const LoginPage = ({ returnTo }: { returnTo: string }) => {
     }
   }, [signedIn, returnTo]);
 
-  if (step === 'code') {
+  if (step === LOGIN_STEP.CODE) {
     return (
-      <CodeEntrance email={email} onSignedIn={enter} onChangeEmail={() => setStep('password')} />
+      <CodeEntrance
+        email={email}
+        onSignedIn={enter}
+        onChangeEmail={() => setStep(LOGIN_STEP.PASSWORD)}
+      />
     );
   }
 
@@ -47,8 +56,8 @@ export const LoginPage = ({ returnTo }: { returnTo: string }) => {
     if (!emailField.current!.reportValidity()) {
       return;
     }
-    void run(() => sendCode(email), codeSent(email), { button: 'code' }).then(
-      (sent) => sent && setStep('code'),
+    void run(() => sendCode(email), codeSent(email), { button: BUTTON_NAME.EMAIL_CODE }).then(
+      (sent) => sent && setStep(LOGIN_STEP.CODE),
     );
   };
   return (
@@ -89,21 +98,26 @@ export const LoginPage = ({ returnTo }: { returnTo: string }) => {
             </TextLink>
           }
         />
-        <Button type="submit" tone="rani" busy={busy && !pressed} disabled={busy}>
+        <Button type="submit" tone={BUTTON_TONE.PRIMARY} busy={busy && !pressed} disabled={busy}>
           Log in
         </Button>
       </form>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <Button size="small" busy={busy && pressed === 'code'} disabled={busy} onClick={mailCode}>
+        <Button
+          size={BUTTON_SIZE.SMALL}
+          busy={busy && pressed === BUTTON_NAME.EMAIL_CODE}
+          disabled={busy}
+          onClick={mailCode}
+        >
           <Mail />
           Email me a code
         </Button>
         <Button
-          size="small"
-          busy={busy && pressed === 'passkey'}
+          size={BUTTON_SIZE.SMALL}
+          busy={busy && pressed === BUTTON_NAME.PASSKEY}
           disabled={busy}
           onClick={() =>
-            void run(signInWithPasskey, LOGGED_IN, { button: 'passkey', leave: enter })
+            void run(signInWithPasskey, LOGGED_IN, { button: BUTTON_NAME.PASSKEY, leave: enter })
           }
         >
           <Key />

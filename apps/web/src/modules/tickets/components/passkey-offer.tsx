@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/common/components/button';
 import { Key } from '@/common/components/icons';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 import { PASSKEY_ADDED } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
@@ -47,7 +48,7 @@ export const PasskeyOffer = ({ className = '' }: { className?: string }) => {
           </span>
         )}
       </p>
-      <Button size="small" busy={busy} onClick={add}>
+      <Button size={BUTTON_SIZE.SMALL} busy={busy} onClick={add}>
         <Key />
         Add a passkey
       </Button>

@@ -1,6 +1,8 @@
-import { asBuyerPays, MAX_AGE, outingLevelOf } from '@kataar/shared';
+import { asBuyerPays, EVENT_STATUS, MAX_AGE, outingLevelOf, PLACES_LEFT } from '@kataar/shared';
+import { wallClock } from '@/common/helpers/wall-clock';
 import type { Sales, Show } from '@/common/services/sales';
 import type { ListedEvent } from '@/common/types/event';
+import { TIMES_SHAPE } from '@/modules/shows/constants/form';
 import {
   type EventForm,
   eventKindOf,
@@ -11,7 +13,6 @@ import { timesToSend } from '@/modules/shows/helpers/form-times';
 import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
 import { datesOf, dayOf } from '@/modules/shows/helpers/series-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-import { wallClock } from '@/common/helpers/wall-clock';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
 /** Of the organizer's prices, as a buyer sees it: with the booking fee. */
@@ -35,7 +36,7 @@ export const cardOfForm = (form: EventForm, venue: Venue, id: string): ListedEve
     poster: form.poster,
     startsAt,
     endsAt,
-    status: 'on_sale',
+    status: EVENT_STATUS.ON_SALE,
     ...kind,
     level: outingLevelOf({ ...kind, level: form.visit.level }),
     minAge: wholeNumber(form.minAge, MAX_AGE),
@@ -48,9 +49,10 @@ export const cardOfForm = (form: EventForm, venue: Venue, id: string): ListedEve
         currency: CURRENCY,
       })),
     ),
-    left: 'many',
+    left: PLACES_LEFT.MANY,
     // Which one of a series it is, only a real one knows
-    series: form.shape === 'series' ? { id, ...othersOf(datesOf(form).map(dayOf)) } : null,
+    series:
+      form.shape === TIMES_SHAPE.SERIES ? { id, ...othersOf(datesOf(form).map(dayOf)) } : null,
   };
 };
 
@@ -70,7 +72,7 @@ export const cardOfSales = (
   poster: show.poster,
   startsAt: show.startsAt,
   endsAt: show.endsAt,
-  status: 'on_sale',
+  status: EVENT_STATUS.ON_SALE,
   category,
   type,
   level: outingLevelOf({ category, type, level }),
@@ -79,7 +81,7 @@ export const cardOfSales = (
   nextTicketsAt: null,
   venue: { ...show.venue, city: place.city },
   cheapest: cheapestOf(sections),
-  left: 'many',
+  left: PLACES_LEFT.MANY,
   series:
     show.seriesId !== null && coming.length > 1
       ? {

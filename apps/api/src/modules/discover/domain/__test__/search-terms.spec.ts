@@ -1,5 +1,5 @@
-import { CITIES } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
+import { CITIES } from '@kataar/shared';
 import { kindsLike, searchTerms, tellingWords } from '@/modules/discover/domain/search-terms.js';
 
 const texts = (q: string) => searchTerms(q).map(({ text }) => text);

@@ -1,5 +1,6 @@
 'use client';
 import { type ReactNode, useRef, useState } from 'react';
+import { DATE_SCOPE } from '@kataar/shared';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { plural } from '@/common/helpers/format';
 import { Stopped } from '@/common/helpers/operation';
@@ -59,7 +60,7 @@ export const useWhichDates = (
       body="Every date keeps its own day, its tickets and its sales."
       confirmLabel="All coming dates"
       cancelLabel="Only this date"
-      onConfirm={() => answer('coming')}
+      onConfirm={() => answer(DATE_SCOPE.ALL_COMING)}
       onCancel={() => answer(undefined)}
       onLeave={stop}
     />

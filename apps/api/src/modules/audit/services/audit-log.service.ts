@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, inArray, lt, notInArray, type SQL, sql } from 'drizzle-orm';
 import {
   AUDIT_ACTIONS,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
   type AuditEntry,
   type AuditFilter,
   type AuditLog,
   type AuditTargetType,
   NOT_SALES,
+  PERMISSION,
   referenceOf,
 } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
@@ -28,7 +31,7 @@ export class AuditLogService {
     principal: Principal,
     { limit, cursor, from, to, actor, kind }: AuditQueryDto,
   ): Promise<AuditLog> {
-    assertCan(principal, 'audit.read');
+    assertCan(principal, PERMISSION.AUDIT_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const last = sql`(select last.created_at, last.id from ${auditEvents} last where last.id = ${cursor})`;
       // One more than asked for, to know whether there is a next page
@@ -88,9 +91,14 @@ const named = async (tx: Tx, rows: Row[]): Promise<AuditEntry[]> => {
     tx,
     user,
     sql<string>`coalesce(nullif(${user.name}, ''), ${user.email})`,
-    [...actorsOf('user'), ...rows.flatMap((row) => said(row, 'userId') ?? [])],
+    [...actorsOf(AUDIT_ACTOR_TYPE.USER), ...rows.flatMap((row) => said(row, 'userId') ?? [])],
   );
-  const keys = await namesOf(tx, apikey, sql<string>`${apikey.name}`, actorsOf('api_key'));
+  const keys = await namesOf(
+    tx,
+    apikey,
+    sql<string>`${apikey.name}`,
+    actorsOf(AUDIT_ACTOR_TYPE.API_KEY),
+  );
   const shows = await namesOf(tx, events, sql<string>`${events.name}`, targetsOf('event'));
   const places = await namesOf(tx, venues, sql<string>`${venues.name}`, targetsOf('venue'));
   const orders = await ordersOf(
@@ -110,38 +118,38 @@ const named = async (tx: Tx, rows: Row[]): Promise<AuditEntry[]> => {
       orderId: null,
     });
     switch (type as AuditTargetType) {
-      case 'event':
+      case AUDIT_TARGET_TYPE.EVENT:
         return plain(shows.get(id));
-      case 'venue':
+      case AUDIT_TARGET_TYPE.VENUE:
         return plain(places.get(id));
-      case 'greeting':
+      case AUDIT_TARGET_TYPE.GREETING:
         // One that was taken away is gone too
         return plain(said(row, 'performer'));
-      case 'member':
+      case AUDIT_TARGET_TYPE.MEMBER:
         return plain(people.get(said(row, 'userId') ?? ''));
-      case 'api_key':
+      case AUDIT_TARGET_TYPE.API_KEY:
         // A revoked key is gone, so its name was written down
         return plain(said(row, 'name'));
-      case 'booking':
-      case 'refund': {
+      case AUDIT_TARGET_TYPE.BOOKING:
+      case AUDIT_TARGET_TYPE.REFUND: {
         const orderId = said(row, 'holdId') ?? orders.get(said(row, 'checkoutId') ?? '') ?? null;
         return { type, id, name: orderId && referenceOf(orderId), orderId };
       }
-      case 'invitation':
-      case 'organization':
-      case 'payout':
-      case 'payout_account':
-      case 'webhook':
+      case AUDIT_TARGET_TYPE.INVITATION:
+      case AUDIT_TARGET_TYPE.ORGANIZATION:
+      case AUDIT_TARGET_TYPE.PAYOUT:
+      case AUDIT_TARGET_TYPE.PAYOUT_ACCOUNT:
+      case AUDIT_TARGET_TYPE.WEBHOOK:
         return plain(null);
     }
   };
   const actorName = ({ actorType, actorId }: Row): string | null => {
     switch (actorType) {
-      case 'user':
+      case AUDIT_ACTOR_TYPE.USER:
         return people.get(actorId ?? '') ?? null;
-      case 'api_key':
+      case AUDIT_ACTOR_TYPE.API_KEY:
         return keys.get(actorId ?? '') ?? null;
-      case 'system':
+      case AUDIT_ACTOR_TYPE.SYSTEM:
         return null;
     }
   };

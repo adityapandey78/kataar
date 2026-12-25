@@ -44,10 +44,12 @@ export const isPublicAddress = (ip: string): boolean => {
   }
 };
 
+const SECURE_PROTOCOL = 'https:';
+
 /** What is wrong with an address to send to, or null. Where its name leads is checked again at every connection. */
 export const addressProblem = (address: string): string | null => {
   const url = URL.parse(address);
-  if (url?.protocol !== 'https:') {
+  if (url?.protocol !== SECURE_PROTOCOL) {
     return 'Use a full address that starts with https://.';
   }
   if (url.username || url.password) {

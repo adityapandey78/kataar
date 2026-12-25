@@ -5,6 +5,8 @@ import { AwsClient } from 'aws4fetch';
 import {
   MAX_PICTURE_BYTES,
   MAX_VIDEO_BYTES,
+  MEDIA_ERROR,
+  MEDIA_KIND,
   type MediaKind,
   type Picture,
   type ShownVideo,
@@ -27,8 +29,8 @@ export const VIDEO_FILE = 'video.mp4';
 export const STILL_FILE = 'still.webp';
 /** Every file one of them can have. */
 const PUBLISHED: Readonly<Record<MediaKind, readonly string[]>> = {
-  picture: PICTURE_FILES,
-  video: [VIDEO_FILE, STILL_FILE],
+  [MEDIA_KIND.PICTURE]: PICTURE_FILES,
+  [MEDIA_KIND.VIDEO]: [VIDEO_FILE, STILL_FILE],
 };
 
 interface Connection {
@@ -205,7 +207,7 @@ export class MediaStorage {
   private connected(): Connection {
     if (!this.connection) {
       throw new UnavailableError(
-        'media.off',
+        MEDIA_ERROR.OFF,
         'Pictures and videos cannot be sent to Kataar right now. Everything else works, and we draw a poster for the event.',
       );
     }

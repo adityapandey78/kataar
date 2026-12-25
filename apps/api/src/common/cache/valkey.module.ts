@@ -5,9 +5,11 @@ import { ENV, type Env } from '@/config/env.js';
 /** Injection token for the shared Valkey client (Redis protocol). */
 export const VALKEY = Symbol('VALKEY');
 
+const CONNECTED: Redis['status'] = 'ready';
+
 /** While it reconnects, the client would hold every request for up to 15 seconds before it gives up. For whoever can do without. */
 export const assertConnected = (client: Redis): void => {
-  if (client.status !== 'ready') {
+  if (client.status !== CONNECTED) {
     throw new Error('Valkey is not connected');
   }
 };

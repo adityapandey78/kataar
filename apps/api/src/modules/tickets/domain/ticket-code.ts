@@ -1,5 +1,9 @@
 import { createPrivateKey, createPublicKey, type KeyObject, sign, verify } from 'node:crypto';
 import { TICKET_CODE_SECONDS, type TicketCode } from '@kataar/shared';
+import {
+  TICKET_CODE_REFUSAL,
+  type TicketCodeRefusal,
+} from '@/modules/tickets/constants/ticket-code.js';
 
 /** Steps a scanner's clock may be off, or a code may age between the phone and the gate. */
 const TOLERATED_STEPS = 1;
@@ -11,8 +15,6 @@ const PAYLOAD_BYTES = 37;
 const CODE_BYTES = PAYLOAD_BYTES + 64;
 /** DER header that turns a raw 32-byte Ed25519 seed into a PKCS#8 key (RFC 8410). */
 const PKCS8_ED25519_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
-
-export type TicketCodeRefusal = 'forged' | 'wrong_event' | 'stale';
 
 export class InvalidTicketCodeError extends Error {
   constructor(readonly reason: TicketCodeRefusal) {
@@ -68,13 +70,13 @@ export const verifyTicketCode = (
     payload.readUInt8(0) === VERSION &&
     verify(null, payload, publicKey, bytes.subarray(PAYLOAD_BYTES));
   if (!genuine) {
-    throw new InvalidTicketCodeError('forged');
+    throw new InvalidTicketCodeError(TICKET_CODE_REFUSAL.FORGED);
   }
   if (!payload.subarray(17, 33).equals(uuidBytes(eventId))) {
-    throw new InvalidTicketCodeError('wrong_event');
+    throw new InvalidTicketCodeError(TICKET_CODE_REFUSAL.WRONG_EVENT);
   }
   if (Math.abs(stepAt(now) - payload.readUInt32BE(33)) > TOLERATED_STEPS) {
-    throw new InvalidTicketCodeError('stale');
+    throw new InvalidTicketCodeError(TICKET_CODE_REFUSAL.STALE);
   }
   return uuidText(payload.subarray(1, 17));
 };

@@ -1,3 +1,4 @@
+import { EVENT_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 
 interface Entry {
@@ -21,7 +22,7 @@ export const assertNamesDiffer = (entries: Entry[]): void => {
   const names = new Set<string>();
   for (const entry of entries) {
     if (names.has(key(entry))) {
-      throw new DomainError('event.name_twice', `"${entry.name}" is in the list twice`, {
+      throw new DomainError(EVENT_ERROR.NAME_TWICE, `"${entry.name}" is in the list twice`, {
         name: entry.name,
       });
     }

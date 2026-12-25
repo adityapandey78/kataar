@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import type { EventSetup } from '@kataar/shared';
+import { AUDIT_ACTION, type EventSetup, MEDIA_ERROR, PERMISSION } from '@kataar/shared';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { eventGreetings, events } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
@@ -24,10 +24,13 @@ export class EventVideosService {
     { videoId, words }: ChangeVideoDto,
     which: WhichDates,
   ): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { setup } = await this.setups.each(principal, eventId, which, async (tx, { id }) => {
       const videoBefore = await this.replace(tx, principal.orgId, id, videoId, words);
-      await this.setups.record(tx, principal, 'event.video_changed', id, { videoId, videoBefore });
+      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_VIDEO_CHANGED, id, {
+        videoId,
+        videoBefore,
+      });
     });
     return setup;
   }
@@ -39,7 +42,7 @@ export class EventVideosService {
       // Its performer sent it for one event. And a file with one use is gone everywhere when it is taken down
       if ((await tx.$count(eventGreetings, eq(eventGreetings.fileId, videoId))) > 0) {
         throw new DomainError(
-          'media.is_greeting',
+          MEDIA_ERROR.IS_GREETING,
           'This video is the greeting of a performer, so an event cannot use it as its own.',
         );
       }

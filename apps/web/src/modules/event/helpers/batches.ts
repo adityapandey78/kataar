@@ -1,5 +1,6 @@
 import {
   atPriceNow,
+  BATCH_OVER_REASON,
   batchNow,
   isBatchOpen,
   isBatchOver,
@@ -150,11 +151,11 @@ export const dearerInWords = (
   const [why] = over.filter(({ id }) => seen.has(id));
   const text = `${plural(count, 'ticket')} ${count === 1 ? 'is' : 'are'} ${formatPrice(totalMinor, currency)} now, not ${formatPrice(wasMinor, currency)}. Nothing is held yet.`;
   switch (why?.because) {
-    case 'sold_out':
+    case BATCH_OVER_REASON.SOLD_OUT:
       return { title: `${why.name} has just sold out`, text };
-    case 'ended':
+    case BATCH_OVER_REASON.ENDED:
       return { title: `${why.name} has just ended`, text };
-    case 'too_few':
+    case BATCH_OVER_REASON.TOO_FEW:
       return {
         title: `${why.name} has only ${formatCount(why.left)} left for one order`,
         text: `${text} Choose ${why.left === 1 ? 'one' : `${formatCount(why.left)} or fewer`} for the old price.`,
@@ -175,7 +176,7 @@ export const overSince = (
     .map(({ id, name, soldOut }) => ({
       id,
       name,
-      because: soldOut ? 'sold_out' : 'ended',
+      because: soldOut ? BATCH_OVER_REASON.SOLD_OUT : BATCH_OVER_REASON.ENDED,
       left: 0,
     }));
 

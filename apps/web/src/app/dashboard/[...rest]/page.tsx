@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
 import { ActionLink } from '@/common/components/text-button';
+import { EMPTY_REASON, EMPTY_SIZE } from '@/common/constants/looks';
 
 export const metadata: Metadata = { title: 'Not found' };
 
@@ -11,8 +12,8 @@ const NowherePage = () => {
     <Page>
       <Empty
         as="h1"
-        size="part"
-        line="gap"
+        size={EMPTY_SIZE.PART}
+        line={EMPTY_REASON.NO_MATCH}
         title="We could not find this page"
         action={<ActionLink href="/dashboard">Back to today</ActionLink>}
       >

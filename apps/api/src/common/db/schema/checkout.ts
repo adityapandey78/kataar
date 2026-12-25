@@ -16,9 +16,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  CHECKOUT_STATUS,
   CHECKOUT_STATUSES,
   PAYMENT_PROVIDER_NAMES,
   REFUND_REASONS,
+  REFUND_STATUS,
   REFUND_STATUSES,
 } from '@kataar/shared';
 import { organization } from '@/common/db/schema/auth.js';
@@ -42,7 +44,7 @@ export const checkouts = pgTable(
       .notNull()
       .references(() => holds.id, { onDelete: 'restrict' }),
     provider: paymentProvider('provider').notNull(),
-    status: checkoutStatus('status').notNull().default('opening'),
+    status: checkoutStatus('status').notNull().default(CHECKOUT_STATUS.OPENING),
     // Snapshotted when the checkout opens, so later price or fee changes never alter this sale.
     // All that the buyer pays. What it is more than the hold's total is the booking fee.
     amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
@@ -88,7 +90,7 @@ export const refunds = pgTable(
     checkoutId: uuid('checkout_id').notNull(),
     providerPaymentId: text('provider_payment_id').notNull(),
     reason: refundReason('reason').notNull(),
-    status: refundStatus('status').notNull().default('pending'),
+    status: refundStatus('status').notNull().default(REFUND_STATUS.PENDING),
     amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
     currency: text('currency').notNull(),
     // Counts up each time someone tries a refused refund again.

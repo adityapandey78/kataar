@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { indiaDay } from '@kataar/shared';
+import { EVENT_STATUS, indiaDay, PAID_BY, PERMISSION, SHOW_LIST } from '@kataar/shared';
 import { DatePicker } from '@/common/components/controls';
 import { Ticket } from '@/common/components/icons';
 import { LongList } from '@/common/components/long-list';
@@ -23,7 +23,7 @@ import { tillQuestion } from '@/modules/event/services/box-office-api';
 /** Which event to sell for, and what was taken today. */
 export const BoxOfficePage = () => {
   const { can } = useAccount();
-  if (!can('order.read')) {
+  if (!can(PERMISSION.ORDER_READ)) {
     return <NoAccess to="the box office" />;
   }
   return (
@@ -33,7 +33,7 @@ export const BoxOfficePage = () => {
       </BackLink>
       <PageTitle>Box office</PageTitle>
       <div className="grid items-start gap-x-20 gap-y-14 lg:grid-cols-[minmax(0,1fr)_25rem]">
-        {can('sale.operate') && <OnSale />}
+        {can(PERMISSION.SALE_OPERATE) && <OnSale />}
         <TheTill />
       </div>
     </Page>
@@ -41,10 +41,12 @@ export const BoxOfficePage = () => {
 };
 
 const OnSale = () => {
-  const list = useList(allShowsQuestion('upcoming'));
+  const list = useList(allShowsQuestion(SHOW_LIST.UPCOMING));
   const { pages, error, reload, next } = list;
   const [first] = pages;
-  const shows = pages.flatMap((page) => page.shows).filter(({ status }) => status === 'on_sale');
+  const shows = pages
+    .flatMap((page) => page.shows)
+    .filter(({ status }) => status === EVENT_STATUS.ON_SALE);
   return (
     <Panel title="Sell tickets for">
       {(error || !first) && (
@@ -121,7 +123,7 @@ const TheTill = () => {
                       `, ${formatPrice(way.returnedMinor, way.currency)} given back`}
                   </span>
                 </dt>
-                {way.paidBy !== 'free' && (
+                {way.paidBy !== PAID_BY.FREE && (
                   <dd className="display figures shrink-0 text-[1.75rem]">
                     {formatPrice(inTill(way), way.currency)}
                   </dd>

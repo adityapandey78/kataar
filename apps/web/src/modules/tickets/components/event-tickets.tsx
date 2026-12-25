@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { TICKET_STATUS } from '@kataar/shared';
 import { Code } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { placeOf, sectionOf, stockStyle } from '@/common/components/ticket';
+import { TICKET_STOCK } from '@/common/constants/looks';
 import { eventDays } from '@/common/helpers/event-days';
 import { MovedNotice } from '@/modules/tickets/components/moved-notice';
 import type { Ticket } from '@/modules/tickets/types';
@@ -67,13 +69,13 @@ export const Stubs = ({
 };
 
 const Stub = ({ href, ticket, gone }: { href: string; ticket: Ticket; gone: boolean }) => {
-  const cancelled = ticket.status === 'cancelled';
+  const cancelled = ticket.status === TICKET_STATUS.CANCELLED;
   const grey = cancelled || gone;
   return (
     <Link
       href={href}
       className="stub-link block"
-      style={stockStyle(ticket.event.id, grey ? 'void' : 'printed')}
+      style={stockStyle(ticket.event.id, grey ? TICKET_STOCK.CANCELLED : TICKET_STOCK.PRINTED)}
     >
       <span className="stub">
         <Poster

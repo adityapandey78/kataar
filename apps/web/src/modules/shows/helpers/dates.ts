@@ -1,4 +1,4 @@
-import type { Json, ShowDates } from '@kataar/shared';
+import { EVENT_STATUS, type Json, type ShowDates } from '@kataar/shared';
 
 export type Dates = Json<ShowDates>;
 
@@ -10,5 +10,7 @@ export const comingDates = ({ isPass }: { isPass: boolean }, { shows, now }: Dat
 export const comingDrafts = (event: { id: string; isPass: boolean }, dates: Dates): number =>
   new Set([
     event.id,
-    ...comingDates(event, dates).flatMap(({ id, status }) => (status === 'draft' ? [id] : [])),
+    ...comingDates(event, dates).flatMap(({ id, status }) =>
+      status === EVENT_STATUS.DRAFT ? [id] : [],
+    ),
   ]).size;

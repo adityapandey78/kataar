@@ -3,8 +3,11 @@ import { and, asc, eq, isNotNull, isNull, ne, not, type SQL, sql } from 'drizzle
 import {
   asBuyerPays,
   atPriceNow,
+  EVENT_STATUS,
   type EventDetails,
+  MEDIA_FILE_STATUS,
   outingLevelOf,
+  PLACES_LEFT,
   type SeriesDates,
   type ShownGreeting,
   type StoreHome,
@@ -14,8 +17,8 @@ import { coordinatesOf } from '@/common/db/coordinates.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
 import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver, openingAhead, publicStatus } from '@/common/db/event-times.js';
-import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
+import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import {
   capacityOf,
   eventGreetings,
@@ -49,7 +52,7 @@ const LISTED_EVENTS = 100;
 /** Before the dates of a series are made one. */
 const READ_EVENTS = 600;
 /** Every query here filters by this, so `publicStatus` holds. */
-const isPublished = ne(events.status, 'draft');
+const isPublished = ne(events.status, EVENT_STATUS.DRAFT);
 
 export interface Store {
   orgId: string;
@@ -219,7 +222,7 @@ export class StoreService {
         cheapest,
         poster: this.storage.picture(event.poster),
         left: word,
-        hasPlaces: word !== 'none' && event.status === 'on_sale',
+        hasPlaces: word !== PLACES_LEFT.NONE && event.status === EVENT_STATUS.ON_SALE,
       };
     });
   }
@@ -361,7 +364,10 @@ export class StoreService {
       .innerJoin(eventPeople, isFrom)
       .innerJoin(
         mediaFiles,
-        and(eq(mediaFiles.id, eventGreetings.fileId), eq(mediaFiles.status, 'ready')),
+        and(
+          eq(mediaFiles.id, eventGreetings.fileId),
+          eq(mediaFiles.status, MEDIA_FILE_STATUS.READY),
+        ),
       )
       .where(and(greetingsOf(tx, event), isNotNull(eventGreetings.shownAt)))
       .orderBy(asc(eventGreetings.shownAt));

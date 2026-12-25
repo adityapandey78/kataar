@@ -4,27 +4,31 @@ import { DatePicker, TimePicker } from '@/common/components/controls';
 import { TextButton } from '@/common/components/text-button';
 import { addDays, addMonths, todayIn } from '@/common/helpers/calendar';
 import { SeriesFields } from '@/modules/shows/components/series-fields';
-import { withFirstDay } from '@/modules/shows/helpers/series-form';
+import { TIMES_SHAPE, type TimesShape } from '@/modules/shows/constants/form';
 import {
   endTimeOf,
   lastDayPossible,
   type TimesForm,
-  type TimesShape,
   USUAL_HOURS,
 } from '@/modules/shows/helpers/form-times';
+import { withFirstDay } from '@/modules/shows/helpers/series-form';
 import type { StepProps } from '@/modules/shows/types';
 
 const MONTHS_AHEAD = 24;
 
 const SHAPES: { shape: TimesShape; name: string; help: string }[] = [
-  { shape: 'one', name: 'One date', help: 'It happens once: a concert, a play, a match.' },
   {
-    shape: 'days',
+    shape: TIMES_SHAPE.ONE_DATE,
+    name: 'One date',
+    help: 'It happens once: a concert, a play, a match.',
+  },
+  {
+    shape: TIMES_SHAPE.SEVERAL_DAYS,
     name: 'Several days, one ticket',
     help: 'A festival weekend, an exhibition that runs for weeks, a course on four Sundays.',
   },
   {
-    shape: 'series',
+    shape: TIMES_SHAPE.SERIES,
     name: 'Several dates, a ticket for each',
     help: 'People pick their date: a trek every Saturday, a play with eight shows, ten garba nights.',
   },
@@ -44,7 +48,7 @@ export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeri
   const id = useId();
   const today = todayIn();
   const { shape } = form;
-  const shapes = inSeries ? SHAPES.filter((one) => one.shape !== 'series') : SHAPES;
+  const shapes = inSeries ? SHAPES.filter((one) => one.shape !== TIMES_SHAPE.SERIES) : SHAPES;
   /** A time is chosen in one go, so what is wrong with it can be said at once. */
   const timeOf = (field: 'time' | 'endTime' | 'doorsTime') => ({
     hourCycle,
@@ -55,11 +59,11 @@ export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeri
     },
   });
   const guessed =
-    shape !== 'days' && form.time && form.endTime === null
+    shape !== TIMES_SHAPE.SEVERAL_DAYS && form.time && form.endTime === null
       ? `We filled in ${USUAL_HOURS} hours. Change it if that is wrong: buyers plan their way home by it.`
       : undefined;
   const others =
-    shape === 'series' && form.moreTimes.length > 0
+    shape === TIMES_SHAPE.SERIES && form.moreTimes.length > 0
       ? 'Of the first start time. The others last as long.'
       : undefined;
   const ends = (
@@ -98,7 +102,7 @@ export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeri
               checked={shape === one}
               onChange={() =>
                 change(
-                  one === 'series' && form.date
+                  one === TIMES_SHAPE.SERIES && form.date
                     ? { shape: one, ...withFirstDay(form, form.date) }
                     : { shape: one },
                 )
@@ -118,7 +122,7 @@ export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeri
         ))}
       </div>
       <div className="mt-6 grid gap-6">
-        {shape === 'series' ? (
+        {shape === TIMES_SHAPE.SERIES ? (
           <SeriesFields
             form={form}
             errors={errors}
@@ -130,7 +134,7 @@ export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeri
           <div>
             <div className={PAIR}>
               <DatePicker
-                label={shape === 'days' ? 'First day' : 'Date'}
+                label={shape === TIMES_SHAPE.SEVERAL_DAYS ? 'First day' : 'Date'}
                 value={form.date}
                 min={today}
                 max={addMonths(today, MONTHS_AHEAD)}
@@ -142,7 +146,7 @@ export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeri
             <p className="mt-1.5 text-[0.9375rem] text-mute">In the venue&apos;s local time.</p>
           </div>
         )}
-        {shape === 'days' ? (
+        {shape === TIMES_SHAPE.SEVERAL_DAYS ? (
           <>
             <div className={PAIR}>
               <DatePicker
@@ -175,11 +179,11 @@ export const WhenFields = ({ form, errors, change, leaveField, hourCycle, inSeri
 /** One tall, a block of tall ones, or every fourth tall. */
 const isTall = (shape: TimesShape, at: number) => {
   switch (shape) {
-    case 'one':
+    case TIMES_SHAPE.ONE_DATE:
       return at === 8;
-    case 'days':
+    case TIMES_SHAPE.SEVERAL_DAYS:
       return at > 5 && at < 11;
-    case 'series':
+    case TIMES_SHAPE.SERIES:
       return at % 4 === 0;
   }
 };

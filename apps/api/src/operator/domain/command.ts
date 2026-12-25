@@ -1,21 +1,37 @@
 import { EVENT_TYPES, type EventType } from '@kataar/shared';
 import { MAX_RULING_REASON, REPORT_ANSWERS, type ReportAnswer } from '@/common/constants/trust.js';
+import { OPERATOR_COMMAND } from '@/operator/constants/commands.js';
 
 /** What somebody at Kataar can have done, by command line. */
 export type Command =
-  | { name: 'list' }
-  | { name: 'numbers' }
-  | { name: 'approve'; store: string }
-  | { name: 'not-yet'; store: string; reason: string }
-  | { name: 'off-explore' | 'stop'; eventId: string; reason: string }
-  | { name: 'take-picture'; eventId: string; of: string }
-  | { name: 'take-greeting'; eventId: string; greetingId: string }
+  | { name: typeof OPERATOR_COMMAND.LIST }
+  | { name: typeof OPERATOR_COMMAND.NUMBERS }
+  | { name: typeof OPERATOR_COMMAND.APPROVE; store: string }
+  | { name: typeof OPERATOR_COMMAND.NOT_YET; store: string; reason: string }
   | {
-      name: 'on-explore' | 'open' | 'take-poster' | 'take-video' | 'pick' | 'unpick';
+      name: typeof OPERATOR_COMMAND.OFF_EXPLORE | typeof OPERATOR_COMMAND.STOP;
+      eventId: string;
+      reason: string;
+    }
+  | { name: typeof OPERATOR_COMMAND.TAKE_PICTURE; eventId: string; of: string }
+  | { name: typeof OPERATOR_COMMAND.TAKE_GREETING; eventId: string; greetingId: string }
+  | {
+      name:
+        | typeof OPERATOR_COMMAND.ON_EXPLORE
+        | typeof OPERATOR_COMMAND.OPEN
+        | typeof OPERATOR_COMMAND.TAKE_POSTER
+        | typeof OPERATOR_COMMAND.TAKE_VIDEO
+        | typeof OPERATOR_COMMAND.PICK
+        | typeof OPERATOR_COMMAND.UNPICK;
       eventId: string;
     }
-  | { name: 'move'; eventId: string; type: EventType }
-  | { name: 'answer'; reportId: string; answer: ReportAnswer; text: string | null };
+  | { name: typeof OPERATOR_COMMAND.MOVE; eventId: string; type: EventType }
+  | {
+      name: typeof OPERATOR_COMMAND.ANSWER;
+      reportId: string;
+      answer: ReportAnswer;
+      text: string | null;
+    };
 
 export const HELP = `pnpm operator list                                  who waits for a check, open reports, and what is picked
 pnpm operator numbers                               the last four weeks of Explore: tickets, searches, listings
@@ -45,32 +61,32 @@ export const readCommand = ([name, about = '', ...rest]: string[]): Command | nu
   const isEvent = UUID.test(about);
   const isReason = words.length > 0 && words.length <= MAX_RULING_REASON;
   switch (name) {
-    case 'list':
-    case 'numbers':
+    case OPERATOR_COMMAND.LIST:
+    case OPERATOR_COMMAND.NUMBERS:
       return { name };
-    case 'approve':
+    case OPERATOR_COMMAND.APPROVE:
       return about && !words ? { name, store: about } : null;
-    case 'not-yet':
+    case OPERATOR_COMMAND.NOT_YET:
       return about && isReason ? { name, store: about, reason: words } : null;
-    case 'off-explore':
-    case 'stop':
+    case OPERATOR_COMMAND.OFF_EXPLORE:
+    case OPERATOR_COMMAND.STOP:
       return isEvent && isReason ? { name, eventId: about, reason: words } : null;
-    case 'on-explore':
-    case 'open':
-    case 'take-poster':
-    case 'take-video':
-    case 'pick':
-    case 'unpick':
+    case OPERATOR_COMMAND.ON_EXPLORE:
+    case OPERATOR_COMMAND.OPEN:
+    case OPERATOR_COMMAND.TAKE_POSTER:
+    case OPERATOR_COMMAND.TAKE_VIDEO:
+    case OPERATOR_COMMAND.PICK:
+    case OPERATOR_COMMAND.UNPICK:
       return isEvent && !words ? { name, eventId: about } : null;
-    case 'take-picture':
+    case OPERATOR_COMMAND.TAKE_PICTURE:
       return isEvent && words ? { name, eventId: about, of: words } : null;
-    case 'take-greeting':
+    case OPERATOR_COMMAND.TAKE_GREETING:
       return isEvent && UUID.test(words) ? { name, eventId: about, greetingId: words } : null;
-    case 'move': {
+    case OPERATOR_COMMAND.MOVE: {
       const type = EVENT_TYPES.find((one) => one === words);
       return isEvent && type ? { name, eventId: about, type } : null;
     }
-    case 'answer': {
+    case OPERATOR_COMMAND.ANSWER: {
       const answer = REPORT_ANSWERS.find((one) => one === rest[0]);
       const text = rest.slice(1).join(' ').trim();
       return isEvent && answer && text.length <= MAX_RULING_REASON

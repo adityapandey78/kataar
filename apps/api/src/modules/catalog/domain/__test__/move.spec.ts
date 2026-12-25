@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { errorCode } from '@test/unit/domain-error.js';
 import {
   assertCanMove,
   assertInTime,
@@ -7,6 +6,7 @@ import {
   movedTo,
   reaching,
 } from '@/modules/catalog/domain/move.js';
+import { errorCode } from '@test/unit/domain-error.js';
 
 const at = (day: number, time = '19:30') =>
   new Date(`2030-01-${String(day).padStart(2, '0')}T${time}:00+05:30`);

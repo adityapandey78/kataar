@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { EMPTY_REASON, EMPTY_SIZE, type EmptyReason } from '@/common/constants/looks';
 
 /** Why there is nothing: nothing yet, nothing that matches, nothing left to do, or not for this person. */
-type Line = 'none' | 'gap' | 'full' | 'rope';
+type Line = EmptyReason;
 
 const SIZES = {
   page: 'text-[clamp(3.75rem,10vw,9rem)]',
@@ -29,11 +30,11 @@ export const Empty = ({
   line,
   picture,
   as: Title = 'h2',
-  size = Title === 'h1' ? 'page' : 'row',
+  size = Title === 'h1' ? EMPTY_SIZE.PAGE : EMPTY_SIZE.ROW,
   children,
   action,
 }: Props) => {
-  const small = size === 'row';
+  const small = size === EMPTY_SIZE.ROW;
   const words = (
     <div className="min-w-0">
       {line && <Strokes40 of={line} />}
@@ -72,12 +73,12 @@ const inGap = (place: number) => place >= 15 && place < 25;
 
 const stands = (line: Line, place: number): boolean => {
   switch (line) {
-    case 'none':
+    case EMPTY_REASON.NOTHING_YET:
       return false;
-    case 'gap':
+    case EMPTY_REASON.NO_MATCH:
       return !inGap(place);
-    case 'full':
-    case 'rope':
+    case EMPTY_REASON.ALL_DONE:
+    case EMPTY_REASON.NOT_ALLOWED:
       return true;
   }
 };
@@ -86,7 +87,7 @@ const stands = (line: Line, place: number): boolean => {
 const Strokes40 = ({ of: line }: { of: Line }) => {
   return (
     <svg aria-hidden viewBox="0 -3 237 23" className="mb-7 block w-full max-w-md overflow-visible">
-      <g fill="currentColor" opacity={line === 'rope' ? 0.5 : 1}>
+      <g fill="currentColor" opacity={line === EMPTY_REASON.NOT_ALLOWED ? 0.5 : 1}>
         {STROKES.map((place) => {
           const tall = stands(line, place);
           return (
@@ -101,7 +102,7 @@ const Strokes40 = ({ of: line }: { of: Line }) => {
           );
         })}
       </g>
-      {line === 'rope' && (
+      {line === EMPTY_REASON.NOT_ALLOWED && (
         <g>
           <path
             fill="none"

@@ -1,6 +1,8 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { AUDIT_ACTION } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { ORGANIZER_CHECK_STATE } from '@/common/constants/trust.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { stillSelling } from '@/common/db/event-times.js';
 import {
@@ -18,6 +20,7 @@ import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import { OPERATOR_COMMAND } from '@/operator/constants/commands.js';
 import type { Command } from '@/operator/domain/command.js';
 import { inWords } from '@/operator/helpers/numbers.js';
 
@@ -45,53 +48,55 @@ export class OperatorService {
   /** Answers what to print. */
   async run(command: Command): Promise<string> {
     switch (command.name) {
-      case 'list':
+      case OPERATOR_COMMAND.LIST:
         return this.list();
-      case 'numbers':
+      case OPERATOR_COMMAND.NUMBERS:
         return this.numbers();
-      case 'approve':
-        await this.checks.decide(await this.orgOf(command.store), { state: 'approved' });
-        return `${command.store} is on Explore within a minute.`;
-      case 'not-yet':
+      case OPERATOR_COMMAND.APPROVE:
         await this.checks.decide(await this.orgOf(command.store), {
-          state: 'not_yet',
+          state: ORGANIZER_CHECK_STATE.APPROVED,
+        });
+        return `${command.store} is on Explore within a minute.`;
+      case OPERATOR_COMMAND.NOT_YET:
+        await this.checks.decide(await this.orgOf(command.store), {
+          state: ORGANIZER_CHECK_STATE.NOT_YET,
           reason: command.reason,
         });
         return `${command.store} is not on Explore, and has been told why.`;
-      case 'off-explore':
+      case OPERATOR_COMMAND.OFF_EXPLORE:
         await this.rulings.takeOff(command.eventId, command.reason);
         return 'Off Explore within a minute. Its page and its sales go on.';
-      case 'on-explore':
+      case OPERATOR_COMMAND.ON_EXPLORE:
         await this.rulings.putBack(command.eventId);
         return 'Kataar no longer keeps it off Explore.';
-      case 'stop':
+      case OPERATOR_COMMAND.STOP:
         await this.rulings.stop(command.eventId, command.reason);
         return 'Stopped. Everybody with a ticket gets an email. Write to them again within 48 hours: that is what it promises.';
-      case 'open':
+      case OPERATOR_COMMAND.OPEN:
         await this.rulings.lift(command.eventId);
         return 'As it was before the stop. Everybody with a ticket hears that it goes ahead.';
-      case 'take-poster':
+      case OPERATOR_COMMAND.TAKE_POSTER:
         await this.rulings.takePoster(command.eventId);
         return 'It has a drawn poster again. No event of theirs can show that picture any more, and its files are deleted in an hour.';
-      case 'take-picture':
+      case OPERATOR_COMMAND.TAKE_PICTURE:
         await this.rulings.takePicture(command.eventId, command.of);
         return 'No event of theirs shows that picture any more, or can choose it again. Its files are deleted in an hour.';
-      case 'take-video':
+      case OPERATOR_COMMAND.TAKE_VIDEO:
         await this.rulings.takeVideo(command.eventId);
         return 'Its video is gone from every event of theirs. Nobody can show it any more, and its files are deleted in an hour.';
-      case 'take-greeting':
+      case OPERATOR_COMMAND.TAKE_GREETING:
         await this.greetings.takeDown(command.eventId, command.greetingId);
         return 'That greeting is gone from its event, and its files are deleted in an hour.';
-      case 'move':
+      case OPERATOR_COMMAND.MOVE:
         await this.rulings.move(command.eventId, command.type);
         return `It is one of our ${command.type} now.`;
-      case 'pick':
+      case OPERATOR_COMMAND.PICK:
         await this.rulings.pick(command.eventId);
         return 'Picked. It stands on the shelf within a minute, as long as it is on Explore and has places, and once its city has four picks.';
-      case 'unpick':
+      case OPERATOR_COMMAND.UNPICK:
         await this.rulings.unpick(command.eventId);
         return 'No longer picked.';
-      case 'answer':
+      case OPERATOR_COMMAND.ANSWER:
         await this.reports.answer(command.reportId, command.answer, command.text);
         return 'Settled. Whoever left an address gets the answer.';
     }
@@ -200,7 +205,7 @@ export class OperatorService {
           );
           const cities = [...new Set(theirs.map(({ city }) => city ?? 'no city'))].join(' and ');
           const since =
-            !last || last.action === 'event.picked'
+            !last || last.action === AUDIT_ACTION.EVENT_PICKED
               ? 'Not changed since'
               : `Changed since: ${last.action}, ${last.at.toISOString()}`;
           return `${id}  ${name}, ${cities}, ${theirs.length === 1 ? '1 date' : `${theirs.length} dates`}, by ${store}\n  ${this.env.WEB_URL}/${slug}/events/${id}\n  ${since}`;

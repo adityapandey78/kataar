@@ -1,10 +1,16 @@
-import { isListOfOutings, type OnSaleGroup, SECOND_CATEGORY, TYPE_NAMES } from '@kataar/shared';
+import {
+  EVENT_CATEGORY,
+  isListOfOutings,
+  type OnSaleGroup,
+  SECOND_CATEGORY,
+  TYPE_NAMES,
+} from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
 import { exploreHref } from '@/modules/explore/helpers/address';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { titleParts, titleText } from '@/modules/explore/helpers/title';
-import type { Counts, Filters } from '@/modules/explore/types';
+import { type Counts, type Filters, PRICE } from '@/modules/explore/types';
 
 /** A list with less in it is no answer to a search. It still opens. */
 const FEWEST_FOR_ONE = 5;
@@ -90,13 +96,13 @@ const titleAndMore = (
   if (q) {
     return [`Search${city ? inCity : ' across India'}`, ''];
   }
-  if (price === 'free' && !category && !type && !when) {
+  if (price === PRICE.FREE && !category && !type && !when) {
     return [`Free events${inCity}`, ': what you can go to'];
   }
   if (byMonth && !when) {
     return [`Festivals in ${city ?? 'India'} by month`, ''];
   }
-  if (category === 'outdoors' && !when) {
+  if (category === EVENT_CATEGORY.OUTDOORS && !when) {
     return [`Treks, camps and walks ${city ? `near ${city}` : 'across India'}`, ''];
   }
   if (when) {
@@ -124,7 +130,7 @@ export const searchText = (
     return `${kind}${inCity}, soonest first. See dates, prices and what is left, and book on Kataar.`;
   }
   const names = (counts?.categories ?? [])
-    .filter((count) => count.category !== 'other')
+    .filter((count) => count.category !== EVENT_CATEGORY.OTHER)
     .map((count) => CATEGORIES[count.category].many);
   const what =
     names.length > NAMED

@@ -1,7 +1,15 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
-import type { ApiKeyView, NewApiKey } from '@kataar/shared';
+import {
+  type ApiKeyView,
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
+  type NewApiKey,
+  PERMISSION,
+} from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
+import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { apikey } from '@/common/db/schema/index.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -9,7 +17,7 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
 import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
 
-type UserPrincipal = Extract<Principal, { kind: 'user' }>;
+type UserPrincipal = Extract<Principal, { kind: typeof PRINCIPAL_KIND.USER }>;
 
 @Injectable()
 export class ApiKeysService {
@@ -27,9 +35,9 @@ export class ApiKeysService {
       body: { name, organizationId: user.orgId, userId: user.userId },
     });
     await this.audit.recordForOrg(user.orgId, {
-      actor: { type: 'user', id: user.userId },
-      action: 'api_key.created',
-      target: { type: 'api_key', id: created.id },
+      actor: { type: AUDIT_ACTOR_TYPE.USER, id: user.userId },
+      action: AUDIT_ACTION.API_KEY_CREATED,
+      target: { type: AUDIT_TARGET_TYPE.API_KEY, id: created.id },
       metadata: { name },
     });
     return {
@@ -42,7 +50,7 @@ export class ApiKeysService {
   }
 
   list(principal: Principal): Promise<ApiKeyView[]> {
-    assertCan(principal, 'api_key.manage');
+    assertCan(principal, PERMISSION.API_KEY_MANAGE);
     return this.db
       .select({
         id: apikey.id,
@@ -71,16 +79,16 @@ export class ApiKeysService {
     await this.auth.api.deleteApiKey({ body: { keyId }, headers });
     this.verifier.forgetAll();
     await this.audit.recordForOrg(user.orgId, {
-      actor: { type: 'user', id: user.userId },
-      action: 'api_key.revoked',
-      target: { type: 'api_key', id: keyId },
+      actor: { type: AUDIT_ACTOR_TYPE.USER, id: user.userId },
+      action: AUDIT_ACTION.API_KEY_REVOKED,
+      target: { type: AUDIT_TARGET_TYPE.API_KEY, id: keyId },
       metadata: { name: key.name },
     });
   }
 
   private assertKeyManager(principal: Principal): UserPrincipal {
-    assertCan(principal, 'api_key.manage');
-    if (principal.kind !== 'user') {
+    assertCan(principal, PERMISSION.API_KEY_MANAGE);
+    if (principal.kind !== PRINCIPAL_KIND.USER) {
       throw new ForbiddenException('Only people manage API keys');
     }
     return principal;

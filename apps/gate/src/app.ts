@@ -2,12 +2,15 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 'fastify';
 import { z } from 'zod';
 import {
+  NOTE_PURPOSE,
   type NoteKey,
   readNote,
+  ROOM_ERROR,
   type RoomAdmission,
   type RoomPlace,
   signNote,
 } from '@kataar/shared';
+import { ROOM_REFUSAL, ROOMS_UNREAD } from './constants/room.ts';
 import type { Rooms } from './rooms.ts';
 import { speedLimit } from './speed.ts';
 
@@ -49,11 +52,11 @@ export const buildApp = async ({
   });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof z.ZodError) {
-      return refuse(reply, 400, 'room.invalid_request', UNREADABLE);
+      return refuse(reply, 400, ROOM_ERROR.INVALID_REQUEST, UNREADABLE);
     }
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status < 500) {
-      return refuse(reply, status, 'room.invalid_request', UNREADABLE);
+      return refuse(reply, status, ROOM_ERROR.INVALID_REQUEST, UNREADABLE);
     }
     request.log.error(error);
     return unavailable(reply);
@@ -65,7 +68,7 @@ export const buildApp = async ({
   app.get('/readyz', async (_request, reply) =>
     (await isReady())
       ? { status: 'ok' }
-      : refuse(reply, 503, 'room.unavailable', 'Valkey does not answer'),
+      : refuse(reply, 503, ROOM_ERROR.UNAVAILABLE, 'Valkey does not answer'),
   );
 
   app.get('/rooms/:eventId', async (request, reply) => {
@@ -73,9 +76,9 @@ export const buildApp = async ({
     // Whatever the answer is. Without it, a crowd would come past the cache just when the gate is in trouble
     reply.header('cache-control', 'public, max-age=1');
     if (room === null) {
-      return refuse(reply, 404, 'room.not_found', 'This event has no waiting room');
+      return refuse(reply, 404, ROOM_ERROR.NOT_FOUND, 'This event has no waiting room');
     }
-    if (room === 'unread') {
+    if (room === ROOMS_UNREAD) {
       return unavailable(reply);
     }
     return reply.send(room);
@@ -83,9 +86,14 @@ export const buildApp = async ({
 
   app.post('/rooms/:eventId/places', async (request, reply) => {
     const { eventId } = roomPath.parse(request.params);
-    const pass = await readNote(key, 'pass', joining.parse(request.body).pass, new Date(now()));
+    const pass = await readNote(
+      key,
+      NOTE_PURPOSE.PASS,
+      joining.parse(request.body).pass,
+      new Date(now()),
+    );
     if (pass?.eventId !== eventId) {
-      return refuse(reply, 401, 'room.pass_refused', 'Sign in again to join the line.');
+      return refuse(reply, 401, ROOM_ERROR.PASS_REFUSED, 'Sign in again to join the line.');
     }
     const wait = countRequest(pass.buyerId);
     if (wait > 0) {
@@ -93,12 +101,12 @@ export const buildApp = async ({
     }
     const joined = await rooms.join(eventId, pass.buyerId);
     if (!joined) {
-      return refuse(reply, 409, 'room.closed', 'Sales for this event are closed');
+      return refuse(reply, 409, ROOM_ERROR.CLOSED, 'Sales for this event are closed');
     }
     const { number, isNew, until } = joined;
     const place: RoomPlace = {
       place: await signNote(key, {
-        purpose: 'place',
+        purpose: NOTE_PURPOSE.PLACE,
         eventId,
         buyerId: pass.buyerId,
         number,
@@ -111,12 +119,17 @@ export const buildApp = async ({
 
   app.post('/rooms/:eventId/admissions', async (request, reply) => {
     const { eventId } = roomPath.parse(request.params);
-    const place = await readNote(key, 'place', entering.parse(request.body).place, new Date(now()));
+    const place = await readNote(
+      key,
+      NOTE_PURPOSE.PLACE,
+      entering.parse(request.body).place,
+      new Date(now()),
+    );
     if (place?.eventId !== eventId || place.number === null) {
       return refuse(
         reply,
         401,
-        'room.place_refused',
+        ROOM_ERROR.PLACE_REFUSED,
         'Your place is not known here any more. Join the line again.',
       );
     }
@@ -129,7 +142,7 @@ export const buildApp = async ({
       const { until } = answer;
       const admission: RoomAdmission = {
         admission: await signNote(key, {
-          purpose: 'admission',
+          purpose: NOTE_PURPOSE.ADMISSION,
           eventId,
           buyerId: place.buyerId,
           number: null,
@@ -140,22 +153,22 @@ export const buildApp = async ({
       return reply.header('cache-control', 'no-store').send(admission);
     }
     switch (answer.refused) {
-      case 'not_called':
-        return refuse(reply, 409, 'room.not_called', 'It is not your turn yet');
-      case 'closed':
-        return refuse(reply, 409, 'room.closed', 'Sales for this event are closed');
-      case 'used':
+      case ROOM_REFUSAL.NOT_CALLED:
+        return refuse(reply, 409, ROOM_ERROR.NOT_CALLED, 'It is not your turn yet');
+      case ROOM_REFUSAL.CLOSED:
+        return refuse(reply, 409, ROOM_ERROR.CLOSED, 'Sales for this event are closed');
+      case ROOM_REFUSAL.USED:
         return refuse(
           reply,
           410,
-          'room.place_used',
+          ROOM_ERROR.PLACE_USED,
           'Your turn is over. Join the line again to get a new one.',
         );
-      case 'full':
+      case ROOM_REFUSAL.FULL:
         return refuse(
           reply.header('retry-after', '5'),
           503,
-          'room.full',
+          ROOM_ERROR.FULL,
           'It is your turn, and in a moment there is room for you',
         );
     }
@@ -179,7 +192,7 @@ const unavailable = (reply: FastifyReply) =>
   refuse(
     reply.header('retry-after', '5'),
     503,
-    'room.unavailable',
+    ROOM_ERROR.UNAVAILABLE,
     'The waiting room does not answer now. Your place is kept; try again',
   );
 

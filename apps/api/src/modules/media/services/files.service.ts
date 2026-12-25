@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt, notInArray, or } from 'drizzle-orm';
-import { type MediaKind, UPLOAD_SECONDS } from '@kataar/shared';
+import {
+  MEDIA_ERROR,
+  MEDIA_FILE_STATUS,
+  MEDIA_KIND,
+  type MediaKind,
+  UPLOAD_SECONDS,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import {
   MAX_CHECKING_PER_ORGANIZATION,
@@ -12,8 +18,8 @@ import {
   UNUSED_FILE_MS,
 } from '@/common/constants/media.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
-import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 
@@ -34,7 +40,7 @@ interface Rules {
 }
 
 const RULES: Readonly<Record<MediaKind, Rules>> = {
-  picture: {
+  [MEDIA_KIND.PICTURE]: {
     most: MAX_FILES_PER_ORGANIZATION,
     checking: MAX_CHECKING_PER_ORGANIZATION,
     unsentMs: UNUSED_FILE_MS,
@@ -43,7 +49,7 @@ const RULES: Readonly<Record<MediaKind, Rules>> = {
     stillChecking: 'We are still checking your last pictures. Send this one again in a minute.',
     notReady: 'This picture cannot be used, because it is still being checked or was refused.',
   },
-  video: {
+  [MEDIA_KIND.VIDEO]: {
     most: MAX_VIDEOS_PER_ORGANIZATION,
     checking: MAX_CHECKING_VIDEOS,
     unsentMs: UNSENT_VIDEO_MS,
@@ -71,16 +77,16 @@ export class FilesService {
     const now = this.clock.now();
     // What never came or was refused is no file any more, but a greeting can go on naming it
     const isFile = or(
-      notInArray(mediaFiles.status, ['refused', 'waiting']),
+      notInArray(mediaFiles.status, [MEDIA_FILE_STATUS.REFUSED, MEDIA_FILE_STATUS.WAITING]),
       and(
-        eq(mediaFiles.status, 'waiting'),
+        eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING),
         gt(mediaFiles.createdAt, new Date(now.getTime() - unsentMs)),
       ),
     );
     if ((await tx.$count(mediaFiles, and(eq(mediaFiles.kind, kind), isFile))) >= most) {
-      throw new DomainError('media.too_many', tooMany);
+      throw new DomainError(MEDIA_ERROR.TOO_MANY, tooMany);
     }
-    const publishedAs = kind === 'video' ? randomUUID() : null;
+    const publishedAs = kind === MEDIA_KIND.VIDEO ? randomUUID() : null;
     const { id } = oneRow(
       await tx
         .insert(mediaFiles)
@@ -111,18 +117,18 @@ export class FilesService {
     const isThis = and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind));
     const [arrived] = await tx
       .update(mediaFiles)
-      .set({ status: 'checking' })
-      .where(and(isThis, eq(mediaFiles.status, 'waiting')))
+      .set({ status: MEDIA_FILE_STATUS.CHECKING })
+      .where(and(isThis, eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING)))
       .returning({ id: mediaFiles.id });
     if (arrived) {
       const { checking, stillChecking } = RULES[kind];
       if (
         (await tx.$count(
           mediaFiles,
-          and(eq(mediaFiles.kind, kind), eq(mediaFiles.status, 'checking')),
+          and(eq(mediaFiles.kind, kind), eq(mediaFiles.status, MEDIA_FILE_STATUS.CHECKING)),
         )) > checking
       ) {
-        throw new DomainError('media.still_checking', stillChecking);
+        throw new DomainError(MEDIA_ERROR.STILL_CHECKING, stillChecking);
       }
       await this.look(tx, orgId, kind, id, 0);
     }
@@ -134,7 +140,7 @@ export class FilesService {
       .select()
       .from(mediaFiles)
       .where(and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind)));
-    if (!file || file.status === 'removed') {
+    if (!file || file.status === MEDIA_FILE_STATUS.REMOVED) {
       throw new NotFoundException(RULES[kind].notFound);
     }
     return file;
@@ -148,8 +154,8 @@ export class FilesService {
       .where(eq(mediaFiles.id, id))
       .for('key share');
     const file = await this.find(tx, kind, id);
-    if (file.status !== 'ready') {
-      throw new DomainError('media.not_ready', RULES[kind].notReady);
+    if (file.status !== MEDIA_FILE_STATUS.READY) {
+      throw new DomainError(MEDIA_ERROR.NOT_READY, RULES[kind].notReady);
     }
     return file;
   }
@@ -173,7 +179,7 @@ export class FilesService {
     await this.letGo(tx, orgId, kind, id);
     await tx
       .update(mediaFiles)
-      .set({ status: 'removed', problem: null })
+      .set({ status: MEDIA_FILE_STATUS.REMOVED, problem: null })
       .where(eq(mediaFiles.id, id));
   }
 
@@ -188,13 +194,13 @@ export class FilesService {
     const due = { dueAt: new Date(this.clock.now().getTime() + afterMs), tries: 0 };
     const place = { fileId, orgId, ...due };
     switch (kind) {
-      case 'picture':
+      case MEDIA_KIND.PICTURE:
         await tx
           .insert(mediaQueue)
           .values(place)
           .onConflictDoUpdate({ target: mediaQueue.fileId, set: due });
         return;
-      case 'video':
+      case MEDIA_KIND.VIDEO:
         await tx
           .insert(videoQueue)
           .values(place)

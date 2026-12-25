@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { PLACES_LEFT } from '@kataar/shared';
 import { Headline } from '@/common/components/headline';
 import { Poster, PosterPile } from '@/common/components/poster';
-import { largeDate, moreDates } from '@/common/helpers/event-days';
 import { moreOf } from '@/common/components/show-card';
+import { largeDate, moreDates } from '@/common/helpers/event-days';
 import { invitation } from '@/common/helpers/invitation';
 import type { ListedEvent } from '@/common/types/event';
 
@@ -17,7 +18,7 @@ export const LeadEvent = ({
   now: string;
 }) => {
   const { day, month, line } = largeDate(event, event.venue.timezone, now);
-  const soldOut = event.left === 'none';
+  const soldOut = event.left === PLACES_LEFT.NONE;
   const tone = soldOut ? undefined : 'rani';
   return (
     <Link

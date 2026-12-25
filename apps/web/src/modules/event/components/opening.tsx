@@ -1,8 +1,10 @@
 import { Button, ButtonLink } from '@/common/components/button';
 import { Clock } from '@/common/components/icons';
+import { BUTTON_TONE } from '@/common/constants/looks';
+import { BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
+import { QUEUE_SCENE } from '@/modules/event/constants/waiting-room';
 import { nextTicketsWords, opensInWords } from '@/modules/event/helpers/batches';
 import type { EventScreenProps } from '@/modules/event/types';
-import { BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
 
 type Props = Pick<
   EventScreenProps,
@@ -35,10 +37,10 @@ const momentOf = ({
       icon: <Clock className="size-6" />,
       figure: <Countdown to={opensAt} now={now} />,
       under: 'to go',
-      scene: 'crowd',
+      scene: QUEUE_SCENE.CROWD,
       words: `${nextTicketsWords(event, opensAt, now)}This page opens by itself, so there is no need to refresh. Until then, look at the places and prices below.${signedOut ? ' Sign in now, and you can choose at once.' : ''}`,
       action: signedOut && (
-        <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
+        <ButtonLink href={signInHref} tone={BUTTON_TONE.PRIMARY} className="max-lg:w-full">
           Sign in to be ready
         </ButtonLink>
       ),
@@ -49,7 +51,7 @@ const momentOf = ({
       title: 'Every place is taken right now',
       figure: <BigWords>Sold out</BigWords>,
       under: 'Places can still come back',
-      scene: 'open',
+      scene: QUEUE_SCENE.OPEN,
       soldOut: true,
       words: 'If a place comes back, it shows here by itself, so there is no need to refresh.',
       news: 'Sold out',
@@ -59,12 +61,12 @@ const momentOf = ({
     title: 'Sales are open',
     figure: <BigWords>On sale</BigWords>,
     under: 'Choose, then hold',
-    scene: 'open',
+    scene: QUEUE_SCENE.OPEN,
     words: 'A place is yours once you hold it. Then you have time to pay.',
     news: 'Sales are open. You can choose your place now.',
     action: (
       <Button
-        tone="rani"
+        tone={BUTTON_TONE.PRIMARY}
         onClick={onLook}
         className={`max-lg:w-full ${choosing ? 'invisible' : ''}`}
       >

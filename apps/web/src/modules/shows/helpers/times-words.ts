@@ -1,5 +1,6 @@
 import { eventDate, formatDayTime } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';
+import { SALES_END } from '@/modules/shows/constants/form';
 import { salesEndKind } from '@/modules/shows/helpers/form-times';
 
 type Times = Pick<Show, 'startsAt' | 'endsAt' | 'salesEndAt'>;
@@ -15,11 +16,11 @@ export const timesWords = (show: Times & Pick<Show, 'venue'>, doorsAt: string | 
 /** After "Online sales end". */
 export const salesEndWords = (times: Times, timezone: string): string => {
   switch (salesEndKind(times)) {
-    case 'start':
+    case SALES_END.AT_START:
       return 'when it starts';
-    case 'end':
+    case SALES_END.AT_END:
       return 'when it ends';
-    case 'set':
+    case SALES_END.AT_SET_TIME:
       return formatDayTime(times.salesEndAt!, timezone);
   }
 };

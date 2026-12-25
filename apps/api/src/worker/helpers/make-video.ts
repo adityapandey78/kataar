@@ -1,10 +1,10 @@
 import { open, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { isTooLong, MAX_VIDEO_SECONDS, type VideoProblem } from '@kataar/shared';
+import { isTooLong, MAX_VIDEO_SECONDS, VIDEO_PROBLEM, type VideoProblem } from '@kataar/shared';
 import { MAX_VIDEO_PIXELS } from '@/common/constants/media.js';
+import { PROGRAM_FAILURE, STREAM_KIND, type VideoContainer } from '@/worker/constants/worker.js';
 import {
-  type Container,
   containerOf,
   DECODERS,
   type HdrTransfer,
@@ -47,7 +47,7 @@ export const makeVideo = async (
   const limits = { signal, memoryMb };
   const container = containerOf(await firstBytes(source));
   if (!container) {
-    return { problem: 'not_a_video' };
+    return { problem: VIDEO_PROBLEM.NOT_A_VIDEO };
   }
   try {
     const judged = judgeVideo(
@@ -87,18 +87,18 @@ export const makeVideo = async (
       limits,
     );
     if ((await stat(made)).size >= MAX_MADE_BYTES) {
-      return { problem: 'failed' };
+      return { problem: VIDEO_PROBLEM.FAILED };
     }
 
     // What it says of itself may be wrong. What we made of it is not
     const { streams = [], format } = await probe(tools, [...ONLY_FILES, '-i', local(made)], limits);
-    const [picture] = streams.filter(({ codec_type }) => codec_type === 'video');
+    const [picture] = streams.filter(({ codec_type }) => codec_type === STREAM_KIND.VIDEO);
     const seconds = Number(format?.duration);
     if (!picture?.width || !picture.height || !(seconds >= 1)) {
-      return { problem: 'not_a_video' };
+      return { problem: VIDEO_PROBLEM.NOT_A_VIDEO };
     }
     if (isTooLong(seconds)) {
-      return { problem: 'too_long' };
+      return { problem: VIDEO_PROBLEM.TOO_LONG };
     }
 
     const still = join(folder, 'still.png');
@@ -137,7 +137,12 @@ export const makeVideo = async (
     if (!(error instanceof ProgramFailed)) {
       throw error;
     }
-    return { problem: error.because === 'stopped' ? 'failed' : 'not_a_video' };
+    return {
+      problem:
+        error.because === PROGRAM_FAILURE.STOPPED
+          ? VIDEO_PROBLEM.FAILED
+          : VIDEO_PROBLEM.NOT_A_VIDEO,
+    };
   }
 };
 
@@ -155,7 +160,7 @@ const ONLY_FILES = ['-protocol_whitelist', 'file'];
 const local = (path: string) => `file:${path}`;
 
 /** Says what kind of file it is, or ffmpeg would guess, and it knows kinds that are lists of other files. */
-const reading = (container: Container) => [
+const reading = (container: VideoContainer) => [
   ...ONLY_FILES,
   '-codec_whitelist',
   DECODERS,

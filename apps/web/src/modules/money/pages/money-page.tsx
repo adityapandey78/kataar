@@ -1,6 +1,5 @@
 'use client';
-import { PAYOUT_CURRENCY } from '@kataar/shared';
-import { useAccount } from '@/common/hooks/use-account';
+import { PAYOUT_CURRENCY, PERMISSION } from '@kataar/shared';
 import { Empty } from '@/common/components/empty';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
@@ -9,7 +8,9 @@ import { Panel } from '@/common/components/panel';
 import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { EMPTY_SIZE } from '@/common/constants/looks';
 import { formatMoney } from '@/common/helpers/format';
+import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { type Money, moneyQuestion } from '@/common/services/sales';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
@@ -27,7 +28,7 @@ const NOTHING = {
 };
 
 export const MoneyPage = () => {
-  return useAccount().can('order.read') ? <Ledger /> : <NoAccess to="money" />;
+  return useAccount().can(PERMISSION.ORDER_READ) ? <Ledger /> : <NoAccess to="money" />;
 };
 
 const Ledger = () => {
@@ -50,7 +51,7 @@ const Ledger = () => {
       {data?.totals.length === 0 && (
         <Empty
           title="No money yet"
-          size="part"
+          size={EMPTY_SIZE.PART}
           picture={<ReceiptPaper receipt={NOTHING} title={active.name} />}
         >
           From the first paid ticket, this page shows what your tickets sold for, Kataar&apos;s fee
@@ -66,7 +67,7 @@ const Ledger = () => {
                 <Outside total={total} />
               </div>
             ))}
-            {can('payout.read') && (
+            {can(PERMISSION.PAYOUT_READ) && (
               <ActionLink href="/dashboard/money/payouts">See when it is paid</ActionLink>
             )}
           </div>

@@ -1,4 +1,11 @@
-import { daysOf, endOf, MAX_SERIES_DATES, NIGHT_ENDS_HOUR, passGoingFirst } from '@kataar/shared';
+import {
+  daysOf,
+  endOf,
+  MAX_SERIES_DATES,
+  NIGHT_ENDS_HOUR,
+  passGoingFirst,
+  SERIES_ERROR,
+} from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import type { EventTimes } from '@/modules/catalog/domain/event-rules.js';
 
@@ -12,13 +19,13 @@ export const MOST_SEATS_AT_ONCE = 200_000;
 export const assertDatesFit = (starts: Date[]): void => {
   if (starts.length > MAX_SERIES_DATES) {
     throw new DomainError(
-      'series.too_many_dates',
+      SERIES_ERROR.TOO_MANY_DATES,
       `That would be ${starts.length} coming dates. A series holds ${MAX_SERIES_DATES}. Take some out, and add more later.`,
     );
   }
   if (new Set(starts.map(Number)).size < starts.length) {
     throw new DomainError(
-      'series.same_start',
+      SERIES_ERROR.SAME_START,
       'Two dates of this series would start at the same time. Take one out, or choose another time for it.',
     );
   }
@@ -27,7 +34,7 @@ export const assertDatesFit = (starts: Date[]): void => {
 export const assertFitInOneGo = (seats: number, dates: number): void => {
   if (dates > 1 && seats > MOST_SEATS_AT_ONCE) {
     throw new DomainError(
-      'series.too_many_seats',
+      SERIES_ERROR.TOO_MANY_SEATS,
       `These ${dates} dates have ${seats.toLocaleString('en-IN')} seats together, which is too many for one go. Put them on sale one by one.`,
     );
   }
@@ -38,7 +45,7 @@ type AssertHasDates = (event: { seriesId: string | null }) => asserts event is {
 export const assertHasDates: AssertHasDates = (event) => {
   if (event.seriesId === null) {
     throw new DomainError(
-      'series.pass_without_dates',
+      SERIES_ERROR.PASS_WITHOUT_DATES,
       'This event has one date. Add more dates first, and then a pass for all of them.',
     );
   }
@@ -47,7 +54,7 @@ export const assertHasDates: AssertHasDates = (event) => {
 export const assertIsDate = (event: { isPass: boolean }): void => {
   if (event.isPass) {
     throw new DomainError(
-      'series.pass_has_no_dates',
+      SERIES_ERROR.PASS_HAS_NO_DATES,
       'This is a pass and no date of the series. Ask one of its dates.',
     );
   }
@@ -73,7 +80,7 @@ export const assertPassFits = (sections: SharedSection[]): void => {
       ? `${inWords(capacity)}, and the dates sell all of them, so none is left for a pass`
       : `${inWords(capacity)}. A date sells ${ofDate.toLocaleString('en-IN')} of them and the pass ${ofPasses.toLocaleString('en-IN')}, which is too many together`;
   throw new DomainError(
-    'series.pass_too_big',
+    SERIES_ERROR.PASS_TOO_BIG,
     `${name} has ${why}. Sell fewer places on the dates or with the pass.`,
   );
 };
@@ -85,7 +92,7 @@ export const assertPassGoesFirst = (beside: { id: string; isPass: boolean }[]): 
   const passId = passGoingFirst(beside);
   if (passId !== null) {
     throw new ConflictError(
-      'series.cancel_pass_first',
+      SERIES_ERROR.CANCEL_PASS_FIRST,
       'This is the last date that is not cancelled, and there is still a pass for all dates. Cancel the pass first, so that its buyers get their money back too.',
       { passId },
     );
@@ -103,7 +110,7 @@ export const assertPassKeepsDates = (
 ): void => {
   if (!event.isPass && others.length > 0 && others.every(({ isPass }) => isPass)) {
     throw new ConflictError(
-      'series.pass_needs_a_date',
+      SERIES_ERROR.PASS_NEEDS_A_DATE,
       'This is the last date of a series that has a pass, and a pass without dates is a ticket for nothing. Delete the pass first, or cancel it if it has been on sale.',
     );
   }

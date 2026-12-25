@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
+import { VIDEO_PROBLEM } from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { VIDEOS_ARE_ON } from '@/common/constants/media.js';
 import type { Tx } from '@/common/db/db.js';
@@ -121,7 +122,7 @@ export class VideoChecker {
     } catch (error) {
       // It would take as long the next time
       if (limit.aborted && !stopping.aborted) {
-        return { problem: 'too_slow' };
+        return { problem: VIDEO_PROBLEM.TOO_SLOW };
       }
       throw error;
     }

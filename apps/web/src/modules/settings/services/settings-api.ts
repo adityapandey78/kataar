@@ -1,9 +1,9 @@
-import type { OrganizerProfile, Preferences } from '@kataar/shared';
+import { HTTP_METHOD, type OrganizerProfile, type Preferences } from '@kataar/shared';
 import { api, authPost, orNull } from '@/common/services/api';
 import { authClient, orThrow } from '@/common/services/auth-client';
 
 export const savePreferences = (preferences: Preferences) =>
-  api('PUT', '/v1/account/preferences', preferences);
+  api(HTTP_METHOD.PUT, '/v1/account/preferences', preferences);
 
 export const renameOrganization = (organizationId: string, name: string) =>
   authPost('/organization/update', { organizationId, data: { name } });
@@ -13,10 +13,10 @@ export const leaveOrganization = (organizationId: string) =>
 type ProfileAnswer = { profile: OrganizerProfile | null };
 export const organizerProfileQuestion = {
   key: ['organizer-profile'],
-  ask: () => api<ProfileAnswer>('GET', '/v1/organizer-profile'),
+  ask: () => api<ProfileAnswer>(HTTP_METHOD.GET, '/v1/organizer-profile'),
 };
 export const saveOrganizerProfile = (profile: OrganizerProfile) =>
-  api<ProfileAnswer>('PUT', '/v1/organizer-profile', profile);
+  api<ProfileAnswer>(HTTP_METHOD.PUT, '/v1/organizer-profile', profile);
 
 /** Every other device is signed out, in case the old password was known to someone else. */
 export const changePassword = (currentPassword: string, newPassword: string) =>
@@ -37,8 +37,8 @@ export const sessionsQuestion = {
   key: ['sessions'],
   ask: async () => {
     const [sessions, own] = await Promise.all([
-      api<Session[]>('GET', '/v1/auth/list-sessions'),
-      api<{ session: Session }>('GET', '/v1/auth/get-session'),
+      api<Session[]>(HTTP_METHOD.GET, '/v1/auth/list-sessions'),
+      api<{ session: Session }>(HTTP_METHOD.GET, '/v1/auth/get-session'),
     ]);
     return sessions
       .map((session) => ({ ...session, current: session.token === own.session.token }))

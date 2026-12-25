@@ -11,6 +11,8 @@ interface Place {
   area: string;
   module: string | null;
   isDomain: boolean;
+  /** Only constants or types, so that anything of the same module may use it. */
+  isPlain: boolean;
 }
 
 const ROOT = /^apps\/(api|web)\/src\//;
@@ -182,6 +184,7 @@ const placeOf = (path: string): Place | null => {
     area,
     module: area === 'modules' ? (name ?? null) : null,
     isDomain: path.includes('/domain/'),
+    isPlain: /\/(constants|types)\//.test(path),
   };
 };
 
@@ -192,7 +195,10 @@ const domainMayImport = (from: Place, target: string | null, specifier: string):
   const to = placeOf(target);
   return (
     DOMAIN_MAY_USE.test(target) ||
-    (to !== null && to.isDomain && to.area === from.area && to.module === from.module)
+    (to !== null &&
+      (to.isDomain || to.isPlain) &&
+      to.area === from.area &&
+      to.module === from.module)
   );
 };
 

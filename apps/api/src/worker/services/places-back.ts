@@ -14,6 +14,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { MAIL_KIND } from '@/common/constants/mails.js';
 import type { Tx } from '@/common/db/db.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { vacanciesOf, type Vacancy } from '@/common/db/free-places.js';
@@ -200,7 +201,7 @@ export class PlacesBack {
     await queueMail(
       tx,
       now,
-      ...people.map((userId) => ({ kind: 'waiter.places_back' as const, orgId, eventId, userId })),
+      ...people.map((userId) => ({ kind: MAIL_KIND.WAITER_PLACES_BACK, orgId, eventId, userId })),
     );
   }
 }

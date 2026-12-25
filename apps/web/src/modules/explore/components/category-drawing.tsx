@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { EventCategory } from '@kataar/shared';
+import { EVENT_CATEGORY, type EventCategory } from '@kataar/shared';
 import {
   type DrawnCategory,
   FIELD,
@@ -17,7 +17,7 @@ interface Props {
 
 /** The queue in the shape of what this list is about. Never beside a count: there the strokes stand for people. */
 export const CategoryDrawing = ({ category, waiting }: Props) => {
-  if (category === 'other') {
+  if (category === EVENT_CATEGORY.OTHER) {
     return null;
   }
   return (

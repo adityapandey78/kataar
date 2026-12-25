@@ -1,4 +1,5 @@
 import { batchNow, isBatchOpen, isBatchOver, type Json, type SaleBatch } from '@kataar/shared';
+import { BATCH_PHASE, type BatchPhase } from '@/common/constants/progress';
 import { formatDayTime, formatPrice, plural } from '@/common/helpers/format';
 
 /** Also an organizer's, at their own price. */
@@ -10,7 +11,7 @@ export interface BatchLine {
   price: string;
   /** What to know of it now. */
   state: string;
-  is: 'over' | 'open' | 'ahead';
+  is: BatchPhase;
 }
 
 interface Around {
@@ -42,7 +43,7 @@ export const batchLines = (
   return batches.map((batch, index) => {
     const line = { id: batch.id, name: batch.name, price: formatPrice(batch.priceMinor, currency) };
     if (isBatchOver(batch, at)) {
-      return { ...line, state: batch.soldOut ? 'Sold out' : 'Over', is: 'over' };
+      return { ...line, state: batch.soldOut ? 'Sold out' : 'Over', is: BATCH_PHASE.OVER };
     }
     const sells = batch === current && isBatchOpen(batch, at);
     const about = [
@@ -53,7 +54,7 @@ export const batchLines = (
     return {
       ...line,
       state: about.filter(Boolean).join(', '),
-      is: sells && !beforeSales ? 'open' : 'ahead',
+      is: sells && !beforeSales ? BATCH_PHASE.OPEN : BATCH_PHASE.AHEAD,
     };
   });
 };

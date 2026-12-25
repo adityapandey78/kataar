@@ -1,13 +1,14 @@
 import { memo } from 'react';
 import { Poster } from '@/common/components/poster';
 import { randomFrom } from '@/common/helpers/poster-seed';
+import { QUEUE_SCENE, type QueueScene } from '@/modules/event/constants/waiting-room';
 import { STROKES, strokesFor } from '@/modules/event/helpers/line';
 
 /**
  * `crowd`: nobody has a place yet, and the show is behind them. `line`: everyone in order, the show at the far end. `open`:
  * nobody is left in between.
  */
-export type Scene = 'crowd' | 'line' | 'open';
+export type Scene = QueueScene;
 
 interface Props {
   seed: string;
@@ -65,11 +66,11 @@ const moveTo = ({ x, size }: Place) =>
 
 const doorway = (scene: Scene, reach: number): string => {
   switch (scene) {
-    case 'crowd':
+    case QUEUE_SCENE.CROWD:
       return `scale(${BEHIND_CROWD})`;
-    case 'line':
+    case QUEUE_SCENE.QUEUE:
       return `scale(${round(SHRINK ** (reach + 1))})`;
-    case 'open':
+    case QUEUE_SCENE.OPEN:
       return 'scale(1)';
   }
 };
@@ -78,7 +79,7 @@ const yourPlace = (scene: Scene, joined: boolean): Place => {
   if (!joined) {
     return { x: -30, size: 1 };
   } // just outside, to walk in from there
-  return scene === 'crowd' ? { x: 150, size: 0.92 } : { x: 0, size: 1 };
+  return scene === QUEUE_SCENE.CROWD ? { x: 150, size: 0.92 } : { x: 0, size: 1 };
 };
 
 /**
@@ -90,7 +91,8 @@ export const LinePicture = memo(
     const reach = strokesFor(ahead);
     const crowd = crowdOf(seed);
     const you = yourPlace(scene, joined);
-    const visible = (nth: number) => scene === 'crowd' || (scene === 'line' && nth <= reach);
+    const visible = (nth: number) =>
+      scene === QUEUE_SCENE.CROWD || (scene === QUEUE_SCENE.QUEUE && nth <= reach);
     return (
       <div aria-hidden className="mt-5 lg:mt-7">
         <div className="relative aspect-[9/4] lg:aspect-[3/1]">
@@ -112,7 +114,7 @@ export const LinePicture = memo(
             {/* The far ones first, so that the near ones stand in front of them */}
             {crowd.toReversed().map((spot, i) => {
               const nth = STROKES - i;
-              const place = scene === 'crowd' ? spot : inLine(nth);
+              const place = scene === QUEUE_SCENE.CROWD ? spot : inLine(nth);
               return (
                 <rect
                   key={nth}

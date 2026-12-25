@@ -1,5 +1,5 @@
-import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
+import type { EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { Language } from '../constants/languages.ts';
 import type { ExploreState } from '../constants/trust.ts';
 import type { Picture } from './media.ts';

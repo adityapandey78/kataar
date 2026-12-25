@@ -1,7 +1,16 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
-import { endOf, type EventSetup, MAX_MOVES_A_DAY } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  endOf,
+  EVENT_ERROR,
+  type EventSetup,
+  MAX_MOVES_A_DAY,
+  PERMISSION,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { MAIL_KIND } from '@/common/constants/mails.js';
+import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { waitBriefly } from '@/common/db/lock-wait.js';
 import { eventMoves, events } from '@/common/db/schema/index.js';
@@ -46,17 +55,17 @@ export class MovesService {
     { startsAt, endsAt, doorsAt, version }: ChangeDateDto,
   ): Promise<EventSetup> {
     // One call writes to every buyer and lets all of them have their money back, so a key that has leaked must not be able to make it
-    if (principal.kind === 'api_key') {
+    if (principal.kind === PRINCIPAL_KIND.API_KEY) {
       throw new ForbiddenException({
         statusCode: 403,
-        code: 'event.move_needs_person',
+        code: EVENT_ERROR.MOVE_NEEDS_PERSON,
         message:
           'An API key cannot move an event to another date. Someone on the team has to sign in and do it.',
       });
     }
     // From then on every buyer can ask for their money, so it takes both, as cancelling does
-    assertCan(principal, 'catalog.write');
-    assertCan(principal, 'order.refund');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
+    assertCan(principal, PERMISSION.ORDER_REFUND);
     const { orgId } = principal;
     const { setup, changed } = await this.tenantDb.withTenant(orgId, async (tx) => {
       const { event } = await this.setups.lock(tx, eventId);
@@ -114,7 +123,7 @@ export class MovesService {
           .returning({ id: eventMoves.id }),
       );
       await queueMailToHolders(tx, now, {
-        kind: 'holder.moved',
+        kind: MAIL_KIND.HOLDER_MOVED,
         orgId,
         eventId,
         moveId,
@@ -123,7 +132,7 @@ export class MovesService {
       await this.setups.record(
         tx,
         principal,
-        'event.date_changed',
+        AUDIT_ACTION.EVENT_DATE_CHANGED,
         eventId,
         bothTimes(times, event),
       );
@@ -165,7 +174,13 @@ export class MovesService {
         endIsGuess: pass.endIsGuess && times.endsAt?.getTime() === pass.endsAt?.getTime(),
       })
       .where(eq(events.id, passId));
-    await this.setups.record(tx, principal, 'event.pass_followed', passId, bothTimes(times, pass));
+    await this.setups.record(
+      tx,
+      principal,
+      AUDIT_ACTION.EVENT_PASS_FOLLOWED,
+      passId,
+      bothTimes(times, pass),
+    );
     return true;
   }
 }

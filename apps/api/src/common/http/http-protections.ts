@@ -2,8 +2,9 @@ import { normalizeIP } from '@better-auth/core/utils/ip';
 import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
 import { PAYMENT_PROVIDER_NAMES } from '@kataar/shared';
-import type { Env } from '@/config/env.js';
+import { ENVIRONMENT } from '@/common/constants/environment.js';
 import { countRequest, tooManyRequests } from '@/common/http/rate-limit.js';
+import type { Env } from '@/config/env.js';
 
 /** Load balancers call these constantly; limiting them would take healthy instances out of rotation. */
 const HEALTH_PATHS = ['/healthz', '/readyz'];
@@ -23,7 +24,7 @@ export const securityHeaders = (nodeEnv: Env['NODE_ENV']): Record<string, string
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
   };
-  if (nodeEnv === 'production') {
+  if (nodeEnv === ENVIRONMENT.PRODUCTION) {
     headers['strict-transport-security'] = 'max-age=31536000; includeSubDomains';
   }
   return headers;

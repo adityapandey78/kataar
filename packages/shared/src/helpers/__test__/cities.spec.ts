@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES, citiesStarting, cityNamed } from '../cities.ts';
 import { MAX_CITY } from '../../constants/limits.ts';
+import { CITIES, citiesStarting, cityNamed } from '../cities.ts';
 
 describe('the cities of India', () => {
   it.each([

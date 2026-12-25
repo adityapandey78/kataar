@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
-import type { Receipt, SalesDay, SalesReport } from '@kataar/shared';
+import { PERMISSION, type Receipt, type SalesDay, type SalesReport } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, holds } from '@/common/db/schema/index.js';
@@ -44,7 +44,7 @@ export class ReportsService {
   constructor(private readonly tenantDb: TenantDb) {}
 
   sales(principal: Principal, { from, to, eventId }: ReportQueryDto): Promise<SalesReport> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     const period = periodOf({ from, to });
     return this.tenantDb.forReport(principal.orgId, async (tx) => {
       const booked = await bookedByDay(tx, period, eventId);

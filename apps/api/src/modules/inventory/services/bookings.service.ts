@@ -1,9 +1,20 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
+  HOLD_ERROR,
+  HOLD_STATUS,
+  PERMISSION,
+  WEBHOOK_EVENT,
+} from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import type { AuditActor } from '@/common/audit/audit.types.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { SEAT_STATUS } from '@/common/constants/inventory.js';
+import { MAIL_KIND } from '@/common/constants/mails.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { bookings, eventSeats, gaBuckets, holds } from '@/common/db/schema/index.js';
 import { changedSince } from '@/common/db/series-beside.js';
@@ -13,7 +24,7 @@ import { recordEvent } from '@/common/events/record-event.js';
 import { queueMail } from '@/common/mail/queue-mail.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
-import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
+import { HELD_TICKETS_BECOME } from '@/modules/inventory/constants/inventory.js';
 import { assertNotPaidThroughKataar, takenFor } from '@/modules/inventory/domain/box-office.js';
 import {
   assertConfirmable,
@@ -31,6 +42,7 @@ import {
 } from '@/modules/inventory/repositories/held-inventory.js';
 import { haltOf, lockHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
+import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
 
 /** What somebody at the box office said about the buyer. */
 type Door = Required<Pick<typeof bookings.$inferSelect, 'paidBy' | 'buyerName' | 'buyerEmail'>>;
@@ -57,7 +69,7 @@ export class BookingsService {
     holdId: string,
     { paidBy, buyerName, buyerEmail }: ConfirmHoldDto = {},
   ) {
-    assertCan(principal, 'sale.operate');
+    assertCan(principal, PERMISSION.SALE_OPERATE);
     const door = {
       paidBy: paidBy ?? null,
       buyerName: buyerName || null,
@@ -85,7 +97,10 @@ export class BookingsService {
   cancelOutside(principal: Principal, orderId: string): Promise<void> {
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const hold = await lockHold(tx, orderId, null);
-      assertCan(principal, hold.buyerId === null ? 'sale.operate' : 'order.refund');
+      assertCan(
+        principal,
+        hold.buyerId === null ? PERMISSION.SALE_OPERATE : PERMISSION.ORDER_REFUND,
+      );
       const [booking] = await tx
         .select({
           id: bookings.id,
@@ -107,8 +122,8 @@ export class BookingsService {
       // The money goes back by hand, and this is the only place that says who has to answer for it
       await this.audit.record(tx, principal.orgId, {
         actor: auditActorFor(principal),
-        action: 'booking.taken_back',
-        target: { type: 'booking', id },
+        action: AUDIT_ACTION.BOOKING_TAKEN_BACK,
+        target: { type: AUDIT_TARGET_TYPE.BOOKING, id },
         metadata: money,
       });
     });
@@ -120,7 +135,7 @@ export class BookingsService {
       const hold = await lockHold(tx, holdId, buyer.userId);
       if (hold.totalMinor > 0) {
         throw new DomainError(
-          'hold.not_free',
+          HOLD_ERROR.NOT_FREE,
           'These tickets have a price; pay for them through a checkout',
         );
       }
@@ -130,7 +145,13 @@ export class BookingsService {
 
   /** Confirms a hold its checkout has been paid for, inside the checkout's transaction (with its ledger entry). */
   confirmForCheckout(tx: Tx, orgId: string, holdId: string, checkoutId: string) {
-    return this.confirmInTransaction(tx, orgId, holdId, { type: 'system' }, checkoutId);
+    return this.confirmInTransaction(
+      tx,
+      orgId,
+      holdId,
+      { type: AUDIT_ACTOR_TYPE.SYSTEM },
+      checkoutId,
+    );
   }
 
   /** Cancels a sold booking and puts its seats and places back on sale, once. False if it was already cancelled. */
@@ -157,7 +178,7 @@ export class BookingsService {
     if (booking.seatIds.length > 0) {
       await tx
         .update(eventSeats)
-        .set({ status: 'available', bookingId: null })
+        .set({ status: SEAT_STATUS.AVAILABLE, bookingId: null })
         .where(
           and(
             eq(eventSeats.eventId, booking.eventId),
@@ -176,7 +197,11 @@ export class BookingsService {
     const cancelledAt = this.clock.now();
     await tx.update(bookings).set({ cancelledAt }).where(eq(bookings.id, bookingId));
     await cancelTickets(tx, bookingId, cancelledAt);
-    await recordEvent(tx, { orgId: booking.orgId, type: 'booking.cancelled', bookingId });
+    await recordEvent(tx, {
+      orgId: booking.orgId,
+      type: WEBHOOK_EVENT.BOOKING_CANCELLED,
+      bookingId,
+    });
     return true;
   }
 
@@ -221,7 +246,7 @@ export class BookingsService {
     // Whoever has paid gets what they paid for. The money waits here, and they hear what the others have heard
     else if (stopped && hold.buyerId !== null) {
       await queueMail(tx, now, {
-        kind: 'holder.stopped',
+        kind: MAIL_KIND.HOLDER_STOPPED,
         orgId,
         eventId: hold.eventId,
         userId: hold.buyerId,
@@ -230,7 +255,7 @@ export class BookingsService {
     // They chose their places when the event still had its old date
     if (moveId !== null && hold.buyerId !== null) {
       await queueMail(tx, now, {
-        kind: 'holder.moved',
+        kind: MAIL_KIND.HOLDER_MOVED,
         orgId,
         eventId: hold.eventId,
         userId: hold.buyerId,
@@ -248,14 +273,14 @@ export class BookingsService {
           tx,
           now,
           isOff
-            ? { ...to, kind: 'holder.date_cancelled', eventId }
-            : { ...to, kind: 'holder.moved', eventId, moveId: lastMove ?? undefined },
+            ? { ...to, kind: MAIL_KIND.HOLDER_DATE_CANCELLED, eventId }
+            : { ...to, kind: MAIL_KIND.HOLDER_MOVED, eventId, moveId: lastMove ?? undefined },
         );
       }
     }
     const soldSeats = await tx
       .update(eventSeats)
-      .set({ status: 'sold', bookingId: booking.id, holdId: null, holdExpiresAt: null })
+      .set({ status: SEAT_STATUS.SOLD, bookingId: booking.id, holdId: null, holdExpiresAt: null })
       .where(seatsStillHeldBy(hold.eventId, [{ id: holdId, seatIds: hold.seatIds }]))
       .returning({
         seatId: eventSeats.seatId,
@@ -264,10 +289,13 @@ export class BookingsService {
       });
     // An API instance whose clock runs ahead may already have given an expired seat of this hold to a new buyer.
     if (soldSeats.length !== hold.seatIds.length) {
-      throw new ConflictError('hold.expired', 'Time ran out, and these tickets went back on sale.');
+      throw new ConflictError(
+        HOLD_ERROR.EXPIRED,
+        'Time ran out, and these tickets went back on sale.',
+      );
     }
 
-    await endBatchHolds(tx, [holdId], 'sold', now);
+    await endBatchHolds(tx, [holdId], HELD_TICKETS_BECOME.SOLD, now);
     const gaItems = await gaItemsOf(tx, [holdId]);
     for (const item of gaItems) {
       await tx
@@ -278,7 +306,10 @@ export class BookingsService {
         })
         .where(eq(gaBuckets.id, item.bucketId));
     }
-    await tx.update(holds).set({ status: 'confirmed', totalMinor }).where(eq(holds.id, holdId));
+    await tx
+      .update(holds)
+      .set({ status: HOLD_STATUS.CONFIRMED, totalMinor })
+      .where(eq(holds.id, holdId));
     const cost = await pricesOf(tx, hold.eventId, holdId);
     // What was paid stands on a ticket, and nothing was for those that are given away
     const prices = totalMinor === 0 ? new Map([...cost.keys()].map((typeId) => [typeId, 0])) : cost;
@@ -292,12 +323,12 @@ export class BookingsService {
       seats: soldSeats,
       generalAdmission: gaItems,
     });
-    await recordEvent(tx, { orgId, type: 'booking.confirmed', bookingId: booking.id });
+    await recordEvent(tx, { orgId, type: WEBHOOK_EVENT.BOOKING_CONFIRMED, bookingId: booking.id });
 
     await this.audit.record(tx, orgId, {
       actor,
-      action: 'booking.created',
-      target: { type: 'booking', id: booking.id },
+      action: AUDIT_ACTION.BOOKING_CREATED,
+      target: { type: AUDIT_TARGET_TYPE.BOOKING, id: booking.id },
       metadata: { holdId, totalMinor, currency: hold.currency, ...(paidBy !== null && { paidBy }) },
     });
     // Should the transaction fail after all, the buyer has only lost their turn
@@ -325,7 +356,7 @@ const soldColumns = {
 /** An order that still stands and was not paid through Kataar. Waits for whoever is selling the same hold. */
 const soldBefore = async (tx: Tx, holdId: string) => {
   const { status, checkoutId, seatIds } = await lockHold(tx, holdId, null);
-  if (status !== 'confirmed' || checkoutId !== null) {
+  if (status !== HOLD_STATUS.CONFIRMED || checkoutId !== null) {
     return null;
   }
   const [booking] = await tx

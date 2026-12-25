@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { EventPage } from '@/modules/event/pages/event-page';
 import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
+import { EventPage } from '@/modules/event/pages/event-page';
 import { fetchEvent, fetchSeries } from '@/modules/event/services/fetch-event';
 import { fetchStore } from '@/modules/store/services/fetch-store';
 

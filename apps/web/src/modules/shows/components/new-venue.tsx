@@ -1,12 +1,19 @@
 'use client';
 import { type Dispatch, type SetStateAction, useId, useRef } from 'react';
-import { MAX_ADDRESS, MAX_SECTION_NAME, MAX_VENUE_NAME, type SectionKind } from '@kataar/shared';
+import {
+  MAX_ADDRESS,
+  MAX_SECTION_NAME,
+  MAX_VENUE_NAME,
+  SECTION_KIND,
+  type SectionKind,
+} from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
 import { Field, TextArea } from '@/common/components/field';
 import { Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { TextButton } from '@/common/components/text-button';
+import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { formatCount } from '@/common/helpers/format';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 import { sectionRemoved } from '@/modules/shows/helpers/says';
@@ -150,11 +157,11 @@ export const NewVenue = ({
         </p>
         {error && (
           <div className="mt-4">
-            <Notice tone="failed">{error}</Notice>
+            <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>
           </div>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Button tone="quiet" busy={busy} onClick={onSave}>
+          <Button tone={BUTTON_TONE.QUIET} busy={busy} onClick={onSave}>
             Save venue
           </Button>
           {onCancel && (
@@ -169,8 +176,8 @@ export const NewVenue = ({
 };
 
 const KINDS: { value: SectionKind; name: string }[] = [
-  { value: 'general_admission', name: 'Standing or free seating' },
-  { value: 'reserved', name: 'Numbered seats' },
+  { value: SECTION_KIND.GENERAL_ADMISSION, name: 'Standing or free seating' },
+  { value: SECTION_KIND.RESERVED, name: 'Numbered seats' },
 ];
 
 interface SectionProps {
@@ -229,7 +236,7 @@ const Section = ({ section, number, errors, leaveField, onChange, onRemove }: Se
           ))}
         </fieldset>
         <div className="mt-4 grid items-start gap-4 sm:grid-cols-2">
-          {kind === 'general_admission' ? (
+          {kind === SECTION_KIND.GENERAL_ADMISSION ? (
             <Field label="Places" inputMode="numeric" {...field('places')} />
           ) : (
             <>
@@ -242,7 +249,7 @@ const Section = ({ section, number, errors, leaveField, onChange, onRemove }: Se
             </>
           )}
         </div>
-        {kind === 'reserved' && sizes && (
+        {kind === SECTION_KIND.RESERVED && sizes && (
           <div className="mt-4">
             <SeatRows sizes={sizes} />
             <p className="figures mt-2 text-mute">{rowsInWords(sizes)}</p>

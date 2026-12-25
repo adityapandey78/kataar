@@ -1,4 +1,5 @@
 'use client';
+import { PERMISSION } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
@@ -6,6 +7,7 @@ import { PageTitle } from '@/common/components/page-title';
 import { Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { EMPTY_REASON } from '@/common/constants/looks';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -14,7 +16,7 @@ import { venuesQuestion } from '@/modules/shows/services/shows-api';
 export const VenuesPage = () => {
   const { can } = useAccount();
   const { data: venues, error, reload } = useAnswer(venuesQuestion);
-  const mayChange = can('catalog.write');
+  const mayChange = can(PERMISSION.CATALOG_WRITE);
   return (
     <Page>
       <BackLink href="/dashboard/shows">All events</BackLink>
@@ -33,7 +35,7 @@ export const VenuesPage = () => {
         <>
           {venues.length === 0 && !error && (
             <div className="border-t border-line pt-10">
-              <Empty title="No venues yet" line="none">
+              <Empty title="No venues yet" line={EMPTY_REASON.NOTHING_YET}>
                 {mayChange
                   ? 'Add a place once, with its sections and seats, and use it for every event there.'
                   : 'They show up here once your team adds one.'}

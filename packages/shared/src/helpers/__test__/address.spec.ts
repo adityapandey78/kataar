@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addressLine } from '../address.ts';
 import { PHONE_PATTERN } from '../../constants/organizer-profile.ts';
+import { addressLine } from '../address.ts';
 
 describe('an address in one line', () => {
   it.each([

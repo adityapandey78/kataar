@@ -1,3 +1,4 @@
+import { MOOD } from '@/common/constants/moods';
 import type { Says } from '@/common/helpers/operation';
 import { type Message, toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
@@ -48,7 +49,7 @@ export const videoTakenAway = (
     return {
       words: `Video taken away: ${name}`,
       spoken: `Buyers no longer see the video of ${name}.${way ? ' Undo is at the top of the page.' : ''}`,
-      mark: 'farewell',
+      mark: MOOD.FAREWELL,
       way,
     };
   },
@@ -63,7 +64,7 @@ export const videoTakenAway = (
 export const videoLeftOut = (putBack: () => void): Message => ({
   words: 'Video taken away',
   spoken: 'Video taken away. Undo is at the top of the page.',
-  mark: 'farewell',
+  mark: MOOD.FAREWELL,
   way: {
     words: 'Undo',
     go: () => {
@@ -110,7 +111,7 @@ export const linkTakenBack = (performer: string): Says => ({
 });
 
 export const greetingDeleted = (performer: string): Says => ({
-  done: { words: `Greeting deleted: ${performer}`, mark: 'farewell' },
+  done: { words: `Greeting deleted: ${performer}`, mark: MOOD.FAREWELL },
   failed: `The greeting is still there: ${performer}`,
   unsure: unsureIfWorked(performer),
 });

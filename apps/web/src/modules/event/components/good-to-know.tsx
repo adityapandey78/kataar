@@ -1,4 +1,4 @@
-import { addressLine, type EventDetails, type Json, visitKindOf } from '@kataar/shared';
+import { addressLine, type EventDetails, type Json, VISIT_KIND, visitKindOf } from '@kataar/shared';
 import { MapsLink } from '@/common/components/maps-link';
 import { ageInWords } from '@/common/helpers/age';
 import { languagesInWords } from '@/common/helpers/languages';
@@ -12,7 +12,7 @@ export const GoodToKnow = ({ event }: { event: Json<EventDetails> }) => {
   const { minAge, languages, terms, venue } = event;
   const gates = gatesOf(event);
   // Where they meet is the first question about an outing, and the last about a concert
-  const takesPart = visitKindOf(event) === 'take_part';
+  const takesPart = visitKindOf(event) === VISIT_KIND.TAKE_PART;
   const place = (
     <Fact term={takesPart ? 'Meet at' : 'Getting there'}>
       <p className="font-bold">{venue.name}</p>

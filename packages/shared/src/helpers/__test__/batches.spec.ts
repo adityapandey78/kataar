@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { asBuyerPays } from '../booking-fee.ts';
 import { atPriceNow, batchNow, isBatchOpen } from '../batches.ts';
+import { asBuyerPays } from '../booking-fee.ts';
 
 const at = (hour: string) => new Date(`2027-01-15T${hour}:00Z`);
 

@@ -1,8 +1,8 @@
-import type { Picture } from '@kataar/shared';
 import type { CSSProperties, ReactNode } from 'react';
-import { fitType, INK_STRIP, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
+import type { Picture } from '@kataar/shared';
 import { ART } from '@/common/components/poster-art';
 import { PosterPicture } from '@/common/components/poster-picture';
+import { fitType, INK_STRIP, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
 
 const FACES = {
   fat: { className: 'font-display tracking-[-0.03em]', glyph: 0.56, leading: 0.94 },

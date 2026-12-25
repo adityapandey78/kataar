@@ -1,6 +1,7 @@
 'use client';
 import { Heart, HeartFull } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import { WISH_LIST } from '@/common/constants/progress';
 import { useWish } from '@/common/hooks/use-wishes';
 
 interface Props {
@@ -18,7 +19,7 @@ const Sign = ({ on }: { on: boolean }) =>
 
 /** Keeps an event for later, under My tickets. */
 export const SaveEvent = ({ event, storeSlug = null, quiet }: Props) => {
-  const { on, busy, check, press } = useWish('saved', event, { storeSlug, quiet });
+  const { on, busy, check, press } = useWish(WISH_LIST.SAVED, event, { storeSlug, quiet });
   return (
     <>
       <TextButton aria-label={labelOf(on, event.name)} busy={busy} onClick={press}>
@@ -35,7 +36,7 @@ export const SaveOnPoster = ({
   event,
   className,
 }: Pick<Props, 'event'> & { className: string }) => {
-  const { on, busy, check, press } = useWish('saved', event, { storeSlug: null });
+  const { on, busy, check, press } = useWish(WISH_LIST.SAVED, event, { storeSlug: null });
   return (
     <>
       <button

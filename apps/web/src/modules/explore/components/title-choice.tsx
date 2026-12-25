@@ -1,6 +1,7 @@
 import { type CSSProperties, Fragment, type Ref } from 'react';
 import { WordChoice, WordDays } from '@/common/components/controls';
 import { type DayRange, todayIn } from '@/common/helpers/calendar';
+import { TITLE_PART } from '@/modules/explore/constants/page';
 import { ANY, categoryChoices, cityChoices, ofCategory } from '@/modules/explore/helpers/choices';
 import { WHEN_NAMES } from '@/modules/explore/helpers/filters';
 import { monthChoices, monthOf, wholeMonth } from '@/modules/explore/helpers/months';
@@ -44,13 +45,13 @@ export const TitleChoice = ({
   onChange,
 }: Props) => {
   const parts = titleParts(filters, city, now, byMonth).filter(
-    ({ part }) => !onlyCity || part !== 'when',
+    ({ part }) => !onlyCity || part !== TITLE_PART.WHEN,
   );
   const sentence = parts.map(({ before, words }) => before + words).join('');
   const longest = Math.max(...sentence.split(' ').map((one) => one.length));
   const word = ({ part, words, set }: TitlePart) => {
     switch (part) {
-      case 'what':
+      case TITLE_PART.WHAT:
         if (onlyCity) {
           return words;
         }
@@ -66,7 +67,7 @@ export const TitleChoice = ({
             onChange={(category) => onChange(ofCategory(filters, category))}
           />
         );
-      case 'where':
+      case TITLE_PART.WHERE:
         return (
           <WordChoice
             title="Which city?"
@@ -80,7 +81,7 @@ export const TitleChoice = ({
             onChange={(chosen) => onChange({ ...filters, city: chosen || null })}
           />
         );
-      case 'when':
+      case TITLE_PART.WHEN:
         if (byMonth) {
           return (
             <WordChoice

@@ -4,13 +4,15 @@ import type { Json, ShownVideo } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { SeekBar } from '@/common/components/controls';
 import { Pause, Play, SoundOff, SoundOn, Whole } from '@/common/components/icons';
+import { BUTTON_SIZE } from '@/common/constants/looks';
+import { PLAYER_STATE, type PlayerState } from '@/common/constants/progress';
 import { clockOf } from '@/common/helpers/video-file';
 import '@/common/components/video-player.css';
 
 /** The one that plays. A second one would talk over it. */
 let playing: HTMLVideoElement | null = null;
 
-type State = 'untouched' | 'loading' | 'playing' | 'paused' | 'failed';
+type State = PlayerState;
 
 interface Props {
   video: Json<Omit<ShownVideo, 'words'>>;
@@ -29,12 +31,12 @@ export const VideoPlayer = ({
   const frame = useRef<HTMLFieldSetElement>(null);
   const film = useRef<HTMLVideoElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const [state, setState] = useState<State>('untouched');
+  const [state, setState] = useState<State>(PLAYER_STATE.UNTOUCHED);
   const [at, setAt] = useState(0);
   const [muted, setMuted] = useState(false);
   const [filling, setFilling] = useState(false);
-  const started = state !== 'untouched';
-  const runs = state === 'playing' || state === 'loading';
+  const started = state !== PLAYER_STATE.UNTOUCHED;
+  const runs = state === PLAYER_STATE.PLAYING || state === PLAYER_STATE.LOADING;
 
   useEffect(() => {
     const [box, it] = [frame.current!, film.current!];
@@ -68,14 +70,14 @@ export const VideoPlayer = ({
 
   const play = () => {
     const it = film.current!;
-    setState('loading');
+    setState(PLAYER_STATE.LOADING);
     if (it.error) {
       it.load();
     }
     it.play().catch(() => {
       // Stopped before it began, or not allowed by the browser. What did not load is said by `onError`
       if (!it.error) {
-        setState('paused');
+        setState(PLAYER_STATE.PAUSED);
       }
     });
   };
@@ -119,12 +121,14 @@ export const VideoPlayer = ({
             }
             playing = currentTarget;
           }}
-          onPlaying={() => setState('playing')}
-          onWaiting={() => setState('loading')}
+          onPlaying={() => setState(PLAYER_STATE.PLAYING)}
+          onWaiting={() => setState(PLAYER_STATE.LOADING)}
           // Chrome also says this after a video that did not load
-          onPause={({ currentTarget }) => setState(currentTarget.error ? 'failed' : 'paused')}
+          onPause={({ currentTarget }) =>
+            setState(currentTarget.error ? PLAYER_STATE.FAILED : PLAYER_STATE.PAUSED)
+          }
           onTimeUpdate={({ currentTarget }) => setAt(currentTarget.currentTime)}
-          onError={() => setState('failed')}
+          onError={() => setState(PLAYER_STATE.FAILED)}
         />
         {!started && (
           <button
@@ -141,26 +145,26 @@ export const VideoPlayer = ({
             </span>
           </button>
         )}
-        {state === 'failed' && (
+        {state === PLAYER_STATE.FAILED && (
           <div role="alert" className="video-failed">
             <p className="font-semibold">
               This video did not load. Check your connection, then try again.
             </p>
-            <Button size="small" onClick={play}>
+            <Button size={BUTTON_SIZE.SMALL} onClick={play}>
               Try again
             </Button>
           </div>
         )}
-        {started && state !== 'failed' && (
+        {started && state !== PLAYER_STATE.FAILED && (
           <div className="video-bar">
             <button
               ref={toggle}
               type="button"
               aria-label={runs ? 'Pause' : 'Play'}
-              aria-busy={state === 'loading' || undefined}
+              aria-busy={state === PLAYER_STATE.LOADING || undefined}
               onClick={() => (runs ? film.current?.pause() : play())}
             >
-              {state === 'loading' && <span className="spinner" aria-hidden />}
+              {state === PLAYER_STATE.LOADING && <span className="spinner" aria-hidden />}
               {runs ? <Pause /> : <Play />}
             </button>
             <SeekBar at={at} seconds={seconds} onSeek={seek} />

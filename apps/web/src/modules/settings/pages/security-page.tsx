@@ -6,6 +6,7 @@ import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { PASSKEY_ADDED } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import type { Says } from '@/common/helpers/operation';
@@ -13,6 +14,7 @@ import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
+import { passkeysQuestion } from '@/common/services/passkeys';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
 import { deviceName } from '@/modules/settings/helpers/device-name';
 import {
@@ -22,7 +24,6 @@ import {
   PASSWORD_CHANGED,
   passwordLinkSent,
 } from '@/modules/settings/helpers/says';
-import { passkeysQuestion } from '@/common/services/passkeys';
 import {
   addPasskey,
   changePassword,
@@ -112,7 +113,7 @@ const Passkeys = () => {
         </TextButton>
       }
     >
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
       {(loadError || !passkeys) && (
         <Waiting what="your passkeys" error={loadError} onRetry={reload} lead>
           <RowsBlank rows={2} />
@@ -178,7 +179,7 @@ const Devices = ({
         )
       }
     >
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
       {(loadError || !sessions) && (
         <Waiting what="your devices" error={loadError} onRetry={reload}>
           <RowsBlank rows={2} />

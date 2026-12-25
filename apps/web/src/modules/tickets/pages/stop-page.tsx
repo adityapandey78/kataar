@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Notice } from '@/common/components/notice';
+import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { useAction } from '@/common/hooks/use-action';
 import { NO_MORE_MAILS, whyNotStopped } from '@/modules/tickets/helpers/says';
 import { stopWaiting } from '@/modules/tickets/services/tickets-api';
@@ -30,7 +31,7 @@ export const StopPage = () => {
           as="h1"
           title="Stop these mails?"
           action={
-            <Button tone="rani" busy={busy} onClick={() => void stop()}>
+            <Button tone={BUTTON_TONE.PRIMARY} busy={busy} onClick={() => void stop()}>
               Stop them
             </Button>
           }
@@ -41,7 +42,7 @@ export const StopPage = () => {
       )}
       {error && (
         <div className="mt-8 max-w-xl">
-          <Notice tone="failed" text={error} />
+          <Notice tone={NOTICE_TONE.FAILED} text={error} />
         </div>
       )}
     </div>

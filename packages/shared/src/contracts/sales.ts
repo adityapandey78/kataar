@@ -1,15 +1,15 @@
-import type { Language } from '../constants/languages.ts';
 import type { PaidBy } from '../constants/box-office.ts';
 import type { RefundReason, RefundStatus } from '../constants/checkout.ts';
-import type { BatchChange, EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
+import type { BatchChange, EventCategory, EventStatus, SectionKind } from '../constants/event.ts';
+import type { Language } from '../constants/languages.ts';
 import type { OrderStatus } from '../constants/order.ts';
 import type { PaymentProviderName } from '../constants/payments.ts';
 import type { ExploreStanding } from './catalog.ts';
 import type { Picture } from './media.ts';
 import type { EventPeople } from './people.ts';
-import type { Visit } from './visit.ts';
 import type { SaleBatch } from './store.ts';
+import type { Visit } from './visit.ts';
 
 // What the organizer app shows about shows, orders and money. Amounts are in the currency's smallest unit.
 

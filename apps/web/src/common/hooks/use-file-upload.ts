@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { UPLOAD_STEP } from '@/common/constants/progress';
 import { messageOf } from '@/common/services/api';
 import type { Progress } from '@/common/services/send-file';
 
@@ -48,7 +49,7 @@ export const useFileUploads = <Result>(
     const looking = problemOf(file);
     // While its length is read it is already on its way, or a form could be saved without it
     if (typeof looking !== 'string') {
-      say(place, { step: 'sending', share: 0 });
+      say(place, { step: UPLOAD_STEP.SENDING, share: 0 });
     }
     const problem = await looking;
     if (signal.aborted) {

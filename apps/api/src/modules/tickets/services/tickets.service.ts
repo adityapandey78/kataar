@@ -1,10 +1,10 @@
 import type { KeyObject } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
-import { returnBy, type TicketCodes, type TicketView } from '@kataar/shared';
+import { returnBy, TICKET_ERROR, type TicketCodes, type TicketView } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import { coordinatesOf } from '@/common/db/coordinates.js';
 import { paidFor } from '@/common/db/booking-payment.js';
+import { coordinatesOf } from '@/common/db/coordinates.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import {
@@ -120,7 +120,7 @@ export class TicketsService {
         throw new NotFoundException('Ticket not found');
       }
       if (ticket.cancelledAt !== null) {
-        throw new ConflictError('ticket.cancelled', 'This ticket was cancelled');
+        throw new ConflictError(TICKET_ERROR.CANCELLED, 'This ticket was cancelled');
       }
       const now = this.clock.now();
       return {

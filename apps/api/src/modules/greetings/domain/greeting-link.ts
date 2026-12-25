@@ -1,5 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { endOf, GREETING_DAYS, type MediaFileStatus } from '@kataar/shared';
+import {
+  endOf,
+  EVENT_ERROR,
+  GREETING_DAYS,
+  GREETING_ERROR,
+  MEDIA_FILE_STATUS,
+  type MediaFileStatus,
+  VIDEO_PROBLEM,
+} from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 
 export const LINK_MS = GREETING_DAYS * 24 * 60 * 60 * 1000;
@@ -40,14 +48,14 @@ export const usesLinkUp = (
 ): boolean => {
   switch (file?.status) {
     case undefined:
-    case 'waiting':
-    case 'removed':
+    case MEDIA_FILE_STATUS.WAITING:
+    case MEDIA_FILE_STATUS.REMOVED:
       return false;
-    case 'checking':
-    case 'ready':
+    case MEDIA_FILE_STATUS.CHECKING:
+    case MEDIA_FILE_STATUS.READY:
       return true;
-    case 'refused':
-      return file.problem === 'too_slow';
+    case MEDIA_FILE_STATUS.REFUSED:
+      return file.problem === VIDEO_PROBLEM.TOO_SLOW;
   }
 };
 
@@ -63,16 +71,19 @@ interface GreetedEvent {
 export const assertTakesGreetings = (event: GreetedEvent, now: Date): void => {
   if (event.cancelledAt !== null) {
     throw new DomainError(
-      'greeting.event_off',
+      GREETING_ERROR.EVENT_OFF,
       'This event is cancelled, so it takes no greetings.',
     );
   }
   if (event.stoppedBecause !== null) {
-    throw new DomainError('greeting.event_off', 'This event does not take greetings right now.');
+    throw new DomainError(
+      GREETING_ERROR.EVENT_OFF,
+      'This event does not take greetings right now.',
+    );
   }
   if (endOf(event) <= now) {
     throw new DomainError(
-      'greeting.event_over',
+      GREETING_ERROR.EVENT_OVER,
       'This event is over, so it takes no more greetings.',
     );
   }
@@ -84,7 +95,7 @@ export const assertCanChangeGreeting = ({
 }: Pick<GreetedEvent, 'cancelledAt'>): void => {
   if (cancelledAt !== null) {
     throw new ConflictError(
-      'event.cancelled',
+      EVENT_ERROR.CANCELLED,
       'This event is cancelled, so its greetings stay as they are. You can still delete one.',
     );
   }
@@ -98,13 +109,13 @@ export const assertLinkWorks = (
   assertTakesGreetings(event, now);
   if (linkExpiresAt <= now) {
     throw new DomainError(
-      'greeting.link_expired',
+      GREETING_ERROR.LINK_EXPIRED,
       'This link has run out. Ask the organizer for a new one.',
     );
   }
   if (tries >= MAX_TRIES) {
     throw new DomainError(
-      'greeting.too_many_tries',
+      GREETING_ERROR.TOO_MANY_TRIES,
       'Too many videos were sent through this link. Ask the organizer for a new one.',
     );
   }

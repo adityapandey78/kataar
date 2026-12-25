@@ -1,16 +1,24 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
 import {
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
   type AuditAction,
   type Greeting,
+  GREETING_ERROR,
+  GREETING_STATE,
   type GreetingState,
   MAX_GREETINGS,
+  MEDIA_FILE_STATUS,
   type NewGreeting,
+  PERMISSION,
 } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import type { AuditActor } from '@/common/audit/audit.types.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { PERSON_KIND } from '@/common/constants/people.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { greetingsOf, isFrom } from '@/common/db/greetings-of.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
@@ -52,7 +60,7 @@ export class GreetingsService {
   ) {}
 
   async list(principal: Principal, eventId: string): Promise<{ greetings: Greeting[] }> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const event = await eventBy(tx, eventId);
       const found = await rows(tx).where(greetingsOf(tx, event)).orderBy(asc(eventGreetings.id));
@@ -66,7 +74,7 @@ export class GreetingsService {
     eventId: string,
     { performerId }: AskGreetingDto,
   ): Promise<NewGreeting> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     // Or somebody films a greeting for nothing
     await this.videos.assertOn();
     const { orgId } = principal;
@@ -82,18 +90,18 @@ export class GreetingsService {
           and(
             eq(eventPeople.eventId, eventId),
             eq(eventPeople.id, performerId),
-            eq(eventPeople.kind, 'performer'),
+            eq(eventPeople.kind, PERSON_KIND.PERFORMER),
           ),
         );
       if (!person) {
         throw new DomainError(
-          'greeting.not_on_stage',
+          GREETING_ERROR.NOT_ON_STAGE,
           'This performer is not on the event. Add them under "On stage" first.',
         );
       }
       if ((await tx.$count(eventGreetings, eq(eventGreetings.eventId, eventId))) >= MAX_GREETINGS) {
         throw new DomainError(
-          'greeting.too_many',
+          GREETING_ERROR.TOO_MANY,
           `An event can have ${MAX_GREETINGS} greetings and open links. Take one away first.`,
         );
       }
@@ -110,7 +118,7 @@ export class GreetingsService {
           })
           .returning({ id: eventGreetings.id }),
       );
-      await this.record(tx, principal, 'greeting.asked', id, person);
+      await this.record(tx, principal, AUDIT_ACTION.GREETING_ASKED, id, person);
       return this.find(tx, id);
     });
     return { ...greeting, link: linkOf(this.env.WEB_URL, token) };
@@ -121,12 +129,12 @@ export class GreetingsService {
     id: string,
     { shown, onAllDates, words }: ChangeGreetingDto,
   ): Promise<Greeting> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const { performer, eventId, fileId, shownAt } = await locked(tx, id);
       assertCanChangeGreeting(await eventBy(tx, eventId));
       if (fileId === null) {
-        throw new DomainError('greeting.not_there', 'This greeting has not arrived yet.');
+        throw new DomainError(GREETING_ERROR.NOT_THERE, 'This greeting has not arrived yet.');
       }
       if (shown) {
         await this.videos.take(tx, fileId);
@@ -135,14 +143,14 @@ export class GreetingsService {
         .update(eventGreetings)
         .set({ shownAt: shown ? (shownAt ?? this.clock.now()) : null, onAllDates, words })
         .where(eq(eventGreetings.id, id));
-      await this.record(tx, principal, 'greeting.changed', id, { performer, shown });
+      await this.record(tx, principal, AUDIT_ACTION.GREETING_CHANGED, id, { performer, shown });
       return this.find(tx, id);
     });
   }
 
   /** The link ends, or the greeting that came through it is gone. */
   async remove(principal: Principal, id: string): Promise<void> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     await this.tenantDb.withTenant(principal.orgId, async (tx) =>
       this.delete(tx, principal.orgId, auditActorFor(principal), await locked(tx, id)),
     );
@@ -185,7 +193,7 @@ export class GreetingsService {
       ) {
         throw new NotFoundException('This event has no such greeting');
       }
-      await this.delete(tx, orgId, { type: 'system' }, await locked(tx, id));
+      await this.delete(tx, orgId, { type: AUDIT_ACTOR_TYPE.SYSTEM }, await locked(tx, id));
     });
   }
 
@@ -201,8 +209,8 @@ export class GreetingsService {
     }
     await this.audit.record(tx, orgId, {
       actor,
-      action: 'greeting.removed',
-      target: { type: 'greeting', id },
+      action: AUDIT_ACTION.GREETING_REMOVED,
+      target: { type: AUDIT_TARGET_TYPE.GREETING, id },
       metadata: { performer },
     });
   }
@@ -217,7 +225,7 @@ export class GreetingsService {
     return this.audit.record(tx, principal.orgId, {
       actor: auditActorFor(principal),
       action,
-      target: { type: 'greeting', id },
+      target: { type: AUDIT_TARGET_TYPE.GREETING, id },
       metadata,
     });
   }
@@ -231,8 +239,11 @@ export class GreetingsService {
     return {
       ...greeting,
       state,
-      linkExpiresAt: state === 'asked' ? linkExpiresAt : null,
-      video: file?.status === 'ready' ? this.storage.shownVideo({ ...file, words }) : null,
+      linkExpiresAt: state === GREETING_STATE.ASKED ? linkExpiresAt : null,
+      video:
+        file?.status === MEDIA_FILE_STATUS.READY
+          ? this.storage.shownVideo({ ...file, words })
+          : null,
     };
   }
 }
@@ -298,17 +309,17 @@ const rows = (tx: Tx) =>
 const stateOf = (file: Row['file'], shownAt: Date | null): GreetingState => {
   // Without a file, or after one that was refused, the link still waits
   if (file === null) {
-    return 'asked';
+    return GREETING_STATE.ASKED;
   }
   switch (file.status) {
-    case 'waiting':
-    case 'removed':
-      return 'asked';
-    case 'refused':
-      return usesLinkUp(file) ? 'refused' : 'asked';
-    case 'checking':
-      return 'preparing';
-    case 'ready':
-      return shownAt === null ? 'arrived' : 'shown';
+    case MEDIA_FILE_STATUS.WAITING:
+    case MEDIA_FILE_STATUS.REMOVED:
+      return GREETING_STATE.ASKED;
+    case MEDIA_FILE_STATUS.REFUSED:
+      return usesLinkUp(file) ? GREETING_STATE.REFUSED : GREETING_STATE.ASKED;
+    case MEDIA_FILE_STATUS.CHECKING:
+      return GREETING_STATE.PREPARING;
+    case MEDIA_FILE_STATUS.READY:
+      return shownAt === null ? GREETING_STATE.ARRIVED : GREETING_STATE.SHOWN;
   }
 };

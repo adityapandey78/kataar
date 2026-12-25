@@ -17,6 +17,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  DATE_SCOPES,
+  type DateScope,
   EVENT_TYPES,
   type EventType,
   type Language,
@@ -39,8 +41,8 @@ import { BatchDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-e
 export class WhichDatesDto {
   /** The same for every date of the series that is still to come and that it fits. Left out: this one alone. */
   @IsOptional()
-  @IsIn(['coming'])
-  dates?: 'coming';
+  @IsIn(DATE_SCOPES)
+  dates?: DateScope;
 }
 
 export class AddDatesDto {

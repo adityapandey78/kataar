@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { BusinessType, PayoutAccountStatus } from '@kataar/shared';
+import {
+  type BusinessType,
+  HTTP_METHOD,
+  PAYMENT_PROVIDER,
+  PAYOUT_ACCOUNT_STATUS,
+  type PayoutAccountStatus,
+} from '@kataar/shared';
+import { RAZORPAY_ACCOUNT_STATUS, RAZORPAY_STATUS } from '@/modules/payments/constants/razorpay.js';
+import { TRANSFER_OUTCOME } from '@/modules/payments/constants/transfers.js';
 import {
   LIST_PAGE_SIZE,
   PaymentProviderError,
@@ -43,7 +51,8 @@ export interface TransferRequest {
 }
 
 export type TransferAnswer =
-  { outcome: 'sent'; transferId: string } | { outcome: 'refused'; reason: string };
+  | { outcome: typeof TRANSFER_OUTCOME.SENT; transferId: string }
+  | { outcome: typeof TRANSFER_OUTCOME.REFUSED; reason: string };
 
 const product = z.object({ id: z.string(), activation_status: z.string() });
 const linkedAccount = z.object({ id: z.string(), product_config: product });
@@ -91,9 +100,9 @@ export class RazorpayRoute {
     // The same details asked for again answer with the same account; corrected ones are a new question.
     const key = createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 36);
     const created = readResponse(
-      'razorpay',
+      PAYMENT_PROVIDER.RAZORPAY,
       linkedAccount,
-      await this.call('POST', '/v2/accounts', body, { 'idempotency-key': key }),
+      await this.call(HTTP_METHOD.POST, '/v2/accounts', body, { 'idempotency-key': key }),
     );
     return {
       accountId: created.id,
@@ -109,9 +118,9 @@ export class RazorpayRoute {
     const body = { tnc_accepted: true, settlement_accounts: settlementAccounts(bank) };
     return accountStatus(
       readResponse(
-        'razorpay',
+        PAYMENT_PROVIDER.RAZORPAY,
         product,
-        await this.call('PATCH', productPath(accountId, productId), body),
+        await this.call(HTTP_METHOD.PATCH, productPath(accountId, productId), body),
       ).activation_status,
     );
   }
@@ -121,8 +130,11 @@ export class RazorpayRoute {
     productId,
   }: Pick<LinkedAccount, 'accountId' | 'productId'>): Promise<PayoutAccountStatus> {
     return accountStatus(
-      readResponse('razorpay', product, await this.call('GET', productPath(accountId, productId)))
-        .activation_status,
+      readResponse(
+        PAYMENT_PROVIDER.RAZORPAY,
+        product,
+        await this.call(HTTP_METHOD.GET, productPath(accountId, productId)),
+      ).activation_status,
     );
   }
 
@@ -135,10 +147,10 @@ export class RazorpayRoute {
     if (!found) {
       try {
         found = readResponse(
-          'razorpay',
+          PAYMENT_PROVIDER.RAZORPAY,
           transfer,
           await this.call(
-            'POST',
+            HTTP_METHOD.POST,
             '/v1/transfers',
             {
               account: request.accountId,
@@ -152,22 +164,25 @@ export class RazorpayRoute {
       } catch (error) {
         // Only an answer that says no is a refusal. Anything unclear may have moved the money.
         if (error instanceof PaymentProviderError && !error.retryable) {
-          return { outcome: 'refused', reason: error.reason ?? 'Razorpay gave no reason' };
+          return {
+            outcome: TRANSFER_OUTCOME.REFUSED,
+            reason: error.reason ?? 'Razorpay gave no reason',
+          };
         }
         throw error;
       }
     }
     switch (found.status) {
-      case 'processed':
-        return { outcome: 'sent', transferId: found.id };
-      case 'failed':
+      case RAZORPAY_STATUS.PROCESSED:
+        return { outcome: TRANSFER_OUTCOME.SENT, transferId: found.id };
+      case RAZORPAY_STATUS.FAILED:
         return {
-          outcome: 'refused',
+          outcome: TRANSFER_OUTCOME.REFUSED,
           reason: found.error?.description ?? 'Razorpay gave no reason',
         };
       default:
         throw new PaymentProviderError(
-          'razorpay',
+          PAYMENT_PROVIDER.RAZORPAY,
           undefined,
           true,
           `Razorpay transfer ${found.id} is ${found.status}`,
@@ -178,11 +193,11 @@ export class RazorpayRoute {
   /** The bank's reference once the money has reached the bank account, or null while it is on its way. */
   async bankReference(transferId: string): Promise<string | null> {
     const { settlement_status: status, recipient_settlement_id: settlementId } = readResponse(
-      'razorpay',
+      PAYMENT_PROVIDER.RAZORPAY,
       transfer,
-      await this.call('GET', `/v1/transfers/${encodeURIComponent(transferId)}`),
+      await this.call(HTTP_METHOD.GET, `/v1/transfers/${encodeURIComponent(transferId)}`),
     );
-    if (status !== 'settled' || !settlementId) {
+    if (status !== RAZORPAY_STATUS.SETTLED || !settlementId) {
       return null;
     }
     const query = new URLSearchParams({
@@ -191,11 +206,11 @@ export class RazorpayRoute {
       count: '1',
     });
     const [settled] = readResponse(
-      'razorpay',
+      PAYMENT_PROVIDER.RAZORPAY,
       settledTransfers,
-      await this.call('GET', `/v1/transfers?${query}`),
+      await this.call(HTTP_METHOD.GET, `/v1/transfers?${query}`),
     ).items;
-    return settled?.recipient_settlement?.status === 'processed'
+    return settled?.recipient_settlement?.status === RAZORPAY_STATUS.PROCESSED
       ? (settled.recipient_settlement.utr ?? null)
       : null;
   }
@@ -210,9 +225,9 @@ export class RazorpayRoute {
         skip: String(skip),
       });
       const { items } = readResponse(
-        'razorpay',
+        PAYMENT_PROVIDER.RAZORPAY,
         transferList,
-        await this.call('GET', `/v1/transfers?${query}`),
+        await this.call(HTTP_METHOD.GET, `/v1/transfers?${query}`),
       );
       const found = items.find(
         ({ notes }) => notes && !Array.isArray(notes) && notes.kataar_payout_id === payoutId,
@@ -224,7 +239,7 @@ export class RazorpayRoute {
   }
 
   private call(
-    method: 'GET' | 'POST' | 'PATCH',
+    method: typeof HTTP_METHOD.GET | typeof HTTP_METHOD.POST | typeof HTTP_METHOD.PATCH,
     path: string,
     body?: object,
     headers?: Record<string, string>,
@@ -252,13 +267,13 @@ const settlementAccounts = ({ holderName, accountNumber, ifsc }: BankAccount) =>
 
 const accountStatus = (activation: string): PayoutAccountStatus => {
   switch (activation) {
-    case 'activated':
-      return 'active';
-    case 'requested':
-    case 'under_review':
-      return 'checking';
+    case RAZORPAY_ACCOUNT_STATUS.ACTIVATED:
+      return PAYOUT_ACCOUNT_STATUS.ACTIVE;
+    case RAZORPAY_ACCOUNT_STATUS.REQUESTED:
+    case RAZORPAY_ACCOUNT_STATUS.UNDER_REVIEW:
+      return PAYOUT_ACCOUNT_STATUS.CHECKING;
     // needs_clarification, suspended, and anything Razorpay adds: never pay on a status we do not know.
     default:
-      return 'needs_attention';
+      return PAYOUT_ACCOUNT_STATUS.NEEDS_ATTENTION;
   }
 };

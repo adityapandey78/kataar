@@ -1,3 +1,4 @@
+import { PLACE_STATE } from '@/common/constants/progress';
 interface Places {
   capacity: number;
   sold: number;
@@ -23,5 +24,9 @@ export const houseStrokes = ({ capacity, sold, held }: Places, most: number): St
   const pink = share(held);
   const kept = capacity - sold - held > 0 ? 1 : 0;
   const tall = Math.min(share(sold), most - pink - kept);
-  return { sold: tall, held: pink, free: most - tall - pink };
+  return {
+    [PLACE_STATE.SOLD]: tall,
+    [PLACE_STATE.HELD]: pink,
+    [PLACE_STATE.FREE]: most - tall - pink,
+  };
 };

@@ -22,9 +22,9 @@ import { ReturnsService } from '@/modules/checkout/services/returns.service.js';
 import { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
-import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 import { BuyerGuard, CurrentBuyer } from '@/modules/store/guards/buyer.guard.js';
 import { StoreService } from '@/modules/store/services/store.service.js';
+import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 import { ReportEventDto } from '@/modules/trust/dto/report-event.dto.js';
 import { ReportsService } from '@/modules/trust/services/reports.service.js';
 

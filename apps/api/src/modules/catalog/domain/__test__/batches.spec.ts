@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BatchChange, TicketBatch } from '@kataar/shared';
-import { errorCode } from '@test/unit/domain-error.js';
 import {
   assertBatchesFit,
   assertBatchesFollow,
   assertFewerThanPlaces,
   validateBatches,
 } from '@/modules/catalog/domain/batches.js';
+import { errorCode } from '@test/unit/domain-error.js';
 
 const day = (n: number) => new Date(Date.UTC(2027, 0, n));
 const sales = { opensAt: day(1), endsAt: day(20) };

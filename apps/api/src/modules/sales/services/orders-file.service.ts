@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
-import { REPORT_TIMEZONE } from '@kataar/shared';
+import { AUDIT_ACTION, AUDIT_TARGET_TYPE, PERMISSION, REPORT_TIMEZONE } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -50,7 +50,7 @@ export class OrdersFileService {
 
   /** The first orders are read before the file starts, so that what is wrong can still be answered with an error. */
   async open(principal: Principal, { from, to, eventId }: ReportQueryDto): Promise<Readable> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     const { orgId } = principal;
     const { start, end } = periodOf({ from, to });
     // ponytail: every page adds up the whole ledger, so 20,000 orders take some seconds.
@@ -72,8 +72,8 @@ export class OrdersFileService {
     const first = await read();
     await this.audit.recordForOrg(orgId, {
       actor: auditActorFor(principal),
-      action: 'orders.downloaded',
-      ...(eventId !== undefined && { target: { type: 'event', id: eventId } }),
+      action: AUDIT_ACTION.ORDERS_DOWNLOADED,
+      ...(eventId !== undefined && { target: { type: AUDIT_TARGET_TYPE.EVENT, id: eventId } }),
       metadata: { from, to },
     });
 

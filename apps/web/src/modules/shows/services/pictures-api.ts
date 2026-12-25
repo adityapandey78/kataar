@@ -1,7 +1,11 @@
 import {
+  HTTP_METHOD,
   type Json,
+  MEDIA_FILE_STATUS,
   type NewPicture,
   type Picture,
+  PICTURE_ERROR,
+  PICTURE_PROBLEM,
   type PictureFile,
   UPLOAD_SECONDS,
 } from '@kataar/shared';
@@ -21,20 +25,23 @@ export const sendPicture = (
     file,
     {
       expect: () =>
-        api<Json<NewPicture>>('POST', '/v1/pictures', { type: file.type, bytes: file.size }),
+        api<Json<NewPicture>>(HTTP_METHOD.POST, '/v1/pictures', {
+          type: file.type,
+          bytes: file.size,
+        }),
       sendForMs: UPLOAD_SECONDS.picture * 1_000,
-      sent: (id) => api<Json<PictureFile>>('POST', `/v1/pictures/${id}/sent`),
-      look: (id) => api<Json<PictureFile>>('GET', `/v1/pictures/${id}`),
+      sent: (id) => api<Json<PictureFile>>(HTTP_METHOD.POST, `/v1/pictures/${id}/sent`),
+      look: (id) => api<Json<PictureFile>>(HTTP_METHOD.GET, `/v1/pictures/${id}`),
       resultOf: ({ status, problem, picture }) => {
-        if (status === 'refused') {
-          throw new ApiError(422, 'picture.refused', refusedWords(problem));
+        if (status === MEDIA_FILE_STATUS.REFUSED) {
+          throw new ApiError(422, PICTURE_ERROR.REFUSED, refusedWords(problem));
         }
         return picture;
       },
       lookEveryMs: 1_000,
       lookForMs: 90_000,
       words: {
-        lost: refusedWords('missing'),
+        lost: refusedWords(PICTURE_PROBLEM.MISSING),
         slow: 'Checking this picture takes longer than it should. Go on without it, and add it later on the page of the event.',
       },
     },

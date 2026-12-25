@@ -1,6 +1,6 @@
 'use client';
-import type { Picture } from '@kataar/shared';
 import { type CSSProperties, memo, type ReactNode } from 'react';
+import type { Picture } from '@kataar/shared';
 import { Calendar, type Icon, Pin } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { PosterPicture } from '@/common/components/poster-picture';

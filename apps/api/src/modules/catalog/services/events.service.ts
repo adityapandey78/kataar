@@ -2,7 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, isNull, ne, not, sql } from 'drizzle-orm';
 import {
   type AddedDates,
+  AUDIT_ACTION,
+  EVENT_STATUS,
   type EventSetup,
+  PERMISSION,
   type PublicEventStatus,
   salesEndOf,
 } from '@kataar/shared';
@@ -91,7 +94,7 @@ export class EventsService {
   ) {}
 
   create(principal: Principal, input: CreateEventDto): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const fields = this.checked(input);
     const { orgId } = principal;
 
@@ -113,7 +116,7 @@ export class EventsService {
       );
       await priceSections(tx, orgId, id, input.ticketTypes, limits);
       await this.people.replace(tx, principal, [id], input);
-      await this.setups.record(tx, principal, 'event.created', id);
+      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_CREATED, id);
       if (input.moreDates?.length) {
         await this.add(tx, principal, id, input.moreDates);
       }
@@ -128,7 +131,7 @@ export class EventsService {
     input: ChangeEventDto,
     which: WhichDates,
   ): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, ...fields } = this.checked(input);
     const { orgId } = principal;
 
@@ -138,7 +141,7 @@ export class EventsService {
       assertUnchanged(event.version, input.version);
       const times = { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt };
       const { limits, capacity, timezone } = await checkPricing(tx, input, times, this.clock.now());
-      const drafts = others.filter(({ status }) => status === 'draft');
+      const drafts = others.filter(({ status }) => status === EVENT_STATUS.DRAFT);
       for (const one of [event, ...drafts]) {
         const its = one === event ? times : alongWith(one, event, times, timezone);
         // Whoever keeps the end keeps what is known of it
@@ -166,7 +169,7 @@ export class EventsService {
         if (input.videoId !== undefined && (input.videoId !== null || this.storage.isOn)) {
           await this.videos.replace(tx, orgId, one.id, input.videoId, input.videoWords ?? null);
         }
-        await this.setups.record(tx, principal, 'event.updated', one.id);
+        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_UPDATED, one.id);
       }
       const along = drafts.map(({ id }) => id);
       // Takes the sections' prices with them
@@ -184,7 +187,7 @@ export class EventsService {
 
   /** A draft that nobody could buy, for good. Of a series, this date alone: the others go on, and so does the address of the series. */
   remove(principal: Principal, eventId: string): Promise<void> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const { event } = await this.setups.lock(tx, eventId);
@@ -212,7 +215,7 @@ export class EventsService {
       // Its prices go with it
       await tx.delete(events).where(eq(events.id, eventId));
       // The name, because from now on there is nothing left to look it up in
-      await this.setups.record(tx, principal, 'event.deleted', eventId, {
+      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_DELETED, eventId, {
         name: event.name,
         startsAt: event.startsAt,
       });
@@ -225,7 +228,7 @@ export class EventsService {
 
   /** Drafts like the event, with its prices and words. They make it a series, if it is none yet. */
   addDates(principal: Principal, eventId: string, dates: EventDateDto[]): Promise<AddedDates> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, (tx) =>
       this.add(tx, principal, eventId, dates),
     );
@@ -237,7 +240,7 @@ export class EventsService {
     version: string | undefined,
     which: WhichDates,
   ): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { orgId } = principal;
     const now = this.clock.now();
 
@@ -246,7 +249,7 @@ export class EventsService {
       const status = nextStatusOnPublish(event.status);
       await assertNothingStopped(tx);
       assertUnchanged(event.version, version);
-      const drafts = [event, ...others.filter((other) => other.status === 'draft')];
+      const drafts = [event, ...others.filter((other) => other.status === EVENT_STATUS.DRAFT)];
       const ids = drafts.map(({ id }) => id);
       if (drafts.length > 1) {
         assertFitInOneGo(await this.inventory.seatsOf(tx, ids), drafts.length);
@@ -264,7 +267,7 @@ export class EventsService {
           if (onExplore) {
             await this.checks.ask(tx, orgId, id);
           }
-          await this.setups.record(tx, principal, 'event.published', id);
+          await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_PUBLISHED, id);
         },
       );
       if (event.seriesId !== null) {
@@ -281,7 +284,7 @@ export class EventsService {
     status: PublicEventStatus,
     which: WhichDates,
   ): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { setup, changed } = await this.setups.each(
       principal,
       eventId,
@@ -293,18 +296,20 @@ export class EventsService {
         if (event.status === status) {
           return;
         }
-        if (status === 'on_sale') {
+        if (status === EVENT_STATUS.ON_SALE) {
           await assertNothingStopped(tx);
         }
         await tx.update(events).set({ status }).where(eq(events.id, event.id));
         await this.setups.record(
           tx,
           principal,
-          status === 'closed' ? 'event.sales_closed' : 'event.sales_reopened',
+          status === EVENT_STATUS.CLOSED
+            ? AUDIT_ACTION.EVENT_SALES_CLOSED
+            : AUDIT_ACTION.EVENT_SALES_REOPENED,
           event.id,
         );
       },
-      (other) => other.status !== 'draft' && other.stoppedBecause === null,
+      (other) => other.status !== EVENT_STATUS.DRAFT && other.stoppedBecause === null,
     );
     await this.refresh(principal, changed);
     return setup;
@@ -316,7 +321,7 @@ export class EventsService {
     { salesOpenAt, waitingRoom }: ChangeOpeningDto,
     which: WhichDates,
   ): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const now = this.clock.now();
     const opening = salesOpenAt === null ? now : new Date(salesOpenAt);
     const { setup, changed } = await this.setups.each(
@@ -338,9 +343,12 @@ export class EventsService {
           .update(events)
           .set({ salesOpenAt: opening, waitingRoom })
           .where(eq(events.id, event.id));
-        await this.setups.record(tx, principal, 'event.opening_changed', event.id);
+        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_OPENING_CHANGED, event.id);
       },
-      (other) => other.status !== 'draft' && other.salesOpenAt !== null && other.salesOpenAt > now,
+      (other) =>
+        other.status !== EVENT_STATUS.DRAFT &&
+        other.salesOpenAt !== null &&
+        other.salesOpenAt > now,
     );
     await this.refresh(principal, changed);
     return setup;
@@ -412,7 +420,7 @@ export class EventsService {
     await copyPrices(tx, eventId, ids);
     await this.people.copy(tx, eventId, ids);
     for (const id of ids) {
-      await this.setups.record(tx, principal, 'event.created', id);
+      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_CREATED, id);
     }
     return { seriesId, added };
   }
@@ -431,7 +439,7 @@ export class EventsService {
       .where(
         and(
           eq(events.seriesId, seriesId),
-          ne(events.status, 'draft'),
+          ne(events.status, EVENT_STATUS.DRAFT),
           isNull(events.cancelledAt),
           not(isOver(this.clock.now())),
         ),

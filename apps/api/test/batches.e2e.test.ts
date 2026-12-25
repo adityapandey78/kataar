@@ -1,20 +1,24 @@
 import { sql } from 'drizzle-orm';
 import { Client as Database } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
-import type {
-  DiscoveredEvent,
-  Discovery,
-  EventDetails,
-  EventSetup,
-  Json,
-  OrderView,
-  ShowSales,
-  StoreHome,
+import {
+  ADMISSION_HEADER,
+  ADMISSION_MS,
+  asBuyerPays,
+  type DiscoveredEvent,
+  type Discovery,
+  type EventDetails,
+  type EventSetup,
+  type Json,
+  noteKey,
+  type OrderView,
+  type ShowSales,
+  signNote,
+  type StoreHome,
 } from '@kataar/shared';
-import { ADMISSION_HEADER, ADMISSION_MS, asBuyerPays, noteKey, signNote } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { batchesByType } from '@/modules/inventory/repositories/batches.js';
 import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
+import { batchesByType } from '@/modules/inventory/repositories/batches.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { standingClub, type VenueResponse } from '@test/fixtures.js';

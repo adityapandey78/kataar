@@ -1,5 +1,6 @@
 import { Empty } from '@/common/components/empty';
 import { ActionLink } from '@/common/components/text-button';
+import { EMPTY_REASON, EMPTY_SIZE } from '@/common/constants/looks';
 
 interface Props {
   /** What the address asked for: "event". */
@@ -14,8 +15,8 @@ interface Props {
 export const Missing = ({ what, as = 'h1', href, children }: Props) => (
   <Empty
     as={as}
-    size={as === 'h1' ? 'part' : 'row'}
-    line="gap"
+    size={as === 'h1' ? EMPTY_SIZE.PART : EMPTY_SIZE.ROW}
+    line={EMPTY_REASON.NO_MATCH}
     title={`We could not find this ${what}`}
     action={<ActionLink href={href}>{children}</ActionLink>}
   >

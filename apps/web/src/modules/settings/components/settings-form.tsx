@@ -2,6 +2,7 @@
 import type { ReactNode, SubmitEvent } from 'react';
 import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { explainAuth } from '@/common/helpers/auth-message';
 import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
@@ -28,7 +29,7 @@ export const SettingsForm = ({ button, says, clear = false, onSave, children }: 
   return (
     <form onSubmit={submit} className="grid max-w-md gap-4 pt-3 pb-5">
       {children}
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
       <Button type="submit" busy={busy} className="justify-self-start">
         {button}
       </Button>

@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
+import { HOLD_STATUS } from '@kataar/shared';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
@@ -11,7 +12,13 @@ export const findActiveHold = async (tx: Tx, eventId: string, buyerId: string) =
   const [active] = await tx
     .select({ holdId: holds.id, expiresAt: holds.expiresAt })
     .from(holds)
-    .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, buyerId), eq(holds.status, 'active')));
+    .where(
+      and(
+        eq(holds.eventId, eventId),
+        eq(holds.buyerId, buyerId),
+        eq(holds.status, HOLD_STATUS.ACTIVE),
+      ),
+    );
   return active ?? null;
 };
 

@@ -9,6 +9,7 @@ import { SecretOnce } from '@/common/components/secret-once';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
 import { Waiting } from '@/common/components/waiting';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
@@ -126,7 +127,7 @@ const NewKey = ({
         error={missing ? 'Give the key a name.' : error}
       />
       <div className="flex items-center gap-6">
-        <Button type="submit" size="small" busy={busy}>
+        <Button type="submit" size={BUTTON_SIZE.SMALL} busy={busy}>
           Create key
         </Button>
         <TextButton disabled={busy} onClick={onCancel}>

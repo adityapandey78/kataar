@@ -2,9 +2,12 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, ne, not, type SQL, sql, sum } from 'drizzle-orm';
 import {
   atPriceNow,
+  EVENT_STATUS,
   type ExplorePlace,
+  PERMISSION,
   type Places,
   type SectionSales,
+  SHOW_LIST,
   SHOW_OVER_AFTER_HOURS,
   type ShowDates,
   type ShowList,
@@ -72,7 +75,7 @@ export class ShowsService {
       const page = found.slice(0, limit);
       return {
         now,
-        shows: await this.withSales(tx, page, now, isAllowed(principal, 'order.read')),
+        shows: await this.withSales(tx, page, now, isAllowed(principal, PERMISSION.ORDER_READ)),
         nextCursor: found.length > limit ? (page.at(-1)?.id ?? null) : null,
       };
     });
@@ -97,8 +100,8 @@ export class ShowsService {
           .orderBy(...orderBy)
           .limit(limit);
       };
-      const coming = await namesOf('upcoming', MOST_NAMES);
-      return { shows: [...coming, ...(await namesOf('over', MOST_NAMES - coming.length))] };
+      const coming = await namesOf(SHOW_LIST.UPCOMING, MOST_NAMES);
+      return { shows: [...coming, ...(await namesOf(SHOW_LIST.OVER, MOST_NAMES - coming.length))] };
     });
   }
 
@@ -125,7 +128,7 @@ export class ShowsService {
           tx,
           found.toReversed(),
           now,
-          isAllowed(principal, 'order.read'),
+          isAllowed(principal, PERMISSION.ORDER_READ),
         ),
       };
     });
@@ -133,7 +136,7 @@ export class ShowsService {
 
   async sales(principal: Principal, eventId: string): Promise<ShowSales> {
     const now = this.clock.now();
-    const seesMoney = isAllowed(principal, 'order.read');
+    const seesMoney = isAllowed(principal, PERMISSION.ORDER_READ);
     const sales = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const found = await showRows(tx, eq(events.id, eventId), [asc(events.id)], 1);
       const [show] = await this.withSales(tx, found, now, seesMoney);
@@ -312,28 +315,28 @@ interface List {
 /** Which shows a list has, in which order, and after which one it continues. */
 const listed = (when: ShowListName, now: Date, cursor: string | undefined): List => {
   const over = isOver(new Date(now.getTime() - SHOW_OVER_AFTER_HOURS * HOUR_MS));
-  const published = ne(events.status, 'draft');
+  const published = ne(events.status, EVENT_STATUS.DRAFT);
   const first = [asc(events.startsAt), asc(events.id)];
   const latest = [desc(events.startsAt), desc(events.id)];
   const last = sql`(select last.starts_at, last.id from ${events} last where last.id = ${cursor})`;
   switch (when) {
-    case 'upcoming':
+    case SHOW_LIST.UPCOMING:
       return {
         which: and(published, not(over)),
         after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) > ${last}`,
         orderBy: first,
         nearest: first,
       };
-    case 'over':
+    case SHOW_LIST.OVER:
       return {
         which: and(published, over),
         after: cursor === undefined ? undefined : sql`(${events.startsAt}, ${events.id}) < ${last}`,
         orderBy: latest,
         nearest: latest,
       };
-    case 'draft':
+    case SHOW_LIST.DRAFT:
       return {
-        which: eq(events.status, 'draft'),
+        which: eq(events.status, EVENT_STATUS.DRAFT),
         after: cursor === undefined ? undefined : sql`${events.id} < ${cursor}`,
         orderBy: [desc(events.id)],
         nearest: first,

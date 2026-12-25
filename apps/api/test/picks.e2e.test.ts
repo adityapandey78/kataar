@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Redis } from 'ioredis';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AuditLog, Discovery, ExploreAnswer, Json, Shelves } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { DB } from '@/common/db/db.js';

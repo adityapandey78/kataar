@@ -53,6 +53,8 @@ test('domain code imports no framework, database or other module', () => {
     '@kataar/shared',
     '@/common/errors/domain-error.js',
     '@/common/constants/inventory.js',
+    '@/modules/inventory/constants/inventory.js',
+    '@/modules/inventory/types/inventory.js',
   ]) {
     assert.deepEqual(only(file, `import { a } from '${allowed}';`), [], allowed);
   }
@@ -62,6 +64,7 @@ test('domain code imports no framework, database or other module', () => {
     '@/common/db/db.js',
     '@/modules/inventory/services/holds.service.js',
     '@/modules/catalog/domain/event-rules.js',
+    '@/modules/catalog/constants/events.js',
   ]) {
     assert.equal(only(file, `import { a } from '${refused}';`).length, 1, refused);
   }

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useForget } from '@/common/hooks/use-answer';
+import { ACTION_STATE } from '@/common/constants/progress';
 import {
   announceDone,
   announceFailed,
@@ -9,6 +9,7 @@ import {
   type Says,
   Stopped,
 } from '@/common/helpers/operation';
+import { useForget } from '@/common/hooks/use-answer';
 import { messageOf } from '@/common/services/api';
 
 interface Options<Answer> {
@@ -20,7 +21,9 @@ interface Options<Answer> {
 
 /** One thing a person can ask for: whether it is running and why it was refused. */
 export const useAction = (explain: (error: unknown) => string = messageOf) => {
-  const [state, setState] = useState<'idle' | 'working' | 'leaving'>('idle');
+  const [state, setState] = useState<
+    typeof ACTION_STATE.IDLE | typeof ACTION_STATE.WORKING | typeof ACTION_STATE.LEAVING
+  >(ACTION_STATE.IDLE);
   const [pressed, setPressed] = useState<string>();
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
@@ -29,12 +32,12 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
 
   // The browser's Back may bring the page again just as it was left, and that was busy
   useEffect(() => {
-    if (state !== 'leaving') {
+    if (state !== ACTION_STATE.LEAVING) {
       return;
     }
     const comeBack = ({ persisted }: PageTransitionEvent) => {
       if (persisted) {
-        setState('idle');
+        setState(ACTION_STATE.IDLE);
       }
     };
     window.addEventListener('pageshow', comeBack);
@@ -47,7 +50,7 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
     says?: Says<Answer>,
     { leave, button }: Options<Answer> = {},
   ): Promise<boolean> => {
-    setState('working');
+    setState(ACTION_STATE.WORKING);
     setPressed(button);
     setError(null);
     try {
@@ -55,13 +58,13 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
       if (says) {
         announceDone(about, says, answer);
       }
-      setState(leave ? 'leaving' : 'idle');
+      setState(leave ? ACTION_STATE.LEAVING : ACTION_STATE.IDLE);
       leave?.(answer);
       return true;
     } catch (caught) {
       if (caught instanceof Stopped) {
         // At once, because the keyboard goes back to the button next, and one that is busy cannot take it
-        flushSync(() => setState('idle'));
+        flushSync(() => setState(ACTION_STATE.IDLE));
         return false;
       }
       setFailure(caught);
@@ -69,7 +72,7 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
       if (says) {
         announceFailed(about, says, caught);
       }
-      setState('idle');
+      setState(ACTION_STATE.IDLE);
       return false;
     } finally {
       // Also after a no, and without an answer: something may be other than what we remember
@@ -80,7 +83,7 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
   };
 
   return {
-    busy: state !== 'idle',
+    busy: state !== ACTION_STATE.IDLE,
     /** The button that was pressed last. */ pressed,
     error,
     /** What `error` is about, where a page says more than a sentence. */ failure:

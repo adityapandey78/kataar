@@ -1,4 +1,9 @@
-import { MAX_PICTURE_BYTES, PICTURE_TYPES, type PictureProblem } from '@kataar/shared';
+import {
+  MAX_PICTURE_BYTES,
+  PICTURE_PROBLEM,
+  PICTURE_TYPES,
+  type PictureProblem,
+} from '@kataar/shared';
 
 const NOT_A_PICTURE = 'This file is not a picture we can use. Send a JPEG, PNG or WebP.';
 
@@ -12,13 +17,13 @@ export const fileProblem = ({ type, size }: Pick<File, 'type' | 'size'>): string
 
 export const refusedWords = (problem: PictureProblem | null): string => {
   switch (problem) {
-    case 'not_a_picture':
+    case PICTURE_PROBLEM.NOT_A_PICTURE:
       return NOT_A_PICTURE;
-    case 'too_many_pixels':
+    case PICTURE_PROBLEM.TOO_MANY_PIXELS:
       return 'This picture is too large for us to open. Save it with fewer pixels, 4,000 on the long side is plenty, and choose it again.';
-    case 'missing':
+    case PICTURE_PROBLEM.MISSING:
       return 'The picture did not arrive. Choose it again.';
-    case 'failed':
+    case PICTURE_PROBLEM.FAILED:
     case null:
       return 'We could not open this picture, and that is our fault. Choose it again.';
   }

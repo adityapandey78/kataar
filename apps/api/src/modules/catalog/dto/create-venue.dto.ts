@@ -23,6 +23,7 @@ import {
   MAX_SECTIONS,
   MAX_STAGE_LABEL,
   MAX_VENUE_NAME,
+  SECTION_KIND,
   SECTION_KINDS,
   type SectionKind,
   STAGE_SHAPES,
@@ -109,14 +110,14 @@ export class SectionDto {
   @IsIn(SECTION_KINDS)
   kind!: SectionKind;
 
-  @ValidateIf((section: SectionDto) => section.kind === 'reserved')
+  @ValidateIf((section: SectionDto) => section.kind === SECTION_KIND.RESERVED)
   @IsArray()
   @ArrayMaxSize(500)
   @ValidateNested({ each: true })
   @Type(() => RowDto)
   rows?: RowDto[];
 
-  @ValidateIf((section: SectionDto) => section.kind === 'general_admission')
+  @ValidateIf((section: SectionDto) => section.kind === SECTION_KIND.GENERAL_ADMISSION)
   @IsInt()
   capacity?: number;
 

@@ -2,6 +2,7 @@ import type { Told } from '@/common/components/notice';
 import type { PlacedSection } from '@/common/helpers/seat-geometry';
 import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types/event';
 import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
+import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
 import type { BatchList } from '@/modules/event/helpers/batches';
 import type { Report } from '@/modules/event/helpers/report';
 
@@ -42,22 +43,22 @@ export interface VenueMapData {
 /** Where the buyer stands with the event's waiting room. */
 export type RoomStep =
   /** Not known yet: the session or the room has not answered. */
-  | { name: 'asking' }
+  | { name: typeof ROOM_STEP.ASKING }
   /** Has not joined, or is signed out. */
-  | { name: 'outside'; soldOut: boolean }
+  | { name: typeof ROOM_STEP.OUTSIDE; soldOut: boolean }
   /** Joined before the opening. */
-  | { name: 'lobby' }
+  | { name: typeof ROOM_STEP.LOBBY }
   /** Sales have opened, and the draw is a moment away. */
-  | { name: 'drawing' }
+  | { name: typeof ROOM_STEP.DRAWING }
   /** `number` is their position, `ahead` how many are called before them, `minutes` a guess once there is something to guess from. */
-  | { name: 'line'; number: number; ahead: number; minutes: number | null }
+  | { name: typeof ROOM_STEP.IN_QUEUE; number: number; ahead: number; minutes: number | null }
   /** It is their turn, and they are being let in. Longer than a moment only when everyone inside is still choosing. */
-  | { name: 'called' }
-  | { name: 'inside'; until: string }
+  | { name: typeof ROOM_STEP.CALLED }
+  | { name: typeof ROOM_STEP.INSIDE; until: string }
   /** Their time is up, or they have bought. They may join again, at the end. */
-  | { name: 'over' }
+  | { name: typeof ROOM_STEP.OVER }
   /** They keep their place: tickets come back when someone does not pay. */
-  | { name: 'sold_out'; number: number; ahead: number };
+  | { name: typeof ROOM_STEP.SOLD_OUT; number: number; ahead: number };
 
 export interface BuyerRoom {
   step: RoomStep;

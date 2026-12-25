@@ -4,6 +4,7 @@ import type { Json, ShownVideo, Video } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel } from '@/common/components/panel';
 import { VideoPlayer } from '@/common/components/video-player';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { VideoField } from '@/modules/shows/components/video-field';
@@ -94,7 +95,7 @@ export const VideoPanel = ({
         }}
       >
         <VideoField video={video} words={videoWords} upload={upload} onChange={change} />
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel
           busy={busy}
           disabled={upload.progress !== null || isAsItWas}

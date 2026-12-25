@@ -1,6 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Redis } from 'ioredis';
-import { VALKEY } from '@/common/cache/valkey.module.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Discovery,
   type EventDetails,
@@ -16,6 +15,7 @@ import {
   type Suggestions,
   weekendOf,
 } from '@kataar/shared';
+import { VALKEY } from '@/common/cache/valkey.module.js';
 import { publishedEvent, standingClub, type VenueResponse } from '@test/fixtures.js';
 import {
   approve,

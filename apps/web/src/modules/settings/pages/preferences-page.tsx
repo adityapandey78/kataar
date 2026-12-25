@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { type HourCycle, HOUR_CYCLES, type Theme, THEMES } from '@kataar/shared';
+import { HOUR_CYCLE, HOUR_CYCLES, type HourCycle, type Theme, THEME, THEMES } from '@kataar/shared';
 import { Select } from '@/common/components/controls';
 import { Panel } from '@/common/components/panel';
 import { formatWhen } from '@/common/helpers/when';
@@ -10,11 +10,14 @@ import { saved } from '@/modules/settings/helpers/says';
 import { savePreferences } from '@/modules/settings/services/settings-api';
 
 const THEME_NAMES: Record<Theme, string> = {
-  light: 'Light',
-  dark: 'Dark',
-  system: 'Same as this device',
+  [THEME.LIGHT]: 'Light',
+  [THEME.DARK]: 'Dark',
+  [THEME.SYSTEM]: 'Same as this device',
 };
-const CLOCK_NAMES: Record<HourCycle, string> = { h12: '7:30 pm', h23: '19:30' };
+const CLOCK_NAMES: Record<HourCycle, string> = {
+  [HOUR_CYCLE.TWELVE_HOURS]: '7:30 pm',
+  [HOUR_CYCLE.TWENTY_FOUR_HOURS]: '19:30',
+};
 
 const THEME_OPTIONS = THEMES.map((value) => ({ value, label: THEME_NAMES[value] }));
 const CLOCK_OPTIONS = HOUR_CYCLES.map((value) => ({ value, label: CLOCK_NAMES[value] }));

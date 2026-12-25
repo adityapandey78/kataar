@@ -1,9 +1,19 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, desc, eq, gt, inArray, isNotNull } from 'drizzle-orm';
-import { mayLeave, PAYOUT_CURRENCY, type PayoutsView } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
+  mayLeave,
+  PAYOUT_CURRENCY,
+  PAYOUT_STATUS,
+  type PayoutsView,
+  PERMISSION,
+} from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { JOURNAL_ENTRY_KIND } from '@/common/constants/ledger.js';
 import { DB, type Db, oneRow, type Tx } from '@/common/db/db.js';
 import {
   events,
@@ -19,6 +29,7 @@ import { WorkflowRuntime } from '@/common/workflows/workflows.module.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { payoutPostings, payoutReturnedPostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
+import { TRANSFER_OUTCOME } from '@/modules/payments/constants/transfers.js';
 import type { TransferAnswer } from '@/modules/payments/providers/razorpay-route.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 import {
@@ -80,7 +91,7 @@ export class PayoutsService {
   }
 
   view(principal: Principal): Promise<PayoutsView> {
-    assertCan(principal, 'payout.read');
+    assertCan(principal, PERMISSION.PAYOUT_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => ({
       now: this.clock.now(),
       account: await this.accounts.view(tx),
@@ -126,7 +137,7 @@ export class PayoutsService {
         const pending = await tx
           .select({ id: payouts.id })
           .from(payouts)
-          .where(eq(payouts.status, 'pending'));
+          .where(eq(payouts.status, PAYOUT_STATUS.PENDING));
         return pending.map(({ id }) => id);
       }),
     );
@@ -176,15 +187,15 @@ export class PayoutsService {
     await tx.insert(payoutLines).values(lines.map((line) => ({ orgId, payoutId: id, ...line })));
     await postEntry(tx, {
       orgId,
-      kind: 'payout',
+      kind: JOURNAL_ENTRY_KIND.PAYOUT,
       referenceId: id,
       currency: PAYOUT_CURRENCY,
       postings: payoutPostings(amountMinor),
     });
     await this.audit.record(tx, orgId, {
-      actor: { type: 'system' },
-      action: 'payout.created',
-      target: { type: 'payout', id },
+      actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
+      action: AUDIT_ACTION.PAYOUT_CREATED,
+      target: { type: AUDIT_TARGET_TYPE.PAYOUT, id },
       metadata: { amountMinor, currency: PAYOUT_CURRENCY },
     });
   }
@@ -233,19 +244,19 @@ export class PayoutsService {
   }
 
   private apply(orgId: string, payoutId: string, answer: TransferAnswer): Promise<void> {
-    const pending = and(eq(payouts.id, payoutId), eq(payouts.status, 'pending'));
+    const pending = and(eq(payouts.id, payoutId), eq(payouts.status, PAYOUT_STATUS.PENDING));
     return this.tenantDb.withTenant(orgId, async (tx) => {
       switch (answer.outcome) {
-        case 'sent':
+        case TRANSFER_OUTCOME.SENT:
           await tx
             .update(payouts)
-            .set({ status: 'sent', providerTransferId: answer.transferId })
+            .set({ status: PAYOUT_STATUS.SENT, providerTransferId: answer.transferId })
             .where(pending);
           return;
-        case 'refused': {
+        case TRANSFER_OUTCOME.REFUSED: {
           const [failed] = await tx
             .update(payouts)
-            .set({ status: 'failed', failureReason: answer.reason })
+            .set({ status: PAYOUT_STATUS.FAILED, failureReason: answer.reason })
             .where(pending)
             .returning();
           if (!failed) {
@@ -255,15 +266,15 @@ export class PayoutsService {
           // Owed again, so tomorrow's run pays it with whatever else is due
           await postEntry(tx, {
             orgId,
-            kind: 'payout_returned',
+            kind: JOURNAL_ENTRY_KIND.PAYOUT_RETURNED,
             referenceId: payoutId,
             currency,
             postings: payoutReturnedPostings(amountMinor),
           });
           await this.audit.record(tx, orgId, {
-            actor: { type: 'system' },
-            action: 'payout.failed',
-            target: { type: 'payout', id: payoutId },
+            actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
+            action: AUDIT_ACTION.PAYOUT_FAILED,
+            target: { type: AUDIT_TARGET_TYPE.PAYOUT, id: payoutId },
             metadata: { amountMinor, currency, reason: answer.reason },
           });
           this.logger.error(`Payout ${payoutId} was refused: ${answer.reason}`);
@@ -283,7 +294,7 @@ export class PayoutsService {
       tx
         .select({ id: payouts.id, transferId: payouts.providerTransferId })
         .from(payouts)
-        .where(eq(payouts.status, 'sent')),
+        .where(eq(payouts.status, PAYOUT_STATUS.SENT)),
     );
     for (const { id, transferId } of sent) {
       await this.orLog(`follow up on payout ${id}`, async () => {
@@ -294,8 +305,8 @@ export class PayoutsService {
         await this.tenantDb.withTenant(orgId, (tx) =>
           tx
             .update(payouts)
-            .set({ status: 'paid', bankReference, paidAt: this.clock.now() })
-            .where(and(eq(payouts.id, id), eq(payouts.status, 'sent'))),
+            .set({ status: PAYOUT_STATUS.PAID, bankReference, paidAt: this.clock.now() })
+            .where(and(eq(payouts.id, id), eq(payouts.status, PAYOUT_STATUS.SENT))),
         );
       });
     }

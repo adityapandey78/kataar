@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { PERMISSION } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
 import { DropMenu } from '@/common/components/controls';
 import {
@@ -18,6 +19,7 @@ import { SoundSwitch } from '@/common/components/sound-switch';
 import { Strokes } from '@/common/components/strokes';
 import { Tabs } from '@/common/components/tabs';
 import { ActionLink, TextButton } from '@/common/components/text-button';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
 import { LOGGED_OUT } from '@/common/helpers/account-says';
 import type { Says } from '@/common/helpers/operation';
@@ -40,9 +42,9 @@ export const TopBar = () => {
   const pages = [
     { href: '/dashboard', name: 'Today', icon: Calendar, shown: true },
     { href: '/dashboard/shows', name: 'Events', icon: Poster, shown: true },
-    { href: '/dashboard/orders', name: 'Orders', icon: Receipt, shown: can('order.read') },
-    { href: '/dashboard/money', name: 'Money', icon: Rupee, shown: can('order.read') },
-    { href: '/dashboard/team', name: 'Team', icon: People, shown: can('team.manage') },
+    { href: '/dashboard/orders', name: 'Orders', icon: Receipt, shown: can(PERMISSION.ORDER_READ) },
+    { href: '/dashboard/money', name: 'Money', icon: Rupee, shown: can(PERMISSION.ORDER_READ) },
+    { href: '/dashboard/team', name: 'Team', icon: People, shown: can(PERMISSION.TEAM_MANAGE) },
   ].filter(({ shown }) => shown);
   const isOpen = (href: string) =>
     href === '/dashboard' ? pathname === href : pathname.startsWith(href);
@@ -66,10 +68,10 @@ export const TopBar = () => {
           tabs={pages.map(({ href, name, icon }) => ({ href, name, icon, current: isOpen(href) }))}
         />
       </div>
-      {can('catalog.write') && pathname !== CREATE && (
+      {can(PERMISSION.CATALOG_WRITE) && pathname !== CREATE && (
         <ButtonLink
           href={CREATE}
-          size="small"
+          size={BUTTON_SIZE.SMALL}
           aria-label="Create event"
           className="!px-3.5 lg:-mr-5"
         >

@@ -1,8 +1,8 @@
-import type { EventCategory } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
+import type { EventCategory } from '../constants/event.ts';
+import { type ListingPart, SHELF_MISS, type ShelfName } from '../constants/explore.ts';
 import type { Language } from '../constants/languages.ts';
 import type { AskedSetting } from '../constants/visit.ts';
-import type { ListingPoint } from '../helpers/listing-check.ts';
 import type { Picture } from './media.ts';
 import type { ListedEvent } from './store.ts';
 
@@ -67,24 +67,14 @@ export interface Shelves {
   now: Date;
 }
 
-/** The shelves of a city. Nothing reaches "picked" by itself. */
-export type ShelfName = 'weekend' | 'picked' | 'fresh';
-
-/** What a shelf asks of an event where there is enough to choose from. */
-export type ListingPart = Extract<ListingPoint, 'poster' | 'about' | 'address'>;
-
 /** Why an event is not on a shelf that it fits. */
 export type ShelfMiss =
-  /** Its city has too few for any shelf. */
-  | { why: 'few_events'; events: number }
-  | { why: 'sold_out' }
-  | { why: 'missing'; parts: ListingPart[] }
-  /** One organizer has two places at most, and these have them. */
-  | { why: 'yours'; events: { id: string; name: string }[] }
-  /** So many that start earlier. */
-  | { why: 'full'; events: number }
-  /** Too few would stand on it, so it is not there. */
-  | { why: 'short' };
+  | { why: typeof SHELF_MISS.FEW_EVENTS; events: number }
+  | { why: typeof SHELF_MISS.SOLD_OUT }
+  | { why: typeof SHELF_MISS.MISSING; parts: ListingPart[] }
+  | { why: typeof SHELF_MISS.YOURS; events: { id: string; name: string }[] }
+  | { why: typeof SHELF_MISS.FULL; events: number }
+  | { why: typeof SHELF_MISS.SHORT };
 
 export interface ShelfPlace {
   shelf: ShelfName;

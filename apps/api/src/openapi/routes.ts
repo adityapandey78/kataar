@@ -1,12 +1,12 @@
 import { EventsController } from '@/modules/catalog/controllers/events.controller.js';
 import { VenuesController } from '@/modules/catalog/controllers/venues.controller.js';
 import { CheckoutController } from '@/modules/checkout/controllers/checkout.controller.js';
+import { GreetingsController } from '@/modules/greetings/controllers/greetings.controller.js';
 import { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import {
   HoldsController,
   SoldHoldsController,
 } from '@/modules/inventory/controllers/holds.controller.js';
-import { GreetingsController } from '@/modules/greetings/controllers/greetings.controller.js';
 import { PicturesController } from '@/modules/media/controllers/pictures.controller.js';
 import { VideosController } from '@/modules/media/controllers/videos.controller.js';
 import { PayoutsController } from '@/modules/payouts/controllers/payouts.controller.js';

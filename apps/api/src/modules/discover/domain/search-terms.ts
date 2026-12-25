@@ -5,6 +5,7 @@ import {
   citiesStarting,
   distance,
   EVENT_CATEGORIES,
+  EVENT_CATEGORY,
   EVENT_TYPES,
   type EventCategory,
   type EventType,
@@ -57,19 +58,31 @@ const SMALL_WORDS = new Set([
 
 /** What people call a category, without the plural. */
 const CATEGORY_WORDS: Readonly<Record<EventCategory, string[]>> = {
-  music: ['music', 'concert', 'live', 'gig'],
-  nightlife: ['nightlife', 'party', 'partie', 'clubbing'],
-  comedy: ['comedy', 'comedian', 'funny'],
-  theatre: ['theatre', 'theater', 'drama', 'natak'],
-  dance: ['dance', 'dancing', 'nritya'],
-  sports: ['sport', 'game'],
-  outdoors: ['outdoor', 'adventure', 'nature', 'outing'],
-  festival: ['festival', 'fest', 'utsav', 'mela'],
-  workshop: ['workshop', 'class', 'course'],
-  food: ['food', 'dinner', 'lunch', 'brunch'],
-  talk: ['talk', 'speech'],
-  exhibition: ['exhibition', 'expo', 'gallery', 'museum'],
-  other: [],
+  [EVENT_CATEGORY.MUSIC]: ['music', 'concert', 'live', 'gig'],
+  [EVENT_CATEGORY.NIGHTLIFE]: ['nightlife', 'party', 'partie', 'clubbing'],
+  [EVENT_CATEGORY.COMEDY]: ['comedy', 'comedian', 'funny'],
+  [EVENT_CATEGORY.THEATRE]: ['theatre', 'theater', 'drama', 'natak'],
+  [EVENT_CATEGORY.DANCE]: ['dance', 'dancing', 'nritya'],
+  [EVENT_CATEGORY.SPORTS]: ['sport', 'game'],
+  [EVENT_CATEGORY.OUTDOORS]: ['outdoor', 'adventure', 'nature', 'outing'],
+  [EVENT_CATEGORY.FESTIVAL]: ['festival', 'fest', 'utsav', 'mela'],
+  [EVENT_CATEGORY.WORKSHOP]: ['workshop', 'class', 'course'],
+  [EVENT_CATEGORY.FOOD]: ['food', 'dinner', 'lunch', 'brunch'],
+  [EVENT_CATEGORY.TALK]: ['talk', 'speech'],
+  [EVENT_CATEGORY.EXHIBITION]: ['exhibition', 'expo', 'gallery', 'museum'],
+  [EVENT_CATEGORY.OTHER]: [],
+};
+
+/** Names are compared by how their words begin, so "trek" finds "Treks" as well, but "treks" would not find "Trek". */
+export const singular = (word: string): string => {
+  if (/^[a-z]+(?:ss|sh|ch|x)es$/.test(word)) {
+    return word.slice(0, -2);
+  }
+  return /^[a-z]{2,}[^s]s$/.test(word) ? word.slice(0, -1) : word;
+};
+
+const joined = (words: string[]): string => {
+  return words.map(singular).join('');
 };
 
 const SPLIT_NAMES = /, | and | or /;
@@ -194,16 +207,4 @@ export const kindsLike = (words: string[]): Kind[] => {
     .filter(({ far }) => far < Infinity)
     .toSorted((a, b) => a.far - b.far)
     .map(({ kind }) => kind);
-};
-
-const joined = (words: string[]): string => {
-  return words.map(singular).join('');
-};
-
-/** Names are compared by how their words begin, so "trek" finds "Treks" as well, but "treks" would not find "Trek". */
-export const singular = (word: string): string => {
-  if (/^[a-z]+(?:ss|sh|ch|x)es$/.test(word)) {
-    return word.slice(0, -2);
-  }
-  return /^[a-z]{2,}[^s]s$/.test(word) ? word.slice(0, -1) : word;
 };

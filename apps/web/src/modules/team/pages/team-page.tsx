@@ -1,5 +1,5 @@
 'use client';
-import { ORG_ROLES } from '@kataar/shared';
+import { ORG_ROLE, ORG_ROLES, PERMISSION } from '@kataar/shared';
 import { Mail, Trash } from '@/common/components/icons';
 import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
@@ -8,6 +8,7 @@ import { PageTitle } from '@/common/components/page-title';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
 import type { Says } from '@/common/helpers/operation';
 import { formatWhen } from '@/common/helpers/when';
@@ -35,7 +36,7 @@ import {
 
 export const TeamPage = () => {
   const { can } = useAccount();
-  if (!can('team.manage')) {
+  if (!can(PERMISSION.TEAM_MANAGE)) {
     return <NoAccess to="the team" />;
   }
   return <ManageTeam />;
@@ -60,7 +61,9 @@ const ManageTeam = () => {
       roleSays(given, () => undoRole(given, account).finally(reload)),
     );
   // Only an owner decides who else is one; the API holds to the same rule.
-  const choices = ORG_ROLES.filter((role) => role !== 'owner' || active.role === 'owner');
+  const choices = ORG_ROLES.filter(
+    (role) => role !== ORG_ROLE.OWNER || active.role === ORG_ROLE.OWNER,
+  );
   const { members, invitations } = team ?? { members: [], invitations: [] };
 
   return (
@@ -68,7 +71,7 @@ const ManageTeam = () => {
       <PageTitle>Team</PageTitle>
       <div className="grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid gap-14">
-          {error && <Notice tone="failed">{error}</Notice>}
+          {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
           <Panel title="People" aside={team && members.length}>
             {(loadError || !team) && (
               <Waiting what="your team" error={loadError} onRetry={reload} lead>

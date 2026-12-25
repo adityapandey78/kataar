@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { EVENT_STATUS } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { movesSince } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
@@ -25,7 +26,7 @@ export const besideIn = async (
       and(
         eq(events.seriesId, seriesId),
         ne(events.id, id),
-        ne(events.status, 'draft'),
+        ne(events.status, EVENT_STATUS.DRAFT),
         isNull(events.cancelledAt),
       ),
     );

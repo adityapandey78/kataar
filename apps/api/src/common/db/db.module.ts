@@ -1,10 +1,10 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolConfig } from 'pg';
-import { ENV, type Env } from '@/config/env.js';
 import { DB, PG_POOL, PUBLIC_DB, PUBLIC_POOL, REPORT_DB, REPORT_POOL } from '@/common/db/db.js';
 import * as schema from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { ENV, type Env } from '@/config/env.js';
 
 /** Browsing gets a few connections of its own and little time, so however many people browse, holds and checkouts keep theirs. */
 const PUBLIC_LIMITS = { max: 4, connectionTimeoutMillis: 2_000, statement_timeout: 2_000 };

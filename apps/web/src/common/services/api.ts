@@ -1,10 +1,10 @@
+import { HTTP_METHOD, type HttpMethod } from '@kataar/shared';
+
 /** Works in the browser and while rendering on the server; layout.tsx hands the server's value to the browser. */
 export const apiUrl =
   (typeof document === 'undefined'
     ? process.env.API_URL
     : document.documentElement.dataset.apiUrl) ?? 'http://localhost:4100';
-
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** An error the API answered with. `code` is stable; `message` is written for people. */
 export class ApiError extends Error {
@@ -49,7 +49,7 @@ export const fetchInTime = (
   url: string | URL | Request,
   init: RequestInit = {},
 ): Promise<Response> => {
-  if (init.method !== 'GET') {
+  if (init.method !== HTTP_METHOD.GET) {
     return fetch(url, init);
   }
   const late = AbortSignal.timeout(GIVE_UP_MS);
@@ -58,7 +58,7 @@ export const fetchInTime = (
 
 /** Calls the API as whoever is signed in. */
 export const api = <T>(
-  method: Method,
+  method: HttpMethod,
   path: string,
   body?: object,
   headers: Record<string, string> = {},
@@ -70,7 +70,7 @@ export const request = async <T>(
   init: Omit<RequestInit, 'body'>,
   body?: object,
 ): Promise<T> => {
-  const changing = init.method !== 'GET';
+  const changing = init.method !== HTTP_METHOD.GET;
   const response = await fetchInTime(url, {
     ...init,
     ...(body && {
@@ -142,7 +142,8 @@ export const orNull = async <T>(answer: Promise<T>): Promise<T | null> => {
 };
 
 /** Changes something through the API's sign-in, account and team routes. */
-export const authPost = (path: string, body: object = {}) => api('POST', `/v1/auth${path}`, body);
+export const authPost = (path: string, body: object = {}) =>
+  api(HTTP_METHOD.POST, `/v1/auth${path}`, body);
 
 export const UNREACHABLE = 'We could not reach Kataar. Check your connection and try again.';
 

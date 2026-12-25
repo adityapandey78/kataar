@@ -1,4 +1,4 @@
-import type { OrgRole } from '@kataar/shared';
+import { AUTH_ERROR, HTTP_METHOD, type OrgRole } from '@kataar/shared';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { api, authPost, isRefusal } from '@/common/services/api';
 import { authClient, orThrow } from '@/common/services/auth-client';
@@ -22,13 +22,13 @@ export interface Invitation {
   organizationName: string;
   inviterEmail: string;
 }
-const FOR_SOMEBODY_ELSE = 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION';
+const FOR_SOMEBODY_ELSE = AUTH_ERROR.INVITED_SOMEBODY_ELSE;
 /** Some answers are final: it is for somebody else, or over. What only failed to load is asked for again. */
 export const invitationQuestion = (person: string, id: string) => ({
   key: [{ person }, 'invitation', id],
   ask: () =>
     api<Invitation>(
-      'GET',
+      HTTP_METHOD.GET,
       `/v1/auth/organization/get-invitation?id=${encodeURIComponent(id)}`,
     ).then(
       (invitation) => ({ invitation }),

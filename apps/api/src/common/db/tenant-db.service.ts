@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
-import { ConflictError, UnavailableError } from '@/common/errors/domain-error.js';
+import { BUSY_ERROR } from '@kataar/shared';
 import { DB, PUBLIC_DB, REPORT_DB, type Db, type Tx } from '@/common/db/db.js';
+import { ConflictError, UnavailableError } from '@/common/errors/domain-error.js';
 
 /** Postgres codes for "this transaction lost a race and was rolled back": deadlock, serialization failure, lock timeout. */
 const LOST_RACE_CODES = new Set(['40P01', '40001', '55P03']);
@@ -12,13 +13,14 @@ export const isLostRace = (error: unknown) =>
   someCause(error, (cause) => 'code' in cause && LOST_RACE_CODES.has(String(cause.code)));
 
 const STATEMENT_TIMEOUT = '57014';
-/** No connection became free in time (the driver gives this one no code), or a query took too long. */
+/** The driver gives this one no code. */
+const NO_FREE_CONNECTION = 'timeout exceeded when trying to connect';
+/** No connection became free in time, or a query took too long. */
 const isCrowded = (error: unknown) =>
   someCause(
     error,
     (cause) =>
-      ('code' in cause && cause.code === STATEMENT_TIMEOUT) ||
-      cause.message === 'timeout exceeded when trying to connect',
+      ('code' in cause && cause.code === STATEMENT_TIMEOUT) || cause.message === NO_FREE_CONNECTION,
   );
 
 const someCause = (error: unknown, fits: (cause: Error) => boolean): boolean => {
@@ -60,7 +62,7 @@ export class TenantDb {
     } catch (error) {
       if (isLostRace(error)) {
         throw new ConflictError(
-          'busy.retry',
+          BUSY_ERROR.RETRY,
           'Nothing was changed, because somebody else was changing it at the same moment. Try again.',
         );
       }
@@ -75,7 +77,7 @@ export class TenantDb {
     } catch (error) {
       if (isCrowded(error)) {
         throw new UnavailableError(
-          'busy.reports',
+          BUSY_ERROR.REPORTS,
           'Too many reports are being made at once. Try again in a moment.',
         );
       }
@@ -131,7 +133,7 @@ export class TenantDb {
     } catch (error) {
       if (isCrowded(error)) {
         throw new UnavailableError(
-          'busy.too_many',
+          BUSY_ERROR.TOO_MANY,
           'Kataar is very busy right now. Try again in a few seconds.',
         );
       }

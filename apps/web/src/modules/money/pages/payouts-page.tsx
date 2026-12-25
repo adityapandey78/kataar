@@ -1,7 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { mayLeave, MIN_PAYOUT_MINOR, PAYOUT_CURRENCY, PAYOUT_DELAY_DAYS } from '@kataar/shared';
+import {
+  mayLeave,
+  MIN_PAYOUT_MINOR,
+  PAYOUT_ACCOUNT_STATUS,
+  PAYOUT_CURRENCY,
+  PAYOUT_DELAY_DAYS,
+  PERMISSION,
+} from '@kataar/shared';
 import { Amount } from '@/common/components/amount';
 import { ButtonLink } from '@/common/components/button';
 import { Help } from '@/common/components/controls';
@@ -15,12 +22,15 @@ import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/pan
 import { Strokes } from '@/common/components/strokes';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { EMPTY_REASON, NOTICE_TONE } from '@/common/constants/looks';
+import { SIGN } from '@/common/constants/moods';
 import { formatMoney } from '@/common/helpers/format';
 import { payoutDay } from '@/common/helpers/payout-day';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
 import { PayoutRows } from '@/modules/money/components/payout-rows';
+import { ACCOUNT_SAVED } from '@/modules/money/constants/saved';
 import { isCooling, outlook } from '@/modules/money/helpers/outlook';
 import { accountRefused, noAccountYet, savedWords } from '@/modules/money/helpers/says';
 import { type Account, payoutsQuestion, type Payouts } from '@/modules/money/services/payouts-api';
@@ -30,11 +40,11 @@ const ACCOUNT_PAGE = '/dashboard/money/payouts/account';
 const COLUMNS = 'grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-2';
 
 export const PayoutsPage = () => {
-  return useAccount().can('payout.read') ? <Overview /> : <NoAccess to="payouts" />;
+  return useAccount().can(PERMISSION.PAYOUT_READ) ? <Overview /> : <NoAccess to="payouts" />;
 };
 
 const Overview = () => {
-  const mayManage = useAccount().can('payout_account.manage');
+  const mayManage = useAccount().can(PERMISSION.PAYOUT_ACCOUNT_MANAGE);
   const { data, error, reload } = useAnswer(payoutsQuestion);
   return (
     <Page showId={data?.upcoming[0]?.event.id}>
@@ -97,9 +107,9 @@ const Saved = ({ account, now }: { account: Account | null; now: string }) => {
   if (!account || !saved || !isCooling(account, now)) {
     return null;
   }
-  const { title, text } = savedWords(account, saved === 'new');
+  const { title, text } = savedWords(account, saved === ACCOUNT_SAVED.NEW);
   return (
-    <Notice title={title} mark="money">
+    <Notice title={title} mark={SIGN.MONEY}>
       {text}
     </Notice>
   );
@@ -117,18 +127,18 @@ const NeedsYou = ({
   if (!account) {
     return (
       <Notice
-        tone="careful"
+        tone={NOTICE_TONE.CAREFUL}
         {...noAccountYet(amountMinor, active.name, mayManage)}
         action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Set up payouts</ButtonLink>}
       />
     );
   }
-  if (account.status !== 'needs_attention') {
+  if (account.status !== PAYOUT_ACCOUNT_STATUS.NEEDS_ATTENTION) {
     return null;
   }
   return (
     <Notice
-      tone="failed"
+      tone={NOTICE_TONE.FAILED}
       {...accountRefused(amountMinor, active.name, mayManage)}
       action={mayManage && <ButtonLink href={ACCOUNT_PAGE}>Check details</ButtonLink>}
     />
@@ -138,7 +148,7 @@ const NeedsYou = ({
 const NotPaidYet = ({ view }: { view: Payouts }) => {
   if (view.upcoming.length === 0 && view.payouts.length === 0) {
     return (
-      <Empty line="none" title="Nothing to pay out yet">
+      <Empty line={EMPTY_REASON.NOTHING_YET} title="Nothing to pay out yet">
         It adds up here from the first paid ticket.
       </Empty>
     );
@@ -214,10 +224,10 @@ const Elsewhere = ({ amounts }: { amounts: Payouts['elsewhere'] }) => {
 };
 
 const ACCOUNT_STATE: Readonly<Record<Account['status'], string>> = {
-  checking:
+  [PAYOUT_ACCOUNT_STATUS.CHECKING]:
     'Razorpay is checking these details. We ask once a day, and cannot say how long it takes.',
-  active: 'Ready for payouts',
-  needs_attention: 'Needs correct details',
+  [PAYOUT_ACCOUNT_STATUS.ACTIVE]: 'Ready for payouts',
+  [PAYOUT_ACCOUNT_STATUS.NEEDS_ATTENTION]: 'Needs correct details',
 };
 
 const BankAccount = ({

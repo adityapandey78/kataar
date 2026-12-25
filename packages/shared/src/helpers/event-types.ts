@@ -1,10 +1,10 @@
-import type { EventCategory } from '../constants/event.ts';
 import {
   EVENT_TYPES,
   type EventType,
   SECOND_CATEGORY,
   TYPES_BY_CATEGORY,
 } from '../constants/event-types.ts';
+import type { EventCategory } from '../constants/event.ts';
 
 const CATEGORY_OF = new Map(
   Object.entries(TYPES_BY_CATEGORY).flatMap(([category, types]) =>

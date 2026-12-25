@@ -1,4 +1,4 @@
-import type { AvailabilityState } from '@kataar/shared';
+import { type AvailabilityState, SECTION_KIND } from '@kataar/shared';
 import { countFree } from '@/common/helpers/availability';
 import type { EventSection, SeatMapRow } from '@/common/types/event';
 import type { SectionAvailability } from '@/modules/event/types';
@@ -20,7 +20,7 @@ export const placesLeft = (
   if (!availability) {
     return { left: null, coming: live !== false };
   }
-  if (kind === 'general_admission') {
+  if (kind === SECTION_KIND.GENERAL_ADMISSION) {
     return { left: availability.places[id] ?? null, coming: false };
   }
   if (!rows) {

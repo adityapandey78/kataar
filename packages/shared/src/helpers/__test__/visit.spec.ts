@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EventCategory } from '../../constants/event.ts';
 import type { EventType } from '../../constants/event-types.ts';
+import type { EventCategory } from '../../constants/event.ts';
 import { categoryOfType } from '../event-types.ts';
 import {
   isForChildren,

@@ -1,6 +1,6 @@
 import { RequestMethod } from '@nestjs/common';
 import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
-import { WEBHOOK_RETRY_DAYS } from '@kataar/shared';
+import { HTTP_METHOD, WEBHOOK_RETRY_DAYS } from '@kataar/shared';
 import { ID, type Route, ROUTES } from '@/openapi/routes.js';
 import { csv, namedSchemas, nothing } from '@/openapi/schema.js';
 import { problem, webhookMessage } from '@/openapi/schemas.js';
@@ -63,10 +63,10 @@ const operation = (route: Route) => {
     required: true,
     schema: ID,
   }));
-  const changes = method !== 'GET';
+  const changes = method !== HTTP_METHOD.GET;
   const status =
     metadata<number | undefined>(HTTP_CODE_METADATA, handlerOf(route.controller, route.handler)) ??
-    (method === 'POST' ? 201 : 200);
+    (method === HTTP_METHOD.POST ? 201 : 200);
   const answer = {
     description: route.summary,
     ...(route.answer !== nothing && {

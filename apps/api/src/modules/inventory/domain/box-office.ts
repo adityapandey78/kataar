@@ -1,4 +1,4 @@
-import type { PaidBy } from '@kataar/shared';
+import { ORDER_ERROR, PAID_BY, type PaidBy } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
 
 /** What the organizer took for places held at this price. A present costs nothing, and what costs nothing was not paid in cash. */
@@ -9,8 +9,8 @@ export const takenFor = (
   if (paidBy === null) {
     return { totalMinor: heldMinor, paidBy };
   }
-  return paidBy === 'free' || heldMinor === 0
-    ? { totalMinor: 0, paidBy: 'free' }
+  return paidBy === PAID_BY.FREE || heldMinor === 0
+    ? { totalMinor: 0, paidBy: PAID_BY.FREE }
     : { totalMinor: heldMinor, paidBy };
 };
 
@@ -18,7 +18,7 @@ export const takenFor = (
 export const assertNotPaidThroughKataar = ({ checkoutId }: { checkoutId: string | null }): void => {
   if (checkoutId !== null) {
     throw new ConflictError(
-      'order.paid_through_kataar',
+      ORDER_ERROR.PAID_THROUGH_KATAAR,
       'This order was paid through Kataar. Refund it instead.',
     );
   }

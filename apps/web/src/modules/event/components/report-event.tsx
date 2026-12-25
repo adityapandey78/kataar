@@ -4,6 +4,7 @@ import { MAX_REPORT_DETAILS, REPORT_REASONS, type ReportReason } from '@kataar/s
 import { Button } from '@/common/components/button';
 import { Beneath, Field, TextArea } from '@/common/components/field';
 import { TextButton } from '@/common/components/text-button';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { useAction } from '@/common/hooks/use-action';
 import { type Report, REASONS, whyNotSent } from '@/modules/event/helpers/report';
 
@@ -163,7 +164,7 @@ export const ReportEvent = ({ onSend }: { onSend(report: Report): Promise<unknow
                 </p>
               )}
               <div className="ask-answers">
-                <Button type="button" tone="quiet" disabled={busy} onClick={close}>
+                <Button type="button" tone={BUTTON_TONE.QUIET} disabled={busy} onClick={close}>
                   Cancel
                 </Button>
                 <Button type="submit" busy={busy}>

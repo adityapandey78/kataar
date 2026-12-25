@@ -1,9 +1,9 @@
-import type { Picture } from '@kataar/shared';
 import type { ReactNode } from 'react';
+import type { Picture } from '@kataar/shared';
 import { Digits } from '@/common/components/digits';
+import { BlankHeadline } from '@/common/components/headline';
 import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { BlankPoster, Poster } from '@/common/components/poster';
-import { BlankHeadline } from '@/common/components/headline';
 import { Strokes } from '@/common/components/strokes';
 import { formatCount } from '@/common/helpers/format';
 import type { Show } from '@/common/services/sales';

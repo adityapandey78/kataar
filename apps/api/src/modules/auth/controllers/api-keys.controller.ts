@@ -1,4 +1,3 @@
-import { fromNodeHeaders } from 'better-auth/node';
 import {
   Body,
   Controller,
@@ -10,6 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { fromNodeHeaders } from 'better-auth/node';
 import type { ApiKeyList, NewApiKey } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import { IdempotencyExempt } from '@/common/idempotency/idempotency-exempt.decorator.js';

@@ -1,7 +1,10 @@
 'use client';
-
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- rows are flex boxes that skip painting off screen, which table elements cannot be */
 
+import { SEAT_LETTER, type SeatLetter } from '@/modules/event/constants/seats';
+import { BUTTON_SIZE } from '@/common/constants/looks';
+import { SOUND } from '@/common/constants/sounds';
 import {
   memo,
   useEffect,
@@ -57,7 +60,7 @@ export const SeatGrid = ({ rows, section, name, full, onToggle }: Props) => {
       return onToggle(index);
     }
     if (isFree(index)) {
-      play('limit');
+      play(SOUND.LIMIT);
     }
   };
 
@@ -72,7 +75,7 @@ export const SeatGrid = ({ rows, section, name, full, onToggle }: Props) => {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === KEYBOARD_KEY.ENTER || event.key === KEYBOARD_KEY.SPACE) {
       event.preventDefault();
       toggle(active);
       return;
@@ -100,7 +103,7 @@ export const SeatGrid = ({ rows, section, name, full, onToggle }: Props) => {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 pb-4 lg:px-10">
         <Legend />
-        <Button size="small" onClick={showFreeSeat}>
+        <Button size={BUTTON_SIZE.SMALL} onClick={showFreeSeat}>
           <Seat />
           Find a free seat
         </Button>
@@ -141,11 +144,11 @@ export const SeatGrid = ({ rows, section, name, full, onToggle }: Props) => {
 };
 
 /** One letter per seat, so an unchanged row compares equal and is not rendered again when a live update lands. */
-const stateOf = (section: Props['section'], index: number): 's' | 'f' | 't' => {
+const stateOf = (section: Props['section'], index: number): SeatLetter => {
   if (section.isSelected(index)) {
-    return 's';
+    return SEAT_LETTER.SELECTED;
   }
-  return section.isFree(index) ? 'f' : 't';
+  return section.isFree(index) ? SEAT_LETTER.FREE : SEAT_LETTER.TAKEN;
 };
 
 const SeatRow = ({

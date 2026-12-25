@@ -1,4 +1,4 @@
-import { startOfIndiaDay } from '@kataar/shared';
+import { REPORT_ERROR, startOfIndiaDay } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 
 /** A whole leap year, both ends included. */
@@ -11,7 +11,7 @@ export interface Period {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const invalid = (message: string) => new DomainError('report.period_invalid', message);
+const invalid = (message: string) => new DomainError(REPORT_ERROR.PERIOD_INVALID, message);
 
 const startOf = (day: string): number => {
   const start = startOfIndiaDay(day).getTime();

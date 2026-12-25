@@ -1,4 +1,10 @@
-import { cityNamed, citiesStarting, EVENT_CATEGORIES, type EventCategory } from '@kataar/shared';
+import {
+  citiesStarting,
+  cityNamed,
+  EVENT_CATEGORIES,
+  EVENT_CATEGORY,
+  type EventCategory,
+} from '@kataar/shared';
 import { Whole } from '@/common/components/icons';
 import { CATEGORIES } from '@/common/constants/categories';
 import { plural } from '@/common/helpers/format';
@@ -17,7 +23,7 @@ export const categoryChoices = (counts: Counts | null, chosen: EventCategory | n
   return [
     { value: ANY, label: 'All events', Icon: Whole },
     ...listed
-      .filter((category) => category !== 'other' || chosen === 'other')
+      .filter((category) => category !== EVENT_CATEGORY.OTHER || chosen === EVENT_CATEGORY.OTHER)
       .map((category) => ({
         value: category,
         label: CATEGORIES[category].many,
@@ -42,7 +48,7 @@ export const ofCategory = (filters: Filters, choice: string): Filters => ({
   ...filters,
   type: null,
   category: (choice || null) as EventCategory | null,
-  ...(choice === 'outdoors' ? { language: null } : { level: null }),
+  ...(choice === EVENT_CATEGORY.OUTDOORS ? { language: null } : { level: null }),
 });
 
 const eventsOf = (events: number | undefined) => (events ? plural(events, 'event') : NOTHING);

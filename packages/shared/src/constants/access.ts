@@ -1,44 +1,53 @@
+import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
 /** What someone may do in an organization. A person has exactly one role in each. */
-export const ORG_ROLES = [
-  'owner',
-  'admin',
-  'event_manager',
-  'finance',
-  'support',
-  'gate_staff',
-] as const;
-export type OrgRole = (typeof ORG_ROLES)[number];
+export const ORG_ROLE = {
+  OWNER: 'owner',
+  ADMIN: 'admin',
+  EVENT_MANAGER: 'event_manager',
+  FINANCE: 'finance',
+  SUPPORT: 'support',
+  GATE_STAFF: 'gate_staff',
+} as const;
+export type OrgRole = ValueOf<typeof ORG_ROLE>;
+export const ORG_ROLES = valuesOf(ORG_ROLE);
 
 /** Every action the API refuses to some members. Reading venues and events is open to the whole team. */
-export const PERMISSIONS = [
+export const PERMISSION = {
   // The organization's name.
-  'organization.update',
+  ORGANIZATION_UPDATE: 'organization.update',
   // Invite, remove, change roles, and see who is on the team.
-  'team.manage',
-  'api_key.manage',
+  TEAM_MANAGE: 'team.manage',
+  API_KEY_MANAGE: 'api_key.manage',
   // Which addresses hear about bookings.
-  'webhook.manage',
-  'audit.read',
+  WEBHOOK_MANAGE: 'webhook.manage',
+  AUDIT_READ: 'audit.read',
   // Venues, events and prices.
-  'catalog.write',
+  CATALOG_WRITE: 'catalog.write',
   // Hold seats and take payment for a buyer.
-  'sale.operate',
+  SALE_OPERATE: 'sale.operate',
   // Any buyer's holds and checkouts.
-  'order.read',
-  'order.refund',
-  'payout.read',
+  ORDER_READ: 'order.read',
+  ORDER_REFUND: 'order.refund',
+  PAYOUT_READ: 'payout.read',
   // Which bank account the money goes to.
-  'payout_account.manage',
-] as const;
-export type Permission = (typeof PERMISSIONS)[number];
+  PAYOUT_ACCOUNT_MANAGE: 'payout_account.manage',
+} as const;
+export type Permission = ValueOf<typeof PERMISSION>;
+export const PERMISSIONS = valuesOf(PERMISSION);
 
 /** The one place that says which role may do what. The API enforces it; screens hide what it refuses. */
 export const ROLE_PERMISSIONS: Readonly<Record<OrgRole, readonly Permission[]>> = {
-  owner: PERMISSIONS,
+  [ORG_ROLE.OWNER]: PERMISSIONS,
   // The same, except that only an owner makes or removes owners, and says where the money goes.
-  admin: PERMISSIONS.filter((permission) => permission !== 'payout_account.manage'),
-  event_manager: ['catalog.write', 'sale.operate', 'order.read'],
-  finance: ['order.read', 'order.refund', 'payout.read'],
-  support: ['order.read', 'order.refund'],
-  gate_staff: [],
+  [ORG_ROLE.ADMIN]: PERMISSIONS.filter(
+    (permission) => permission !== PERMISSION.PAYOUT_ACCOUNT_MANAGE,
+  ),
+  [ORG_ROLE.EVENT_MANAGER]: [
+    PERMISSION.CATALOG_WRITE,
+    PERMISSION.SALE_OPERATE,
+    PERMISSION.ORDER_READ,
+  ],
+  [ORG_ROLE.FINANCE]: [PERMISSION.ORDER_READ, PERMISSION.ORDER_REFUND, PERMISSION.PAYOUT_READ],
+  [ORG_ROLE.SUPPORT]: [PERMISSION.ORDER_READ, PERMISSION.ORDER_REFUND],
+  [ORG_ROLE.GATE_STAFF]: [],
 };

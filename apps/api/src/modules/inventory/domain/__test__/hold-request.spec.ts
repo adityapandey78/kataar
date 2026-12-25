@@ -1,12 +1,12 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { errorCode, type Outcome, outcomeOf } from '@test/unit/domain-error.js';
 import {
   type HoldRequestInput,
   type NormalizedHoldRequest,
   normalizeHoldRequest,
   quantitiesBySection,
 } from '@/modules/inventory/domain/hold-request.js';
+import { errorCode, type Outcome, outcomeOf } from '@test/unit/domain-error.js';
 
 const limits = { maxTicketsPerHold: 10 };
 

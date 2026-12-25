@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import { MEDIA_KIND } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { eventPeople, events } from '@/common/db/schema/index.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
@@ -16,7 +17,7 @@ export class PictureChecker {
 
   run(signal: AbortSignal): Promise<void> {
     return this.files.run(signal, {
-      kind: 'picture',
+      kind: MEDIA_KIND.PICTURE,
       leaseMs: 5 * 60 * 1000,
       check: (id, folder) => this.check(id, folder),
       isUsed,

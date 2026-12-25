@@ -1,10 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
-import {
-  callRazorpay,
-  type RazorpayCredentials,
-  unixSeconds,
-} from '@/modules/payments/providers/razorpay-api.js';
+import { HTTP_METHOD, PAYMENT_PROVIDER, REFUND_STATUS } from '@kataar/shared';
+import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
+import { RAZORPAY_EVENT, RAZORPAY_STATUS } from '@/modules/payments/constants/razorpay.js';
 import {
   type CapturedPaymentPage,
   type CreatePaymentRequest,
@@ -22,6 +20,11 @@ import {
   type WebhookHeaders,
   webhookJson,
 } from '@/modules/payments/providers/payment-provider.js';
+import {
+  callRazorpay,
+  type RazorpayCredentials,
+  unixSeconds,
+} from '@/modules/payments/providers/razorpay-api.js';
 
 export interface RazorpayConfig extends RazorpayCredentials {
   webhookSecret: string;
@@ -76,9 +79,9 @@ export class RazorpayProvider implements PaymentProvider {
     // Razorpay has no idempotency key for orders: a retried create may leave an unused order behind, which
     // expires on its own and moves no money.
     const created = readResponse(
-      'razorpay',
+      PAYMENT_PROVIDER.RAZORPAY,
       order,
-      await this.call('POST', '/v1/orders', {
+      await this.call(HTTP_METHOD.POST, '/v1/orders', {
         amount: request.amountMinor,
         currency: request.currency,
         receipt: request.checkoutId,
@@ -95,16 +98,16 @@ export class RazorpayProvider implements PaymentProvider {
     // No idempotency key for refunds either, so look for this refund before creating it: a retry finds the first.
     const paymentPath = `/v1/payments/${encodeURIComponent(request.providerPaymentId)}`;
     const existing = readResponse(
-      'razorpay',
+      PAYMENT_PROVIDER.RAZORPAY,
       refundList,
-      await this.call('GET', `${paymentPath}/refunds?count=100`),
+      await this.call(HTTP_METHOD.GET, `${paymentPath}/refunds?count=100`),
     ).items.find((item) => ourRefundRef(item.notes) === request.refundRef);
     const result =
       existing ??
       readResponse(
-        'razorpay',
+        PAYMENT_PROVIDER.RAZORPAY,
         refund,
-        await this.call('POST', `${paymentPath}/refund`, {
+        await this.call(HTTP_METHOD.POST, `${paymentPath}/refund`, {
           amount: request.amountMinor,
           speed: 'normal',
           receipt: request.refundRef,
@@ -113,17 +116,17 @@ export class RazorpayProvider implements PaymentProvider {
       );
 
     switch (result.status) {
-      case 'processed':
-        return { providerRefundId: result.id, status: 'succeeded' };
-      case 'failed':
+      case RAZORPAY_STATUS.PROCESSED:
+        return { providerRefundId: result.id, status: REFUND_STATUS.SUCCEEDED };
+      case RAZORPAY_STATUS.FAILED:
         throw new PaymentProviderError(
-          'razorpay',
+          PAYMENT_PROVIDER.RAZORPAY,
           undefined,
           false,
           `Razorpay refund ${result.id} failed`,
         );
       default:
-        return { providerRefundId: result.id, status: 'pending' };
+        return { providerRefundId: result.id, status: REFUND_STATUS.PENDING };
     }
   }
 
@@ -140,13 +143,13 @@ export class RazorpayProvider implements PaymentProvider {
       skip: String(skip),
     });
     const page = readResponse(
-      'razorpay',
+      PAYMENT_PROVIDER.RAZORPAY,
       paymentList,
-      await this.call('GET', `/v1/payments?${query}`),
+      await this.call(HTTP_METHOD.GET, `/v1/payments?${query}`),
     ).items;
     return {
       payments: page.flatMap((payment) =>
-        payment.status === 'captured' && payment.order_id
+        payment.status === RAZORPAY_STATUS.CAPTURED && payment.order_id
           ? [
               {
                 providerOrderRef: payment.order_id,
@@ -177,34 +180,37 @@ export class RazorpayProvider implements PaymentProvider {
     const refundEntity = payload.refund?.entity;
 
     switch (event) {
-      case 'payment.captured':
+      case RAZORPAY_EVENT.PAYMENT_CAPTURED:
         if (!payment?.amount || !payment.currency) {
           throw new InvalidWebhookError('Captured payment without an amount');
         }
         return {
-          kind: 'payment_captured',
+          kind: PAYMENT_EVENT_KIND.PAYMENT_CAPTURED,
           providerOrderRef: payment.order_id,
           providerPaymentId: payment.id,
           amountMinor: payment.amount,
           currency: payment.currency,
         };
-      case 'payment.failed':
+      case RAZORPAY_EVENT.PAYMENT_FAILED:
         if (!payment) {
           throw new InvalidWebhookError('Failed payment without a payment');
         }
         return {
-          kind: 'payment_failed',
+          kind: PAYMENT_EVENT_KIND.PAYMENT_FAILED,
           providerOrderRef: payment.order_id,
           providerPaymentId: payment.id,
           reason: payment.error_description ?? 'Payment failed',
         };
-      case 'refund.processed':
-      case 'refund.failed':
+      case RAZORPAY_EVENT.REFUND_PROCESSED:
+      case RAZORPAY_EVENT.REFUND_FAILED:
         if (!refundEntity) {
           throw new InvalidWebhookError('Refund event without a refund');
         }
         return {
-          kind: event === 'refund.processed' ? 'refund_succeeded' : 'refund_failed',
+          kind:
+            event === RAZORPAY_EVENT.REFUND_PROCESSED
+              ? PAYMENT_EVENT_KIND.REFUND_SUCCEEDED
+              : PAYMENT_EVENT_KIND.REFUND_FAILED,
           providerPaymentId: refundEntity.payment_id,
           providerRefundId: refundEntity.id,
           refundRef: ourRefundRef(refundEntity.notes),
@@ -214,7 +220,11 @@ export class RazorpayProvider implements PaymentProvider {
     }
   }
 
-  private call(method: 'GET' | 'POST', path: string, body?: object): Promise<unknown> {
+  private call(
+    method: typeof HTTP_METHOD.GET | typeof HTTP_METHOD.POST,
+    path: string,
+    body?: object,
+  ): Promise<unknown> {
     return callRazorpay(this.config, method, path, body);
   }
 }

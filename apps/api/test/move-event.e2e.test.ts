@@ -869,7 +869,7 @@ describe('an event that is moved to another date (e2e)', () => {
       expect(await told(id)).toEqual([buyer.email]);
     });
 
-    it('does not ask for what nobody can change: one that is on sale goes on until sales end, and those behind it can still be changed', async () => {
+    it('does not ask for what nobody can change: one that is on sale goes on until sales end, and its end and those behind it can still be changed', async () => {
       const [endsAt, opensAt] = [inDays(15), inDays(3)];
       const { id } = (await club({}, 99_900, [early(endsAt)])).event;
       expect((await move(id, { startsAt: inDays(8) })).http).toBe(200);
@@ -881,7 +881,7 @@ describe('an event that is moved to another date (e2e)', () => {
       expect(await change(id, [early(endsAt), last({ opensAt: inDays(9) })])).toBe(
         'batch.after_sales',
       );
-      expect(await change(id, [early(inDays(7)), last()])).toBe('batch.already_open');
+      expect(await change(id, [early(inDays(7)), last()])).toBe(200);
     });
 
     it('counts one as open whose turn came because the one before it is sold out', async () => {

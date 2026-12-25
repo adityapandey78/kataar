@@ -2,7 +2,13 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Picture } from '@kataar/shared';
+import {
+  DATE_SCOPE,
+  EVENT_ERROR,
+  EXPLORE_STATE,
+  LISTING_POINT,
+  type Picture,
+} from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { People } from '@/common/components/icons';
@@ -10,6 +16,7 @@ import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { Poster } from '@/common/components/poster';
 import { ActionLink } from '@/common/components/text-button';
+import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { formatDateTime, formatDay, formatDayTime } from '@/common/helpers/format';
 import { announceDone, announceFailed, reasonFor } from '@/common/helpers/operation';
 import { useAccount } from '@/common/hooks/use-account';
@@ -22,30 +29,33 @@ import { PeopleFields } from '@/modules/shows/components/people-fields';
 import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
-import { VenueHint } from '@/modules/shows/components/visit-fields';
 import { VenueStep } from '@/modules/shows/components/venue-step';
+import { VenueHint } from '@/modules/shows/components/visit-fields';
+import { NEW_VENUE_FIELD, TIMES_SHAPE } from '@/modules/shows/constants/form';
+import { putOnSale } from '@/modules/shows/constants/put-on-sale';
+import { SAVE_OUTCOME } from '@/modules/shows/constants/save-outcome';
 import {
   errorsIn,
-  eventKindOf,
   type EventForm,
+  eventKindOf,
   isEmpty,
   only,
   openingOf,
   reachable,
   type Step,
+  STEP,
   STEPS,
   toBody,
   zoneOf,
 } from '@/modules/shows/helpers/event-form';
 import { endTimeOf, startOf } from '@/modules/shows/helpers/form-times';
-import { datesOf } from '@/modules/shows/helpers/series-form';
 import { cardOfForm } from '@/modules/shows/helpers/listing-card';
 import { listingOfForm } from '@/modules/shows/helpers/listing-check';
-import { typeLabel } from '@/modules/shows/helpers/type-choice';
-import { putOnSale } from '@/modules/shows/constants/put-on-sale';
-import { type PeopleForm, withPicture } from '@/modules/shows/helpers/people-form';
 import { type News, tell } from '@/modules/shows/helpers/news';
+import { type PeopleForm, withPicture } from '@/modules/shows/helpers/people-form';
 import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
+import { datesOf } from '@/modules/shows/helpers/series-form';
+import { typeLabel } from '@/modules/shows/helpers/type-choice';
 import {
   EMPTY_VENUE,
   toVenueBody,
@@ -57,7 +67,6 @@ import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { usePictureUpload, usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
 import { useVideoUpload } from '@/modules/shows/hooks/use-video-upload';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import type { StepProps } from '@/modules/shows/types';
 import {
   changeShow,
   createShow,
@@ -67,12 +76,13 @@ import {
   type Setup,
   type Venue,
 } from '@/modules/shows/services/shows-api';
+import type { StepProps } from '@/modules/shows/types';
 
 export const HEADINGS: Readonly<Record<Step, string>> = {
-  details: 'Your event',
-  venue: 'Where is it?',
-  tickets: 'What does it cost?',
-  review: 'Ready?',
+  [STEP.DETAILS]: 'Your event',
+  [STEP.VENUE]: 'Where is it?',
+  [STEP.TICKETS]: 'What does it cost?',
+  [STEP.REVIEW]: 'Ready?',
 };
 /** A pause in typing this long, and the drawing follows the name. */
 const REDRAW_MS = 600;
@@ -227,7 +237,7 @@ export const EventWizard = ({
   );
   const errorsOfVenue = only(
     venueErrors(venueForm),
-    (field) => left.has('new-venue') || left.has(`venue:${field}`),
+    (field) => left.has(NEW_VENUE_FIELD) || left.has(`venue:${field}`),
   );
 
   /** Says everything that is wrong, and goes to the first of it. */
@@ -249,14 +259,14 @@ export const EventWizard = ({
     if (isEmpty(errorsIn(step, form, venue, moment))) {
       return goTo(STEPS[at + 1]!);
     }
-    if (step === 'venue' && formOpen) {
-      flushSync(() => leaveField('new-venue'));
+    if (step === STEP.VENUE && formOpen) {
+      flushSync(() => leaveField(NEW_VENUE_FIELD));
     }
     showErrors(step);
   };
 
   // Its address is added in another tab, and is here as soon as they are back
-  const waitsForAddress = step === 'review' && venue?.address === null;
+  const waitsForAddress = step === STEP.REVIEW && venue?.address === null;
   useEffect(() => {
     if (!waitsForAddress) {
       return;
@@ -273,7 +283,7 @@ export const EventWizard = ({
 
   const saveVenue = async () => {
     if (!isEmpty(venueErrors(venueForm))) {
-      return showErrors('new-venue');
+      return showErrors(NEW_VENUE_FIELD);
     }
     await savingVenue.run(async () => {
       const saved = { ...(await createVenue(toVenueBody(venueForm))), hasMap: false };
@@ -288,7 +298,7 @@ export const EventWizard = ({
       setLeft(
         (fields) =>
           new Set(
-            [...fields].filter((field) => field !== 'new-venue' && !field.startsWith('venue:')),
+            [...fields].filter((field) => field !== NEW_VENUE_FIELD && !field.startsWith('venue:')),
           ),
       );
       // Other pages show them too
@@ -314,7 +324,7 @@ export const EventWizard = ({
     setNow(moment);
     // A time may have passed since its step was finished
     const unfinished = reachable('review', form, venue, moment);
-    if (unfinished !== 'review') {
+    if (unfinished !== STEP.REVIEW) {
       setAsking(false);
       return leaveField(unfinished);
     }
@@ -333,7 +343,7 @@ export const EventWizard = ({
             }
           } catch (error) {
             setAsking(false);
-            if (error instanceof ApiError && error.code === 'event.starts_in_past') {
+            if (error instanceof ApiError && error.code === EVENT_ERROR.STARTS_IN_PAST) {
               // Its clock counts, not this one: by that clock the start is over, which leads back to the first step
               setNow(startOf(form, zoneOf(venue))!);
               leaveField('details');
@@ -348,7 +358,10 @@ export const EventWizard = ({
           }
           if (!publish) {
             announceDone(about, says, saved);
-            return { id: saved.id, news: { kind: isNew ? 'draft' : 'changed' } };
+            return {
+              id: saved.id,
+              news: { kind: isNew ? SAVE_OUTCOME.DRAFT : SAVE_OUTCOME.CHANGED },
+            };
           }
           const sale = onSale(
             name,
@@ -357,12 +370,16 @@ export const EventWizard = ({
               : formatDayTime(new Date(opening).toISOString(), venue.timezone),
           );
           try {
-            await publishShow(saved.id, saved.version, dates > 1 ? 'coming' : undefined);
+            await publishShow(
+              saved.id,
+              saved.version,
+              dates > 1 ? DATE_SCOPE.ALL_COMING : undefined,
+            );
             announceDone(about, sale, saved);
-            return { id: saved.id, news: { kind: 'on_sale' } };
+            return { id: saved.id, news: { kind: SAVE_OUTCOME.ON_SALE } };
           } catch (error) {
             announceFailed(about, sale, error);
-            return { id: saved.id, news: { kind: 'not_on_sale', error } };
+            return { id: saved.id, news: { kind: SAVE_OUTCOME.NOT_ON_SALE, error } };
           }
         }),
       undefined,
@@ -377,7 +394,7 @@ export const EventWizard = ({
   const isNew = draft === null;
   const isPass = passFor !== undefined || draft?.isPass === true;
   const drawnLater = isNew && form.poster === null;
-  const dates = form.shape === 'series' ? datesOf(form).length : 1;
+  const dates = form.shape === TIMES_SHAPE.SERIES ? datesOf(form).length : 1;
   return (
     <>
       <WizardPage
@@ -392,12 +409,12 @@ export const EventWizard = ({
           </>
         }
         bar={<StepsBar step={step} last={last} onStep={goTo} />}
-        heading={step === 'venue' ? venueWords(eventKindOf(form)).heading : HEADINGS[step]}
+        heading={step === STEP.VENUE ? venueWords(eventKindOf(form)).heading : HEADINGS[step]}
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
-          {step === 'details' && note && <Notice>{note}</Notice>}
-          {step === 'details' && (
+          {step === STEP.DETAILS && note && <Notice>{note}</Notice>}
+          {step === STEP.DETAILS && (
             <DetailsStep
               form={form}
               inSeries={isPass || draft?.seriesId != null}
@@ -420,8 +437,8 @@ export const EventWizard = ({
               hourCycle={account.preferences.hourCycle}
             />
           )}
-          {step === 'venue' && <VenueHint event={eventKindOf(form)} />}
-          {step === 'venue' && (
+          {step === STEP.VENUE && <VenueHint event={eventKindOf(form)} />}
+          {step === STEP.VENUE && (
             <VenueStep
               venues={venues}
               loadError={venuesError}
@@ -459,7 +476,7 @@ export const EventWizard = ({
               }
             />
           )}
-          {step === 'tickets' && venue && (
+          {step === STEP.TICKETS && venue && (
             <TicketsStep
               form={form}
               setForm={setForm}
@@ -470,7 +487,7 @@ export const EventWizard = ({
               hourCycle={account.preferences.hourCycle}
             />
           )}
-          {step === 'review' && venue && (
+          {step === STEP.REVIEW && venue && (
             <ReviewStep
               form={form}
               isPass={isPass}
@@ -487,9 +504,9 @@ export const EventWizard = ({
                   hourCycle={account.preferences.hourCycle}
                   // In another tab, so that what was typed stays here
                   wayTo={(point) =>
-                    point === 'address'
+                    point === LISTING_POINT.ADDRESS
                       ? { href: `/dashboard/shows/venues/${venue.id}`, newTab: true }
-                      : { press: () => goTo('details') }
+                      : { press: () => goTo(STEP.DETAILS) }
                   }
                   onEnd={async (time) => change({ endTime: time ?? endTimeOf(form) })}
                   onAllAges={async () => change({ allAges: true, minAge: '' })}
@@ -501,7 +518,7 @@ export const EventWizard = ({
         {refusal && (
           <div className="mt-8">
             <Notice
-              tone="failed"
+              tone={NOTICE_TONE.FAILED}
               action={
                 // In another tab, so that what was typed stays here
                 refusal.lookUnderDrafts && (
@@ -515,27 +532,27 @@ export const EventWizard = ({
             </Notice>
           </div>
         )}
-        {step === 'review' && (upload.progress ?? upload.error) && (
+        {step === STEP.REVIEW && (upload.progress ?? upload.error) && (
           <output className="mt-8 block text-lg">
             {upload.progress
               ? 'Your poster is still on its way. You can save as soon as it is here.'
               : 'Your poster did not arrive. Choose it again under Details, or go on without it.'}
           </output>
         )}
-        {step === 'review' && (film.progress ?? film.error) && (
+        {step === STEP.REVIEW && (film.progress ?? film.error) && (
           <output className="mt-8 block text-lg">
             {film.progress
               ? 'Your video is still on its way. You can save as soon as it is ready.'
               : 'Your video did not arrive. Choose it again under Details, or go on without it.'}
           </output>
         )}
-        {step === 'review' && pictures.onTheWay && (
+        {step === STEP.REVIEW && pictures.onTheWay && (
           <output className="mt-8 block text-lg">
             A picture for the names on stage is still on its way. You can save as soon as it is
             here.
           </output>
         )}
-        {step === 'review' && pictures.failed && (
+        {step === STEP.REVIEW && pictures.failed && (
           <output className="mt-8 block text-lg">
             A picture for the names on stage did not arrive. Choose it again under Details, or go on
             without it.
@@ -543,14 +560,18 @@ export const EventWizard = ({
         )}
         <div className="step-buttons flex-wrap">
           {at > 0 && (
-            <Button tone="quiet" disabled={saving.busy} onClick={() => goTo(STEPS[at - 1]!)}>
+            <Button
+              tone={BUTTON_TONE.QUIET}
+              disabled={saving.busy}
+              onClick={() => goTo(STEPS[at - 1]!)}
+            >
               Back
             </Button>
           )}
-          {step === 'review' ? (
+          {step === STEP.REVIEW ? (
             <>
               <Button
-                tone={drafts > 1 ? 'plain' : 'quiet'}
+                tone={drafts > 1 ? BUTTON_TONE.PLAIN : BUTTON_TONE.QUIET}
                 className="ml-auto"
                 busy={saving.busy && !asking}
                 disabled={onTheWay}
@@ -584,7 +605,7 @@ export const EventWizard = ({
           venue && opening !== null
             ? formatDateTime(new Date(opening).toISOString(), venue.timezone)
             : null,
-          form.onExplore ? null : 'off',
+          form.onExplore ? null : EXPLORE_STATE.OFF,
           dates,
         )}
         cancelLabel="Not yet"
@@ -626,7 +647,7 @@ const keepField = (event: MouseEvent) => {
 const addressOf = (step: Step): string => {
   const { pathname, search } = window.location;
   const says = new URLSearchParams(search);
-  if (step === 'details') {
+  if (step === STEP.DETAILS) {
     says.delete('step');
   } else {
     says.set('step', step);

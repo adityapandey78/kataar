@@ -1,6 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { REPORT_TIMEZONE } from '@kataar/shared';
+import { PERMISSION, REPORT_TIMEZONE } from '@kataar/shared';
 import { DaysFilter, Select } from '@/common/components/controls';
 import { Empty } from '@/common/components/empty';
 import { Download } from '@/common/components/icons';
@@ -12,6 +12,7 @@ import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
 import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { DROP_LOOK, EMPTY_REASON } from '@/common/constants/looks';
 import { rangeInWords, todayIn } from '@/common/helpers/calendar';
 import { formatCount, formatDay, formatMoney } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
@@ -40,7 +41,7 @@ import {
 const go = (filters: ReportFilters) => window.history.replaceState(null, '', reportPath(filters));
 
 export const ReportPage = () => {
-  return useAccount().can('order.read') ? <SalesPeriod /> : <NoAccess to="sales" />;
+  return useAccount().can(PERMISSION.ORDER_READ) ? <SalesPeriod /> : <NoAccess to="sales" />;
 };
 
 const SalesPeriod = () => {
@@ -65,7 +66,7 @@ const SalesPeriod = () => {
           onChange={(value) => go({ ...filters, period: value as ReportFilters['period'] })}
         />
         <Select
-          look="pill"
+          look={DROP_LOOK.PILL}
           label="Event"
           searchable
           value={eventId ?? ''}
@@ -140,7 +141,7 @@ const Answer = ({
   const { days, tickets, refundedTickets, totals, shows } = report;
   if (!report.everSold) {
     return (
-      <Empty line="none" title="No sales yet">
+      <Empty line={EMPTY_REASON.NOTHING_YET} title="No sales yet">
         This report starts with the first ticket sold.
       </Empty>
     );
@@ -153,7 +154,7 @@ const Answer = ({
       </TextButton>
     );
     return (
-      <Empty line="gap" title="Nothing sold in these days" action={elsewhere}>
+      <Empty line={EMPTY_REASON.NO_MATCH} title="Nothing sold in these days" action={elsewhere}>
         {period === usual && 'Choose a longer period to see older sales.'}
       </Empty>
     );

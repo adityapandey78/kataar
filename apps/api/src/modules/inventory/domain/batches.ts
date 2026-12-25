@@ -1,6 +1,9 @@
 import {
+  BATCH_CHANGE,
+  BATCH_OVER_REASON,
   type BatchChange,
   type BatchTimes as Times,
+  HOLD_ERROR,
   isBatchOpen,
   isBatchOver,
   type PriceChange,
@@ -46,13 +49,13 @@ export const assertBuyersCanHave = (
   const some = over.find(({ left }) => left > 0);
   if (some) {
     throw new ConflictError(
-      'hold.too_few_in_batch',
+      HOLD_ERROR.TOO_FEW_IN_BATCH,
       `There are not that many tickets of "${some.name}" left for one order. Nothing is held yet. Choose fewer, or wait for the next ones.`,
       { batchId: some.id, left: some.left, opensAt },
     );
   }
   throw new ConflictError(
-    'hold.between_batches',
+    HOLD_ERROR.BETWEEN_BATCHES,
     'Nothing is on sale at the moment. The next tickets open a little later.',
     { opensAt },
   );
@@ -73,7 +76,7 @@ export const bestBatch = (
   const over = batches.slice(0, from).map((batch): OverBatch => ({
     id: batch.id,
     name: batch.name,
-    because: hasEnded(batch, now) ? 'ended' : 'sold_out',
+    because: hasEnded(batch, now) ? BATCH_OVER_REASON.ENDED : BATCH_OVER_REASON.SOLD_OUT,
     left: 0,
   }));
   return { batch: batches[from]!, over };
@@ -88,7 +91,7 @@ export const assertPriceSeen = (
     return;
   }
   throw new ConflictError(
-    'hold.price_changed',
+    HOLD_ERROR.PRICE_CHANGED,
     'These tickets cost more now than when you looked. Nothing is held yet. See the new total, then choose again.',
     { ...change },
   );
@@ -116,9 +119,11 @@ export const changesOf = (
   return batches.map((batch, index) => {
     if (hasStarted[index]) {
       const isLast = index === batches.length - 1;
-      return isLast || isBatchOver(batch, now) ? 'nothing' : 'quantity_and_end';
+      return isLast || isBatchOver(batch, now)
+        ? BATCH_CHANGE.NOTHING
+        : BATCH_CHANGE.QUANTITY_AND_END;
     }
-    return index <= lastThatStays ? 'times' : 'all';
+    return index <= lastThatStays ? BATCH_CHANGE.TIMES : BATCH_CHANGE.ALL;
   });
 };
 

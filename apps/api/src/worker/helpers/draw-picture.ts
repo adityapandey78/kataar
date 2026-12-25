@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import type { PictureProblem } from '@kataar/shared';
+import { PICTURE_PROBLEM, type PictureProblem } from '@kataar/shared';
 import { MAX_PICTURE_PIXELS, MAX_PICTURE_SIDE } from '@/common/constants/media.js';
 import { pictureSizes, SHARE_FILE } from '@/common/storage/picture-files.js';
 import { pictureTypeOf } from '@/worker/domain/picture-type.js';
@@ -30,23 +30,23 @@ export type Drawn =
  */
 export const drawPicture = async (bytes: Uint8Array): Promise<Drawn> => {
   if (pictureTypeOf(bytes) === null) {
-    return { problem: 'not_a_picture' };
+    return { problem: PICTURE_PROBLEM.NOT_A_PICTURE };
   }
   const header = await sharp(bytes, { limitInputPixels: false })
     .metadata()
     .catch(() => null);
   if (!header) {
-    return { problem: 'not_a_picture' };
+    return { problem: PICTURE_PROBLEM.NOT_A_PICTURE };
   }
   if (header.width * header.height > MAX_PICTURE_PIXELS) {
-    return { problem: 'too_many_pixels' };
+    return { problem: PICTURE_PROBLEM.TOO_MANY_PIXELS };
   }
 
   const { width, height } = header.autoOrient;
   const sizes = pictureSizes(width);
   const widest = Math.max(...sizes.map((size) => size.width));
   if ((height * widest) / width > MAX_PICTURE_SIDE) {
-    return { problem: 'too_many_pixels' };
+    return { problem: PICTURE_PROBLEM.TOO_MANY_PIXELS };
   }
 
   // Opened once, in the largest size we keep. Everything else is drawn from that
@@ -96,4 +96,6 @@ export const drawPicture = async (bytes: Uint8Array): Promise<Drawn> => {
 
 /** Its beginning is right and the rest is not, or it is one that keeps us busy. */
 const problemOf = (error: unknown): PictureProblem =>
-  error instanceof Error && error.message.startsWith('timeout') ? 'failed' : 'not_a_picture';
+  error instanceof Error && error.message.startsWith('timeout')
+    ? PICTURE_PROBLEM.FAILED
+    : PICTURE_PROBLEM.NOT_A_PICTURE;

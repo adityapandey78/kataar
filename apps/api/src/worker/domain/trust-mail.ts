@@ -1,6 +1,11 @@
-import { type EventType, type ReportReason, TYPE_NAMES } from '@kataar/shared';
-import type { MailKind } from '@/common/constants/mails.js';
-import type { OrganizerCheckState, ReportAnswer } from '@/common/constants/trust.js';
+import { type EventType, REPORT_REASON, type ReportReason, TYPE_NAMES } from '@kataar/shared';
+import { MAIL_KIND, type MailKind } from '@/common/constants/mails.js';
+import {
+  ORGANIZER_CHECK_STATE,
+  type OrganizerCheckState,
+  REPORT_ANSWER,
+  type ReportAnswer,
+} from '@/common/constants/trust.js';
 import { dayAndMonth, formatMoney, inFull, whenLines } from '@/worker/domain/words.js';
 
 /** What a mail about Explore, a report, stopped sales or places that came back is written from, as it is at this moment. */
@@ -73,12 +78,16 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
   const { web, store, seller, check, event, videos, holder, hasAccount, waiter, report } = told;
   const page = event ? `${web}/${store.slug}/events/${event.id}` : '';
   // Its sales and its tickets have ended, and its buyers know that from another mail
-  if (event?.cancelled && kind !== 'holder.date_cancelled' && /^(event|holder)\./.test(kind)) {
+  if (
+    event?.cancelled &&
+    kind !== MAIL_KIND.HOLDER_DATE_CANCELLED &&
+    /^(event|holder)\./.test(kind)
+  ) {
     return null;
   }
   switch (kind) {
-    case 'store.checking':
-      if (!event || check?.state !== 'waiting') {
+    case MAIL_KIND.STORE_CHECKING:
+      if (!event || check?.state !== ORGANIZER_CHECK_STATE.WAITING) {
         return null;
       }
       return letter('We are checking your store', [
@@ -89,8 +98,8 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
           : `One thing is missing for that: tell buyers who sells, in your settings: ${web}/dashboard/settings. Until then, share your link. Nothing about your sales waits for us.`,
         ANSWER_US,
       ]);
-    case 'store.approved':
-      if (check?.state !== 'approved') {
+    case MAIL_KIND.STORE_APPROVED:
+      if (check?.state !== ORGANIZER_CHECK_STATE.APPROVED) {
         return null;
       }
       return letter('You are on Explore', [
@@ -98,8 +107,8 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         'A poster, an address and a few words about the event bring you more people.',
         ANSWER_US,
       ]);
-    case 'store.not_yet':
-      if (check?.state !== 'not_yet' || !check.reason) {
+    case MAIL_KIND.STORE_NOT_YET:
+      if (check?.state !== ORGANIZER_CHECK_STATE.NOT_YET || !check.reason) {
         return null;
       }
       return letter('Not on Explore yet: one thing is missing', [
@@ -107,7 +116,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         'Answer this email once that is done, and we look again within a working day. You can go on selling with your link meanwhile.',
         ANSWER_US,
       ]);
-    case 'event.taken_off':
+    case MAIL_KIND.EVENT_TAKEN_OFF:
       if (!event?.takenOffBecause) {
         return null;
       }
@@ -116,7 +125,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         `Your link still works${event.onSale ? ', tickets are still on sale' : ''}, and tickets sold stay valid. Do you see it differently? Answer this email and tell us why.`,
         ANSWER_US,
       ]);
-    case 'event.back_on':
+    case MAIL_KIND.EVENT_BACK_ON:
       if (!event || event.takenOffBecause) {
         return null;
       }
@@ -125,7 +134,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         'Thank you for your patience.',
         ANSWER_US,
       ]);
-    case 'event.stopped':
+    case MAIL_KIND.EVENT_STOPPED:
       if (!event?.stoppedBecause) {
         return null;
       }
@@ -134,7 +143,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         'Tickets sold stay as they are. The money of this event is not paid out until this is settled.',
         'Answer this email and tell us what we should know. If everything is in order, sales open again on the same day.',
       ]);
-    case 'event.open_again':
+    case MAIL_KIND.EVENT_OPEN_AGAIN:
       if (!event || event.stoppedBecause) {
         return null;
       }
@@ -145,7 +154,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
           ANSWER_US,
         ],
       );
-    case 'event.moved':
+    case MAIL_KIND.EVENT_MOVED:
       if (!event?.type) {
         return null;
       }
@@ -153,7 +162,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         `People look for it there. Nothing else has changed. If that is wrong, change it back under "What it is": ${web}/dashboard/shows/${event.id}`,
         ANSWER_US,
       ]);
-    case 'holder.stopped':
+    case MAIL_KIND.HOLDER_STOPPED:
       if (!event?.stoppedBecause || !holder) {
         return null;
       }
@@ -170,7 +179,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         'We write again within 48 hours, or earlier when we know. Please do not travel before that.',
         ANSWER_US,
       ]);
-    case 'holder.goes_ahead':
+    case MAIL_KIND.HOLDER_GOES_AHEAD:
       if (!event || event.stoppedBecause || !holder) {
         return null;
       }
@@ -178,11 +187,11 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         `Everything is in order, and your ${holder.tickets === 1 ? 'ticket is' : 'tickets are'} valid. See you there, ${dayOf(event)}, ${event.venue}.`,
         ...(hasAccount ? [`My tickets: ${web}/tickets`] : []),
       ]);
-    case 'holder.moved':
+    case MAIL_KIND.HOLDER_MOVED:
       return newDate(told);
-    case 'holder.date_cancelled':
+    case MAIL_KIND.HOLDER_DATE_CANCELLED:
       return oneDateOff(told);
-    case 'waiter.places_back':
+    case MAIL_KIND.WAITER_PLACES_BACK:
       if (!event?.onSale || !waiter || holder) {
         return null;
       }
@@ -192,15 +201,15 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         `We cannot hold ${waiter.places === 1 ? 'it' : 'them'} for you, and others see the same page. If you are too late, we write again when more come back, at most once a day.`,
         `No more of these for this event: ${web}/tickets/stop#${waiter.stopCode}`,
       ]);
-    case 'report.answered':
+    case MAIL_KIND.REPORT_ANSWERED:
       if (!event || !report?.answer) {
         return null;
       }
       return letter(`Your report about ${event.name}`, [
         answerTo(report.answer, report.answerText),
       ]);
-    case 'kataar.store_waiting':
-      if (!event || check?.state !== 'waiting') {
+    case MAIL_KIND.KATAAR_STORE_WAITING:
+      if (!event || check?.state !== ORGANIZER_CHECK_STATE.WAITING) {
         return null;
       }
       return letter(`Waits for a check: ${store.name}`, [
@@ -211,8 +220,8 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         `First event: ${event.name}, ${dayOf(event)}, ${event.venue}\n${page}`,
         `pnpm operator approve ${store.slug}\npnpm operator not-yet ${store.slug} "Why, in a sentence they read"`,
       ]);
-    case 'kataar.store_changed':
-      if (check?.state !== 'approved' || !seller) {
+    case MAIL_KIND.KATAAR_STORE_CHANGED:
+      if (check?.state !== ORGANIZER_CHECK_STATE.APPROVED || !seller) {
         return null;
       }
       return letter(`Not the same any more: ${store.name}`, [
@@ -220,7 +229,7 @@ export const trustMail = (kind: MailKind, told: Told): Letter | null => {
         contactOf(seller),
         `Are they still who we checked? If not:\npnpm operator not-yet ${store.slug} "Why, in a sentence they read"`,
       ]);
-    case 'kataar.report':
+    case MAIL_KIND.KATAAR_REPORT:
       if (!event || !report || report.answer) {
         return null;
       }
@@ -315,25 +324,25 @@ const takeDowns = (eventId: string, { ofEvent, greetings }: Told['videos']): str
   ].join('\n');
 
 const REASONS: Record<ReportReason, string> = {
-  not_real: 'It is not real.',
-  wrong_details: 'The details are wrong.',
-  my_work: 'It uses their picture or name.',
-  not_allowed: 'It is not allowed or not safe.',
-  wrong_category: 'It is in the wrong category.',
+  [REPORT_REASON.NOT_REAL]: 'It is not real.',
+  [REPORT_REASON.WRONG_DETAILS]: 'The details are wrong.',
+  [REPORT_REASON.MY_WORK]: 'It uses their picture or name.',
+  [REPORT_REASON.NOT_ALLOWED]: 'It is not allowed or not safe.',
+  [REPORT_REASON.WRONG_CATEGORY]: 'It is in the wrong category.',
 };
 
 const answerTo = (answer: ReportAnswer, words: string | null): string => {
   const more = words ? ` ${words}` : '';
   switch (answer) {
-    case 'corrected':
+    case REPORT_ANSWER.CORRECTED:
       return `You were right, and it is corrected now.${more} Thank you for telling us.`;
-    case 'off_explore':
+    case REPORT_ANSWER.OFF_EXPLORE:
       return `We have taken this event off Explore while we settle it with the organizer.${more} Thank you for telling us.`;
-    case 'stopped':
+    case REPORT_ANSWER.STOPPED:
       return `We have stopped the sales of this event.${more} If you have a ticket, a separate email tells you what happens now.`;
-    case 'nothing_found':
+    case REPORT_ANSWER.NOTHING_FOUND:
       return `We looked at it, and found nothing wrong.${more} If you know more, answer this email.`;
-    case 'not_ours':
+    case REPORT_ANSWER.NOT_OURS:
       return `We cannot settle this between you and the organizer.${more}`;
   }
 };

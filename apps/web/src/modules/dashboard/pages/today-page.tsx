@@ -1,8 +1,9 @@
 'use client';
 import type { ReactNode } from 'react';
+import { EXPLORE_STATE, GROUP_EVENTS_BY, PERMISSION, SHOW_LIST } from '@kataar/shared';
 import { Amount } from '@/common/components/amount';
-import { CreateEvent } from '@/common/components/create-event';
 import { CopyButton } from '@/common/components/copy-button';
+import { CreateEvent } from '@/common/components/create-event';
 import { Headline } from '@/common/components/headline';
 import { HouseLine } from '@/common/components/house-line';
 import { Open } from '@/common/components/icons';
@@ -50,10 +51,10 @@ const useBlock = <T,>(what: string, question: Question<T> | null, every = SELDOM
 
 export const TodayPage = () => {
   const { can } = useAccount();
-  const readsOrders = can('order.read');
+  const readsOrders = can(PERMISSION.ORDER_READ);
   const upcoming = useBlock(
     'your next events',
-    showsQuestion('upcoming', { group: 'series' }),
+    showsQuestion(SHOW_LIST.UPCOMING, { group: GROUP_EVENTS_BY.SERIES }),
     OFTEN_MS,
   );
   const orders = useBlock(
@@ -66,11 +67,14 @@ export const TodayPage = () => {
     'what needs you',
     readsOrders ? ordersQuestion({ refundRefused: 'true', limit: ROWS }) : null,
   );
-  const drafts = useBlock('what needs you', showsQuestion('draft', { group: 'series' }));
-  const team = useBlock('what needs you', can('team.manage') ? teamQuestion : null);
+  const drafts = useBlock(
+    'what needs you',
+    showsQuestion(SHOW_LIST.DRAFT, { group: GROUP_EVENTS_BY.SERIES }),
+  );
+  const team = useBlock('what needs you', can(PERMISSION.TEAM_MANAGE) ? teamQuestion : null);
   const over = useBlock(
     'your next events',
-    upcoming.data?.shows.length === 0 ? showsQuestion('over', { limit: 1 }) : null,
+    upcoming.data?.shows.length === 0 ? showsQuestion(SHOW_LIST.OVER, { limit: 1 }) : null,
   );
   const failed = [upcoming, orders, money, refused, drafts, team, over].filter(
     ({ error }) => error,
@@ -114,19 +118,23 @@ export const TodayPage = () => {
               upcoming={shows}
               now={drafts.data?.now ?? ''}
               refused={refused.data?.orders ?? []}
-              drafts={can('catalog.write') ? (drafts.data?.shows ?? []) : []}
+              drafts={can(PERMISSION.CATALOG_WRITE) ? (drafts.data?.shows ?? []) : []}
               invitations={team.data?.invitations ?? []}
             />
             {upcoming.data && !noneYet && <NextShows {...upcoming.data} />}
             {readsOrders && !noneYet && !isMissing(orders) && <LatestOrders data={orders.data} />}
             {alone && (
-              <YourStore beingChecked={shows.some(({ explore }) => explore.state === 'waiting')} />
+              <YourStore
+                beingChecked={shows.some(({ explore }) => explore.state === EXPLORE_STATE.WAITING)}
+              />
             )}
           </div>
           <div className="grid min-w-0 gap-14">
             {readsOrders && !noneYet && !isMissing(money) && <YoursAfterFees data={money.data} />}
             {!alone && (
-              <YourStore beingChecked={shows.some(({ explore }) => explore.state === 'waiting')} />
+              <YourStore
+                beingChecked={shows.some(({ explore }) => explore.state === EXPLORE_STATE.WAITING)}
+              />
             )}
           </div>
         </div>
@@ -197,7 +205,7 @@ const EMPTY_HOUSE = { capacity: 120, sold: 0, held: 0, available: 120 };
 /** The place of the first event, as it will look: a sheet to print, and a house with every place free. */
 const FirstEvent = () => {
   const { can } = useAccount();
-  const mayCreate = can('catalog.write');
+  const mayCreate = can(PERMISSION.CATALOG_WRITE);
   return (
     <Stage
       poster={<StageSheet />}
@@ -218,7 +226,9 @@ const FirstEvent = () => {
       </div>
       <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
         {mayCreate && <CreateEvent />}
-        {can('team.manage') && <ActionLink href="/dashboard/team">Invite your team</ActionLink>}
+        {can(PERMISSION.TEAM_MANAGE) && (
+          <ActionLink href="/dashboard/team">Invite your team</ActionLink>
+        )}
       </div>
     </Stage>
   );
@@ -229,7 +239,10 @@ const NextShows = ({ shows, now }: Shows) => {
   return (
     <Panel title="Next events" aside={<ActionLink href="/dashboard/shows">All events</ActionLink>}>
       {shows.length === 0 && (
-        <NothingYet title="Nothing coming up" action={can('catalog.write') && <CreateEvent />}>
+        <NothingYet
+          title="Nothing coming up"
+          action={can(PERMISSION.CATALOG_WRITE) && <CreateEvent />}
+        >
           Every event is over or still a draft.
         </NothingYet>
       )}

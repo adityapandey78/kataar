@@ -12,7 +12,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES } from '@kataar/shared';
+import { PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUS, PAYOUT_STATUSES } from '@kataar/shared';
 import { events } from '@/common/db/schema/catalog.js';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
@@ -46,7 +46,7 @@ export const payouts = pgTable(
     orgId: tenantOrgId('restrict'),
     // The linked account. Its bank account is Razorpay's to know, and can change until the transfer is made.
     providerAccountId: text('provider_account_id').notNull(),
-    status: payoutStatus('status').notNull().default('pending'),
+    status: payoutStatus('status').notNull().default(PAYOUT_STATUS.PENDING),
     amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
     currency: text('currency').notNull(),
     providerTransferId: text('provider_transfer_id'),

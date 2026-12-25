@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { EventCategory, EventType } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { labelOf } from '@/common/helpers/event-label';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
@@ -76,7 +77,7 @@ export const TypePanel = ({ name, event, mayChange, asked, onSave }: Props) => {
           leaveField={() => {}}
         />
         <p className="text-mute">Tickets and prices stay as they are.</p>
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel busy={busy} disabled={!isEmpty(missing)} onCancel={stop} />
       </form>
     </Panel>

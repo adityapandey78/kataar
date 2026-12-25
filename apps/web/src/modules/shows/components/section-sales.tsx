@@ -1,3 +1,4 @@
+import { SECTION_KIND } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { formatCount, formatPrice } from '@/common/helpers/format';
 import type { SectionSales } from '@/common/services/sales';
@@ -60,7 +61,9 @@ const Sections = ({ sections }: { sections: SectionSales[] }) => (
       <li key={section.id}>
         <Line
           name={
-            section.kind === 'general_admission' ? `${section.name}, no fixed seats` : section.name
+            section.kind === SECTION_KIND.GENERAL_ADMISSION
+              ? `${section.name}, no fixed seats`
+              : section.name
           }
           places={section}
         />

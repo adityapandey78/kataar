@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { type BatchChange, type HourCycle, MAX_TICKET_NAME } from '@kataar/shared';
+import { BATCH_CHANGE, type BatchChange, type HourCycle, MAX_TICKET_NAME } from '@kataar/shared';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import { Plus } from '@/common/components/icons';
@@ -8,6 +8,7 @@ import { Switch } from '@/common/components/switch';
 import { TextButton } from '@/common/components/text-button';
 import { todayIn } from '@/common/helpers/calendar';
 import { formatPrice, plural } from '@/common/helpers/format';
+import { BATCH_MOMENT, type BatchMoment } from '@/modules/shows/constants/form';
 import { type BatchRow, mayAddRow, withRow } from '@/modules/shows/helpers/batch-form';
 import { buyersPay, CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
 
@@ -56,13 +57,13 @@ export const BatchFields = ({
     <div className="mt-4">
       <ol ref={list} aria-label={label} className="grid gap-3">
         {rows.map((row, index) =>
-          changes[index] === 'nothing' ? null : (
+          changes[index] === BATCH_CHANGE.NOTHING ? null : (
             <li key={row.key} className="rounded-xl p-4 shadow-[0_0_0_1px_var(--color-line)]">
               <BatchRowFields
                 row={row}
                 before={rows[index - 1]}
                 isLast={index === rows.length - 1}
-                mayChange={changes[index] ?? 'all'}
+                mayChange={changes[index] ?? BATCH_CHANGE.ALL}
                 lastPrice={lastPrice}
                 errors={errors}
                 latest={latest}
@@ -71,7 +72,9 @@ export const BatchFields = ({
                 leaveField={(field) => leaveField(`${row.key}.${field}`)}
                 // One batch before the last is the least: without it there is one price
                 onRemove={
-                  rows.length > 2 && index < rows.length - 1 && (changes[index] ?? 'all') === 'all'
+                  rows.length > 2 &&
+                  index < rows.length - 1 &&
+                  (changes[index] ?? BATCH_CHANGE.ALL) === BATCH_CHANGE.ALL
                     ? () => remove(row.key)
                     : undefined
                 }
@@ -80,7 +83,7 @@ export const BatchFields = ({
           ),
         )}
       </ol>
-      {mayAddRow(rows) && (changes.at(-1) ?? 'all') === 'all' && (
+      {mayAddRow(rows) && (changes.at(-1) ?? BATCH_CHANGE.ALL) === BATCH_CHANGE.ALL && (
         <TextButton ref={adder} className="mt-2" onClick={add}>
           <Plus />
           Add a batch
@@ -125,15 +128,15 @@ const BatchRowFields = ({
   // One on sale keeps selling by number, or by its end alone
   const [hadNumber] = useState(row.quantity !== '');
   // The first one opens with the sales, and only software sets another time. Its switch stays, or turning it off would take it away under somebody's finger
-  const isOnSale = mayChange === 'quantity_and_end';
-  const typesNumber = mayChange === 'all' || (isOnSale && hadNumber);
+  const isOnSale = mayChange === BATCH_CHANGE.QUANTITY_AND_END;
+  const typesNumber = mayChange === BATCH_CHANGE.ALL || (isOnSale && hadNumber);
   const [everLater, setEverLater] = useState(row.opensLater);
   if (row.opensLater && !everLater) {
     setEverLater(true);
   }
   return (
     <fieldset aria-label={row.name.trim() || 'New batch'} className="grid gap-4">
-      {mayChange !== 'all' ? (
+      {mayChange !== BATCH_CHANGE.ALL ? (
         <div className="flex items-baseline justify-between gap-5">
           <p className="min-w-0">
             <span className="block font-bold break-words">{row.name}</span>
@@ -186,7 +189,7 @@ const BatchRowFields = ({
             <Moment
               day="Opening day"
               time="Opening time"
-              of="opens"
+              of={BATCH_MOMENT.OPENS}
               {...{ row, error, latest, hourCycle, onChange, leaveField }}
             />
           ) : (
@@ -235,7 +238,7 @@ const BatchRowFields = ({
               </p>
             )}
             {/* One whose number stays empty needs its end, or the next one never opens */}
-            {!row.endsNow && (mayChange === 'all' || hadNumber) && (
+            {!row.endsNow && (mayChange === BATCH_CHANGE.ALL || hadNumber) && (
               <Switch on={row.ends} onChange={(ends) => onChange({ ends })}>
                 Ends at a set time
               </Switch>
@@ -244,7 +247,7 @@ const BatchRowFields = ({
               <Moment
                 day="Last day"
                 time="Ends at"
-                of="ends"
+                of={BATCH_MOMENT.ENDS}
                 {...{ row, error, latest, hourCycle, onChange, leaveField }}
               />
             )}
@@ -266,7 +269,7 @@ interface MomentProps extends Pick<
 > {
   day: string;
   time: string;
-  of: 'opens' | 'ends';
+  of: BatchMoment;
   error(field: string): string | undefined;
 }
 

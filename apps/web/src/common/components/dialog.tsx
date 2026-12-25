@@ -1,6 +1,7 @@
 'use client';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { Button } from '@/common/components/button';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import '@/common/components/controls.css';
 
 interface Props {
@@ -88,10 +89,14 @@ export const ConfirmDialog = ({
           </p>
         )}
         <div className="ask-answers">
-          <Button ref={cancelButton} tone="quiet" disabled={busy} onClick={cancel}>
+          <Button ref={cancelButton} tone={BUTTON_TONE.QUIET} disabled={busy} onClick={cancel}>
             {cancelLabel}
           </Button>
-          <Button tone={danger ? 'danger' : 'plain'} busy={busy} onClick={onConfirm}>
+          <Button
+            tone={danger ? BUTTON_TONE.DANGER : BUTTON_TONE.PLAIN}
+            busy={busy}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </div>

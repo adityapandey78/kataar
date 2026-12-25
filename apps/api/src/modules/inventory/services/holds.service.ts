@@ -1,7 +1,8 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, lte, sql } from 'drizzle-orm';
-import type { HoldView } from '@kataar/shared';
+import { HOLD_ERROR, HOLD_STATUS, type HoldView, PERMISSION } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { SEAT_STATUS } from '@/common/constants/inventory.js';
 import type { Tx } from '@/common/db/db.js';
 import {
   eventSeats,
@@ -15,6 +16,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
+import { LIVE_SEAT_STATE, RELEASE_ACTION } from '@/modules/inventory/constants/inventory.js';
 import {
   assertBuyersCanHave,
   assertPriceSeen,
@@ -102,7 +104,7 @@ export class HoldsService {
     input: PlaceHoldDto,
     { admission, check }: { admission?: string; check?: string } = {},
   ) {
-    const buyerId = buyerScope(principal, 'sale.operate');
+    const buyerId = buyerScope(principal, PERMISSION.SALE_OPERATE);
     const admittedAt =
       buyerId === null ? null : await this.admissions.admittedAt(admission, eventId, buyerId);
     // Whoever waited has solved it before. For the others it comes before Postgres is asked anything about the event
@@ -139,25 +141,25 @@ export class HoldsService {
       let reclaimed = 0;
       switch (error.code) {
         // Whoever may not hold anything costs as little as possible, and hears why and not of a hold that ran out
-        case 'hold.event_not_on_sale':
-        case 'hold.event_started':
-        case 'hold.sales_ended':
-        case 'hold.sales_not_open':
-        case 'hold.not_admitted':
-        case 'hold.person_limit':
-        case 'hold.admission_used':
-        case 'hold.too_many_unpaid':
-        case 'hold.between_batches':
-        case 'hold.too_few_in_batch':
-        case 'hold.price_changed':
+        case HOLD_ERROR.EVENT_NOT_ON_SALE:
+        case HOLD_ERROR.EVENT_STARTED:
+        case HOLD_ERROR.SALES_ENDED:
+        case HOLD_ERROR.SALES_NOT_OPEN:
+        case HOLD_ERROR.NOT_ADMITTED:
+        case HOLD_ERROR.PERSON_LIMIT:
+        case HOLD_ERROR.ADMISSION_USED:
+        case HOLD_ERROR.TOO_MANY_UNPAID:
+        case HOLD_ERROR.BETWEEN_BATCHES:
+        case HOLD_ERROR.TOO_FEW_IN_BATCH:
+        case HOLD_ERROR.PRICE_CHANGED:
           throw error;
-        case 'hold.batch_has_lapsed':
+        case HOLD_ERROR.BATCH_HAS_LAPSED:
           await this.reclaimExpiredHolds(orgId, eventId);
           return again();
-        case 'hold.sold_out':
+        case HOLD_ERROR.SOLD_OUT:
           reclaimed = await this.reclaimExpiredHolds(orgId, eventId);
           break;
-        case 'hold.already_active':
+        case HOLD_ERROR.ALREADY_ACTIVE:
           reclaimed = await this.reclaimExpiredHolds(orgId, eventId, buyerId);
           break;
       }
@@ -228,7 +230,7 @@ export class HoldsService {
     const hold = await lockHold(tx, holdId, buyerId);
     const { stopped, cancelled } = await haltOf(tx, hold.eventId, holdId);
     // Also for a payment that is open: whoever pays now gets it back
-    if (hold.status === 'active') {
+    if (hold.status === HOLD_STATUS.ACTIVE) {
       assertNotCancelled(cancelled);
     }
     if (hold.checkoutId === null) {
@@ -250,13 +252,13 @@ export class HoldsService {
   }
 
   async release(principal: Principal, holdId: string): Promise<void> {
-    const buyerId = buyerScope(principal, 'sale.operate');
+    const buyerId = buyerScope(principal, PERMISSION.SALE_OPERATE);
     const freed = await this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const hold = await lockHold(tx, holdId, buyerId);
       switch (releaseAction(hold.status)) {
-        case 'nothing':
+        case RELEASE_ACTION.NOTHING:
           return null;
-        case 'free_inventory': {
+        case RELEASE_ACTION.FREE_INVENTORY: {
           assertNoOpenPayment(hold, this.clock.now(), null);
           const seatIndexes = await freeHeldInventory(
             tx,
@@ -264,13 +266,13 @@ export class HoldsService {
             [{ id: holdId, seatIds: hold.seatIds }],
             this.clock.now(),
           );
-          await tx.update(holds).set({ status: 'released' }).where(eq(holds.id, holdId));
+          await tx.update(holds).set({ status: HOLD_STATUS.RELEASED }).where(eq(holds.id, holdId));
           return { eventId: hold.eventId, seatIndexes };
         }
       }
     });
     if (freed) {
-      this.liveSeats.mark(freed.eventId, freed.seatIndexes, 'free');
+      this.liveSeats.mark(freed.eventId, freed.seatIndexes, LIVE_SEAT_STATE.FREE);
     }
   }
 
@@ -387,7 +389,7 @@ export class HoldsService {
       if (request.seatIds.length > 0) {
         await tx
           .update(eventSeats)
-          .set({ status: 'held', holdId: hold.id, holdExpiresAt: hold.expiresAt })
+          .set({ status: SEAT_STATUS.HELD, holdId: hold.id, holdExpiresAt: hold.expiresAt })
           .where(and(eq(eventSeats.eventId, eventId), inArray(eventSeats.seatId, request.seatIds)));
       }
       if (fromBatches.length > 0) {
@@ -411,7 +413,7 @@ export class HoldsService {
         seatIndexes: seats.map((seat) => seat.seatIndex),
       };
     });
-    this.liveSeats.mark(eventId, seatIndexes, 'taken');
+    this.liveSeats.mark(eventId, seatIndexes, LIVE_SEAT_STATE.TAKEN);
     return placed;
   }
 
@@ -442,7 +444,7 @@ export class HoldsService {
         .where(
           and(
             eq(holds.eventId, eventId),
-            eq(holds.status, 'active'),
+            eq(holds.status, HOLD_STATUS.ACTIVE),
             lte(holds.expiresAt, now),
             buyerId === null ? undefined : eq(holds.buyerId, buyerId),
           ),
@@ -457,7 +459,7 @@ export class HoldsService {
       await freeHeldInventory(tx, eventId, expired, now);
       await tx
         .update(holds)
-        .set({ status: 'expired' })
+        .set({ status: HOLD_STATUS.EXPIRED })
         .where(
           inArray(
             holds.id,
@@ -506,7 +508,7 @@ const openedAt = (
 
 const alreadyActive = (details?: { holdId: string; expiresAt: Date }) =>
   new ConflictError(
-    'hold.already_active',
+    HOLD_ERROR.ALREADY_ACTIVE,
     'You are already holding tickets for this event. Pay for them, or let them go first.',
     details,
   );

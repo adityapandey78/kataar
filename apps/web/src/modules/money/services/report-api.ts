@@ -1,4 +1,4 @@
-import type { Json, SalesReport } from '@kataar/shared';
+import { HTTP_METHOD, type Json, type SalesReport } from '@kataar/shared';
 import type { DayRange } from '@/common/helpers/calendar';
 import { api, apiUrl, refusal } from '@/common/services/api';
 import { query } from '@/common/services/sales';
@@ -14,7 +14,7 @@ export const reportQuestion = (asked: Period) => ({
   key: ['report', asked],
   ask: async () => ({
     asked,
-    report: await api<Report>('GET', `/v1/reports/sales?${query({ ...asked })}`),
+    report: await api<Report>(HTTP_METHOD.GET, `/v1/reports/sales?${query({ ...asked })}`),
   }),
 });
 

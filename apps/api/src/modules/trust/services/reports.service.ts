@@ -1,9 +1,10 @@
-import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { normalizeIP } from '@better-auth/core/utils/ip';
+import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { MAIL_KIND } from '@/common/constants/mails.js';
 import type { ReportAnswer } from '@/common/constants/trust.js';
 import { oneRow } from '@/common/db/db.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
@@ -70,7 +71,7 @@ export class ReportsService {
           .returning({ id: eventReports.id }),
       );
       if (before < MAX_MAILS_PER_HOUR) {
-        await queueMail(tx, now, { kind: 'kataar.report', orgId, eventId, reportId: id });
+        await queueMail(tx, now, { kind: MAIL_KIND.KATAAR_REPORT, orgId, eventId, reportId: id });
       }
     });
   }
@@ -102,7 +103,7 @@ export class ReportsService {
         .where(and(eq(eventReports.id, reportId), isNull(eventReports.answer)))
         .returning({ id: eventReports.id });
       if (settled && email) {
-        await queueMail(tx, now, { kind: 'report.answered', orgId, eventId, reportId });
+        await queueMail(tx, now, { kind: MAIL_KIND.REPORT_ANSWERED, orgId, eventId, reportId });
       }
     });
   }

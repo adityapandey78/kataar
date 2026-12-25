@@ -3,6 +3,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { LoadError, Waiting } from '@/common/components/waiting';
+import { BUTTON_TONE, EMPTY_REASON } from '@/common/constants/looks';
+import { howSoon, sortShows } from '@/common/helpers/my-shows';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { useServerTime } from '@/common/hooks/use-server-time';
@@ -15,9 +17,8 @@ import { MoreFrom } from '@/modules/tickets/components/more-from';
 import { NextUp } from '@/modules/tickets/components/next-up';
 import { NoTickets } from '@/modules/tickets/components/no-tickets';
 import { PasskeyOffer } from '@/modules/tickets/components/passkey-offer';
-import { WishedEvents } from '@/modules/tickets/components/wished-events';
 import { TicketsBlank } from '@/modules/tickets/components/tickets-blank';
-import { howSoon, sortShows } from '@/common/helpers/my-shows';
+import { WishedEvents } from '@/modules/tickets/components/wished-events';
 import { stillMatters } from '@/modules/tickets/helpers/refund-words';
 
 const MOST_STORES = 3;
@@ -144,13 +145,13 @@ const Home = ({ email, mine: { holds, tickets, refunds }, offset, reload, outdat
 
 const Nothing = ({ before }: { before: boolean }) => {
   const explore = (
-    <ButtonLink href="/explore" tone="rani">
+    <ButtonLink href="/explore" tone={BUTTON_TONE.PRIMARY}>
       Explore events
     </ButtonLink>
   );
   if (before) {
     return (
-      <Empty as="h1" line="none" title="Nothing coming up" action={explore}>
+      <Empty as="h1" line={EMPTY_REASON.NOTHING_YET} title="Nothing coming up" action={explore}>
         What you had before is further down. Ready for the next one?
       </Empty>
     );

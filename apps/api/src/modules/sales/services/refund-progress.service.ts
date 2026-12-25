@@ -13,7 +13,12 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import { type EventCancellation, passGoingFirst } from '@kataar/shared';
+import {
+  CHECKOUT_STATUS,
+  type EventCancellation,
+  passGoingFirst,
+  PERMISSION,
+} from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { reference } from '@/common/db/reference.js';
@@ -35,7 +40,7 @@ export class RefundProgressService {
   constructor(private readonly tenantDb: TenantDb) {}
 
   of(principal: Principal, eventId: string): Promise<EventCancellation> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const [event] = await tx
         .select({
@@ -113,7 +118,10 @@ const refundsOf = async (
       refused: sql<number>`(count(*) filter (where ${checkouts.status} <> 'refunded' and ${isRefused}))::int`,
     })
     .from(holds)
-    .innerJoin(checkouts, and(eq(checkouts.holdId, holds.id), ne(checkouts.status, 'failed')))
+    .innerJoin(
+      checkouts,
+      and(eq(checkouts.holdId, holds.id), ne(checkouts.status, CHECKOUT_STATUS.FAILED)),
+    )
     // Not by the hold: one that was confirmed for cash beside a payment nobody finished has nothing under way
     .leftJoin(bookings, eq(bookings.id, checkouts.bookingId))
     .where(

@@ -1,3 +1,4 @@
+import { KEYBOARD_KEY, MOUSE } from '@/common/constants/keyboard';
 import { placeNote } from '@/common/helpers/place-note';
 
 /**
@@ -47,7 +48,7 @@ export const watchNames = (): (() => void) => {
   };
 
   const over = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse') {
+    if (event.pointerType !== MOUSE) {
       return;
     }
     if (event.target === note) {
@@ -86,7 +87,7 @@ export const watchNames = (): (() => void) => {
     }
   };
   const key = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !isOpen()) {
+    if (event.key !== KEYBOARD_KEY.ESCAPE || !isOpen()) {
       return;
     }
     // The note alone, and not the dialog it stands in

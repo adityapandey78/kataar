@@ -1,8 +1,10 @@
 import { BlankShowCard } from '@/common/components/show-card';
 import { Strokes } from '@/common/components/strokes';
 import { Loading } from '@/common/components/waiting';
+import { CARD_SHAPE } from '@/common/constants/looks';
 import { MonthStrip } from '@/modules/explore/components/month-list';
 import { RESULT_GRID, ROWS } from '@/modules/explore/components/result-list';
+import { LIST_LAYOUT } from '@/modules/explore/constants/page';
 import type { View } from '@/modules/explore/helpers/page';
 
 /** Names are not all as long as each other. */
@@ -28,21 +30,21 @@ export const BlankResults = ({ view }: { view: View }) => (
 
 const Blank = ({ view }: { view: View }) => {
   switch (view) {
-    case 'days':
-    case 'weekends':
+    case LIST_LAYOUT.DAYS:
+    case LIST_LAYOUT.WEEKENDS:
       return [0, 1].map((day) => (
         <BlankDay key={day} cards={BLANKS.slice(day * OF_A_DAY, (day + 1) * OF_A_DAY)} />
       ));
-    case 'months':
+    case LIST_LAYOUT.MONTHS:
       return [0, 1].map((month) => (
         <BlankMonth
           key={month}
           cards={BLANKS.slice(month * OF_A_MONTH, (month + 1) * OF_A_MONTH)}
         />
       ));
-    case 'posters':
+    case LIST_LAYOUT.POSTERS:
       return <Cards cards={BLANKS} className={RESULT_GRID} />;
-    case 'rows':
+    case LIST_LAYOUT.ROWS:
       return <Cards cards={BLANKS} className={ROWS} lying />;
   }
 };
@@ -57,7 +59,7 @@ const BlankMonth = ({ cards }: { cards: readonly BlankCard[] }) => (
     <ul className="grid min-w-0 gap-9 lg:gap-11">
       {cards.map(([title, venue]) => (
         <li key={title} className="explore-festival">
-          <BlankShowCard title={title} venue={venue} shape="lying" />
+          <BlankShowCard title={title} venue={venue} shape={CARD_SHAPE.LYING} />
           <FlatMonth />
         </li>
       ))}
@@ -99,7 +101,11 @@ const Cards = ({
   <ul className={className}>
     {cards.map(([title, venue]) => (
       <li key={title}>
-        <BlankShowCard title={title} venue={venue} shape={lying ? 'lying' : 'standing'} />
+        <BlankShowCard
+          title={title}
+          venue={venue}
+          shape={lying ? CARD_SHAPE.LYING : CARD_SHAPE.STANDING}
+        />
       </li>
     ))}
   </ul>

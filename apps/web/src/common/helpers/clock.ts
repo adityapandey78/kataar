@@ -1,4 +1,4 @@
-import type { HourCycle } from '@kataar/shared';
+import { HOUR_CYCLE, type HourCycle } from '@kataar/shared';
 import type { Option } from '@/common/helpers/listbox';
 
 const STEP_MINUTES = 15;
@@ -7,7 +7,7 @@ const two = (value: number) => String(value).padStart(2, '0');
 /** '19:30' as this person reads clocks: "7:30 pm" or "19:30". */
 export const timeInWords = (time: string, hourCycle: HourCycle): string => {
   const [hour = 0, minute = 0] = time.split(':').map(Number);
-  if (hourCycle === 'h23') {
+  if (hourCycle === HOUR_CYCLE.TWENTY_FOUR_HOURS) {
     return `${two(hour)}:${two(minute)}`;
   }
   return `${hour % 12 || 12}:${two(minute)} ${hour < 12 ? 'am' : 'pm'}`;

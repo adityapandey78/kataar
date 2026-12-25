@@ -11,7 +11,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { DELIVERY_STATES, type WebhookEvent, WEBHOOK_MESSAGE_TYPES } from '@kataar/shared';
+import {
+  DELIVERY_STATE,
+  DELIVERY_STATES,
+  WEBHOOK_MESSAGE_TYPES,
+  type WebhookEvent,
+} from '@kataar/shared';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 /** Where an organization's own software hears about bookings. Its signing secret is computed, not stored. */
@@ -49,7 +54,7 @@ export const webhookDeliveries = pgTable(
     isRepeat: boolean('is_repeat').notNull().default(false),
     // Kept as sent, since the signature covers every character.
     body: text('body').notNull(),
-    state: text('state', { enum: DELIVERY_STATES }).notNull().default('waiting'),
+    state: text('state', { enum: DELIVERY_STATES }).notNull().default(DELIVERY_STATE.WAITING),
     tries: integer('tries').notNull().default(0),
     responseStatus: integer('response_status'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

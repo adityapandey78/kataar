@@ -1,13 +1,16 @@
+import { AUTH_ERROR } from '@kataar/shared';
+import { SIGN } from '@/common/constants/moods';
 import { ROLES } from '@/common/constants/roles';
 import { explainAuth } from '@/common/helpers/auth-message';
 import type { Says } from '@/common/helpers/operation';
 import { type Message, undo } from '@/common/helpers/toast';
 import { ApiError, isUnanswered } from '@/common/services/api';
+import { ROLE_OVERTAKEN } from '@/modules/team/constants/team';
 import { Overtaken, type RoleChange } from '@/modules/team/services/team-api';
 
 /** The invited person reads other words for an invitation that is over. */
 export const explainTeam = (error: unknown, person?: string): string =>
-  error instanceof ApiError && error.code === 'INVITATION_NOT_FOUND'
+  error instanceof ApiError && error.code === AUTH_ERROR.INVITATION_NOT_FOUND
     ? 'This invitation was already answered or cancelled.'
     : explainAuth(error, person);
 
@@ -35,18 +38,18 @@ export const invitationCancelled = (email: string): Says => ({
   done: {
     words: `Invitation cancelled: ${email}`,
     spoken: `The invitation for ${email} is cancelled. Its link no longer works.`,
-    mark: 'mail',
+    mark: SIGN.MAIL,
   },
-  failed: { words: `The invitation is still open: ${email}`, mark: 'alert' },
+  failed: { words: `The invitation is still open: ${email}`, mark: SIGN.ALERT },
 });
 
 export const memberRemoved = (name: string, organization: string): Says => ({
   done: {
     words: `Removed from the team: ${name}`,
     spoken: `${name} is removed from the team, and can no longer open ${organization}.`,
-    mark: 'person',
+    mark: SIGN.PERSON,
   },
-  failed: { words: `Still on the team: ${name}`, mark: 'alert' },
+  failed: { words: `Still on the team: ${name}`, mark: SIGN.ALERT },
 });
 
 export const roleSays = (change: RoleChange, putBack: () => Promise<void>): Says => {
@@ -74,12 +77,12 @@ const notUndone = (error: unknown, { name, to }: RoleChange): Message => {
   const way = { words: 'Open Team', go: '/dashboard/team' };
   if (error instanceof Overtaken) {
     switch (error.by) {
-      case 'elsewhere':
+      case ROLE_OVERTAKEN.ELSEWHERE:
         return {
           words: 'Not undone. Another account or organization is open now.',
           way: { words: 'Load the page again', go: () => window.location.reload() },
         };
-      case 'gone':
+      case ROLE_OVERTAKEN.GONE:
         return { words: `Not undone. No longer on the team: ${name}`, way };
       default:
         return { words: `Not undone. The role is now ${ROLES[error.by].name}: ${name}`, way };

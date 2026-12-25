@@ -1,4 +1,5 @@
 import type { Mark } from '@/common/components/moods';
+import { TOAST_TONE, type ToastTone } from '@/common/constants/progress';
 
 /**
  * A slip of paper that says what became of something a person did. It only repeats what the page shows or says too, so whoever misses it
@@ -8,7 +9,7 @@ export interface Toast {
   id: number;
   /** Counts how often this slip was written on: each time its clock starts again and it is read out again. */
   turn: number;
-  tone: 'done' | 'failed' | 'busy';
+  tone: ToastTone;
   /** Left out: a nod when it worked, "our fault" when it did not. */
   mark?: Mark;
   /** Its time is over, and only its stub is left. For failed ones, so that nobody misses one by looking away. */
@@ -36,7 +37,7 @@ const FAILED_SECONDS = 15;
 const MORE_WORDS = 6;
 /** How long the words stay: six seconds for six words, two more for each six after them, and four more when there is something to press. */
 export const secondsFor = ({ tone, words, way }: Pick<Toast, 'tone' | 'words' | 'way'>): number => {
-  if (tone === 'failed') {
+  if (tone === TOAST_TONE.FAILED) {
     return FAILED_SECONDS;
   }
   const more = Math.ceil(words.trim().split(/\s+/).length / MORE_WORDS) - 1;
@@ -55,10 +56,10 @@ const change = (next: readonly Toast[]) => {
 };
 
 export const toast = (words: string, options: Omit<Message, 'words'> = {}) =>
-  void put('done', { words, ...options });
+  void put(TOAST_TONE.DONE, { words, ...options });
 /** Leaves its stub behind until it is closed. */
 export const toastFailed = (words: string, options: Omit<Message, 'words'> = {}) =>
-  void put('failed', { words, ...options });
+  void put(TOAST_TONE.FAILED, { words, ...options });
 
 /** The newest lies on top, because it answers the last press. A failed one under it comes back afterwards; one that said "done" has been seen. */
 const put = (
@@ -67,7 +68,7 @@ const put = (
   on = toasts.find(({ words }) => words === message.words),
 ): Toast => {
   const slip = { ...message, tone, id: on?.id ?? ++last, turn: (on?.turn ?? 0) + 1 };
-  const waiting = toasts.filter((one) => one.id !== slip.id && one.tone !== 'done');
+  const waiting = toasts.filter((one) => one.id !== slip.id && one.tone !== TOAST_TONE.DONE);
   change([slip, ...waiting].slice(0, MOST));
   return slip;
 };
@@ -107,10 +108,10 @@ export const undo = ({
 }: Undo): NonNullable<Toast['way']> => ({
   words,
   go: async (slip) => {
-    const busy = put('busy', { words: meanwhile }, slip);
+    const busy = put(TOAST_TONE.BUSY, { words: meanwhile }, slip);
     await run().then(
-      (message) => put('done', message, busy),
-      (error: unknown) => put('failed', refused(error), busy),
+      (message) => put(TOAST_TONE.DONE, message, busy),
+      (error: unknown) => put(TOAST_TONE.FAILED, refused(error), busy),
     );
   },
 });
@@ -118,7 +119,7 @@ export const undo = ({
 /** Signing in and out load the page afresh, where nothing here survives. What was just said goes on there. */
 export const handOver = (): void => {
   // One with something to press would come back without it, and still speak of it
-  const said = toasts.find(({ tone, way }) => tone === 'done' && !way);
+  const said = toasts.find(({ tone, way }) => tone === TOAST_TONE.DONE && !way);
   if (!said) {
     return;
   }

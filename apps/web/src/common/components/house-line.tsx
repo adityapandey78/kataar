@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Help } from '@/common/components/controls';
-import { houseStrokes } from '@/common/helpers/house';
+import { PLACE_STATE, type PlaceState } from '@/common/constants/progress';
 import { formatCount } from '@/common/helpers/format';
+import { houseStrokes } from '@/common/helpers/house';
 import type { Show } from '@/common/services/sales';
 
 type Counted = Pick<Show, 'capacity' | 'sold' | 'held' | 'available'>;
@@ -41,11 +42,11 @@ export const HouseLine = ({
   );
 };
 
-const strokeState = (place: number, sold: number, held: number): 'sold' | 'held' | 'free' => {
+const strokeState = (place: number, sold: number, held: number): PlaceState => {
   if (place < sold) {
-    return 'sold';
+    return PLACE_STATE.SOLD;
   }
-  return place < sold + held ? 'held' : 'free';
+  return place < sold + held ? PLACE_STATE.HELD : PLACE_STATE.FREE;
 };
 
 /** The line's numbers. Each stands next to the stroke it counts, so the text is also the key to the drawing. */
@@ -60,11 +61,11 @@ export const HouseCounts = ({
 }) => {
   return (
     <ul className="figures flex flex-wrap gap-x-7 gap-y-1">
-      <Count state="free">{`${formatCount(show.available)} free`}</Count>
-      <Count state="sold">{`${formatCount(soldLastHour)} in the last hour`}</Count>
+      <Count state={PLACE_STATE.FREE}>{`${formatCount(show.available)} free`}</Count>
+      <Count state={PLACE_STATE.SOLD}>{`${formatCount(soldLastHour)} in the last hour`}</Count>
       {/* Its place is kept while nobody pays, or the page would jump with every buyer */}
       <Count
-        state="held"
+        state={PLACE_STATE.HELD}
         unseen={show.held === 0}
         help={
           explained && (
@@ -87,7 +88,7 @@ const Count = ({
   help,
   children,
 }: {
-  state: 'sold' | 'held' | 'free';
+  state: PlaceState;
   unseen?: boolean;
   help?: ReactNode;
   children: string;

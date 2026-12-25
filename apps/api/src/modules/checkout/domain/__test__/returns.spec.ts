@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { returnBy } from '@kataar/shared';
-import { errorCode } from '@test/unit/domain-error.js';
 import { assertMayReturn } from '@/modules/checkout/domain/returns.js';
+import { errorCode } from '@test/unit/domain-error.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const movedAt = new Date('2030-01-05T06:30:00.000Z');

@@ -1,4 +1,5 @@
 'use client';
+import { PERMISSION } from '@kataar/shared';
 import { Empty } from '@/common/components/empty';
 import { Missing } from '@/common/components/missing';
 import { Page } from '@/common/components/page';
@@ -61,7 +62,7 @@ export const VenuePage = ({ venueId }: { venueId: string }) => {
       <p className={PLACES}>
         {[venue.city, plural(venue.capacity, 'place')].filter(Boolean).join('. ')}
       </p>
-      {can('catalog.write') ? (
+      {can(PERMISSION.CATALOG_WRITE) ? (
         <MapEditor key={venue.id} venue={venue} />
       ) : (
         <MapToSee venue={venue} />
@@ -69,7 +70,7 @@ export const VenuePage = ({ venueId }: { venueId: string }) => {
       <div className="mt-14 grid gap-12">
         <PlacePanel
           venue={venue}
-          mayChange={can('catalog.write')}
+          mayChange={can(PERMISSION.CATALOG_WRITE)}
           onSave={(form) => savePlace(venue.id, form).then(reload)}
         />
         <Panel title="Sections">

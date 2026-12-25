@@ -1,10 +1,10 @@
-import { type Step, STEPS } from '@/modules/shows/helpers/event-form';
+import { type Step, STEP, STEPS } from '@/modules/shows/helpers/event-form';
 
 const NAMES: Readonly<Record<Step, string>> = {
-  details: 'Details',
-  venue: 'Venue',
-  tickets: 'Tickets',
-  review: 'Review',
+  [STEP.DETAILS]: 'Details',
+  [STEP.VENUE]: 'Venue',
+  [STEP.TICKETS]: 'Tickets',
+  [STEP.REVIEW]: 'Review',
 };
 
 /** How far along it is. Whatever is finished can be pressed. */

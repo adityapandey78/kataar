@@ -1,5 +1,5 @@
-import { LANGUAGES } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
+import { LANGUAGES } from '@kataar/shared';
 import { languageName, languagesInWords } from '@/common/helpers/languages';
 
 describe('languages', () => {

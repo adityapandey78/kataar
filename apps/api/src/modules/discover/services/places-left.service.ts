@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { PLACES_LEFT, type PlacesLeft } from '@kataar/shared';
+import { PLACES_LEFT_OPTIONS, type PlacesLeft } from '@kataar/shared';
 import { SharedAnswers } from '@/common/cache/shared-answers.js';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -41,7 +41,7 @@ export class PlacesLeftService {
     );
     const left = new Map<string, PlacesLeft>();
     houses.forEach(({ id }, i) => {
-      const word = PLACES_LEFT.find((known) => known === remembered?.[i]);
+      const word = PLACES_LEFT_OPTIONS.find((known) => known === remembered?.[i]);
       if (word) {
         left.set(id, word);
       }

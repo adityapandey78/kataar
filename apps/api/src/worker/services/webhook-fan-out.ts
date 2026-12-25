@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, arrayContains, count, eq, lte } from 'drizzle-orm';
-import type { WebhookMessage } from '@kataar/shared';
+import { WEBHOOK_EVENT, type WebhookMessage } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { bookings, tickets, webhookEndpoints } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -66,9 +66,9 @@ const happenedAt = (
   { createdAt, cancelledAt }: typeof bookings.$inferSelect,
 ): Date => {
   switch (type) {
-    case 'booking.confirmed':
+    case WEBHOOK_EVENT.BOOKING_CONFIRMED:
       return createdAt;
-    case 'booking.cancelled':
+    case WEBHOOK_EVENT.BOOKING_CANCELLED:
       return cancelledAt ?? createdAt;
   }
 };

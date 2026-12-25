@@ -1,4 +1,4 @@
-import { MOVE_NOTICE_HOURS, RETURN_DAYS } from '@kataar/shared';
+import { EVENT_ERROR, MOVE_NOTICE_HOURS, RETURN_DAYS } from '@kataar/shared';
 import { formatDayTime, plural } from '@/common/helpers/format';
 import { ApiError, messageOf } from '@/common/services/api';
 
@@ -51,6 +51,6 @@ export const whyNoMove = (from: string, to: string, now: number): string | null 
 };
 
 export const whyNotMoved = (error: unknown, timezone: string): string =>
-  error instanceof ApiError && error.code === 'event.moved_too_often'
+  error instanceof ApiError && error.code === EVENT_ERROR.MOVED_TOO_OFTEN
     ? `Everybody with a ticket got an email each of the last times it was moved. You can move it again on ${formatDayTime(String(error.details.againAt), timezone)}.`
     : messageOf(error);

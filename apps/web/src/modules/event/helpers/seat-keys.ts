@@ -1,3 +1,4 @@
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import type { SeatMapRow } from '@/common/types/event';
 
 const PAGE = 10;
@@ -20,21 +21,21 @@ export const move = (rows: SeatMapRow[], active: number, key: string): number | 
   };
 
   switch (key) {
-    case 'ArrowLeft':
+    case KEYBOARD_KEY.ARROW_LEFT:
       return Math.max(row.firstIndex, active - 1);
-    case 'ArrowRight':
+    case KEYBOARD_KEY.ARROW_RIGHT:
       return Math.min(last, active + 1);
-    case 'ArrowUp':
+    case KEYBOARD_KEY.ARROW_UP:
       return toRow(-1);
-    case 'ArrowDown':
+    case KEYBOARD_KEY.ARROW_DOWN:
       return toRow(1);
-    case 'PageUp':
+    case KEYBOARD_KEY.PAGE_UP:
       return toRow(-PAGE);
-    case 'PageDown':
+    case KEYBOARD_KEY.PAGE_DOWN:
       return toRow(PAGE);
-    case 'Home':
+    case KEYBOARD_KEY.HOME:
       return row.firstIndex;
-    case 'End':
+    case KEYBOARD_KEY.END:
       return last;
     default:
       return null;
