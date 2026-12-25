@@ -114,6 +114,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - **Consequences:** every hold has an owner, so per-person limits and wallets are simple. The cost is one more step
   before seats, which hurts most in the first minute of an on-sale. The storefront should ask people to sign in early.
 - **Revisit when:** on-sale data shows buyers dropping off at sign-in.
+- **Changed by `phase-6.5.md`, B13:** picking needs no account any more. Signing in comes at "Hold tickets", still before the first hold.
 
 ### D2. Sign-in is a code by email, not a password
 - **Decision:** eight digits, 10 minutes, one use, 3 guesses, stored hashed. The first sign-in creates the account.

@@ -107,7 +107,7 @@ flowchart LR
   sales --> discover & shield & auth
   payouts --> auth & payments & ledger
   webhooks --> auth
-  wishes --> discover & auth
+  wishes --> discover & shield & auth
 ```
 
 `discover`, `health`, `ledger`, `payments`, `shield`, `tickets` and `trust` use no other module.
@@ -140,9 +140,10 @@ flowchart LR
   runs. The build turns `@/` into plain
   relative imports, so nothing extra runs in production.
 - A module changes only its own tables, and may read others' in its queries. `sales` only reads: how shows, orders and
-  money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. It never reads `event_people`: `catalog` writes the names on stage into the event as well, where Explore's rules about who may be seen hold for them. Only `discover` reads across organizations, through
-  `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
+  money look to an organizer. So does `discover`, what every store has on sale, except that it counts searches in two tables of its own. It never reads `event_people`: `catalog` writes the names on stage into the event as well, where Explore's rules about who may be seen hold for them. `discover` reads across organizations, through
+  `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. So does `wishes`, over the same few: when Explore is crowded, Save and "Tell me" may be answered with 503 as well. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
 - What a person keeps for later (`wishes`) belongs to them and to no organization. `TenantDb.asBuyer` shows and changes one person's rows, and an organization's own transaction sees none of them, also for its own events.
+  `TenantDb.asKataar` sees `ticket_waits` for what people asked Kataar to do: in the worker, for the link that stops the mails, when somebody is put on the list, and for the rounded number an organizer reads in `sales`.
 - Three exceptions. The first: the worker finishes what `media` begins. It writes `media_files` and `media_queue`, because a picture is checked and drawn anew outside the process that sells tickets.
 - The second: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
 - The third: the worker tells the people in `ticket_waits` that places of a sold out event came back, and notes there who has been told. It is the only one that looks, so nothing is written while tickets are held or given back.

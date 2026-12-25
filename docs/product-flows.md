@@ -288,7 +288,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 - **Stopped by Kataar:** in place of everything about buying stands "You cannot buy tickets here right now. Kataar has stopped the sales of this event while we check something with the organizer.", and "See what's on in {city}". Whoever has a ticket reads "We are checking this event" instead: the ticket stays, the money is not paid out until it is settled, please do not set out before we write. No reason and nobody to blame, on neither. Off Explore, the page says nothing at all.
 - **"Save" and "Share"** under the date and the venue. "Save" is a heart, and full it says "Saved". Toasts: "Saved: {event}" with "See saved", "Not saved any more: {event}" with "Undo". Signed out it asks to sign in, and has saved it when they are back. "Share" opens the phone's own sheet;
   with a mouse it is "Copy link". Of a series both mean the date that is shown.
-- **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket", and under that "Add to calendar" and "Google Calendar". More can be bought as usual.
+- **They have tickets for it:** below date and venue, "You are going", "2 tickets, Stalls B4, B5", with "Show ticket", and under that "Add to calendar" and "Google Calendar", not for a pass. More can be bought as usual.
 - **It is over:** "This one is over" in place of the sections, with where and when it was and "What {store} has on". Who had tickets reads how many, with "My tickets". A page that was left open until then says so as soon as it asks again.
 - **They are holding tickets for it:** in the same place, "You already hold tickets here", with "Finish paying". It goes away by
   itself when their time runs out. Nothing is asked for those who are signed out.
@@ -299,6 +299,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 - **The map** opens with the whole venue in view. A tap where nobody sits goes to the nearest seats.
 - **Sold out:** "Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." Under it, unless they are going or hold tickets: "Not here all day? Tickets come back when somebody does not pay or returns theirs. We can write to you then, in the order people asked.", with "Tell me if tickets come back".
   Pressed: "We tell you if tickets come back. We write to {email} at most once a day, until you stop it or have a ticket.", with "Stop telling me". In a waiting room it stands there too while every place is taken.
+  Refused, a toast says why: "There are places right now. Choose yours on the page of the event.", or "You have tickets for this event already. We write only to people who have none."
 - **How many one person may have** stands under the sections: "Up to 10 tickets each time.", with a limit per person "Up to 4 tickets each time, and no more than 10 per person.", and "Up to 4 tickets per person." when both
   numbers are the same. All orders of the account count together, and what was refunded no longer does.
   - *Some are left:* nothing is held and what was picked stays. "You can take 1 more ticket for this event. Your places are still picked. Remove some, then press Hold tickets again."
@@ -562,7 +563,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 2 | The house | Large `sold`, "of {capacity} sold", house line, "{held} being paid for", "{available} free", "{soldLastHour} in the last hour". "Updates live" or "Reconnecting" | any |
 | 2a | Opening | Only while `salesOpenAt` is ahead and sales are not closed. "2 Jan, 12 noon" large, "In 9 days", whether there is a waiting room, "Change" and "Open sales now" (`catalog.write`) | any |
 | 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
-| 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type. Below them "14 people wait for places", when somebody does: how many, and never who | any |
+| 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type. Below them how many people wait for places, rounded down to fives, and never who: "At least 15 people wait for places." With fewer than five it says "Fewer than 5 people wait for places.", and only while everything is taken | any |
 | 3a | The listing check | Only with `catalog.write`, and until the event starts, also for a draft. Seven strokes, "4 of 7 done", "Nothing here stops you from selling. Each point brings more people." Then each point that is missing, with what is won by it and one button. The button opens the block below with the keyboard in its first field, and for a draft the form. The end asks "We guessed that it ends at 10:30 pm. Is that right?" with "Yes, that is right" and "It ends at another time", which asks for a time and says which day that is and, once it is on sale, that it can be said only once. The age also offers "All ages may come", and the address leads to the venue. "What is done" is folded. Beside it "How buyers see it": the event as one card in a row, on a phone | `catalog.write` |
 | 3b | Dates | Until the event is over. Of a series: its next six dates and its passes, each with its own sales and state, a link to its page, and "All {n} dates". "Add dates" opens the fields of step 1 (3.7) in place, for drafts like this one: "2 dates are not on sale yet.", "Put them on sale". Under it "Selling a season pass as well?", with the way to a form that is filled in from this event but for the price, with the places its dates leave over. When they leave none: "No places left for a season pass", and what to do about it. For an event with one date: "Does it take place again? Add more dates here." (`catalog.write`) | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
@@ -1172,7 +1173,7 @@ interface ShowSales {
   now: Date; show: ShowRow; holdTtlSeconds: number; maxTicketsPerHold: number; maxTicketsPerPerson: number | null;
   sections: { id: string; name: string; kind: SectionKind; ticketType: string; priceMinor: number; currency: string;
               capacity: number; sold: number; held: number; available: number }[];
-  waiting: number; // how many people want to hear when places come back, never who
+  waiting: number; // how many people want to hear when places come back, rounded down to fives, never who
   money: Receipt | null; // null without order.read, and before the first paid sale
 }
 
